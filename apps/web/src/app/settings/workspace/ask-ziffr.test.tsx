@@ -1,0 +1,54 @@
+// Workspace settings > Ask Ziffr (spec 0119, ticket 10): the states the section can be in, and what it never shows.
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/app/ask-ziffr-actions", () => ({ removeAskKey: vi.fn(), replaceAskKey: vi.fn(), saveAskKey: vi.fn(), setAskEnabled: vi.fn(), setAskLimits: vi.fn() }));
+import { AskZiffrSection, privacyNotice, type AskZiffrView } from "./ask-ziffr";
+
+const html = (view: AskZiffrView) => renderToStaticMarkup(<AskZiffrSection view={view} />);
+const key = (over: Partial<Extract<AskZiffrView, { kind: "key" }>> = {}): AskZiffrView => ({ kind: "key", providerName: "Anthropic", lastFour: "1234", setAt: "2026-12-10T10:00:00Z", enabled: true, capPerson: 30, capWorkspace: 300, usage: [], ...over });
+
+describe("AskZiffrSection", () => {
+  it("says the plan does not include it and shows no key field", () => {
+    const h = html({ kind: "no-plan" });
+    expect(h).toContain("Your plan does not include answering with your own key");
+    expect(h).toContain("Team, Business");
+    expect(h).not.toContain("<input");
+  });
+
+  it("without a key shows a password field that is not prefilled, the exact notice and a Save that stays off", () => {
+    const h = html({ kind: "no-key", providerName: "Anthropic" });
+    expect(h).toContain('type="password"');
+    expect(h).toContain('autoComplete="off"');
+    expect(h).not.toMatch(/type="password"[^>]*value="[^"]/);
+    expect(h).toContain(privacyNotice("Anthropic").replace(/'/g, "&#x27;"));
+    expect(privacyNotice("Anthropic")).toBe("Your questions, and the numbers and words needed to answer them, are sent to Anthropic under your own account. Ziffr does not see your provider's answer except to show it to the person who asked. Check your provider's terms for how long they keep it.");
+    expect(h).toMatch(/<button[^>]*disabled[^>]*>Save key/);
+  });
+
+  it("with a key shows only its last four and the date, the switch, Replace and Remove", () => {
+    const h = html(key());
+    expect(h).toContain("ending …1234, set on 10 December 2026");
+    expect(h).toContain("Ask Ziffr is on");
+    expect(h).toContain("Switch off");
+    expect(h).toContain("Replace key");
+    expect(h).toContain("Remove key");
+    expect(h).not.toContain('type="password"');
+    expect(h).toContain('value="30"');
+    expect(h).toContain('value="300"');
+  });
+
+  it("when off offers the switch back on, and with no usage says there are no questions yet", () => {
+    const h = html(key({ enabled: false }));
+    expect(h).toContain("Ask Ziffr is off");
+    expect(h).toContain("Switch on");
+    expect(h).toContain("No questions yet.");
+  });
+
+  it("lists usage by person and day with questions and tokens, and no question text", () => {
+    const h = html(key({ usage: [{ day: "2026-12-16", person: "Anna", questions: 1, tokens: 1234 }, { day: "2026-12-15", person: null, questions: 2, tokens: 10 }] }));
+    expect(h).toContain("16 December 2026 · Anna");
+    expect(h).toContain("1 question · 1,234 tokens");
+    expect(h).toContain("A person who left");
+  });
+});

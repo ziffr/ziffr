@@ -866,3 +866,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `replaceModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
+- `setAskCaps` (ask-usage.ts): the daily caps of Ask Ziffr (spec 0119, ticket 10); only an Owner or Admin signed in on the settings screen sets them, an Access Key is refused, so no route reaches it
