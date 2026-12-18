@@ -186,4 +186,23 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(checkProposedNumbers(c("Resume\u0301 5"), [{ metric: "resume", value: 5 }])).toMatchObject({ ok: false, reason: "metric_not_named" });
     expect(checkNamedTarget("undo Re\u0301sume\u0301", [{ key: "resume", names: ["Resume"] }, { key: "accent", names: ["R\u00e9sum\u00e9"] }], "resume")).toMatchObject({ ok: false });
   });
+  it("treats every invisible or combining character like a hidden mark", () => {
+    const marks = ["\u00ad", "\u034f", "\u061c", "\ufe0f", "\u{e0020}", "\u0301"];
+    for (const x of marks) {
+      expect(rev(`Revenue -${x}5`, -5).ok).toBe(false);
+      expect(rev(`Revenue -${x}5`, 5).ok).toBe(false);
+      expect(rev(`4${x}2 Revenue`, 42).ok).toBe(false);
+      expect(rev(`Revenue 1.5${x}M`, 1_500_000).ok).toBe(false);
+      expect(rev(`Revenue 1.5${x}M`, 1.5).ok).toBe(false);
+      expect(checkProposedNumbers(ctx(`Churn 12${x}%`), [{ metric: "churn", value: 12 }]).ok).toBe(false);
+      expect(rev(`Revenue 5${x}`, 5).ok).toBe(false);
+    }
+  });
+  it("applies the same word boundary before and after a name", () => {
+    expect(rev("\u20dd" + "Revenue 5", 5)).toMatchObject({ ok: false, reason: "metric_not_named" });
+    expect(rev("Revenue\u20dd 5", 5)).toMatchObject({ ok: false, reason: "metric_not_named" });
+    expect(checkNamedTarget("undo \u20ddRevenue", [{ key: "revenue", names: ["Revenue"] }], "revenue")).toMatchObject({ ok: false });
+    expect(rev("Revenue 5", 5).ok).toBe(true);
+  });
 });
+

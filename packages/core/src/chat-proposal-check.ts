@@ -78,7 +78,7 @@ export type NumberCheckResult = { ok: true; values: CheckedValue[] } | ({ ok: fa
 
 // Zero-width and bidirectional marks join the letters around them ("Rev<ZWSP>enue" is "Revenue"); other control
 // characters and line breaks are spaces.
-const ZERO_WIDTH = new RegExp("[\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]", "gu");
+const ZERO_WIDTH = new RegExp("[\\p{Default_Ignorable_Code_Point}\\p{Cf}]", "gu");
 const ZERO_WIDTH_ONE = new RegExp(ZERO_WIDTH.source, "u");
 const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]", "gu");
 
@@ -129,8 +129,16 @@ function foldWithMap(original: string): { text: string; map: number[]; end: numb
   return { text, map, end };
 }
 
+/** Where the blanks after a number end, when a percent sign or a letter follows them: a hidden mark in that gap may
+ * hide a scale or percent sign from the reader, so it counts as touching the number. */
+function gapEnd(text: string, to: number): number {
+  let e = to;
+  while (e < text.length && text[e] === " ") e++;
+  return e < text.length && /[%\p{L}]/u.test(text[e]) ? e : to;
+}
+
 /** The message as numbers are read from it: every character at its own place, only hidden marks as spaces. */
-const plainText = (original: string) => original.replace(ZERO_WIDTH, " ").replace(CONTROL, " ");
+const plainText = (original: string) => original.replace(ZERO_WIDTH, (m) => " ".repeat(m.length)).replace(CONTROL, " ");
 
 const blank = (text: string, from: number, to: number) => text.slice(0, from) + " ".repeat(to - from) + text.slice(to);
 
@@ -186,14 +194,21 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
   // Where the message holds a hidden mark. A number it touches, or whose sign it stands behind, is not read: it may
   // have been split or had its sign hidden.
   const hidden: number[] = [];
-  for (let i = 0; i < ctx.message.length; i++) if (ZERO_WIDTH_ONE.test(ctx.message[i])) hidden.push(i);
+  // By code point, so a mark outside the first plane is found at its UTF-16 offset; a combining mark counts too.
+  const markOne = new RegExp("[\\p{Default_Ignorable_Code_Point}\\p{Cf}\\p{M}]", "u");
+  for (let i = 0; i < ctx.message.length; ) {
+    const cp = ctx.message.codePointAt(i) as number;
+    const len = cp > 0xffff ? 2 : 1;
+    if (markOne.test(String.fromCodePoint(cp))) for (let k = 0; k < len; k++) hidden.push(i + k);
+    i += len;
+  }
   const tokens: Token[] = [];
   for (const n of numbersIn(work, ctx.style) as NumberInText[]) {
     const after = work.slice(n.to);
     const percent = PERCENT_AFTER.exec(after);
     const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /(?:[kKM]|bn)$/u.test(n.text) };
     if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
-    else if (hidden.some((h) => h >= n.from - 2 && h <= n.to + 1)) tokens.push({ ...base, state: "unreadable" });
+    else if (hidden.some((h) => h >= n.from - 1 && h <= gapEnd(work, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (/^\d{4}$/u.test(n.text) && Number(n.text) >= 1900 && Number(n.text) <= 2100) {
       sawYearOrDate ??= n.text;
       tokens.push({ ...base, state: "year" });
@@ -222,7 +237,7 @@ function occurrencesOf(folded: { text: string; map: number[]; end: number[] }, m
       for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
         const before = text[at - 1];
         const after = text[at + name.length];
-        if ((before && /[\p{L}\p{N}]/u.test(before)) || (after && /[\p{L}\p{N}\p{M}]/u.test(after))) continue;
+        if ((before && /[\p{L}\p{N}\p{M}]/u.test(before)) || (after && /[\p{L}\p{N}\p{M}]/u.test(after))) continue;
         // Places in the original message, so they line up with the tokens.
         all.push({ metric: m.key, from: map[at], to: end[at + name.length - 1] });
       }
