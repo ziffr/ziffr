@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
 import { createChatProposal, openChatProposal } from "./chat-proposals";
+import { TEAMS_CARD_ROOM } from "./teams-card";
 import { pressProposal, showChatProposal, typedProposalPress } from "./chat-proposal-press";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -95,19 +96,37 @@ describe("a press of a button", () => {
   });
 });
 
+const shown = (text = "Revenue 2027-01: 42", room = 100, tell: (w: string) => Promise<unknown> = async () => undefined) => ({ text, room, language: "en" as const, tell });
+
 describe("showing a proposal", () => {
   it("opens it when the send gave a message id", async () => {
     const { actor, id } = await setup();
-    expect(await showChatProposal(actor, id, async () => "wamid.S1")).toBe(true);
+    expect(await showChatProposal(actor, id, shown(), async () => "wamid.S1")).toBe(true);
     expect(await state(id)).toBe("open");
   });
 
   it("ends it as not shown when the send fails or gives no id", async () => {
     const a = await setup();
-    expect(await showChatProposal(a.actor, a.id, async () => { throw new Error("no"); })).toBe(false);
+    expect(await showChatProposal(a.actor, a.id, shown(), async () => { throw new Error("no"); })).toBe(false);
     expect(await state(a.id)).toBe("not_shown");
     const b = await setup();
-    expect(await showChatProposal(b.actor, b.id, async () => null)).toBe(false);
+    expect(await showChatProposal(b.actor, b.id, shown(), async () => null)).toBe(false);
     expect(await state(b.id)).toBe("not_shown");
+  });
+
+  // One check for every chat: a summary that does not fit is never cut (a yes to a cut summary would confirm what was not read).
+  it.each([["WhatsApp", 4000], ["Telegram", 4096], ["Slack", 3000], ["Teams", TEAMS_CARD_ROOM]])("does not show a summary too long for %s, and says so", async (_app, room) => {
+    const { actor, id } = await setup();
+    let sends = 0;
+    const told: string[] = [];
+    const ok = await showChatProposal(actor, id, shown("x".repeat(room + 1), room, async (w) => { told.push(w); }), async () => { sends++; return "m1"; });
+    expect(ok).toBe(false);
+    expect(sends).toBe(0);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain("fewer values");
+    expect(await state(id)).toBe("not_shown");
+    // Exactly as long as the room is still shown.
+    const b = await setup();
+    expect(await showChatProposal(b.actor, b.id, shown("x".repeat(room), room), async () => "m2")).toBe(true);
   });
 });

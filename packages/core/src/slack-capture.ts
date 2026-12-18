@@ -40,6 +40,8 @@ const ACTION = "ziffr_capture_";
 export const isSlackCapturePress = (actionId: string) => actionId.startsWith(ACTION);
 
 // Plain text, which Slack formats in no way: a Metric's name or the sender's words cannot mention anyone.
+/** The most a Slack message carries here (a block's text and the plain text beside it); a proposal longer than this is not shown. */
+const SLACK_ROOM = 3000;
 const words = (text: string) => ({ type: "section", text: { type: "plain_text", text: text.slice(0, 3000), emoji: false } });
 
 /** Says something in the person's direct message, outside any thread, with buttons below it. A lost answer fails
@@ -146,7 +148,7 @@ function proposalOf(actor: Actor, bot: SlackBot, at: { user: string; channel: st
   return {
     source: { app: "slack", conversationId: at.channel, messageId: at.sourceTs },
     show: async (prepared) => {
-      await showChatProposal(actor, prepared.proposalId, () => post(bot, at.channel, at.user, at.said({ text: prepared.summary.text, buttons: proposalButtons(prepared.proposalId, prepared.summary, language) })));
+      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: SLACK_ROOM - (slackEscape(prepared.summary.text).length - prepared.summary.text.length), language, tell: (w) => post(bot, at.channel, at.user, at.said({ text: w, buttons: [] })) }, () => post(bot, at.channel, at.user, at.said({ text: prepared.summary.text, buttons: proposalButtons(prepared.proposalId, prepared.summary, language) })));
     },
   };
 }

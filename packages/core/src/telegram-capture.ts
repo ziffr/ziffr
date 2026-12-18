@@ -87,10 +87,10 @@ function proposalOf(actor: Actor, chatId: number, sourceMessageId: number, quest
   return {
     source: { app: "telegram", conversationId: String(chatId), messageId: String(sourceMessageId) },
     show: async (prepared) => {
-      await showChatProposal(actor, prepared.proposalId, async () => {
+      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: 4096, language, tell: (w) => callTelegram("sendMessage", { chat_id: chatId, text: w, link_preview_options: { is_disabled: true } }) }, async () => {
         if (!(await mayAnswer(actor.workspaceId, "telegram", String(chatId)))) return null;
         const buttons = proposalButtons(prepared.proposalId, prepared.summary, language).map((b) => [{ text: b.label.slice(0, 64), callback_data: b.data }]);
-        const sent = await callTelegram<{ message_id?: unknown }>("sendMessage", { chat_id: chatId, text: prepared.summary.text.slice(0, 4096), link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: buttons } });
+        const sent = await callTelegram<{ message_id?: unknown }>("sendMessage", { chat_id: chatId, text: prepared.summary.text, link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: buttons } });
         return typeof sent?.message_id === "number" && Number.isSafeInteger(sent.message_id) ? String(sent.message_id) : null;
       });
     },

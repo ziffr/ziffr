@@ -201,10 +201,13 @@ function proposalOf(actor: Actor, ws: string, waId: string, sourceMessageId: str
   return {
     source: { app: "whatsapp", conversationId: waId, messageId: sourceMessageId },
     show: async (prepared) => {
-      await showChatProposal(actor, prepared.proposalId, async () => {
+      // The full text is what is sent: WhatsApp's own cleaning (whatsapp-text.ts) only shortens it, so this length is the safe side.
+      const full = `${prepared.summary.text}\n\n${whatsAppAnswerLine(language)}`;
+      const tell = async (words: string) => { const link = await whatsAppLinkOf(ws, actor.personId); if (link) await sendWhatsAppAnswer(ws, link, words, []); };
+      await showChatProposal(actor, prepared.proposalId, { text: full, room: 4000, language, tell }, async () => {
         const link = await whatsAppLinkOf(ws, actor.personId);
         if (!link || (await heldBack(ws, actor.personId))) return null;
-        const sent = await sendWhatsAppAnswer(ws, link, `${prepared.summary.text}\n\n${whatsAppAnswerLine(language)}`.slice(0, 1500), []);
+        const sent = await sendWhatsAppAnswer(ws, link, full, []);
         return sent.status === "sent" ? sent.id : null;
       });
     },

@@ -49,10 +49,22 @@ export async function pressProposal(senders: Actor[], press: ProposalPress, bind
   return null;
 }
 
+/** What Ziffr says when a proposal is too long to show whole: it is never cut, as a Yes to a cut summary would confirm more than was read. */
+export const proposalTooLong = (language: SummaryLanguage): string => language === "de"
+  ? "Das sind zu viele Werte für eine Nachricht, ich habe nichts eingetragen. Schick mir bitte weniger Werte auf einmal."
+  : "That is too many values for one message, so I recorded nothing. Please send fewer values at once.";
+
 /** Shows a prepared proposal: `send` puts it in the chat and returns the id of the message that carries it, or null where it could
  * not be sent. Only a sent message makes the proposal open (confirmable for ten minutes); else it ends as "not shown" and what it
- * held against the cap is given back. */
-export async function showChatProposal(actor: Actor, proposalId: string, send: () => Promise<string | null>): Promise<boolean> {
+ * held against the cap is given back. `shown` is the full text the chat will carry, with the room the chat has for it (after its own
+ * escaping): a text that does not fit is never cut, since a person could say yes to what they did not read; the proposal ends as not
+ * shown and `tell` says so in Ziffr's own words. */
+export async function showChatProposal(actor: Actor, proposalId: string, shown: { text: string; room: number; language: SummaryLanguage; tell: (words: string) => Promise<unknown> }, send: () => Promise<string | null>): Promise<boolean> {
+  if (shown.text.length > shown.room) {
+    await markChatProposalNotShown(actor, proposalId).catch(() => false);
+    await shown.tell(proposalTooLong(shown.language)).catch(() => undefined);
+    return false;
+  }
   let messageId: string | null = null;
   try { messageId = await send(); } catch { messageId = null; }
   if (messageId && messageId.length <= 200 && (await openChatProposal(actor, proposalId, messageId).catch(() => false))) return true;

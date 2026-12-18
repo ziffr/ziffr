@@ -22,7 +22,7 @@ import { mayAnswer } from "./practice";
 import type { SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
 import { teamsAppNow, TeamsError, updateTeamsActivity } from "./teams-api";
-import { teamsAnsweredCard, teamsCaptureCard } from "./teams-card";
+import { TEAMS_CARD_ROOM, teamsAnsweredCard, teamsCaptureCard } from "./teams-card";
 import { teamsTenantOf } from "./teams-confirm";
 import type { TeamsRequest } from "./teams-inbound";
 import { teamsAccountFor } from "./teams-people";
@@ -82,7 +82,7 @@ function proposalOf(request: TeamsRequest, actor: Actor, from: TeamsFrom, source
   return {
     source: { app: "teams", conversationId: from.conversationId, messageId: sourceActivityId },
     show: async (prepared) => {
-      await showChatProposal(actor, prepared.proposalId, async () => {
+      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: TEAMS_CARD_ROOM, language, tell: (w) => sendTeams(request, from.conversationId, teamsWords(w)) }, async () => {
         if (!(await mayAnswer(actor.workspaceId, "teams", named(from).destination)) || (await sendingHeldBack(actor.workspaceId, actor.personId))) return null;
         return sendTeamsWithId(request, from.conversationId, teamsCaptureCard(prepared.summary.text, proposalButtons(prepared.proposalId, prepared.summary, language)));
       });
