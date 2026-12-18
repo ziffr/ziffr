@@ -112,7 +112,7 @@ describe("downloadMyData", () => {
     ]).throwOnError();
     await db().from("ask_usage_days").insert([
       { workspace_id: w.id, person_id: me, day: "2027-01-05", provider: "anthropic", questions: 2, input_tokens: 70, output_tokens: 8, refusals: 1 },
-      { workspace_id: w.id, person_id: boss, day: "2027-01-05", provider: "anthropic", questions: 9, input_tokens: 5, output_tokens: 5 },
+      { workspace_id: w.id, person_id: boss, day: "2027-01-05", provider: "anthropic", questions: 9, input_tokens: 5, output_tokens: 5, refusals: 0 },
     ]).throwOnError();
     const { json, file } = await get(me);
     const mine = file.workspaces.find((x: { workspace: string }) => x.workspace === "Ask Space");
