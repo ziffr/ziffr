@@ -39,8 +39,8 @@ export async function aboutKind(actor: Actor, metric: Metric, page: { archivable
     // A Total has no formula anyone wrote: what it adds up is listed on its own (TotalPanel).
     formula: derived ? formulaInWords(metric.formula!, page.seen) : null,
     badge: metric.total ? "Total" : "Derived",
-    /** A Total adds up whole values only: it has no Breakdown. */
-    breakdown: !metric.total,
+    /** A Total adds up whole values only: it has no Breakdown. Nor has a Rating: its value is one Step (the core refuses a breakdown). */
+    breakdown: !metric.total && metric.kind !== "rating",
     unapproved: total?.unapproved ?? page.pending,
     addedUp,
     targets,
@@ -85,6 +85,8 @@ export function NoValues({ metric, teams, problem, seen, aimed, offer }: { metri
   const box = "rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center text-sm text-muted-foreground";
   // A Derived Metric whose inputs cannot be combined says why, instead of an empty chart (spec 0022).
   if (problem) return <div role="status" className={box}>{problem}</div>;
+  // A Rating's empty state is its own card ("No check-in yet.", with the Check in button for who submits).
+  if (metric.kind === "rating") return null;
   if (metric.total || metric.reads_total) return <div role="status" className={box}>{noValuesWords(metric)}</div>;
   if (metric.formula) return <div role="status" className={box}>No values yet. {targetProblem(metric, seen, aimed) ?? "It has one for each period in which every Metric it is calculated from has a value."}</div>;
   const how = <>They arrive by {offeredWays(metric.sources, teams).map((s) => SOURCE_LABEL[s]).join(" or ")}. <Link href="?tab=settings" className="inline-flex min-h-11 items-center underline sm:min-h-0">See who submits</Link>.</>;
