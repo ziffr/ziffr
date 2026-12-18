@@ -1,13 +1,8 @@
 // The daily caps and the usage of Ask Ziffr (spec 0119, "Caps, kill switch and errors", "Who sees usage"; GLOSSARY: Ask Ziffr, Model Key).
 // An Owner or Admin sets the two daily caps and reads questions and tokens of the last 30 days by person and day: counts only, never a
 // question's text. Security: nothing here reads the key or the log of questions; both functions check the role first.
-// What Ask Ziffr with a Model Key counts and keeps (spec 0119, "Caps, kill switch and errors", "Privacy"; GLOSSARY: Ask Ziffr, Model
-// Key): the daily counts per person and Workspace (counts only, in `ask_usage_days`), the check a question passes before the model
-// is called (`mayAsk`), and one sealed row per question (`ask_log`, deleted after 30 days). Security: neither the key nor any text of
-// the provider's is ever written; the log holds the question and the answer, sealed with the Workspace Key.
-// The daily caps and the usage of Ask Ziffr (spec 0119, "Caps, kill switch and errors", "Who sees usage"; GLOSSARY: Ask Ziffr, Model Key).
-// An Owner or Admin sets the two daily caps and reads questions and tokens of the last 30 days by person and day: counts only, never a
-// question's text. Security: nothing here reads the key or the log of questions; both functions check the role first.
+// It also holds what a question counts and keeps: the daily counts (`ask_usage_days`), the check before the model is called (`mayAsk`)
+// and one sealed row per question (`ask_log`, deleted after 30 days). The key and any text of the provider are never written.
 import { randomUUID } from "node:crypto";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
