@@ -122,14 +122,16 @@ const CHECK_INS_LISTED = 8;
 
 /** What the note read of a Metric's Overview asks for: for a Rating the periods of its listed check-ins (so their notes are read through the same core read the
  * History tab uses), for any other Metric the rows it lists. */
-export function noteReadFor(metric: { kind?: string | null }, points: { period: string; value: number }[], rows: { id: number; period_start: string }[]) {
+export function noteReadFor(metric: { kind?: string | null }, points: { period: string; value: number }[], rows: { id: number; period_start: string }[], checkIns: { period: string; value: number }[] | null = null) {
   if (metric.kind !== "rating") return { history: false, rows, points };
-  return { history: true, rows: points.slice(-CHECK_INS_LISTED).map((p) => ({ id: 0, period_start: p.period })), points };
+  const listed = checkIns ?? points; // The check-ins as recorded (Not applicable among them) where the page has read them.
+  return { history: true, rows: listed.slice(-CHECK_INS_LISTED).map((p) => ({ id: 0, period_start: p.period })), points: listed };
 }
 
 /** The two blocks of a Rating's Overview, drawn from its values (oldest first) and the notes the core gave this person. `mark` is the mark of a value not approved yet;
  * `offer` is the Check in button's offer, only for someone who submits the Rating. */
-export function ratingBlocks(metric: { scale?: unknown; polarity: string; period: Period }, words: { period: (start: string) => string; short: (start: string) => string; unapproved: (start: string) => ReactNode }, values: { period: string; value: number }[], notes: Record<string, { words: string }[]> | undefined, button: ReactNode): { latest: ReactNode; history: ReactNode; timeline: ReactNode } {
+export function ratingBlocks(metric: { scale?: unknown; polarity: string; period: Period }, words: { period: (start: string) => string; short: (start: string) => string; unapproved: (start: string) => ReactNode }, checkIns: { period: string; value: number }[] | null, notes: Record<string, { words: string }[]> | undefined, button: ReactNode): { latest: ReactNode; history: ReactNode; timeline: ReactNode } {
+  const values = checkIns ?? [];
   const view = scaleView(metric.scale, metric.polarity);
   const row = (p: { period: string; value: number } | undefined): CheckInRow | null => (p ? { label: words.period(p.period), value: p.value, note: notes?.[p.period]?.[0]?.words ?? null } : null);
   const last = values.at(-1);

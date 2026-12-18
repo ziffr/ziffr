@@ -61,6 +61,7 @@ import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
+import { ratingCheckIns, nothingToDraw } from "./rating-check-ins";
 import { ScaleSettings, noteReadFor, ratingBlocks, tabsFor } from "./rating-overview";
 import { CopyRating } from "./copy-rating";
 import { OpenQuestions } from "./overview-aside";
@@ -224,7 +225,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const obs = rowsShown ? (await getLastValues(metric.id, 12)).reverse() : [];
   // A Rating's Overview reads its last check-ins as recorded, Not applicable (-1) among them: the series above leave -1 out (the one reader, rating-reader.ts), so a
   // Rating's blocks and its timeline take the values here, one per period (the latest of the period wins). Never drawn as numbers.
-  const checkIns = rating && tab === "overview" ? [...new Map((await getLastValues(metric.id, 12)).map((o) => [o.period_start, { period: o.period_start, value: o.value }])).values()] : null;
+  const checkIns = await ratingCheckIns(metric.id, rating, tab);
   // Feeds are Submitters but nobody's colleague: the names of only those this page shows, as its Submitters or as
   // the senders of its values, so both say where a value came from.
   const feeds = tab === "history" ? {} : await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
@@ -247,7 +248,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const [otherNames, createdNote, tagsLeftOff] = await Promise.all([otherNamesP, createdNoteP, tagsLeftOffP]);
 
   // Value Notes as the core gives them to this person (spec 0064); only the Overview shows the latest one, the History tab reads its own.
-  const notes = tab === "overview" ? await metricNotes(actor, metric, noteReadFor(metric, checkIns ?? all, obs)) : null;
+  const notes = tab === "overview" ? await metricNotes(actor, metric, noteReadFor(metric, all, obs, checkIns)) : null;
 
   // The links that switch one card of the Overview keep what the other cards show.
   const kept: Record<string, string> = { ...(sp.range === "all" ? { range: "all" } : {}), ...(sp.full ? { full: "1" } : {}), ...(sp.bp ? { bp: sp.bp } : {}) };
@@ -255,7 +256,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const chart = chartRange(all, metric.period, sp.range === "all");
   const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
   // A Rating's Overview is its own two blocks (the latest Step with its Scale, the last check-ins), not the figures, Comparisons and Breakdown of a number.
-  const ratingParts = rating ? ratingBlocks(metric, { period: (start) => periodLabel(start, metric.period, yearStart), short: (start) => periodLabel(start, metric.period, yearStart, true), unapproved: (start) => (kind.unapproved.includes(start) ? mark(start) : undefined) }, checkIns ?? [], notes?.noted, recordOffer ? <div><RecordValue offer={recordOffer} /></div> : undefined) : null;
+  const ratingParts = rating ? ratingBlocks(metric, { period: (start) => periodLabel(start, metric.period, yearStart), short: (start) => periodLabel(start, metric.period, yearStart, true), unapproved: (start) => (kind.unapproved.includes(start) ? mark(start) : undefined) }, checkIns, notes?.noted, recordOffer ? <div><RecordValue offer={recordOffer} /></div> : undefined) : null;
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
   const header = {
@@ -301,7 +302,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {ratingParts ? ratingParts.latest : <LatestFigures canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
-          {derivedProblem || (checkIns ? checkIns.length === 0 : points.length === 0) ? (
+          {derivedProblem || nothingToDraw(checkIns, points) ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={recordOffer} />
           ) : ratingParts ? (
             // A Rating's values are Steps: its check-ins over time, never the number chart.
@@ -358,7 +359,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                     : <span className="text-muted-foreground">Not written down yet.{canEdit ? " Add it with Edit details." : ""}</span>}
                 </Row>
               </SettingsGroup>
-              <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} scale={rating ? <ScaleSettings scale={metric.scale} polarity={metric.polarity} /> : undefined} />
+              <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method, kind: metric.kind, scale: metric.scale }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
@@ -385,13 +386,14 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
 /** The "Numbers" block of the Settings card: period, format, direction, the target now and how progress to it is measured. */
 // Takes only the fields it shows, never the whole Metric (its formula names inputs the viewer may not see).
-function NumbersGroup({ metric, now, yearStart, attainmentMethod, scale }: { metric: { period: keyof typeof PERIOD_LABEL; format: string; unit: string | null; decimals: number; polarity: keyof typeof POLARITY_LABEL; attainment_method?: unknown }; now: { words: string; fromSeries: boolean; period: string }; yearStart: Parameters<typeof periodLabel>[2]; attainmentMethod: Parameters<typeof methodFor>[1]; /** Given for a Rating: its Scale, read only, in place of the rows that only mean something for a number (format, decimals, target, progress). */ scale?: React.ReactNode }) {
-  if (scale) {
+function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { period: keyof typeof PERIOD_LABEL; format: string; unit: string | null; decimals: number; polarity: keyof typeof POLARITY_LABEL; attainment_method?: unknown; kind?: string | null; scale?: unknown }; now: { words: string; fromSeries: boolean; period: string }; yearStart: Parameters<typeof periodLabel>[2]; attainmentMethod: Parameters<typeof methodFor>[1]}) {
+  // A Rating: its Scale read only, in place of the rows that only mean something for a number (format, decimals, target, progress).
+  if (metric.kind === "rating") {
     return (
       <SettingsGroup title="Rating">
         <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>
         <Row k="Better when">{BETTER_WHEN[metric.polarity] ?? POLARITY_LABEL[metric.polarity]}</Row>
-        <Row k="The Scale" help="The Scale can't be changed.">{scale}</Row>
+        <Row k="The Scale" help="The Scale can't be changed."><ScaleSettings scale={metric.scale} polarity={metric.polarity} /></Row>
       </SettingsGroup>
     );
   }
