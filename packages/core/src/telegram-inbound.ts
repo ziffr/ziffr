@@ -21,7 +21,7 @@ import { settingsInEffect } from "./settings-in-effect";
 import { callTelegram, telegramEnabled, telegramOn, telegramPolling, telegramWebhookSecret } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
 import { routeWords } from "./chat-router";
-import { isCapturePress, pressedCapture, takeUnaskedTelegram, takeWorkspaceCommandTelegram } from "./telegram-capture";
+import { isCapturePress, pressedCapture, takeUnaskedTelegram, takeWorkspaceCommandTelegram, telegramKnows } from "./telegram-capture";
 import { forgetTelegramUser, isTelegramId, linkTelegramByCode, personOfTelegramUser, type TelegramLinkOutcome } from "./telegram-people";
 import { isTelegramTestCode, takeTelegramTestAnswer, takeTelegramTestStart } from "./installation-telegram-test";
 import { trialEnded } from "./trials";
@@ -156,12 +156,19 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
   if (typeof repliedTo !== "number" || !Number.isSafeInteger(repliedTo) || repliedTo <= 0) {
     // The person's own words, replying to nothing, are a value sent without being asked. A forwarded message, one sent
     // through another bot or a command is not.
-    if (ownWords(msg, text)) {
+    // /ziffr, /ziffr week and /ziffr my week are the one command that is taken as words (spec 0119): the router answers them.
+    const ziffr = routed.step === 2 && (routed.command === "round_up" || routed.command === "my_week") && /^\/ziffr(?:@\w{1,64})?(?:\s|$)/i.test(text);
+    if (ziffr || ownWords(msg, text)) {
       const taken = await takeUnaskedTelegram({ userId, chatId, messageId: Number(msg.message_id) || undefined, text, quiet: () => quiet(userId) }, effects.submission);
       if (taken) return taken;
     }
     // Otherwise it is never taken for an answer: guessing which message it answers could record a number for the wrong Metric.
     if (await quiet(userId)) return none("too_many");
+    // An account nobody linked gets the one plain line, naming no Workspace and no Metric (spec 0119).
+    if (ziffr && !(await telegramKnows(userId, chatId))) {
+      await telegramSay(chatId, "I do not know you yet. Link your account first: choose “Connect Telegram” in Ziffr, on the Connectors page or on your personal form.", Number(msg.message_id) || undefined);
+      return none("hint");
+    }
     await telegramSay(chatId, "To answer, reply to the message you are answering: swipe it to the left, or press and hold it and choose Reply.", Number(msg.message_id) || undefined);
     return none("hint");
   }

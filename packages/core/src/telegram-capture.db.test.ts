@@ -6,7 +6,7 @@ import { captureValue } from "./capture";
 import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
 import { db } from "./db";
 import { claimKeptMessage, listKeptMessages } from "./kept-messages";
-import { setTelegramEnabled } from "./telegram-connection";
+import { setTelegramEnabled, TELEGRAM_COMMANDS } from "./telegram-connection";
 import { receiveTelegramUpdate } from "./telegram-inbound";
 import { setQuickAdd } from "./workspace-settings";
 import { workspaceToday } from "./workspace-clock";
@@ -159,6 +159,32 @@ describe("a value sent to the bot without being asked", () => {
     await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.ann);
     expect(await send(text(s.user, "Calories 900"))).toBe("hint");
     expect(await count(s.m.id)).toBe(0);
+  });
+
+  it("answers /ziffr through the router with the Round-up, never with a Metric the person may not see, and ignores a group", async () => {
+    const s = await setup();
+    const secret = await s.w.metric(s.sara, { name: "Secret margin" });
+    await s.w.value(secret.id, "2020-01-01", 4321, s.sara);
+    expect(TELEGRAM_COMMANDS.map((c) => c.command)).toContain("ziffr");
+    for (const ask of ["/ziffr", "/ziffr week", "/ziffr my week", "/ziffr@ziffr_bot month"]) {
+      expect(await send(text(s.user, ask))).toBe("asked");
+      const said = last(s.user).text;
+      expect(said).not.toMatch(/Secret margin|4321|find no number|reply to the message/);
+    }
+    expect(last(s.user).text).toMatch(/Round-up|Your week|Nothing/);
+    expect(await count(s.m.id)).toBe(0);
+    const before = tg.of("sendMessage").length;
+    expect(await send(text(s.user, "/ziffr", { chat: { id: -100123, type: "group" } }))).toBe("ignored");
+    expect(tg.of("sendMessage")).toHaveLength(before);
+  });
+
+  it("tells an account nobody linked only to link first, naming no Workspace or Metric", async () => {
+    const s = await setup();
+    const stranger = id();
+    expect(await send(text(stranger, "/ziffr"))).toBe("hint");
+    const said = last(stranger).text;
+    expect(said).toMatch(/^I do not know you yet\. Link your account first/);
+    expect(said).not.toContain("Calories");
   });
 
   it("is answered with the hint where Quick add or Telegram is off", async () => {
