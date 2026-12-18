@@ -61,7 +61,7 @@ A Metric has a **kind**: Number (today, the default for every existing Metric) o
 
 ## Targets for Ratings
 
-A Rating may have a Target Range (decided). It is a Step to reach, picked from the Scale's Steps in the form ("On track or better"), stored as the Step number and judged green or red like any Target. It is not part of the Scale: the Target can be changed later, the Scale cannot. A Target Series (single periods) is not offered for Ratings in the first slices. Attainment is read on the Step numbers.
+A Rating may have a Target Range (decided). It is a Step to reach, picked from the Scale's Steps in the form ("On track or better"), stored as the Step number and judged green or red like any Target. It is not part of the Scale: the Target can be changed later, the Scale cannot. A Target Series (single periods) is not offered for Ratings, and the core refuses one. The target is stored in `target_min` where higher is better and `target_max` where lower is better, the other cleared; a Rating whose Polarity is "closer to target" has no Step to reach and takes none. The words are "Target met" (the latest Step reaches it or is better) and "Below target"; Not applicable is never judged. A Snapshot or frozen View Link keeps the target of the Metric row it froze. Not an Attainment percentage: a Rating is judged met or below on the Step numbers.
 
 ## Roll-up (decided)
 

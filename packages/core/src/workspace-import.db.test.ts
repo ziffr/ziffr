@@ -416,6 +416,16 @@ describe("a file with a Rating", () => {
     expect(status.counts).toMatchObject({ metrics: 1, values: 1, ratingValuesSkipped: 3 });
     void w;
   });
+  it("keeps a Rating's target Step that is one of the Scale's Steps (Targets for Ratings; the file check refuses any other, see pack-rating-file.test.ts)", async () => {
+    const { person, email } = await importer();
+    const steps = [{ label: "Low", value: 1 }, { label: "High", value: 2 }];
+    const file = (target: object): never => [
+      { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Rated target", timeZone: "Europe/Berlin", yearStart: 1 } },
+      { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+      { kind: "metric", id: "r1", key: "mood", metric: { ...metricDoc, format: "ziffr.metric/4", name: "Mood", kind: "rating", scale: steps, ...target } as never },
+    ] as never;
+    expect(await run(person, file({ targetMin: 2 }))).toMatchObject({ status: "done", problem: null });
+  });
   it("keeps Not applicable (-1) where the Scale has that Step and drops it where it has not", async () => {
     const { person, email } = await importer();
     const steps = [{ label: "Low", value: 1 }, { label: "High", value: 2 }];

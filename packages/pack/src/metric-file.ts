@@ -209,6 +209,14 @@ const FORMAT = {
           else last = st.value;
         });
         if (nulls > 1) at("scale", "has more than one Step without a value.");
+        // The Target of a Rating is one Step to reach (as ratingTargetRefusal in the core): higher is better takes targetMin, lower takes targetMax, a range none.
+        const steps = new Set(m.scale.flatMap((st) => (st.value === null ? [] : [st.value])));
+        const [fit, other] = m.polarity === "lower" ? (["targetMax", "targetMin"] as const) : (["targetMin", "targetMax"] as const);
+        if (m.targetMin !== undefined || m.targetMax !== undefined) {
+          if (m.polarity === "target") at("polarity", "A Rating with a range as its aim has no Step to reach: leave targetMin and targetMax out.");
+          else if (m[other] !== undefined) at(other, `A Rating where ${m.polarity} is better takes its Target as ${fit} only.`);
+          else if (m[fit] !== undefined && !steps.has(m[fit]!)) at(fit, "must be the number of one of the Scale's Steps.");
+        }
       }
       if (m.formula !== undefined) at("kind", "A Derived Metric is a Number; a Rating takes no formula.");
       if (m.submissionRule !== undefined && m.submissionRule !== "overwrite" && m.submissionRule !== "reject") at("submissionRule", "A Rating takes only overwrite or reject.");

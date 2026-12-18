@@ -40,10 +40,10 @@ export function timelineColumns(view: ScaleView, values: readonly { period: stri
 }
 
 /** The picture: Step names (or the two end words of a long Scale) on the left, a dot per period, Not applicable as a hollow circle on its own row beneath. */
-export function RatingTimeline({ view, columns }: { view: ScaleView; columns: TimelineColumn[] }) {
+export function RatingTimeline({ view, columns, target = null }: { view: ScaleView; columns: TimelineColumn[]; /** The Rating's Target (spec 0122): its Step's height (0 worst to 1 best) and words, drawn as a faint band from that Step up and a line at it. */ target?: { at: number; words: string } | null }) {
   if (columns.length === 0 || view.steps.length === 0) return null;
   const hasNa = columns.some((c) => c.state === "na");
-  const spoken = `Check-ins over time, oldest first. ${columns.map((c) => c.words).join("; ")}.`;
+  const spoken = `Check-ins over time, oldest first. ${columns.map((c) => c.words).join("; ")}.${target ? ` Target: ${target.words}.` : ""}`;
   const axis = view.many
     ? [{ key: "best", at: 1, text: view.ends.best }, { key: "worst", at: 0, text: view.ends.worst }]
     : view.steps.map((s, i) => ({ key: String(s.value), at: view.steps.length === 1 ? 0.5 : i / (view.steps.length - 1), text: s.label }));
@@ -53,7 +53,10 @@ export function RatingTimeline({ view, columns }: { view: ScaleView; columns: Ti
         <div aria-hidden="true" className="relative h-28">
           {axis.map((a) => <span key={a.key} className="absolute right-0 max-w-full translate-y-1/2 truncate text-right leading-none" style={{ bottom: `calc(0.375rem + (100% - 0.75rem) * ${a.at})` }} title={a.text}>{a.text}</span>)}
         </div>
-        <div aria-hidden="true" className="flex h-28 min-w-0 gap-0.5 border-b border-border">
+        <div aria-hidden="true" className="relative flex h-28 min-w-0 gap-0.5 border-b border-border">
+          {target && (
+            <div data-testid="timeline-target" className="pointer-events-none absolute inset-x-0 top-0 border-b border-dashed border-foreground/40 bg-good/10" style={{ bottom: `calc(0.375rem + (100% - 0.75rem) * ${target.at})` }} />
+          )}
           {columns.map((c) => (
             <div key={c.period} title={c.words} data-state={c.state} className="relative min-w-0 flex-1">
               {c.step && c.at !== null && (

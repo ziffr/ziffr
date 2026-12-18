@@ -7,6 +7,7 @@ import { goalTileFacts } from "@ziffr/core/goal-tile";
 import { isNotApplicable, ratedValues } from "@ziffr/core/rating-reader";
 import { periodLabel } from "@ziffr/core/periods";
 import { scaleView, stepWords } from "@ziffr/core/scale-view";
+import { judgeRatingTarget, ratingTargetStep, ratingTargetWords, RATING_TARGET_VERDICT_TONE, RATING_TARGET_VERDICT_WORDS } from "@ziffr/core/rating-target";
 import { ScaleBar, TONE_FILL } from "@/components/scale-bar";
 
 /** A period in short words; a period the Metric's own span cannot name is shown as it is stored. */
@@ -28,6 +29,11 @@ export function GoalTile({ metric, data }: { metric: Metric; data: CanvasData })
   const words = naNow ? (view.notApplicable?.label ?? "Not applicable") : step ? stepWords(view, step) : facts.label;
   const before = naNow ? facts.trend.at(-1) : facts.trend.at(-2);
   const beforeStep = before && view.steps.find((s) => s.label === before.label);
+  // The Target is read from the Metric the tile is given, so a Snapshot or frozen View Link shows the Step it had when it was made, never the live one.
+  const targetStep = ratingTargetStep(metric);
+  const targetWords = ratingTargetWords(metric);
+  const target = targetStep !== null && targetWords !== null && view.steps.some((s) => s.value === targetStep) ? { step: targetStep, words: targetWords } : null;
+  const verdict = target ? judgeRatingTarget(metric, points.at(-1)?.value) : null;
   return (
     <div className="flex h-full min-w-0 flex-col justify-center gap-1.5 p-3 text-sm" data-testid="goal-tile">
       <div className="flex min-w-0 items-center gap-2">
@@ -40,7 +46,13 @@ export function GoalTile({ metric, data }: { metric: Metric; data: CanvasData })
         )}
       </div>
       {owner && <span className="break-words text-xs text-muted-foreground">{owner}</span>}
-      <ScaleBar view={view} current={current} now={words ?? undefined} />
+      <ScaleBar view={view} current={current} now={words ?? undefined} target={target} />
+      {target && (
+        <span data-testid="goal-target" className="break-words text-xs text-muted-foreground">
+          Target: {target.words}
+          {verdict && <> · <span className="inline-flex items-center gap-1 font-medium text-foreground"><span aria-hidden="true" className={`size-2 rounded-full ${TONE_FILL[RATING_TARGET_VERDICT_TONE[verdict]]}`} />{RATING_TARGET_VERDICT_WORDS[verdict]}</span></>}
+        </span>
+      )}
       {!words && <span className="text-xs text-muted-foreground">No check-in yet</span>}
       {before && <span className="break-words text-xs text-muted-foreground">Last {said(before.period, metric, data)}: {beforeStep ? stepWords(view, beforeStep) : before.label}</span>}
       {note && <p className="line-clamp-2 break-words text-xs text-muted-foreground">{note}</p>}

@@ -62,7 +62,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
 import { ratingCheckIns, nothingToDraw } from "./rating-check-ins";
-import { ScaleSettings, noteReadFor, ratingBlocks, tabsFor } from "./rating-overview";
+import { ScaleSettings, noteReadFor, ratingBlocks } from "./rating-overview";
+import { RatingTargetCard } from "./rating-target-picker";
+import { ratingTargetStep, ratingTargetWords } from "@ziffr/core/rating-target";
 import { CopyRating } from "./copy-rating";
 import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
@@ -146,9 +148,10 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
   if (!metric) notFound();
-  // A Rating has no Targets tab: its values are Steps, and the tab only offers number targets.
+  // A Rating's Targets tab holds its one Target, a Step to reach (spec 0122), not targets by period.
   const rating = metric.kind === "rating";
-  const { tabs, tab } = tabsFor(metric, TABS, asked) as { tabs: typeof TABS; tab: Tab };
+  const tabs = TABS;
+  const tab = asked;
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
   const visible = await visibleMetricIds(viewer, metrics);
@@ -325,7 +328,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         </div>
       )}
 
-      {tab === "targets" && (
+      {tab === "targets" && rating && <RatingTargetCard metricId={metric.id} scale={metric.scale} polarity={metric.polarity} targetMin={metric.target_min} targetMax={metric.target_max} canEdit={canEdit} ownerName={peopleById[metric.owner_id]?.name ?? "the owner"} />}
+
+      {tab === "targets" && !rating && (
         <PageCard title="Targets and planned values" className="layout-reading">
           <TargetsExplained metric={shown} style={numberStyle} />
           {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
@@ -359,7 +364,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                     : <span className="text-muted-foreground">Not written down yet.{canEdit ? " Add it with Edit details." : ""}</span>}
                 </Row>
               </SettingsGroup>
-              <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method, kind: metric.kind, scale: metric.scale }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
+              <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method, kind: metric.kind, scale: metric.scale, target_min: metric.target_min, target_max: metric.target_max }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
@@ -386,14 +391,15 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
 /** The "Numbers" block of the Settings card: period, format, direction, the target now and how progress to it is measured. */
 // Takes only the fields it shows, never the whole Metric (its formula names inputs the viewer may not see).
-function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { period: keyof typeof PERIOD_LABEL; format: string; unit: string | null; decimals: number; polarity: keyof typeof POLARITY_LABEL; attainment_method?: unknown; kind?: string | null; scale?: unknown }; now: { words: string; fromSeries: boolean; period: string }; yearStart: Parameters<typeof periodLabel>[2]; attainmentMethod: Parameters<typeof methodFor>[1]}) {
+function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { period: keyof typeof PERIOD_LABEL; format: string; unit: string | null; decimals: number; polarity: keyof typeof POLARITY_LABEL; attainment_method?: unknown; kind?: string | null; scale?: unknown; target_min?: unknown; target_max?: unknown }; now: { words: string; fromSeries: boolean; period: string }; yearStart: Parameters<typeof periodLabel>[2]; attainmentMethod: Parameters<typeof methodFor>[1]}) {
   // A Rating: its Scale read only, in place of the rows that only mean something for a number (format, decimals, target, progress).
   if (metric.kind === "rating") {
     return (
       <SettingsGroup title="Rating">
         <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>
         <Row k="Better when">{BETTER_WHEN[metric.polarity] ?? POLARITY_LABEL[metric.polarity]}</Row>
-        <Row k="The Scale" help="The Scale can't be changed."><ScaleSettings scale={metric.scale} polarity={metric.polarity} /></Row>
+        <Row k="Target" help="The Step this Rating should reach. Set it on the Targets tab.">{ratingTargetWords(metric) ?? "No target"}</Row>
+        <Row k="The Scale" help="The Scale can't be changed."><ScaleSettings scale={metric.scale} polarity={metric.polarity} target={ratingTargetStep(metric)} /></Row>
       </SettingsGroup>
     );
   }

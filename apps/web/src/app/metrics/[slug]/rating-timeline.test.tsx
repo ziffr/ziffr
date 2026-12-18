@@ -60,3 +60,16 @@ describe("RatingTimeline", () => {
     expect(html).toContain("min-w-0 flex-1");
   });
 });
+
+describe("the target on the timeline", () => {
+  it("draws a faint band at the target Step and says it in the text for the chart", () => {
+    const cols = timelineColumns(view, [{ period: A, value: 1 }, { period: B, value: 4 }], "week", words);
+    const html = renderToStaticMarkup(<RatingTimeline view={view} columns={cols} target={{ at: 2 / 3, words: "On track or better" }} />);
+    expect(html).toContain('data-testid="timeline-target"');
+    expect(html).toContain("Target: On track or better.");
+  });
+  it("draws nothing without a target", () => {
+    const cols = timelineColumns(view, [{ period: A, value: 1 }], "week", words);
+    expect(renderToStaticMarkup(<RatingTimeline view={view} columns={cols} />)).not.toContain("timeline-target");
+  });
+});

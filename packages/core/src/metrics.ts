@@ -48,7 +48,7 @@ import { cleanOtherNames, otherNameKey, OTHER_NAMES_MAX, otherNamesFrom, storedO
 import { otherNamesFromEntry, releaseKitWords } from "./pack-other-names";
 import { REMOVED_BEFORE_SENT } from "./asked-message";
 import { assertFeature } from "./feature-access";
-import { isTargetStep, ratingChangeRefusal, RATING_SUBMISSION_RULES, readScale, scaleFromChoice, scaleOf, type Scale } from "./rating-scale";
+import { ratingChangeRefusal, ratingTargetRefusal, RATING_SUBMISSION_RULES, readScale, scaleFromChoice, scaleOf, type Scale } from "./rating-scale";
 
 const ALL_SOURCES: string[] = SOURCES;
 
@@ -149,7 +149,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   if (isRating) {
     await assertFeature(actor, "goals_ratings");
     scale = scaleFromChoice(input.scalePreset ?? (input.scale === undefined ? undefined : "custom"), input.scale);
-    for (const t of [numOrNull(input.targetMin), numOrNull(input.targetMax)]) if (!isTargetStep(scale, t)) throw new Refused("A Rating's target is one of the Steps of its Scale.");
+    const targetWhy = ratingTargetRefusal(scale, pick(input.polarity, POLARITIES, "higher"), numOrNull(input.targetMin), numOrNull(input.targetMax));
+    if (targetWhy) throw new Refused(targetWhy);
     // A visitor of the demo types Step labels like any other words: they pass the text rules (nothing outside a visit).
     scale = readScale(scale.map((st) => ({ ...st, label: visitorText(actor, st.label, "name") })));
     // Steps are never added up or kept as a sum: a Rating replaces the period's Step or refuses a second one.
@@ -382,20 +383,19 @@ export async function removeValuesAndHistory(ws: string, metricId: number): Prom
   must(await db().from("observation_history").delete().eq("workspace_id", ws).eq("metric_id", metricId));
 }
 
-/** The one rule for a series of a Rating (spec 0122), shared by every way to write one: no forecast, and a Target is a Step of its Scale.
- * `values` are the numbers to save (null where a row has none, which a Rating's Target refuses). Refused before anything is written. */
-export function assertSeriesFitsRating(m: { kind?: string | null; scale?: unknown }, kind: "target" | "projection", values: (number | null)[]): void {
+/** The one rule for a series of a Rating (spec 0122), shared by every way to write one: no forecast and no target by period (its one Target is a Step, set on the Metric). Refused before anything is written. */
+export function assertSeriesFitsRating(m: { kind?: string | null }, kind: "target" | "projection"): void {
   if (m.kind !== "rating") return;
   if (kind === "projection") throw new Refused("A Rating has no forecast: its values are Steps.");
-  const scale = scaleOf(m.scale) ?? [];
-  if (!values.every((v) => v !== null && isTargetStep(scale, v))) throw new Refused("A Rating's target is one of the Steps of its Scale.");
+  // A Rating has one Target, a Step to reach (spec 0122), not a target for each period.
+  throw new Refused("A Rating has one target, a Step to reach, and none for single periods. Set it on the Metric.");
 }
 
 /** The Metric owner saves Target Series or Projection rows edited in a table, as period start and value. Rows with a
  * period or value that cannot be read are refused as a whole, since the table checked them already. */
 export async function saveSeriesRows(actor: Actor, metricId: number, kind: "target" | "projection", rows: unknown, note: string) {
   const m = await seriesOwnerMetric(actor, metricId, kind);
-  assertSeriesFitsRating(m, kind, Array.isArray(rows) ? rows.map((r) => (typeof r?.value === "number" ? r.value : null)) : []);
+  assertSeriesFitsRating(m, kind);
   // A visitor of the demo saves at most 60 rows, within two years of today, of reasonable numbers; the note is words (spec 0051, ticket 11).
   visitorSeries(actor, rows);
   note = String(visitorOptionalText(actor, String(note ?? ""), "name"));
@@ -699,8 +699,9 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   }
   // A Rating's description keeps its Scale's meaning: the final targets are Steps, nothing numeric about it changes, and a second check-in never adds up (spec 0122).
   if (m.kind === "rating") { const why = ratingChangeRefusal(m as Record<string, unknown>, update); if (why) throw new Refused(why); }
-  const lo = (update.target_min ?? m.target_min) as number | null;
-  const hi = (update.target_max ?? m.target_max) as number | null;
+  // An end sent as null is cleared, so it does not fall back to the old one (a Rating moves its Step from one end to the other).
+  const lo = ("target_min" in update ? update.target_min : m.target_min) as number | null;
+  const hi = ("target_max" in update ? update.target_max : m.target_max) as number | null;
   if (lo !== null && hi !== null && Number(lo) > Number(hi)) throw new Error("The lower target is above the upper one.");
   // An expected value cannot lie outside what the Metric can hold: a Target Range and every Target Series value stay inside (spec 0107).
   if (rangeNext !== rangeNow || "target_min" in update || "target_max" in update) assertTargetRangeInside(rangeNext, lo === null ? null : Number(lo), hi === null ? null : Number(hi));
