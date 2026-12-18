@@ -280,11 +280,16 @@ describe("changing a Rating's description", () => {
     const r = await createRating(x.actor, { name: "Trust", scalePreset: "1-5", targetMin: 3 }, fx());
     return { ...x, r };
   }
-  it("takes a target that is a Step, and refuses one that is not, in either bound", async () => {
+  it("takes one Step as target, in the bound its Polarity fits, and refuses the rest", async () => {
     const { actor, r } = await rated();
-    await updateMetricDetails(actor, r.id, { targetMin: 4, targetMax: 5 });
+    // Higher is better (the default): the target is the lowest Step that counts, in target_min.
+    await updateMetricDetails(actor, r.id, { targetMin: 4 });
     await expect(updateMetricDetails(actor, r.id, { targetMin: 4.5 })).rejects.toBeInstanceOf(Refused);
-    await expect(updateMetricDetails(actor, r.id, { targetMax: 6 })).rejects.toBeInstanceOf(Refused);
+    await expect(updateMetricDetails(actor, r.id, { targetMin: 6 })).rejects.toBeInstanceOf(Refused);
+    await expect(updateMetricDetails(actor, r.id, { targetMin: -1 })).rejects.toBeInstanceOf(Refused);
+    // The upper bound does not fit higher is better, and both ends at once are refused.
+    await expect(updateMetricDetails(actor, r.id, { targetMax: 5 })).rejects.toBeInstanceOf(Refused);
+    await expect(updateMetricDetails(actor, r.id, { targetMin: null, targetMax: 5 })).rejects.toBeInstanceOf(Refused);
     await updateMetricDetails(actor, r.id, { targetMin: null, targetMax: null });
   });
   it("refuses a change of aggregation, unit, side, format or decimals; the same sent back is no change", async () => {
@@ -323,15 +328,15 @@ describe("changing a Rating's description", () => {
 });
 
 describe("a Rating's series and formula, whichever way they are written", () => {
-  it("takes no Projection and only Steps as Targets through the API too, writing nothing when refused", async () => {
+  it("takes no Projection and no Target Series through the API too, writing nothing when refused", async () => {
     const { actor } = await owned();
     const expires = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     const key = (await actorForKey((await createAccessKey(actor, { name: "S", scopes: ["metrics:write", "metrics:read", "metrics:edit"] as never, expiresOn: expires })).secret)) as KeyActor;
     const r = await createRating(actor, { name: "Mood", scalePreset: "1-5" }, fx());
     await expect(setSeriesWithKey(key, r.slug, "projection", [{ period: thisMonth(), value: 3 }])).rejects.toBeInstanceOf(MetricChangeRefused);
     await expect(setSeriesWithKey(key, r.slug, "target", [{ period: thisMonth(), value: 3.5 }])).rejects.toBeInstanceOf(MetricChangeRefused);
+    await expect(setSeriesWithKey(key, r.slug, "target", [{ period: thisMonth(), value: 4 }])).rejects.toBeInstanceOf(MetricChangeRefused);
     expect((await db().from("series_values").select("period_start").eq("metric_id", r.id)).data ?? []).toHaveLength(0);
-    await setSeriesWithKey(key, r.slug, "target", [{ period: thisMonth(), value: 4 }]);
   });
   it("is kept out of a formula when a Number's formula is changed", async () => {
     const { actor } = await owned();
