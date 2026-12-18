@@ -56,6 +56,14 @@ async function assertManyRatings(workspaceId: string, ids: readonly number[], fr
 /** Whether these settings make a widget of this kind read "all Ratings I may see" (a Goals overview with `ratingSource: "all"`). */
 export const readsAllRatings = (template: string | null | undefined, settings: unknown): boolean => template === GOALS_OVERVIEW_KIND && !!settings && typeof settings === "object" && (settings as { ratingSource?: unknown }).ratingSource === "all";
 
+/** Whether `next` reads "all Ratings" while `now` (the same widget as it is today, if any) did not: the case that needs the plan check. Kept here so callers add no branches of their own. */
+export const becomesAllRatings = (next: { template?: unknown; settings?: unknown }, now?: { template?: unknown; settings?: unknown } | null): boolean =>
+  readsAllRatings(next.template as string | undefined, next.settings) && !readsAllRatings(now?.template as string | undefined, now?.settings);
+
+/** The same for a widget set: `w` reads "all Ratings" and no widget of `open` (the set as it is today) does. */
+export const becomesAllInSet = (w: { template?: unknown; settings?: unknown }, open: readonly { template?: unknown; settings?: unknown }[]): boolean =>
+  readsAllRatings(w.template as string | undefined, w.settings) && !open.some((x) => readsAllRatings(x.template as string | undefined, x.settings));
+
 /** The Goal tile's own rule: one Rating of this Workspace, nothing else, and a plan that has Ratings and Goals for what is newly added. */
 async function assertGoalTile(workspaceId: string, ids: readonly number[], fresh: readonly number[]): Promise<void> {
   if (ids.length !== 1 || (await ratingIdsAmong(workspaceId, ids)).length !== 1) throw new Refused(GOAL_TILE_NEEDS_A_RATING);
