@@ -17,14 +17,15 @@ const reads = async (name: string, input: Record<string, unknown>, facts: Facts)
     const slug = String(input.slug);
     const m = visible.has(slug) ? ASK_FIXTURE[slug as keyof typeof ASK_FIXTURE] : undefined;
     if (!m) return giveResult(facts, name, { error: ASK_NOT_FOUND });
-    const from = typeof input.from === "string" ? input.from : "0000-01-01";
-    const to = typeof input.to === "string" ? input.to : "9999-12-31";
+    // A month written as YYYY-MM is read as its first and last day (a model often writes it so).
+    const from = typeof input.from === "string" ? input.from.replace(/^(\d{4}-\d{2})$/, "$1-01") : "0000-01-01";
+    const to = typeof input.to === "string" ? input.to.replace(/^(\d{4}-\d{2})$/, "$1-31") : "9999-12-31";
     facts.metrics.set(slug, { slug, name: m.name, period: "month", unit: m.unit, unit_position: "after", decimals: 0, values: new Map(Object.entries(m.values).filter(([p]) => p >= from && p <= to)), fetched: true, ranges: [[from, to]] });
     return giveResult(facts, name, { slug, name: m.name, description: m.description, values: Object.entries(m.values).map(([period, value]) => ({ period, value })) });
   }
   return giveResult(facts, name, { error: "That could not be read." });
 };
-const writer = { value: (f: { unit: string | null }, v: number) => `${v.toLocaleString("en-US")}${f.unit ? ` ${f.unit}` : ""}`, period: (_f: unknown, s: string) => s.slice(0, 7), resolve: async (_f: unknown, d: string) => d };
+const writer = { value: (f: { unit: string | null }, v: number) => `${v.toLocaleString("en-US")}${f.unit ? ` ${f.unit}` : ""}`, period: (_f: unknown, s: string) => s.slice(0, 7), resolve: async (_f: unknown, d: string) => (/^\d{4}-\d{2}(-\d{2})?$/.test(d) ? `${d.slice(0, 7)}-01` : d) };
 
 /** The tool calls of a scenario asked about a Metric that does not exist (its twin), for the replay. */
 export const twinRecorded = (s: AskScenario) =>
