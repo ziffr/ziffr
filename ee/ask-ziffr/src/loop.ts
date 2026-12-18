@@ -25,6 +25,9 @@ const SYSTEM = [
   "Add `reading` only to say in at most two short sentences what the figures show; no numbers or figures of any kind (Ziffr writes them), no links.",
 ].join("\n");
 
+/** Said once to a model that ended its turn with no tool call; fixed words, nothing from the question or from tool results. */
+const NUDGE = "Call give_answer now with the figures and Takeaways to show.";
+
 /** What the loop needs from outside. */
 export type LoopDeps = {
   openKey(actor: Actor): Promise<{ kind: "ready"; provider: ModelProviderId; key: string; capPerson: number; capWorkspace: number } | { kind: "off" }>;
@@ -68,6 +71,7 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   let inTok = 0;
   let outTok = 0;
   let steps = 0;
+  let nudged = false;
   let outcome: AskOutcome = "answered";
   let text: string | null = null;
 
@@ -100,6 +104,14 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
       const plan = parsePlan(give.input);
       text = plan ? await composeAnswer(plan, facts, writer) : `${UNCHECKED}.`;
       break;
+    }
+    if (!uses.length && !nudged && steps < CAPS.steps) {
+      // The model only talked (no tool, no plan): once per question it is asked to call give_answer. The nudge is a step and its tokens count in the caps.
+      nudged = true;
+      steps++;
+      if (turn.blocks.length) messages.push({ role: "assistant", content: turn.blocks });
+      messages.push({ role: "user", content: NUDGE });
+      continue;
     }
     if (!uses.length) {
       // No tool and no plan: the model only talked. Its words are not shown as Ziffr's; nothing was found.

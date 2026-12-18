@@ -155,6 +155,33 @@ describe("the reading", () => {
   });
 });
 
+describe("a model that ends its turn with no tool call", () => {
+  const talk = (inT = 100): ChatTurn => turn([{ type: "text", text: "Let me think about it." } as ChatBlock], inT, 50);
+  const give = turn([use("give_answer", { items: [{ type: "figure", metric: "revenue" }] }, "tu_g")]);
+  it("is asked once to call give_answer with fixed words, then answers", async () => {
+    const { d, seen, recorded } = deps([turn([use("get_metric", { slug: "revenue" })]), talk(), give]);
+    const r = (await runAsk(d, actor, "How is revenue?", "slack")) as { text: string };
+    expect(r.text).toContain("Revenue, 2026-11: 1,500 EUR");
+    const nudges = seen.filter((q) => q.messages.some((m) => m.content === "Call give_answer now with the figures and Takeaways to show."));
+    expect(nudges.length).toBe(1);
+    // The nudge is a step and its tokens count: 3 calls of 100 in and 50 out.
+    expect(recorded[0]).toMatchObject({ inputTokens: 300, outputTokens: 150, outcome: "answered" });
+  });
+  it("keeps the fixed sentence when it ends twice, and nudges only once", async () => {
+    const { d, seen } = deps([talk(), talk(), give]);
+    const r = (await runAsk(d, actor, "x", "slack")) as { text: string };
+    expect(r.text).toBe("I could not answer that from the numbers you may see.");
+    expect(seen.length).toBe(2);
+  });
+  it("is not nudged when no step is left", async () => {
+    const reads = Array.from({ length: 6 }, (_, i) => turn([use("get_metric", { slug: "revenue" }, `tu_${i}`)]));
+    const { d, seen } = deps([...reads, talk()]);
+    const r = (await runAsk(d, actor, "x", "slack")) as { text: string };
+    expect(r.text).toBe("I could not answer that from the numbers you may see.");
+    expect(seen.length).toBe(7);
+  });
+});
+
 describe("the caps and refusals, in words", () => {
   it("stops after 6 tool steps and says what was found", async () => {
     const replies = Array.from({ length: 8 }, (_, i) => turn([use("get_metric", { slug: "revenue" }, `tu_${i}`)]));
