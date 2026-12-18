@@ -6,10 +6,11 @@
 import { randomUUID } from "node:crypto";
 import type { Actor } from "./actor";
 import { db } from "./db";
-import { audit } from "./audit-log";
+import { audit, recordAudit } from "./audit-log";
 import { dayOf } from "./ask-usage";
 import { openOne, sealRow } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
+import { isMemberOf } from "./page-data";
 import { personBlockedIn } from "./user-block";
 import { trialEnded } from "./trials";
 import { askZiffrInstallationOn } from "./ask-ziffr-switch";
@@ -43,17 +44,25 @@ export type ChatProposalExecutor = {
   run(actor: Actor, args: unknown, proposalId: string): Promise<{ sentence: string; result: Record<string, unknown> }>;
 };
 
-/** The switches checked again when Yes is pressed (spec 0123, step 3), as plain words for the one that is off, else null. */
+/** A check that says no in plain words, or null where it has nothing against it. */
 export type ChatProposalGuards = (actor: Actor) => Promise<string | null>;
 
-/** The default guards: the person is not blocked, the trial has not ended, Ask Ziffr is on for the installation. The Workspace's "chat
- * writes" switch is ticket 6's: until it exists, writes are OFF, so nothing runs by default. */
-export const defaultChatProposalGuards: ChatProposalGuards = async (actor) => {
+/** Whether the Workspace's "chat writes" switch is on, as plain words for "off", else null. It is ticket 6's to implement (the setting does
+ * not exist yet), so by default writes are OFF and nothing runs. Kept apart from the checks below so that replacing it cannot skip them. */
+export const defaultChatWritesOn: ChatProposalGuards = async () => "Recording in chat is switched off for this Workspace.";
+
+/** The checks every press of Yes passes, in this order and always: the person is a member now, is not blocked (account or Organisation Block),
+ * the trial or plan has not ended, Ask Ziffr is on for the installation, then the Workspace's chat writes switch. An extra guard from the caller
+ * runs only after them and can only add a refusal. */
+export async function chatProposalRefusal(actor: Actor, deps: { chatWritesOn?: ChatProposalGuards; extraGuard?: ChatProposalGuards } = {}): Promise<string | null> {
+  if (!(await isMemberOf(actor.personId, actor.workspaceId))) return "You are not a member of this Workspace.";
   if (await personBlockedIn(actor.personId, actor.workspaceId)) return "You can't do that in this Workspace right now.";
   if (await trialEnded(actor.workspaceId)) return "This Workspace's trial has ended, so nothing can be recorded.";
   if (!(await askZiffrInstallationOn())) return "Ask Ziffr is switched off.";
-  return "Recording in chat is switched off for this Workspace.";
-};
+  const off = await (deps.chatWritesOn ?? defaultChatWritesOn)(actor);
+  if (off) return off;
+  return (await deps.extraGuard?.(actor)) ?? null;
+}
 
 const SAID = {
   none: "I can't find that. Ask me again.",
@@ -75,6 +84,12 @@ async function argsHash(workspaceId: string, kind: string, args: string): Promis
   const hash = (await workspaceCipher(workspaceId)).blindIndex("chat_proposals.args_hash", `${kind}\n${args}`);
   if (!hash) throw new Error("The change could not be prepared. Try again in a moment.");
   return hash;
+}
+
+/** Whether the stored hash is the keyed hash of these arguments under ANY valid key version: a Workspace Key change must not make an open
+ * proposal refuse (the hash is taken under the version of the day it was made). */
+async function argsHashMatches(workspaceId: string, kind: string, args: string, stored: string): Promise<boolean> {
+  return (await workspaceCipher(workspaceId)).blindIndexes("chat_proposals.args_hash", `${kind}\n${args}`).includes(stored);
 }
 
 /** What is given to make a proposal: where it is shown, what it does, and what it shows as the state before. */
@@ -129,8 +144,9 @@ export async function openChatProposal(actor: Actor, id: string, messageId: stri
   const { data, error } = await db().rpc("chat_proposal_open", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_message: messageId });
   if (error) throw new Error("The change could not be shown. Try again in a moment.");
   if (!data) return false;
-  const replaced = ((data as { replaced?: unknown }).replaced as string[] | undefined) ?? [];
-  for (const old of replaced) await audit(actor, { kind: "ask_ziffr.proposal_replaced", object: { type: "person", id: actor.personId }, details: { replaced: old } });
+  // One open proposal per person spans Workspaces: the line for a replaced one goes to ITS Workspace's Audit Log, not to this one's.
+  const replaced = ((data as { replaced?: unknown }).replaced as { id: string; workspace_id: string }[] | undefined) ?? [];
+  for (const old of replaced) await recordAudit(old.workspace_id, actor.personId, { kind: "ask_ziffr.proposal_replaced", object: { type: "person", id: actor.personId }, details: { replaced: old.id } });
   return true;
 }
 
@@ -167,7 +183,7 @@ export async function declineChatProposal(actor: Actor, id: string, press: ChatP
  * person, Workspace, app, conversation and message; then the switches are checked again, the sealed arguments are opened and their keyed hash is
  * compared with the stored one, the change is checked for staleness, and only then the executor runs. A press that finds nothing to claim does
  * nothing and says why in plain words. The executor never runs twice for one proposal. */
-export async function confirmChatProposal(actor: Actor, id: string, press: ChatPress, deps: { executor: ChatProposalExecutor; guards?: ChatProposalGuards }): Promise<ChatPressAnswer> {
+export async function confirmChatProposal(actor: Actor, id: string, press: ChatPress, deps: { executor: ChatProposalExecutor; chatWritesOn?: ChatProposalGuards; extraGuard?: ChatProposalGuards }): Promise<ChatPressAnswer> {
   if (!uuidLike(id) || !isApp(press.app) || !shortText(press.conversationId) || !shortText(press.messageId) || !shortText(press.eventId)) return { sentence: SAID.none, ran: false, ignored: true };
   const { data, error } = await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: press.app, p_conversation: press.conversationId, p_message: press.messageId, p_event: press.eventId });
   if (error) throw new Error("That could not be saved. Try again in a moment.");
@@ -186,13 +202,13 @@ export async function confirmChatProposal(actor: Actor, id: string, press: ChatP
     return { sentence: words, ran: false, ignored: false };
   };
   try {
-    const off = await (deps.guards ?? defaultChatProposalGuards)(actor);
+    const off = await chatProposalRefusal(actor, deps);
     if (off) return await refuse("switched_off", off);
     const row = await openOne("chat_proposals", actor.workspaceId, { id, args: claim.args, before: claim.before });
     const argsText = typeof row?.args === "string" ? row.args : null;
     const beforeText = typeof row?.before === "string" ? row.before : null;
     // What is run must be what was proposed: the keyed hash of the opened arguments must be the stored one.
-    if (argsText === null || beforeText === null || (await argsHash(actor.workspaceId, claim.kind, argsText)) !== claim.args_hash) return await refuse("changed", SAID.none);
+    if (argsText === null || beforeText === null || !(await argsHashMatches(actor.workspaceId, claim.kind, argsText, claim.args_hash))) return await refuse("changed", SAID.none);
     const stale = await deps.executor.stale(actor, JSON.parse(argsText), JSON.parse(beforeText));
     if (stale) return await refuse("stale", stale);
     const done = await deps.executor.run(actor, JSON.parse(argsText), id);

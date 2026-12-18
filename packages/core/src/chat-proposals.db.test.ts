@@ -87,7 +87,7 @@ describe("a Chat Proposal", () => {
     const { actor, otherActor } = await setup();
     const id = await shown(actor, "msg-1");
     const { executor, runs } = stub();
-    const a = await confirmChatProposal(otherActor, id, press("msg-1"), { executor, guards: allow });
+    const a = await confirmChatProposal(otherActor, id, press("msg-1"), { executor, chatWritesOn: allow });
     expect(a).toMatchObject({ ran: false, ignored: true });
     expect(runs).toEqual([]);
     expect((await row(id)).state).toBe("open");
@@ -100,7 +100,7 @@ describe("a Chat Proposal", () => {
     const id = await shown(actor, "msg-1");
     const { executor, runs } = stub();
     for (const p of [press("msg-1", { conversationId: "D2" }), press("msg-2"), press("msg-1", { app: "telegram" })]) {
-      expect(await confirmChatProposal(actor, id, p, { executor, guards: allow })).toMatchObject({ ran: false, ignored: true });
+      expect(await confirmChatProposal(actor, id, p, { executor, chatWritesOn: allow })).toMatchObject({ ran: false, ignored: true });
     }
     expect(runs).toEqual([]);
     expect((await row(id)).state).toBe("open");
@@ -110,10 +110,10 @@ describe("a Chat Proposal", () => {
     const { actor } = await setup();
     const id = await shown(actor, "msg-1");
     const { executor, runs } = stub();
-    const [a, b] = await Promise.all([confirmChatProposal(actor, id, press("msg-1"), { executor, guards: allow }), confirmChatProposal(actor, id, press("msg-1"), { executor, guards: allow })]);
+    const [a, b] = await Promise.all([confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow }), confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow })]);
     expect(runs).toHaveLength(1);
     expect([a.ran, b.ran].sort()).toEqual([false, true]);
-    const again = await confirmChatProposal(actor, id, press("msg-1"), { executor, guards: allow });
+    const again = await confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow });
     expect(again.sentence).toBe("That was already done.");
     expect(runs).toHaveLength(1);
     const r = await row(id);
@@ -127,7 +127,7 @@ describe("a Chat Proposal", () => {
     expect(new Date((await row(id)).expires_at).getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
     await db().from("chat_proposals").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", id).throwOnError();
     const { executor, runs } = stub();
-    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor, guards: allow });
+    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow });
     expect(a).toMatchObject({ ran: false, ignored: false });
     expect(a.sentence).toContain("took too long");
     expect(runs).toEqual([]);
@@ -143,18 +143,18 @@ describe("a Chat Proposal", () => {
     expect((await row(first)).state).toBe("replaced");
     expect((await row(second)).state).toBe("open");
     const { executor, runs } = stub();
-    const a = await confirmChatProposal(actor, first, press("msg-1"), { executor, guards: allow });
+    const a = await confirmChatProposal(actor, first, press("msg-1"), { executor, chatWritesOn: allow });
     expect(a.sentence).toBe("That was replaced by a newer question.");
     expect(runs).toEqual([]);
     expect(await writes(w.id, me)).toBe(1);
-    expect((await confirmChatProposal(actor, second, press("msg-2"), { executor, guards: allow })).ran).toBe(true);
+    expect((await confirmChatProposal(actor, second, press("msg-2"), { executor, chatWritesOn: allow })).ran).toBe(true);
   });
 
   it("eval 10: a stale proposal is refused and does not run", async () => {
     const { actor } = await setup();
     const id = await shown(actor, "msg-1");
     const { executor, runs } = stub({ staleWords: "Revenue already has a value now." });
-    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor, guards: allow });
+    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow });
     expect(a).toMatchObject({ ran: false, sentence: "Revenue already has a value now." });
     expect(runs).toEqual([]);
     expect((await row(id)).state).toBe("refused");
@@ -164,7 +164,7 @@ describe("a Chat Proposal", () => {
     const { w, me, actor } = await setup();
     const id = await shown(actor, "msg-1");
     const { executor, runs } = stub();
-    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor, guards: async () => "Recording in chat is switched off for this Workspace." });
+    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: async () => "Recording in chat is switched off for this Workspace." });
     expect(a.ran).toBe(false);
     expect(runs).toEqual([]);
     expect((await row(id)).state).toBe("refused");
@@ -172,7 +172,7 @@ describe("a Chat Proposal", () => {
     expect((await auditRowsOf(w.id, "ask_ziffr.proposal_refused")).length).toBe(1);
   });
 
-  it("eval 14: a person blocked in the Workspace is refused by the default switches", async () => {
+  it("eval 14: a person blocked in the Workspace is refused even where the chat writes switch is on", async () => {
     const w = await workspace("Chat proposals blocked"); cleanups.push(w.cleanup);
     const me = await w.person("member", { signIn: true });
     const actor = w.actor(me, "member");
@@ -180,10 +180,45 @@ describe("a Chat Proposal", () => {
     await db().auth.admin.updateUserById(String(prof?.auth_user_id), { ban_duration: "1000h" });
     const id = await shown(actor, "msg-1");
     const { executor, runs } = stub();
-    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor });
+    // The switch is ON here, so the block is what refuses; a caller's extra guard cannot lift it either.
+    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow, extraGuard: allow });
     expect(a.ran).toBe(false);
+    expect(a.sentence).toContain("can't do that");
     expect(runs).toEqual([]);
     expect((await row(id)).state).toBe("refused");
+  });
+
+  it("a person who left the Workspace is refused, and with the switch off nothing runs", async () => {
+    const { w, me, actor } = await setup();
+    const id = await shown(actor, "msg-1");
+    const { executor, runs } = stub();
+    await db().from("memberships").delete().eq("workspace_id", w.id).eq("user_id", me).throwOnError();
+    const a = await confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow });
+    expect(a).toMatchObject({ ran: false, sentence: "You are not a member of this Workspace." });
+    expect(runs).toEqual([]);
+    // The default switch is off until ticket 6: a Workspace member is still refused.
+    const second = await setup();
+    const id2 = await shown(second.actor, "msg-7");
+    expect((await confirmChatProposal(second.actor, id2, press("msg-7"), { executor })).sentence).toContain("switched off");
+    // An extra guard can only add a refusal.
+    const id3 = await shown(second.actor, "msg-8");
+    expect((await confirmChatProposal(second.actor, id3, press("msg-8"), { executor, chatWritesOn: allow, extraGuard: async () => "Not now." })).sentence).toBe("Not now.");
+    expect(runs).toEqual([]);
+  });
+
+  it("a person in two Workspaces has one open proposal; the replaced one is audited in its own Workspace", async () => {
+    const w1 = await workspace("Chat two A"); cleanups.push(w1.cleanup);
+    const w2 = await workspace("Chat two B"); cleanups.push(w2.cleanup);
+    const me = await w1.person("member");
+    await db().from("memberships").insert({ workspace_id: w2.id, user_id: me, role: "member" }).throwOnError();
+    const a1 = w1.actor(me, "member");
+    const a2 = w2.actor(me, "member");
+    const first = await shown(a1, "msg-1");
+    const second = await shown(a2, "msg-2");
+    expect((await row(first)).state).toBe("replaced");
+    expect((await row(second)).state).toBe("open");
+    expect(await auditRowsOf(w1.id, "ask_ziffr.proposal_replaced")).toHaveLength(1);
+    expect(await auditRowsOf(w2.id, "ask_ziffr.proposal_replaced")).toHaveLength(0);
   });
 
   it("eval 22: a send that fails ends as 'not shown', gives the cap back and leaves the older open proposal", async () => {
@@ -194,7 +229,7 @@ describe("a Chat Proposal", () => {
     expect((await row(made.id)).state).toBe("preparing");
     // Nothing can be confirmed before it is shown: no message id is bound yet.
     const { executor, runs } = stub();
-    expect((await confirmChatProposal(actor, made.id, press("msg-9"), { executor, guards: allow })).ran).toBe(false);
+    expect((await confirmChatProposal(actor, made.id, press("msg-9"), { executor, chatWritesOn: allow })).ran).toBe(false);
     expect(await markChatProposalNotShown(actor, made.id)).toBe(true);
     expect((await row(made.id)).state).toBe("not_shown");
     expect((await row(older)).state).toBe("open");
@@ -209,7 +244,7 @@ describe("a Chat Proposal", () => {
     const w2 = await workspace("Chat proposals other"); cleanups.push(w2.cleanup);
     const stranger = await w2.person("owner");
     const { executor, runs } = stub();
-    expect(await confirmChatProposal(w2.actor(stranger, "owner"), id, press("msg-1"), { executor, guards: allow })).toMatchObject({ ran: false, ignored: true });
+    expect(await confirmChatProposal(w2.actor(stranger, "owner"), id, press("msg-1"), { executor, chatWritesOn: allow })).toMatchObject({ ran: false, ignored: true });
     expect(await declineChatProposal(w2.actor(stranger, "owner"), id, press("msg-1"))).toMatchObject({ ignored: true });
     expect(runs).toEqual([]);
     expect((await row(id)).state).toBe("open");
@@ -223,7 +258,7 @@ describe("a Chat Proposal", () => {
     expect((await row(id)).state).toBe("declined");
     expect(await writes(w.id, me)).toBe(0);
     expect((await db().from("ask_usage_days").select("declined, proposals").eq("workspace_id", w.id)).data).toEqual([{ declined: 1, proposals: 1 }]);
-    expect((await confirmChatProposal(actor, id, press("msg-1"), { executor: stub().executor, guards: allow })).sentence).toBe("That was already done.");
+    expect((await confirmChatProposal(actor, id, press("msg-1"), { executor: stub().executor, chatWritesOn: allow })).sentence).toBe("That was already done.");
   });
 
   it("keeps a failed run counted and never runs it again", async () => {
@@ -231,10 +266,10 @@ describe("a Chat Proposal", () => {
     const id = await shown(actor, "msg-1");
     const runs: string[] = [];
     const executor: ChatProposalExecutor = { stale: async () => null, run: async (_a, _b, pid) => { runs.push(pid); throw new Error("down"); } };
-    expect((await confirmChatProposal(actor, id, press("msg-1"), { executor, guards: allow })).ran).toBe(false);
+    expect((await confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow })).ran).toBe(false);
     expect((await row(id)).state).toBe("failed");
     expect(await writes(w.id, me)).toBe(1);
-    await confirmChatProposal(actor, id, press("msg-1"), { executor, guards: allow });
+    await confirmChatProposal(actor, id, press("msg-1"), { executor, chatWritesOn: allow });
     expect(runs).toHaveLength(1);
   });
 
@@ -290,9 +325,9 @@ describe("a Workspace Key change", () => {
     try {
       const { w, actor } = await setup();
       cleanups.push(async () => forgetWorkspaceKey(w.id));
-      const openId = await shown(actor, "msg-k1");
       const doneId = await shown(actor, "msg-k2");
       await declineChatProposal(actor, doneId, press("msg-k2"));
+      const openId = await shown(actor, "msg-k1");
       const was = await row(openId);
       expect(sealedVersion(was.args)).toBe(1);
       const { wrapped, under } = await installationKeyWrapper().wrap(w.id, 2, randomBytes(32));
@@ -305,6 +340,11 @@ describe("a Workspace Key change", () => {
         expect(sealedVersion(r.args)).toBe(2);
         expect(sealedVersion(r.before)).toBe(2);
       }
+      // The proposal made under key version 1 still runs under version 2 (the keyed hash is checked under every valid version).
+      const { executor, runs } = stub();
+      const pressed = await confirmChatProposal(actor, openId, press("msg-k1"), { executor, chatWritesOn: allow });
+      expect(pressed.sentence).toBe("Recorded.");
+      expect(runs).toEqual([openId]);
       const cipher = await workspaceCipher(w.id);
       expect(cipher.open({ table: "chat_proposals", column: "args", row: openId }, (await row(openId)).args)).toContain("m1");
       // Any other writer is refused: a plain value, the same version again, another version-2 value, a direct call of the trigger's way in.

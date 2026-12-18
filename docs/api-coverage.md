@@ -878,3 +878,4 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `openChatProposal` (chat-proposals.ts): makes a prepared change confirmable once its summary was sent (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
 - `declineChatProposal` (chat-proposals.ts): the press of No on a prepared change (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
 - `confirmChatProposal` (chat-proposals.ts): the press of Yes on a prepared change, bound to the person, conversation and message (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
+- `chatProposalRefusal` (chat-proposals.ts): the checks every press of Yes passes (member, not blocked, plan, switches) (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, so no route reaches it
