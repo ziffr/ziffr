@@ -41,7 +41,8 @@ const UNUSUAL_CHECK_GUARDS: { file: string; fn: string; guard: string }[] = [
 const KEEPS_AND_ASKS = [
   "ee/release-lists/src/release-lists.ts", "ee/release-lists/src/release-reminders.ts",
   "packages/core/src/access-keys.ts", "packages/core/src/api-submissions.ts", "packages/core/src/api.ts", "packages/core/src/approval-digest.ts", "packages/core/src/asked-periods.ts",
-  "packages/core/src/calculated-stop.ts", "packages/core/src/calculated-values.ts", "packages/core/src/combined-form.ts", "packages/core/src/condensed-values.ts", "packages/core/src/dashboards.ts",
+  "packages/core/src/calculated-stop.ts", "packages/core/src/chat-answers.ts", // shows one figure, a Rating as its Step label (shownValue); the rest of its reads are a value_recordings row and an observation's source
+   "packages/core/src/calculated-values.ts", "packages/core/src/combined-form.ts", "packages/core/src/condensed-values.ts", "packages/core/src/dashboards.ts",
   "packages/core/src/demo-role-packs.ts", "packages/core/src/feed-state.ts", "packages/core/src/feeds.ts", "packages/core/src/fill-in-check.ts", "packages/core/src/first-metric-loop.ts",
   "packages/core/src/first-steps-providers.ts", "packages/core/src/first-steps-value.ts", "packages/core/src/fiscal-year.ts", "packages/core/src/held-value-notes.ts", "packages/core/src/held-approvals.ts", // compares a held value with the stored one (currentValue), a Rating never holds
   "packages/core/src/home-key-numbers.ts",

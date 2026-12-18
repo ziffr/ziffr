@@ -245,7 +245,7 @@ const onlyDated = (s: Segment) => s.dated && !s.named && !s.numbered && !s.worde
 const half = (s: Segment) => (s.named ? !s.numbered && !s.worded : s.numbered);
 
 /** The period words of a text. A year on its own is left out: beside a Metric's name it is as likely the value. */
-function periodWordsIn(text: string, ctx: CaptureContext) {
+export function periodWordsIn(text: string, ctx: CaptureContext) {
   return findPeriodWords(text, ctx.today, ctx.yearStartOf("day"), ctx.languages ?? DEFAULT_ANSWER_LANGUAGES, ctx.monthFirst ?? false).filter((w) => !/^\d{4}$/.test(w.text));
 }
 
