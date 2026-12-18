@@ -92,6 +92,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/teams-say.ts": via("the send itself, only through sendTeamsActivity, which ends in ask()"),
   "packages/core/src/teams-capture.ts": via("answer() asks mayAnswer, false here; ask() refuses"),
   "packages/core/src/teams-explain.ts": via("heldBack is true here; ask() refuses"),
+  "packages/core/src/model-provider.ts": lock("providerRequest asks refuseWayOutInShowcaseOnly before the call"),
   "packages/core/src/whatsapp-connection.ts": via("only through callGraph, which refuses"),
   "packages/core/src/whatsapp-send.ts": via("sendWhatsAppDelivery asks heldBack, true here; callGraph refuses"),
   "packages/core/src/whatsapp-templates.ts": via("only through callGraph, which refuses"),

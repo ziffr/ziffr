@@ -1,0 +1,128 @@
+// A Workspace's Model Key for Ask Ziffr (spec 0119, "The key", "Privacy"; GLOSSARY: Ask Ziffr, Model Key, Workspace Key). An Owner or
+// Admin adds, replaces, switches off or removes it; it is tested with one minimal call when saved, sealed with the Workspace Key, and
+// shown only by its last four characters. Security: no function here returns the key, no error or Audit Log line holds it, and no
+// text of the provider's is shown or stored. The paid plan feature `ask_with_own_key` is checked where a key is saved.
+import { assertCan, Forbidden, type Actor } from "./actor";
+import { audit } from "./audit-log";
+import { db } from "./db";
+import { refuseInDemo } from "./demo";
+import { assertFeature } from "./feature-access";
+import { assertNotMadeUp } from "./made-up-person";
+import { assertMayLeave } from "./practice";
+import { secretsKey } from "./secrets";
+import { sealRow } from "./sealed-columns";
+import { settingsInEffect } from "./settings-in-effect";
+import { isModelProvider, keyHasShape, MODEL_KEY_WORDS, testModelKey, type ModelFetch, type ModelProviderId } from "./model-provider";
+
+/** The daily questions a person, and the Workspace, may ask until an Owner or Admin changes it (spec 0119, "Caps"). */
+export const ASK_DEFAULT_CAPS = { person: 30, workspace: 300 } as const;
+
+/** What a person types to add or replace a key: the provider, the key, and the tick on the privacy notice. */
+export type ModelKeyInput = { provider: string; key: string; privacyAcknowledged: boolean };
+
+/** What a page may know of a key: never the key itself. A Member or Guest learns only whether Ask Ziffr has a key in use. */
+export type ModelKeyStatus =
+  | { canManage: false; active: boolean }
+  | {
+      canManage: true; set: false; active: false;
+    }
+  | {
+      canManage: true; set: true; active: boolean; provider: ModelProviderId; lastFour: string; enabled: boolean;
+      capPerson: number; capWorkspace: number; setAt: string; setBy: string | null; lastOkAt: string | null; lastError: string | null; privacyAcknowledgedAt: string;
+    };
+
+/** Only an Owner or Admin, and never in the demo or as a made-up person. */
+async function mayManage(actor: Actor): Promise<void> {
+  await assertNotMadeUp(actor, "do that in a Showcase");
+  // An Access Key acting for its creator never touches a credential.
+  if (actor.viaKey) throw new Forbidden("An Access Key cannot change the Model Key.");
+  assertCan(actor, "manage-members");
+  refuseInDemo(actor);
+}
+
+/** The columns a status may read: the sealed key is not among them. */
+const STATUS_COLUMNS = "provider, last_four, enabled, daily_cap_person, daily_cap_workspace, set_at, set_by, last_ok_at, last_error, privacy_ack_at";
+
+async function store(actor: Actor, input: ModelKeyInput, replacing: boolean, fetchImpl?: ModelFetch): Promise<void> {
+  await mayManage(actor);
+  await assertFeature(actor, "ask_with_own_key");
+  // The key goes to the provider in the test call below, so a Practice or Showcase Workspace is refused first, before anything is sent.
+  await assertMayLeave(actor.workspaceId, "ask_ziffr");
+  if (!isModelProvider(input?.provider)) throw new Error("Choose one of the providers in the list.");
+  if (input.privacyAcknowledged !== true) throw new Error("Tick the box to say you have read where the questions go, then save the key.");
+  const key = typeof input.key === "string" ? input.key.trim() : "";
+  if (!keyHasShape(input.provider, key)) throw new Error(MODEL_KEY_WORDS.shape);
+  if (!secretsKey(await settingsInEffect())) throw new Error("Ask Ziffr needs the key that seals secrets (ZIFFR_SECRETS_KEY). Whoever runs this Ziffr sets it.");
+  const { data: before, error: readError } = await db().from("workspace_model_keys").select("workspace_id").eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (readError) throw new Error("The key could not be saved. Try again in a moment.");
+  if (replacing && !before) throw new Error("There is no key to replace. Add one instead.");
+  if (!replacing && before) throw new Error("A key is already set. Replace it instead.");
+  // One minimal call, before anything is kept: a key that is refused, or has no credit, is not saved.
+  const test = await testModelKey(input.provider, key, fetchImpl);
+  if (test.result !== "ok") throw new Error(MODEL_KEY_WORDS[test.result]);
+  const now = new Date().toISOString();
+  const stamp = { set_by: actor.personId, set_at: now, last_ok_at: now, last_error: null, privacy_ack_by: actor.personId, privacy_ack_at: now };
+  if (replacing) {
+    // An update that leaves `enabled` and the caps alone: replacing never switches Ask Ziffr back on, and a key removed meanwhile is not brought back.
+    const sealed = await sealRow("workspace_model_keys", actor.workspaceId, { workspace_id: actor.workspaceId, model_key: key, last_four: key.slice(-4), provider: input.provider, ...stamp });
+    const update = { ...sealed } as Record<string, unknown>;
+    delete update.workspace_id;
+    const { data, error } = await db().from("workspace_model_keys").update(update).eq("workspace_id", actor.workspaceId).select("workspace_id");
+    if (error) throw new Error("The key could not be saved. Try again in a moment.");
+    if (!data?.length) throw new Error("There is no key to replace. Add one instead.");
+  } else {
+    // A plain insert: a key that appeared meanwhile makes it fail instead of being overwritten.
+    const sealed = await sealRow("workspace_model_keys", actor.workspaceId, {
+      workspace_id: actor.workspaceId, provider: input.provider, model_key: key, last_four: key.slice(-4), enabled: true,
+      daily_cap_person: ASK_DEFAULT_CAPS.person, daily_cap_workspace: ASK_DEFAULT_CAPS.workspace, ...stamp,
+    });
+    const { error } = await db().from("workspace_model_keys").insert(sealed);
+    if (error) throw new Error(error.code === "23505" ? "A key is already set. Replace it instead." : "The key could not be saved. Try again in a moment.");
+  }
+  // Who accepted the privacy notice, and when, with the provider: never the key.
+  await audit(actor, { kind: replacing ? "ask_ziffr.key_replaced" : "ask_ziffr.key_set", object: { type: "workspace", id: actor.workspaceId }, details: { provider: input.provider, privacy_acknowledged: true } });
+}
+
+/** Adds the Workspace's Model Key: an Owner or Admin, on a plan with `ask_with_own_key`, after ticking the privacy notice. The key is
+ * tested with one call and sealed; a refused key is not saved. `fetchImpl` is for tests. Throws plain words. */
+export async function saveModelKey(actor: Actor, input: ModelKeyInput, fetchImpl?: ModelFetch): Promise<void> {
+  await store(actor, input, false, fetchImpl);
+}
+
+/** Replaces the Workspace's Model Key (same rules as saving; the caps and the on/off stay). */
+export async function replaceModelKey(actor: Actor, input: ModelKeyInput, fetchImpl?: ModelFetch): Promise<void> {
+  await store(actor, input, true, fetchImpl);
+}
+
+/** Removes the key: the row, and with it the sealed key, is deleted. Never refused for the plan: a Workspace that lost it may still remove its key. */
+export async function removeModelKey(actor: Actor): Promise<void> {
+  await mayManage(actor);
+  const { data, error } = await db().from("workspace_model_keys").delete().eq("workspace_id", actor.workspaceId).select("workspace_id");
+  if (error) throw new Error("The key could not be removed. Try again in a moment.");
+  if (data?.length) await audit(actor, { kind: "ask_ziffr.key_removed", object: { type: "workspace", id: actor.workspaceId } });
+}
+
+/** The kill switch (spec 0119): switches Ask Ziffr off or on for the Workspace; the key stays. Switching on needs the plan. */
+export async function setModelKeyEnabled(actor: Actor, enabled: boolean): Promise<void> {
+  await mayManage(actor);
+  if (enabled) await assertFeature(actor, "ask_with_own_key");
+  const { data, error } = await db().from("workspace_model_keys").update({ enabled }).eq("workspace_id", actor.workspaceId).select("workspace_id");
+  if (error) throw new Error("That could not be changed. Try again in a moment.");
+  if (!data?.length) throw new Error("There is no key yet. Add one first.");
+  await audit(actor, { kind: enabled ? "ask_ziffr.enabled" : "ask_ziffr.disabled", object: { type: "workspace", id: actor.workspaceId } });
+}
+
+/** What may be shown of the Workspace's key: for an Owner or Admin its last four characters, when it was set, on or off and the caps;
+ * for anyone else only whether Ask Ziffr has a key in use. Never the key. */
+export async function modelKeyStatus(actor: Actor): Promise<ModelKeyStatus> {
+  const manage = (actor.role === "owner" || actor.role === "admin") && !actor.viaKey;
+  const { data, error } = await db().from("workspace_model_keys").select(STATUS_COLUMNS).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error("The key could not be read. Try again in a moment.");
+  if (!manage) return { canManage: false, active: !!data?.enabled };
+  if (!data) return { canManage: true, set: false, active: false };
+  return {
+    canManage: true, set: true, active: !!data.enabled, provider: data.provider as ModelProviderId, lastFour: String(data.last_four), enabled: !!data.enabled,
+    capPerson: Number(data.daily_cap_person), capWorkspace: Number(data.daily_cap_workspace), setAt: String(data.set_at), setBy: (data.set_by as string | null) ?? null,
+    lastOkAt: (data.last_ok_at as string | null) ?? null, lastError: (data.last_error as string | null) ?? null, privacyAcknowledgedAt: String(data.privacy_ack_at),
+  };
+}
