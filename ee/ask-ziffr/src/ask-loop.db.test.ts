@@ -56,7 +56,7 @@ describe("what the model may see", () => {
     s.replies.push(
       turn([use("list_metrics", {})]),
       turn([use("get_metric", { slug: secret.slug })]),
-      turn([use("find", { query: "SecretSalaryBand" })]),
+      turn([use("find", { words: "SecretSalaryBand" })]),
       turn([use("get_metric", { slug: open.slug })]),
       turn([use("give_answer", { items: [{ type: "figure", metric: open.slug }], reading: "It is 1,500 and could reach 987,654 or 1,000,000." })]),
     );
