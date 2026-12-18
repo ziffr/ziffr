@@ -1,0 +1,22 @@
+// Loads what Workspace settings > Ask Ziffr shows (spec 0119, ticket 10; GLOSSARY: Ask Ziffr, Model Key) through core functions that take the
+// acting person first: only an Owner or Admin gets a view at all, so a Member's page carries nothing of it. The key is never read.
+import type { Actor } from "@ziffr/core/actor";
+import { askUsageLast30Days } from "@ziffr/core/ask-usage";
+import { featureAccess } from "@ziffr/core/feature-access";
+import { MODEL_PROVIDERS } from "@ziffr/core/model-provider";
+import { modelKeyStatus } from "@ziffr/core/model-key";
+import { AskZiffrSection, type AskZiffrView } from "./ask-ziffr";
+
+/** The section for an Owner or Admin, or nothing for anyone else. */
+export async function AskZiffr({ actor }: { actor: Actor }) {
+  if (actor.role !== "owner" && actor.role !== "admin") return null;
+  const status = await modelKeyStatus(actor);
+  if (!status.canManage) return null;
+  const plan = (await featureAccess(actor, "ask_with_own_key")).value;
+  let view: AskZiffrView;
+  if (status.set) {
+    view = { kind: "key", providerName: MODEL_PROVIDERS[status.provider].name, lastFour: status.lastFour, setAt: status.setAt, enabled: status.enabled, capPerson: status.capPerson, capWorkspace: status.capWorkspace, usage: await askUsageLast30Days(actor) };
+  } else if (plan === false || plan === 0) view = { kind: "no-plan" };
+  else view = { kind: "no-key", providerName: MODEL_PROVIDERS.anthropic.name };
+  return <AskZiffrSection view={view} />;
+}

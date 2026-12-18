@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const ADAPTERS = ["slack-inbound.ts", "slack-capture.ts", "telegram-inbound.ts", "telegram-capture.ts", "teams-replies.ts", "teams-capture.ts", "whatsapp-reply.ts"];
+const ADAPTERS = ["slack-command.ts", "slack-inbound.ts", "slack-capture.ts", "telegram-inbound.ts", "telegram-capture.ts", "teams-replies.ts", "teams-capture.ts", "whatsapp-reply.ts"];
 const read = (f: string) => readFileSync(new URL(`./${f}`, import.meta.url), "utf8");
 
 describe("chat adapters leave the order to the router", () => {
@@ -11,6 +11,11 @@ describe("chat adapters leave the order to the router", () => {
   });
   it.each(["slack-capture.ts"])("%s asks the router before capture", (file) => {
     expect(read(file)).toMatch(/answerUnasked/);
+  });
+  it("the /ziffr command hands the words to the shared path and works out no figure or order itself", () => {
+    const text = read("slack-command.ts");
+    expect(text).toMatch(/takeUnaskedSlack/);
+    expect(text).not.toMatch(/from "\.\/(roundup|schedule|chat-answers|capture)"/);
   });
   it("the shared unasked path asks the router before capture", () => {
     const text = read("capture-chat.ts");

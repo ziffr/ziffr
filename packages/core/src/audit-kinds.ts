@@ -222,6 +222,7 @@ export const AUDIT_KINDS = {
   "ask_ziffr.key_removed": "removed the Model Key of Ask Ziffr for",
   "ask_ziffr.enabled": "switched Ask Ziffr on for this Workspace",
   "ask_ziffr.disabled": "switched Ask Ziffr off for this Workspace",
+  "ask_ziffr.caps_changed": "changed the daily question limits of Ask Ziffr",
   "slack.connected": "connected a Slack workspace",
   "slack.disconnected": "disconnected Slack",
   "slack.enabled": "switched on Slack for this Workspace",

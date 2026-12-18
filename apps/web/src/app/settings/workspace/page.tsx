@@ -23,6 +23,7 @@ import { AnswerLanguagesForm } from "./answer-languages";
 import { AttainmentMethodForm } from "./attainment-method";
 import { YearStartForm } from "./year-start";
 import { QuickAddForm } from "./quick-add";
+import { AskZiffr } from "./ask-ziffr-section";
 import { OrganisationNameForm } from "./organisation-name";
 import { organisationToRename } from "@ziffr/core/organisations";
 import { organisationAdminScreensOn } from "@ziffr/core/organisation-gate";
@@ -98,6 +99,8 @@ export default async function WorkspaceSettingsPage() {
         <AttainmentMethodForm method={attainment} canEdit={canEdit} />
         {/* Nobody sends a value unasked in the demo, so it shows no switch for it. */}
         {!demo && <QuickAddForm on={quickAdd} canEdit={canEdit} />}
+        {/* Ask Ziffr (spec 0119): the Owner's or Admin's own Model Key, caps and usage; a Member's page carries nothing of it. */}
+        {!demo && <AskZiffr actor={actor} />}
         {/* Accepts Offers (spec 0088): Owners change it, Admins read it; shown only where Offers are switched on, which they
             are not until Offers can be made (ZIFFR_OFFERS). */}
         {acceptsOffers !== null && <AcceptsOffersForm on={acceptsOffers} canEdit={actor.role === "owner"} />}
