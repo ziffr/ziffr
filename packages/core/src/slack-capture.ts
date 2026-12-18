@@ -15,7 +15,7 @@ import { answerUnasked } from "./chat-route";
 import { takeCaptureTurn } from "./capture-limit";
 import { chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { slackEscape } from "./connectors/slack";
-import { discardKeptMessage, listKeptMessages } from "./kept-messages";
+import { claimKeptMessage, discardKeptMessage, listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
 import { callSlack } from "./slack-api";
 import type { SlackBot } from "./slack-connection";
@@ -182,6 +182,8 @@ export async function pressedSlackCapture(
   if (no) return no;
   if (!kept) return notice("refused", "That message is no longer kept.");
   if (press.kind === "dismiss") {
+    // A Yes may be recording this message right now: then stay silent and leave it be.
+    if ((await claimKeptMessage(actor, kept.id)) === "busy") return "ignored";
     await discardKeptMessage(actor, kept.id);
     await clear(bot, channel, ts, said);
     await say(bot, channel, user, plainly("Nothing was recorded."));

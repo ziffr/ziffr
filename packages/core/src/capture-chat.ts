@@ -17,7 +17,7 @@ import { takeCaptureTurn } from "./capture-limit";
 import { captureAnswer } from "./capture-words";
 import { formatValue } from "./format";
 import { finishKeptMessage } from "./kept-message-finish";
-import { discardKeptMessage, listKeptMessages, type KeptMessage } from "./kept-messages";
+import { claimKeptMessage, discardKeptMessage, listKeptMessages, type KeptMessage } from "./kept-messages";
 import { acceptMetricOffer, metricOffer, NO_LONGER_OFFERED } from "./metric-offer";
 import { periodLabel, periodStart, JANUARY } from "./periods";
 import { mayAnswer } from "./practice";
@@ -301,6 +301,8 @@ export async function pressAmong(senders: Actor[], press: CapturePress, from: Ca
       if (!(await listKeptMessages(actor)).some((k) => k.id === press.keptId)) continue;
       const no = await captureBarred(actor, chat, destination);
       if (no) return { outcome: no, actor };
+      // A Yes may be recording this message right now: then stay silent and leave it be.
+      if ((await claimKeptMessage(actor, press.keptId)) === "busy") return { outcome: "ignored", actor };
       await discardKeptMessage(actor, press.keptId);
       return { outcome: "asked", actor, replies: [{ text: "Nothing was recorded.", buttons: [] }] };
     }

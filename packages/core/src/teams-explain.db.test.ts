@@ -9,7 +9,7 @@ import {
 } from "./teams-explain";
 import { receiveTeamsActivity } from "./teams-inbound";
 import { forgetTeamsPeople, startTeamsLink } from "./teams-people";
-import { TEAMS_NOT_UNDERSTOOD } from "./teams-replies";
+import { cannotAnswerHere } from "./chat-router";
 import { rowsOf, workspace } from "./test/db-fixtures";
 import { fakeTeams, TEAMS_SERVICE_URL } from "./test/fake-teams";
 import { setQuickAdd } from "./workspace-settings";
@@ -100,10 +100,10 @@ describe("the Teams app explains itself", () => {
     expect(said(chat)).toEqual([teamsGreeting(true)]);
   });
 
-  it("says it did not understand words without a number, and records nothing", async () => {
+  it("gives the one fixed reply to words without a number or a Metric, and records nothing", async () => {
     const { chat, m, before } = await setup();
     await send(chat, "how are sales going?");
-    expect(said(chat).slice(before)).toEqual([TEAMS_NOT_UNDERSTOOD]);
+    expect(said(chat).slice(before)).toEqual([cannotAnswerHere("en")]);
     expect(await rowsOf("observations", { metric_id: m.id })).toHaveLength(0);
   });
 
