@@ -13,9 +13,12 @@ import { questionsIn } from "./note-question";
 import { repliesAllowed } from "./prompt-reply";
 import { REPLY_DAYS, routeReply, type RepliedDelivery } from "./reply-routing";
 import { trialEnded } from "./trials";
-import { whatsAppSends, sendWhatsAppText } from "./whatsapp-send";
+import { whatsAppSends, sendWhatsAppText, sendWhatsAppAnswer } from "./whatsapp-send";
 import { whatsAppLinkOf } from "./whatsapp-people";
 import { cannotAnswerHere, languageOf, routeWords, thanksReply } from "./chat-router";
+import { answerUnasked } from "./chat-route";
+import type { Actor, WorkspaceRoleName } from "./actor";
+import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The most replies one Delivery takes from WhatsApp. */
 export const MAX_WHATSAPP_REPLIES_PER_DELIVERY = 20;
@@ -111,6 +114,39 @@ async function reply(ws: string, personId: string, d: Row, text: string, waId: s
   return at(outcome === "unknown_token" ? "unknown_message" : (outcome as WhatsAppOutcome));
 }
 
+/** Says the answer of Ask Ziffr in the person's own chat, with its follow-up asks, and keeps the id of the message so that a
+ * quoted number or a pressed button of it is read as the ask. Only inside the 24 hours after the person last wrote. */
+async function sayAnswer(ws: string, personId: string, replies: { text: string; buttons: { label: string }[] }[]): Promise<void> {
+  for (const r of replies) {
+    const link = await whatsAppLinkOf(ws, personId);
+    if (!link) return;
+    const asks = r.buttons.map((b) => b.label).slice(0, 9);
+    const sent = await sendWhatsAppAnswer(ws, link, r.text.slice(0, 1500), asks);
+    if (sent.status !== "sent") return;
+    await db().from("whatsapp_links").update({ answer_message_id: asks.length ? sent.id : null, answer_asks: asks.length ? asks.join("\n") : null }).eq("workspace_id", ws).eq("person_id", personId);
+  }
+}
+
+/** The asks the person's newest answer offered, when `quoted` is that very message; else null. */
+async function offeredAsks(ws: string, personId: string, quoted: string): Promise<string[] | null> {
+  const { data } = await db().from("whatsapp_links").select("answer_message_id, answer_asks").eq("workspace_id", ws).eq("person_id", personId).maybeSingle();
+  if (!data?.answer_message_id || data.answer_message_id !== quoted || !data.answer_asks) return null;
+  return String(data.answer_asks).split("\n");
+}
+
+/** Answers one message of Ask Ziffr: the router decides (chat-route.ts) and the answers hold only what the person may see.
+ * False where it is not an Ask Ziffr message (a value without a Prompt, a greeting: today's rules). */
+async function askZiffr(ws: string, personId: string, text: string): Promise<boolean> {
+  if (ws === DEMO_WORKSPACE_ID) return false;
+  const member = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
+  // A Contact has no membership: the least role there is, as for Telegram.
+  const actor: Actor = { personId, workspaceId: ws, role: (member.data?.role as WorkspaceRoleName | undefined) ?? "guest" };
+  const replies = await answerUnasked(actor, "whatsapp", text.slice(0, 5000));
+  if (!replies) return false;
+  await sayAnswer(ws, personId, replies);
+  return true;
+}
+
 const LONE_NUMBER_MS = 6 * 3_600_000; // older than this, a number with no quote is not matched to the one waiting Prompt
 
 /** What one message from a person linked in this Workspace does. */
@@ -120,18 +156,33 @@ export async function handleWhatsAppMessage(ws: string, personId: string, m: Wha
   const said = (m.text ?? "").trim();
   const quoted = m.quoted ? await quotedDelivery(ws, personId, m.quoted) : null;
   if (STOP.test(said) || (m.pressed !== null && STOP.test(m.pressed.trim()))) return stopThese(ws, personId, quoted?.id ?? null);
+  // A reply button of the newest answer is the ask it names; a press of any other button is not read.
+  if (m.text === null && m.pressed !== null && m.quoted) {
+    const asks = await offeredAsks(ws, personId, m.quoted);
+    const ask = asks?.find((a) => a.slice(0, 20) === m.pressed?.trim());
+    if (ask) return { outcome: (await askZiffr(ws, personId, ask)) ? "replied" : "ignored", deliveryId: null };
+  }
   // Any other button, and anything that is not words: one short answer, not one for every message.
   if (m.text === null) {
     if (m.pressed === null) await hint(ws, personId, "I can only read text. Please reply with words or a number.");
     return { outcome: m.pressed === null ? "hint" : "ignored", deliveryId: null };
   }
-  if (m.quoted) return quoted ? reply(ws, personId, quoted, said, m.waId) : { outcome: "unknown_message", deliveryId: null };
+  if (m.quoted && quoted) return reply(ws, personId, quoted, said, m.waId);
+  if (m.quoted) {
+    // A "1", "2" or "3" quoting the newest answer of Ask Ziffr is the ask it offered under that number; nothing else is read.
+    const number = /^[1-9]$/.exec(said)?.[0];
+    const ask = number ? (await offeredAsks(ws, personId, m.quoted))?.[Number(number) - 1] : undefined;
+    if (ask) return { outcome: (await askZiffr(ws, personId, ask)) ? "replied" : "ignored", deliveryId: null };
+    return { outcome: "unknown_message", deliveryId: null };
+  }
   // Not a reply to anything: a plain number is for the one Prompt that waits for it, if there is only one.
   const stale = m.at !== undefined && Date.now() - m.at.getTime() > LONE_NUMBER_MS;
   const open = PLAIN_NUMBER.test(said) && !stale ? await openPromptDeliveries(ws, personId) : [];
   if (open.length === 1) return reply(ws, personId, open[0], said, m.waId);
-  // The router (chat-router.ts) names what the message is; WhatsApp takes no value unasked, so only the words differ.
+  // The router (chat-router.ts) names what the message is; Ask Ziffr answers what it can (steps 2, 4 and 5). WhatsApp takes
+  // no value unasked, so a value and a greeting keep today's hint.
   const routed = routeWords("whatsapp", said, false);
+  if (!(routed.step === 2 && routed.command === "greeting") && (await askZiffr(ws, personId, said))) return { outcome: "replied", deliveryId: null };
   const words = routed.step === 2 && routed.command === "thanks" ? thanksReply(languageOf(said))
     : routed.step === 4 || routed.step === 5 || (routed.step === 2 && routed.command !== "greeting" && routed.command !== "help") ? cannotAnswerHere(languageOf(said))
     : REPLY_TO_MESSAGE;

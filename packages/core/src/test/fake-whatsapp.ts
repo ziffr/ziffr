@@ -17,7 +17,7 @@ export type FakeTemplate = { id: string; name: string; language: string; categor
 export type FakeAccount = { appId: string; appSecret: string; token: string; wabaId: string; numbers: FakeNumber[] };
 
 /** One message the fake took for sending: free text, or a template with its name, language and body values. */
-export type FakeSent = { id: string; phoneId: string; to: string; type: "text" | "template"; text: string | null; template: { name: string; language: { code: string }; components: { type: string; parameters: { type: string; text: string }[] }[] } | null };
+export type FakeSent = { id: string; phoneId: string; to: string; type: "text" | "template" | "interactive"; text: string | null; buttons?: { id: string; title: string }[]; template: { name: string; language: { code: string }; components: { type: string; parameters: { type: string; text: string }[] }[] } | null };
 
 /** The settings that turn the real WhatsApp connection on for a test, pointing at the fake. */
 export const WHATSAPP_SETTINGS = { ZIFFR_WHATSAPP_PREVIEW: "1", ZIFFR_SECRETS_KEY: Buffer.alloc(32, 7).toString("base64"), ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -98,9 +98,9 @@ export async function fakeWhatsApp() {
         if (!number) return error(400, 100);
         const to = String(body?.to ?? "");
         const type = String(body?.type ?? "");
-        if (!/^\d{5,20}$/.test(to) || !["text", "template"].includes(type)) return error(400, 100);
+        if (!/^\d{5,20}$/.test(to) || !["text", "template", "interactive"].includes(type)) return error(400, 100);
         const id = `wamid.${randomBytes(12).toString("hex")}`;
-        sent.push({ id, phoneId: m[1], to, type: type as "text" | "template", text: type === "text" ? String((body?.text as { body?: unknown })?.body ?? "") : null, template: type === "template" ? (body?.template as FakeSent["template"]) : null });
+        sent.push({ id, phoneId: m[1], to, type: type as "text" | "template" | "interactive", text: type === "text" ? String((body?.text as { body?: unknown })?.body ?? "") : type === "interactive" ? String(((body?.interactive as { body?: { text?: unknown } })?.body?.text) ?? "") : null, ...(type === "interactive" ? { buttons: (((body?.interactive as { action?: { buttons?: { reply?: { id?: string; title?: string } }[] } })?.action?.buttons) ?? []).map((b) => ({ id: String(b.reply?.id ?? ""), title: String(b.reply?.title ?? "") })) } : {}), template: type === "template" ? (body?.template as FakeSent["template"]) : null });
         return send(200, { messaging_product: "whatsapp", contacts: [{ input: to, wa_id: to }], messages: [{ id }] });
       }
       return error(404, 100);

@@ -8,7 +8,7 @@ import type { CaptureChat } from "./capture-chat";
 import { CHAT_QUESTION_CHARS } from "./chat-router";
 
 /** What the registered code gets: the asker (who decides what may be read), their Workspace, the question and the chat app it came by. */
-export type AskOwnKeyInput = { actor: Actor; workspaceId: string; question: string; app: CaptureChat };
+export type AskOwnKeyInput = { actor: Actor; workspaceId: string; question: string; app: CaptureChat | "whatsapp" };
 
 /** What the registered code returns: the answer in words, or that it cannot answer (no key, a cap, a provider failure; never a reason from the provider). */
 export type AskOwnKeyResult = { kind: "answered"; text: string } | { kind: "not_available" };
