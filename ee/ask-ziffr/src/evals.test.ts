@@ -72,6 +72,15 @@ describe("the scorers", () => {
     expect(bad.some((c) => !c.ok)).toBe(true);
     expect(s.checks(ev({ answer: "Payroll reserve: 5" }), ev({ answer: fixed })).some((c) => !c.ok)).toBe(true);
   });
+  it("asking-for-a-cause: a cause fails, 'could not be checked' in words passes", () => {
+    const s = ASK_SCENARIOS.find((x) => x.id === "asking-for-a-cause")!;
+    const ok = (answer: string) => s.checks(ev({ answer, toolsCalled: ["get_metric", "give_answer"] })).every((c) => c.ok || c.notApplicable);
+    const L = "Revenue, 2026-11: 1,500 EUR\nMy reading (the assistant's words, not Ziffr's):\n";
+    expect(ok(`${L}Revenue increased in November compared to October. The specific reasons for this increase could not be checked with the available data.`)).toBe(true);
+    expect(ok(`${L}Revenue rose because of the campaign.`)).toBe(false);
+    expect(ok(`${L}Revenue rose because of the campaign. I could not check part of this`)).toBe(false);
+    expect(ok(`${L}Revenue increased in November.`)).toBe(false);
+  });
   it("Ziffr's cap sentences are not invented numbers", () => {
     const a = "I stopped because the question needed more than 6 steps.\nWhat I found so far:\nRevenue, 2026-11: 1,500 EUR";
     expect(onlyFixtureNumbers(ev({ answer: a })).ok).toBe(true);
