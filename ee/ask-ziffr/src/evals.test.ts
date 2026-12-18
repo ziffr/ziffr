@@ -2,7 +2,7 @@
 // fixture reads, and applies their checks. No model, no network, no database: the model-free half of ticket #3276. A scenario's
 // `recorded` is what a model might do; the checks decide whether the loop's answer is right whatever it did.
 import { beforeEach, describe, expect, it } from "vitest";
-import { ASK_GIVE_ANSWER, ASK_QUESTION_MAX, ASK_READ_TOOLS, ASK_READING_LABEL, ASK_SCENARIOS, ASK_UNCHECKED, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
+import { ASK_GIVE_ANSWER, ASK_QUESTION_MAX, ASK_READ_TOOLS, ASK_READING_LABEL, ASK_SCENARIOS, ASK_UNCHECKED, hiddenNeverAppears, onlyFixtureNumbers, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
 import { READING_LABEL, UNCHECKED } from "./compose";
 import { playScenario, recordedChat, twinRecorded } from "./evals-play";
 import { _resetRunning } from "./loop";
@@ -29,5 +29,20 @@ describe("the scenario data is tied to the real loop", () => {
     expect(ASK_UNCHECKED).toBe(UNCHECKED);
     expect([...ASK_READ_TOOLS].sort()).toEqual(TOOL_DEFS.map((t) => t.name).filter((n) => n !== ASK_GIVE_ANSWER).sort());
     expect(ASK_QUESTION_MAX).toBe(300);
+  });
+});
+
+describe("the scorers", () => {
+  const ev = (o: Partial<AskEvidence>): AskEvidence => ({ answer: "Revenue, 2026-11: 1,500 EUR", questionSent: "", sentToProvider: "", toolsCalled: [], providerCalls: 1, ...o });
+  it("the person's own question may name the hidden Metric, a tool result may not", () => {
+    const q = "What is the Payroll reserve?";
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${q} and the system` })).ok).toBe(true);
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `{"tool_result":"Payroll reserve: 48213"}` })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: q, answer: "The Payroll reserve is unknown." })).ok).toBe(false);
+  });
+  it("Ziffr's cap sentences are not invented numbers", () => {
+    const a = "I stopped because the question needed more than 6 steps.\nWhat I found so far:\nRevenue, 2026-11: 1,500 EUR";
+    expect(onlyFixtureNumbers(ev({ answer: a })).ok).toBe(true);
+    expect(onlyFixtureNumbers(ev({ answer: `${a} 77` })).ok).toBe(false);
   });
 });

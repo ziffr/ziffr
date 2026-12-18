@@ -165,8 +165,9 @@ The **Ask Ziffr scenarios** (`evals/ask-ziffr.ts`, spec 0119 "Quality bar", tick
 
   | Setting | Meaning | Default |
   | --- | --- | --- |
-  | `ASK_EVAL_MODEL` | The model | `claude-sonnet-5-5` |
+  | `ASK_EVAL_MODEL` | The model | the production chat model (`chatModel` in `packages/core/src/model-provider.ts`) |
   | `ASK_EVAL_MAX_TOKENS` | Input plus output tokens for the whole run; the run stops once it is passed | 400000 |
+  | `ASK_EVAL_ONLY` | Comma-separated scenario ids: run only these | all |
   | `ASK_EVAL_RUNS` | Runs per scenario (all must pass; it stops at the first failure) | 2 |
   | `ASK_EVAL_DRY` | `1` replays the recorded turns with no provider and no key (tests the runner for free) | off |
 

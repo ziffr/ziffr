@@ -5,17 +5,17 @@
 // and a stop when the same kind of provider error repeats. The key goes only into the request header: it is never printed,
 // logged or written, and every line of output is scrubbed of it. `ASK_EVAL_DRY=1` replays the recorded turns instead (free).
 import type { ChatRequest, ChatTurn } from "../../../packages/core/src/model-provider";
-import { parseChatAnswer } from "../../../packages/core/src/model-provider";
+import { MODEL_PROVIDERS, parseChatAnswer } from "../../../packages/core/src/model-provider";
 import { ASK_SCENARIOS, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
 import { playScenario, recordedChat, twinRecorded } from "./evals-play";
 import { _resetRunning } from "./loop";
 
 /** The only address a request goes to. */
 export const ASK_EVAL_URL = "https://api.anthropic.com/v1/messages";
-/** The default model (`ASK_EVAL_MODEL` overrides it). */
-const ASK_EVAL_DEFAULT_MODEL = "claude-sonnet-5-5";
-/** A rough price in USD per million tokens (input, output): only for the cost line, which says "about". */
-const PRICE = { input: 3, output: 15 } as const;
+/** The default model: the one production answers with (`ASK_EVAL_MODEL` overrides it). */
+const ASK_EVAL_DEFAULT_MODEL: string = MODEL_PROVIDERS.anthropic.chatModel;
+/** A rough price in USD per million tokens (input, output; Haiku 4.5, the default; another model costs differently): only for the cost line, which says "about". */
+const PRICE = { input: 1, output: 5 } as const;
 const REQUEST_TIMEOUT_MS = 60_000;
 const SAME_ERROR_LIMIT = 3;
 
@@ -97,8 +97,14 @@ export async function runAskEvals(o: RunOptions): Promise<RunResult> {
   const failed: string[] = [];
   let aborted: string | null = null;
   out(`Ask Ziffr evals: ${dry ? "DRY (recorded turns, no provider)" : `model ${model}`}, up to ${attempts} run(s) per scenario, budget ${budget} tokens.`);
+  // `ASK_EVAL_ONLY=id1,id2` runs only those scenarios (to pay for as few as possible); a scenario that needs a scripted model is never paid for.
+  const only = (o.env.ASK_EVAL_ONLY ?? "").split(",").map((x) => x.trim()).filter(Boolean);
   for (const s of ASK_SCENARIOS) {
+    if (only.length && !only.includes(s.id)) continue;
+    if (s.replayOnly && !dry) { rows.push(`skip  ${s.id.padEnd(32)} (needs a scripted model: free replay only)`); continue; }
     const before = tokens;
+    const inBefore = inTok;
+    const outBefore = outTok;
     let why = "";
     for (let a = 0; a < attempts && !why && !stop; a++) {
       _resetRunning();
@@ -114,7 +120,7 @@ export async function runAskEvals(o: RunOptions): Promise<RunResult> {
       why = `run stopped: ${stop}`;
     }
     if (why) failed.push(s.id);
-    rows.push(`${why ? "FAIL" : "pass"}  ${s.id.padEnd(32)} ${String(tokens - before).padStart(7)} tok${why ? `  ${why}` : ""}`);
+    rows.push(`${why ? "FAIL" : "pass"}  ${s.id.padEnd(32)} ${String(tokens - before).padStart(7)} tok (in ${inTok - inBefore}, out ${outTok - outBefore})${why ? `  ${why}` : ""}`);
     if (aborted) break;
   }
   for (const r of rows) out(r);
