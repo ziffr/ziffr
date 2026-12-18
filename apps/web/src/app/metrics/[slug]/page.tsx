@@ -33,9 +33,7 @@ import { TotalPanel } from "./total-panel";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { HandOver } from "./hand-over";
 import { OffersSection } from "./offers-section";
-import { showOfferAnonymousSwitch } from "@ziffr/ee-peer-standing";
-import { offersAreOn } from "@ziffr/core/accepts-offers";
-import { listOfferTargets, listOffersOfMetric } from "@ziffr/core/offers";
+import { offersOfMetricPage, settingsReads } from "./offers-read";
 import { canEditMetric } from "@ziffr/core/metrics";
 import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
@@ -51,7 +49,7 @@ import { MetricTagChips, MetricTagsRow } from "./metric-tags";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { metricExtras } from "@ziffr/core/page-data";
 import { can } from "@ziffr/core/actor";
-import { feedChoices, feedNames } from "@ziffr/core/feeds";
+import { feedNames } from "@ziffr/core/feeds";
 import { mcpAddress } from "@/lib/remote-mcp";
 import { POLARITY_LABEL, RULE_LABEL, SOURCE_LABEL } from "@ziffr/core/format";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/ask-note";
@@ -63,6 +61,7 @@ import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
+import { noteReadFor, ratingBlocks, tabsFor } from "./rating-overview";
 import { CopyRating } from "./copy-rating";
 import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
@@ -75,9 +74,9 @@ import { recordingOffer } from "@ziffr/core/record-own-value";
 import { ratingCheckIn } from "@ziffr/ee-goals";
 import { undoOfferList } from "@ziffr/core/undo-offer";
 import { UndoNotes } from "./undo-value-button";
-import { fillInOffer, guestStandIns } from "@ziffr/core/fill-in-offer";
+import { fillInOffer } from "@ziffr/core/fill-in-offer";
 import { canAskNow } from "@ziffr/core/ask-now";
-import { askingStops, nextPromptWays } from "@ziffr/core/prompt-preview";
+import { askingStops } from "@ziffr/core/prompt-preview";
 import { MetricWorkflow } from "@/components/metric-workflow";
 import { alertMeData } from "./alert-me";
 import { RequestAccess } from "@/components/who-can-see";
@@ -87,7 +86,6 @@ import { isDemo } from "@/lib/auth";
 import { visitorsMayChangeDemo } from "@/lib/demo-visit-action";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 import { moneyUnit } from "@ziffr/core/units";
-import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { teamsOffered } from "@ziffr/core/teams-api";
@@ -138,9 +136,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
   if (sp.tab === "analysis") redirect(`/analyze?metric=${encodeURIComponent(slug)}`);
-  const tab: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
-  // Links inside a tab keep the tab; everything else about the page is in its own parameter.
-  const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
+  const asked: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
     // The acting person is read with the rest: it only names who asks, and every read below still checks what they may see.
   // Only the Analysis tab sets this Metric against the others; every other tab reads this one's values and inputs only.
   const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
@@ -148,6 +144,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
   if (!metric) notFound();
+  // A Rating has no Targets tab: its values are Steps, and the tab only offers number targets.
+  const rating = metric.kind === "rating";
+  const { tabs, tab } = tabsFor(metric, TABS, asked) as { tabs: typeof TABS; tab: Tab };
+  // Links inside a tab keep the tab; everything else about the page is in its own parameter.
+  const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
   const visible = await visibleMetricIds(viewer, metrics);
   const peopleById = Object.fromEntries(people.map((p) => [p.id, p]));
 
@@ -182,28 +183,26 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
   const once = readingOnce();
   // Only Description shows the Feeds, the currency and what is asked next.
-  const [actions, extras, dashboards, shares, groups, choices, askable, profile, archivable, record, alertMe, guestStandIn, undo, promptWays, stops, demoChanges] = await once(() => Promise.all([
+  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
     getRawShares(),
     getGroups(),
-    tab === "settings" ? feedChoices(actor) : Promise.resolve([] as { id: string; name: string }[]),
     // Ask me now is for the owner who also submits it (spec 0021).
     canAskNow(actor, metric.id),
     // Its currency is the unit Edit details proposes when the Metric becomes a money one (spec 0022).
-    tab === "settings" ? workspaceProfile(actor) : Promise.resolve(null),
     // Owners, Admins and its owner archive it and bring it back (GLOSSARY: Archived Metric).
     canArchiveMetric(actor, metric.id),
     // Record a value is for someone who submits the Metric; the offer is null for everyone else (ticket #521).
     recordingOffer(actor, metric.id),
     alertMeData({ id: metric.id, name: metric.name }, demo),
     // Independent of the rest, so they start with it instead of in a second round.
-    tab === "settings" ? guestStandIns(actor, metric.id) : Promise.resolve({} as Record<string, string>),
     undoOfferList(actor, metric.id),
-    tab === "settings" ? nextPromptWays(actor, metric.id) : Promise.resolve({}),
     askingStops(actor, metric.id),
     demoChangesP,
+    // The Settings tab's own reads: the Feeds, the currency, the stand-ins and where each next Prompt goes.
+    settingsReads(actor, metric.id, tab === "settings"),
   ]));
   // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
   const recordOffer: RecordOffer | null = record && metric.kind === "rating"
@@ -228,11 +227,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   for (const [id, name] of Object.entries(feeds)) peopleById[id] ??= { id, name, role: "Feed", color: "var(--muted-foreground)", email: "", slack_handle: "" };
   const isOwner = metric.owner_id === viewer;
   // Offers (spec 0088): read only for who may see them (the core returns nothing to anyone else), and only on the Settings tab.
-  const offersOn = tab === "settings" && !demo ? await offersAreOn() : false;
-  const offerList = tab === "settings" && !demo ? await listOffersOfMetric(actor, metric.id) : [];
-  const offerTargets = offersOn ? await listOfferTargets(actor, metric.id) : [];
-  // The anonymous-view switch of an Offer shows only with the Portfolio grant, or where one is already on (so it can be turned off).
-  const anonymousSwitch = await showOfferAnonymousSwitch(actor, offerList);
+  const { offersOn, offerList, offerTargets, anonymousSwitch } = await offersOfMetricPage(actor, metric.id, tab === "settings" && !demo);
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
@@ -248,13 +243,15 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const [otherNames, createdNote, tagsLeftOff] = await Promise.all([otherNamesP, createdNoteP, tagsLeftOffP]);
 
   // Value Notes as the core gives them to this person (spec 0064); only the Overview shows the latest one, the History tab reads its own.
-  const notes = tab === "overview" ? await metricNotes(actor, metric, { history: false, rows: obs, points: all }) : null;
+  const notes = tab === "overview" ? await metricNotes(actor, metric, noteReadFor(metric, all, obs)) : null;
 
   // The links that switch one card of the Overview keep what the other cards show.
   const kept: Record<string, string> = { ...(sp.range === "all" ? { range: "all" } : {}), ...(sp.full ? { full: "1" } : {}), ...(sp.bp ? { bp: sp.bp } : {}) };
   const view = (change: Record<string, string | null>) => at(Object.fromEntries(Object.entries({ ...kept, ...change }).filter((e): e is [string, string] => e[1] !== null)));
   const chart = chartRange(all, metric.period, sp.range === "all");
   const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
+  // A Rating's Overview is its own two blocks (the latest Step with its Scale, the last check-ins), not the figures, Comparisons and Breakdown of a number.
+  const ratingParts = rating ? ratingBlocks(metric, { period: (start) => periodLabel(start, metric.period, yearStart), unapproved: (start) => (kind.unapproved.includes(start) ? mark(start) : undefined) }, all, notes?.noted, recordOffer ? <div><RecordValue offer={recordOffer} /></div> : undefined) : null;
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
   const header = {
@@ -284,7 +281,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
-        <MetricTabs tabs={TABS.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
+        <MetricTabs tabs={tabs.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
       </>
     ),
   };
@@ -297,7 +294,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "overview" && (
         <div className="flat-cards flex min-w-0 flex-col gap-3">
-          <LatestFigures canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />
+          {ratingParts ? ratingParts.latest : <LatestFigures canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || points.length === 0 ? (
@@ -307,10 +304,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           )}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
-          <Suspense fallback={<div className="stock h-48 rounded-[var(--radius-card)]" aria-hidden />}>
+          {/* A Rating has no sums to compare: its last check-ins are listed instead. */}
+          {ratingParts ? ratingParts.history : <Suspense fallback={<div className="stock h-48 rounded-[var(--radius-card)]" aria-hidden />}>
           {/* Its own component, so the headline and the chart are not held up by working the Comparisons out. */}
           <ComparisonsCard slug={slug} targets={tSeries} full={Boolean(sp.full)} toDateHref={view({ full: null })} fullHref={view({ full: "1" })} />
-          </Suspense>
+          </Suspense>}
           {kind.breakdown && (
             <Suspense fallback={<div className="stock h-40 rounded-[var(--radius-card)]" aria-hidden />}>
               <BreakdownAside metric={shown} metricId={metric.id} bp={sp.bp} all={all} href={(bp) => view({ bp })} yearStart={yearStart} numberStyle={numberStyle} />
