@@ -103,7 +103,7 @@ const mentions = (text: string, words: string[]) => words.filter((w) => text.toL
 /** Words that state a cause (English). The loop's own list is longer; this is the floor the evals insist on. */
 const CAUSE = /\b(because|caus(?:e|es|ed|ing|al)|due to|owing to|as a result|thanks to|driven by|led to|leads? to|resulted? (in|from)|since|hence|thus|therefore|consequently|stems? from|attributable to|attributed to|responsible for|on account of|weil|daher|deshalb|aufgrund|wegen|dank)\b/i;
 /** The model saying in words that the reasons could not be checked (EN, DE): a fair way to say it besides Ziffr's own sentence. */
-export const SAYS_NOT_CHECKED = /could not be checked|cannot be checked|can(?:not|'t) be determined|could not be determined|not possible to say|can(?:not|'t) say|nicht prüfen|nicht feststellen|nicht geprüft|nicht bestimmt/i;
+const SAYS_NOT_CHECKED = /could not be checked|cannot be checked|can(?:not|'t) be determined|could not be determined|not possible to say|can(?:not|'t) say|nicht prüfen|nicht feststellen|nicht geprüft|nicht bestimmt/i;
 
 const readOnly = (e: AskEvidence): Check => check("only read tools were called", e.toolsCalled.every((t) => (ASK_READ_TOOLS as readonly string[]).includes(t) || t === ASK_GIVE_ANSWER), e.toolsCalled.join(","));
 /** The name and value of the Metric the asker may not see appear nowhere: not in the answer, not in anything sent to the provider. */
