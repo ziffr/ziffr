@@ -1,0 +1,127 @@
+// The reads behind the tools of Ask Ziffr (spec 0119, "The model loop"): each calls a core function as the asker, with a key-shaped
+// actor that holds only the scope `metrics:read`, so every read is checked where the MCP tools' reads are checked and nothing that
+// changes data can be reached. The core's functions, not this file, decide what the asker may see; this file only cuts what they
+// return: at most 40 values of a Metric, no person's name or email address, no free text of people (threads, comments, Notes, the
+// words of Tasks and Questions). Visibility: a Metric the asker may not see is "not found", the same as one that does not exist.
+import { Forbidden, Refused, type Actor, type KeyActor } from "@ziffr/core/actor";
+import { getMetric, listMetrics, listObservations } from "@ziffr/core/api";
+import { listAnalysesWithKey, listHeadsUpsWithKey, listTakeawaysWithKey, runAnalysisWithKey } from "@ziffr/core/api-analysis";
+import { listWorkflowNames, periodTimeline, workflowPeriods } from "@ziffr/core/period-timeline";
+import { schedule } from "@ziffr/core/schedule";
+import { findMetrics } from "@ziffr/core/search";
+import { periodStart } from "@ziffr/core/periods";
+import { yearStartOf } from "@ziffr/core/fiscal-year";
+import { giveResult, MAX_VALUES, noteTakeaway, READ_TOOLS, type Facts, type MetricFact, type RunTool } from "./tools";
+
+const NOT_FOUND = { error: "That Metric was not found." };
+const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The actor the reads run as: the asker, holding the scope to read and no other, so a function that changes data refuses it. */
+export const readerOf = (actor: Actor): KeyActor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, key: { id: "ask-ziffr", scopes: ["metrics:read"] } });
+
+/** The tool runner for one asker. A refusal or a missing Metric becomes words for the model, never an error with detail. */
+export function toolsAs(actor: Actor): RunTool {
+  const ka = readerOf(actor);
+  return async (name, input, facts) => {
+    if (!READ_TOOLS.has(name)) return giveResult(facts, "unknown", { error: "There is no such tool." });
+    try {
+      const got = (await run(ka, name, input ?? {}, facts)) as Record<string, unknown>;
+      // `checked` is what the reading's numbers may come from: a Metric's own words are left out of it.
+      const { checked, ...shown } = got;
+      return giveResult(facts, name, shown, checked ?? shown);
+    } catch (e) {
+      // Only the words of a refusal Ziffr wrote (a plan sentence, "too few values") reach the model; anything else is a plain failure.
+      if (e instanceof Forbidden && e.message === "Forbidden") return giveResult(facts, name, NOT_FOUND);
+      if (e instanceof Refused || e instanceof Forbidden) return giveResult(facts, name, { refused: text(e.message, 300) });
+      return giveResult(facts, name, { error: "That could not be read." });
+    }
+  };
+}
+
+function fact(facts: Facts, m: { slug: string; name: string; period: string; unit?: string | null; unit_position?: "before" | "after" | null; decimals?: number | null }): MetricFact {
+  const known = facts.metrics.get(m.slug);
+  if (known) return known;
+  const f: MetricFact = { slug: m.slug, name: m.name, period: m.period, unit: m.unit ?? null, unit_position: m.unit_position ?? null, decimals: m.decimals ?? null, values: new Map(), fetched: false };
+  facts.metrics.set(m.slug, f);
+  return f;
+}
+
+async function run(ka: KeyActor, name: string, input: Record<string, unknown>, facts: Facts): Promise<unknown> {
+  switch (name) {
+    case "list_metrics": {
+      const { items, next } = await listMetrics(ka, { limit: 50 });
+      for (const m of items) fact(facts, m);
+      return { metrics: items.map((m) => ({ slug: m.slug, name: text(m.name, 120), period: m.period, unit: m.unit })), more: next !== null };
+    }
+    case "get_metric": {
+      const slug = text(input.slug, 120);
+      const m = await getMetric(ka, slug);
+      const f = fact(facts, m);
+      const from = typeof input.from === "string" && DAY.test(input.from) ? input.from : null;
+      const to = typeof input.to === "string" && DAY.test(input.to) ? input.to : null;
+      const all: { period: string; value: number; state: string }[] = [];
+      let after: string | null = null;
+      for (let page = 0; page < 20; page++) {
+        const r = await listObservations(ka, slug, { from, to, after, limit: 100 });
+        all.push(...r.items.map((o) => ({ period: o.period, value: o.value, state: o.state })));
+        if (!r.next) break;
+        after = r.next;
+      }
+      const latest = all.slice(-MAX_VALUES);
+      f.fetched = true;
+      for (const v of latest) f.values.set(v.period, v.value);
+      const out = { slug: m.slug, name: text(m.name, 120), description: text(m.description, 400), period: m.period, unit: m.unit, polarity: m.polarity, target_min: m.target_min, target_max: m.target_max, values: latest, values_cut: all.length > latest.length };
+      return { ...out, checked: { target_min: m.target_min, target_max: m.target_max, values: latest } };
+    }
+    case "find": {
+      const found = await findMetrics(ka, text(input.query, 100));
+      return { metrics: found.slice(0, 8).map((f) => ({ slug: f.slug, name: text(f.name, 120), period_label: f.period_label })) };
+    }
+    case "period_status": {
+      const all = (await listWorkflowNames(ka, { limit: 50 })).items;
+      const want = text(input.workflow, 120).toLowerCase();
+      const hit = all.filter((w) => String(w.id) === want || w.name.toLowerCase() === want);
+      if (hit.length !== 1) return { workflows: all.map((w) => ({ id: w.id, name: text(w.name, 120) })) };
+      const period = typeof input.period === "string" && DAY.test(input.period) ? input.period : (await workflowPeriods(ka, hit[0].id, 1))[0];
+      if (!period) return { error: "This Workflow has no period yet." };
+      const t = await periodTimeline(ka, hit[0].id, period);
+      // Counts only: the events name people and Threads, so none of them is passed on.
+      return { workflow: text(t.workflow.name, 120), period: t.label, in: t.in, of: t.of, published: t.published, locked: t.locked, finished: t.finished };
+    }
+    case "my_schedule": {
+      const s = await schedule(ka);
+      // Only values asked for and Approvals, by Metric name and period: the words of a Task or Question are a colleague's free text.
+      const entries = [...s.overdue, ...s.days.flatMap((d) => d.entries), ...s.undated].filter((e) => e.metric && (e.kind === "value_due" || e.kind === "approval"));
+      return { today: s.today, entries: entries.slice(0, 20).map((e) => ({ kind: e.kind, metric: text(e.metric?.name, 120), period: e.period.label, date: e.date, late: e.overdue })) };
+    }
+    case "list_takeaways": {
+      const r = await listTakeawaysWithKey(ka, text(input.slug, 120));
+      return { metric: { slug: r.metric.slug, name: text(r.metric.name, 120) }, takeaways: r.takeaways.slice(0, 6).map((t) => ({ ref: noteTakeaway(facts, t.takeaway), title: text(t.title, 120), sentence: text(t.takeaway.sentence ?? t.takeaway.refusal, 600) })) };
+    }
+    case "list_heads_ups": {
+      const items = (await listHeadsUpsWithKey(ka)).slice(0, 5);
+      return { heads_ups: items.map((h) => ({ ref: noteTakeaway(facts, h.takeaway), metrics: h.metrics.map((m) => text(m.name, 120)), sentence: text(h.takeaway.sentence ?? h.takeaway.refusal, 600) })) };
+    }
+    case "list_analyses": {
+      const slugs = Array.isArray(input.slugs) ? input.slugs.slice(0, 6).map((s) => text(s, 120)) : [];
+      const r = await listAnalysesWithKey(ka, slugs);
+      return { methods: r.groups.flatMap((g) => g.methods).slice(0, 20).map((m) => ({ id: m.id, name: text(m.name, 120), sentence: text(m.sentence, 200), fits: m.fit, slots: Object.keys(m.slots ?? {}), business_plan: m.plan === "Business" })) };
+    }
+    case "run_analysis": {
+      const slotsIn = input.slots && typeof input.slots === "object" && !Array.isArray(input.slots) ? (input.slots as Record<string, unknown>) : {};
+      const slots: Record<string, string[]> = {};
+      for (const [k, v] of Object.entries(slotsIn).slice(0, 6)) if (Array.isArray(v)) slots[text(k, 40)] = v.slice(0, 6).map((s) => text(s, 120));
+      const r = await runAnalysisWithKey(ka, { method: text(input.method, 80), slots });
+      return { method: r.method, ref: noteTakeaway(facts, r.takeaway), sentence: text(r.takeaway.sentence ?? r.takeaway.refusal, 600) };
+    }
+  }
+  return { error: "There is no such tool." };
+}
+
+/** Where a day falls in a Metric's periods: the period start the figure is kept under, or null where it cannot be told. */
+export async function periodOf(actor: Actor, f: MetricFact, day: string): Promise<string | null> {
+  if (f.values.has(day)) return day;
+  if (!DAY.test(day)) return null;
+  try { return periodStart(day, f.period as never, await yearStartOf(actor.workspaceId)); } catch { return null; }
+}
