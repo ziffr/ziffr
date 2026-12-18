@@ -216,6 +216,13 @@ describe("a Rating's check-in (spec 0122)", () => {
     expect(host.textContent).toContain("Could slip; needs attention soon");
     expect(host.querySelector("[data-testid=last-check-in]")!.textContent).toBe("Latest check-in, Week 50: At risk");
   });
+  it("draws the note of the latest check-in as text in quotes", async () => {
+    const status = [{ label: "Off track", value: 1 }, { label: "At risk", value: 2 }, { label: "On track", value: 3 }, { label: "Done", value: 4 }];
+    await mount(<SubmitForm code="tk-abc" label="Goal" placeholder="Value" numberStyle="1,234.5" steps={status} question="How?" polarity="higher" last={{ period: "Week 50", value: 2, note: "<b>Waiting</b> on legal." }} />);
+    const note = host.querySelector("[data-testid=last-check-in-note]")!;
+    expect(note.textContent).toBe("\u201C<b>Waiting</b> on legal.\u201D");
+    expect(note.querySelector("b")).toBeNull();
+  });
   it("sends the chosen Step as the value", async () => {
     await mount(<SubmitForm code="tk-abc" label="Goal" placeholder="Value" numberStyle="1,234.5" steps={steps} />);
     await act(async () => { host.querySelectorAll<HTMLInputElement>("input[type=radio]")[2].click(); });

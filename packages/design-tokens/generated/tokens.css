@@ -69,6 +69,8 @@
   --good-ground: #e3f1e9;
   --bad: #b3261e;
   --bad-ground: #fbe7e4;
+  --warn: #a35200;
+  --warn-ground: #fcecd8;
   --target-band: #e9e7e0;
   --slide-soft: #dfe8f8;
   --shadow-card: 0 1px 2px 0 #1c1b180d, 0 4px 12px -4px #1c1b1812;
@@ -111,6 +113,8 @@
   --good-ground: #15301f;
   --bad: #f07a6c;
   --bad-ground: #3a1d1a;
+  --warn: #f2a24a;
+  --warn-ground: #3b2410;
   --target-band: #2c2a25;
   --slide-soft: #223354;
   --shadow-card: 0 1px 2px 0 #00000066, 0 4px 12px -4px #00000059;
@@ -154,6 +158,8 @@
     --good-ground: #15301f;
     --bad: #f07a6c;
     --bad-ground: #3a1d1a;
+    --warn: #f2a24a;
+    --warn-ground: #3b2410;
     --target-band: #2c2a25;
     --slide-soft: #223354;
     --shadow-card: 0 1px 2px 0 #00000066, 0 4px 12px -4px #00000059;
@@ -200,6 +206,8 @@
     --good-ground: oklch(94.55% 0.0182 161.11);
     --bad: oklch(50.13% 0.1783 28.7);
     --bad-ground: oklch(94.32% 0.0223 27.81);
+    --warn: oklch(52.79% 0.1313 54.65);
+    --warn-ground: oklch(95.05% 0.0317 73.53);
     --target-band: oklch(92.76% 0.0096 93.57);
     --slide-soft: oklch(92.9% 0.0238 262.09);
     --shadow-card: 0 1px 2px 0 oklch(22.21% 0.0059 91.62 / 0.05), 0 4px 12px -4px oklch(22.21% 0.0059 91.62 / 0.07);
@@ -242,6 +250,8 @@
     --good-ground: oklch(28.2% 0.0459 154.53);
     --bad: oklch(71.15% 0.1478 28.3);
     --bad-ground: oklch(26.99% 0.0462 26.79);
+    --warn: oklch(77.56% 0.1393 65.5);
+    --warn-ground: oklch(28.46% 0.0473 60.11);
     --target-band: oklch(28.54% 0.0094 88.76);
     --slide-soft: oklch(32.36% 0.0632 262.68);
     --shadow-card: 0 1px 2px 0 oklch(0% 0 0 / 0.4), 0 4px 12px -4px oklch(0% 0 0 / 0.35);
@@ -285,6 +295,8 @@
       --good-ground: oklch(28.2% 0.0459 154.53);
       --bad: oklch(71.15% 0.1478 28.3);
       --bad-ground: oklch(26.99% 0.0462 26.79);
+      --warn: oklch(77.56% 0.1393 65.5);
+      --warn-ground: oklch(28.46% 0.0473 60.11);
       --target-band: oklch(28.54% 0.0094 88.76);
       --slide-soft: oklch(32.36% 0.0632 262.68);
       --shadow-card: 0 1px 2px 0 oklch(0% 0 0 / 0.4), 0 4px 12px -4px oklch(0% 0 0 / 0.35);

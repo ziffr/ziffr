@@ -51,7 +51,7 @@ type Props = {
   /** The Metric's Polarity, which end of the Steps is better. */
   polarity?: string;
   /** The Step answered before, with its period in words, to answer relative to. */
-  last?: { period: string; value: number } | null;
+  last?: { period: string; value: number; note?: string | null } | null;
 };
 
 /** Sends the form through the operation that fits: the form link's own, or, for a named earlier period, the signed-in

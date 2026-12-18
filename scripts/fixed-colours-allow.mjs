@@ -34,6 +34,7 @@ export const ALLOWED = [
   { path: "apps/web/src/lib/app-look-draft.ts", why: "snaps a colour to pure white or black when the editor needs text to read: the two ends, not styling" },
   { path: "apps/web/src/lib/app-look-palettes.test-data.ts", why: "a corpus of palette colours the contrast tests run against: colour values are its data" },
   { path: "packages/core/src/app-look.ts", why: "the App Look's own defaults and the notations it reads and refuses: colour values are its data" },
+  { path: "packages/core/src/themes.ts", why: "a Pack Theme names no warning colour, so the Theme takes Ziffr's own orange (the Design Tokens warn, light and dark)" },
   { path: "packages/core/src/standard-themes.ts", why: "the standard Themes are lists of colour values, one per Theme and scheme" },
   { path: "packages/core/src/theme-look.ts", why: "works out a Theme's colours from its inputs, with the fixed greys it falls back on" },
   { path: "packages/core/src/branded-email.ts", why: "a mail is drawn on white or black as a mail client shows it; these test which the Theme's surface is nearer to" },

@@ -6,9 +6,9 @@ export const LEAST = /** @type {const} */ ({ text: 4.5, graphic: 3 });
 
 /** Every ground, with the colours that are written on it as text. @type {Record<string, string[]>} */
 export const TEXT_ON = {
-  background: ["foreground", "muted-foreground", "destructive", "good", "bad", "ring"],
-  card: ["card-foreground", "foreground", "muted-foreground", "destructive", "good", "bad", "ring"],
-  popover: ["popover-foreground", "muted-foreground", "destructive", "good", "bad", "ring"],
+  background: ["foreground", "muted-foreground", "destructive", "good", "bad", "warn", "ring"],
+  card: ["card-foreground", "foreground", "muted-foreground", "destructive", "good", "bad", "warn", "ring"],
+  popover: ["popover-foreground", "muted-foreground", "destructive", "good", "bad", "warn", "ring"],
   primary: ["primary-foreground"],
   secondary: ["secondary-foreground", "muted-foreground"],
   muted: ["foreground", "muted-foreground"],
@@ -19,6 +19,7 @@ export const TEXT_ON = {
   "sidebar-accent": ["sidebar-accent-foreground", "sidebar-foreground", "sidebar-primary"],
   "good-ground": ["good", "foreground"],
   "bad-ground": ["bad", "foreground"],
+  "warn-ground": ["warn", "foreground"],
   "target-band": ["foreground"],
   "slide-soft": ["foreground"],
 };

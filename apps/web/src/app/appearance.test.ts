@@ -69,6 +69,7 @@ function pairs(textMin: number, outlineMin: number): [string, string, number][] 
     ["--muted-foreground", "--background"], ["--muted-foreground", "--muted"], ["--muted-foreground", "--card"],
     ["--primary-foreground", "--primary"], ["--destructive-foreground", "--destructive"],
     ["--bad", "--background"], ["--bad", "--card"], ["--good", "--background"], ["--good", "--card"], ["--good", "--good-ground"], ["--bad", "--bad-ground"],
+    ["--warn", "--background"], ["--warn", "--card"], ["--warn", "--warn-ground"],
     ["--ring", "--card"], ["--sidebar-foreground", "--sidebar"], ["--sidebar-accent-foreground", "--sidebar-accent"], ["--sidebar-primary", "--sidebar"],
   ];
   const outline: [string, string][] = [["--ring", "--background"], ["--chart-1", "--card"], ["--chart-2", "--card"], ["--chart-3", "--card"], ["--chart-4", "--card"], ["--chart-5", "--card"]];

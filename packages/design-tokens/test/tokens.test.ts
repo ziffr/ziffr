@@ -14,7 +14,7 @@ const SHADCN = [
 describe("tokens.json", () => {
   it("names shadcn's colours, Good and Bad with their grounds, and the same names in light and dark", () => {
     const light = Object.keys(colours(tokens, "light"));
-    expect(light).toEqual(expect.arrayContaining([...SHADCN, "good", "good-ground", "bad", "bad-ground"]));
+    expect(light).toEqual(expect.arrayContaining([...SHADCN, "good", "good-ground", "bad", "bad-ground", "warn", "warn-ground"]));
     expect(Object.keys(colours(tokens, "dark"))).toEqual(light);
   });
   it("gives semantic and component colours no value of their own, only a primitive's", () => {
@@ -31,7 +31,7 @@ describe("tokens.json", () => {
       "primary-foreground": "#f4f3ef", "muted-foreground": "#625f55", border: "#e3e1d9", sidebar: "#1c1b18",
       "sidebar-foreground": "#f4f3ef", "sidebar-accent": "#2c2a25", "sidebar-border": "#3b3930", "sidebar-primary": "#7fa6f0",
       "chart-1": "#2457c5", ring: "#2457c5", destructive: "#b3261e", bad: "#b3261e", "bad-ground": "#fbe7e4",
-      good: "#23704a", "good-ground": "#e3f1e9",
+      good: "#23704a", "good-ground": "#e3f1e9", warn: "#a35200", "warn-ground": "#fcecd8",
     });
     expect(build(tokens)["tokens.css"]).toContain("--radius-card: 12px;\n  --radius-control: 8px;");
   });

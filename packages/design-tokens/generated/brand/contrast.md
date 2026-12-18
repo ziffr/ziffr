@@ -13,6 +13,7 @@ These figures are computed from the colour values, and the package's tests fail 
 | `--destructive` | `--background` | 5.88 | 6.86 |
 | `--good` | `--background` | 5.42 | 12.78 |
 | `--bad` | `--background` | 5.88 | 6.86 |
+| `--warn` | `--background` | 5.02 | 8.95 |
 | `--ring` | `--background` | 5.82 | 7.68 |
 | `--card-foreground` | `--card` | 17.22 | 14.84 |
 | `--foreground` | `--card` | 17.22 | 14.84 |
@@ -20,12 +21,14 @@ These figures are computed from the colour values, and the package's tests fail 
 | `--destructive` | `--card` | 6.53 | 6.31 |
 | `--good` | `--card` | 6.02 | 11.75 |
 | `--bad` | `--card` | 6.53 | 6.31 |
+| `--warn` | `--card` | 5.57 | 8.23 |
 | `--ring` | `--card` | 6.47 | 7.06 |
 | `--popover-foreground` | `--popover` | 17.22 | 13.22 |
 | `--muted-foreground` | `--popover` | 6.38 | 6.29 |
 | `--destructive` | `--popover` | 6.53 | 5.62 |
 | `--good` | `--popover` | 6.02 | 10.47 |
 | `--bad` | `--popover` | 6.53 | 5.62 |
+| `--warn` | `--popover` | 5.57 | 7.33 |
 | `--ring` | `--popover` | 6.47 | 6.29 |
 | `--primary-foreground` | `--primary` | 15.51 | 14.84 |
 | `--secondary-foreground` | `--secondary` | 14.31 | 12.35 |
@@ -45,6 +48,8 @@ These figures are computed from the colour values, and the package's tests fail 
 | `--foreground` | `--good-ground` | 14.78 | 12.27 |
 | `--bad` | `--bad-ground` | 5.49 | 5.62 |
 | `--foreground` | `--bad-ground` | 14.47 | 13.20 |
+| `--warn` | `--warn-ground` | 4.81 | 6.94 |
+| `--foreground` | `--warn-ground` | 14.86 | 12.51 |
 | `--foreground` | `--target-band` | 13.91 | 12.35 |
 | `--foreground` | `--slide-soft` | 13.97 | 10.84 |
 

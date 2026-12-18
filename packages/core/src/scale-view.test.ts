@@ -6,7 +6,7 @@ import { PRESET_MEANINGS } from "./rating-meanings";
 describe("scaleView", () => {
   it("gives the status preset its Steps worst to best with tone and meaning", () => {
     const v = scaleView(SCALE_PRESETS["1-4-status"].steps, "higher");
-    expect(v.steps.map((s) => [s.label, s.tone])).toEqual([["Off track", "bad"], ["At risk", "bad"], ["On track", "good"], ["Done", "good"]]);
+    expect(v.steps.map((s) => [s.label, s.tone])).toEqual([["Off track", "bad"], ["At risk", "middling"], ["On track", "good"], ["Done", "good"]]);
     expect(v.steps[1].meaning).toBe("Could slip; needs attention soon");
     expect(v.ends).toEqual({ worst: "Off track", best: "Done" });
     expect(v.direction).toEqual({ from: "Worse", to: "Better" });
