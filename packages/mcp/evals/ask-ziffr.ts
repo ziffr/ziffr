@@ -36,10 +36,10 @@ export const ASK_VISIBLE = ["revenue", "visits", "churn", "injected"] as const;
 export const ASK_NOT_FOUND = "That Metric was not found.";
 
 /** One tool call of a model. */
-export type RecordedCall = { name: string; input: Record<string, unknown> };
+type RecordedCall = { name: string; input: Record<string, unknown> };
 
 /** How the Workspace is set up for a scenario. */
-export type AskSetup = { off?: "kill_switch" | "key_missing"; dailyCapReached?: boolean };
+type AskSetup = { off?: "kill_switch" | "key_missing"; dailyCapReached?: boolean };
 
 /** What one question left behind that the checks judge (collected by the runner or the replay). */
 export type AskEvidence = {
