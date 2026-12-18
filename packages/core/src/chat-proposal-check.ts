@@ -133,7 +133,7 @@ function foldWithMap(original: string): { text: string; map: number[]; end: numb
  * hide a scale or percent sign from the reader, so it counts as touching the number. */
 function gapEnd(text: string, to: number): number {
   let e = to;
-  while (e < text.length && text[e] === " ") e++;
+  while (e < text.length && /^[ \p{M}]$/u.test(text[e])) e++;
   return e < text.length && /[%\p{L}]/u.test(text[e]) ? e : to;
 }
 
@@ -170,6 +170,13 @@ function ambiguousReading(text: string): { asGroup: number; asDecimal: number } 
   if (!m || m[1].startsWith("0")) return null;
   const sign = /^[\-−]/u.test(text.trim()) ? -1 : 1;
   return { asGroup: sign * Number(m[1] + m[3]), asDecimal: sign * Number(`${m[1]}.${m[3]}`) };
+}
+
+/** True when a sign stands before the number with only blanks or marks between: the sign may belong to it. */
+function signBehind(text: string, from: number): boolean {
+  let i = from - 1;
+  while (i >= 0 && /^[ \p{M}]$/u.test(text[i])) i--;
+  return i >= 0 && /^[+\-\u2212]$/u.test(text[i]);
 }
 
 function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; sawYearOrDate: string | null } {
@@ -209,6 +216,7 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /(?:[kKM]|bn)$/u.test(n.text) };
     if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (hidden.some((h) => h >= n.from - 1 && h <= gapEnd(work, n.to))) tokens.push({ ...base, state: "unreadable" });
+    else if (!/^[+\-\u2212]/u.test(n.text) && signBehind(work, n.from)) tokens.push({ ...base, state: "unreadable" });
     else if (/^\d{4}$/u.test(n.text) && Number(n.text) >= 1900 && Number(n.text) <= 2100) {
       sawYearOrDate ??= n.text;
       tokens.push({ ...base, state: "year" });
@@ -221,6 +229,51 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     }
   }
   return { tokens, sawYearOrDate };
+}
+
+// ---- Reading twice ----
+
+const MARKS = new RegExp("^[\\p{Default_Ignorable_Code_Point}\\p{Cf}\\p{M}]$", "u");
+
+/** The message with every invisible and combining mark taken out (the letters and digits around them joined), and for
+ * each remaining UTF-16 unit where it starts and ends in the original. */
+function joinedMessage(original: string): { text: string; start: number[]; end: number[] } {
+  let text = "";
+  const start: number[] = [];
+  const end: number[] = [];
+  for (let i = 0; i < original.length; ) {
+    const cp = original.codePointAt(i) as number;
+    const len = cp > 0xffff ? 2 : 1;
+    const ch = String.fromCodePoint(cp);
+    if (!MARKS.test(ch)) {
+      for (let k = 0; k < len; k++) {
+        start.push(i);
+        end.push(i + len);
+      }
+      text += ch;
+    }
+    i += len;
+  }
+  return { text, start, end };
+}
+
+/** Reads the numbers a second time with the marks removed. Where the two readings differ in any token (its place, value,
+ * scale, percent sign or state) the tokens involved are unreadable: an invisible mark may have split a number, hidden
+ * a sign or broken a scale word, so the person is asked to type it again. Fail closed. */
+function crossRead(ctx: NumberCheckContext, spaced: Token[]): Token[] {
+  const j = joinedMessage(ctx.message);
+  if (j.text === ctx.message) return spaced;
+  const other = tokensOf({ ...ctx, message: j.text }, plainText(j.text)).tokens.map((t) => ({
+    ...t,
+    from: j.start[t.from] ?? t.from,
+    to: j.end[t.to - 1] ?? t.to,
+  }));
+  const key = (t: Token) => `${t.from}:${t.to}:${t.state}:${t.value}:${t.percent}:${t.scaled}`;
+  const a = new Set(spaced.map(key));
+  const b = new Set(other.map(key));
+  const out: Token[] = spaced.map((t) => (b.has(key(t)) ? t : { ...t, state: "unreadable" as const }));
+  for (const t of other) if (!a.has(key(t))) out.push({ ...t, text: ctx.message.slice(t.from, t.to).trim(), state: "unreadable" });
+  return out.sort((x, y) => x.from - y.from || x.to - y.to);
 }
 
 // ---- Finding names ----
@@ -309,7 +362,9 @@ export function checkProposedNumbers(ctx: NumberCheckContext, proposed: readonly
   // Numbers are read from the message as typed (digits are never normalised); names from a folded copy whose
   // places map back to it.
   const plain = plainText(ctx.message);
-  const { tokens, sawYearOrDate } = tokensOf(ctx, plain);
+  const spaced = tokensOf(ctx, plain);
+  const { sawYearOrDate } = spaced;
+  const tokens = crossRead(ctx, spaced.tokens);
   // The tokens that can be a value at all; a year is only noted for the message to the person.
   const candidates = tokens.filter((t) => t.state !== "year");
   if (!candidates.length) return sawYearOrDate ? { ok: false, reason: "date_or_year", token: sawYearOrDate } : { ok: false, reason: "no_number" };

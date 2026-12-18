@@ -204,5 +204,21 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(checkNamedTarget("undo \u20ddRevenue", [{ key: "revenue", names: ["Revenue"] }], "revenue")).toMatchObject({ ok: false });
     expect(rev("Revenue 5", 5).ok).toBe(true);
   });
+  it("reads twice and refuses where the readings differ", () => {
+    expect(rev("Revenue 1.5 \u0301M", 1.5).ok).toBe(false);
+    expect(rev("Revenue 1.5 \u0301M", 1_500_000).ok).toBe(false);
+    expect(checkProposedNumbers(ctx("Churn 12 \u0301%"), [{ metric: "churn", value: 12 }]).ok).toBe(false);
+    expect(rev("Revenue -\u200b 5", 5).ok).toBe(false);
+    expect(rev("Revenue - 5", 5).ok).toBe(false);
+    expect(rev("Revenue 1.5 tau\u00adsend", 1.5).ok).toBe(false);
+    expect(rev("Revenue 1.5 mil\u200blion", 1.5).ok).toBe(false);
+    expect(checkProposedNumbers(ctx("Churn 12 per\u00adcent"), [{ metric: "churn", value: 12 }]).ok).toBe(false);
+    expect(rev("Revenue 1.5 per\u00adcent", 1.5).ok).toBe(false);
+  });
+  it("still accepts accents, emoji and joiners that change nothing", () => {
+    expect(rev("R\u00e9sum\u00e9 and Revenue 5", 5).ok).toBe(true);
+    expect(rev("Revenue 5 \u{1F44D}\ufe0f", 5).ok).toBe(true);
+    expect(rev("Revenue 5 \u{1F468}\u200d\u{1F469} done", 5).ok).toBe(true);
+    expect(rev("Re\u0301venue is not it, Revenue 5", 5).ok).toBe(true);
+  });
 });
-
