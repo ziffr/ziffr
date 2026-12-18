@@ -82,7 +82,7 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       return out;
     }
     case "find": {
-      const found = await findMetrics(ka, text(input.query, 100));
+      const found = await findMetrics(ka, text(input.words, 100));
       return { metrics: found.slice(0, 8).map((f) => ({ slug: f.slug, name: text(f.name, 120), period_label: f.period_label })) };
     }
     case "period_status": {
@@ -103,7 +103,7 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       return { today: s.today, entries: entries.slice(0, 20).map((e) => ({ kind: e.kind, metric: text(e.metric?.name, 120), period: e.period.label, date: e.date, late: e.overdue })) };
     }
     case "list_takeaways": {
-      const r = await listTakeawaysWithKey(ka, text(input.slug, 120));
+      const r = await listTakeawaysWithKey(ka, text(input.metric, 120));
       return { metric: { slug: r.metric.slug, name: text(r.metric.name, 120) }, takeaways: r.takeaways.slice(0, 6).map((t) => ({ ref: noteTakeaway(facts, t.takeaway), title: text(t.title, 120), sentence: text(t.takeaway.sentence ?? t.takeaway.refusal, 600) })) };
     }
     case "list_heads_ups": {
@@ -111,7 +111,7 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       return { heads_ups: items.map((h) => ({ ref: noteTakeaway(facts, h.takeaway), metrics: h.metrics.map((m) => text(m.name, 120)), sentence: text(h.takeaway.sentence ?? h.takeaway.refusal, 600) })) };
     }
     case "list_analyses": {
-      const slugs = Array.isArray(input.slugs) ? input.slugs.slice(0, 6).map((s) => text(s, 120)) : [];
+      const slugs = Array.isArray(input.metrics) ? input.metrics.slice(0, 6).map((s) => text(s, 120)) : [];
       const r = await listAnalysesWithKey(ka, slugs);
       return { methods: r.groups.flatMap((g) => g.methods).slice(0, 20).map((m) => ({ id: m.id, name: text(m.name, 120), sentence: text(m.sentence, 200), fits: m.fit, slots: Object.keys(m.slots ?? {}), business_plan: m.plan === "Business" })) };
     }

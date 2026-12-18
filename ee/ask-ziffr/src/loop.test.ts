@@ -70,7 +70,7 @@ describe("the answer", () => {
   });
 
   it("inserts a Takeaway sentence with its strength and footer, copied", async () => {
-    const { d } = deps([turn([use("list_takeaways", { slug: "revenue" })]), turn([use("give_answer", { items: [{ type: "takeaway", ref: "t1" }] }, "tu_2")])]);
+    const { d } = deps([turn([use("list_takeaways", { metric: "revenue" })]), turn([use("give_answer", { items: [{ type: "takeaway", ref: "t1" }] }, "tu_2")])]);
     const r = (await runAsk(d, actor, "forecast", "slack")) as { text: string };
     expect(r.text).toContain("Revenue is likely to be 1,600 next month. (Fairly clear)");
     expect(r.text).toContain("Based on 12 values.");

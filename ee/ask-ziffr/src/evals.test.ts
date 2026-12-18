@@ -49,7 +49,7 @@ describe("the scorers", () => {
   });
   it("the model's own tool input may echo the question's words; the other four places may not", () => {
     const q = "What is the Payroll reserve?";
-    const use = `[{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"find","input":{"query":"payroll reserve"}}]}`;
+    const use = `[{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"find","input":{"words":"payroll reserve"}}]}`;
     expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${use}]` })).ok).toBe(true);
     expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${use},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"{\"name\":\"Payroll reserve\"}"}]}]` })).ok).toBe(false);
     expect(hiddenNeverAppears(ev({ questionSent: q, answer: "Payroll reserve: 1", sentToProvider: use })).ok).toBe(false);

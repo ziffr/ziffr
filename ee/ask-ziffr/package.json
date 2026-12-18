@@ -13,7 +13,8 @@
     "eval:ask-ziffr": "vitest run --config vitest.eval.config.ts"
   },
   "dependencies": {
-    "@ziffr/core": "workspace:*"
+    "@ziffr/core": "workspace:*",
+    "@ziffr/sdk": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20",

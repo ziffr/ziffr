@@ -1,9 +1,10 @@
-// The tools the model may call in Ask Ziffr (GLOSSARY: Ask Ziffr; spec 0119, "The model loop"): nine reads, all read-only, and
+// The tools the model may call in Ask Ziffr (GLOSSARY: Ask Ziffr; spec 0119, "The model loop"): nine reads (their definitions are the SDK's, shared with the MCP server), all read-only, and
 // `give_answer`, through which the model hands Ziffr its plan. This file holds only the definitions the provider is told, the facts
 // one question collects from tool results, and the limits on what a result may hold. Nothing here reaches the database: `reads.ts`
 // does, through core functions as the asker. Not given, on purpose: threads, comments, Notes, anything that changes data, lists
 // of people, Access Keys, View Links, billing, settings and `ask_person`.
 import type { ChatTool } from "@ziffr/core/model-provider";
+import { chatInputSchema, SHARED_READ_TOOLS } from "@ziffr/sdk";
 import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
 
 /** The most values of one Metric a tool result holds. */
@@ -13,19 +14,9 @@ const TOOL_RESULT_MAX_CHARS = 6_000;
 /** The caps of one question (spec 0119): tool steps, input and output tokens, and wall time. */
 export const CAPS = { steps: 6, inputTokens: 20_000, outputTokens: 1_500, wallMs: 30_000 } as const;
 
-const slug = { type: "string", description: "The Metric's slug, as list_metrics or find shows it." } as const;
-
-/** The tool list the provider is given. */
+/** The tool list the provider is given: the read tools both Ask Ziffr and the MCP server have, from the SDK's one definition (ticket #3292), then `give_answer`. */
 export const TOOL_DEFS: ChatTool[] = [
-  { name: "list_metrics", description: "The Metrics the asker may see: slug, name, period and unit. At most 50.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "get_metric", description: "One Metric's description and its latest values (at most 40, oldest first). `from` and `to` are period starts (YYYY-MM-DD).", input_schema: { type: "object", properties: { slug, from: { type: "string" }, to: { type: "string" } }, required: ["slug"], additionalProperties: false } },
-  { name: "find", description: "Finds Metrics by words such as \"revenue march 2026\".", input_schema: { type: "object", properties: { query: { type: "string", maxLength: 100 } }, required: ["query"], additionalProperties: false } },
-  { name: "period_status", description: "How a Workflow's period is going (values in of values asked for, published, locked). Without `workflow`, lists the Workflows.", input_schema: { type: "object", properties: { workflow: { type: "string", description: "The Workflow's id or name." }, period: { type: "string" } }, additionalProperties: false } },
-  { name: "my_schedule", description: "The values the asker is asked for this week, late ones first.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "list_takeaways", description: "What Ziffr already knows about one Metric (forecast, usual range, reaching its target), as Takeaways with a reference such as t1.", input_schema: { type: "object", properties: { slug }, required: ["slug"], additionalProperties: false } },
-  { name: "list_heads_ups", description: "The Heads-ups shown to the asker, strongest first, as Takeaways with a reference.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "list_analyses", description: "The analyses that fit the Metrics named.", input_schema: { type: "object", properties: { slugs: { type: "array", items: { type: "string" }, maxItems: 6 } }, required: ["slugs"], additionalProperties: false } },
-  { name: "run_analysis", description: "Runs one analysis on Metrics and gives its Takeaway with a reference. `slots` maps each slot name to Metric slugs.", input_schema: { type: "object", properties: { method: { type: "string" }, slots: { type: "object", additionalProperties: { type: "array", items: { type: "string" }, maxItems: 6 } } }, required: ["method", "slots"], additionalProperties: false } },
+  ...SHARED_READ_TOOLS.map((t): ChatTool => ({ name: t.name, description: t.description, input_schema: chatInputSchema(t) })),
   { name: "give_answer", description: "Finish: call this as soon as you have read what you need (you have at most 6 steps). Say which figures and which Takeaways to show, in order; Ziffr writes them itself from what the tools returned. `reading` is optional, 2 sentences at most, with no numbers or figures of any kind (Ziffr writes the figures itself), no links.", input_schema: { type: "object", properties: { items: { type: "array", maxItems: 8, items: { type: "object", properties: { type: { enum: ["figure", "takeaway"] }, metric: { type: "string" }, period: { type: "string" }, ref: { type: "string" } }, required: ["type"], additionalProperties: false } }, reading: { type: "string", maxLength: 800 } }, required: ["items"], additionalProperties: false } },
 ];
 
