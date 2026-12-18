@@ -48,6 +48,20 @@ async function owned(plan = true) {
 const input = (key = KEY1, privacyAcknowledged = true) => ({ provider: "anthropic", key, privacyAcknowledged });
 const row = async (workspaceId: string) => (await db().from("workspace_model_keys").select("*").eq("workspace_id", workspaceId).maybeSingle()).data;
 
+describe("saving a Model Key in a Practice Workspace", () => {
+  it("is refused before the provider is called", async () => {
+    const w = await workspace("Practice", { practice: true }); cleanups.push(w.cleanup);
+    const ownerId = await w.person("owner", { id: w.practiceFor! });
+    await setCloudFeatureSize(CLOUD, { size, values: { ask_with_own_key: true } });
+    await setCloudFeatureAccount(CLOUD, { account: ownerId, size, overrides: [] });
+    const p = fakeProvider();
+    await expect(saveModelKey(w.actor(ownerId), input(), p.fetchImpl)).rejects.toThrow();
+    await expect(replaceModelKey(w.actor(ownerId), input(), p.fetchImpl)).rejects.toThrow();
+    expect(p.calls).toHaveLength(0);
+    expect(await row(w.id)).toBeNull();
+  });
+});
+
 describe("saving a Model Key", () => {
   it("tests it with one minimal call to the provider's constant address, seals it and keeps only its last four in the open", async () => {
     const { w, owner } = await owned();

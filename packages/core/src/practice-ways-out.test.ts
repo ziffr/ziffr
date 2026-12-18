@@ -61,7 +61,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/teams-capture.ts": "answer() asks mayAnswer and whether sending is held back before each message; a notice goes only through answer(); nothing is recorded for a sender nothing may be sent to",
   "packages/core/src/teams-explain.ts": "explaining itself asks heldBack of every Workspace connected to the organisation, or of the linked person and whether sending is held back; only fixed words go, and where none is connected there is no Workspace",
   // WhatsApp. A Workspace connects its own number, and never in a Practice Workspace.
-  "packages/core/src/model-provider.ts": "the one call to a model provider (the test of a Model Key); a key can only be saved by an Owner or Admin outside the demo (refuseInDemo), and a Practice Workspace cannot hold one (practice_refuses on workspace_model_keys), so nothing is sent for it",
+  "packages/core/src/model-provider.ts": "the one call to a model provider (the test of a Model Key); a key can only be saved by an Owner or Admin outside the demo (refuseInDemo), and saveModelKey and replaceModelKey ask assertMayLeave (ask_ziffr) before the test call, so a Practice or Showcase Workspace sends nothing",
   "packages/core/src/whatsapp-api.ts": "the call itself; connectWhatsApp asks assertMayLeave first, sendWhatsAppDelivery asks heldBack with the very recipient, and the template calls need a connection no Practice Workspace can make",
   // Requests.
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",

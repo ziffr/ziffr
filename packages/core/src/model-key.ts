@@ -8,6 +8,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { assertFeature } from "./feature-access";
 import { assertNotMadeUp } from "./made-up-person";
+import { assertMayLeave } from "./practice";
 import { secretsKey } from "./secrets";
 import { sealRow } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
@@ -45,6 +46,8 @@ const STATUS_COLUMNS = "provider, last_four, enabled, daily_cap_person, daily_ca
 async function store(actor: Actor, input: ModelKeyInput, replacing: boolean, fetchImpl?: ModelFetch): Promise<void> {
   await mayManage(actor);
   await assertFeature(actor, "ask_with_own_key");
+  // The key goes to the provider in the test call below, so a Practice or Showcase Workspace is refused first, before anything is sent.
+  await assertMayLeave(actor.workspaceId, "ask_ziffr");
   if (!isModelProvider(input?.provider)) throw new Error("Choose one of the providers in the list.");
   if (input.privacyAcknowledged !== true) throw new Error("Tick the box to say you have read where the questions go, then save the key.");
   const key = typeof input.key === "string" ? input.key.trim() : "";
