@@ -8,8 +8,8 @@ export const ASK_SWITCH_NAME = "ZIFFR_ASK_ZIFFR";
 /** Whether these settings leave Ask Ziffr on. Pure, so the settings page and tests can ask it. */
 export const askZiffrChosenOn = (settings: Record<string, string | undefined>): boolean => settings[ASK_SWITCH_NAME]?.trim().toLowerCase() !== "false";
 
-/** Whether this Installation allows Ask Ziffr now (read fresh, so a saved switch counts at once). An unreadable setting leaves it on:
- * the Workspace's own switch, key and limits still apply, and a failed read must not silence every chat. */
+/** Whether this Installation allows Ask Ziffr now (read fresh, so a saved switch counts at once). An unreadable saved setting falls back to the
+ * server's own environment, so an operator's `false` there always holds; with neither set it stays on. */
 export async function askZiffrInstallationOn(): Promise<boolean> {
-  return askZiffrChosenOn(await settingsInEffectFresh().catch(() => ({})));
+  return askZiffrChosenOn(await settingsInEffectFresh().catch(() => process.env));
 }

@@ -263,7 +263,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
     try {
       const w = JSON.parse(String(openAsk.get(id)?.words ?? "")) as Record<string, unknown>;
       // The answer is left out on purpose: it may hold figures of Metrics the person can no longer see.
-      return { app: w.app, question: scrub(w.question), toolsUsed: w.tools, outcome: w.outcome };
+      return { app: typeof w.app === "string" ? w.app.slice(0, 20) : undefined, question: scrub(w.question), toolsUsed: Array.isArray(w.tools) ? w.tools.filter((t) => typeof t === "string" && /^[a-z_]{1,64}$/.test(t)) : [], outcome: typeof w.outcome === "string" ? w.outcome.slice(0, 40) : undefined };
     } catch { return {}; }
   };
 
