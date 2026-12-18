@@ -51,4 +51,53 @@ describe("GoalTile", () => {
     expect(below).toContain("Below target");
     expect(renderToStaticMarkup(<GoalTile metric={metric} data={data()} />)).not.toContain("Target:");
   });
+
+  describe("as a gauge (spec 0124)", () => {
+    const gauge = (m: object = metric, d: object = data()) => renderToStaticMarkup(<GoalTile metric={m as never} data={d as never} scaleAs="gauge" />);
+    it("draws one segment per Step, the needle on the latest Step and the Step in words", () => {
+      const html = gauge();
+      expect(html).toContain('data-testid="scale-gauge"');
+      expect(html.match(/<path[^>]*data-tone=/g)).toHaveLength(3);
+      expect(html.match(/data-current="true"/g)).toHaveLength(1);
+      expect(html).toContain('data-testid="scale-gauge-needle"');
+      expect(html).not.toContain('data-testid="scale-bar"');
+      expect(html).toContain("Gauge, worst to best: Off, Mid, On. Now: On.");
+      expect(html).toContain("Last 2027-01: Off");
+    });
+    it("ticks the target Step", () => {
+      expect(gauge({ ...(metric as object), target_min: 2, target_max: null })).toContain('data-testid="scale-gauge-target"');
+      expect(gauge()).not.toContain('data-testid="scale-gauge-target"');
+    });
+    it("draws a grey arc with no needle and says so with no check-in", () => {
+      const html = gauge(metric, data({ series: {} }));
+      expect(html).toContain("No check-in yet");
+      expect(html).not.toContain("scale-gauge-needle");
+      expect(html).not.toContain('data-current="true"');
+      expect(html.match(/data-tone="neutral"/g)).toHaveLength(3);
+    });
+    it("draws a grey arc and Not applicable in words for a period answered so", () => {
+      const html = gauge(metric, data({ series: { mood: [{ period: "2027-01", value: 1 }, { period: "2027-02", value: -1 }] } }));
+      expect(html).toContain("Not applicable");
+      expect(html).not.toContain("scale-gauge-needle");
+    });
+    it("writes '4 of 5' where the Steps have no words", () => {
+      const five = { ...(metric as object), scale: [1, 2, 3, 4, 5].map((n) => ({ label: String(n), value: n })) };
+      const html = gauge(five, data({ series: { mood: [{ period: "2027-01", value: 4 }] } }));
+      expect(html).toContain("4 of 5");
+    });
+    it("draws a hostile Step label as text, never as markup", () => {
+      const evil = { ...(metric as object), scale: [{ label: "<img src=x onerror=1>", value: 1 }, { label: "<b>m</b>", value: 2 }, { label: "<script>1</script>", value: 3 }] };
+      const html = gauge(evil);
+      expect(html).not.toContain("<img");
+      expect(html).not.toContain("<b>m");
+      expect(html).not.toContain("<script>1");
+      expect(html).toContain("&lt;script&gt;");
+    });
+    it("keeps the bar for a Yes/No Rating", () => {
+      const yesNo = { ...(metric as object), scale: [{ label: "No", value: 1 }, { label: "Yes", value: 2 }] };
+      const html = gauge(yesNo, data({ series: { mood: [{ period: "2027-01", value: 2 }] } }));
+      expect(html).toContain('data-testid="scale-bar"');
+      expect(html).not.toContain("scale-gauge");
+    });
+  });
 });

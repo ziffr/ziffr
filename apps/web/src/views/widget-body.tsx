@@ -101,7 +101,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // The Goal tile is the one widget that draws a Rating: its Steps with their tone, the note extract and a small trend (goal-tile.tsx).
   if (widget.template === "goal") {
     const m = widget.metric_ids.map((id) => data.metrics.find((x) => x.id === id)).find((x) => x?.kind === "rating");
-    return m ? <GoalTile metric={m} data={data} /> : <p className="p-3 text-sm text-muted-foreground">This Rating is not shown to you.</p>;
+    return m ? <GoalTile metric={m} data={data} scaleAs={widget.settings.scaleAs === "gauge" ? "gauge" : "bar"} /> : <p className="p-3 text-sm text-muted-foreground">This Rating is not shown to you.</p>;
   }
   // A Rating's values are Steps, not figures: a widget made before Ratings were kept out of widgets draws no axis for it (rating-placeholder.tsx).
   const rated = widgetMetricIds(widget.metric_ids, widget.settings).map((id) => data.metrics.find((x) => x.id === id)).filter((x): x is Metric => x?.kind === "rating");
