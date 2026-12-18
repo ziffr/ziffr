@@ -1,9 +1,8 @@
 // How an answer of Ask Ziffr is made (GLOSSARY: Ask Ziffr, Takeaway; spec 0119, "The model loop", "Prompt injection"): Ziffr writes
 // every figure and every Takeaway sentence itself, copied from this question's tool results; the model only says which ones and in
-// what order, and may add a short reading under a fixed label. The reading is checked and stripped here: every number in it must
-// occur in this question's tool results, links, images, markup and @mentions are removed, a sentence that fails is replaced by
+// what order, and may add a short reading under a fixed label. The reading is checked and stripped here: it may hold no numeral, currency or percent sign at all, links, images, markup and @mentions are removed, a sentence that fails is replaced by
 // "I could not check part of this", and a cause is never stated. Pure but for the writer it is handed; no database, no network.
-import { numberForms, type Facts, type MetricFact } from "./tools";
+import type { Facts, MetricFact } from "./tools";
 
 /** Said in place of anything that could not be checked. */
 export const UNCHECKED = "I could not check part of this";
@@ -98,7 +97,7 @@ const NUMBER_WORD_LIST = [
 ].join("|");
 const NUMBER_WORDS = new RegExp(`(?<![\\p{L}\\p{N}])(?:${NUMBER_WORD_LIST})(?![\\p{L}\\p{N}])`, "iu");
 // Magnitude words that follow no number ("millions") are dropped; with a number, the unit rule below drops them.
-const MAGNITUDE = /(?<![\p{L}\p{N}])(?:thousands?|millions?|billions?|trillions?|k|m|bn|mn|mio|mrd|tsd|tausend|tausende|millionen|milliarden?|billionen)(?![\p{L}\p{N}])/iu;
+const MAGNITUDE = /(?<![\p{L}\p{N}])(?:thousands?|millions?|billions?|trillions?|k|m|bn|bln|mn|mio|mrd|tsd|tausend|tausende|millionen|milliarden?|billionen)(?![\p{L}\p{N}])/iu;
 // Words that say a multiple, a fraction, an order or a count in another way than a digit. Substrings on purpose: a list of whole words would never be complete.
 const MULTIPLE_PARTS = [
   "fold", "doubl", "tripl", "quadrupl", "halv", "twice", "thrice", "half", "third", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "first", "second", "fourth",
@@ -111,53 +110,17 @@ const MULTIPLES = new RegExp(MULTIPLE_PARTS.join("|"), "iu");
 const ROMAN = /(?<![\p{L}\p{N}])[IVXLCDM]{2,}(?![\p{L}\p{N}])/u;
 // A verb of change or causation ("so", "drove", "fueled", "contributed", "due") next to a Metric name says a cause without the word "cause". Best effort: the label over the reading and the lines Ziffr writes itself are the real defence.
 const CHANGE_WORDS = /(?<![\p{L}\p{N}])(?:so|driv\p{L}*|drove|fuel\p{L}*|contribut\p{L}*|resulting|results? from|due|owing|verursach\p{L}*|zurückzuführen|sodass|damit|déclench\p{L}*|debido)(?![\p{L}\p{N}])/iu;
-// Words that may follow a number after a space: function words and period words. Anything else ("grand", "bln", "x", "Bio.") is a unit or a scale, and drops the sentence.
-const AFTER_NUMBER = new Set([
-  "in", "on", "at", "to", "for", "by", "from", "and", "or", "but", "now", "then", "than", "is", "are", "was", "were", "vs", "versus", "against", "compared", "before", "after", "over", "under", "with", "as", "up", "down", "of", "so",
-  "day", "days", "week", "weeks", "month", "months", "year", "years", "period", "periods", "value", "values",
-  "im", "am", "und", "oder", "aber", "jetzt", "dann", "als", "von", "bis", "gegen", "tag", "tage", "tagen", "woche", "wochen", "monat", "monate", "jahr", "jahre",
-]);
-
-/** The suffixes a number may carry: percent, and the Metric's own unit (and the currency symbols and codes inside it) as read in this question's tool results. */
-function unitTokens(units: readonly string[]): string[] {
-  const out = new Set<string>();
-  for (const u of units) { const t = u.trim().toLowerCase(); if (t) out.add(t); for (const c of u.match(/[$€£¥]|(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])/g) ?? []) out.add(c.toLowerCase()); }
-  return [...out];
-}
-
-/** Whether a sentence holds a number that the tools did not return, or one written with anything but a plain figure, % or the Metric's own unit. */
-function unchecked(s: string, allowed: Set<string>, units: readonly string[]): boolean {
-  // Digits of other scripts (Arabic-Indic and so on) are not read: they stay after NFKC and fail here.
-  if (/[^\P{N}0-9]/u.test(s)) return true;
-  if (NUMBER_WORDS.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || MAGNITUDE.test(s)) return true;
-  const ut = unitTokens(units);
-  const suffixes = ["%", "percent", "prozent", ...ut];
-  // Digit groups apart by single spaces ("1 500") are one number.
-  for (const m of s.matchAll(/\d+(?:[.,]\d+)*(?: \d+(?:[.,]\d+)*)*/g)) {
-    const start = m.index ?? 0;
-    const end = start + m[0].length;
-    if (!numberForms(m[0].replace(/ /g, "")).some((f) => allowed.has(f))) return true;
-    const before = s[start - 1] ?? "";
-    if (/\p{L}/u.test(before)) return true;
-    if (/[$€£¥]/.test(before) && !ut.includes(before)) return true;
-    const rest = s.slice(end).toLowerCase();
-    const spaced = rest.startsWith(" ") ? rest.slice(1) : rest;
-    const next = spaced.match(/^[\p{L}\p{S}%][\p{L}\p{S}%'’-]*/u)?.[0];
-    if (!next) continue;
-    const hit = suffixes.find((x) => spaced.startsWith(x) && !/^\p{L}/u.test(spaced.slice(x.length)));
-    if (hit) continue;
-    if (rest.startsWith(" ") && AFTER_NUMBER.has(next)) continue;
-    return true;
-  }
-  return false;
+/** Whether a sentence holds a numeral of any script, a currency symbol or code, a percent sign, or a number written in words. The reading is qualitative: every figure is written by Ziffr itself. */
+function unchecked(s: string): boolean {
+  return /[\p{N}\p{Sc}%\u2030\u2031]/u.test(s) || /(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])/.test(s) || NUMBER_WORDS.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || MAGNITUDE.test(s);
 }
 
 /** The most sentences and characters of a reading. */
 const READING_MAX_SENTENCES = 2;
 const READING_MAX_CHARS = 300;
 
-/** Checks the model's reading against this question's tool results by allowlists: a sentence with a link, a number the tools did not return or written other than as a plain figure, %, or the Metric's own unit, a multiple or fraction in words, or a verb of cause or change is replaced by one "I could not check part of this". At most 2 sentences and 300 characters. Cause detection stays best-effort. Null where nothing is left. */
-export function checkReading(raw: string | null, allowed: Set<string>, units: readonly string[] = []): string | null {
+/** Checks the model's reading: a sentence with a link, any numeral, currency or percent sign, a number, multiple or fraction in words, or a verb of cause or change is replaced by one "I could not check part of this". At most 2 sentences and 300 characters. Cause detection stays best-effort. Null where nothing is left. */
+export function checkReading(raw: string | null): string | null {
   if (!raw) return null;
   // Unicode Roman numerals (Ⅰ-Ⅻ) become letters in NFKC, so they are looked for first.
   const roman = /[Ⅰ-ⅿ]/.test(raw);
@@ -169,7 +132,7 @@ export function checkReading(raw: string | null, allowed: Set<string>, units: re
   for (const sentence of sentences) {
     const s = stripMarkup(sentence);
     chars += s.length;
-    const bad = roman || !s || chars > READING_MAX_CHARS || hasLink(sentence) || CAUSE.test(s) || CHANGE_WORDS.test(s) || unchecked(s, allowed, units);
+    const bad = roman || !s || chars > READING_MAX_CHARS || hasLink(sentence) || CAUSE.test(s) || CHANGE_WORDS.test(s) || unchecked(s);
     push(bad ? `${UNCHECKED}.` : s);
   }
   if (all.length > sentences.length) push(`${UNCHECKED}.`);
@@ -191,7 +154,7 @@ export async function composeAnswer(plan: Plan, facts: Facts, w: Writer): Promis
     }
   }
   if (unchecked) lines.push(`${UNCHECKED}.`);
-  const reading = checkReading(plan.reading, facts.numbers, [...facts.metrics.values()].flatMap((m) => (m.unit ? [m.unit] : [])));
+  const reading = checkReading(plan.reading);
   if (!lines.length && !reading) return NOTHING_FOUND;
   return [...lines, ...(reading ? [`${READING_LABEL}\n${reading}`] : [])].join("\n");
 }

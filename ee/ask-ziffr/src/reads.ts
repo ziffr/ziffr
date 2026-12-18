@@ -11,7 +11,7 @@ import { schedule } from "@ziffr/core/schedule";
 import { findMetrics } from "@ziffr/core/search";
 import { periodStart } from "@ziffr/core/periods";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
-import { giveResult, MAX_VALUES, metricChecked, noteTakeaway, OutOfTime, READ_TOOLS, type Budget, type Facts, type MetricFact, type RunTool } from "./tools";
+import { giveResult, MAX_VALUES, noteTakeaway, OutOfTime, READ_TOOLS, type Budget, type Facts, type MetricFact, type RunTool } from "./tools";
 
 /** The most pages of values one get_metric reads, and the time kept free at the end of the question (the cap is checked between pages and between tools). */
 const MAX_PAGES = 20;
@@ -30,10 +30,7 @@ export function toolsAs(actor: Actor): RunTool {
   return async (name, input, facts, budget) => {
     if (!READ_TOOLS.has(name)) return giveResult(facts, "unknown", { error: "There is no such tool." });
     try {
-      const got = (await run(ka, name, input ?? {}, facts, budget)) as Record<string, unknown>;
-      // `checked` is what the reading's numbers may come from: only fields a tool names (values, targets, counts); words of people never.
-      const { checked, ...shown } = got;
-      return giveResult(facts, name, shown, checked);
+      return giveResult(facts, name, await run(ka, name, input ?? {}, facts, budget));
     } catch (e) {
       if (e instanceof OutOfTime) throw e;
       // Only the words of a refusal Ziffr wrote (a plan sentence, "too few values") reach the model; anything else is a plain failure.
@@ -82,7 +79,7 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       const cut = all.length > latest.length;
       f.ranges.push([cut ? latest[0].period : from ?? "0000-01-01", to ?? "9999-12-31"]);
       const out = { slug: m.slug, name: text(m.name, 120), description: text(m.description, 400), period: m.period, unit: m.unit, polarity: m.polarity, target_min: m.target_min, target_max: m.target_max, values: latest, values_cut: all.length > latest.length };
-      return { ...out, checked: metricChecked(m, latest) };
+      return out;
     }
     case "find": {
       const found = await findMetrics(ka, text(input.query, 100));
@@ -97,7 +94,7 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       if (!period) return { error: "This Workflow has no period yet." };
       const t = await periodTimeline(ka, hit[0].id, period);
       // Counts only: the events name people and Threads, so none of them is passed on.
-      return { workflow: text(t.workflow.name, 120), period: t.label, in: t.in, of: t.of, published: t.published, locked: t.locked, finished: t.finished, checked: { in: t.in, of: t.of, published: t.published, locked: t.locked } };
+      return { workflow: text(t.workflow.name, 120), period: t.label, in: t.in, of: t.of, published: t.published, locked: t.locked, finished: t.finished };
     }
     case "my_schedule": {
       const s = await schedule(ka);
