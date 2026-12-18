@@ -1095,15 +1095,15 @@ One person's account in one chat app (a Slack user, a Telegram account, a WhatsA
 _Avoid_: Session, integration, account link
 
 **Ask Ziffr** (spec 0119):
-Asking Ziffr a question in a direct message of Slack, Telegram or Teams (WhatsApp is a preview, not yet): a Round-up, a Metric's figure for a period, your week, who has not answered, help and undo it answers by itself, free and without a model; a question is never recorded as a value. For open questions it is planned to answer with the Workspace's own Model Key (Phase 2, not built yet). Read only, only in a direct message and only what the asker may see.
+Asking Ziffr a question in a direct message of Slack, Telegram or Teams (WhatsApp is a preview, not yet): a Round-up, a Metric's figure for a period, your week, who has not answered, help and undo it answers by itself, free and without a model; a question is never recorded as a value. For open questions it answers with the Workspace's own Model Key, on the plans that include it (Team, Business, Trial). Read only, only in a direct message and only what the asker may see.
 _Avoid_: Chatbot, AI assistant (the program a person connects over MCP), copilot, bot answers
 
 **Round-up**:
 The one message Ziffr builds for the asker from the Metrics they may see (the core's `roundupFor` returns it as data; a chat app only draws it): what moved against the period before with its Attainment, what is missing, what is unusual, Heads-ups and Takeaways, with links. No model, no cost, nothing sent to anyone else.
 _Avoid_: Digest, summary, report, briefing
 
-**Model Key** (proposed in spec 0119, not built yet):
-The key a Workspace's Owner or Admin adds from their own model provider so Ask Ziffr can answer open questions. Kept sealed per Workspace, shown only by its last four characters, never returned. Ziffr adds no price; the provider bills the Workspace.
+**Model Key** (spec 0119):
+The key a Workspace's Owner or Admin adds from their own model provider so Ask Ziffr can answer open questions. Kept sealed per Workspace, shown only by its last four characters, never returned; set on Workspace settings with a box ticked about where the questions go. Ziffr adds no price; the provider bills the Workspace, and is the Workspace's own processor, not Ziffr's.
 _Avoid_: API key (an Access Key is the secret a program uses to reach Ziffr), bring your own key, LLM key
 
 **Current Workspace**:
