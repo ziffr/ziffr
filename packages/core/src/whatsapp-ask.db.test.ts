@@ -12,6 +12,7 @@ import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";
 import { connectWhatsApp } from "./whatsapp-connection";
 import { receiveWhatsApp } from "./whatsapp-inbound";
 import { sendWhatsAppAnswer } from "./whatsapp-send";
+import { takeCaptureTurn, CAPTURE_TURNS_PER_MINUTE } from "./capture-limit";
 import { startWhatsAppLink, whatsAppLinkOf } from "./whatsapp-people";
 import { fakeWhatsApp } from "./test/fake-whatsapp";
 import { workspace } from "./test/db-fixtures";
@@ -137,5 +138,53 @@ describe("Ask Ziffr by WhatsApp", () => {
     await typed(x, open);
     expect(last().text).toMatch(/I cannot answer that here/);
     expect(asked.length).toBe(1);
+  });
+
+  it("keeps the offer as a structured token, never a Metric name", async () => {
+    const x = await setup();
+    await typed(x, "field visits august");
+    const { data } = await db().from("whatsapp_links").select("answer_asks").eq("workspace_id", x.w.id).eq("person_id", x.ann).single();
+    expect(data!.answer_asks).toBe(`why=${x.m.id}\nhow\nmy_week`);
+    expect(String(data!.answer_asks)).not.toMatch(/Field visits/i);
+  });
+
+  it("answers nothing, not even a hint, to a person an Organisation Block holds, for typed words, a quoted number and a button", async () => {
+    const x = await setup();
+    await typed(x, "field visits august");
+    const answer = last();
+    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", x.w.id).single();
+    await db().from("organisation_blocks").insert({ organisation_id: ws!.organisation_id, person_id: x.ann, blocked_by: x.sara });
+    cleanups.push(async () => { await db().from("organisation_blocks").delete().eq("person_id", x.ann); });
+    const before = meta.sent.length;
+    await typed(x, "my week");
+    await typed(x, "1", answer.id);
+    await inbound(x, x.waId, { type: "interactive", interactive: { type: "button_reply", button_reply: { id: "a1", title: "How are we doing?" } }, context: { id: answer.id } });
+    expect(meta.sent.length).toBe(before);
+    expect((await outcomes(x)).slice(-3)).toEqual(["refused", "refused", "refused"]);
+  });
+
+  it("answers nothing to a person whose account is blocked", async () => {
+    const x = await setup();
+    const { data: p } = await db().from("profiles").select("auth_user_id").eq("id", x.ann).single();
+    if (!p?.auth_user_id) return; // a fixture person without an account cannot be account-blocked: the Organisation Block test covers the gate
+    await db().auth.admin.updateUserById(p.auth_user_id, { ban_duration: "1h" });
+    cleanups.push(async () => { await db().auth.admin.updateUserById(p.auth_user_id, { ban_duration: "none" }); });
+    const before = meta.sent.length;
+    await typed(x, "my week");
+    expect(meta.sent.length).toBe(before);
+  });
+
+  it("takes a turn of the person's own before any answer is worked out, and does no work once there is none", async () => {
+    const x = await setup();
+    const asked: string[] = [];
+    registerAskOwnKey(async ({ question }) => { asked.push(question); return { kind: "answered", text: "Because." }; });
+    const actor = x.w.actor(x.ann, "member");
+    for (let i = 0; i < CAPTURE_TURNS_PER_MINUTE; i++) expect(await takeCaptureTurn(actor, "whatsapp")).toBe(true);
+    const before = meta.sent.length;
+    await typed(x, "my week");
+    await typed(x, "What should we focus on next quarter given everything that happened lately");
+    expect(meta.sent.length).toBe(before);
+    expect(asked).toEqual([]);
+    expect((await outcomes(x)).slice(-2)).toEqual(["ignored", "ignored"]);
   });
 });

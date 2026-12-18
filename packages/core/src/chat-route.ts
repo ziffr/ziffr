@@ -26,7 +26,13 @@ export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp"
   // (label only), which whatsapp-send.ts offers as reply buttons or numbered words.
   const app = chat as CaptureChat;
   const whatsapp = chat === "whatsapp";
-  const asks = (...labels: string[]) => (replies: CaptureReply[]): CaptureReply[] => (whatsapp && replies.length ? [...replies.slice(0, -1), { ...replies[replies.length - 1], buttons: labels.map((label) => ({ label, data: "" })) }] : replies);
+  // `data` is the structured offer (ask kind, with the Metric id for a why); only that is kept by WhatsApp, never a name.
+  const de = languageOf(text) === "de" ? ":de" : "";
+  const asks = (...offers: [string, string][]) => (replies: CaptureReply[]): CaptureReply[] => (whatsapp && replies.length ? [...replies.slice(0, -1), { ...replies[replies.length - 1], buttons: offers.map(([label, data]) => ({ label, data: data + de })) }] : replies);
+  const L = (en: string, ger: string): string => (languageOf(text) === "de" ? ger : en);
+  const MY_WEEK: [string, string] = [L("My week", "Meine Woche"), "my_week"];
+  const HOW: [string, string] = [L("How are we doing?", "Wie läuft es?"), "how"];
+  const NOT_ANSWERED: [string, string] = [L("Who has not answered", "Wer hat nicht geantwortet"), "who_not_answered"];
   const [{ mine }, context] = await Promise.all([candidatesOf(actor), contextOf(actor.workspaceId)]);
   const figures = figuresOf(mine);
   const routed = routeMessage({ app: chat, text, reply: false, figures, context });
@@ -51,23 +57,23 @@ export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp"
   if (routed.step === 2) {
     if (routed.command === "help") return plain(helpText(language));
     if (routed.command === "undo") return whatsapp ? plain(language === "de" ? "Ich finde keinen Wert von dir von hier, der sich jetzt zurücknehmen lässt." : "I find no value of yours from here that can be taken back now.") : undoAnswer(actor, app, language);
-    if (routed.command === "round_up") return asks(...(language === "de" ? ["Meine Woche", "Wer hat nicht geantwortet"] : ["My week", "Who has not answered"]))(await roundupAnswer(actor, routed.period, language));
-    if (routed.command === "my_week") return asks(language === "de" ? "Wie läuft es?" : "How are we doing?")(await weekAnswer(actor, language));
+    if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
+    if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     return plain(cannotAnswerHere(language));
   }
   // Step 4 reads the Metrics the person sees, not only those they submit to; only a step-4 result of that is taken.
   const { figures: visible } = await visibleFigures(actor);
   const wider = routeMessage({ app: chat, text, reply: false, figures: visible, context });
   if (wider.step === 4) {
-    if (wider.shape === "round_up") return asks(...(language === "de" ? ["Meine Woche", "Wer hat nicht geantwortet"] : ["My week", "Who has not answered"]))(await roundupAnswer(actor, null, language));
-    if (wider.shape === "my_week") return asks(language === "de" ? "Wie läuft es?" : "How are we doing?")(await weekAnswer(actor, language));
+    if (wider.shape === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, null, language));
+    if (wider.shape === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     if (wider.shape === "who_not_answered") return notAnsweredAnswer(actor, language);
     if (wider.shape === "one_metric") {
       const name = whatsapp ? (await visibleFigures(actor)).metrics.find((m) => m.id === wider.metricId)?.name : undefined;
-      const follow = name ? [language === "de" ? `Warum ${name}?` : `Why did ${name} change?`] : [];
-      return asks(...follow, language === "de" ? "Wie läuft es?" : "How are we doing?", language === "de" ? "Meine Woche" : "My week")(await oneMetricAnswer(actor, wider.metricId, wider.periodWords, language));
+      const follow: [string, string][] = name ? [[language === "de" ? `Warum ${name}?` : `Why did ${name} change?`, `why=${wider.metricId}`]] : [];
+      return asks(...follow, HOW, MY_WEEK)(await oneMetricAnswer(actor, wider.metricId, wider.periodWords, language));
     }
-    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && asks(language === "de" ? "Wie läuft es?" : "How are we doing?", language === "de" ? "Meine Woche" : "My week")(r))) ?? plain(cannotAnswerHere(language));
+    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && asks(HOW, MY_WEEK)(r))) ?? plain(cannotAnswerHere(language));
   }
   // A name that fits several Metrics, or a Metric with a period that is not one the person may see: said, never guessed.
   if (text.length <= CHAT_QUESTION_CHARS && !/\p{Nd}/u.test(text)) {
@@ -82,4 +88,17 @@ export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp"
   }
   // Commands that have no code yet, the shapes of step 4 and everything else.
   return plain(cannotAnswerHere(language));
+}
+
+/** The words of an ask offered by an earlier WhatsApp answer, rebuilt from its structured offer ("my_week", "why=<Metric id>",
+ * with ":de" for German) and from the Metrics the person sees now; null where the Metric is no longer visible to them. */
+export async function askOfOffer(actor: Actor, offer: string): Promise<string | null> {
+  const de = offer.endsWith(":de");
+  const kind = de ? offer.slice(0, -3) : offer;
+  if (kind === "my_week") return de ? "Meine Woche" : "My week";
+  if (kind === "how") return de ? "Wie läuft es?" : "How are we doing?";
+  if (kind === "who_not_answered") return de ? "Wer hat nicht geantwortet" : "Who has not answered";
+  if (!kind.startsWith("why=")) return null;
+  const name = (await visibleFigures(actor)).metrics.find((m) => String(m.id) === kind.slice(4))?.name;
+  return name ? (de ? `Warum ${name}?` : `Why did ${name} change?`) : null;
 }
