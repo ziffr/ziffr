@@ -15,7 +15,11 @@ describe("the executor of Chat Proposals", () => {
     expect(undoRoute).toContain("undoObservation");
   });
   it("never touches the tables of values or a lower write function itself", () => {
-    expect(executor).not.toMatch(/from\("observations"\)|from\("breakdown_rows"\)/);
-    expect(executor).not.toMatch(/\bsubmitValue\b|\bsubmitObservation\b|\bundoValue\b/);
+    expect(executor).not.toMatch(/from\("(observations|breakdown_rows|value_recordings)"\)/);
+    expect(executor).not.toMatch(/\.rpc\("(undo_value|add_to_observation)"/);
+    expect(executor).not.toMatch(/\bsubmitValue\b|\bsubmitObservation\b|\bsubmitValueTable\b|\bundoValue\b/);
+    // The only functions it imports to change values are the shared ones of the routes.
+    const fromApi = /import \{([^}]*)\} from "\.\/api-submissions"/.exec(executor)?.[1]?.split(",").map((x) => x.trim().replace(/^type /, "")).filter(Boolean).sort();
+    expect(fromApi).toEqual(["ApiItemResult", "ApiValueItem", "assertRoomForValues", "resumedResults", "submitObservations", "undoObservation"].sort());
   });
 });

@@ -78,40 +78,136 @@ describe("the executor of Chat Proposals", () => {
     expect((await row(a2)).state).toBe("refused");
   });
 
-  it("runs once: a live run is not run again, a taken-over run carries on after the last item taken", async () => {
-    const { m, w, ann, actor } = await setup();
+  it("runs once: a live run is not run again by a retried press, and the first run ends the proposal once", async () => {
+    const { m, ann, actor, w } = await setup();
     const args = { items: [{ metric: m.slug, period, value: 3 }] };
     const id = await shown(actor, "m1", "record_values", args);
-    // Claimed (running) but not finished: the state of a press whose answer was lost.
-    const claim = await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: w.id, p_person: ann, p_app: "slack", p_conversation: "D1", p_message: "m1", p_event: "ev-1" });
-    expect(claim.error).toBeNull();
-    const first = await executor.run(actor, args, id);
-    expect(first.outcome).toBe("done");
-    expect((await valuesOf(m.id)).length).toBe(1);
-    // A live run (progress just made): another run does nothing.
-    expect((await executor.run(actor, args, id)).outcome).toBe("busy");
-    // Taken over after it went quiet: the item taken is not written again.
-    await db().from("chat_proposal_progress").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("proposal_id", id);
-    const resumed = await executor.run(actor, args, id);
-    expect(resumed.outcome).toBe("done");
-    expect(resumed.sentence).toContain("recorded");
+    const gate: { release: () => void } = { release: () => {} };
+    const held = new Promise<void>((r) => { gate.release = r; });
+    let entered: () => void = () => {};
+    const inside = new Promise<void>((r) => { entered = r; });
+    const slow = { stale: executor.stale, run: async (...a: Parameters<typeof executor.run>) => { entered(); await held; return executor.run(...a); } };
+    const writesNow = async () => ((await db().from("ask_usage_days").select("writes").eq("workspace_id", w.id).eq("person_id", ann)).data ?? []).reduce((n, r) => n + Number(r.writes), 0);
+    const first = confirmChatProposal(actor, id, press("m1", "ev-1"), { executor: slow, chatWritesOn: allow });
+    await inside;
+    const reserved = await writesNow();
+    // The same press again, while the first run is alive: busy, nothing ended, no reservation given back.
+    const retry = await confirmChatProposal(actor, id, press("m1", "ev-1"), { executor, chatWritesOn: allow });
+    expect(retry.ran).toBe(false);
+    expect((await row(id)).state).toBe("running");
+    expect(await writesNow()).toBe(reserved);
+    gate.release();
+    expect((await first).ran).toBe(true);
+    expect((await row(id)).state).toBe("confirmed");
     expect((await valuesOf(m.id)).length).toBe(1);
   });
+
+  it("a run taken over carries on after the last item taken, and the old run can end nothing", async () => {
+    const { m, ann, actor, w } = await setup();
+    const args = { items: [{ metric: m.slug, period, value: 3 }] };
+    const id = await shown(actor, "m1", "record_values", args);
+    const claim = await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: w.id, p_person: ann, p_app: "slack", p_conversation: "D1", p_message: "m1", p_event: "ev-1" });
+    expect(claim.error).toBeNull();
+    const oldOwner = "00000000-0000-4000-8000-000000000001";
+    const start = (owner: string) => db().rpc("chat_proposal_progress_start", { p_id: id, p_workspace: w.id, p_owner: owner, p_stale: 60 });
+    expect((await start(oldOwner)).data).not.toBeNull();
+    const handleOf = (d: unknown) => ({ owner: "x", ...(d as { progress: never[]; resumed: boolean }), done: (d as { progress: never[] }).progress });
+    const first = await executor.run(actor, args, id, { owner: oldOwner, done: [], resumed: false });
+    expect(first.outcome).toBe("done");
+    await db().from("chat_proposal_progress").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("proposal_id", id);
+    const newOwner = "00000000-0000-4000-8000-000000000002";
+    const took = (await start(newOwner)).data;
+    expect((took as { resumed: boolean }).resumed).toBe(true);
+    const resumed = await executor.run(actor, args, id, { ...handleOf(took), owner: newOwner, resumed: true });
+    expect(resumed.sentence).toContain("recorded");
+    expect((await valuesOf(m.id)).length).toBe(1);
+    // The old run cannot end the proposal any more.
+    const ended = await db().rpc("chat_proposal_finish", { p_id: id, p_workspace: w.id, p_person: ann, p_to: "refused", p_result: {}, p_owner: oldOwner });
+    expect(ended.data).toBe(false);
+    expect((await row(id)).state).toBe("running");
+  });
+
+  const recordingOf = async (metricId: number) => Number(((await db().from("value_recordings").select("id").eq("metric_id", metricId).order("id", { ascending: false }).limit(1)).data ?? [])[0]?.id);
 
   it("takes a value back through the same path as the Undo of the API", async () => {
     const { m, actor } = await setup();
     const rid = await shown(actor, "m1", "record_values", rec(m.slug, 11));
     await confirmChatProposal(actor, rid, press("m1"), { executor, chatWritesOn: allow });
     expect((await valuesOf(m.id)).length).toBe(1);
-    const uid = await shown(actor, "m2", "undo_value", { metric: m.slug, period });
+    const recording = await recordingOf(m.id);
+    const uid = await shown(actor, "m2", "undo_value", { metric: m.slug, period, recording }, { items: [{ metric: m.slug, period, seen: "value", value: 11 }] });
     const a = await confirmChatProposal(actor, uid, press("m2"), { executor, chatWritesOn: allow });
     expect(a.ran).toBe(true);
     expect(a.sentence).toContain("Took back");
     expect((await valuesOf(m.id)).length).toBe(0);
     // Nothing left to take back: a plain refusal, nothing changed.
-    const uid2 = await shown(actor, "m3", "undo_value", { metric: m.slug, period });
+    const uid2 = await shown(actor, "m3", "undo_value", { metric: m.slug, period, recording });
     const b = await confirmChatProposal(actor, uid2, press("m3"), { executor, chatWritesOn: allow });
     expect(b.ran).toBe(false);
     expect((await row(uid2)).state).toBe("refused");
+  });
+
+  it("does not undo a newer value that arrived between the summary and the press", async () => {
+    const { m, actor } = await setup();
+    const r1 = await shown(actor, "m1", "record_values", rec(m.slug, 11));
+    await confirmChatProposal(actor, r1, press("m1"), { executor, chatWritesOn: allow });
+    const shownRecording = await recordingOf(m.id);
+    // Same number, so the value alone could not tell: only the recording does.
+    const r2 = await shown(actor, "m2", "record_values", rec(m.slug, 11));
+    await confirmChatProposal(actor, r2, press("m2"), { executor, chatWritesOn: allow });
+    expect(await recordingOf(m.id)).not.toBe(shownRecording);
+    const uid = await shown(actor, "m3", "undo_value", { metric: m.slug, period, recording: shownRecording });
+    const a = await confirmChatProposal(actor, uid, press("m3"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(false);
+    expect((await row(uid)).state).toBe("refused");
+    expect((await valuesOf(m.id)).map((v) => Number(v.value))).toEqual([11]);
+    // A changed value shows in the summary check too, in plain words.
+    const r3 = await shown(actor, "m4", "record_values", rec(m.slug, 12));
+    await confirmChatProposal(actor, r3, press("m4"), { executor, chatWritesOn: allow });
+    const uid2 = await shown(actor, "m5", "undo_value", { metric: m.slug, period, recording: await recordingOf(m.id) }, { items: [{ metric: m.slug, period, seen: "value", value: 11 }] });
+    const b = await confirmChatProposal(actor, uid2, press("m5"), { executor, chatWritesOn: allow });
+    expect(b.sentence).toContain("changed while you were deciding");
+    expect((await valuesOf(m.id)).map((v) => Number(v.value))).toEqual([12]);
+  });
+
+  it("a retry minutes later looks again: a changed value refuses it before anything is written", async () => {
+    const { m, ann, actor, w } = await setup();
+    const args = rec(m.slug, 5);
+    const id = await shown(actor, "m1", "record_values", args, { items: [{ metric: m.slug, period, seen: "empty" }] });
+    await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: w.id, p_person: ann, p_app: "slack", p_conversation: "D1", p_message: "m1", p_event: "ev-1" });
+    // A first run took ownership and died before item 0.
+    await db().rpc("chat_proposal_progress_start", { p_id: id, p_workspace: w.id, p_owner: "00000000-0000-4000-8000-000000000003", p_stale: 60 });
+    await db().from("chat_proposal_progress").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("proposal_id", id);
+    await w.value(m.id, period, 9);
+    const a = await confirmChatProposal(actor, id, press("m1", "ev-1"), { executor, chatWritesOn: allow });
+    expect(a.sentence).toContain("changed while you were deciding");
+    expect((await row(id)).state).toBe("refused");
+    expect((await valuesOf(m.id)).map((v) => Number(v.value))).toEqual([9]);
+  });
+
+  it("refuses a locked period up front, even without a value shown before", async () => {
+    const { m, actor, w } = await setup();
+    await w.lock(m.id, period);
+    const id = await shown(actor, "m1", "record_values", rec(m.slug, 5), { items: [{ metric: m.slug, period, seen: "unknown" }] });
+    const a = await confirmChatProposal(actor, id, press("m1"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(false);
+    expect(a.sentence).toContain("locked");
+    expect((await row(id)).state).toBe("refused");
+    expect((await valuesOf(m.id)).length).toBe(0);
+  });
+
+  it("a takeover never writes the item that was being written again", async () => {
+    const { m, ann, actor, w } = await setup();
+    const args = rec(m.slug, 5);
+    const id = await shown(actor, "m1", "record_values", args);
+    await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: w.id, p_person: ann, p_app: "slack", p_conversation: "D1", p_message: "m1", p_event: "ev-1" });
+    const dead = "00000000-0000-4000-8000-000000000004";
+    await db().rpc("chat_proposal_progress_start", { p_id: id, p_workspace: w.id, p_owner: dead, p_stale: 60 });
+    // The run marked item 0 as being written, then went quiet: whether it was written is not known.
+    expect((await db().rpc("chat_proposal_progress_alive", { p_id: id, p_owner: dead, p_index: 0 })).data).toBe(true);
+    await db().from("chat_proposal_progress").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("proposal_id", id);
+    const a = await confirmChatProposal(actor, id, press("m1", "ev-1"), { executor, chatWritesOn: allow });
+    expect(a.sentence).toContain("could not confirm");
+    expect((await valuesOf(m.id)).length).toBe(0);
   });
 });
