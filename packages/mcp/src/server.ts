@@ -29,13 +29,34 @@ function shared(name: string): { description: string; inputSchema: Record<string
   return { description: mcpDescription(def), inputSchema };
 }
 
+/** A JSON schema of a write tool's input as zod, with the strictness the tool always had: objects drop keys they do not name (a
+ * breakdown row) unless the schema forbids them (a value of submit_values), and a Metric's words are trimmed before they are
+ * measured, so a blank or padded answer behaves as before. Leaves are the library's own conversion. */
+function toZod(schema: Record<string, unknown>, key = ""): z.ZodType {
+  const described = (t: z.ZodType) => (typeof schema.description === "string" ? t.describe(schema.description) : t);
+  if (key === "metric_words") return described(z.string().trim().min(1).max(schema.maxLength as number));
+  const props = schema.properties as Record<string, Record<string, unknown>> | undefined;
+  if (schema.type === "object" && props) {
+    const required = new Set((schema.required as string[] | undefined) ?? []);
+    const shape = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, required.has(k) ? toZod(v, k) : toZod(v, k).optional()]));
+    return described(schema.additionalProperties === false ? z.object(shape).strict() : z.object(shape));
+  }
+  if (schema.type === "array" && schema.items && typeof schema.items === "object" && (schema.items as Record<string, unknown>).type === "object") {
+    let a = z.array(toZod(schema.items as Record<string, unknown>));
+    if (typeof schema.minItems === "number") a = a.min(schema.minItems);
+    if (typeof schema.maxItems === "number") a = a.max(schema.maxItems);
+    return described(a);
+  }
+  return z.fromJSONSchema(schema as never);
+}
+
 /** The title, description, input shape and annotations of a write tool defined once in the SDK (spec 0123, ticket 1). */
 function sharedWrite(name: string): { title: string; description: string; inputSchema: Record<string, z.ZodType>; annotations: Record<string, boolean> } {
   const def = SHARED_WRITE_TOOLS.find((t) => t.name === name);
   if (!def) throw new Error(`No shared write tool ${name}.`);
   const inputSchema: Record<string, z.ZodType> = {};
   for (const [key, schema] of Object.entries(def.properties)) {
-    const field = z.fromJSONSchema(schema as never);
+    const field = toZod(schema, key);
     inputSchema[key] = def.required.includes(key) ? field : field.optional();
   }
   return { title: def.title, description: def.description, inputSchema, annotations: { ...def.annotations } };
@@ -46,12 +67,8 @@ type Breakdown = { label: string; value: number; parent?: string | null }[];
 type SubmitValueArgs = { slug?: string; metric_words?: string; value: number; period?: string; breakdown?: Breakdown; idempotency_key?: string };
 type SubmitValuesArgs = { values: { slug?: string; metric_words?: string; value: number; period?: string; note?: string; breakdown?: Breakdown }[]; idempotency_key?: string };
 type UndoValueArgs = { slug: string; period: string; idempotency_key?: string };
-/** Gives a handler the typed arguments of a tool whose input shape comes from a JSON schema; the shape has checked them. A Metric's words are trimmed here. */
-const typed = <A>(fn: (a: A) => Promise<CallToolResult>) => ((a: Record<string, unknown>) => {
-  const trim = (o: Record<string, unknown>) => (typeof o.metric_words === "string" ? { ...o, metric_words: o.metric_words.trim() } : o);
-  const rows = Array.isArray(a.values) ? { values: a.values.map((v) => trim(v as Record<string, unknown>)) } : {};
-  return fn({ ...trim(a), ...rows } as A);
-}) as never;
+/** Gives a handler the typed arguments of a tool whose input shape comes from a JSON schema; the shape has checked them. */
+const typed = <A>(fn: (a: A) => Promise<CallToolResult>) => ((a: unknown) => fn(a as A)) as never;
 
 const period = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date as YYYY-MM-DD.");
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/, "A Metric's slug, as list_metrics gives it.").describe("The Metric's slug, from list_metrics.");

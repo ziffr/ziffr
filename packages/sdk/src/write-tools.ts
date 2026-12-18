@@ -45,10 +45,10 @@ const SLUG = "^[a-z0-9][a-z0-9-]{0,99}$";
 const periodAnyOf = [{ type: "string", pattern: DAY }, { type: "string", enum: [...WRITE_PERIOD_WORDS] }];
 const valuePeriod = (description: string): ToolSchema => ({ anyOf: periodAnyOf, description });
 const slug: ToolSchema = { type: "string", pattern: SLUG, description: "The Metric's slug, from list_metrics." };
-// `\S` keeps a blank answer out; the handler trims the words before matching them.
+// The words are trimmed, then must not be empty (the MCP server does that, as it always has).
 const slugOrWords: Record<string, ToolSchema> = {
   slug: { ...slug, description: "The Metric's slug, from list_metrics. Give slug or metric_words, never both." },
-  metric_words: { type: "string", minLength: 1, maxLength: 200, pattern: "\\S", description: "Instead of slug: only the user's words for the Metric, its name or Other Name (such as \"kcal\"), without the number, the period or a word like \"my\". Ziffr records only when exactly one Metric they send values to fits." },
+  metric_words: { type: "string", minLength: 1, maxLength: 200, description: "Instead of slug: only the user's words for the Metric, its name or Other Name (such as \"kcal\"), without the number, the period or a word like \"my\". Ziffr records only when exactly one Metric they send values to fits." },
 };
 const value: ToolSchema = { type: "number", description: "The value." };
 const breakdown: ToolSchema = {

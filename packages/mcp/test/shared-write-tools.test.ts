@@ -60,3 +60,49 @@ describe("shared write tools", () => {
     expect(WRITE_VALUES_PER_CALL_MAX).toBe(VALUES_PER_CALL_MAX);
   });
 });
+
+// The conversion of the SDK's schemas keeps what the hand-written zod shapes did before (nothing about input handling changed).
+describe("shared write tools keep their input handling", () => {
+  async function connected() {
+    const sent: { path: string; body: { words: string[] } }[] = [];
+    const fetcher = (async (input: URL | string, init?: RequestInit) => {
+      const url = new URL(input);
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      if (init?.method === "POST") sent.push({ path: url.pathname, body });
+      if (url.pathname === "/api/v1/metric-matches") return Response.json({ matches: (body.words as string[]).map((words) => ({ words, metrics: [{ slug: "orders", name: "Orders", unit: "", period: "day" }] })) });
+      if (url.pathname.endsWith("/observations")) return Response.json({ status: "recorded", period: "2026-11-30", value: body.value, replayed: false }, { status: 201 });
+      return Response.json({ error: { code: "not_found", message: "Not found." } }, { status: 404 });
+    }) as typeof fetch;
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await createServer(new Ziffr({ url: "http://ziffr.test", accessKey: "key", fetch: fetcher, maxRetries: 0 })).connect(a);
+    const client = new Client({ name: "test", version: "1" });
+    await client.connect(b);
+    const call = async (name: string, args: Record<string, unknown>) => ({ isError: Boolean((await client.callTool({ name, arguments: args })).isError) });
+    return { call, sent };
+  }
+  it("drops an unknown key of a breakdown row, as before", async () => {
+    const t = await connected();
+    const r = await t.call("submit_value", { slug: "orders", value: 3, breakdown: [{ label: "North", value: 3, evil: "x" }] });
+    expect(r.isError).toBeFalsy();
+    expect(JSON.stringify(t.sent)).not.toContain("evil");
+    expect(JSON.stringify(t.sent)).toContain("North");
+  });
+  it("refuses an unknown key of a value of submit_values, as before", async () => {
+    const t = await connected();
+    expect((await t.call("submit_values", { values: [{ slug: "orders", value: 1, metric: "x" }] })).isError).toBe(true);
+    expect(t.sent).toEqual([]);
+  });
+  it("refuses blank Metric words, as before", async () => {
+    const t = await connected();
+    expect((await t.call("submit_value", { metric_words: "   ", value: 1 })).isError).toBe(true);
+    expect((await t.call("submit_values", { values: [{ metric_words: "  ", value: 1 }] })).isError).toBe(true);
+    expect(t.sent).toEqual([]);
+  });
+  it("trims padded Metric words, as before", async () => {
+    const t = await connected();
+    await t.call("submit_value", { metric_words: "  orders  ", value: 1 });
+    await t.call("submit_values", { values: [{ metric_words: " orders ", value: 1 }] });
+    const lookups = t.sent.filter((s) => s.path === "/api/v1/metric-matches").map((s) => s.body.words);
+    expect(lookups).toEqual([["orders"], ["orders"]]);
+  });
+});
