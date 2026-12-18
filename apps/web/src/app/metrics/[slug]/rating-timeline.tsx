@@ -11,7 +11,7 @@ import { PageCard } from "@/components/page-templates";
 import { cn } from "@/lib/utils";
 
 /** How many periods the timeline shows at most. */
-export const TIMELINE_PERIODS = 12;
+const TIMELINE_PERIODS = 12;
 
 /** One period of the timeline: a Step (with its height among the Steps, 0 worst to 1 best), Not applicable, or no check-in. `at` is null unless the period holds a Step. */
 export type TimelineColumn = { period: string; label: string; state: "step" | "na" | "none"; step: ScaleStepView | null; at: number | null; words: string };
