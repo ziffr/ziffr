@@ -1,6 +1,6 @@
 # 0125: Impact Map: which Metrics contribute to which
 
-**Status:** draft, 2026-12-18. Nothing is built; no tickets yet. **Tracking issue:** to be opened with the first ticket. The owner asked for it on 2026-12-18 with a picture of a German strategy map (a layered diagram of boxes with a status dot, arrows going up from the Metrics people can move to the ones management watches). Decided by the owner: a Metric may contribute to several others (a graph, not a tree); the map is a dashboard of its own, with its own look; Offered Metrics may take part. The name was settled by the owner on 2026-12-18: **Impact Map** (not Strategy Map, which suits only large businesses; not Dependency Map, which Where used, spec 0120, already is; not Goal tree, as Goal means a Rating). Open questions are at the end.
+**Status:** draft, 2026-12-18. Nothing is built; no tickets yet. **Tracking issue:** to be opened with the first ticket. The owner asked for it on 2026-12-18 with a picture of a German strategy map (a layered diagram of boxes with a status dot, arrows going up from the Metrics people can move to the ones management watches). Decided by the owner: a Metric may contribute to several others (a graph, not a tree); the map is a dashboard of its own, with its own look; Offered Metrics may take part. The name was settled by the owner on 2026-12-18: **Impact Map** (not Strategy Map, which suits only large businesses; not Dependency Map, which Where used, spec 0120, already is; not Goal tree, as Goal means a Rating). The three open questions were answered the same day (see the end).
 
 ## Why
 
@@ -48,11 +48,11 @@ Not a Derived Metric (a formula), not a Total (adds parts), not a Driver (found 
 - **A phone shows the Read way**: a list by lane, each Metric with "contributes to: ...", then the arrows are dropped. No sideways page scroll, 44 px taps (`docs/guides/phone-screens.md`); the drawing itself may scroll inside its own frame with a visible hint.
 - **Which Metrics are on the map:** the dashboard's owner picks a **top Metric (or several)** and the map draws everything that contributes to them, to a depth of at most 6; "add another top Metric" extends it. Not "everything in the Workspace", so a map always has a reason to exist.
 - The map is a dashboard: shared, put in a Snapshot, a Deck and a View Link like one. A Snapshot keeps the **boxes, dots and links as they were**, so a frozen map never disagrees with its numbers; a View Link carries only the boxes the link's audience may see, by the same rule as section 2.
-- The status of a box is **not** rolled up to the Metric it contributes to: EBIT is green on its own Target even when a contributor is red. Showing "something below is red" is a separate, optional mark (open question 2).
+- The status of a box is **not** rolled up to the Metric it contributes to: EBIT is green on its own Target even when a contributor is red. Showing "something below is red" is a separate, optional mark (decision 2).
 
 ### 4. Offered Metrics
 
-An Offered Metric (read-only, never a copy) may be a box, and a link may join an Offered Metric and a Metric of the target. The link is **stored in the target Workspace** and is **never sent to the source**: the source sees neither the link nor the map, only the Offer's existing use count. It leaves the map when the Offer ends or is withdrawn, and the link is kept, greyed, so it returns if the Offer does; the name of a withdrawn Offered Metric is not shown. An Offered Metric may be the **contributing** end only, so a partner's number never appears above your own targets without your choice; an Offered Metric contributing to a Metric of the target is allowed. (Open question 1.)
+An Offered Metric (read-only, never a copy) may be a box, and a link may join an Offered Metric and a Metric of the target. The link is **stored in the target Workspace** and is **never sent to the source**: the source sees neither the link nor the map, only the Offer's existing use count. It leaves the map when the Offer ends or is withdrawn, and the link is kept, greyed, so it returns if the Offer does; the name of a withdrawn Offered Metric is not shown. An Offered Metric may be the **contributing** end only, so a partner's number never appears above your own targets without your choice; an Offered Metric contributing to a Metric of the target is allowed. (Decision 1.)
 
 ### 5. Suggestions, never automatic
 
@@ -83,8 +83,10 @@ Where Takeaways or Heads-ups say two Metrics move together, or Where used shows 
 5. Offered Metrics on the map.
 6. User guide chapter and a Starter Kit that names a small map (Ziffr's own, as an example).
 
-## Open questions for the owner
+## Decisions by the owner (2026-12-18)
 
-1. **Offered Metrics as the contributing end only.** Is that enough, or should a partner's Metric also be able to sit above yours?
-2. **Something below is red.** Show a small mark on a box when anything beneath it is red, or keep every box strictly its own status? It helps "where do I look", and is the first step towards roll-ups the owner has so far not wanted.
-3. **Lanes** are named by the dashboard's owner. Should they follow the organisation (Groups) instead, so "Abteilungsleiter" is a Group? That would tie a map to who people are, which is more to keep up to date.
+1. **Offered Metrics** may only be the contributing end of an Impact Link, not the one contributed to. Loosening it later is easy; tightening it after maps exist is not.
+2. **No "something below is red" mark** in the first version. Every box shows only its own status, so the map never claims a risk Ziffr has not measured. If people ask for it after using the map, it comes back as a separate opt-in count ("2 below are red"), never a colour that competes with the box's own dot.
+3. **Lanes are free names** set by the dashboard's owner, stored with the dashboard, never a permission and never tied to Groups. "Use my Groups as lanes" may follow later.
+
+No open questions remain.
