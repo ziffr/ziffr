@@ -330,7 +330,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // Metric has none; and a Version never brings back a range that today's targets lie outside, nor a target outside today's range.
       await keepAllowedRange(actor, id, now, patch);
       // A Rating's Scale is fixed and so is what goes with it: a Version brings back only what keeps the Steps' meaning (spec 0122).
-      if (now?.kind === "rating") { delete patch.allowed_min; delete patch.allowed_max; const why = ratingChangeRefusal(now, patch); if (why) throw new Refused(`This version cannot be restored: ${why}`); }
+      // Opened first, with its id (a sealed number is bound to its row): where targets are sealed the raw row holds none, and the check must see today's.
+      if (now?.kind === "rating") { delete patch.allowed_min; delete patch.allowed_max; const why = ratingChangeRefusal((await openOne("metrics", ws, { ...now, id }))!, patch); if (why) throw new Refused(`This version cannot be restored: ${why}`); }
       mustRestore(await db().from("metrics").update(await sealedPatch("metrics", ws, id, patch)).eq("id", id).eq("workspace_id", ws));
       // Versions from before Tags were kept have none: the Tags then stay as they are.
       if (Array.isArray(s.tags)) await restoreMetricTags(actor, id, s.tags);

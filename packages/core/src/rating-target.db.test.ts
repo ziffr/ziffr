@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createDashboard, placeWidget } from "./dashboards";
 import { createMetric, saveSeriesRows, updateMetricDetails } from "./metrics";
 import { openSnapshot, takeSnapshot } from "./snapshots";
+import { db } from "./db";
+import { listVersions, restoreVersion, saveNamedVersion } from "./version-history";
 import { workspace } from "./test/db-fixtures";
 import { createViewLink, openViewLink } from "./view-links";
 import { getCanvasData } from "./access";
@@ -77,5 +79,22 @@ describe("a Rating's target Step", () => {
     const link = (await openViewLink(token))?.data.metrics.find((m) => m.id === t.rating.id);
     expect(link).toMatchObject({ target_min: 4, target_max: null });
     expect(await t.columns()).toEqual({ target_min: 2, target_max: null });
+  });
+});
+
+describe("restoring a Version of a Rating", () => {
+  it("refuses an old Polarity that today's Target Step does not fit, whether targets are sealed or not", async () => {
+    const t = await setup();
+    await updateMetricDetails(t.owner, t.rating.id, { targetMin: 4 });
+    await saveNamedVersion(t.owner, "metric", t.rating.id, "Higher");
+    const { versions } = await listVersions(t.owner, "metric", t.rating.id);
+    const version = versions.find((v) => v.name === "Higher")!.id;
+    // An old Version that carries the other Polarity and no target ends: the check must see today's (opened) target, not the sealed column.
+    const { data } = await db().from("versions").select("snapshot").eq("id", version).single();
+    const snap: Record<string, unknown> = { ...(data!.snapshot as Record<string, unknown>), polarity: "lower" };
+    for (const k of ["target_min", "target_max", "target_min_sealed", "target_max_sealed"]) delete snap[k];
+    await db().from("versions").update({ snapshot: snap }).eq("id", version);
+    await expect(restoreVersion(t.owner, version)).rejects.toThrow(/cannot be restored/);
+    expect(await t.columns()).toEqual({ target_min: 4, target_max: null });
   });
 });

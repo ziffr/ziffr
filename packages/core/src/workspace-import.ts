@@ -138,6 +138,8 @@ export type ImportCounts = Partial<Record<"groups" | "themes" | "people" | "metr
   derivedValuesSkipped?: number;
   /** Values of Ratings that are no Step of the Scale or carry a breakdown: a Rating holds Steps only, so they are left out (spec 0122). */
   ratingValuesSkipped?: number;
+  /** Targets of Ratings a file carried that a Rating cannot hold: one for a single period, or the end the Polarity does not use (a Rating has one Step to reach, spec 0122). */
+  ratingTargetsLeftOut?: number;
   /** Tags a limit kept off their Metric. */
   tagsLeftOut?: number;
   /** Allowed ranges a file carried that were not kept (a range its own targets lie outside of). */
@@ -980,6 +982,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       case "projection": {
         await values.flush();
         const m = metrics.need(r.metric);
+        // A Rating has one Target, a Step to reach, and none for single periods: a file made before that rule may carry some, left out and counted rather than aborting the import.
+        if (r.kind === "target" && m.scale) return bump("ratingTargetsLeftOut");
         // A Target Series point is one number: the upper end for a Metric where lower is better, the lower end otherwise.
         const v = r.kind === "projection" ? r.value : m.polarity === "lower" ? (r.max ?? r.min) : (r.min ?? r.max);
         await series.add(r.kind, r.metric, m.id, r.period, v as number);
@@ -1016,11 +1020,16 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     // A Total's record may come later, but from the start it takes no values, so no Source, Submitter or Workflow.
     const computed = derived || totals.has(r.id);
     if (keys.has(r.key)) throw new ImportProblem(`The Metric key “${r.key}” is listed twice.`);
+    // A Rating's Target is one end, the one its Polarity fits (spec 0122): an older file may carry both, so the other end is left out and counted.
+    const rated = f.kind === "rating" && (f.polarity === "higher" || f.polarity === "lower");
+    const dropMin = rated && f.polarity === "lower" && f.targetMin != null;
+    const dropMax = rated && f.polarity === "higher" && f.targetMax != null;
+    if (dropMin || dropMax) bump("ratingTargetsLeftOut");
     const made = await createMetric(actor, {
       name: f.name, description: f.description ?? "", calculationNote: f.calculationNote,
       // A name the app would refuse is left out, so an import never fails on one.
       otherNames: (r.otherNames ?? []).filter((n) => "names" in cleanOtherNames([n])), unit: f.unit ?? "", unitPosition: f.unitPosition, format: f.valueFormat, decimals: f.decimals, period: f.period,
-      submissionRule: f.submissionRule, polarity: f.polarity, aggregation: f.aggregation, targetMin: f.targetMin ?? null, targetMax: f.targetMax ?? null,
+      submissionRule: f.submissionRule, polarity: f.polarity, aggregation: f.aggregation, targetMin: dropMin ? null : f.targetMin ?? null, targetMax: dropMax ? null : f.targetMax ?? null,
       attainmentMethod: f.attainmentMethod ?? null,
       // A Rating (spec 0122) goes through createMetric, which holds the plan's gate and reads the Scale in full.
       ...(f.kind === "rating" ? { kind: "rating" as const, scale: f.scale } : {}),
