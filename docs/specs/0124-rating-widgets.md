@@ -102,9 +102,16 @@ Nothing new for who sees a Rating (the same Shares, Groups, Tokens, Stand-ins an
 
 No new API or MCP. The widgets are Views of data the API already returns. A Dashboard export and a Workspace Export carry the widget's settings (including the Show-as choice); an older Ziffr that does not know a widget draws "This widget needs a newer Ziffr", never a wrong picture.
 
-## Phone
+## Phone first (a hard requirement, owner 2026-12-18)
 
-Each widget is checked in a real browser at 390 and 320 wide, light and dark, with the 44 px tap targets and 16 px fields the phone guide asks for. The gauge keeps a readable centre word at 110 px; the heatmap scrolls inside its box; lists wrap, no sideways page scroll.
+Every widget in this spec must render well on a phone, and a ticket is not done until it does. On a phone a Dashboard is one column, so each widget is as wide as the screen (320 to 430 px) and as tall as its content. The rules of `docs/guides/phone-screens.md` hold (no sideways page scroll, tap targets of 44 px, fields of 16 px, plain words); on top of them, per widget:
+
+- **Goal gauge (1):** at 320 the arc is about 110 px wide and sits **beside** the facts (Step in words, target verdict, last Step) instead of above them; the ends' words are dropped and only the Step in words remains. No text smaller than 12 px. The Bar/Gauge setting is a 44 px control.
+- **Goals overview (2):** the stacked bar takes the full width; the legend wraps to two lines; each Goal row is at least 44 px high and opens that Goal's Metric page. Long names wrap, never truncate away the Step.
+- **Goals heatmap (3):** the widest one, so it has its own rule. The Goal names stay in view in a column of about 110 px (two lines, wrapping) and the period cells (32 px, the Step written in them) scroll sideways **inside the widget's own box only**, starting at the latest period. At 320 the box opens on the last 5 periods. A cell is a tap target of its own where it has a note; a row opens the Metric page.
+- **What changed (4), Below target (5), Check-in status (6):** single-column lists; the right-hand words ("2 Steps short", "3 days late") drop **under** the name at 320. The small Scale bar in Below target flexes its segments to the width, so a 12-Step Scale still fits.
+- **Then and now (7):** the chart scales to the width; at 320 the axis words are dropped (the tones and the list underneath carry the meaning) and no label is under 11 px.
+- **Everywhere:** light and dark; a View Link, Snapshot and Deck draw the same layout at their size; large and wall-screen cards grow the widget through the widget scale. One browser check per ticket at **390 and 320 wide, light and dark** (screenshots in the pull request), and a phone mock-up of any widget whose phone layout is not obvious from the sketches above, drawn before it is built.
 
 ## Order of work (tickets)
 
@@ -117,7 +124,7 @@ Small, one pull request each, in this order. 1 is independent of 2 and 3; 2 buil
 5. **Check-in status** (section 6). Needs 2 and a look at the Prompt data first. Security review (it names people).
 6. **Then and now** (section 7). Needs 2.
 
-Each ticket: the Route Tier is not touched (no new page); the guide chapter that describes Dashboards (and Metrics, for the Rating options) is updated; a release note; a database test where a widget reads by a rule.
+Each ticket also carries the phone check above as an acceptance line. Each ticket: the Route Tier is not touched (no new page); the guide chapter that describes Dashboards (and Metrics, for the Rating options) is updated; a release note; a database test where a widget reads by a rule.
 
 ## Risks
 
