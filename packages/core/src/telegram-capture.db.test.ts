@@ -179,7 +179,7 @@ describe("a value sent to the bot without being asked", () => {
   });
 
   it("tells an account nobody linked only to link first, naming no Workspace or Metric", async () => {
-    const s = await setup();
+    await setup();
     const stranger = id();
     expect(await send(text(stranger, "/ziffr"))).toBe("hint");
     const said = last(stranger).text;
