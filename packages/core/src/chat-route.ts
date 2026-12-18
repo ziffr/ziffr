@@ -5,12 +5,13 @@
 // Visibility: the Metrics read are those the person submits to and may name in Quick add (candidatesOf), as Quick add
 // reads them; no value is read, and the answer names only a Metric the person's own words already named. Nothing is
 // recorded here: "Did you mean to record 42 for Revenue?" keeps the words as a Kept Message of the person, and only a
-// press of Yes records, through the same choice button and checks as any Quick add choice. Steps 4 and 5 are not built
-// yet: they get the one fixed reply of the spec (rule 5).
+// press of Yes records, through the same choice button and checks as any Quick add choice. Step 4 is answered by
+// chat-answers.ts from the Metrics the person sees (never a hidden one); step 5 gets the one fixed reply of the spec.
 import type { Actor } from "./actor";
 import { candidatesOf, capturedWords, contextOf, figuresOf } from "./capture";
 import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./capture-chat";
-import { cannotAnswerHere, didYouMeanWords, languageOf, routeMessage, thanksReply } from "./chat-router";
+import { helpText, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
+import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, languageOf, routeMessage, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
 import { getMetrics } from "./workspace-data";
 
@@ -39,6 +40,28 @@ export async function answerUnasked(actor: Actor, app: CaptureChat, text: string
     }];
   }
   if (routed.step === 2 && routed.command === "thanks") return plain(thanksReply(language));
-  // Commands that have no code yet, the shapes of step 4 and everything else.
+  if (routed.step === 2) {
+    if (routed.command === "help") return plain(helpText(language));
+    if (routed.command === "undo") return undoAnswer(actor, app, language);
+    if (routed.command === "round_up") return roundupAnswer(actor, routed.period, language);
+    if (routed.command === "my_week") return weekAnswer(actor, language);
+    return plain(cannotAnswerHere(language));
+  }
+  // Step 4 reads the Metrics the person sees, not only those they submit to; only a step-4 result of that is taken.
+  const { figures: visible } = await visibleFigures(actor);
+  const wider = routeMessage({ app, text, reply: false, figures: visible, context });
+  if (wider.step === 4) {
+    if (wider.shape === "round_up") return roundupAnswer(actor, null, language);
+    if (wider.shape === "my_week") return weekAnswer(actor, language);
+    if (wider.shape === "who_not_answered") return notAnsweredAnswer(actor, language);
+    if (wider.shape === "one_metric") return oneMetricAnswer(actor, wider.metricId, wider.periodWords, language);
+    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language)) ?? plain(cannotAnswerHere(language));
+  }
+  // A name that fits several Metrics, or a Metric with a period that is not one the person may see: said, never guessed.
+  if (text.length <= CHAT_QUESTION_CHARS && !/\p{Nd}/u.test(text)) {
+    const several = await namedSeveral(actor, text);
+    if (several.length) return severalMetrics(language, several);
+    if (await looksLikeLookup(actor, text)) return unknownMetric(language);
+  }
   return plain(cannotAnswerHere(language));
 }
