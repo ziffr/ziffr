@@ -429,6 +429,12 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | --- | --- | --- | --- |
 | `ZIFFR_ANALYZE_LAYOUT` | New Analyze layout | `new`, `old` | Meant for trying: the answer looks like the widget it becomes, you finish a sentence at the bottom, and answers stack as a timeline. Empty: the usual layout. |
 
+**Ask Ziffr**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_ASK_ZIFFR` | Ask Ziffr | `true`, `false` | Off: no Workspace gets an answer to an open question, whatever its key and plan; the chat apps give the usual reply instead. Nothing is deleted, and Workspaces keep their keys and limits. Empty: on. |
+
 **Demo**
 
 | Setting | On the page | Example or choices | What it does |

@@ -95,6 +95,35 @@ describe("downloadMyData", () => {
     expect(events).toEqual([{ kind: "person.data_downloaded", subject: me }]);
   });
 
+  it("holds their own Ask Ziffr questions and counts, and never another person's", async () => {
+    const w = await workspace("Ask Space");
+    made.push(w.cleanup);
+    const boss = await w.person("owner");
+    const me = await w.person("member");
+    await account(me);
+    // The Metric was shared when the question was asked; access is gone now, and the answer must not come out with the download.
+    const lost = await w.metric(boss, { name: "Hidden margin" });
+    await w.share(lost.id, me);
+    await w.unshare(lost.id, me);
+    const words = (question: string) => JSON.stringify({ app: "slack", question, tools: ["list_metrics"], answer: "Hidden margin was 987654 last month", outcome: "answered" });
+    await db().from("ask_log").insert([
+      { id: randomUUID(), workspace_id: w.id, person_id: me, words: words("My own Ask question") },
+      { id: randomUUID(), workspace_id: w.id, person_id: boss, words: words("Bosses Ask question") },
+    ]).throwOnError();
+    await db().from("ask_usage_days").insert([
+      { workspace_id: w.id, person_id: me, day: "2027-01-05", provider: "anthropic", questions: 2, input_tokens: 70, output_tokens: 8, refusals: 1 },
+      { workspace_id: w.id, person_id: boss, day: "2027-01-05", provider: "anthropic", questions: 9, input_tokens: 5, output_tokens: 5, refusals: 0 },
+    ]).throwOnError();
+    const { json, file } = await get(me);
+    const mine = file.workspaces.find((x: { workspace: string }) => x.workspace === "Ask Space");
+    expect(mine.questionsToAskZiffr).toHaveLength(1);
+    expect(mine.questionsToAskZiffr[0]).toMatchObject({ app: "slack", question: "My own Ask question", outcome: "answered" });
+    expect(mine.questionsToAskZiffr[0]).not.toHaveProperty("answer");
+    expect(json).not.toContain("987654");
+    expect(mine.askZiffrCounts).toEqual([{ day: "2027-01-05", questions: 2, inputTokens: 70, outputTokens: 8, refusals: 1 }]);
+    expect(json).not.toContain("Bosses Ask question");
+  });
+
   it("an Organisation Block ends their sight: own records stay, no current names, also none shared after the block", async () => {
     const w = await workspace("Paused Space Lagoon");
     made.push(w.cleanup);

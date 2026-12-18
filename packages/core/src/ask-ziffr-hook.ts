@@ -6,6 +6,7 @@ import type { Actor } from "./actor";
 import { featureAccess } from "./feature-access";
 import type { CaptureChat } from "./capture-chat";
 import { CHAT_QUESTION_CHARS } from "./chat-router";
+import { askZiffrInstallationOn } from "./ask-ziffr-switch";
 
 /** What the registered code gets: the asker (who decides what may be read), their Workspace, the question and the chat app it came by. */
 export type AskOwnKeyInput = { actor: Actor; workspaceId: string; question: string; app: CaptureChat | "whatsapp" };
@@ -40,6 +41,8 @@ export async function askWithOwnKey(input: AskOwnKeyInput): Promise<AskOwnKeyRes
   if (!hook) return { kind: "not_available" };
   if (input.question.length > CHAT_QUESTION_CHARS) return { kind: "not_available" };
   try {
+    // The operator's switch for the whole Installation (ZIFFR_ASK_ZIFFR), before the plan and before any key is touched.
+    if (!(await askZiffrInstallationOn())) return { kind: "not_available" };
     // Checked here, in the open code, so a registered package can never answer where the plan does not include it.
     const access = await featureAccess(input.actor, "ask_with_own_key");
     if (access.kind !== "flag" || !access.value) return { kind: "not_available" };

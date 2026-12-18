@@ -54,6 +54,7 @@ type Out = Record<string, unknown>;
 type Query = { order: (column: string) => Query; range: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }> };
 
 const NOT_INCLUDED = [
+  { what: "The answers Ask Ziffr gave you", why: "An answer can hold figures of Metrics you may no longer see. You get the date, the chat app, the outcome, your own question and the names of the tools it used." },
   { what: "Passwords, sign-in codes, second-factor secrets, key secrets and their hashes, form links, one-time links, calendar, spreadsheet and capture addresses, Webhook addresses and secrets", why: "They are secrets. Handing them out would let whoever holds this file act as you." },
   { what: "Names, addresses and messages of other people", why: "They are their personal data, not yours. In messages Ziffr sent you, their names read as [another person]. A request Ziffr sent you may contain a question an Owner wrote; it stays in the text of that request." },
   { what: "Names and numbers of Metrics you cannot see today, and of Workspaces you are no longer in, are closed or have ended", why: "That content belongs to the Workspace. You get the date and what you did." },
@@ -254,6 +255,18 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const groupIds = (await rows(budget, "groups", mine("group_members", "user_id"), "group_id")).map((g) => g.group_id as number);
   const groups = sight && groupIds.length ? (await rows(budget, "groups", () => db().from("groups").select("name").eq("workspace_id", ws).in("id", groupIds))).map((g) => g.name) : [];
 
+  // Ask Ziffr (spec 0119, Privacy): the person's own questions still in the log, opened, and the counts of their days. Only their own rows.
+  const askRows = await rows(budget, "questions to Ask Ziffr", mine("ask_log"));
+  const openAsk = new Map((sight && names.complete ? await opened("ask_log", ws, askRows) ?? [] : []).map((r) => [r.id, r]));
+  const askCounts = await rows(budget, "Ask Ziffr counts", mine("ask_usage_days"), "day");
+  const askWords = (id: unknown) => {
+    try {
+      const w = JSON.parse(String(openAsk.get(id)?.words ?? "")) as Record<string, unknown>;
+      // The answer is left out on purpose: it may hold figures of Metrics the person can no longer see.
+      return { app: typeof w.app === "string" ? w.app.slice(0, 20) : undefined, question: scrub(w.question), toolsUsed: Array.isArray(w.tools) ? w.tools.filter((t) => typeof t === "string" && /^[a-z_]{1,64}$/.test(t)) : [], outcome: typeof w.outcome === "string" ? w.outcome.slice(0, 40) : undefined };
+    } catch { return {}; }
+  };
+
   const list = async (what: string, table: string, order: string, column = "person_id") => rows(budget, what, mine(table, column), order);
   const keys = (await rows(budget, "access keys", mine("access_keys", "created_by", "id, name, kind, scopes, created_at, expires_on, revoked_at, last_used_at, feed_id"))).filter((k) => k.feed_id === null);
 
@@ -295,6 +308,8 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
       const o = openSent.get(r.id);
       return { date: r.created_at, channel: r.connector, kind: r.kind, ...(o ? { subject: scrub(o.subject), ...(OWN_TEXT_KINDS.has(r.kind as string) ? { text: scrub(o.body) } : {}) } : {}) };
     }),
+    questionsToAskZiffr: askRows.map((r) => (openAsk.has(r.id) ? { date: r.asked_at, deletedAfter: r.delete_after, ...askWords(r.id) } : hidden(r.asked_at, "You asked Ask Ziffr a question."))),
+    askZiffrCounts: askCounts.map((r) => ({ day: r.day, questions: r.questions, inputTokens: r.input_tokens, outputTokens: r.output_tokens, refusals: r.refusals })),
     powerPointFiles: files.map((f) => ({ ...(openFiles.get(f.id)?.name ? { name: openFiles.get(f.id)!.name } : {}), uploaded: f.created_at, replaced: f.updated_at })),
     accessKeys: keys.map((k) => ({ ...(sight ? { name: k.name, may: ((k.scopes ?? []) as Scope[]).map((s) => SCOPE_LABEL[s] ?? s) } : {}), kind: k.kind, created: k.created_at, expires: k.expires_on, revoked: k.revoked_at, lastUsed: k.last_used_at })),
     personalWebhooks: (await rows(budget, "personal webhooks", mine("webhooks", "owner_id", "id, name, created_at, disabled_at"))).map((w) => ({ ...(sight ? { name: w.name } : {}), created: w.created_at, switchedOff: w.disabled_at })),
