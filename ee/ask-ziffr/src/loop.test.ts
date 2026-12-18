@@ -255,6 +255,12 @@ describe("review fixes: no value recorded only where it was read", () => {
     expect(await say(facts, "2026-04-01")).not.toContain("no value recorded");
     expect(await say(facts, "2026-04-01")).toContain(UNCHECKED);
   });
+  it("a read that returned no value says nothing about a period outside what it read", async () => {
+    const facts = metric([["2026-01-01", "2026-03-31"]]);
+    facts.metrics.get("r")!.values.clear();
+    expect(await say(facts, "2026-02-01")).toContain("no value recorded");
+    expect(await say(facts, "2026-11-01")).not.toContain("no value recorded");
+  });
 });
 
 describe("review fixes: time inside the reads", () => {

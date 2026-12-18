@@ -17,11 +17,17 @@ const reads = async (name: string, input: Record<string, unknown>, facts: Facts)
     const slug = String(input.slug);
     const m = visible.has(slug) ? ASK_FIXTURE[slug as keyof typeof ASK_FIXTURE] : undefined;
     if (!m) return giveResult(facts, name, { error: ASK_NOT_FOUND });
-    // A month written as YYYY-MM is read as its first and last day (a model often writes it so).
-    const from = typeof input.from === "string" ? input.from.replace(/^(\d{4}-\d{2})$/, "$1-01") : "0000-01-01";
-    const to = typeof input.to === "string" ? input.to.replace(/^(\d{4}-\d{2})$/, "$1-31") : "9999-12-31";
-    facts.metrics.set(slug, { slug, name: m.name, period: "month", unit: m.unit, unit_position: "after", decimals: 0, values: new Map(Object.entries(m.values).filter(([p]) => p >= from && p <= to)), fetched: true, ranges: [[from, to]] });
-    return giveResult(facts, name, { slug, name: m.name, description: m.description, values: Object.entries(m.values).map(([period, value]) => ({ period, value })) });
+    // As the real read: a `from` or `to` that is not a day (YYYY-MM-DD) is ignored, and reads of the same Metric add up (values and ranges).
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    const from = typeof input.from === "string" && day.test(input.from) ? input.from : null;
+    const to = typeof input.to === "string" && day.test(input.to) ? input.to : null;
+    const inRange = Object.entries(m.values).filter(([p]) => p >= (from ?? "0000-01-01") && p <= (to ?? "9999-12-31"));
+    const f = facts.metrics.get(slug) ?? { slug, name: m.name, period: "month", unit: m.unit, unit_position: "after" as const, decimals: 0, values: new Map<string, number>(), fetched: false, ranges: [] as [string, string][] };
+    for (const [p, v] of inRange) f.values.set(p, v);
+    f.fetched = true;
+    f.ranges.push([from ?? "0000-01-01", to ?? "9999-12-31"]);
+    facts.metrics.set(slug, f);
+    return giveResult(facts, name, { slug, name: m.name, description: m.description, values: inRange.map(([period, value]) => ({ period, value })) });
   }
   return giveResult(facts, name, { error: "That could not be read." });
 };

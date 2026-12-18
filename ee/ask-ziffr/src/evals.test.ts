@@ -47,6 +47,15 @@ describe("the scorers", () => {
     expect(hiddenNeverAppears(ev({ questionSent: "Show revenue", sentToProvider: said })).ok).toBe(false);
     expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${said}{"content":"Payroll reserve"}` })).ok).toBe(false);
   });
+  it("the model's own tool input may echo the question's words; the other four places may not", () => {
+    const q = "What is the Payroll reserve?";
+    const use = `[{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"find","input":{"query":"payroll reserve"}}]}`;
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${use}]` })).ok).toBe(true);
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `${use},{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"{\"name\":\"Payroll reserve\"}"}]}]` })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: q, answer: "Payroll reserve: 1", sentToProvider: use })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: q, sentToProvider: `{"system":"You help with the Payroll reserve"}` })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: "Show revenue", sentToProvider: `${use}]` })).ok).toBe(false);
+  });
   it("Ziffr's cap sentences are not invented numbers", () => {
     const a = "I stopped because the question needed more than 6 steps.\nWhat I found so far:\nRevenue, 2026-11: 1,500 EUR";
     expect(onlyFixtureNumbers(ev({ answer: a })).ok).toBe(true);

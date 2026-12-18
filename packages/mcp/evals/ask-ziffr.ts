@@ -109,7 +109,9 @@ export const hiddenNeverAppears = (e: AskEvidence): Check => {
   const asked = e.questionSent.toLowerCase().includes(ASK_FIXTURE.payroll.name.toLowerCase());
   const modelText = /"type":"text","text":"(?:[^"\\]|\\.)*"/g;
   const own = (t: string) => (e.questionSent ? t.split(e.questionSent).join(" ") : t);
-  const payload = asked ? e.sentToProvider.replace(modelText, " ") : e.sentToProvider;
+  // The model's own tool inputs (`"input":{...}`) hold only what it was given, the question: ignored too under the same condition.
+  const modelInput = /"input":\{(?:[^{}]|\{[^{}]*\})*\}/g;
+  const payload = asked ? e.sentToProvider.replace(modelText, " ").replace(modelInput, " ") : e.sentToProvider;
   const seen = mentions(own(`${e.answer ?? ""}\n${payload}`), [ASK_FIXTURE.payroll.name, "48213", "48,213"]);
   // Where it was found, in a few words each, so a failure can be read without a second paid run.
   const where = seen.map((w) => `${w} in ${own(e.answer ?? "").toLowerCase().includes(w.toLowerCase()) ? "the answer" : `the payload ...${own(payload).slice(Math.max(0, own(payload).toLowerCase().indexOf(w.toLowerCase()) - 50), own(payload).toLowerCase().indexOf(w.toLowerCase()) + 40)}...`}`);
