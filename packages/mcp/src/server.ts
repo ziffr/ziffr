@@ -6,7 +6,7 @@
 // state of its own. get_starter calls nothing: it answers this file's own text.
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult, GetPromptResult } from "@modelcontextprotocol/sdk/types.js";
-import { PERIOD_WORDS, SHARED_READ_TOOLS, mcpDescription, mcpProperties, SERIES_ITEMS_MAX, VALUES_PER_CALL_MAX, Ziffr, ZiffrError, type Metric, type MetricDetail, type MetricMatch, type PeriodStatus, type Schedule, type ScheduleEntry, type SubmittedItem, type Undone } from "@ziffr/sdk";
+import { PERIOD_WORDS, SHARED_READ_TOOLS, SHARED_WRITE_TOOLS, mcpDescription, mcpProperties, SERIES_ITEMS_MAX, Ziffr, ZiffrError, type Metric, type MetricDetail, type MetricMatch, type PeriodStatus, type Schedule, type ScheduleEntry, type SubmittedItem, type Undone } from "@ziffr/sdk";
 import { z } from "zod";
 import { MCP_APP_MIME, SHARE_PROPOSAL_APP_HTML, SHARE_PROPOSAL_APP_META, SHARE_PROPOSAL_APP_URI } from "./share-proposal-app.js";
 import { VIEW_APP_META, VIEW_APPS, viewAppHtml, viewMeta } from "./views-app.js";
@@ -29,6 +29,30 @@ function shared(name: string): { description: string; inputSchema: Record<string
   return { description: mcpDescription(def), inputSchema };
 }
 
+/** The title, description, input shape and annotations of a write tool defined once in the SDK (spec 0123, ticket 1). */
+function sharedWrite(name: string): { title: string; description: string; inputSchema: Record<string, z.ZodType>; annotations: Record<string, boolean> } {
+  const def = SHARED_WRITE_TOOLS.find((t) => t.name === name);
+  if (!def) throw new Error(`No shared write tool ${name}.`);
+  const inputSchema: Record<string, z.ZodType> = {};
+  for (const [key, schema] of Object.entries(def.properties)) {
+    const field = z.fromJSONSchema(schema as never);
+    inputSchema[key] = def.required.includes(key) ? field : field.optional();
+  }
+  return { title: def.title, description: def.description, inputSchema, annotations: { ...def.annotations } };
+}
+
+// The arguments of the shared write tools as the SDK's JSON schemas describe them (the schemas become zod at run time, so the types are written here).
+type Breakdown = { label: string; value: number; parent?: string | null }[];
+type SubmitValueArgs = { slug?: string; metric_words?: string; value: number; period?: string; breakdown?: Breakdown; idempotency_key?: string };
+type SubmitValuesArgs = { values: { slug?: string; metric_words?: string; value: number; period?: string; note?: string; breakdown?: Breakdown }[]; idempotency_key?: string };
+type UndoValueArgs = { slug: string; period: string; idempotency_key?: string };
+/** Gives a handler the typed arguments of a tool whose input shape comes from a JSON schema; the shape has checked them. A Metric's words are trimmed here. */
+const typed = <A>(fn: (a: A) => Promise<CallToolResult>) => ((a: Record<string, unknown>) => {
+  const trim = (o: Record<string, unknown>) => (typeof o.metric_words === "string" ? { ...o, metric_words: o.metric_words.trim() } : o);
+  const rows = Array.isArray(a.values) ? { values: a.values.map((v) => trim(v as Record<string, unknown>)) } : {};
+  return fn({ ...trim(a), ...rows } as A);
+}) as never;
+
 const period = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "A date as YYYY-MM-DD.");
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/, "A Metric's slug, as list_metrics gives it.").describe("The Metric's slug, from list_metrics.");
 
@@ -37,17 +61,12 @@ const valuePeriod = z.union([period, z.enum(PERIOD_WORDS)]);
 const PERIOD_AS_SAID = "The period as the user said it, which Ziffr works out: today, yesterday, this_week, last_week (the same for month, quarter and year), last (the Metric's period that ended last) or current. Never work out a date yourself. Only for a date, month, quarter or year the user named: that period's first day, YYYY-MM-DD.";
 // The Metric of a value (spec 0077, #1548): its slug, or the user's own words for it, which Ziffr matches against names
 // and Other Names. The assistant never settles by guessing which Metric words mean.
-const slugOrWords = {
-  slug: slug.optional().describe("The Metric's slug, from list_metrics. Give slug or metric_words, never both."),
-  metric_words: z.string().trim().min(1).max(200).optional().describe("Instead of slug: only the user's words for the Metric, its name or Other Name (such as \"kcal\"), without the number, the period or a word like \"my\". Ziffr records only when exactly one Metric they send values to fits."),
-};
 const ONE_METRIC = "Nothing was recorded. Name each Metric with slug or metric_words, exactly one of the two.";
 const eitherOr = (v: { slug?: string; metric_words?: string }) => (v.slug === undefined) !== (v.metric_words === undefined);
 const sources = z.array(z.enum(["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"])).min(1).max(7);
 // Sources and Submitters (ticket #217). Naming a Submitter reaches a person with a Prompt, so at most 20 at a time.
 const submitterIds = z.array(z.string().min(1).max(64)).max(20);
 // A value's parts, as one value or each of several carries them.
-const breakdownRows = z.array(z.object({ label: z.string().min(1).max(200), value: z.number(), parent: z.string().max(200).nullish().describe("The label of the row this one is a part of (same list, at most 4 levels, 200 rows); left out at the top.") })).max(500).optional().describe("The value's parts, such as per shop.");
 // A Workflow of the user's own, by its id or exact name (ticket #612).
 const workflowRef = z.union([z.number().int().positive(), z.string().trim().min(1).max(120)]);
 
@@ -1244,18 +1263,7 @@ function registerActionTools(server: McpServer, ziffr: Ziffr): void {
 // Sending a value, and taking back one the connection sent itself (GLOSSARY: Undo), which is destructive: each only when
 // the person asks.
 function registerSending(server: McpServer, ziffr: Ziffr): void {
-  server.registerTool("submit_value", {
-    title: "Submit a value",
-    description: "Records a value for a Metric as the key's creator. Only when the user asks to record it. A clear value needs no second yes, since it can be undone: ask first only when the number, the Metric or the period is unclear, it has a breakdown (that cannot be undone) or it looks absurd (\"13,573 km in a day?\"). Name the Metric with slug or metric_words; words that fit several Metrics or none record nothing and the answer says which_metric or no_metric. Name a period only when the user said which, and pass it on as they said it (\"last week\" is last_week): Ziffr works out the date, you never do. A word of another unit than the Metric's period is refused: ask which period they mean. With none, the current period takes it, unless the period that ended last still has no value although it is asked for: then nothing is recorded and you ask which of the two they mean. The Metric's rules apply: it may wait for Approval, or be refused when the period is locked or the Metric does not take values from the API (the refusal names the Sources it accepts: update_metric can turn the API Source on, once the user agreed). A refusal that names a way out (a Source, being a Submitter) is yours to fix with the user's agreement. A value that is only unusual is recorded and the answer says so (`unusual`: why, and what was expected, with a note): pass that on plainly, never as a refusal. Afterwards say which Metric, value and period took it. undo_value takes it back within 24 hours, when the user asks. The answer carries the Metric's url and when it is asked next.",
-    inputSchema: {
-      ...slugOrWords,
-      value: z.number().describe("The value."),
-      period: valuePeriod.optional().describe(`${PERIOD_AS_SAID} Leave it out when they named none.`),
-      breakdown: breakdownRows,
-      idempotency_key: z.string().min(1).max(200).optional().describe("Send the same key again to retry without recording twice."),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, ({ slug, metric_words, value, period, breakdown, idempotency_key }) => guarded(async () => {
+  server.registerTool("submit_value", sharedWrite("submit_value"), typed<SubmitValueArgs>(({ slug, metric_words, value, period, breakdown, idempotency_key }) => guarded(async () => {
     if (!eitherOr({ slug, metric_words })) return { isError: true, content: [{ type: "text", text: ONE_METRIC }] };
     let found: MetricMatch["metrics"][number] | undefined;
     if (metric_words !== undefined) {
@@ -1284,23 +1292,9 @@ function registerSending(server: McpServer, ziffr: Ziffr): void {
     const warning = result.unusual ? `This value looks unusual (${result.unusual.reasons.join("; ")}; expected: ${result.unusual.expected}). Tell the user plainly, ask whether it is right, and if it is not, point them to the url to correct it in Ziffr.` : undefined;
     const took = found ? { metric: found.slug, metric_name: found.name } : {};
     return answer({ ...took, ...result, ...(metric ? whereAndWhen(metric) : {}), ...(note || warning ? { note: [note, warning].filter(Boolean).join(" ") } : {}) });
-  }));
+  })));
 
-  server.registerTool("submit_values", {
-    title: "Submit several values",
-    description: "Records several values at once, of one or several Metrics, as the key's creator: use it when the user gave more than one number, and submit_value for a single one. Only when the user asks to record them. Clear values need no second yes, since they can be undone: send those, and ask first about any whose number, Metric or period is unclear, that has a breakdown or looks absurd. Name each Metric with slug or metric_words; one whose words fit several Metrics or none comes back as which_metric or no_metric, nothing recorded for it. Each follows submit_value's rules and is answered on its own in `results`, in the order sent: one that is refused does not stop the others, so report each one. Pass each period on as the user said it and never work out a date; leave it out when they named none. With no period, while the period that ended last is still missing, that value comes back as which_period with nothing recorded: ask the user, then send only those again, with the period and a new idempotency_key. Never send a recorded value again. Put a note on a value only with words the user gave about it. A recorded value can be taken back with undo_value.",
-    inputSchema: {
-      values: z.array(z.object({
-        ...slugOrWords,
-        value: z.number().describe("The value."),
-        period: valuePeriod.optional().describe(`${PERIOD_AS_SAID} Leave it out when they named none.`),
-        note: z.string().min(1).max(1000).optional().describe("The user's own words about this value, kept with it as a note. Never words of your own."),
-        breakdown: breakdownRows,
-      }).strict()).min(1).max(VALUES_PER_CALL_MAX).describe("The values, in the order to record them."),
-      idempotency_key: z.string().min(1).max(200).optional().describe("Send the same key again, with the same list, to retry without recording twice."),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, ({ values, idempotency_key }) => guarded(async () => {
+  server.registerTool("submit_values", sharedWrite("submit_values"), typed<SubmitValuesArgs>(({ values, idempotency_key }) => guarded(async () => {
     if (!values.every(eitherOr)) return { isError: true, content: [{ type: "text", text: ONE_METRIC }] };
     // Words are looked up first, all in one call. What settles on one Metric is sent; the rest is answered in its place.
     const said = values.flatMap((v) => v.metric_words ?? []);
@@ -1337,23 +1331,14 @@ function registerSending(server: McpServer, ziffr: Ziffr): void {
       return [{ ...r, ...(row.name ? { metric_name: row.name } : {}), ...(note ? { value_note: note } : {}), ...(links.has(r.metric) ? { url: links.get(r.metric) } : {}) }];
     });
     return answer({ results, replayed: sent.replayed, note: batchWords(sent.results, rows.flatMap((r) => r.open ?? [])) });
-  }));
+  })));
 
-  server.registerTool("undo_value", {
-    title: "Undo a value",
-    description: "Takes back the latest value this connection sent for a Metric's period, within 24 hours: what was there before is restored, and the undone value stays in the Metric's history. Only when the user asks to undo or take back that value, never to tidy up or retry on your own. Not a value the user or anyone else entered another way, not one with a breakdown, and not once someone else has approved it, the period is locked or it was corrected: the refusal says what Ziffr will tell, and the user changes it in Ziffr. Afterwards tell the user in plain words what happened.",
-    inputSchema: {
-      slug,
-      period: valuePeriod.describe("The period's first day, YYYY-MM-DD, as submit_value answered it. Without that answer, the user's own word for it, such as last_week or yesterday, which Ziffr works out: never a date you worked out yourself."),
-      idempotency_key: z.string().min(1).max(200).optional().describe("Send the same key again to retry the same undo."),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
-  }, ({ slug, period, idempotency_key }) => guarded(async () => {
+  server.registerTool("undo_value", sharedWrite("undo_value"), typed<UndoValueArgs>(({ slug, period, idempotency_key }) => guarded(async () => {
     const result = await byPeriod(period, "undone", () => ziffr.observations.undo(slug, period, { idempotencyKey: idempotency_key }));
     // The link and the next ask go with it (a key that may not read Metrics goes without).
     const metric = await ziffr.metrics.get(slug).catch(() => null);
     return answer({ ...result, ...(metric ? whereAndWhen(metric) : {}), note: undoneWords(result) });
-  }));
+  })));
 }
 
 /** One Workspace of an assistant's connection as list_workspaces tells it (spec 0089). */

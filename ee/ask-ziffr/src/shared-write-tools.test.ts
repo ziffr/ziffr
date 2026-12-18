@@ -1,0 +1,49 @@
+// Drift test (spec 0123, ticket #3296), chat side: every `propose_` tool the model is given comes from the SDK's shared write
+// definitions and only for a tool whose chat disposition is `propose`; no write tool of a class that reaches people, deletes or
+// changes access gets one unless it is on the owner-approved exception list below. Ticket 1 gives the model no `propose_` tool
+// yet (ticket 7 wires them into the loop), so the first check holds for an empty set today. The MCP side is
+// packages/mcp/test/shared-write-tools.test.ts.
+import { describe, expect, it } from "vitest";
+import { MCP_WRITE_TOOLS_NOT_IN_CHAT, PROPOSE_DESCRIPTION, SHARED_WRITE_TOOLS, proposeInputSchema, proposeTools } from "@ziffr/sdk";
+import { TOOL_DEFS } from "./tools";
+
+// The first set of `propose_` tools the model may be given. A new name here is a change to the spec's table, by pull request.
+const FIRST_SET = ["propose_record_values", "propose_undo_value"];
+
+// Owner-approved exceptions: a write tool of a risky class that may have a `propose_` variant anyway, each with its reason.
+// Empty on purpose; reply_to_action (reaches_people) is the first expected entry, when it is built with its safeguards.
+const OWNER_APPROVED_EXCEPTIONS: Readonly<Record<string, string>> = {};
+
+describe("the chat's propose_ tools", () => {
+  it("are generated from the shared definitions: the same inputs, a fixed description, only the first set", () => {
+    const made = proposeTools();
+    expect(made.map((t) => t.name).sort()).toEqual([...FIRST_SET].sort());
+    for (const t of made) {
+      expect(t.description).toBe(PROPOSE_DESCRIPTION);
+      const def = SHARED_WRITE_TOOLS.find((d) => d.chat.proposeName === t.name && !d.chat.coveredBy)!;
+      expect(t.input_schema, t.name).toEqual(proposeInputSchema(def));
+    }
+  });
+  it("cover every shared tool whose disposition is propose, once, and none that is not", () => {
+    const made = new Set(proposeTools().map((t) => t.name));
+    for (const def of SHARED_WRITE_TOOLS) {
+      expect(def.chat.disposition, def.name).toBe("propose");
+      expect(made.has(def.chat.proposeName), `${def.name} has no propose_ variant`).toBe(true);
+      if (def.chat.coveredBy) expect(SHARED_WRITE_TOOLS.some((d) => d.name === def.chat.coveredBy && d.chat.proposeName === def.chat.proposeName), `${def.name} is covered by a tool that does not share its propose_ tool`).toBe(true);
+    }
+    for (const [name, e] of Object.entries(MCP_WRITE_TOOLS_NOT_IN_CHAT)) {
+      expect(["later", "never"], name).toContain(e.chat);
+      expect(made.has(`propose_${name}`), `${name} must not have a propose_ variant`).toBe(false);
+    }
+  });
+  it("give a risky class no propose_ variant unless the owner approved it", () => {
+    for (const def of SHARED_WRITE_TOOLS) {
+      if (["reaches_people", "destructive", "access_or_settings"].includes(def.risk)) expect(def.name in OWNER_APPROVED_EXCEPTIONS, `${def.name} is ${def.risk}: it needs an owner-approved exception with a reason`).toBe(true);
+    }
+    for (const [name, why] of Object.entries(OWNER_APPROVED_EXCEPTIONS)) expect(why.length, name).toBeGreaterThan(10);
+  });
+  it("are not yet given to the model: the chat's tool list has no propose_ tool", () => {
+    // Ticket 7 of spec 0123 wires them in, behind the switch and the plan; until then what the model can call is unchanged.
+    for (const t of TOOL_DEFS) expect(t.name.startsWith("propose_"), `${t.name} is a propose_ tool in the model's list: ticket 7 does that`).toBe(false);
+  });
+});
