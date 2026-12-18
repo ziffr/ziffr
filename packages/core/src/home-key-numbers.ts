@@ -71,7 +71,8 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   const ws = actor.workspaceId;
   const [{ metrics, series, targets: aimed }, yearStart, numberStyle, today] = await Promise.all([allSeriesFor(actor, { points: 30 }), yearStartOf(ws), numberStyleOf(ws), workspaceToday(ws)]);
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
-  const usable = metrics.filter((m) => seen.has(m.id) && !isArchived(m));
+  // A Rating's Steps are no figure to draw as a number with a line, so a Rating is no key number.
+  const usable = metrics.filter((m) => seen.has(m.id) && !isArchived(m) && m.kind !== "rating");
   const mine = usable.filter((m) => m.owner_id === actor.personId);
   const chosen = (await byRecency(ws, mine.length ? mine : usable)).slice(0, KEY_NUMBERS_MOST);
   // Read only for the Metrics that are shown.

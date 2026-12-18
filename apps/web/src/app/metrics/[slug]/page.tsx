@@ -61,7 +61,8 @@ import { SegmentLinks } from "@/components/segment-links";
 import { Card, CardContent } from "@/components/ui/card";
 import { chartRange } from "./chart-range";
 import { LatestFigures } from "./latest-figures";
-import { noteReadFor, ratingBlocks, tabsFor } from "./rating-overview";
+import { ratingCheckIns, nothingToDraw } from "./rating-check-ins";
+import { ScaleSettings, noteReadFor, ratingBlocks, tabsFor } from "./rating-overview";
 import { CopyRating } from "./copy-rating";
 import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
@@ -222,6 +223,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // which reads its own rows (HistoryTab); only Description asks here whether any exist.
   const rowsShown = tab === "settings";
   const obs = rowsShown ? (await getLastValues(metric.id, 12)).reverse() : [];
+  // A Rating's Overview reads its last check-ins as recorded, Not applicable (-1) among them: the series above leave -1 out (the one reader, rating-reader.ts), so a
+  // Rating's blocks and its timeline take the values here, one per period (the latest of the period wins). Never drawn as numbers.
+  const checkIns = await ratingCheckIns(metric.id, rating, tab);
   // Feeds are Submitters but nobody's colleague: the names of only those this page shows, as its Submitters or as
   // the senders of its values, so both say where a value came from.
   const feeds = tab === "history" ? {} : await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
@@ -244,7 +248,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const [otherNames, createdNote, tagsLeftOff] = await Promise.all([otherNamesP, createdNoteP, tagsLeftOffP]);
 
   // Value Notes as the core gives them to this person (spec 0064); only the Overview shows the latest one, the History tab reads its own.
-  const notes = tab === "overview" ? await metricNotes(actor, metric, noteReadFor(metric, all, obs)) : null;
+  const notes = tab === "overview" ? await metricNotes(actor, metric, noteReadFor(metric, all, obs, checkIns)) : null;
 
   // The links that switch one card of the Overview keep what the other cards show.
   const kept: Record<string, string> = { ...(sp.range === "all" ? { range: "all" } : {}), ...(sp.full ? { full: "1" } : {}), ...(sp.bp ? { bp: sp.bp } : {}) };
@@ -252,7 +256,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const chart = chartRange(all, metric.period, sp.range === "all");
   const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
   // A Rating's Overview is its own two blocks (the latest Step with its Scale, the last check-ins), not the figures, Comparisons and Breakdown of a number.
-  const ratingParts = rating ? ratingBlocks(metric, { period: (start) => periodLabel(start, metric.period, yearStart), unapproved: (start) => (kind.unapproved.includes(start) ? mark(start) : undefined) }, all, notes?.noted, recordOffer ? <div><RecordValue offer={recordOffer} /></div> : undefined) : null;
+  const ratingParts = rating ? ratingBlocks(metric, { period: (start) => periodLabel(start, metric.period, yearStart), short: (start) => periodLabel(start, metric.period, yearStart, true), unapproved: (start) => (kind.unapproved.includes(start) ? mark(start) : undefined) }, checkIns, notes?.noted, recordOffer ? <div><RecordValue offer={recordOffer} /></div> : undefined) : null;
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
   const header = {
@@ -298,8 +302,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {ratingParts ? ratingParts.latest : <LatestFigures canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
-          {derivedProblem || points.length === 0 ? (
+          {derivedProblem || nothingToDraw(checkIns, points) ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={recordOffer} />
+          ) : ratingParts ? (
+            // A Rating's values are Steps: its check-ins over time, never the number chart.
+            ratingParts.timeline
           ) : (
             <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
@@ -338,7 +345,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "settings" && (
         <div className="flat-cards">
-          <PageCard title={<span className="flex items-center gap-2"><Info aria-hidden className="size-4" /> Details</span>} action={canEdit && <EditDetails metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
+          <PageCard title={<span className="flex items-center gap-2"><Info aria-hidden className="size-4" /> Details</span>} action={canEdit && <EditDetails rating={rating} metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
             <div className="space-y-5 text-sm">
               <SettingsGroup title="About" first>
                 <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
@@ -352,7 +359,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                     : <span className="text-muted-foreground">Not written down yet.{canEdit ? " Add it with Edit details." : ""}</span>}
                 </Row>
               </SettingsGroup>
-              <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
+              <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method, kind: metric.kind, scale: metric.scale }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
@@ -360,7 +367,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>
               )}
-              <AllowedRangeGroup facts={range} isOwner={isOwner} />
+              {/* A Rating's values are Steps of its Scale: no amount can be out of range (the core refuses a range on it). */}
+              {!rating && <AllowedRangeGroup facts={range} isOwner={isOwner} />}
             </div>
           </PageCard>
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
@@ -378,7 +386,17 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
 /** The "Numbers" block of the Settings card: period, format, direction, the target now and how progress to it is measured. */
 // Takes only the fields it shows, never the whole Metric (its formula names inputs the viewer may not see).
-function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { period: keyof typeof PERIOD_LABEL; format: string; unit: string | null; decimals: number; polarity: keyof typeof POLARITY_LABEL; attainment_method?: unknown }; now: { words: string; fromSeries: boolean; period: string }; yearStart: Parameters<typeof periodLabel>[2]; attainmentMethod: Parameters<typeof methodFor>[1] }) {
+function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { period: keyof typeof PERIOD_LABEL; format: string; unit: string | null; decimals: number; polarity: keyof typeof POLARITY_LABEL; attainment_method?: unknown; kind?: string | null; scale?: unknown }; now: { words: string; fromSeries: boolean; period: string }; yearStart: Parameters<typeof periodLabel>[2]; attainmentMethod: Parameters<typeof methodFor>[1]}) {
+  // A Rating: its Scale read only, in place of the rows that only mean something for a number (format, decimals, target, progress).
+  if (metric.kind === "rating") {
+    return (
+      <SettingsGroup title="Rating">
+        <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>
+        <Row k="Better when">{BETTER_WHEN[metric.polarity] ?? POLARITY_LABEL[metric.polarity]}</Row>
+        <Row k="The Scale" help="The Scale can't be changed."><ScaleSettings scale={metric.scale} polarity={metric.polarity} /></Row>
+      </SettingsGroup>
+    );
+  }
   return (
     <SettingsGroup title="Numbers">
       <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>

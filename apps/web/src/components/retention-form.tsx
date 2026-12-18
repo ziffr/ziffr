@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { CANNOT_CONDENSE, MIN_KEEP_MONTHS, canCondense, condensesInto, type CondenseInto, type Retention } from "@ziffr/core/retention-rules";
+import { CANNOT_CONDENSE, MIN_KEEP_MONTHS, RATING_NOT_CONDENSED, canCondense, condensesInto, type CondenseInto, type Retention } from "@ziffr/core/retention-rules";
 import { DELETE_WORD, dayWords, needsConfirmation, retentionWords } from "@ziffr/core/retention-words";
 import type { RetentionPreview, WorkspaceRetentionPreview } from "@ziffr/core/retention-setting";
 import type { Aggregation, Period } from "@ziffr/core/types";
@@ -44,7 +44,7 @@ function settingOf(d: Draft): Retention | null {
 }
 
 /** The fields: keep for how long, then keep as it is, condense or delete. A Metric that cannot be condensed says why. */
-function Fields({ draft, set, spans, condensable, disabled }: { draft: Draft; set: (d: Draft) => void; spans: CondenseInto[]; condensable: boolean; disabled: boolean }) {
+function Fields({ draft, set, spans, condensable, disabled, rating = false }: { draft: Draft; set: (d: Draft) => void; spans: CondenseInto[]; condensable: boolean; disabled: boolean; /** A Rating is never condensed (the core refuses it): the choice is not offered at all. */ rating?: boolean }) {
   const id = useId();
   return (
     <div className="grid items-start gap-3 sm:grid-cols-2">
@@ -60,7 +60,7 @@ function Fields({ draft, set, spans, condensable, disabled }: { draft: Draft; se
         <FieldLabel htmlFor={`${id}-then`}>Then</FieldLabel>
         <NativeSelect id={`${id}-then`} className="w-full" value={draft.then} disabled={disabled} onChange={(e) => set({ ...draft, then: e.target.value as Draft["then"] })}>
           <option value="none">Nothing: keep every value</option>
-          <option value="condense" disabled={!condensable}>Condense into longer periods</option>
+          {!rating && <option value="condense" disabled={!condensable}>Condense into longer periods</option>}
           <option value="delete">Delete</option>
         </NativeSelect>
       </Field>
@@ -75,7 +75,7 @@ function Fields({ draft, set, spans, condensable, disabled }: { draft: Draft; se
       <FieldDescription className="text-xs sm:col-span-2">
         {draft.then === "none" && <>Choose what happens after the keep time first; until then every value is kept. </>}
         At least {MIN_KEEP_MONTHS} months, so a comparison with last year always has its whole span.
-        {!condensable && <> {CANNOT_CONDENSE}</>}
+        {!condensable && <> {rating ? RATING_NOT_CONDENSED : CANNOT_CONDENSE}</>}
       </FieldDescription>
     </div>
   );
@@ -153,8 +153,8 @@ function AllCounts({ p }: { p: WorkspaceRetentionPreview }) {
 }
 
 /** The Retention on a Metric's page: what is in force, what waits for its first day, and, for those who may set it, the form. */
-export function MetricRetention({ metricId, name, period, aggregation, retention, pending, canSet, status, suggested = null }: {
-  metricId: number; name: string; period: Period; aggregation: Aggregation; retention: Retention | null;
+export function MetricRetention({ metricId, name, period, aggregation, kind, retention, pending, canSet, status, suggested = null }: {
+  metricId: number; name: string; period: Period; aggregation: Aggregation; /** "rating" takes no condensing. */ kind?: string | null; retention: Retention | null;
   pending: { retention: Retention; starts_on: string; note: string; cancellable: boolean } | null; canSet: boolean;
   /** What the daily job last had to say, for those who may set the Retention. */
   status?: { note: string; stopped: boolean; lastRunOn: string | null } | null;
@@ -163,7 +163,7 @@ export function MetricRetention({ metricId, name, period, aggregation, retention
 }) {
   const router = useRouter();
   const spans = useMemo(() => condensesInto(period), [period]);
-  const condensable = canCondense({ aggregation, formula: null });
+  const condensable = canCondense({ aggregation, formula: null, kind });
   const [draft, setDraft] = useState<Draft>(() => draftOf(pending?.retention ?? retention ?? suggested, spans[Math.min(1, spans.length - 1)] ?? "month"));
   const [preview, setPreview] = useState<{ for: string; counts: RetentionPreview } | null>(null);
   const [open, setOpen] = useState(false);
@@ -214,7 +214,7 @@ export function MetricRetention({ metricId, name, period, aggregation, retention
       )}
       {canSet ? (
         <div className="mt-4 space-y-3">
-          <Fields draft={draft} set={setDraft} spans={spans} condensable={condensable} disabled={busy} />
+          <Fields draft={draft} set={setDraft} spans={spans} condensable={condensable} disabled={busy} rating={kind === "rating"} />
           {shown && <Counts p={shown} />}
           <div className="flex flex-wrap gap-2">
             {setting && <Button size="sm" variant="outline" disabled={busy} onClick={show}>Show what it would do</Button>}

@@ -33,11 +33,14 @@ import { readNumber } from "@ziffr/core/numbers";
 import { otherNamesFromLines } from "@ziffr/core/other-names";
 import { EDIT_PANEL } from "./edit-panel";
 
+/** The rules of a Rating: one check-in per period, replaced or refused (the core's RATING_SUBMISSION_RULES; it refuses the others). */
+const RATING_RULES = ["overwrite", "reject"] as const;
+
 type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note"> & { allowed_min?: number | null; allowed_max?: number | null };
 
 /** "Edit details…" with the Metric's description as a form. `fixed` keeps the period as it is, and says why: the
  * Metric has values, or targets or projections by period. */
-export function EditDetails({ metric, otherNames, fixed, money, numberStyle, attainmentMethod, allowedRange, inLists }: { metric: M; /** The switch "Hide from lists" for someone who may set it (drawn by the page, which knows who that is), otherwise nothing. */ inLists?: ReactNode; /** Set only for the Metric's owner while the Allowed range is on for people: whether nobody else could approve a value outside it. */ allowedRange?: { noApprover: boolean }; /** Its Other Names, read for someone who may change them. */ otherNames: string[]; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
+export function EditDetails({ rating = false, metric, otherNames, fixed, money, numberStyle, attainmentMethod, allowedRange, inLists }: { /** A Rating: no unit, format, decimals, Aggregation, target or accepted values are asked (the core refuses them), and only the rules it takes are offered. */ rating?: boolean; metric: M; /** The switch "Hide from lists" for someone who may set it (drawn by the page, which knows who that is), otherwise nothing. */ inLists?: ReactNode; /** Set only for the Metric's owner while the Allowed range is on for people: whether nobody else could approve a value outside it. */ allowedRange?: { noApprover: boolean }; /** Its Other Names, read for someone who may change them. */ otherNames: string[]; fixed: "values" | "series" | null; money: { unit: string; unit_position: UnitPosition }; numberStyle: NumberStyle; attainmentMethod: AttainmentMethod }) {
   // In the address, so Edit in the page header opens the form on this tab; the dialog then takes the focus.
   const [open, setOpen] = usePanel(EDIT_PANEL);
   const [pending, start] = useTransition();
@@ -84,13 +87,17 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
             }
             start(async () => {
               try {
-                const r = await updateMetricDetails(metric.id, {
-                  name: String(f.get("name") ?? ""), description: String(f.get("description") ?? ""), calculationNote: String(f.get("calculation_note") ?? ""), otherNames: others === null ? undefined : otherNamesFromLines(String(others)), unit: String(f.get("unit") ?? ""), unitPosition: String(f.get("unit_position") ?? "after"),
-                  format: String(f.get("format")), decimals: Number(f.get("decimals")), period: String(f.get("period") ?? metric.period),
-                  submissionRule: metric.formula ? undefined : String(f.get("submission_rule")), polarity: String(f.get("polarity")),
+                const words = {
+                  name: String(f.get("name") ?? ""), description: String(f.get("description") ?? ""), calculationNote: String(f.get("calculation_note") ?? ""), otherNames: others === null ? undefined : otherNamesFromLines(String(others)),
+                  period: String(f.get("period") ?? metric.period), submissionRule: metric.formula ? undefined : String(f.get("submission_rule")), polarity: String(f.get("polarity")),
+                  askNote: metric.formula || metric.total ? undefined : String(f.get("ask_note")),
+                };
+                // A Rating sends only what it has: the fields of a number are not on its form, and the core refuses them for a Rating.
+                const r = await updateMetricDetails(metric.id, rating ? words : {
+                  ...words, unit: String(f.get("unit") ?? ""), unitPosition: String(f.get("unit_position") ?? "after"),
+                  format: String(f.get("format")), decimals: Number(f.get("decimals")),
                   aggregation: String(f.get("aggregation")), targetMin, targetMax,
                   attainmentMethod: String(f.get("attainment_method") ?? ""),
-                  askNote: metric.formula || metric.total ? undefined : String(f.get("ask_note")),
                   ...(allowedRange && !metric.formula && !metric.total ? { allowedMin: num(f.get("allowed_min")), allowedMax: num(f.get("allowed_max")) } : {}),
                 });
                 if (isActionError(r)) { toast.error("Not saved", { description: r.error }); return; }
@@ -108,7 +115,7 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
           <div className="sm:col-span-2"><Label htmlFor="ed-desc">Description</Label><Textarea id="ed-desc" name="description" defaultValue={metric.description ?? ""} maxLength={2000} rows={3} placeholder="What is it, and why does it matter?" /></div>
           <CalculationNoteField id="ed-calc" defaultValue={metric.calculation_note} className="sm:col-span-2" />
           <OtherNamesField id="ed-other-names" defaultValue={otherNames} className="sm:col-span-2" />
-          <UnitFields format={metric.format} unit={metric.unit ?? ""} unitPosition={metric.unit_position} decimals={metric.decimals} money={money} numberStyle={numberStyle} idPrefix="ed" />
+          {!rating && <UnitFields format={metric.format} unit={metric.unit ?? ""} unitPosition={metric.unit_position} decimals={metric.decimals} money={money} numberStyle={numberStyle} idPrefix="ed" />}
           <div>
             <Label htmlFor="ed-period">Period</Label>
             <NativeSelect id="ed-period" name="period" defaultValue={metric.period} disabled={Boolean(fixed)} className="w-full">
@@ -122,35 +129,39 @@ export function EditDetails({ metric, otherNames, fixed, money, numberStyle, att
               {(["higher", "lower", "target"] as Polarity[]).map((p) => <option key={p} value={p}>{POLARITY_LABEL[p]}</option>)}
             </NativeSelect>
           </div>
-          <div>
-            <Label htmlFor="ed-agg">{PERIODS_ADD_UP_LABEL}</Label>
-            <AggregationSelect id="ed-agg" defaultValue={metric.aggregation} help={PERIODS_ADD_UP_HELP} options={[{ value: "sum", label: "Sum" }, { value: "average", label: "Average" }, { value: "last", label: "Last value" }, { value: "none", label: "Does not combine" }]} />
-          </div>
-          <div className="sm:col-span-2">
-            <h3 className="text-sm font-medium">Target</h3>
-            <p className="text-xs text-muted-foreground">Use this when you know what a good value looks like: values inside it show green, outside it red. Give one exact number, or a lowest and a highest.</p>
-          </div>
-          <div className="sm:col-span-2"><Label htmlFor="ed-tval">Target value</Label><Input id="ed-tval" name="target_value" inputMode="decimal" defaultValue={exactTarget === null ? "" : shown(exactTarget)} placeholder="e.g. 100, for exactly 100" className="h-11 text-base md:h-9 md:text-sm" /></div>
-          <div><Label htmlFor="ed-tmin">From</Label><Input id="ed-tmin" name="target_min" inputMode="decimal" defaultValue={exactTarget === null ? shown(metric.target_min) : ""} placeholder="no lower target" className="h-11 text-base md:h-9 md:text-sm" /></div>
-          <div><Label htmlFor="ed-tmax">Up to</Label><Input id="ed-tmax" name="target_max" inputMode="decimal" defaultValue={exactTarget === null ? shown(metric.target_max) : ""} placeholder="no upper target" className="h-11 text-base md:h-9 md:text-sm" /></div>
-          <p className="text-xs text-muted-foreground sm:col-span-2">This target applies to every period without a target of its own. Targets for single periods, and planned values for the future, are on the Targets tab.</p>
-          {allowedRange && !metric.formula && !metric.total && (
+          {!rating && (
             <>
-              <div className="sm:col-span-2">
-                <h3 className="text-sm font-medium">Accepted values</h3>
-                <p className="text-xs text-muted-foreground">Use this to catch typing mistakes: a value outside what you accept waits for someone&apos;s approval first. It is not the target.</p>
-              </div>
-              <div><Label htmlFor="ed-amin">Lowest accepted</Label><Input id="ed-amin" name="allowed_min" inputMode="decimal" defaultValue={shown(metric.allowed_min ?? null)} placeholder="no lowest" className="h-11 text-base md:h-9 md:text-sm" /></div>
-              <div><Label htmlFor="ed-amax">Highest accepted</Label><Input id="ed-amax" name="allowed_max" inputMode="decimal" defaultValue={shown(metric.allowed_max ?? null)} placeholder="no highest" className="h-11 text-base md:h-9 md:text-sm" /></div>
-              <p className="text-xs text-muted-foreground sm:col-span-2">Nothing is lost. Widening the range lets values that waited in. Leave a box empty for no limit on that side.{allowedRange.noApprover && " Nobody else can approve yet: a value you send outside it has no one to ask, so share this Metric with someone who can."}</p>
+          <div>
+              <Label htmlFor="ed-agg">{PERIODS_ADD_UP_LABEL}</Label>
+              <AggregationSelect id="ed-agg" defaultValue={metric.aggregation} help={PERIODS_ADD_UP_HELP} options={[{ value: "sum", label: "Sum" }, { value: "average", label: "Average" }, { value: "last", label: "Last value" }, { value: "none", label: "Does not combine" }]} />
+            </div>
+            <div className="sm:col-span-2">
+              <h3 className="text-sm font-medium">Target</h3>
+              <p className="text-xs text-muted-foreground">Use this when you know what a good value looks like: values inside it show green, outside it red. Give one exact number, or a lowest and a highest.</p>
+            </div>
+            <div className="sm:col-span-2"><Label htmlFor="ed-tval">Target value</Label><Input id="ed-tval" name="target_value" inputMode="decimal" defaultValue={exactTarget === null ? "" : shown(exactTarget)} placeholder="e.g. 100, for exactly 100" className="h-11 text-base md:h-9 md:text-sm" /></div>
+            <div><Label htmlFor="ed-tmin">From</Label><Input id="ed-tmin" name="target_min" inputMode="decimal" defaultValue={exactTarget === null ? shown(metric.target_min) : ""} placeholder="no lower target" className="h-11 text-base md:h-9 md:text-sm" /></div>
+            <div><Label htmlFor="ed-tmax">Up to</Label><Input id="ed-tmax" name="target_max" inputMode="decimal" defaultValue={exactTarget === null ? shown(metric.target_max) : ""} placeholder="no upper target" className="h-11 text-base md:h-9 md:text-sm" /></div>
+            <p className="text-xs text-muted-foreground sm:col-span-2">This target applies to every period without a target of its own. Targets for single periods, and planned values for the future, are on the Targets tab.</p>
+            {allowedRange && !metric.formula && !metric.total && (
+              <>
+                <div className="sm:col-span-2">
+                  <h3 className="text-sm font-medium">Accepted values</h3>
+                  <p className="text-xs text-muted-foreground">Use this to catch typing mistakes: a value outside what you accept waits for someone&apos;s approval first. It is not the target.</p>
+                </div>
+                <div><Label htmlFor="ed-amin">Lowest accepted</Label><Input id="ed-amin" name="allowed_min" inputMode="decimal" defaultValue={shown(metric.allowed_min ?? null)} placeholder="no lowest" className="h-11 text-base md:h-9 md:text-sm" /></div>
+                <div><Label htmlFor="ed-amax">Highest accepted</Label><Input id="ed-amax" name="allowed_max" inputMode="decimal" defaultValue={shown(metric.allowed_max ?? null)} placeholder="no highest" className="h-11 text-base md:h-9 md:text-sm" /></div>
+                <p className="text-xs text-muted-foreground sm:col-span-2">Nothing is lost. Widening the range lets values that waited in. Leave a box empty for no limit on that side.{allowedRange.noApprover && " Nobody else can approve yet: a value you send outside it has no one to ask, so share this Metric with someone who can."}</p>
+              </>
+            )}
+            <AttainmentMethodField id="ed-attainment" value={metric.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />
             </>
           )}
-          <AttainmentMethodField id="ed-attainment" value={metric.attainment_method} workspaceMethod={attainmentMethod} className="sm:col-span-2" />
           {!metric.formula && (
             <div className="sm:col-span-2">
               <Label htmlFor="ed-rule">{PERIOD_VALUE_LABEL}</Label>
               <NativeSelect id="ed-rule" name="submission_rule" defaultValue={metric.submission_rule} className="w-full">
-                {(["overwrite", "reject", "add", "keep_both"] as SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
+                {((rating ? RATING_RULES : ["overwrite", "reject", "add", "keep_both"]) as readonly SubmissionRule[]).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
               </NativeSelect>
               <p className="mt-1 text-xs text-muted-foreground">{PERIOD_VALUE_HELP} {FOLDING_NOTE}</p>
             </div>

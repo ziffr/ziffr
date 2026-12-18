@@ -12,5 +12,5 @@ export async function RetentionBox({ metric, demo, suggest }: { metric: Metric; 
   const kept = await retentionFor(actor, metric.id);
   // A setting Usage suggested (a link): it only fills the form in and shows its counts, and only for a Metric with none.
   const suggested = kept.canSet && !demo && !kept.retention && !kept.pending ? retentionFromParam(suggest) : null;
-  return <MetricRetention metricId={metric.id} name={metric.name} period={metric.period} aggregation={metric.aggregation} retention={kept.retention} pending={kept.pending} canSet={kept.canSet && !demo} status={kept.status} suggested={suggested} />;
+  return <MetricRetention metricId={metric.id} name={metric.name} period={metric.period} aggregation={metric.aggregation} kind={metric.kind} retention={kept.retention} pending={kept.pending} canSet={kept.canSet && !demo} status={kept.status} suggested={suggested} />;
 }

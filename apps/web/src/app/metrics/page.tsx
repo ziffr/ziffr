@@ -1,3 +1,4 @@
+import { ratingValueWords } from "@/lib/rating-words";
 import Link from "next/link";
 import { LinkPressed } from "@/components/link-pressed";
 import { Suspense } from "react";
@@ -264,7 +265,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                 const target = targetInEffect(m, { latest: last?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle);
                 const against = { ...m, target_min: target.min, target_max: target.max };
                 const tone = health(against, last?.value);
-                const change = last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
+                const isRating = m.kind === "rating"; // A Rating is Steps, not a number: no change in percent and no line.
+                const change = !isRating && last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
                 return (
                   <TableRow key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-3 max-sm:gap-y-1 max-sm:px-4 max-sm:py-2.5">
                     {/* Above the row's stretched link; part of the download form below the list (spec 0056). */}
@@ -291,7 +293,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1 max-sm:hidden" />
                     </TableCell>
                     <TableCell className={cn("px-4 py-3 text-right max-sm:order-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left", !last && "max-sm:hidden")}>
-                      <div className="fig whitespace-nowrap max-sm:text-2xl max-sm:font-semibold max-sm:leading-tight">{last ? formatValue(m, last.value, numberStyle) : "–"}</div>
+                      <div className="fig whitespace-nowrap max-sm:text-2xl max-sm:font-semibold max-sm:leading-tight">{last ? ratingValueWords(m, last.value) ?? formatValue(m, last.value, numberStyle) : "–"}</div>
                       <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground max-sm:hidden">
                         <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} />
                         <span className={last ? "whitespace-nowrap" : undefined}>{last ? periodLabel(last.period, m.period, yearStart, true) : noValuesWords(m)}</span>
@@ -305,7 +307,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} onlyOff />
                       <Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} inline /></Suspense>
                     </TableCell>
-                    <TableCell className="hidden w-32 px-4 py-3 md:table-cell">{pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</TableCell>
+                    <TableCell className="hidden w-32 px-4 py-3 md:table-cell">{!isRating && pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</TableCell>
                     <TableCell className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</TableCell>
                     {showOwner && <TableCell className="hidden max-w-40 px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></TableCell>}
                   </TableRow>

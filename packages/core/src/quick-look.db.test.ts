@@ -23,9 +23,27 @@ describe("the quick look of a Metric", () => {
       const q = await metricQuickLook(a, m.slug);
       expect(q.metric).toMatchObject({ name: "Cash", slug: m.slug, period: "month", derived: false });
       expect(q.record).toBeNull();
-      expect(Object.keys(q.metric).sort()).toEqual(["calculation_note", "decimals", "derived", "empty", "formula", "name", "period", "polarity", "slug", "sources", "target_max", "target_min", "total", "unit", "unit_position"]);
+      // `kind` and `scale` are the only fields added for Ratings: the panel needs them to say a value as its Step word. Both are
+      // already on the Metric page for anyone who sees the Metric; `scale` is the Steps (label + number) and is undefined for a Number.
+      expect(Object.keys(q.metric).sort()).toEqual(["calculation_note", "decimals", "derived", "empty", "formula", "kind", "name", "period", "polarity", "scale", "slug", "sources", "target_max", "target_min", "total", "unit", "unit_position"]);
+      expect(q.metric.kind).toBe("number");
+      expect(q.metric.scale).toBeUndefined();
       expect(q.points.map((p) => p.value)).toEqual([42]);
       expect(typeof q.ownerName === "string" || q.ownerName === null).toBe(true);
+    }
+  });
+
+  it("gives a Rating's quick look its Steps (labels and numbers), the values unchanged, and nothing else about it", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
+    const steps = [{ label: "Low", value: 1 }, { label: "Mid", value: 2 }, { label: "High", value: 3 }];
+    const m = await w.metric(sara, { name: "Mood", description: "Secret notes", kind: "rating", scale: steps });
+    await w.value(m.id, thisMonth(), 2, sara); await w.share(m.id, ann);
+    for (const a of [w.actor(sara), w.actor(ann, "member")]) {
+      const q = await metricQuickLook(a, m.slug);
+      expect(q.metric.kind).toBe("rating");
+      expect(q.metric.scale).toEqual(steps);
+      expect(q.points.map((p) => p.value)).toEqual([2]); // the number is as stored; the panel draws the Step word "Mid" for it
+      expect(JSON.stringify(q)).not.toContain("Secret notes");
     }
   });
 

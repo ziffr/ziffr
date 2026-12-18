@@ -9,6 +9,8 @@ import { scaleView, stepWords, type ScaleStepView, type ScaleView } from "@ziffr
 import { ScaleBar, TONE_FILL } from "@/components/scale-bar";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageCard } from "@/components/page-templates";
+import { RatingTimeline, timelineColumns } from "./rating-timeline";
+import type { Period } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
 
 /** One check-in as the page words it: the period's name, the stored Step number (-1 is Not applicable) and, where this person may read one, its note. */
@@ -26,13 +28,13 @@ function wordsOf(view: ScaleView, value: number): { text: string; step: ScaleSte
 }
 
 /** "The Scale": every Step with its meaning and the current one marked; for a long Scale only its two ends. */
-function Legend({ view, current }: { view: ScaleView; current: number | null }) {
+function Legend({ view, current, bare = false }: { view: ScaleView; current: number | null; /** Without its own heading, where a label already names it (the Settings tab). */ bare?: boolean }) {
   if (view.steps.length === 0) return null;
   const first = view.steps[0]!;
   const last = view.steps.at(-1)!;
   return (
     <div>
-      <p className="text-xs text-muted-foreground">The Scale</p>
+      {!bare && <p className="text-xs text-muted-foreground">The Scale</p>}
       {view.many ? (
         <ul className="mt-1.5 grid gap-1.5 text-sm">
           <li><b className="font-medium">{first.value}</b> = {view.ends.worst}</li>
@@ -50,6 +52,11 @@ function Legend({ view, current }: { view: ScaleView; current: number | null }) 
       )}
     </div>
   );
+}
+
+/** The Scale on the Settings tab, read only: every Step with its meaning (a long Scale its two ends). It cannot be changed once the Rating exists. */
+export function ScaleSettings({ scale, polarity }: { scale: unknown; polarity: string }) {
+  return <Legend view={scaleView(scale, polarity)} current={null} bare />;
 }
 
 /** The Rating's own "Latest": the Step (or "Not applicable", or a plain "No check-in yet"), the Scale bar with the Step ringed and the legend.
@@ -115,19 +122,23 @@ const CHECK_INS_LISTED = 8;
 
 /** What the note read of a Metric's Overview asks for: for a Rating the periods of its listed check-ins (so their notes are read through the same core read the
  * History tab uses), for any other Metric the rows it lists. */
-export function noteReadFor(metric: { kind?: string | null }, points: { period: string; value: number }[], rows: { id: number; period_start: string }[]) {
+export function noteReadFor(metric: { kind?: string | null }, points: { period: string; value: number }[], rows: { id: number; period_start: string }[], checkIns: { period: string; value: number }[] | null = null) {
   if (metric.kind !== "rating") return { history: false, rows, points };
-  return { history: true, rows: points.slice(-CHECK_INS_LISTED).map((p) => ({ id: 0, period_start: p.period })), points };
+  const listed = checkIns ?? points; // The check-ins as recorded (Not applicable among them) where the page has read them.
+  return { history: true, rows: listed.slice(-CHECK_INS_LISTED).map((p) => ({ id: 0, period_start: p.period })), points: listed };
 }
 
 /** The two blocks of a Rating's Overview, drawn from its values (oldest first) and the notes the core gave this person. `mark` is the mark of a value not approved yet;
  * `offer` is the Check in button's offer, only for someone who submits the Rating. */
-export function ratingBlocks(metric: { scale?: unknown; polarity: string }, words: { period: (start: string) => string; unapproved: (start: string) => ReactNode }, values: { period: string; value: number }[], notes: Record<string, { words: string }[]> | undefined, button: ReactNode): { latest: ReactNode; history: ReactNode } {
+export function ratingBlocks(metric: { scale?: unknown; polarity: string; period: Period }, words: { period: (start: string) => string; short: (start: string) => string; unapproved: (start: string) => ReactNode }, checkIns: { period: string; value: number }[] | null, notes: Record<string, { words: string }[]> | undefined, button: ReactNode): { latest: ReactNode; history: ReactNode; timeline: ReactNode } {
+  const values = checkIns ?? [];
   const view = scaleView(metric.scale, metric.polarity);
   const row = (p: { period: string; value: number } | undefined): CheckInRow | null => (p ? { label: words.period(p.period), value: p.value, note: notes?.[p.period]?.[0]?.words ?? null } : null);
   const last = values.at(-1);
   return {
     latest: <RatingLatest view={view} latest={row(last)} before={row(values.at(-2))} status={last ? words.unapproved(last.period) : undefined} checkIn={button} />,
     history: <RatingHistory view={view} rows={values.slice(-CHECK_INS_LISTED).reverse().map((p) => row(p)!)} />,
+    // The picture of the check-ins over time: Steps by height, never the number chart (Not applicable is -1 there).
+    timeline: <RatingTimeline view={view} columns={timelineColumns(view, values, metric.period, { short: words.short, long: words.period })} />,
   };
 }
