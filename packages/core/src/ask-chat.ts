@@ -11,6 +11,7 @@ import type { CaptureChat, CaptureReply } from "./capture-chat";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, languageOf } from "./chat-router";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { markChatProposalNotShown } from "./chat-proposals";
 import { sendingHeldBack } from "./user-block";
 
 /** The hard limit of one question, in milliseconds: the loop's own 30 s cap plus a short margin; past it the person gets the plain slow-provider line. */
@@ -70,6 +71,11 @@ async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: st
     // A prepared Chat Proposal is shown by the chat app's own function (with its Yes and No); nothing else is sent for it.
     if (result.kind === "proposal") {
       if (!proposal) return cannotAnswerHere(language);
+      // Asked again BEFORE showing: the person may have been blocked while the model worked. A proposal that is not shown ends as "not shown", so its reservation is given back.
+      if ((await sendingHeldBack(actor.workspaceId, actor.personId)) !== null) {
+        await markChatProposalNotShown(actor, result.proposalId).catch(() => false);
+        return null;
+      }
       await proposal.show(result);
       return null;
     }
@@ -96,6 +102,8 @@ export async function askInChat(actor: Actor, chat: CaptureChat | "whatsapp", te
   const started = await takePlace(actor);
   if (!started) return [{ text: askStillBusy(language), buttons: [] }];
   const question = text.slice(0, CHAT_QUESTION_CHARS);
+  // A message that had to be cut is not read whole: the numbers and the Metric are checked against the cut text, so no change is proposed for it.
+  if (text.length > CHAT_QUESTION_CHARS) proposal = undefined;
   if (!later) {
     try {
       const said = await answer(actor, chat, question, language, proposal);

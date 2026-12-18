@@ -17,7 +17,9 @@ function env(over: Partial<ProposeEnv> = {}) {
     writable: async () => [revenue, churn],
     context: async () => ({ style: "1,234.5", today: "2026-12-18", yearStart: 1 as never }),
     period: async (_a, _m, p) => ({ ok: true, start: p === "current" ? "2026-12-01" : p, label: "December 2026" }),
-    recordingId: async () => null,
+    periodsNamed: async () => [],
+    recordState: async () => ({ ok: true, addsUp: false, waits: false, before: { kind: "empty" }, mayReadBefore: false, seen: { seen: "empty" } }),
+    undoTarget: async (_a, _m, start) => ({ recording: 77, period: start ?? "2026-12-01", label: "December 2026" }),
     create: async (_a, input) => { made.push(input); return { ok: true, id: "prop-1" }; },
     ...over,
   };
@@ -104,7 +106,97 @@ describe("propose_undo_value", () => {
   it("is not found for a Metric the asker may not write, and retries on bad input", async () => {
     const { e } = env();
     expect((await run(e, "undo payroll", "propose_undo_value", { slug: "payroll", period: "current" })).kind).toBe("retry");
-    expect((await run(e, "undo revenue", "propose_undo_value", { slug: "revenue" })).kind).toBe("retry");
+    expect((await run(e, "undo revenue", "propose_undo_value", { slug: "revenue", period: "x; drop" })).kind).toBe("retry");
+  });
+  it("stores the recording the asker may undo, as the executor needs it, and says nothing of it", async () => {
+    const { e, made } = env();
+    const out = await run(e, "take back revenue", "propose_undo_value", { slug: "revenue" });
+    expect(made[0]).toMatchObject({ kind: "undo_value", args: { metric: "revenue", period: "2026-12-01", recording: 77 } });
+    expect(JSON.stringify(out)).not.toMatch(/77/);
+  });
+  it("makes no proposal and says so where there is nothing to take back", async () => {
+    const { e, made } = env({ undoTarget: async () => null });
+    const out = await run(e, "take back revenue", "propose_undo_value", { slug: "revenue" });
+    expect(out).toEqual({ kind: "ask", words: "There is nothing of yours to take back there." });
+    expect(made).toHaveLength(0);
+  });
+  it("takes the period of a period word of the message, and asks where the model names another", async () => {
+    const named = env({ periodsNamed: async () => ["2026-11-01"] });
+    const ok = await run(named.e, "take back revenue for november", "propose_undo_value", { slug: "revenue", period: "2026-11-01" });
+    expect(ok.kind).toBe("proposal");
+    expect(named.made[0]).toMatchObject({ args: { period: "2026-11-01" } });
+    const other = env({ periodsNamed: async () => ["2026-11-01"] });
+    expect(await run(other.e, "take back revenue for november", "propose_undo_value", { slug: "revenue", period: "2026-10-01" })).toEqual({ kind: "ask", words: "Which period?" });
+    expect(other.made).toHaveLength(0);
+  });
+  it("ignores the model's period when the message names none: the last recorded period", async () => {
+    let asked: string | null | undefined;
+    const { e, made } = env({ undoTarget: async (_a, _m, start) => { asked = start; return { recording: 5, period: "2026-09-01", label: "September 2026" }; } });
+    await run(e, "take back revenue", "propose_undo_value", { slug: "revenue", period: "2026-08-01" });
+    expect(asked).toBeNull();
+    expect(made[0]).toMatchObject({ args: { period: "2026-09-01", recording: 5 } });
+  });
+});
+
+describe("the state before, read as the asker", () => {
+  const one = (over: Partial<ProposeEnv>) => env(over);
+  it("says what stands there and stores it as seen for the stale check", async () => {
+    const { e, made } = one({ recordState: async () => ({ ok: true, addsUp: false, waits: false, before: { kind: "value", value: 39 }, mayReadBefore: true, seen: { seen: "value", value: 39 } }) });
+    const out = await run(e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] });
+    if (out.kind !== "proposal") throw new Error("no proposal");
+    expect(out.summary.text).toMatch(/39/);
+    expect(made[0]).toMatchObject({ before: { items: [{ metric: "revenue", period: "2026-12-01", seen: "value", value: 39 }] } });
+  });
+  it("says it adds, and never the total, for an add-up Metric", async () => {
+    const { e, made } = one({ recordState: async () => ({ ok: true, addsUp: true, waits: false, before: { kind: "unknown" }, mayReadBefore: false, seen: { seen: "unknown" } }) });
+    const out = await run(e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] });
+    if (out.kind !== "proposal") throw new Error("no proposal");
+    expect(out.summary.text).toMatch(/Add 42/);
+    expect(made[0]).toMatchObject({ before: { items: [{ seen: "unknown" }] } });
+  });
+  it("says it will wait for approval", async () => {
+    const { e } = one({ recordState: async () => ({ ok: true, addsUp: false, waits: true, before: { kind: "empty" }, mayReadBefore: false, seen: { seen: "empty" } }) });
+    const out = await run(e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] });
+    if (out.kind !== "proposal") throw new Error("no proposal");
+    expect(out.summary.text).toMatch(/wait for approval/i);
+  });
+  it("makes no proposal where the state is refused (locked, a rule)", async () => {
+    const { e, made } = one({ recordState: async () => ({ ok: false, words: "That period is locked, so I cannot prepare a value for it." }) });
+    expect(await run(e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] })).toEqual({ kind: "ask", words: "That period is locked, so I cannot prepare a value for it." });
+    expect(made).toHaveLength(0);
+  });
+  it("names the Workspace where the context gives one", async () => {
+    const { e } = one({ context: async () => ({ style: "1,234.5", today: "2026-12-18", yearStart: 1 as never, workspaceName: "Acme" }) });
+    const out = await run(e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] });
+    if (out.kind !== "proposal") throw new Error("no proposal");
+    expect(out.summary.text).toContain("Acme");
+  });
+});
+
+describe("the period of a value comes from the person's message", () => {
+  const sets = async (message: string, input: unknown, named: string[]) => {
+    const { e, made } = env({ periodsNamed: async () => named });
+    return { out: await run(e, message, "propose_record_values", input), made };
+  };
+  it("takes the current period when the message names none and the model left it out or said current", async () => {
+    expect((await sets("revenue 42", { values: [{ slug: "revenue", value: 42 }] }, [])).out.kind).toBe("proposal");
+    expect((await sets("revenue 42", { values: [{ slug: "revenue", value: 42, period: "current" }] }, [])).out.kind).toBe("proposal");
+  });
+  it("accepts the model's period only where it is the one the message names", async () => {
+    const ok = await sets("revenue 42 for november", { values: [{ slug: "revenue", value: 42, period: "2026-11-01" }] }, ["2026-11-01"]);
+    expect(ok.out.kind).toBe("proposal");
+    expect(ok.made[0]).toMatchObject({ args: { items: [{ period: "2026-11-01" }] } });
+  });
+  it("asks which period when the model names one the message does not", async () => {
+    const wrong = await sets("revenue 42", { values: [{ slug: "revenue", value: 42, period: "2026-05-01" }] }, []);
+    expect(wrong.out).toEqual({ kind: "ask", words: "Which period?" });
+    const other = await sets("revenue 42 for november", { values: [{ slug: "revenue", value: 42, period: "2026-05-01" }] }, ["2026-11-01"]);
+    expect(other.out).toEqual({ kind: "ask", words: "Which period?" });
+    expect(other.made).toHaveLength(0);
+  });
+  it("asks which period when the message names one and the model left it out", async () => {
+    const left = await sets("revenue 42 for november", { values: [{ slug: "revenue", value: 42 }] }, ["2026-11-01"]);
+    expect(left.out).toEqual({ kind: "ask", words: "Which period?" });
   });
 });
 

@@ -1,9 +1,10 @@
 // The real dependencies of the `propose_` tools (GLOSSARY: Chat Proposal; spec 0123, ticket 7): the Metrics the asker may write (the
 // ones they send values to, as Quick add reads them), the Workspace's number style and day, Ziffr's own period code, and the core's
-// functions that make the proposal as the asker. The switch is the core's `chatProposalRefusal`; until the Workspace setting exists
-// that answers "off", so no proposal is made. Visibility: only Metrics the asker sends values to are offered; nothing is read of values.
+// functions that make the proposal as the asker. The switch `chat_writes` is read by the core's `chatProposalRefusal`; where it is off no
+// proposal is made. Visibility: only Metrics the asker sends values to are offered; what stands there is read as the asker (chat-proposal-state.ts).
 import type { Actor } from "@ziffr/core/actor";
 import { candidatesOf } from "@ziffr/core/capture";
+import { chatPeriodsNamed, chatRecordState, chatUndoTarget, workspaceNameWhenSeveral } from "@ziffr/core/chat-proposal-state";
 import { chatProposalRefusal, createChatProposal } from "@ziffr/core/chat-proposals";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { isPeriodWord } from "@ziffr/core/period-words";
@@ -27,8 +28,8 @@ export const realProposeEnv: ProposeEnv = {
     }));
   },
   async context(actor) {
-    const [style, today, yearStart] = await Promise.all([numberStyleOf(actor.workspaceId), workspaceToday(actor.workspaceId), yearStartOf(actor.workspaceId)]);
-    return { style, today, yearStart };
+    const [style, today, yearStart, workspaceName] = await Promise.all([numberStyleOf(actor.workspaceId), workspaceToday(actor.workspaceId), yearStartOf(actor.workspaceId), workspaceNameWhenSeveral(actor)]);
+    return { style, today, yearStart, workspaceName };
   },
   async period(actor, metric, period) {
     const { mine } = await candidatesOf(actor);
@@ -45,7 +46,8 @@ export const realProposeEnv: ProposeEnv = {
     }
     return { ok: true, start, label: periodLabel(start, m.period, yearStart) };
   },
-  // The id of the recording an undo takes back is looked up by the executor at confirmation (it is not a value the person may be shown here).
-  recordingId: async () => null,
+  periodsNamed: (actor, metric, message) => chatPeriodsNamed(actor, metric.slug, message),
+  recordState: (actor, metric, start) => chatRecordState(actor, metric.slug, start),
+  undoTarget: (actor, metric, start) => chatUndoTarget(actor, metric.slug, start),
   create: (actor: Actor, input) => createChatProposal(actor, input),
 };

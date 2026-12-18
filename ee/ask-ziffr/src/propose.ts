@@ -9,6 +9,7 @@
 import type { Actor } from "@ziffr/core/actor";
 import { checkNamedTarget, checkProposedNumbers, foldText, MAX_PROPOSAL_VALUES, type NumberCheckResult } from "@ziffr/core/chat-proposal-check";
 import { summariseRecord, summariseUndo, type ProposalSummary, type RecordSummaryItem, type SummaryChannel, type SummaryLanguage } from "@ziffr/core/chat-proposal-summary";
+import type { ChatRecordState } from "@ziffr/core/chat-proposal-state";
 import type { ChatProposalApp, NewChatProposal } from "@ziffr/core/chat-proposals";
 import type { ValueUnit } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -30,8 +31,12 @@ export type ProposeEnv = {
   context(actor: Actor): Promise<{ style: NumberStyle; today: string; yearStart: YearStart; workspaceName?: string }>;
   /** A period word or a day of this Metric as its period's first day and label, or the words that refuse it. */
   period(actor: Actor, metric: WritableMetric, period: string): Promise<{ ok: true; start: string; label: string } | { ok: false; words: string }>;
-  /** The id of the value recording an undo would take back, as the person may see it now, or null. */
-  recordingId(actor: Actor, metric: WritableMetric, start: string): Promise<number | null>;
+  /** The periods of this Metric (first days) that the person's message itself names, read with Ziffr's own period reader. */
+  periodsNamed(actor: Actor, metric: WritableMetric, message: string): Promise<string[]>;
+  /** What recording would meet now, read as the asker: what stands there (only what they may read), whether it adds up, whether it waits for approval; or the words that refuse it. */
+  recordState(actor: Actor, metric: WritableMetric, start: string): Promise<ChatRecordState>;
+  /** The recording an undo would take back, as the asker may undo it now (the latest period when `start` is null), or null where there is none. */
+  undoTarget(actor: Actor, metric: WritableMetric, start: string | null): Promise<{ recording: number; period: string; label: string } | null>;
   /** Makes the proposal through the core, as the asker (caps count there). */
   create(actor: Actor, input: NewChatProposal): Promise<{ ok: true; id: string } | { ok: false; words: string }>;
 };
@@ -70,6 +75,7 @@ function refusalWords(r: Exclude<NumberCheckResult, { ok: true }>, l: SummaryLan
   }
 }
 
+const whichPeriod = (l: SummaryLanguage) => say(l, "Which period?", "Welcher Zeitraum?");
 const NOT_FOUND = "That Metric was not found.";
 const BAD_INPUT = "That input was not valid.";
 
@@ -135,35 +141,54 @@ async function proposeRecord(env: ProposeEnv, actor: Actor, source: ProposalSour
   );
   if (!checked.ok) return { kind: "ask", words: refusalWords(checked, l) };
   const args: { items: { metric: string; value: number; period: string }[] } = { items: [] };
+  const seenItems: { metric: string; period: string; seen: "empty" | "value" | "unknown"; value?: number }[] = [];
   const summaryItems: RecordSummaryItem[] = [];
   for (let at = 0; at < items.length; at++) {
     const m = metrics[at];
-    const p = await env.period(actor, m, items[at].period ?? "current");
+    // The period comes from the person's words, never from the model alone: the model's period counts only where the message names the same one; with no period in the message the current one is meant.
+    const given = items[at].period;
+    const named = await env.periodsNamed(actor, m, message);
+    if (given === undefined || given === "current" ? named.length > 0 : false) return { kind: "ask", words: whichPeriod(l) };
+    const p = await env.period(actor, m, given ?? "current");
     if (!p.ok) return { kind: "ask", words: p.words };
+    if (given !== undefined && given !== "current" && !named.includes(p.start)) return { kind: "ask", words: whichPeriod(l) };
+    // What stands there now, as the asker may read it (never a value they may not), so the summary and the executor's stale check say the truth.
+    const state = await env.recordState(actor, m, p.start);
+    if (!state.ok) return { kind: "ask", words: state.words };
     args.items.push({ metric: m.slug, value: checked.values[at].value, period: p.start });
-    // What stands there now is not looked up in this ticket: "unknown" says nothing the person may not read (the executor's own stale check skips it).
-    summaryItems.push({ metricKey: m.slug, metricName: m.name, periodLabel: p.label, value: checked.values[at].value, token: checked.values[at].token, unit: m.unit, before: { kind: "unknown" }, mayReadBefore: false, addsUp: false, outcome: "recorded" });
+    seenItems.push({ metric: m.slug, period: p.start, ...state.seen });
+    summaryItems.push({ metricKey: m.slug, metricName: m.name, periodLabel: p.label, value: checked.values[at].value, token: checked.values[at].token, unit: m.unit, before: state.before, mayReadBefore: state.mayReadBefore, addsUp: state.addsUp, outcome: state.waits ? "wait_for_approval" : state.addsUp ? "added_to_existing" : "recorded" });
   }
   const summary = summariseRecord(summaryItems, summaryCtx);
-  const before = { items: args.items.map((i) => ({ metric: i.metric, period: i.period, seen: "unknown" as const })) };
+  const before = { items: seenItems };
   const made = await env.create(actor, { app: source.app, conversationId: source.conversationId, sourceMessageId: source.messageId, kind: "record_values", args, before, values: args.items.length });
   if (!made.ok) return { kind: "ask", words: made.words };
   return { kind: "proposal", proposalId: made.id, summary, result: PROPOSAL_PREPARED };
 }
 
 async function proposeUndo(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, l: SummaryLanguage, input: unknown, writable: WritableMetric[], summaryCtx: SummaryCtx): Promise<ProposeOutcome> {
-  if (!isRecord(input) || typeof input.slug !== "string" || !SLUG.test(input.slug) || typeof input.period !== "string" || !(DAY.test(input.period) || WORD.test(input.period))) return { kind: "retry", result: BAD_INPUT };
+  if (!isRecord(input) || typeof input.slug !== "string" || !SLUG.test(input.slug) || (input.period !== undefined && !(typeof input.period === "string" && (DAY.test(input.period) || WORD.test(input.period))))) return { kind: "retry", result: BAD_INPUT };
   const m = writable.find((w) => w.slug === input.slug);
   if (!m) return { kind: "retry", result: NOT_FOUND };
   // The Metric must be named by the person in THIS message: "take it back" alone proposes nothing.
   const named = checkNamedTarget(message, writable.map((w) => ({ key: w.slug, names: [w.name, ...w.otherNames] })), m.slug);
   if (!named.ok) return { kind: "ask", words: named.reason === "message_too_long" ? refusalWords({ ok: false, reason: "message_too_long" }, l) : say(l, "Which Metric?", "Welche Kennzahl?") };
-  const p = await env.period(actor, m, input.period);
-  if (!p.ok) return { kind: "ask", words: p.words };
-  const recordingId = await env.recordingId(actor, m, p.start);
-  const args = { metric: m.slug, period: p.start, recordingId };
-  const summary = summariseUndo({ metricKey: m.slug, metricName: m.name, periodLabel: p.label, unit: m.unit, current: { kind: "unknown" }, mayReadCurrent: false }, summaryCtx);
-  const made = await env.create(actor, { app: source.app, conversationId: source.conversationId, sourceMessageId: source.messageId, kind: "undo_value", args, before: { items: [{ metric: m.slug, period: p.start, seen: "unknown" }] }, values: 1 });
+  // A period word of the message, else the last recorded period: the model's own period counts only where the message names the same one.
+  const periods = await env.periodsNamed(actor, m, message);
+  let start: string | null = null;
+  if (periods.length) {
+    if (typeof input.period !== "string") return { kind: "ask", words: whichPeriod(l) };
+    const p = await env.period(actor, m, input.period);
+    if (!p.ok) return { kind: "ask", words: p.words };
+    if (!periods.includes(p.start)) return { kind: "ask", words: whichPeriod(l) };
+    start = p.start;
+  }
+  // The recording the asker may undo, found now as them: the executor needs its id, and nothing here shows it.
+  const target = await env.undoTarget(actor, m, start);
+  if (!target) return { kind: "ask", words: say(l, "There is nothing of yours to take back there.", "Es gibt dort nichts von dir zurückzunehmen.") };
+  const args = { metric: m.slug, period: target.period, recording: target.recording };
+  const summary = summariseUndo({ metricKey: m.slug, metricName: m.name, periodLabel: target.label, unit: m.unit, current: { kind: "unknown" }, mayReadCurrent: false }, summaryCtx);
+  const made = await env.create(actor, { app: source.app, conversationId: source.conversationId, sourceMessageId: source.messageId, kind: "undo_value", args, before: { items: [{ metric: m.slug, period: target.period, seen: "unknown" }] }, values: 1 });
   if (!made.ok) return { kind: "ask", words: made.words };
   return { kind: "proposal", proposalId: made.id, summary, result: PROPOSAL_PREPARED };
 }
