@@ -89,28 +89,44 @@ export function foldText(text: string): string {
   return foldWithMap(text).text;
 }
 
-/** The message folded for name matching, and for each folded character the place of its source in the original. */
-function foldWithMap(original: string): { text: string; map: number[] } {
+/** The message folded for name matching, and for each folded character where its source starts and ends in the
+ * original. Folding is per cluster (a base character with the combining marks after it), so "e" and an accent
+ * that follows it are normalised together, as one letter, and never apart. */
+function foldWithMap(original: string): { text: string; map: number[]; end: number[] } {
   let text = "";
   const map: number[] = [];
+  const end: number[] = [];
+  const chars = Array.from(original);
   let at = 0;
-  for (const ch of original) {
-    const index = at;
-    at += ch.length;
-    if (ZERO_WIDTH_ONE.test(ch)) continue;
-    const norm = ch.normalize("NFKC");
+  for (let i = 0; i < chars.length; ) {
+    const from = at;
+    let group = "";
+    let j = i;
+    do {
+      const ch = chars[j];
+      at += ch.length;
+      if (!ZERO_WIDTH_ONE.test(ch)) group += ch;
+      j++;
+    } while (j < chars.length && (/^\p{M}$/u.test(chars[j]) || ZERO_WIDTH_ONE.test(chars[j])));
+    i = j;
+    if (group === "") continue;
+    const norm = group.normalize("NFKC");
     const folded = /^[\s\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/u.test(norm) ? " " : norm.toLocaleLowerCase("en");
     for (const c of folded) {
       if (c === " " && (text === "" || text.endsWith(" "))) continue;
-      for (let k = 0; k < c.length; k++) map.push(index);
+      for (let k = 0; k < c.length; k++) {
+        map.push(from);
+        end.push(at);
+      }
       text += c;
     }
   }
   if (text.endsWith(" ")) {
     text = text.slice(0, -1);
     map.pop();
+    end.pop();
   }
-  return { text, map };
+  return { text, map, end };
 }
 
 /** The message as numbers are read from it: every character at its own place, only hidden marks as spaces. */
@@ -121,8 +137,8 @@ const blank = (text: string, from: number, to: number) => text.slice(0, from) + 
 // A date written with marks: 2026-08-01, 7.12. or 7.12.2026, 11/12 or 11/12/2026. Its digits are never a value.
 const DATES = [/\b\d{4}-\d{1,2}-\d{1,2}\b/gu, /(?<![\d.,])\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?![\d])/gu, /(?<![\d.,/])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])/gu];
 // A scale in words the reader does not know: refused, never read as the bare number.
-const UNSUPPORTED_SCALE = /^\s?(?:[kmbt](?![\p{L}\p{N}])|bn|tn|mio|mrd|mill\w*|tsd|tausend\w*|thousand|billion\w*|trillion\w*|mn|mm|lakh|crore)(?![\p{L}\p{N}])\.?/iu;
-const PERCENT_AFTER = /^\s?(?:%|percent\b|prozent\b)/iu;
+const UNSUPPORTED_SCALE = /^\s*(?:[kmbt](?![\p{L}\p{N}])|bn|tn|mio|mrd|mill\w*|tsd|tausend\w*|thousand|billion\w*|trillion\w*|mn|mm|lakh|crore)(?![\p{L}\p{N}])\.?/iu;
+const PERCENT_AFTER = /^\s*(?:%|percent\b|prozent\b)/iu;
 
 type Token = {
   from: number;
@@ -167,16 +183,22 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     if (lone(w)) sawYearOrDate ??= w.text;
     work = blank(work, w.from, w.to);
   }
+  // Where the message holds a hidden mark. A number it touches, or whose sign it stands behind, is not read: it may
+  // have been split or had its sign hidden.
+  const hidden: number[] = [];
+  for (let i = 0; i < ctx.message.length; i++) if (ZERO_WIDTH_ONE.test(ctx.message[i])) hidden.push(i);
   const tokens: Token[] = [];
   for (const n of numbersIn(work, ctx.style) as NumberInText[]) {
     const after = work.slice(n.to);
     const percent = PERCENT_AFTER.exec(after);
     const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /(?:[kKM]|bn)$/u.test(n.text) };
-    if (/^\d{4}$/u.test(n.text) && Number(n.text) >= 1900 && Number(n.text) <= 2100) {
+    if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
+    else if (hidden.some((h) => h >= n.from - 2 && h <= n.to + 1)) tokens.push({ ...base, state: "unreadable" });
+    else if (/^\d{4}$/u.test(n.text) && Number(n.text) >= 1900 && Number(n.text) <= 2100) {
       sawYearOrDate ??= n.text;
       tokens.push({ ...base, state: "year" });
     } else if (n.value === null) tokens.push({ ...base, state: "unreadable" });
-    else if (/\p{N}/u.test(work[n.from - 1] ?? "") || /^\s?\p{N}/u.test(after)) tokens.push({ ...base, state: "unreadable" });
+    else if (/\p{N}/u.test(work[n.from - 1] ?? "") || /^\s*\p{N}/u.test(after)) tokens.push({ ...base, state: "unreadable" });
     else if (UNSUPPORTED_SCALE.test(after)) tokens.push({ ...base, state: "scale_unsupported" });
     else {
       const amb = ambiguousReading(n.text.replace(/\s?(?:[kKM]|bn)$/u, ""));
@@ -190,8 +212,8 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
 
 type Occurrence = { metric: string; from: number; to: number };
 
-function occurrencesOf(folded: { text: string; map: number[] }, metrics: readonly CheckMetric[]): Occurrence[] {
-  const { text, map } = folded;
+function occurrencesOf(folded: { text: string; map: number[]; end: number[] }, metrics: readonly CheckMetric[]): Occurrence[] {
+  const { text, map, end } = folded;
   const all: Occurrence[] = [];
   for (const m of metrics) {
     for (const raw of m.names) {
@@ -200,9 +222,9 @@ function occurrencesOf(folded: { text: string; map: number[] }, metrics: readonl
       for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
         const before = text[at - 1];
         const after = text[at + name.length];
-        if ((before && /[\p{L}\p{N}]/u.test(before)) || (after && /[\p{L}\p{N}]/u.test(after))) continue;
+        if ((before && /[\p{L}\p{N}]/u.test(before)) || (after && /[\p{L}\p{N}\p{M}]/u.test(after))) continue;
         // Places in the original message, so they line up with the tokens.
-        all.push({ metric: m.key, from: map[at], to: map[at + name.length - 1] + 1 });
+        all.push({ metric: m.key, from: map[at], to: end[at + name.length - 1] });
       }
     }
   }

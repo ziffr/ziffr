@@ -153,3 +153,37 @@ describe("scale letters and foreign digits", () => {
     expect(one("Revenue \u202242", 42)).toMatchObject({ ok: true });
   });
 });
+
+describe("fail closed on hidden marks and spacing", () => {
+  const rev = (message: string, value: number) => checkProposedNumbers(ctx(message), [{ metric: "revenue", value }]);
+  const gaps = ["  ", "\n", "\u200b", " \u200b", "\t \n"];
+  it("refuses a scale or percent that follows odd spacing", () => {
+    for (const g of gaps) {
+      for (const v of [1.5, 1_500_000]) expect(rev(`Revenue 1.5${g}M`, v).ok).toBe(false);
+      expect(rev(`Revenue 1,5${g}Mio`, 1.5).ok).toBe(false);
+      expect(rev(`Revenue 12${g}%`, 12).ok).toBe(false);
+      expect(checkProposedNumbers(ctx(`Churn 12${g}%`), [{ metric: "churn", value: 12 }]).ok).toBe(g === "  " || g === "\n" || g === "\t \n");
+    }
+  });
+  it("does not read a number a hidden mark splits or whose sign it hides", () => {
+    expect(rev("Revenue -\u200e5", -5).ok).toBe(false);
+    expect(rev("Revenue -\u200e5", 5).ok).toBe(false);
+    expect(rev("4\u200b2 Revenue", 42).ok).toBe(false);
+    expect(rev("4\u200b2 Revenue", 4).ok).toBe(false);
+    expect(rev("4\u200b2 Revenue", 2).ok).toBe(false);
+    expect(rev("Revenue \u200b42", 42).ok).toBe(false);
+  });
+  it("matches names per letter with its accent, however the accent is written", () => {
+    const m: CheckMetric[] = [
+      { key: "resume", names: ["Resume"], percent: false },
+      { key: "accent", names: ["R\u00e9sum\u00e9"], percent: false },
+    ];
+    const c = (message: string) => ({ ...ctx(message), metrics: m });
+    expect(checkProposedNumbers(c("Re\u0301sume\u0301 5"), [{ metric: "accent", value: 5 }]).ok).toBe(true);
+    expect(checkProposedNumbers(c("Re\u0301sume\u0301 5"), [{ metric: "resume", value: 5 }])).toMatchObject({ ok: false, reason: "metric_not_named" });
+    expect(checkProposedNumbers(c("R\u00e9sum\u00e9 5"), [{ metric: "accent", value: 5 }]).ok).toBe(true);
+    expect(checkProposedNumbers(c("Resume 5"), [{ metric: "accent", value: 5 }])).toMatchObject({ ok: false, reason: "metric_not_named" });
+    expect(checkProposedNumbers(c("Resume\u0301 5"), [{ metric: "resume", value: 5 }])).toMatchObject({ ok: false, reason: "metric_not_named" });
+    expect(checkNamedTarget("undo Re\u0301sume\u0301", [{ key: "resume", names: ["Resume"] }, { key: "accent", names: ["R\u00e9sum\u00e9"] }], "resume")).toMatchObject({ ok: false });
+  });
+});
