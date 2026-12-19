@@ -2,7 +2,7 @@
 // it vouches for, and that hostile text stays inert. No database, no network.
 import { describe, expect, it } from "vitest";
 import { UNCHECKED } from "./compose";
-import { MAX_MARKERS, UNCHECKED_DE, checkDialogText, neutraliseBraces, numberReadings, type MarkerFacts, type MarkerMetric, type MarkerWriter } from "./markers";
+import { MAX_MARKERS, STRICT_TYPED, UNCHECKED_DE, checkDialogText, neutraliseBraces, numberReadings, type MarkerFacts, type MarkerMetric, type MarkerWriter } from "./markers";
 
 const metric = (o: Partial<MarkerMetric> & { slug: string; name: string }): MarkerMetric => ({ period: "month", unit: null, unit_position: "after", decimals: 0, values: new Map(), fetched: true, ranges: [["2026-01-01", "2026-12-31"]], ...o });
 const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -357,6 +357,7 @@ describe("fifth review: reader-visible neighbours, brackets, bounds, strict defa
     expect((await run(`Orders ${Array.from({ length: 80 }, (_, i) => String(i + 20)).join(" ")}.`)).unchecked).toBe(true);
   });
   it("strict by default: typed numerals are refused except small counts and period words", async () => {
+    expect(STRICT_TYPED).toBe(true);
     const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en" });
     expect((await strict("Revenue in August 2026: 128,400 EUR.")).unchecked).toBe(true);
     expect((await strict("Orders is 390.")).unchecked).toBe(true);
