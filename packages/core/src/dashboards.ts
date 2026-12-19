@@ -14,6 +14,7 @@ import { visibleDashboards, readableActions, visibleMetricIds, seriesFor } from 
 import { getMetrics, heldPeriods } from "./workspace-data";
 import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
+import { readOfferedMetrics } from "./offered-metrics";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
 import { readRecipe, recipeMetricIds, recipeName, type KeptResult } from "./pinned-analysis";
@@ -220,11 +221,20 @@ export async function specFrom(actor: Actor, source: DropSource) {
   return spec;
 }
 
-/** Whether a Metric has values for at least two periods: one small read, decides only which View a dropped Metric starts with. The actor has been checked to see the Metric (an Offered one lives in another Workspace). */
-async function hasTrend(metricId: number): Promise<boolean> {
-  // A few rows, not two: a corrected period has several rows, which still count as one value.
-  const { data } = await db().from("observations").select("period_start").eq("metric_id", metricId).order("period_start", { ascending: false }).limit(12);
-  return new Set((data ?? []).map((r) => String(r.period_start))).size >= 2;
+/** Whether a Metric has final values for at least two periods, as this person may read them: decides only which View a dropped
+ * Metric starts with. A period waiting for Approval or sent back does not count (it would tell that a history exists), and an
+ * Offered Metric of another Workspace is judged by what its Offer carries. Any failure answers false: the plain Number. */
+async function hasTrend(actor: Actor, metricId: number): Promise<boolean> {
+  try {
+    if ((await notOwn(actor.workspaceId, [metricId])).length) return ((await readOfferedMetrics(actor, [metricId], "member"))[metricId]?.series.length ?? 0) >= 2;
+    // A few rows, not two: a corrected period has several rows, which still count as one value.
+    const { data, error } = await db().from("observations").select("period_start").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId).order("period_start", { ascending: false }).limit(50);
+    if (error) return false;
+    const held = await heldPeriods(actor.workspaceId, metricId);
+    return new Set((data ?? []).map((r) => String(r.period_start)).filter((p) => !held.has(p))).size >= 2;
+  } catch {
+    return false;
+  }
 }
 
 async function droppedSpec(actor: Actor, source: DropSource) {
@@ -234,7 +244,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
     // A Rating has no default View: it goes on as a Goal tile (spec 0122). The guard after this still decides the plan; an Offered Metric is never a Rating.
     // A Metric with fewer than two values has no trend to draw: it goes on as the plain Number, not Number + sparkline.
     const isRating = (await ratingIdsAmong(actor.workspaceId, [Number(source.id)])).length > 0;
-    const t = TEMPLATES[isRating ? "goal" : (await hasTrend(Number(source.id))) ? DEFAULT_TEMPLATE : "big-number"];
+    const t = TEMPLATES[isRating ? "goal" : (await hasTrend(actor, Number(source.id))) ? DEFAULT_TEMPLATE : "big-number"];
     return { template: t.id, metric_ids: [Number(source.id)], settings: t.settings, title: null as string | null, w: t.size.w, h: t.size.h };
   }
   if (source?.type === "widget") {
