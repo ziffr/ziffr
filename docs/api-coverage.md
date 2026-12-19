@@ -897,3 +897,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `chatRecordState` (chat-proposal-state.ts): what a value would meet before a Chat Proposal is made, read as the asker (spec 0123, ticket 7); only the chat adapters of Ask Ziffr call it, so no route reaches it
 - `chatPeriodsNamed` (chat-proposal-state.ts): the periods the person's own message names, for a Chat Proposal (spec 0123, ticket 7); only the chat adapters of Ask Ziffr call it, so no route reaches it
 - `chatUndoTarget` (chat-proposal-state.ts): the recording the asker may undo, for a Chat Proposal (spec 0123, ticket 7); only the chat adapters of Ask Ziffr call it, so no route reaches it
+- `whatChanged` (what-changed.ts): the What changed (Metrics) widget's read (spec 0126), as the person; the widget's own route `/api/canvas/what-changed` is a canvas read the scan does not follow
+- `budgetedRank` (heads-ups.ts): the Heads-up budget lane the What changed (Metrics) read runs in (spec 0126); only `whatChanged` calls it, so no route reaches it

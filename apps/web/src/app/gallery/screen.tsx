@@ -20,6 +20,7 @@ import { useSlotFill } from "@/components/slot-dialog";
 import { ViewCard, ViewPicture, useViewsWith } from "@/components/view-cards";
 import { TEMPLATE_GROUPS, builtinTemplates } from "@/components/template-groups";
 import { GoalsPicture, type GoalsPictureKind } from "@/components/goals-pictures";
+import { WhatChangedPicture } from "@/components/what-changed-picture";
 import { thenNowScaleKey } from "@ziffr/core/goals-then-now-rollup";
 import { TEMPLATES } from "@/views/templates";
 import { Target } from "lucide-react";
@@ -103,6 +104,14 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
           </ul>
         </section>
       ))}
+      {/* What changed: the Metrics that moved most against their own history; drawn with made-up Metrics. */}
+      <section aria-labelledby="g-changed">
+        <h2 id="g-changed" className="mb-3 font-medium">What changed</h2>
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ViewCard name={TEMPLATES["what-changed"].label} blurb={TEMPLATES["what-changed"].blurb} picture={<WhatChangedPicture />}
+            action={<Button size="sm" variant="outline" className="shrink-0" onClick={() => void use("what-changed")}>Use this…</Button>} />
+        </ul>
+      </section>
       {/* The Goals widgets, only on a plan that has Ratings and Goals (as the Add widget panel does). */}
       {data.plan?.goals && (
         <section aria-labelledby="g-goals">

@@ -24,6 +24,7 @@ import { GoalsHeatmap } from "./goals-heatmap";
 import { GoalsOverview } from "./goals-overview";
 import { GoalsThenNow } from "./goals-then-now";
 import { GoalsChanges } from "./goals-changes";
+import { WhatChanged } from "./what-changed";
 import { GoalsCheckIns } from "./goals-check-ins";
 import { GoalsBelowTarget } from "./goals-below-target";
 import { GoalTile } from "./goal-tile";
@@ -105,6 +106,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   if (widget.template === "goals-below-target") return <GoalsBelowTarget widget={widget} data={data} forPerson={forPerson} />;
   if (widget.template === "goals-overview") return <GoalsOverview widget={widget} data={data} forPerson={forPerson} />;
   if (widget.template === "goals-then-now") return <GoalsThenNow widget={widget} data={data} forPerson={forPerson} />;
+  if (widget.template === "what-changed") return <WhatChanged widget={widget} data={data} forPerson={forPerson} />;
   if (widget.template === "goals-changes") return <GoalsChanges widget={widget} data={data} forPerson={forPerson} />;
   // The Check-in status names people: asked of the server for this person on a live dashboard; a Snapshot or deck draws only counts (goals-check-ins.tsx).
   if (widget.template === "goals-check-ins") return <GoalsCheckIns widget={widget} data={data} forPerson={forPerson} />;

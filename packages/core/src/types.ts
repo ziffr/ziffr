@@ -235,7 +235,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap";
+export type TemplateId = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap" | "what-changed";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -332,6 +332,12 @@ export type WidgetSettings = {
   thenNowScale?: string;
   /** The one cadence a Goals heatmap draws (spec 0124): its columns are the last 8 periods of it, and Ratings of another cadence are not drawn. Absent means the cadence most Ratings in view use. */
   heatmapPeriod?: "day" | "week" | "month" | "quarter" | "year";
+  /** "All Metrics I may see" instead of a fixed list (What changed, spec 0126): the widget's own `metric_ids` stay empty and each viewer's Metrics are read when it is drawn. */
+  metricSource?: "all" | null;
+  /** The window What changed looks at, chosen by the viewer in the widget's settings: the last week, the last month, or since `changeSince`. Nothing is kept of when anyone last looked. */
+  changeWindow?: "week" | "month" | "since";
+  /** The first day of a window "since" a date ("YYYY-MM-DD"). */
+  changeSince?: string;
   /** Set when a Tag widget is drawn, never stored: the Tag's name, how many more Metrics than drawn the viewer sees, and
    * whether the Tag was removed. Counts only what this viewer sees. */
   tagView?: { name: string | null; more: number; removed: boolean } | null;

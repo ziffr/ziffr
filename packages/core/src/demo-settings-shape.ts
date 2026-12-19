@@ -86,6 +86,9 @@ const SETTINGS: Record<Exclude<keyof WidgetSettings, "tagView">, Check> = {
   ratingSource: oneOf(["all"]),
   thenNowScale: (v) => (typeof v === "string" && /^[0-9a-f]{16}$/.test(v) ? v : BAD),
   heatmapPeriod: oneOf(["day", "week", "month", "quarter", "year"]),
+  metricSource: oneOf(["all"]),
+  changeWindow: oneOf(["week", "month", "since"]),
+  changeSince: (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : BAD),
 };
 
 /** The widget's settings rebuilt from the keys it is made of, every one of the type the table says, or the words to refuse them
