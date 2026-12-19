@@ -17,15 +17,25 @@ if (!url || !key) stop("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, the same
 if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) stop("Usage: node scripts/admin-reset-second-factor.mjs person@example.com");
 
 const headers = { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" };
+// Set once the audit line is written: from then on a failure leaves the reset half done, and the message says so.
+let started = false;
 async function call(method, path, body) {
   const res = await fetch(`${url}${path}`, { method, headers: { ...headers, prefer: "return=minimal" }, body: body === undefined ? undefined : JSON.stringify(body) });
-  if (!res.ok) stop(`The server answered ${res.status} for ${method} ${path.split("?")[0]}. Nothing more was changed.`);
+  if (!res.ok) {
+    const where = `${res.status} for ${method} ${path.split("?")[0]}`;
+    stop(started ? `The server answered ${where}. The reset is only partly done and the audit line is already written: run the script again.` : `The server answered ${where}. Nothing was changed.`);
+  }
   return res.status === 204 || method !== "GET" ? null : res.json();
 }
 
 const [person] = await call("GET", `/rest/v1/profiles?select=id,name,auth_user_id&email=eq.${encodeURIComponent(address)}&limit=1`);
 if (!person) stop("Nobody here has that address.");
-if (person.auth_user_id) {
+// Without a sign-in account there is nothing to end and no session to sign out: say so instead of claiming it was done.
+if (!person.auth_user_id) stop(`${person.name} has no sign-in account here, so there is no second factor to reset. Nothing was changed.`);
+// The audit line comes first: no audit line, no reset.
+await call("POST", "/rest/v1/installation_audit_events", { actor_id: null, actor_name: "Server", kind: "second_factor.reset", subject: String(person.id).slice(0, 120) });
+started = true;
+{
   const listed = await call("GET", `/auth/v1/admin/users/${encodeURIComponent(person.auth_user_id)}/factors`);
   for (const f of Array.isArray(listed) ? listed : listed?.factors ?? []) {
     await call("DELETE", `/auth/v1/admin/users/${encodeURIComponent(person.auth_user_id)}/factors/${encodeURIComponent(f.id)}`);
@@ -34,5 +44,4 @@ if (person.auth_user_id) {
   await call("POST", "/rest/v1/rpc/admin_sign_out_everywhere", { p_user: person.auth_user_id });
 }
 await call("DELETE", `/rest/v1/second_factor_recovery_codes?person_id=eq.${encodeURIComponent(person.id)}`);
-await call("POST", "/rest/v1/installation_audit_events", { actor_id: null, actor_name: "Server", kind: "second_factor.reset", subject: String(person.id).slice(0, 120) });
 console.log(`The second factor of ${person.name} is reset. They are signed out everywhere; at their next sign-in they set up a new authenticator app and get new recovery codes.`);

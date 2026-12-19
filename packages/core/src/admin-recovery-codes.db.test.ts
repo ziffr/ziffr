@@ -3,7 +3,7 @@
 // another Installation Admin with an audit line of both ids.
 import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { allowSecondFactorSetup } from "./admin-second-factor";
@@ -28,6 +28,7 @@ beforeEach(async () => {
   await db().from("installation_admins").delete().neq("person_id", "");
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   if (savedEnv.admins === undefined) delete process.env.ZIFFR_INSTALLATION_ADMINS; else process.env.ZIFFR_INSTALLATION_ADMINS = savedEnv.admins;
   if (savedEnv.mfa === undefined) delete process.env.ZIFFR_ADMIN_MFA; else process.env.ZIFFR_ADMIN_MFA = savedEnv.mfa;
   for (const u of authUsers.splice(0)) await db().auth.admin.deleteUser(u);
@@ -121,6 +122,40 @@ describe("resetSecondFactorOf", () => {
     const lines = await kinds(a, "second_factor.reset");
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ actor_id: a, subject: b });
+  });
+});
+
+describe("a step that fails halfway", () => {
+  /** An admin whose sign-in account exists, with the authentication service's factor listing made to fail. */
+  async function withBrokenAuth() {
+    const id = await admin();
+    const { data } = await db().auth.admin.createUser({ email: `${id.slice(2, 10)}@example.test`, password: randomUUID(), email_confirm: true });
+    authUsers.push(data.user!.id);
+    await db().from("profiles").update({ auth_user_id: data.user!.id }).eq("id", id).throwOnError();
+    vi.spyOn(db().auth.admin.mfa, "listFactors").mockResolvedValue({ data: null, error: new Error("down") } as never);
+    return id;
+  }
+  it("gives the recovery code back when the factors could not be ended", async () => {
+    const a = await withBrokenAuth();
+    const codes = await makeRecoveryCodes({ personId: a, assurance: aal2() });
+    const actor = { personId: a, assurance: aal1 };
+    await expect(useRecoveryCode(actor, `203.0.113.${Math.floor(Math.random() * 250) + 1}`, codes[0])).rejects.toThrow();
+    expect(await recoveryCodesLeft(actor)).toBe(10);
+    expect(await kinds(a, "second_factor.recovered")).toHaveLength(0);
+  });
+  it("writes no reset when the audit line cannot be written", async () => {
+    const a = await admin(), b = await admin();
+    await makeRecoveryCodes({ personId: b, assurance: aal2() });
+    const real = db().from.bind(db());
+    vi.spyOn(db(), "from").mockImplementation(((table: string) => (table === "installation_audit_events" ? { insert: async () => ({ error: { code: "x" } }) } : real(table))) as never);
+    await expect(resetSecondFactorOf({ personId: a, assurance: aal2() }, b)).rejects.toBeDefined();
+    vi.restoreAllMocks();
+    expect(await recoveryCodesLeft({ personId: b, assurance: aal1 })).toBe(10);
+  });
+  it("says the reset did not finish, in the audit too, when ending the factors fails", async () => {
+    const a = await admin(), b = await withBrokenAuth();
+    await expect(resetSecondFactorOf({ personId: a, assurance: aal2() }, b)).rejects.toThrow(/did not finish/);
+    expect(await kinds(a, "second_factor.reset_failed")).toHaveLength(1);
   });
 });
 

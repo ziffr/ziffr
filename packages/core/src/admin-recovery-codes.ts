@@ -75,10 +75,17 @@ export async function useRecoveryCode(actor: InstallationActor, address: string 
   const { data: spent, error: failed } = await db().from("second_factor_recovery_codes").update({ used_at: new Date().toISOString() }).eq("id", hit).is("used_at", null).select("id");
   if (failed) throw new Error("That did not work. Try again.");
   if (!spent?.length) return "wrong";
-  await endFactorsOf(actor.personId);
-  // Ends the count of wrong codes, as a verified code does.
-  await recordInstallationEventStrict(actor.personId, "second_factor.verified", "recovery_code", address);
-  await recordInstallationEventStrict(actor.personId, "second_factor.recovered", actor.personId, address);
+  try {
+    await endFactorsOf(actor.personId);
+  } catch (e) {
+    // The factors did not end, so the person has not recovered: give the code back rather than burn it on a failed step.
+    await db().from("second_factor_recovery_codes").update({ used_at: null }).eq("id", hit);
+    throw e;
+  }
+  // Ends the count of wrong codes, as a verified code does. Best effort: the sign-out has happened, so a failed audit write
+  // must not report failure for a recovery that worked (the failure is logged).
+  await recordInstallationEvent(actor.personId, "second_factor.verified", "recovery_code", address);
+  await recordInstallationEvent(actor.personId, "second_factor.recovered", actor.personId, address);
   return "ok";
 }
 
@@ -92,9 +99,15 @@ export async function resetSecondFactorOf(actor: InstallationActor, personId: st
   if (!(await isInstallationAdmin({ personId: target }))) throw new Refused("They are not an Installation Admin.");
   const { data: person } = await db().from("profiles").select("name, email").eq("id", target).maybeSingle();
   const { data: me } = await db().from("profiles").select("name").eq("id", actor.personId).maybeSingle();
-  await endFactorsOf(target);
-  // Both ids, no names or addresses: the line says who did it to whom.
+  // Both ids, no names or addresses: the line says who did it to whom. Written first and strictly: no audit line, no reset.
   await recordInstallationEventStrict(actor.personId, "second_factor.reset", target);
+  try {
+    await endFactorsOf(target);
+  } catch {
+    // The line above says a reset was asked for; this one says it did not finish, so the audit does not claim more than happened.
+    await recordInstallationEvent(actor.personId, "second_factor.reset_failed", target);
+    throw new Error("The reset did not finish: some of it may be done. Run it again.");
+  }
   await mailReset((person?.email as string | null) ?? null, String(me?.name ?? "An Installation Admin"), transport);
 }
 
