@@ -19,15 +19,15 @@ export function ScaleBar({ view, current = null, now, ends = true, target = null
     <div className={cn("min-w-0", className)}>
       {marked && (
         // The Target's tick sits above its segment, in a row of its own so the faded segments never fade it.
-        <div aria-hidden="true" className="mb-0.5 flex h-1.5 gap-0.5">
+        <div aria-hidden="true" className="mb-0.5 flex h-[calc(0.375rem*var(--widget-scale,1))] gap-0.5">
           {view.steps.map((s) => (
             <span key={s.value} className="flex min-w-0 flex-1 justify-center">
-              {s.value === target?.step && <span data-testid="scale-target" className="size-0 border-x-[4px] border-t-[6px] border-x-transparent border-t-foreground" />}
+              {s.value === target?.step && <span data-testid="scale-target" className="size-0 border-x-[length:calc(4px*var(--widget-scale,1))] border-t-[length:calc(6px*var(--widget-scale,1))] border-x-transparent border-t-foreground" />}
             </span>
           ))}
         </div>
       )}
-      <div role="img" aria-label={label} className="flex h-2.5 gap-0.5" data-testid="scale-bar">
+      <div role="img" aria-label={label} className="flex h-[calc(0.625rem*var(--widget-scale,1))] gap-0.5" data-testid="scale-bar">
         {view.steps.map((s) => (
           <span
             key={s.value}
@@ -39,7 +39,7 @@ export function ScaleBar({ view, current = null, now, ends = true, target = null
         ))}
       </div>
       {ends && (
-        <div aria-hidden="true" className="mt-1 flex justify-between gap-2 text-[11.5px] text-muted-foreground">
+        <div aria-hidden="true" className="mt-1 flex justify-between gap-2 text-[length:calc(11.5px*var(--widget-scale,1))] text-muted-foreground">
           <span className="min-w-0 break-words font-medium text-foreground">{view.ends.worst}</span>
           <span className="min-w-0 break-words text-right font-medium text-foreground">{view.ends.best}</span>
         </div>

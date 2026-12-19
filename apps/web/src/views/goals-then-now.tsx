@@ -22,13 +22,13 @@ const placeOf = (index: number, n: number): number => TOP + (1 - index / Math.ma
 
 /** The chart and the lists, drawn from facts already read for this person. */
 function GoalsThenNowFactsView({ facts }: { facts: ThenNowFacts }) {
-  if (!facts.steps) return <p className="p-3 text-sm text-muted-foreground" data-testid="goals-then-now">No Goals on this Scale to show yet.</p>;
+  if (!facts.steps) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="goals-then-now">No Goals on this Scale to show yet.</p>;
   const steps = facts.steps;
   const index = new Map(steps.map((s, i) => [s.value, i]));
   const height = Math.max(120, steps.length * ROW);
   const sentence = facts.drawn.map((r) => `${r.name}: ${r.from.words} to ${r.to.words}`).join("; ");
   return (
-    <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 text-sm" data-testid="goals-then-now">
+    <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 widget-text-sm" data-testid="goals-then-now">
       {facts.drawn.length > 0 && (
         <div className="flex gap-2">
           {/* The Step words down the side; at the narrowest phones they are dropped and the list below carries the meaning. */}
@@ -36,7 +36,7 @@ function GoalsThenNowFactsView({ facts }: { facts: ThenNowFacts }) {
             {steps.map((s, i) => <span key={s.value} className="absolute right-0 max-w-full -translate-y-1/2 break-words text-right text-[11px] leading-tight text-muted-foreground" style={{ top: `${placeOf(i, steps.length)}%` }}>{s.words}</span>)}
           </div>
           <div className="min-w-0 flex-1">
-            <div aria-hidden className="flex justify-between px-1 pb-1 text-xs text-muted-foreground"><span>Start of quarter</span><span>Now</span></div>
+            <div aria-hidden className="flex justify-between px-1 pb-1 widget-text-xs text-muted-foreground"><span>Start of quarter</span><span>Now</span></div>
             <div role="img" aria-label={`Slope chart of ${facts.drawn.length} Goals from the start of the quarter to now. ${sentence}`} className="relative w-full" style={{ height }} data-testid="goals-then-now-chart">
               <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full">
                 {steps.map((s, i) => <line key={s.value} x1="0" x2="100" y1={placeOf(i, steps.length)} y2={placeOf(i, steps.length)} stroke="var(--border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />)}
@@ -54,7 +54,7 @@ function GoalsThenNowFactsView({ facts }: { facts: ThenNowFacts }) {
         {facts.drawn.map((r) => (
           <li key={r.id}>
             <Link href={`/metrics/${encodeURIComponent(r.slug)}`} className="flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-1 py-1 hover:bg-muted/50">
-              <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${TONE_FILL[r.tone]}`} />
+              <span aria-hidden className={`size-[calc(0.625rem*var(--widget-scale,1))] shrink-0 rounded-full ${TONE_FILL[r.tone]}`} />
               <span className="min-w-0 flex-1 break-words"><span className="font-medium text-foreground">{r.name}</span>: {r.from.words} to {r.to.words}{r.startedLater ? " (the first answer after the quarter began)" : ""}</span>
             </Link>
           </li>
@@ -62,13 +62,13 @@ function GoalsThenNowFactsView({ facts }: { facts: ThenNowFacts }) {
         {facts.leftOut.map((r) => (
           <li key={r.id}>
             <Link href={`/metrics/${encodeURIComponent(r.slug)}`} className="flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-1 py-1 text-muted-foreground hover:bg-muted/50">
-              <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${TONE_FILL.neutral}`} />
+              <span aria-hidden className={`size-[calc(0.625rem*var(--widget-scale,1))] shrink-0 rounded-full ${TONE_FILL.neutral}`} />
               <span className="min-w-0 flex-1 break-words"><span className="font-medium text-foreground">{r.name}</span>: not drawn. {r.words}</span>
             </Link>
           </li>
         ))}
       </ul>
-      {facts.more > 0 && <p className="text-xs text-muted-foreground">{facts.more} more Goals on this Scale that you can see are not shown here.</p>}
+      {facts.more > 0 && <p className="widget-text-xs text-muted-foreground">{facts.more} more Goals on this Scale that you can see are not shown here.</p>}
     </div>
   );
 }
@@ -97,7 +97,7 @@ export function GoalsThenNow({ widget, data, forPerson }: { widget: Pick<Widget,
     return rollUpThenNow(ratings, data.series, scale || null, latest ? periodStart(latest, "quarter", data.yearStart) : "", 24);
   }, [data, all, widget.metric_ids, scale]);
   if (!forPerson) return <GoalsThenNowFactsView facts={local} />;
-  if (failed) return <p className="p-3 text-sm text-muted-foreground">The Goals could not be loaded. Try again in a moment.</p>;
+  if (failed) return <p className="p-3 widget-text-sm text-muted-foreground">The Goals could not be loaded. Try again in a moment.</p>;
   if (!asked || asked.key !== key) return <div aria-busy="true" aria-label="Loading Goals" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
   return <GoalsThenNowFactsView facts={asked.facts} />;
 }

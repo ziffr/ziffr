@@ -42,52 +42,52 @@ export function GoalTile({ metric, data, scaleAs = "bar", nameInFrame = false }:
   const gaugeWords = naNow ? words : step ? (step.label.trim() === "" || /^\d+$/.test(step.label.trim()) ? `${step.label.trim() || step.value} of ${view.steps.length}` : words) : "No check-in yet";
   // The target and the period before are lines of their own under a bar; beside a gauge they stand under the words, as in the approved mock-up.
   const targetLine = target && (
-    <span data-testid="goal-target" className="break-words text-xs text-muted-foreground">
+    <span data-testid="goal-target" className="break-words widget-text-xs text-muted-foreground">
       Target: {target.words}
-      {verdict && <> · <span className="inline-flex items-center gap-1 font-medium text-foreground"><span aria-hidden="true" className={`size-2 rounded-full ${TONE_FILL[RATING_TARGET_VERDICT_TONE[verdict]]}`} />{RATING_TARGET_VERDICT_WORDS[verdict]}</span></>}
+      {verdict && <> · <span className="inline-flex items-center gap-1 font-medium text-foreground"><span aria-hidden="true" className={`size-[calc(0.5rem*var(--widget-scale,1))] rounded-full ${TONE_FILL[RATING_TARGET_VERDICT_TONE[verdict]]}`} />{RATING_TARGET_VERDICT_WORDS[verdict]}</span></>}
     </span>
   );
-  const beforeLine = before && <span className="break-words text-xs text-muted-foreground">Last {said(before.period, metric, data)}: {beforeStep ? stepWords(view, beforeStep) : before.label}</span>;
+  const beforeLine = before && <span className="break-words widget-text-xs text-muted-foreground">Last {said(before.period, metric, data)}: {beforeStep ? stepWords(view, beforeStep) : before.label}</span>;
   return (
-    <div className={`flex h-full min-w-0 flex-col justify-center text-sm ${gauge ? "gap-1 p-2 @[22rem]:gap-1.5 @[22rem]:p-3" : "gap-1.5 p-3"}`} data-testid="goal-tile" {...(nameInFrame ? { role: "group", "aria-label": metric.name } : {})}>
+    <div className={`flex h-full min-w-0 flex-col justify-center @[40rem]:items-center @[40rem]:text-center widget-text-sm ${gauge ? "gap-1 p-2 @[22rem]:gap-1.5 @[22rem]:p-3" : "gap-1.5 p-3"}`} data-testid="goal-tile" {...(nameInFrame ? { role: "group", "aria-label": metric.name } : {})}>
       <div className="flex min-w-0 items-center gap-2">
         {nameInFrame ? <span className="flex-1" /> : <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{metric.name}</span>}
         {words && !gauge && (
           <span className="flex shrink-0 items-center gap-1.5 text-foreground">
-            <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${TONE_FILL[naNow ? "neutral" : facts.tone]}`} data-tone={naNow ? "neutral" : facts.tone} />
+            <span aria-hidden="true" className={`size-[calc(0.625rem*var(--widget-scale,1))] shrink-0 rounded-full ${TONE_FILL[naNow ? "neutral" : facts.tone]}`} data-tone={naNow ? "neutral" : facts.tone} />
             <span>{words}</span>
           </span>
         )}
       </div>
-      {owner && <span className="break-words text-xs text-muted-foreground">{owner}</span>}
+      {owner && <span className="break-words widget-text-xs text-muted-foreground">{owner}</span>}
       {gauge ? (
         // The arc sits beside the facts on a narrow card (about 110 px at 320 wide) and grows with the card; the ends' words only where there is room.
-        <div className="@container min-w-0">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="w-[100px] shrink-0 @[22rem]:w-36">
+        <div className="@container w-full min-w-0">
+          <div className="flex min-w-0 items-center gap-3 @[40rem]:justify-center">
+            <div className="w-[100px] shrink-0 @[22rem]:w-[calc(9rem*var(--widget-scale,1))]">
               <ScaleGauge view={view} current={current} now={words ?? undefined} target={target?.step ?? null} />
-              <div aria-hidden="true" className="hidden justify-between gap-2 text-xs text-muted-foreground @[22rem]:flex">
+              <div aria-hidden="true" className="hidden justify-between gap-2 widget-text-xs text-muted-foreground @[22rem]:flex">
                 <span className="min-w-0 break-words">{view.ends.worst}</span>
                 <span className="min-w-0 break-words text-right">{view.ends.best}</span>
               </div>
             </div>
-            <div className="flex min-w-0 flex-col gap-0.5 break-words" data-testid="goal-gauge-words">
-              <div className="text-lg font-bold leading-tight text-foreground">{gaugeWords}</div>
+            <div className="flex min-w-0 flex-col gap-0.5 break-words @[40rem]:text-left" data-testid="goal-gauge-words">
+              <div className="text-[length:calc(1.125rem*var(--widget-scale,1))] font-bold leading-tight text-foreground">{gaugeWords}</div>
               {beforeLine && <div className="hidden @[22rem]:block">{beforeLine}</div>}
               {targetLine && <div>{targetLine}</div>}
             </div>
           </div>
         </div>
       ) : (
-        <ScaleBar view={view} current={current} now={words ?? undefined} target={target} />
+        <ScaleBar view={view} current={current} now={words ?? undefined} target={target} className="@[40rem]:w-full @[40rem]:max-w-3xl" />
       )}
       {!gauge && targetLine}
-      {!words && !gauge && <span className="text-xs text-muted-foreground">No check-in yet</span>}
+      {!words && !gauge && <span className="widget-text-xs text-muted-foreground">No check-in yet</span>}
       {!gauge && beforeLine}
-      {note && <p className="line-clamp-2 break-words text-xs text-muted-foreground">{note}</p>}
+      {note && <p className="line-clamp-2 break-words widget-text-xs text-muted-foreground">{note}</p>}
       {facts.trend.length > 1 && (
-        <div className="flex items-center gap-1" role="img" aria-label={`Last ${facts.trend.length} periods: ${facts.trend.map((t) => t.label).join(", ")}`}>
-          {facts.trend.map((t) => <span key={t.period} aria-hidden="true" className={`size-2 rounded-full ${TONE_FILL[t.tone]}`} />)}
+        <div className="flex items-center gap-[calc(0.25rem*var(--widget-scale,1))]" role="img" aria-label={`Last ${facts.trend.length} periods: ${facts.trend.map((t) => t.label).join(", ")}`}>
+          {facts.trend.map((t) => <span key={t.period} aria-hidden="true" className={`size-[calc(0.5rem*var(--widget-scale,1))] rounded-full ${TONE_FILL[t.tone]}`} />)}
         </div>
       )}
     </div>

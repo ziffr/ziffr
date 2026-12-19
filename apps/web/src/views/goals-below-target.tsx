@@ -31,8 +31,8 @@ export function GoalsBelowTargetFactsView({ facts }: { facts: BelowTargetFacts }
   const left = leftOutLine(facts.left);
   const withTarget = facts.below + facts.met;
   return (
-    <div className="@container flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 text-sm" data-testid="goals-below-target">
-      {withTarget > 0 && <p className="text-xs text-muted-foreground" data-testid="goals-below-target-summary">{facts.below} of {goalsWord(withTarget)} with a target {facts.below === 1 ? "is" : "are"} below it.</p>}
+    <div className="@container flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 widget-text-sm" data-testid="goals-below-target">
+      {withTarget > 0 && <p className="widget-text-xs text-muted-foreground" data-testid="goals-below-target-summary">{facts.below} of {goalsWord(withTarget)} with a target {facts.below === 1 ? "is" : "are"} below it.</p>}
       {facts.rows.length === 0 && <p className="text-muted-foreground" data-testid="goals-below-target-none">{withTarget > 0 ? "No Goal is below its target." : "No Goal with a target to judge yet."}</p>}
       <ul className="flex flex-col">
         {facts.rows.map((r) => {
@@ -51,9 +51,9 @@ export function GoalsBelowTargetFactsView({ facts }: { facts: BelowTargetFacts }
           );
         })}
       </ul>
-      {facts.more > 0 && <p className="text-xs text-muted-foreground">{facts.more} more Goals below target that you can see are not shown here.</p>}
-      {counts && <p className="text-xs text-muted-foreground" data-testid="goals-below-target-counts">{counts}</p>}
-      {left && <p className="text-xs text-muted-foreground" data-testid="goals-below-target-left-out">{left}</p>}
+      {facts.more > 0 && <p className="widget-text-xs text-muted-foreground">{facts.more} more Goals below target that you can see are not shown here.</p>}
+      {counts && <p className="widget-text-xs text-muted-foreground" data-testid="goals-below-target-counts">{counts}</p>}
+      {left && <p className="widget-text-xs text-muted-foreground" data-testid="goals-below-target-left-out">{left}</p>}
     </div>
   );
 }
@@ -79,7 +79,7 @@ export function GoalsBelowTarget({ widget, data, forPerson }: { widget: Pick<Wid
     return rollUpBelowTarget(ratings, data.series);
   }, [data, all, widget.metric_ids]);
   if (!forPerson) return <GoalsBelowTargetFactsView facts={local} />;
-  if (failed) return <p className="p-3 text-sm text-muted-foreground">The Goals could not be loaded. Try again in a moment.</p>;
+  if (failed) return <p className="p-3 widget-text-sm text-muted-foreground">The Goals could not be loaded. Try again in a moment.</p>;
   if (!asked || asked.key !== key) return <div aria-busy="true" aria-label="Loading Goals" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
   return <GoalsBelowTargetFactsView facts={asked.facts} />;
 }

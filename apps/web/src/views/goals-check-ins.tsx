@@ -13,9 +13,9 @@ export const whoLine = (who: string[], more: number): string => (who.length ? `$
 
 /** The Check-in status drawn from facts already read for this person. */
 export function CheckInFactsView({ facts }: { facts: CheckInFacts }) {
-  if (!facts.rows.length) return <p className="p-3 text-sm text-muted-foreground" data-testid="goals-check-ins">No Goals to show yet.</p>;
+  if (!facts.rows.length) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="goals-check-ins">No Goals to show yet.</p>;
   return (
-    <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 text-sm" data-testid="goals-check-ins">
+    <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 widget-text-sm" data-testid="goals-check-ins">
       <p className="font-medium" data-testid="goals-check-ins-progress">{progressLine(facts.done, facts.total)}</p>
       <ul className="flex flex-col">
         {facts.rows.map((r) => {
@@ -25,22 +25,22 @@ export function CheckInFactsView({ facts }: { facts: CheckInFacts }) {
               <Link href={`/metrics/${encodeURIComponent(r.slug)}`} className="flex min-h-11 flex-col justify-center gap-0.5 rounded-[var(--radius-control)] px-1 py-1 hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-2">
                 <span className="min-w-0 flex-1 break-words">
                   {r.name}
-                  {who && <span className="block text-xs text-muted-foreground">{who}</span>}
+                  {who && <span className="block widget-text-xs text-muted-foreground">{who}</span>}
                 </span>
-                <span className={`break-words text-xs sm:max-w-[45%] sm:shrink-0 sm:text-right sm:text-sm ${r.state === "late" ? "font-semibold text-foreground" : "text-muted-foreground"}`} data-state={r.state}>{r.words}</span>
+                <span className={`break-words widget-text-xs sm:max-w-[45%] sm:shrink-0 sm:text-right sm:text-sm ${r.state === "late" ? "font-semibold text-foreground" : "text-muted-foreground"}`} data-state={r.state}>{r.words}</span>
               </Link>
             </li>
           );
         })}
       </ul>
-      {facts.more > 0 && <p className="text-xs text-muted-foreground">{facts.more} more Goals you can see are not shown here.</p>}
+      {facts.more > 0 && <p className="widget-text-xs text-muted-foreground">{facts.more} more Goals you can see are not shown here.</p>}
     </div>
   );
 }
 
 /** What a Snapshot or deck draws: the count alone, no Goal's name, no person. */
 export function CheckInCountsView({ done, total }: { done: number; total: number }) {
-  return <p className="p-3 text-sm font-medium" data-testid="goals-check-ins-counts">{total ? `${done} of ${total} checked in` : "No Goals to count yet."}</p>;
+  return <p className="p-3 widget-text-sm font-medium" data-testid="goals-check-ins-counts">{total ? `${done} of ${total} checked in` : "No Goals to count yet."}</p>;
 }
 
 /** The Check-in status widget: asked of the server on a live dashboard; counts only elsewhere. */
@@ -64,7 +64,7 @@ export function GoalsCheckIns({ widget, data, forPerson }: { widget: Pick<Widget
     return checkInCounts(ratings, data.series);
   }, [data, all, widget.metric_ids]);
   if (!forPerson) return <CheckInCountsView {...counts} />;
-  if (failed) return <p className="p-3 text-sm text-muted-foreground">The check-ins could not be loaded. Try again in a moment.</p>;
+  if (failed) return <p className="p-3 widget-text-sm text-muted-foreground">The check-ins could not be loaded. Try again in a moment.</p>;
   if (!asked || asked.key !== key) return <div aria-busy="true" aria-label="Loading check-ins" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
   return <CheckInFactsView facts={asked.facts} />;
 }
