@@ -1,6 +1,6 @@
 # 0124: More ways to see Ratings: a gauge and widgets for many Goals
 
-**Status:** draft, 2026-12-18. Nothing is built; no tickets yet. **Tracking issue:** to be opened with the first ticket. Builds on spec 0122 (Goals and Ratings), whose slices 1 to 3 (the Rating kind, the check-in, the Goal tile) are on `main`. The owner asked for it on 2026-12-18 after seeing mock-ups of every widget below and liked them all. **Build order decided: sections 1, 2 and 3 first, then 4 to 7.**
+**Status:** built, 2026-12-19 (all seven on `main`; the phone check is the last open step). **Tracking issue:** #3312, tickets #3313 to #3319. Builds on spec 0122 (Goals and Ratings), whose slices 1 to 3 (the Rating kind, the check-in, the Goal tile) are on `main`. The owner asked for it on 2026-12-18 after seeing mock-ups of every widget below and liked them all. **Build order decided: sections 1, 2 and 3 first, then 4 to 7.**
 
 **Mock-ups** (a private design canvas, sample data, light mode): https://claude.ai/artifact/2f1jmMK2djswWhXdJkAK6e. They are sketches to judge, not the final look; the owner called them beautiful, so builders match their look (proportions, tones, the Step written in every coloured cell) unless a rule above says otherwise. The mock-up's own numbering differs from this spec's: its sections 1 and 2 are this spec's section 1, and its sections 3 to 8 are this spec's sections 2 to 7. If the link no longer opens for you, the sketches below are enough to build from.
 
