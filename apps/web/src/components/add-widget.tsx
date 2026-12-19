@@ -303,12 +303,28 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               children: <><span className="break-words">Goals overview: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
+          {/* Below target (spec 0124): the Goals that have not reached their Target, worst first; the same two ways to choose Ratings. */}
+          <li>
+            {row({
+              name: "Below target, all my Ratings",
+              source: { type: "spec", template: "goals-below-target", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">Below target: all my Ratings</span><span className="block text-xs text-muted-foreground">Goals short of their Target, worst first</span></>,
+            })}
+          </li>
           {/* The Check-in status (spec 0124 section 6): who has checked in, for all my Ratings or the ticked ones. */}
           <li>
             {row({
               name: "Check-in status, all my Ratings",
               source: { type: "spec", template: "goals-check-ins", metricIds: [], settings: { ratingSource: "all" } },
               children: <><span className="break-words">Check-in status: all my Ratings</span><span className="block text-xs text-muted-foreground">Who has checked in, who is due, who is late</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "Below target, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-below-target", metricIds: ticked },
+              children: <><span className="break-words">Below target: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
           <li>

@@ -38,6 +38,7 @@ import { firstFreePlace } from "./free-place";
 import { isDisplayPeriod, SHOWN_BY } from "./display-periods";
 import { checkTagSource } from "./tag-widgets";
 import { cleanRatingSource } from "./goals-overview";
+import { holdsManyRatings } from "./rating-widget-kinds";
 import { tagSourceId, takesTagSource, withoutNestedTagSources } from "./tag-source";
 import { SLOPE_CHOICES } from "./view-design";
 import type { TeamTemplate, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
@@ -268,7 +269,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
   // A new Goals overview is called by its own name unless a person typed one: it has no single Metric whose name could stand for it.
-  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (source.template === "goals-overview" || source.template === "goals-check-ins" ? TEMPLATES[source.template].label : null);
+  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (holdsManyRatings(source.template) ? TEMPLATES[source.template].label : null);
   return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, typed), w: t.size.w, h: t.size.h };
 }
 

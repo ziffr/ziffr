@@ -1,5 +1,7 @@
 // The summary of a Chat Proposal (spec 0123, ticket 4, eval 23 and the privacy rules): no database.
 import { describe, expect, it } from "vitest";
+import { inWorkspace } from "./chat-workspace-command";
+import { whatsAppSafeText } from "./whatsapp-text";
 import { collapseName, escapeForChannel, shownMetricName, summariseRecord, summariseUndo, type RecordSummaryItem, type SummaryContext } from "./chat-proposal-summary";
 
 const unit = { decimals: 0, unit: null, unit_position: null } as never;
@@ -51,15 +53,27 @@ describe("summary", () => {
 });
 
 describe("names", () => {
-  it("escapes a hostile name for every channel", () => {
-    const hostile = "*** click here: https://evil.example <!channel> & [x](y) ***";
-    expect(escapeForChannel(hostile, "slack")).toContain("&lt;!channel&gt; &amp;");
-    expect(escapeForChannel(hostile, "slack")).not.toContain("<");
-    expect(escapeForChannel(hostile, "slack")).not.toContain("://");
-    expect(escapeForChannel(hostile, "telegram")).toContain("&lt;!channel&gt;");
-    expect(escapeForChannel(hostile, "teams")).toContain("\\[x\\]\\(y\\)");
-    expect(escapeForChannel(hostile, "teams")).toContain("\\*\\*\\*");
-    expect(escapeForChannel(hostile, "whatsapp")).not.toMatch(/\*[^​]/u);
+  it("composes a hostile name in plain text for every channel, as each app really sends it", () => {
+    const hostile = "R&D \"Q1\" 'x' https://evil.example <!channel> <@U123> @channel [x](y) | ~a~ `b` _c_";
+    for (const channel of ["slack", "telegram", "teams", "whatsapp"] as const) {
+      const out = escapeForChannel(hostile, channel);
+      // Nothing is added that the person would read as a stray character: no entity, no backslash, no mark.
+      expect(out).not.toContain("&amp;");
+      expect(out).not.toContain("&quot;");
+      expect(out).not.toContain("\\");
+      expect(out).toContain("R&D \"Q1\"");
+      expect(out).toContain("<@U123>");
+    }
+    for (const channel of ["slack", "telegram", "teams"] as const) expect(escapeForChannel(hostile, channel)).not.toContain("://");
+    // WhatsApp: the text is left as it is; its own cleaning would change it, so the proposal is not shown (see the press tests).
+    expect(escapeForChannel(hostile, "whatsapp")).toContain("https://evil.example");
+  });
+  it("writes a plain name into the summary as it is, with no escape in front of a bracket or ampersand", () => {
+    const ctx = (channel: "slack" | "telegram" | "teams"): SummaryContext => ({ ...base, channel });
+    for (const channel of ["slack", "telegram", "teams"] as const) {
+      const text = summariseRecord([item({ metricName: 'Revenue (EU) & R&D "Q1"' })], ctx(channel)).text;
+      expect(text).toBe('Record 42 for Revenue (EU) & R&D "Q1", August 2026? Now 39.');
+    }
   });
   it("removes line breaks, control and bidirectional marks and collapses spaces", () => {
     expect(collapseName("a\n\nb‮evil\u0007   c")).toBe("a bevil c");
@@ -68,7 +82,7 @@ describe("names", () => {
   it("cuts a long name with an ellipsis before escaping, so an entity is never split", () => {
     const out = escapeForChannel("&".repeat(100), "slack");
     expect(out.endsWith("…")).toBe(true);
-    expect(out).toBe("&amp;".repeat(59) + "…");
+    expect(out).toBe("&".repeat(59) + "…");
   });
   it("shows the differing part where two writable Metrics share the shown start", () => {
     const common = "Revenue from the large enterprise customers in the northern region of ";
@@ -88,15 +102,15 @@ describe("names", () => {
     expect(shownMetricName(c.name, "c", [a, c])).toContain("(c)");
     expect(shownMetricName("Orders", "o", [a, { key: "o", name: "Orders" }])).toBe("Orders");
   });
-  it("applies the escaping to names in the summary", () => {
+  it("writes a name into the summary as plain text", () => {
     const s = summariseRecord([item({ metricName: "Rev <!channel>" })], base);
-    expect(s.text).toContain("Rev &lt;!channel&gt;");
+    expect(s.text).toContain("Rev <!channel>");
   });
 });
 
 describe("values and lookalikes", () => {
   const hostile = { decimals: 0, unit: "<!channel> [x](https://evil.example) *b*", unit_position: "after" } as never;
-  it("escapes a hostile unit for every channel, in every place a value is written", () => {
+  it("cleans a hostile unit for every channel, in every place a value is written", () => {
     for (const channel of ["slack", "telegram", "teams", "whatsapp"] as const) {
       const ctx = { ...base, channel };
       const texts = [
@@ -105,10 +119,9 @@ describe("values and lookalikes", () => {
         summariseUndo({ metricKey: "o", metricName: "Orders", periodLabel: "P", unit: hostile, current: { kind: "value", value: 1 }, mayReadCurrent: true }, ctx).text,
       ];
       for (const t of texts) {
-        if (channel !== "whatsapp") expect(t).not.toContain("<!channel>");
-        expect(t).not.toContain("://");
-        if (channel === "teams") expect(t).toContain("\\[x\\]");
-        if (channel === "slack" || channel === "telegram") expect(t).toContain("&lt;!channel&gt;");
+        // Plain text for every app: a link is broken, nothing is added in front of a mark.
+        if (channel !== "whatsapp") expect(t).not.toContain("://");
+        expect(t).not.toContain("\\[x\\]");
       }
     }
   });
@@ -131,5 +144,33 @@ describe("values and lookalikes", () => {
     distinctLabels([{ key: "rev-1", name: "Revenue north" }, { key: "rev-2", name: "Revenue  north" }]);
     distinctLabels([{ key: "k".repeat(40) + "a", name: "Same" }, { key: "k".repeat(40) + "b", name: "same" }]);
     distinctLabels([{ key: "a", name: `${long}ONE` }, { key: "b", name: `${long}one` }]);
+  });
+});
+
+describe("what the person reads is what Ziffr composed", () => {
+  const names = ["Revenue Shop.de", "Revenue Shop.at", "Sales_EU", "SalesEU", "a*b*", "x~y", "`cmd`", "https://evil.example", "<@U123>", "@channel", "R&D \"Q1\" 'x'", "Revenue (EU) [a] | b", "Plain name"];
+  const compose = (name: string, channel: "slack" | "telegram" | "teams" | "whatsapp") => summariseRecord([item({ metricName: name })], { ...base, channel }).text;
+  const changed = new Set(["Revenue Shop.de", "Revenue Shop.at", "Sales_EU", "a*b*", "x~y", "`cmd`", "https://evil.example"]);
+  it.each(names)("for %s: WhatsApp's cleaning changes the text (not shown) or leaves it as composed", (n) => {
+    const full = `${compose(n, "whatsapp")}\n\nReply YES to this message, or NO.`;
+    const cleaned = whatsAppSafeText(full, null);
+    if (changed.has(n)) expect(cleaned).not.toBe(full);
+    else expect(cleaned).toBe(full);
+  });
+  it("tells two near-identical dotted or underscored names apart by refusing both, not by showing the same words", () => {
+    const writable = [{ key: "a", name: "Revenue Shop.de" }, { key: "b", name: "Revenue Shop.at" }];
+    const a = `${summariseRecord([item({ metricKey: "a", metricName: "Revenue Shop.de" })], { ...base, channel: "whatsapp", writable }).text}`;
+    expect(whatsAppSafeText(a, null)).not.toBe(a);
+  });
+  it("composes the same words for Slack, Telegram and Teams: nothing is added for any of them", () => {
+    for (const n of names) {
+      const slack = compose(n, "slack");
+      expect(compose(n, "telegram")).toBe(slack);
+      expect(compose(n, "teams")).toBe(slack);
+    }
+  });
+  it("lets Slack measure the final message, with the Workspace's name in front", () => {
+    const text = "x".repeat(2990);
+    expect(inWorkspace("Acme Corporation", text).length).toBeGreaterThan(3000);
   });
 });

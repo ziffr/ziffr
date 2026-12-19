@@ -22,6 +22,7 @@ import { DesignView } from "./design-view";
 import { DesignBoundary } from "./design-boundary";
 import { GoalsOverview } from "./goals-overview";
 import { GoalsCheckIns } from "./goals-check-ins";
+import { GoalsBelowTarget } from "./goals-below-target";
 import { GoalTile } from "./goal-tile";
 import { RatingPlaceholder } from "./rating-placeholder";
 
@@ -98,6 +99,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A Note Widget draws its own words and no Metric.
   if (widget.template === "note") return <NoteBody settings={widget.settings} heading={widget.title} />;
   // A Goals overview reads its own Ratings (for the viewer, or from the page's data): before the series check, because "all" holds no Metric ids (goals-overview.tsx).
+  if (widget.template === "goals-below-target") return <GoalsBelowTarget widget={widget} data={data} forPerson={forPerson} />;
   if (widget.template === "goals-overview") return <GoalsOverview widget={widget} data={data} forPerson={forPerson} />;
   // The Check-in status names people: asked of the server for this person on a live dashboard; a Snapshot or deck draws only counts (goals-check-ins.tsx).
   if (widget.template === "goals-check-ins") return <GoalsCheckIns widget={widget} data={data} forPerson={forPerson} />;

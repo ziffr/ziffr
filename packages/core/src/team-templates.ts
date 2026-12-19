@@ -6,7 +6,7 @@ import { mapElementWords, type SlideElement } from "./slide-element";
 import { holdsPlaceholder, mapRichText, namedSlots, placeholder, renumberSlots, richRuns, TEXT_METRICS_MAX, textMetricIds } from "./slide-text";
 import { outsideBraces, typedWords, wholeName, LEFT_OUT } from "./typed-words";
 import { tagSourceId, takesTagSource } from "./tag-source";
-import { RATING_WIDGET_TITLES } from "./rating-widget-kinds";
+import { RATING_WIDGET_TITLES, holdsRating } from "./rating-widget-kinds";
 import type { AnchorRule, DashboardTemplateBody, DeckTemplateBody, WorkflowConfig, WorkflowStep, WorkflowTemplateBody, WorkflowTemplateStep, DashboardTemplateWidget, Metric, Slot, SlideBody, SlideShape, TemplateId, WidgetTemplate, Widget, WidgetSettings } from "./types";
 
 type W = Pick<Widget, "template" | "metric_ids" | "settings" | "title">;
@@ -216,7 +216,7 @@ export function tagFillable(slots: Slot[], body: DashboardTemplateBody): boolean
 export const SLIDE_SHAPES = ["ziffr-widget", "text", "geo", "arrow", "line", "note", "draw", "highlight"];
 
 /** Whether a slide's shape is a Note Widget or a Goal tile, which no template keeps (a Slot takes no Rating; a Goal tile is not a template kind). */
-const isNoteShape = (sh: SlideShape) => sh.type === "ziffr-widget" && (sh.props.template === "note" || sh.props.template === "goal" || sh.props.template === "goals-overview" || sh.props.template === "goals-check-ins");
+const isNoteShape = (sh: SlideShape) => sh.type === "ziffr-widget" && (sh.props.template === "note" || holdsRating(String(sh.props.template)));
 
 const widgetOf = (sh: SlideShape): W => ({
   template: sh.props.template as TemplateId,
@@ -362,7 +362,7 @@ export function fromDeckTemplate(body: DeckTemplateBody, fills: number[][]): Sli
 
 /** Views a Dashboard Template cannot hold: a Free Layout keeps a drawing whose Metrics cannot be left open yet, a
  * Note Widget's words are about the numbers of one dashboard and may name them, a Slide Element is for slides only, and a pinned analysis names its Metrics in a recipe that cannot be left open. */
-export const NOT_IN_DASHBOARD_TEMPLATES: TemplateId[] = ["canvas", "note", "slide", "analysis", "goal", "goals-overview", "goals-check-ins"];
+export const NOT_IN_DASHBOARD_TEMPLATES: TemplateId[] = ["canvas", "note", "slide", "analysis", "goal", "goals-overview", "goals-below-target", "goals-check-ins"];
 
 /** The Dashboard Template a dashboard makes: shared slots, each widget with slot numbers instead of Metrics, where
  * it sits, the widgets left out (by title or view) and what changed on the way. Every note tied to one period or row
