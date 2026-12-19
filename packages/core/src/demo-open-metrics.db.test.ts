@@ -323,7 +323,7 @@ describe("Shares, access requests and Groups among the made-up people", () => {
   it("let Ben ask for a dashboard Sara has not shared, and Sara grant it, with both notices in the Outbox and nothing sent", async () => {
     const before = await demoWalkOutbound();
     await asVisit(async () => {
-      const { id } = await dashboards.createDashboard(sara, "Private dashboard").then((d) => ({ id: d }));
+      const id = await (await import("./dashboards")).createDashboard(sara, "Private dashboard");
       expect(await requestAccess(ben, "dashboard", id)).toMatch(/Asked/);
       const request = (await db().from("access_requests").select("id").eq("workspace_id", DEMO_WORKSPACE_ID).eq("object_id", id).single()).data!.id as number;
       await decideAccess(sara, request, true);
