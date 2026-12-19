@@ -17,7 +17,7 @@ import { myTeamsLink } from "@ziffr/core/teams-people";
 import { teamsOffered } from "@ziffr/core/teams-api";
 import { whatsAppChoiceOffered } from "@ziffr/core/whatsapp-send";
 import { listOwnPersonalWebhooks } from "@ziffr/core/personal-webhooks";
-import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
+import { workspaceName as nameOfWorkspace, workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { CONNECTORS } from "@ziffr/core/connectors/index";
 import { FormPage, SettingsSection } from "@/components/page-templates";
 import { Badge } from "@/components/ui/badge";
@@ -59,6 +59,7 @@ export default async function ChannelsPage() {
     myDeliverySettings(actor), isDemo(), quietHours(actor), myStandIns(actor), myProfile(actor), mailOn(),
     slackConnection(actor), mySlackLink(actor), telegramConnection(actor), myTelegramLink(actor), myTeamsLink(actor), whatsAppChoiceOffered(actor), workspaceQuickAdd(actor),
   ]);
+  const workspaceName = await nameOfWorkspace(actor);
   const channels = channelList({
     demo,
     email: me.email,
@@ -82,11 +83,11 @@ export default async function ChannelsPage() {
     : <span className="text-sm text-muted-foreground">Ask an Admin</span>;
   return (
     <FormPage title="Your channels" sub="Where Ziffr reaches you, and when.">
-      <SettingsSection title="How Ziffr reaches you">
-        <SendChoices viewer={actor.personId} mine={settings.mine} team={settings.team} usable={usable} />
+      <SettingsSection title="How Ziffr reaches you" description="Applies in all your Workspaces.">
+        <SendChoices viewer={actor.personId} account={settings.account} mine={settings.mine} team={settings.team} usable={usable} workspaceName={workspaceName} differs={!demo} />
         <div>
-          <h3 className="text-sm font-semibold">Your channels</h3>
-          <p className="text-sm text-muted-foreground">Only connected ones can be chosen above.</p>
+          <h3 className="text-sm font-semibold">Connected here</h3>
+          <p className="text-sm text-muted-foreground">Only channels connected in this Workspace are listed above; connecting another one is done for each Workspace.</p>
           <ul className="divide-y divide-border">
             {channels.map((c) => <Row key={c.id} name={CONNECTORS[c.id].label} detail={c.detail}>{right(c)}</Row>)}
           </ul>

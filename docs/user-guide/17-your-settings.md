@@ -273,11 +273,13 @@ Dashboards and Decks follow your Appearance too: when it is dark, a [Theme](14-d
 
 ## Your channels
 
-Open **Your settings** and choose **Channels**. It says where Ziffr reaches you in the current Workspace, when, and how you send it numbers. What is sent by email is chosen on [Emails](#emails), which this page links under **What Ziffr sends by email**. You can only change your own.
+Open **Your settings** and choose **Channels**. It says where Ziffr reaches you, when, and how you send it numbers. How Ziffr reaches you is yours in every Workspace you are in, the ones you join later too; the rest of the page is about the current Workspace. What is sent by email is chosen on [Emails](#emails), which this page links under **What Ziffr sends by email**. You can only change your own.
 
 ### Where you get what
 
-A **Delivery** is one message Ziffr sends you through a Connector. Under **How Ziffr reaches you**, **Send everything to** picks one **Channel** for every kind of message, or leaves it to the team (**Team default**). **Choose by type instead** sets your **Delivery Preference** for each kind; it is open already when your choices differ by kind. A change is saved at once.
+A **Delivery** is one message Ziffr sends you through a Connector. Under **How Ziffr reaches you**, **Send everything to** picks one **Channel** for every kind of message, or leaves it to the team (**Team default**). It applies in all your Workspaces. **Choose by type instead** sets your **Delivery Preference** for each kind; it is open already when your choices differ by kind. A change is saved at once.
+
+If you chose a channel that is not connected in the Workspace you are looking at, a line under the setting says so, for example **In Attio Slack is not connected yet, so messages go by email there.** Ziffr never sends by a channel you have no link for; the message goes by the next choice, and your choice stays as it is for your other Workspaces. Under **Different in** this Workspace's name you can set a choice for this Workspace only; **Use my usual choice here** removes it again. That section is open only where such a choice exists.
 
 | Kind | What it covers |
 | --- | --- |
@@ -286,7 +288,7 @@ A **Delivery** is one message Ziffr sends you through a Connector. Under **How Z
 | **Tasks** | Tasks someone assigns to you |
 | **Replies and updates** | Replies in a Thread, proposed Corrections, decisions and tasks that were closed |
 
-Under **Your channels** you see **Email**, **Slack**, **Telegram**, **Teams** (shown only where whoever runs this Ziffr [set up a Teams bot](16-workspace-settings.md#microsoft-teams)) and **WhatsApp**. Each is **Connected**, has **Connect** (it takes you to **Connectors**, where you link your own account), or is **Not set up in this workspace**. Only connected ones can be chosen; a choice you made earlier stays visible, marked **(not connected)**. In the demo every channel is shown as an example.
+Under **Your channels** you see **Email**, **Slack**, **Telegram**, **Teams** (shown only where whoever runs this Ziffr [set up a Teams bot](16-workspace-settings.md#microsoft-teams)) and **WhatsApp**. Each is **Connected**, has **Connect** (it takes you to **Connectors**, where you link your own account), or is **Not set up in this workspace**. The list is about this Workspace (**Connected here**). Only channels connected here can be picked; a choice you made earlier stays visible, marked **(not connected here)**. In the demo every channel is shown as an example.
 
 **Other systems** lists your **Personal Webhooks**, with **Manage**, and offers **Set up a webhook** where the Workspace allows them. A Webhook is not one of the choices above. The ticket system is no longer a choice, because it never sent anything: if you had picked it, the team default applies now.
 

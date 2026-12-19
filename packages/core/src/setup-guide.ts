@@ -7,6 +7,7 @@ import type { Actor } from "./actor";
 import { Forbidden } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { ownWays } from "./own-ways";
 import { canSee } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { choosable } from "./connectors/index";
@@ -44,12 +45,12 @@ async function readFacts(actor: Actor): Promise<SetupFacts> {
   const head = { count: "exact" as const, head: true };
   const [bf, pref, here, test] = await Promise.all([
     db().from("business_functions").select("person_id", head).eq("workspace_id", ws).eq("person_id", me),
-    db().from("delivery_preferences").select("connector").eq("workspace_id", ws).eq("user_id", me).eq("kind", "reminder").order("position"),
+    ownWays(ws, me, ["reminder"]),
     whatWorksHere(actor),
     db().from("deliveries").select("id", head).eq("workspace_id", ws).eq("recipient_id", me).eq("kind", "test").eq("mail_state", "sent"),
   ]);
   // A stored ticket system choice counts as not set, as it does when sending (deliveries.ts).
-  const first = (pref.data ?? []).map((r) => r.connector as string).find(choosable);
+  const first = pref.map((r) => r.connector as string).find(choosable);
   return {
     preferenceReal: Boolean(first) && here.some((x) => x.way === first && x.state === "real"),
     testMessageSent: (test.count ?? 0) > 0,

@@ -54,3 +54,11 @@ export function channelList(f: Facts): Channel[] {
   ];
   return rows.filter((r): r is Channel => Boolean(r));
 }
+
+/** The line under the setting when a way the person chose for every Workspace is not connected in this one: sending skips it
+ * there (the core checks again when it sends), so it says where messages go instead. Null when all of them work here. */
+export function notConnectedHere(account: Pref[], usable: ConnectorId[], workspaceName: string, hasTeamDefault: boolean): string | null {
+  const missing = [...new Set(account.map((p) => p.connector))].filter((c): c is ConnectorId => c !== "email" && c in CONNECTORS && !usable.includes(c as ConnectorId)).map((c) => CONNECTORS[c].label);
+  if (!missing.length) return null;
+  return `In ${workspaceName} ${new Intl.ListFormat("en-GB").format(missing)} ${missing.length === 1 ? "is" : "are"} not connected yet, so messages go by ${hasTeamDefault ? "the team’s choice or email" : "email"} there.`;
+}

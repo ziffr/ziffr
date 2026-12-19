@@ -10,7 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 
 /** The ways chosen for Prompts in order, with a select for each; `list` is empty when the person leaves it to the team.
  * `onChange` gets the whole new list, or null to go back to the team default. */
-export function PromptWays({ list, teamDefault, team, offerTeams, offerWhatsApp, only, disabled, label, onChange }: { /** On a person's own page: just the channels connected for them. */ only?: ConnectorId[]; list: ConnectorId[]; teamDefault: ConnectorId[]; team?: boolean; offerTeams: boolean; /** WhatsApp is connected here (and linked, for a person): only then is it a choice. */ offerWhatsApp: boolean; disabled: boolean; label: string; onChange: (next: ConnectorId[] | null) => void }) {
+export function PromptWays({ list, teamDefault, inheritFrom = "Team default", team, offerTeams, offerWhatsApp, only, disabled, label, onChange }: { /** On a person's own page: just the channels connected for them. */ only?: ConnectorId[]; list: ConnectorId[]; teamDefault: ConnectorId[]; /** What the empty choice follows, in words ("My usual choice" where it follows the person's account-wide choice). */ inheritFrom?: string; team?: boolean; offerTeams: boolean; /** WhatsApp is connected here (and linked, for a person): only then is it a choice. */ offerWhatsApp: boolean; disabled: boolean; label: string; onChange: (next: ConnectorId[] | null) => void }) {
   const shown = list.length ? list : [];
   // Teams is offered only where the server offers it (spec 0076); a way already chosen is always shown.
   const offered = (c: ConnectorId) => shown.includes(c) || (only ? only.includes(c) : (c !== "teams" || offerTeams) && (c !== "whatsapp" || offerWhatsApp));
@@ -18,7 +18,7 @@ export function PromptWays({ list, teamDefault, team, offerTeams, offerWhatsApp,
   return (
     <div className="space-y-1">
       <NativeSelect className="w-full" aria-label={`${label}: first way`} disabled={disabled} value={shown[0] ?? ""} onChange={(e) => onChange(e.target.value ? [e.target.value as ConnectorId, ...shown.slice(1).filter((c) => c !== e.target.value)] : null)}>
-        {!team && <option value="">{teamDefault.length ? `Team default (${teamDefault.map((c) => CONNECTORS[c].label).join(", ")})` : "Default: every way you’ve connected"}</option>}
+        {!team && <option value="">{teamDefault.length ? `${inheritFrom} (${teamDefault.map((c) => CONNECTORS[c].label).join(", ")})` : "Default: every way you’ve connected"}</option>}
         {CHOOSABLE_CONNECTOR_IDS.filter(offered).map((c) => <option key={c} value={c}>{CONNECTORS[c].label}</option>)}
       </NativeSelect>
       {shown.length > 0 && Array.from({ length: Math.min(shown.length + 1, MAX_PROMPT_WAYS) - 1 }, (_, i) => i + 1).map((slot) => (

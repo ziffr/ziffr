@@ -19,6 +19,7 @@ import { AlertNotPausedError } from "./workspace-import-after";
 import type { AlertCondition } from "./alert-rules";
 import { DataDownloadLimit, DataSignInTooOld, assertOwnAccount, type Myself } from "./personal-data";
 import { db } from "./db";
+import { ownWays } from "./own-ways";
 import { recordInstallationEventStrict } from "./installation-admins";
 import { listPackDrafts } from "./pack-drafts";
 import { setPreference } from "./questions";
@@ -104,11 +105,12 @@ export async function exportPersonMove(me: Myself, options: { sessionStartedAt: 
   const ambiguous = all.filter((p) => nameCount.get(p.name.toLowerCase())! > 1).length;
   for (const place of all.filter((p) => nameCount.get(p.name.toLowerCase()) === 1)) {
     const actor: Actor = { personId, workspaceId: place.id, role: place.role };
-    const { data: prefs, error: e1 } = await db().from("delivery_preferences").select("kind, connector, position").eq("workspace_id", place.id).eq("user_id", personId).order("position");
+    // What they hear by there: their override, else their account-wide choice (own-ways.ts).
+    const prefs = await ownWays(place.id, personId);
     const { data: hooks, error: e2 } = await db().from("webhooks").select("name").eq("workspace_id", place.id).eq("owner_id", personId).order("created_at");
-    if (e1 || e2) throw new Error(FAILED);
+    if (e2) throw new Error(FAILED);
     const byKind = new Map<string, string[]>();
-    for (const r of (prefs ?? []) as Row[]) byKind.set(r.kind as string, [...(byKind.get(r.kind as string) ?? []), r.connector as string]);
+    for (const r of prefs as Row[]) byKind.set(r.kind as string, [...(byKind.get(r.kind as string) ?? []), r.connector as string]);
     const mine = await listMyAlerts(actor, undefined, { offered: true });
     offered += mine.filter((a) => a.offered).length;
     const drafts = await listPackDrafts(actor).catch((e) => { if (e instanceof Forbidden) return []; throw e; });
@@ -179,9 +181,7 @@ async function plan(personId: string, file: Uint8Array | string): Promise<{ repo
     const actor: Actor = { personId, workspaceId: place.id, role: place.role };
     const step: Step = { actor, prefs: [], alerts: [] };
     // Delivery: only email is set (no connection is needed); a way that needs a chat channel waits until the person connects it here; never over a choice made here.
-    const { data: own, error } = await db().from("delivery_preferences").select("kind").eq("workspace_id", place.id).eq("user_id", personId);
-    if (error) throw new Error(FAILED);
-    const chosen = new Set(((own ?? []) as Row[]).map((r) => r.kind));
+    const chosen = new Set((await ownWays(place.id, personId)).map((r) => r.kind));
     for (const d of w.deliveryPreferences) {
       if (chosen.has(d.kind) || !d.ways.length || d.ways.some((x) => x !== "email")) report.deliveryPreferencesToChoose++;
       else { step.prefs.push({ kind: d.kind, ways: ["email" as ConnectorId] }); report.deliveryPreferencesToSet++; }

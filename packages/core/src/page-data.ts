@@ -16,6 +16,7 @@ import { openWorkflowRows } from "./workflow-rows";
 import { guestWorkflowIds } from "./period-timeline";
 import { feedIdsAmong } from "./feed-people";
 import { db } from "./db";
+import { ownWays } from "./own-ways";
 import { withoutRound } from "./approval-takers";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
@@ -122,7 +123,9 @@ export async function connectorsView(actor: Actor) {
   // A form link in an older Prompt's text opens its recipient's form: only they see it.
   const shown = visible.map((d) => (d.recipient_id === actor.personId ? d : { ...d, body: String(d.body).replace(/\S*\/submit\/tk-[A-Za-z0-9_-]+/g, "[their personal form link]") }));
   // A Guest sees their own Delivery Preferences and the team default, not every member's (rule 3).
-  const prefsShown = (prefs ?? []).filter((p) => choosable(p.connector) && (actor.role !== "guest" || p.user_id === null || p.user_id === actor.personId));
+  // The viewer's own account-wide choice shows as theirs here too, where they have no override of their own for that kind.
+  const mineAcross = (await ownWays(ws, actor.personId)).filter((r) => !(prefs ?? []).some((p) => p.user_id === actor.personId && p.kind === r.kind));
+  const prefsShown = [...(prefs ?? []), ...mineAcross.map((r) => ({ user_id: actor.personId, kind: r.kind, connector: r.connector as string, position: r.position }))].filter((p) => choosable(p.connector) && (actor.role !== "guest" || p.user_id === null || p.user_id === actor.personId));
   return { prefs: prefsShown, deliveries: await withoutOthersNames(actor, shown), tokens: own, isAdmin: await isAdmin(actor) };
 }
 

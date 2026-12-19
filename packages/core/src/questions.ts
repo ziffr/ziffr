@@ -159,11 +159,12 @@ export async function markTaskDone(actor: Actor, actionId: number, source: Chang
   if (!(await finishTask(actor.workspaceId, Number(actionId), actor.personId, source, note, actor.viaKey ? { limited: true, via: actor.viaLabel ?? "an assistant" } : {}))) throw new Error("That task is not open, or it is not yours.");
 }
 
-/** Where a person hears about each kind of message. A person sets their own; the team default (personId null) is
+/** Where a person hears about each kind of message. A person sets their own (account-wide with `scope` "account", else for
+ * this Workspace only, an override there); the team default (personId null) is
  * set by owners and admins. A null or empty choice removes the preference, so the team's applies. Prompts (kind
  * "reminder") take a list of ways in order, each once: the Prompt goes by all of them and only the first sends
  * reminders; every other kind has one way. */
-export async function setPreference(actor: Actor, personId: string | null, kind: PreferenceKind, connector: ConnectorId | ConnectorId[] | null) {
+export async function setPreference(actor: Actor, personId: string | null, kind: PreferenceKind, connector: ConnectorId | ConnectorId[] | null, scope: "workspace" | "account" = "workspace") {
   const ways = connector === null ? [] : Array.isArray(connector) ? connector : [connector];
   const valid = ways.every(choosable) && new Set(ways).size === ways.length && ways.length <= (kind === "reminder" ? MAX_PROMPT_WAYS : 1);
   if (!KINDS.includes(kind) || !valid) throw new Forbidden();
@@ -174,6 +175,16 @@ export async function setPreference(actor: Actor, personId: string | null, kind:
     if (!ways.length) throw new Forbidden();
   } else if (personId !== actor.personId) throw new Forbidden();
   const ws = actor.workspaceId;
+  // Account-wide (GLOSSARY: Delivery Preference): the person's own choice for every Workspace they are in, saved with no
+  // Workspace. Only for the actor themselves, never for the team; the demo's people are made up, so there it stays in the demo.
+  if (scope === "account" && personId !== null && ws !== DEMO_WORKSPACE_ID) {
+    await db().from("delivery_preferences").delete().eq("user_id", personId).eq("kind", kind).is("workspace_id", null);
+    if (ways.length) {
+      const { error } = await db().from("delivery_preferences").insert(ways.map((c, position) => ({ user_id: personId, kind, connector: c, position, workspace_id: null })));
+      if (error) throw new Error("Your choice could not be saved. Try again.");
+    }
+    return;
+  }
   if (personId === null) await db().from("delivery_preferences").delete().is("user_id", null).eq("kind", kind).eq("workspace_id", ws);
   else await db().from("delivery_preferences").delete().eq("user_id", personId).eq("kind", kind).eq("workspace_id", ws);
   if (ways.length) {
