@@ -3,6 +3,7 @@
 // The key is typed into a password field, never prefilled, and after saving only its last four characters show. The core decides.
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { RemoveKeyConfirm } from "@/components/remove-key-confirm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { shown, unwrap } from "@/lib/action-error";
@@ -41,15 +42,7 @@ export function OrganisationKeyButtons({ providerName, set }: { providerName: st
         </div>
       )}
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
-      {removing && (
-        <div role="alertdialog" aria-label="Remove the key" className="flex flex-col gap-2 rounded-md border p-3 text-sm">
-          <p>Remove the Organisation&apos;s key? Workspaces that have copied it keep their own copy.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="destructive" className="min-h-11" disabled={pending} onClick={() => run(() => removeOrganisationAskKey(), "Key removed", () => setEditing(true))}>Yes, remove it</Button>
-            <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={() => setRemoving(false)}>Keep it</Button>
-          </div>
-        </div>
-      )}
+      {removing && <RemoveKeyConfirm question="Remove the Organisation's key? Workspaces that have copied it keep their own copy." pending={pending} onYes={() => run(() => removeOrganisationAskKey(), "Key removed", () => setEditing(true))} onKeep={() => setRemoving(false)} />}
     </>
   );
 }

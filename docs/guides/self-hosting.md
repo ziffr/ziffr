@@ -684,7 +684,7 @@ Two keys can change without taking Ziffr down. Neither is on a schedule you must
 1. Keep the old key somewhere safe. Make a new one: `openssl rand -base64 32`.
 2. Set `ZIFFR_SECRETS_KEY_PREVIOUS` to the old key and `ZIFFR_SECRETS_KEY` to the new one, and restart. With Docker, put both in the settings file: a value there wins over the key kept in the `ziffr_keys` volume, which still holds the old one, so do not rely on the volume any more and back the new key up apart from the database.
 3. The job ([scheduled jobs](jobs.md)) wraps every Workspace Key again under the new key, one row per Workspace, within a few runs. Watch the Installation settings page, under Encryption of Workspaces: it says when no Workspace Key is wrapped under the previous key any more. The job's answer counts the keys it could not open (`rewrapFailed`).
-4. Then remove `ZIFFR_SECRETS_KEY_PREVIOUS` and restart. Slack bot tokens and the Installation's own sealed settings are sealed again as they are used ([Slack](slack.md)); check them before the old key goes.
+4. Then remove `ZIFFR_SECRETS_KEY_PREVIOUS` and restart. Slack bot tokens and the Installation's own sealed settings are sealed again as they are used ([Slack](slack.md)); an Organisation's Model Key for Ask Ziffr is sealed again by the same job (its answer counts them as `organisationKeys`, with `unopenable` for one that no longer opens, which its Organisation Admin replaces). Check them before the old key goes.
 
 Start with the new key alone, without the old one in `ZIFFR_SECRETS_KEY_PREVIOUS`, and no Workspace can be opened: put the old key back as previous at once, nothing is lost as long as you still have it.
 

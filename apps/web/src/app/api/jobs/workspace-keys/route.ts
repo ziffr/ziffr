@@ -3,6 +3,7 @@
 // (lib/jobs.ts); anyone else gets a bare 404. It answers only counts, and `waiting: true` while the Installation has no
 // ZIFFR_SECRETS_KEY.
 import { reencryptionJob } from "@ziffr/core/workspace-key-job";
+import { resealOrganisationModelKeys } from "@ziffr/core/organisation-model-key";
 import { finishPendingGoalScrubs } from "@ziffr/core/goal-words-scrub";
 import { jobAuthorized, jobNotFound } from "@/lib/jobs";
 
@@ -16,5 +17,7 @@ export async function POST(req: Request) {
   const keys = await reencryptionJob({ seconds: 45 });
   // Also here, with or without a key: an erase for good of a Value Note whose stored Goal words were not all emptied is finished (counts only).
   const goalScrubs = await finishPendingGoalScrubs(20, { seconds: Math.max(1, 55 - (Date.now() - started) / 1000) }).catch(() => ({ finished: 0, failed: 1 }));
-  return Response.json({ ...keys, goalScrubs }, { headers: { "cache-control": "no-store" } });
+  // Organisation Model Keys are sealed with ZIFFR_SECRETS_KEY itself: sealed again here after a rotation, so an unused one survives removing the old key.
+  const organisationKeys = await resealOrganisationModelKeys().catch(() => ({ checked: 0, unopenable: 1 }));
+  return Response.json({ ...keys, goalScrubs, organisationKeys }, { headers: { "cache-control": "no-store" } });
 }

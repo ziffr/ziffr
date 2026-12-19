@@ -32,7 +32,9 @@ export default async function OrganisationAskZiffrPage() {
     <ListPage title="Ask Ziffr key" sub={`One ${providerName} key for ${organisation.name}. Each Workspace chooses for itself whether to use it.`} keepOnPhone>
       <Card className="gap-3 p-4">
         <h2 className="text-base font-semibold">Organisation key</h2>
-        {status.set ? (
+        {status.set && !status.openable ? (
+          <p role="alert" className="text-sm text-destructive">The key could not be opened. Replace it.</p>
+        ) : status.set ? (
           <p className="break-words text-sm">{providerName} key ending …{status.lastFour}, set on {formatDate(status.setAt)}.{status.lastOkAt ? ` Last worked on ${formatDate(status.lastOkAt)}.` : ""}</p>
         ) : (
           <p className="text-sm text-muted-foreground">No key yet.</p>
