@@ -6,9 +6,12 @@
 // way, and whoever a code takes one from is emailed too (connection-notices.ts).
 import { assertNotMadeUp } from "./made-up-person";
 import { randomBytes } from "node:crypto";
-import type { Actor, WorkspaceRoleName } from "./actor";
+import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { slackAccountName } from "./connection-notice-words";
 import { tellConnected, tellDisconnected } from "./connection-notices";
+import { recordAudit } from "./audit-log";
+import { organisationOfSlackWorkspace } from "./slack-connection";
+import { unlinkSlackAccount } from "./slack-organisation";
 import { db } from "./db";
 import { addressIn } from "./mail";
 import { callSlack, SlackError } from "./slack-api";
@@ -44,6 +47,8 @@ export async function slackUserFor(bot: SlackBot, personId: string): Promise<Sla
     if (link.matched_by === "code" && member) return { userId: link.slack_user_id, by: "code" };
     if (link.matched_by === "email" && address && link.email === address.toLowerCase()) return { userId: link.slack_user_id, by: "email" };
   }
+  // They disconnected their own account: nobody finds it again by address until they link one with a code themselves.
+  if (await autoLinkStopped(ws, personId)) return { userId: null, why: "They disconnected their Slack account." };
   if (!address) return { userId: null, why: member ? "No address to find them on Slack by." : "They are not in this workspace, or have no address." };
   let user: { id?: unknown; deleted?: unknown; is_bot?: unknown; team_id?: unknown; profile?: { email?: unknown } };
   try {
@@ -92,6 +97,12 @@ async function keepMatch(row: { workspace_id: string; person_id: string; slack_u
   const same = await theirs().eq("slack_user_id", row.slack_user_id).select("person_id");
   // No row of the person's own: the conflict is someone else being that Slack user.
   return { error: same.error ?? (same.data?.length ? null : added.error), changed: false };
+}
+
+/** Whether the person disconnected their own Slack account here and has not linked one since. */
+async function autoLinkStopped(workspaceId: string, personId: string): Promise<boolean> {
+  const { data } = await db().from("slack_auto_link_stops").select("person_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
+  return Boolean(data);
 }
 
 /** A Slack account as a notice names it, with the connected Slack workspace's name. */
@@ -170,6 +181,8 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
   const linkedAt = new Date();
   const { error } = await db().from("slack_links").upsert({ workspace_id: ws, person_id: c.person_id, team_id: bot.teamId, slack_user_id: slackUserId, matched_by: "code", email: null, linked_at: linkedAt.toISOString() }, { onConflict: "workspace_id,person_id" });
   if (error) return null;
+  // They linked an account themselves: finding one by address is allowed again.
+  await db().from("slack_auto_link_stops").delete().eq("workspace_id", ws).eq("person_id", c.person_id);
   if (before?.slack_user_id !== slackUserId) {
     // Only for the name in the email: a connection stands whether or not Slack gives it.
     const user = await callSlack("users.info", { user: slackUserId }, bot.token).then((r) => r.user, () => null);
@@ -198,10 +211,33 @@ export async function slackOptBackIn(actor: Actor): Promise<void> {
   await db().from("slack_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }
 
-/** Forgets the actor's link to Slack in their workspace; Slack messages then find them by address again, if at all. */
+/** The person disconnects their own Slack account (spec 0007, spec 0095): ends only their own link in this Workspace and
+ * on the Organisation's Slack team, drops the code they had waiting, forgets what Ask Ziffr remembered from Slack and
+ * any Chat Proposal still open there, and notes that Slack must not find them by address again until they link an
+ * account themselves with a code. Nobody else's link and not the Slack connection are touched. Doing it twice
+ * changes and records nothing more. */
 export async function unlinkSlack(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
+  if (actor.key) throw new Forbidden("A key does not disconnect a Slack account.");
+  const ws = actor.workspaceId, me = actor.personId;
+  const { data: ended } = await db().from("slack_links").delete().eq("workspace_id", ws).eq("person_id", me).select("person_id");
+  let had = Boolean(ended?.length);
+  const places = [ws];
+  const org = await organisationOfSlackWorkspace(ws);
+  if (org) {
+    const { data: teams } = await db().from("slack_account_links").select("team_id").eq("organisation_id", org.id).eq("person_id", me);
+    for (const t of teams ?? []) { await unlinkSlackAccount(actor, org.id, t.team_id as string); had = true; }
+    if (teams?.length) {
+      const { data: all } = await db().from("workspaces").select("id").eq("organisation_id", org.id);
+      for (const w of all ?? []) if (!places.includes(w.id as string)) places.push(w.id as string);
+    }
+  }
+  await db().from("slack_link_codes").delete().eq("workspace_id", ws).eq("person_id", me);
+  await db().from("slack_auto_link_stops").upsert({ workspace_id: ws, person_id: me }, { onConflict: "workspace_id,person_id", ignoreDuplicates: true });
+  // What was said to Ziffr from that Slack account is not kept for the next one: no open proposal runs, no turn is remembered.
+  await db().from("chat_proposals").update({ state: "expired", decided_at: new Date().toISOString() }).in("workspace_id", places).eq("person_id", me).eq("app", "slack").in("state", ["preparing", "open"]);
+  await db().from("ask_dialog_turns").delete().in("workspace_id", places).eq("person_id", me).eq("app", "slack");
+  if (had) await recordAudit(ws, me, { kind: "slack.account_left", object: { type: "person", id: me, name: null } });
 }
 
 /** The one Workspace a Slack user is linked in among those that use this Slack team, for a value sent without being asked: null where they are linked in none, or in several (which one is meant is never guessed). */

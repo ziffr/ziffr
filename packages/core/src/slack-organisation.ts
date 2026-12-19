@@ -76,8 +76,8 @@ export async function mySlackAccountLink(actor: Actor, organisationId: string, t
   return data ? { organisationId: data.organisation_id, teamId: data.team_id, slackUserId: data.slack_user_id, matchedBy: data.matched_by, linkedAt: data.linked_at } : null;
 }
 
-/** What linking came to: made, or the Slack user already is someone else's here (nobody is guessed). */
-export type SlackLinkOutcome = "linked" | "taken";
+/** What linking came to: made, the Slack user already is someone else's here (nobody is guessed), or the person disconnected their own account and only a code link may bring one back. */
+export type SlackLinkOutcome = "linked" | "taken" | "stopped";
 
 /** Links the acting person to a Slack user on the Slack team the Organisation holds, once for every Workspace of the
  * Organisation they are a member of. The person must be a member of one of its Workspaces now and the team must be the
@@ -91,6 +91,11 @@ export async function linkSlackAccount(actor: Actor, input: { organisationId: st
   const { data: held } = await db().from("slack_installations").select("team_id").eq("organisation_id", input.organisationId).eq("team_id", input.teamId).is("revoked_at", null).maybeSingle();
   // One answer for a team that is not held, a person who is not in the Organisation, and a person in none of its Workspaces.
   if (!held || !(await isInOrganisation(actor.personId, input.organisationId))) throw new Forbidden("That Slack account cannot be linked.");
+  // A person who disconnected their own Slack account is not matched by address again; a code they send clears that.
+  const { data: workspaces } = await db().from("workspaces").select("id").eq("organisation_id", input.organisationId);
+  const ids = (workspaces ?? []).map((w) => w.id as string);
+  if (input.matchedBy === "code") await db().from("slack_auto_link_stops").delete().eq("person_id", actor.personId).in("workspace_id", ids);
+  else if (ids.length && (await db().from("slack_auto_link_stops").select("person_id").eq("person_id", actor.personId).in("workspace_id", ids).limit(1)).data?.length) return "stopped";
   const row = { organisation_id: input.organisationId, person_id: actor.personId, team_id: input.teamId, slack_user_id: input.slackUserId, matched_by: input.matchedBy, email, linked_at: new Date().toISOString() };
   let { error } = await db().from("slack_account_links").upsert(row, { onConflict: "organisation_id,person_id,team_id" });
   if (error?.code === "23505") {

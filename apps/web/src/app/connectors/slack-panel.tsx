@@ -83,7 +83,7 @@ export function SlackPanel({ connection, link, stopped, notice, holder, organisa
       ) : (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <Button size="sm" variant={link ? "ghost" : "outline"} className={link ? QUIET : TAP} disabled={pending} onClick={() => run(async () => setCode(unwrap(await slackLinkCode())))}>{link ? "Link another account" : "Link my Slack account"}</Button>
-          {link && <Button size="sm" variant="ghost" className={QUIET} disabled={pending} onClick={() => run(() => unlinkSlack(), "Slack forgot you here")}>Forget me on Slack</Button>}
+          {link && <Button size="sm" variant="ghost" className={QUIET} disabled={pending} onClick={async () => { if (await confirm({ title: "Disconnect my Slack account?", description: "Ziffr stops reaching you on Slack, and what you sent from it is no longer answered. Only your own account is disconnected. Ziffr will not look for you on Slack by your email address again until you link an account yourself here.", confirmLabel: "Disconnect my Slack account" })) run(() => unlinkSlack(), "Your Slack account is disconnected"); }}>Disconnect my Slack account</Button>}
         </div>
       ))}
     </>

@@ -1114,7 +1114,7 @@ The Workspace of an Assistant Connection that a read uses when the assistant nam
 _Avoid_: Home workspace, main workspace
 
 **Chat Connection**:
-One person's account in one chat app (a Slack user, a Telegram account, a WhatsApp number) linked to their Ziffr person once, serving the Workspaces where they are a member and that use the app. Membership is read at every message, never remembered, so leaving a Workspace takes it away at once. Planned (spec 0112): until it is built, a chat link is still made per Workspace. It also serves Ask Ziffr: the chat account says who is asking.
+One person's account in one chat app (a Slack user, a Telegram account, a WhatsApp number) linked to their Ziffr person once, serving the Workspaces where they are a member and that use the app. Membership is read at every message, never remembered, so leaving a Workspace takes it away at once. A person can end their own at any time (Slack: "Disconnect my Slack account"); Ziffr then does not find them again by email address until they link one themselves. Planned (spec 0112): until it is built, a chat link is still made per Workspace. It also serves Ask Ziffr: the chat account says who is asking.
 _Avoid_: Session, integration, account link
 
 **Ask Ziffr** (spec 0119):
