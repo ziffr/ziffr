@@ -92,7 +92,7 @@ export async function askAgain(actor: Actor, input: { metricId: unknown; start: 
     if (error) throw new Error("Asking did not work. Try again.");
     if (!claimed) continue;
     // One rest per person across Metrics too: nobody gets a second message from a press within ten minutes of another.
-    const { data: recent, error: recentError } = await db().from("prompts").select("id").eq("submitter_id", submitterId).gte("sent_at", new Date(at.getTime() - 10 * 60_000).toISOString()).limit(1);
+    const { data: recent, error: recentError } = await db().from("prompts").select("id, metrics!inner(workspace_id)").eq("metrics.workspace_id", actor.workspaceId).eq("submitter_id", submitterId).gte("sent_at", new Date(at.getTime() - 10 * 60_000).toISOString()).limit(1);
     if (recentError) {
       await db().from("ask_again_claims").delete().eq("metric_id", m.id).eq("submitter_id", submitterId);
       throw new Error("Asking did not work. Try again.");

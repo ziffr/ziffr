@@ -128,6 +128,15 @@ describe("askAgain rest", () => {
     await db().from("ask_again_claims").delete().eq("metric_id", t.shown.id);
     expect((await askAgain(t.owner, { metricId: t.shown.id, start: row.start }, NOW)).asked).toBe(0);
   });
+  it("is not rested by a Prompt the same person got in another Workspace", async () => {
+    const t = await setup();
+    const other = await workspace();
+    cleanups.push(other.cleanup);
+    const oMetric = await other.metric(await other.person("owner"), { name: "Elsewhere", period: "month", created_at: LONG_AGO });
+    await db().from("prompts").insert({ metric_id: oMetric.id, submitter_id: t.benId, source: "email", text: "x", period_start: "2026-10-01", sent_at: NOW.toISOString() });
+    const row = (await overdueBoard(t.owner, { metricSource: "all" }, NOW)).overdue.find((r) => r.name === "Revenue")!;
+    expect((await askAgain(t.owner, { metricId: t.shown.id, start: row.start }, NOW)).asked).toBeGreaterThan(0);
+  });
   it("fails closed when the claim cannot be made", async () => {
     const t = await setup();
     const start = (await overdueBoard(t.owner, { metricSource: "all" }, NOW)).overdue.find((r) => r.name === "Revenue")!.start;
