@@ -14,6 +14,8 @@ node_modules
 coverage
 # the phone check (apps/web/phone): screenshots of failed pages
 apps/web/test-results/
+# the UI tests with several people (apps/web/e2e): saved sessions and failure output
+apps/web/test-results-e2e/
 # mutation testing (Stryker): its sandbox and reports
 .stryker-tmp/
 packages/core/reports/
