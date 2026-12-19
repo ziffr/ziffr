@@ -9,6 +9,7 @@ import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { submittingKeyNames } from "@ziffr/core/access-keys";
 import { feedNames } from "@ziffr/core/feeds";
 import { pastedValueIds } from "@ziffr/core/paste-values";
+import { notRecordedLines } from "@ziffr/core/reply-notices";
 import { formatValue, SOURCE_LABEL } from "@ziffr/core/format";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import type { Actor } from "@ziffr/core/actor";
@@ -44,13 +45,15 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
   paste: boolean;
 }) {
   const obs = (await getLastValues(metric.id, 12)).reverse();
-  const [pasted, keyNames, feeds, notes] = await once(() => Promise.all([
+  const [pasted, keyNames, feeds, notes, notRecorded] = await once(() => Promise.all([
     pastedValueIds(actor, metric.id, obs.map((o) => o.id)),
     // Which program sent a value: the names of the Access Keys behind this Metric's values (spec 0002).
     submittingKeyNames(actor, metric.id),
     // Feeds are Submitters but nobody's colleague: the names of those that sent a value shown here.
     feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]),
     metricNotes(actor, metric, { history: true, rows: obs, points }),
+    // A plain line on a question whose email reply came from another address: only for the person asked and the asker.
+    notRecordedLines(actor, actions.map((a) => a.id)),
   ]));
   const pastedSet = new Set(pasted);
   const peopleById: Record<string, Profile> = { ...known };
@@ -95,6 +98,7 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
                   <span className="text-xs text-muted-foreground max-sm:ml-6">{periodLabel(a.period_start, metric.period, yearStart, true)}</span>
                   <span className="whitespace-nowrap"><Person p={peopleById[a.assignee_id]} /></span>
                 </Link>
+                {notRecorded[a.id] && <p className="pb-2.5 pl-6 text-xs text-muted-foreground">{notRecorded[a.id]}</p>}
               </li>
             ))}
           </ul>

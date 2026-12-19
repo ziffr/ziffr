@@ -28,6 +28,7 @@ import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { periodValueNotes } from "@ziffr/core/value-notes";
 import { handOverOffer } from "@ziffr/core/approval-hand-over";
 import type { Actor } from "@ziffr/core/actor";
+import { NotRecordedLine } from "./not-recorded-line";
 import { HandOverApproval } from "@/components/hand-over-approval";
 import { PeriodValueNotes } from "@/components/period-value-notes";
 import { periodRecordUrl } from "@/lib/period-record-url";
@@ -107,6 +108,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
           <div>
             <div className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{people[a.asker_id]?.name}</span> {a.kind === "task" && a.purpose !== "approval" ? "assigned" : "asked"} <span className="font-medium text-foreground">{people[a.assignee_id]?.name}</span> {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}</div>
             <h1 className="mt-0.5 text-lg font-semibold">{a.purpose === "approval" ? approvalQuestionForWeb(a.question) : a.question}</h1>
+            <NotRecordedLine actor={actor} actionId={a.id} />
           </div>
         </div>
         {/* The decision comes before the chart, so on a phone it is on the first screen (phone-first 9). */}
