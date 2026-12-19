@@ -10,6 +10,7 @@ import { periodLabel } from "@ziffr/core/periods";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { runAsk, type LoopDeps } from "./loop";
+import { realProposeEnv } from "./propose-real";
 import { periodOf, toolsAs } from "./reads";
 
 /** The real dependencies of the loop. */
@@ -19,6 +20,7 @@ export const realDeps: LoopDeps = {
   record: (actor, r) => recordAsk(actor, r),
   chat: (provider, key, request) => modelChat(provider, key, request),
   tools: toolsAs,
+  propose: realProposeEnv,
   async writer(actor) {
     const [style, yearStart] = await Promise.all([numberStyleOf(actor.workspaceId), yearStartOf(actor.workspaceId)]);
     return {
@@ -32,7 +34,7 @@ export const realDeps: LoopDeps = {
 };
 
 /** The hook this package gives the open core: runs the model loop for one question; no key, a switch off or a plan without the feature gives step 5's fixed reply. */
-export const askOwnKey: AskOwnKeyHook = async ({ actor, question, app }) => runAsk(realDeps, actor, question, app);
+export const askOwnKey: AskOwnKeyHook = async ({ actor, question, app, source }) => runAsk(realDeps, actor, question, app, source);
 
 /** Registers the hook with the open core; called once when the server starts. */
 export function registerAskZiffr(): void {

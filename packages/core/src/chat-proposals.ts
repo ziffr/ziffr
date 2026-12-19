@@ -37,12 +37,22 @@ export const CHAT_PROPOSAL_MAX_VALUES = 10;
 /** What one press names: the person is the acting one; the rest must be those of the message that carried the button. */
 export type ChatPress = { app: ChatProposalApp; conversationId: string; messageId: string; eventId: string };
 
-/** What the executor does for a proposal that is claimed (ticket 4 writes the real one; the tests use a stub). */
+/** How long an earlier run of a proposal may make no progress before a retried press takes it over (as BATCH_STALE_SECONDS for a key). */
+export const PROPOSAL_RUN_STALE_SECONDS = 60;
+
+/** The hold a press has on a claimed proposal's run: its owner id (needed to end the proposal), the items an earlier run took, and whether it took one over. */
+export type ChatRunHandle = { owner: string; done: { metric: string; status: string; period?: string; code?: string }[]; resumed: boolean };
+/** Thrown by a run that is no longer the owner (another press took over): it must stop and end nothing. */
+export class LostChatRun extends Error {}
+
+/** What the executor does for a proposal that is claimed (chat-proposal-run.ts is the real one; tests may use a stub). */
 export type ChatProposalExecutor = {
   /** Null while what the summary showed is still true, else the plain words for why it is not (the change is not run). */
-  stale(actor: Actor, args: unknown, before: unknown): Promise<string | null>;
-  /** Runs the change as the person; the sentence is what is said back, the result goes on the row (counts and ids, no values). */
-  run(actor: Actor, args: unknown, proposalId: string): Promise<{ sentence: string; result: Record<string, unknown> }>;
+  stale(actor: Actor, args: unknown, before: unknown, skip?: number): Promise<string | null>;
+  /** Runs the change as the person; the sentence is what is said back, the result goes on the row (counts and ids, no values).
+   * `outcome` "refused": nothing was written (the proposal ends refused and gives back what it held against the cap); "busy": an earlier
+   * run of the same proposal still makes progress, so nothing runs and the proposal stays claimed for the retry. Default: "done". */
+  run(actor: Actor, args: unknown, proposalId: string, handle: ChatRunHandle): Promise<{ sentence: string; result: Record<string, unknown>; outcome?: "done" | "refused" | "busy" }>;
 };
 
 /** A check that says no in plain words, or null where it has nothing against it. */
@@ -189,15 +199,33 @@ export async function confirmChatProposal(actor: Actor, id: string, press: ChatP
   const { data, error } = await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: press.app, p_conversation: press.conversationId, p_message: press.messageId, p_event: press.eventId });
   if (error) throw new Error("That could not be saved. Try again in a moment.");
   const claim = data as Claim;
-  if (claim.outcome === "resume") return { sentence: SAID.busy, ran: false, ignored: false };
-  if (claim.outcome !== "claimed" || !claim.id || !claim.args || !claim.before || !claim.args_hash || !isKind(claim.kind)) {
+  // A retry of the very press that claimed it, while no result is on the row: the executor runs again, and its own `once`-like progress makes
+  // that safe (what was written is not written again).
+  if ((claim.outcome !== "claimed" && claim.outcome !== "resume") || !claim.id || !claim.args || !claim.before || !claim.args_hash || !isKind(claim.kind)) {
     if (claim.ended_now) await audit(actor, { kind: "ask_ziffr.proposal_expired", object: { type: "person", id: actor.personId }, details: { change: claim.kind ?? "" } });
     return { sentence: sentenceFor(claim.outcome), ran: false, ignored: claim.outcome === "none" };
   }
+  // Ownership of the run comes before any step that can end the proposal: a retried press that meets a live run answers busy and ends nothing.
+  const owner = randomUUID();
+  const { data: held, error: heldError } = await db().rpc("chat_proposal_progress_start", { p_id: id, p_workspace: actor.workspaceId, p_owner: owner, p_stale: PROPOSAL_RUN_STALE_SECONDS });
+  if (heldError) throw new Error("That could not be saved. Try again in a moment.");
+  if (!held) return { sentence: SAID.busy, ran: false, ignored: false };
+  const handle: ChatRunHandle = { owner, done: Array.isArray((held as { progress?: unknown }).progress) ? (held as { progress: ChatRunHandle["done"] }).progress : [], resumed: !!(held as { resumed?: boolean }).resumed };
   const finish = async (to: "confirmed" | "refused" | "failed", result: Record<string, unknown>) => {
-    await db().rpc("chat_proposal_finish", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_to: to, p_result: result });
+    const { data: ended, error: endError } = await db().rpc("chat_proposal_finish", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_to: to, p_result: result, p_owner: owner });
+    if (endError) throw new Error("That could not be saved. Try again in a moment.");
+    // Not ours any more (taken over): the other run ends it; nothing here may end it or give its reservation back.
+    if (!ended) throw new LostChatRun();
   };
   const refuse = async (reason: string, words: string): Promise<ChatPressAnswer> => {
+    // An earlier run of this proposal may have written: the proposal then ends with what is known, and its reservation stays counted.
+    const wrote = handle.done.filter((t) => t.status === "recorded" || t.status === "awaiting_approval" || t.status === "undone" || t.status === "unknown" || (t.status === "refused" && (t.code === "failed" || t.code === "locked")));
+    if (wrote.length) {
+      const recorded = handle.done.filter((t) => t.status === "recorded" || t.status === "awaiting_approval" || t.status === "undone").length;
+      await finish("failed", { reason, recorded, unsure: wrote.length - recorded });
+      await audit(actor, { kind: "ask_ziffr.proposal_confirmed", object: { type: "person", id: actor.personId }, details: { change: claim.kind ?? "", recorded } });
+      return { sentence: `${words} ${recorded ? `${recorded} of the values were already recorded and stay recorded.` : ""} ${wrote.length > recorded ? "For some I could not confirm what happened." : ""} Please check in Ziffr.`.replace(/\s+/g, " ").trim(), ran: false, ignored: false };
+    }
     await finish("refused", { reason });
     await audit(actor, { kind: "ask_ziffr.proposal_refused", object: { type: "person", id: actor.personId }, details: { change: claim.kind ?? "", reason } });
     return { sentence: words, ran: false, ignored: false };
@@ -210,15 +238,26 @@ export async function confirmChatProposal(actor: Actor, id: string, press: ChatP
     const beforeText = typeof row?.before === "string" ? row.before : null;
     // What is run must be what was proposed: the keyed hash of the opened arguments must be the stored one.
     if (argsText === null || beforeText === null || !(await argsHashMatches(actor.workspaceId, claim.kind, argsText, claim.args_hash))) return await refuse("changed", SAID.none);
-    const stale = await deps.executor.stale(actor, JSON.parse(argsText), JSON.parse(beforeText));
+    // Every entry, the first and a retry, looks again before anything is written: a retry minutes later refuses what changed or ran out of time.
+    // What an earlier run already took is not looked at again (it is no change).
+    if (handle.resumed && handle.done.length === 0) {
+      const { data: timing } = await db().from("chat_proposals").select("expires_at").eq("id", id).maybeSingle();
+      if (timing && new Date(String(timing.expires_at)).getTime() < Date.now()) return await refuse("expired", SAID.expired);
+    }
+    const stale = await deps.executor.stale(actor, JSON.parse(argsText), JSON.parse(beforeText), handle.done.length);
     if (stale) return await refuse("stale", stale);
-    const done = await deps.executor.run(actor, JSON.parse(argsText), id);
+    const done = await deps.executor.run(actor, JSON.parse(argsText), id, handle);
+    // Another run of this proposal is still at work: nothing was done here, and the proposal stays claimed.
+    if (done.outcome === "busy") return { sentence: SAID.busy, ran: false, ignored: false };
+    if (done.outcome === "refused") return await refuse("not_written", done.sentence);
     await finish("confirmed", done.result);
-    await audit(actor, { kind: "ask_ziffr.proposal_confirmed", object: { type: "person", id: actor.personId }, details: { change: claim.kind } });
+    const counts = Object.fromEntries(["recorded", "waiting", "refused"].flatMap((k) => (typeof done.result[k] === "number" ? [[k, done.result[k]]] : [])));
+    await audit(actor, { kind: "ask_ziffr.proposal_confirmed", object: { type: "person", id: actor.personId }, details: { change: claim.kind, ...counts } });
     return { sentence: done.sentence, ran: true, ignored: false };
-  } catch {
+  } catch (e) {
+    if (e instanceof LostChatRun) return { sentence: SAID.busy, ran: false, ignored: false };
     // The change may or may not have been made: it stays counted, is never run again, and the person is told to check.
-    await finish("failed", { reason: "error" });
+    try { await finish("failed", { reason: "error" }); } catch (again) { if (!(again instanceof LostChatRun)) throw again; return { sentence: SAID.busy, ran: false, ignored: false }; }
     return { sentence: SAID.failed, ran: false, ignored: false };
   }
 }

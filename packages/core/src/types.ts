@@ -286,6 +286,8 @@ export type WidgetSettings = {
   window?: number;
   /** Show by (GLOSSARY: Display Period): a period longer than the Metric's own; absent means its own. */
   display?: import("./display-periods").DisplayPeriod;
+  /** How a Goal tile draws its Scale (spec 0124): a bar (absent means this) or a gauge; the gauge only from three Steps up. */
+  scaleAs?: "bar" | "gauge";
   showTarget?: boolean;
   showForecast?: boolean;
   rows?: number;

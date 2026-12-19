@@ -881,3 +881,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `declineChatProposal` (chat-proposals.ts): the press of No on a prepared change (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
 - `confirmChatProposal` (chat-proposals.ts): the press of Yes on a prepared change, bound to the person, conversation and message (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
 - `chatProposalRefusal` (chat-proposals.ts): the checks every press of Yes passes (member, not blocked, plan, switches) (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, so no route reaches it
+- `chatRecordState` (chat-proposal-state.ts): what a value would meet before a Chat Proposal is made, read as the asker (spec 0123, ticket 7); only the chat adapters of Ask Ziffr call it, so no route reaches it
+- `chatPeriodsNamed` (chat-proposal-state.ts): the periods the person's own message names, for a Chat Proposal (spec 0123, ticket 7); only the chat adapters of Ask Ziffr call it, so no route reaches it
+- `chatUndoTarget` (chat-proposal-state.ts): the recording the asker may undo, for a Chat Proposal (spec 0123, ticket 7); only the chat adapters of Ask Ziffr call it, so no route reaches it

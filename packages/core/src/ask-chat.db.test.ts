@@ -43,6 +43,31 @@ describe("askInChat", () => {
     expect(Object.keys(hook.mock.calls[0][0] as object).sort()).toEqual(["actor", "app", "question", "workspaceId"]);
   });
 
+  it("offers no proposal for a message that had to be cut: the checks would only see the cut text", async () => {
+    const s = await setup();
+    const hook = answering();
+    const show = vi.fn(async () => {});
+    const source = { app: "telegram" as const, conversationId: "c1", messageId: "m1" };
+    await askInChat(s.actor, "telegram", `${QUESTION} ${"x".repeat(400)}`, s.later, { source, show });
+    expect(hook.mock.calls[0][0]).not.toHaveProperty("source");
+    await askInChat(s.actor, "telegram", QUESTION, s.later, { source, show });
+    expect(hook.mock.calls[1][0]).toHaveProperty("source", source);
+  });
+
+  it("does not show a prepared proposal to a person who was blocked while the model worked", async () => {
+    const s = await setup();
+    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", s.w.id).single();
+    const owner = await s.w.person("owner");
+    registerAskOwnKey(async () => {
+      await db().from("organisation_blocks").insert({ organisation_id: ws!.organisation_id, person_id: s.ann, blocked_by: owner });
+      return { kind: "proposal" as const, proposalId: "00000000-0000-0000-0000-000000000000", summary: { text: "x", buttons: [] } as never, line: "x" };
+    });
+    cleanups.push(async () => { await db().from("organisation_blocks").delete().eq("person_id", s.ann); });
+    const show = vi.fn(async () => {});
+    await askInChat(s.actor, "telegram", QUESTION, s.later, { source: { app: "telegram", conversationId: "c1", messageId: "m1" }, show });
+    expect(show).not.toHaveBeenCalled();
+  });
+
   it("runs the work through the registered deferral, after the acknowledgement", async () => {
     const s = await setup();
     const hook = answering();
