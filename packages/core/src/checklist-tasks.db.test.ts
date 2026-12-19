@@ -24,6 +24,7 @@ import { runWorkflows } from "./workflow-engine";
 import { saveWorkflow } from "./workflows";
 import { routeReply } from "./reply-routing";
 import { opened, workspace } from "./test/db-fixtures";
+import { notRecordedLines } from "./reply-notices";
 import type { ChecklistItem, WorkflowStep } from "./types";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
@@ -338,6 +339,18 @@ describe("who reads a Checklist Task", () => {
     expect((await listActionsWithKey(await key(s, s.dan, "member", ["actions:read"]), { limit: 20 })).items).toEqual([]);
   });
 
+  it("tells the person, with no Metric in the way, that an email reply from another address was not recorded", async () => {
+    const { s, keptTask } = await kept();
+    const { data: dels } = await db().from("deliveries").select("id").eq("action_id", keptTask.id).eq("connector", "email").eq("recipient_id", s.ann);
+    expect(dels?.length).toBeGreaterThan(0);
+    await db().from("inbound_emails").insert({ message_id: null, delivery_id: dels![0].id, workspace_id: s.w.id, outcome: "wrong_sender" });
+    const id = keptTask.id as number;
+    expect((await notRecordedLines(as(s, s.ann, "member"), [id]))[id]).toMatch(/another address and was not recorded/);
+    // The one who gave it sees the line without an address; someone who does not read it, nothing.
+    expect((await notRecordedLines(as(s, s.sara, "owner"), [id]))[id]).toMatch(/another address/);
+    expect(await notRecordedLines(as(s, s.dan, "member"), [id])).toEqual({});
+  });
+
   it("is in the owner's \"Asked by me\" and the Period Timeline as each viewer may read it, with counts for the rest", async () => {
     const { s, keptTask } = await kept();
     const asked = await actionsAskedByMe(as(s, s.sara, "owner"));
@@ -384,6 +397,7 @@ describe("every reader of actions.metric_id", () => {
       "personal-data.ts": "an Action with no Metric names none, its words are given only where readableActions lets the person read it, and a message about it says nothing",
       "personal-webhook-hearing.ts": "an Action with no Metric is heard by no Personal Webhook",
       "questions.ts": "reads the purpose and assignee only",
+      "reply-notices.ts": "reads who asked, who is asked and the status only; it never reads or names a Metric, so a Task with no Metric gets the same line",
       "retention-setting.ts": "reads the open Actions of one Metric; a Checklist Task is not retained away",
       "schedule.ts": "an entry about the Workflow and period, metric: null",
       "showcase-verify.ts": "reads every Action of a Showcase Workspace to compare its history with the file; it does not treat a Task by its Metric",
