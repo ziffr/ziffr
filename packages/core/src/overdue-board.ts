@@ -5,7 +5,9 @@
 // The widget is never carried by a View Link (namesPeople), and a Snapshot or deck draws only a count (overdue-board-rules.ts frozenCount).
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
+import { refuseInDemo } from "./demo";
 import { yearStartOf } from "./fiscal-year";
+import { givesBackClaim } from "./home-stuck";
 import { listable } from "./hidden-filter";
 import { arrange, BOARD_PICK_MAX, daysBetween, groupOf, isDay, type BoardFacts, type BoardRow } from "./overdue-board-rules";
 import { periodLabel, type Span } from "./periods";
@@ -61,13 +63,14 @@ export async function overdueBoard(actor: Actor, pick: { metricIds?: unknown; me
       row.owedBy.push(who);
     }
   }
-  const facts = arrange([...rows.values()].map(({ owed, ...r }) => ({ ...r, owedBy: r.owedBy.sort((x, y) => x.localeCompare(y)) })));
+  const facts = arrange([...rows.values()].map((r) => ({ ...r, owed: undefined, owedBy: r.owedBy.sort((x, y) => x.localeCompare(y)) })));
   return { ...facts, today };
 }
 
 /** Asks again the people who still owe this value: the Workflow's reminder, sent by the actor, to those the Schedule says still owe it. Only the Metric's owner, an Admin or an Owner, and only for a Metric they see with a Workflow. Returns how many were asked. */
 export async function askAgain(actor: Actor, input: { metricId: unknown; start: unknown }, now?: Date): Promise<{ asked: number }> {
   if (!Number.isSafeInteger(input.metricId) || (input.metricId as number) <= 0 || !isDay(input.start)) throw new Forbidden("Choose a Metric and a period.");
+  refuseInDemo(actor);
   const metrics = await boardMetrics(actor, { metricIds: [input.metricId] });
   const m = metrics.get(input.metricId as number);
   if (!m) throw new Forbidden("You cannot see that Metric.");
@@ -75,18 +78,27 @@ export async function askAgain(actor: Actor, input: { metricId: unknown; start: 
   const at = now ?? new Date();
   const { asked, today } = await askedOnMetrics(actor.workspaceId, metrics, 8, at);
   const due = asked.filter((a) => a.m.id === m.id && a.start === input.start && groupOf(a.due, today) !== null);
-  const who = [...new Set(due.map((a) => a.t.submitter_id))].slice(0, 25);
-  // Once a day at most per person and period: pressing the button twice must not ping twice.
-  const since = new Date(at.getTime() - 24 * 3_600_000).toISOString();
-  const { data: recent } = who.length ? await db().from("prompts").select("submitter_id").eq("metric_id", m.id).eq("period_start", input.start as string).in("submitter_id", who).gte("sent_at", since) : { data: [] };
-  const done = new Set((recent ?? []).map((r) => r.submitter_id as string));
+  // Only people this actor may see by name are asked, at most 25 a press.
+  const { peopleFor } = await import("./access");
+  const seen = new Set((await peopleFor(actor)).map((p) => p.id));
+  const who = [...new Set(due.map((a) => a.t.submitter_id))].filter((id) => seen.has(id)).slice(0, 25);
   const dueDay = due[0]?.due ?? today;
   const { deliverPrompt } = await import("./deliveries");
   let count = 0;
   for (const submitterId of who) {
-    if (done.has(submitterId)) continue;
-    const sent = await deliverPrompt({ metricId: m.id, submitterId, senderId: actor.personId, period: input.start as string, note: `Reminder, due ${dueDay}.`, reminder: true });
-    if (sent) count += 1;
+    // Claimed in the database, the same rest as Home's Ask again (claim_ask_again): two presses at once send one message. A failed claim stops everything (fail closed).
+    const { data: claimed, error } = await db().rpc("claim_ask_again", { p_workspace: actor.workspaceId, p_metric: m.id, p_submitter: submitterId });
+    if (error) throw new Error("Asking did not work. Try again.");
+    if (!claimed) continue;
+    let outcome: Awaited<ReturnType<typeof deliverPrompt>> = false;
+    try {
+      outcome = await deliverPrompt({ metricId: m.id, submitterId, senderId: actor.personId, period: input.start as string, note: `Reminder, due ${dueDay}.`, reminder: true });
+    } catch (e) {
+      console.error("Overdue board could not make a Prompt:", (e as Error).message);
+    }
+    // The rest is given back only when nothing was sent (once a Prompt exists the claim stays, or each press would message the person again).
+    if (givesBackClaim(outcome)) await db().from("ask_again_claims").delete().eq("metric_id", m.id).eq("submitter_id", submitterId);
+    else count += 1;
   }
   return { asked: count };
 }

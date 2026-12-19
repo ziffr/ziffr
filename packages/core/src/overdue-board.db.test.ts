@@ -1,6 +1,6 @@
 // The Overdue board against the database (spec 0126; GLOSSARY: Overdue board): a person sees only Metrics they may see and only people they may see; a Metric without a Workflow is not on it;
 // the day is the Workspace's; "Ask again" is for the owner and Admins; the carriers never take the widget into a View Link or Snapshot.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
 import { askAgain, overdueBoard } from "./overdue-board";
@@ -90,6 +90,27 @@ describe("askAgain", () => {
     await expect(askAgain(t.ben, { metricId: t.secret.id, start }, NOW)).rejects.toBeInstanceOf(Forbidden);
     await expect(askAgain(t.owner, { metricId: t.shown.id, start: "not a day" }, NOW)).rejects.toBeInstanceOf(Forbidden);
     await expect(askAgain(t.owner, { metricId: t.loose.id, start }, NOW)).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("askAgain rest", () => {
+  it("sends nobody a second reminder while a claim holds, and sends nothing when the claim cannot be made", async () => {
+    const t = await setup();
+    const start = (await overdueBoard(t.owner, { metricSource: "all" }, NOW)).overdue.find((r) => r.name === "Revenue")!.start;
+    // Both people owing it were just asked (the claim a first press leaves): a press now asks nobody.
+    for (const who of [t.benId, t.eveId]) await db().from("ask_again_claims").insert({ workspace_id: t.w.id, metric_id: t.shown.id, submitter_id: who });
+    const [a, b] = await Promise.all([askAgain(t.owner, { metricId: t.shown.id, start }, NOW), askAgain(t.owner, { metricId: t.shown.id, start }, NOW)]);
+    expect(a.asked + b.asked).toBe(0);
+    const { data: sent } = await db().from("prompts").select("id").eq("metric_id", t.shown.id);
+    expect(sent ?? []).toHaveLength(0);
+  });
+  it("fails closed when the claim cannot be made", async () => {
+    const t = await setup();
+    const start = (await overdueBoard(t.owner, { metricSource: "all" }, NOW)).overdue.find((r) => r.name === "Revenue")!.start;
+    const spy = vi.spyOn(db(), "rpc").mockResolvedValue({ data: null, error: { message: "down" } } as never);
+    try { await expect(askAgain(t.owner, { metricId: t.shown.id, start }, NOW)).rejects.toThrow(); } finally { spy.mockRestore(); }
+    const { data: sent } = await db().from("prompts").select("id").eq("metric_id", t.shown.id);
+    expect(sent ?? []).toHaveLength(0);
   });
 });
 

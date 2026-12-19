@@ -215,6 +215,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   "reaches-outside": [
     // Ask again sends a message to a colleague; the demo asks nobody (spec 0080).
     "home-stuck-actions:askAgain",
+    "overdue-board-actions:askAgainOnBoard",
     // A person's own file and what is chosen for it (spec 0118).
     "decks/own-powerpoint/actions:figuresOf",
     "decks/own-powerpoint/actions:keepSpots",
