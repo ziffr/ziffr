@@ -431,7 +431,7 @@ describe("Chat Memory", () => {
   const earlier: Turn = { at: "2026-12-19T10:00:00Z", question: "how is revenue", answer: "Revenue, 2026-11: 1,500 EUR", metricIds: ["1"] };
   const final = (text: string): ChatTurn => turn([{ type: "text", text }]);
   const withMemory = (over: Partial<LoopDeps> = {}) => {
-    const kept: { app: string; question: string; answer: string; slugs: string[]; startedAt: Date }[] = [];
+    const kept: { app: string; question: string; answer: string; slugs: string[]; metricIds: number[]; startedAt: Date }[] = [];
     return { kept, over: { history: async () => [earlier], remember: async (_a, app, t) => { kept.push({ app, ...t }); }, ...over } as Partial<LoopDeps> };
   };
 
@@ -518,6 +518,13 @@ describe("Chat Memory", () => {
     const two = deps([turn([use("list_heads_ups", {})]), final("It was {{figure:revenue:2026-10-01}}.")], { ...b.over, tools: () => touching });
     await runAsk(two.d, actor, "any heads-ups", "slack");
     expect(b.kept).toHaveLength(0);
+  });
+
+  it("hands the Metric ids of the earlier turns in the prompt on to be remembered, proposals too", async () => {
+    const { over, kept } = withMemory();
+    const { d } = deps([turn([use("get_metric", { slug: "revenue" })]), final("It was {{figure:revenue:2026-10-01}}.")], over);
+    await runAsk(d, actor, "and last month?", "slack");
+    expect(kept[0].metricIds).toEqual([1]);
   });
 });
 

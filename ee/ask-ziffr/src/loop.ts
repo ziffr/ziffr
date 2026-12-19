@@ -67,7 +67,7 @@ export type LoopDeps = {
   /** The asker's remembered turns in this app, oldest first, already cut to what Memory allows and with turns about a Metric the asker can no longer see taken out (read at this moment); empty with Memory off. May throw: the loop then answers on its own and says so. */
   history?(actor: Actor, app: string): Promise<DialogTurn[]>;
   /** Remembers a finished turn (the question and the checked text only) where Memory is on; never throws. `slugs` are the Metrics this turn read. */
-  remember?(actor: Actor, app: string, turn: { question: string; answer: string; slugs: string[]; startedAt: Date }): Promise<void>;
+  remember?(actor: Actor, app: string, turn: { question: string; answer: string; slugs: string[]; metricIds: number[]; startedAt: Date }): Promise<void>;
   /** The Workspace's Model quality (Fast or Better); without it the provider's default. */
   quality?(actor: Actor): Promise<AskQuality>;
   noteKey?(actor: Actor, outcome: "ok" | "refused" | "no_credit"): Promise<void>;
@@ -224,7 +224,9 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   // Remembered once the answer is final and checked: not a cap, a failure, a refusal or the fixed "could not check" line. A proposal stores only its fixed line.
   if (deps.remember && outcome === "answered" && !facts.unknown) {
     const stored = proposal ? PROPOSAL_REMEMBERED : text && !NOT_REMEMBERED.test(text) ? text : null;
-    if (stored) await deps.remember(actor, app, { question, answer: stored, slugs: proposal ? [] : [...new Set([...facts.metrics.keys(), ...facts.touched])], startedAt: new Date(started) }).catch(() => {});
+    const heard = earlier.flatMap((t) => t.metricIds).map(Number);
+    // An earlier turn whose Metric ids cannot be read as numbers is not carried on: nothing is stored (fail closed).
+    if (stored && heard.every(Number.isInteger)) await deps.remember(actor, app, { question, answer: stored, slugs: proposal ? [] : [...new Set([...facts.metrics.keys(), ...facts.touched])], metricIds: [...new Set(heard)], startedAt: new Date(started) }).catch(() => {});
   }
   if (proposal) return proposal;
   return unread && text ? `${NO_HISTORY_WORDS}\n${text}` : text ?? "";
