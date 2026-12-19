@@ -37,6 +37,7 @@ export function OrganisationNameForm({ id, name, lastRename, peopleLink = false 
         </Field>
         {peopleLink && <Link href="/organisation/people" className="inline-flex min-h-11 items-center text-sm font-medium underline">See the people in your Organisation</Link>}
         {peopleLink && <Link href="/organisation/requests" className="inline-flex min-h-11 items-center text-sm font-medium underline">Ask to add people</Link>}
+        {peopleLink && <Link href="/organisation/ask-ziffr" className="inline-flex min-h-11 items-center text-sm font-medium underline">Ask Ziffr key</Link>}
         {peopleLink && <Link href="/organisation/billing" className="inline-flex min-h-11 items-center text-sm font-medium underline">Billing Owner</Link>}
         {peopleLink && <Link href="/organisation/log" className="inline-flex min-h-11 items-center text-sm font-medium underline">Organisation Log</Link>}
         {lastRename && <p className="text-sm text-muted-foreground">Last renamed by {lastRename.by} on {dayWords(lastRename.at.slice(0, 10))}.</p>}

@@ -19,8 +19,8 @@ export async function AskZiffr({ actor }: { actor: Actor }) {
   let view: AskZiffrView;
   if (status.set) {
     const dialog = await askDialogSettings(actor);
-    view = { kind: "key", providerName: MODEL_PROVIDERS[status.provider].name, lastFour: status.lastFour, setAt: status.setAt, numberStyle: await getNumberStyle(), enabled: status.enabled, memory: dialog?.memory ?? "24h", quality: dialog?.quality ?? "fast", memoryAcknowledged: dialog?.acknowledged ?? false, chatWrites: status.chatWrites, chatCaps: { ...CHAT_PROPOSAL_CAPS }, capPerson: status.capPerson, capWorkspace: status.capWorkspace, usage: await askUsageLast30Days(actor) };
+    view = { kind: "key", providerName: MODEL_PROVIDERS[status.provider].name, organisationKey: status.organisationKey, copiedFromOrganisation: status.copiedFromOrganisation, organisationKeyNewer: status.organisationKeyNewer, lastFour: status.lastFour, setAt: status.setAt, numberStyle: await getNumberStyle(), enabled: status.enabled, memory: dialog?.memory ?? "24h", quality: dialog?.quality ?? "fast", memoryAcknowledged: dialog?.acknowledged ?? false, chatWrites: status.chatWrites, chatCaps: { ...CHAT_PROPOSAL_CAPS }, capPerson: status.capPerson, capWorkspace: status.capWorkspace, usage: await askUsageLast30Days(actor) };
   } else if (plan === false || plan === 0) view = { kind: "no-plan" };
-  else view = { kind: "no-key", providerName: MODEL_PROVIDERS.anthropic.name };
+  else view = { kind: "no-key", providerName: MODEL_PROVIDERS.anthropic.name, organisationKey: status.organisationKey };
   return <AskZiffrSection view={view} />;
 }

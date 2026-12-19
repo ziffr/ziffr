@@ -7,7 +7,7 @@ import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { isModelProvider } from "@ziffr/core/model-provider";
-import { removeModelKey, replaceModelKey, saveModelKey, setChatWrites, setModelKeyEnabled } from "@ziffr/core/model-key";
+import { removeModelKey, replaceModelKey, saveModelKey, setChatWrites, setModelKeyEnabled, testStoredModelKey, copyOrganisationModelKey } from "@ziffr/core/model-key";
 import { setAskCaps } from "@ziffr/core/ask-usage";
 import { ASK_MEMORY_CHOICES, ASK_QUALITY_CHOICES, setAskMemory, setAskQuality, type AskMemory } from "@ziffr/core/ask-dialog";
 
@@ -96,6 +96,17 @@ export async function setAskMemoryChoice(memory: string) {
   });
 }
 
+/** Copies the Organisation's Model Key into this Workspace (Owner or Admin of it, on a plan that includes it), after the privacy box is ticked here.
+ * The browser sends only the tick: the key never passes through it, and the Organisation is the Workspace's own, found by the core. */
+export async function copyOrganisationAskKey(privacyAcknowledged: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "ask-ziffr-actions:copyOrganisationAskKey");
+    await copyOrganisationModelKey(actor, { privacyAcknowledged: privacyAcknowledged === true });
+    revalidatePath("/settings/workspace");
+  });
+}
+
 /** Model quality (spec 0128): Fast and cheap or Better. Only the two fixed words are accepted; the model id is a constant in the core. */
 export async function setAskQualityChoice(quality: string) {
   return attempt(async () => {
@@ -103,6 +114,16 @@ export async function setAskQualityChoice(quality: string) {
     refuseInDemo(actor, "ask-ziffr-actions:setAskQualityChoice");
     if (!(ASK_QUALITY_CHOICES as readonly string[]).includes(quality)) throw new Error("Choose Fast and cheap or Better.");
     await setAskQuality(actor, quality as "fast" | "better");
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Tests the stored key with one small call: "Works", or the plain words of what is wrong; never any text of the provider's. */
+export async function testAskKey() {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "ask-ziffr-actions:testAskKey");
+    await testStoredModelKey(actor);
     revalidatePath("/settings/workspace");
   });
 }

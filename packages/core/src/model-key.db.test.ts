@@ -212,7 +212,7 @@ describe("replacing, switching off and removing", () => {
     await expect(setModelKeyEnabled(owner, true)).rejects.toBeInstanceOf(FeatureUnavailable);
     await removeModelKey(owner);
     expect(await row(w.id)).toBeNull();
-    expect(await modelKeyStatus(owner)).toEqual({ canManage: true, set: false, active: false });
+    expect(await modelKeyStatus(owner)).toEqual({ canManage: true, set: false, active: false, organisationKey: null });
     expect((await auditRowsOf(w.id, "ask_ziffr.")).map((e) => e.kind)).toEqual(["ask_ziffr.key_set", "ask_ziffr.disabled", "ask_ziffr.enabled", "ask_ziffr.disabled", "ask_ziffr.key_removed"]);
   });
 });

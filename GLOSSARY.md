@@ -1157,7 +1157,7 @@ The one message Ziffr builds for the asker from the Metrics they may see (the co
 _Avoid_: Digest, summary, report, briefing
 
 **Model Key** (spec 0119):
-The key a Workspace's Owner or Admin adds from their own model provider so Ask Ziffr can answer open questions. Kept sealed per Workspace, shown only by its last four characters, never returned; set on Workspace settings with a box ticked about where the questions go. Ziffr adds no price; the provider bills the Workspace, and is the Workspace's own processor, not Ziffr's.
+The key a Workspace's Owner or Admin adds from their own model provider so Ask Ziffr can answer open questions. Kept sealed per Workspace, shown only by its last four characters, never returned; set on Workspace settings with a box ticked about where the questions go. An Organisation Admin may also keep one key for the whole Organisation (sealed with the Installation's key, never shown but by its last four); a Workspace's Owner or Admin may choose to copy it into their Workspace after ticking the same box there. It is a copy: changing or removing the Organisation's key later does not change a Workspace that has copied it, and that Workspace may paste its own key instead. Ziffr adds no price; the provider bills the Workspace, and is the Workspace's own processor, not Ziffr's.
 _Avoid_: API key (an Access Key is the secret a program uses to reach Ziffr), bring your own key, LLM key
 
 **Current Workspace**:
