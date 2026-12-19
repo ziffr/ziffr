@@ -14,9 +14,9 @@ import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, capture
 import type { AskProposal } from "./ask-chat";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { answerUnasked } from "./chat-route";
-import { languageOf } from "./chat-router";
+import { languageOf, routeWords } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
-import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson, workspaceCommandOf } from "./chat-workspace-command";
+import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { slackEscape } from "./connectors/slack";
 import { claimKeptMessage, discardKeptMessage, listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
@@ -116,7 +116,9 @@ export async function takeUnaskedSlack(
   if (bot.workspaceId === DEMO_WORKSPACE_ID) return null;
   // The word `workspace` (Slack swallows a slash typed in a message): read before anything is routed or recorded, only
   // for a person proven in several Workspaces here; the answer names only those and goes to them alone.
-  const command = workspaceCommandOf(text);
+  // The router (chat-router.ts) reads the words, as for Teams.
+  const routedWords = routeWords("slack", text, false);
+  const command = routedWords.step === 2 && routedWords.command === "workspace" ? routedWords : null;
   if (command && !(await senderWorkspaceOf(bot, user))) {
     const open = await quickAddOpen(await sendersAmong(bot, user));
     if (open.length > 1) {

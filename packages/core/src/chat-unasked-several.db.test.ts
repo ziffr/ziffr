@@ -51,7 +51,8 @@ describe("a number sent without being asked, by a person in several Workspaces",
     expect(await take(s, "Calories 900")).toBe("hint");
     expect(await valuesOf(s.mA.id)).toEqual([]);
     const said = posts(s.channel).at(-1)!;
-    expect(said).toContain("/workspace");
+    expect(said).toContain("send the word workspace");
+    expect(said).not.toContain("/workspace");
     expect(said).not.toContain("Alpha");
     expect(said).not.toContain("Beta");
   });
