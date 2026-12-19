@@ -13,20 +13,25 @@ import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { removeAskKey, replaceAskKey, saveAskKey, setAskChatWrites, setAskEnabled, setAskLimits } from "@/app/ask-ziffr-actions";
+import { removeAskKey, replaceAskKey, saveAskKey, setAskChatWrites, setAskEnabled, setAskLimits, setAskMemoryChoice, setAskQualityChoice } from "@/app/ask-ziffr-actions";
 
 /** What the section needs, all read on the server for an Owner or Admin. */
 export type AskZiffrView =
   | { kind: "no-plan" }
   | { kind: "no-key"; providerName: string }
-  | { kind: "key"; providerName: string; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; chatWrites: boolean; chatCaps: ChatCaps; capPerson: number; capWorkspace: number; usage: UsageRow[] };
+  | { kind: "key"; providerName: string; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; memory: MemoryChoice; quality: QualityChoice; memoryAcknowledged: boolean; chatWrites: boolean; chatCaps: ChatCaps; capPerson: number; capWorkspace: number; usage: UsageRow[] };
+export type MemoryChoice = "off" | "1h" | "24h" | "7d";
+export type QualityChoice = "fast" | "better";
 type ChatCaps = { personProposals: number; workspaceProposals: number; personWrites: number; workspaceWrites: number };
 type UsageRow = { day: string; person: string | null; questions: number; tokens: number; proposals: number; writes: number };
 
 const INTRO = "Ask Ziffr answers questions in your chat app. \"How are we doing\" is free and needs no key. For other open questions, add your own key from your model provider: it answers them there, only with what the person asking may see. The provider you choose is your own processor, not a sub-processor of Ziffr: Ziffr passes it only what is needed to answer a question, on your instruction.";
 
-/** The notice a person ticks before a key can be saved; the words are fixed by the spec. */
-export const privacyNotice = (provider: string) => `Your questions, and the numbers and words needed to answer them, are sent to ${provider} under your own account. Ziffr does not see your provider's answer except to show it to the person who asked. Check your provider's terms for how long they keep it.`;
+/** How each Memory choice reads, in the radio list and in the notice. */
+const MEMORY_WORDS: Record<MemoryChoice, { label: string; time: string }> = { off: { label: "Off", time: "" }, "1h": { label: "1 hour", time: "1 hour" }, "24h": { label: "24 hours", time: "24 hours" }, "7d": { label: "7 days", time: "7 days" } };
+
+/** The notice a person ticks before a key can be saved; the words are fixed by spec 0128 and name the time chosen for Memory (Off leaves the kept-conversation sentence out). */
+export const privacyNotice = (provider: string, memory: MemoryChoice = "24h") => `Your questions, and the numbers and words needed to answer them, are sent to ${provider} under your own account.${memory === "off" ? "" : ` So that follow-up questions work, the last 10 questions and answers of each person are kept by Ziffr, sealed, for ${MEMORY_WORDS[memory].time}, and sent to ${provider} with the next question; a person can erase theirs by writing "forget this".`} Ziffr does not see your provider's answer except to show it to the person who asked. Check your provider's terms for how long they keep it.`;
 
 const day = (iso: string) => formatDate(iso);
 
@@ -77,6 +82,75 @@ function KeyForm({ providerName, replacing, onDone }: { providerName: string; re
         <Button type="submit" className="min-h-11" disabled={pending || !ticked || key.trim().length === 0}>{replacing ? "Replace key" : "Save key"}</Button>
         {replacing && <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={onDone}>Cancel</Button>}
       </div>
+    </form>
+  );
+}
+
+/** A list of choices as radio buttons with 44 px rows; the native input keeps keyboard and screen reader behaviour. */
+function Choices<T extends string>({ name, legend, value, options, disabled, onChange }: { name: string; legend: string; value: T; options: { value: T; label: string; hint?: string }[]; disabled: boolean; onChange: (v: T) => void }) {
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-1" disabled={disabled}>
+      <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      {options.map((o) => (
+        <label key={o.value} className="flex min-h-11 items-start gap-3 rounded-md border px-3 py-2 text-sm has-[:checked]:border-foreground">
+          <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="mt-0.5 size-5 shrink-0" />
+          <span className="min-w-0"><span className="font-medium">{o.label}</span>{o.hint && <span className="block text-muted-foreground">{o.hint}</span>}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Memory: how long Ask Ziffr remembers a conversation. Saving it once is the acknowledgement of the notice; Off asks first because it deletes what is kept. */
+function Memory({ providerName, saved, acknowledged }: { providerName: string; saved: MemoryChoice; acknowledged: boolean }) {
+  const [pending, start] = useTransition();
+  const [choice, setChoice] = useState<MemoryChoice>(saved);
+  const [confirming, setConfirming] = useState(false);
+  const unchanged = choice === saved && acknowledged;
+  const save = () => start(async () => {
+    try { unwrap(await setAskMemoryChoice(choice)); toast.success(choice === "off" ? "Memory is off" : "Memory saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); }
+    setConfirming(false);
+  });
+  const press = () => (choice === "off" && saved !== "off" ? setConfirming(true) : save());
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); press(); }}>
+      <h3 className="text-sm font-semibold">Memory</h3>
+      <p className="text-sm text-muted-foreground">How long Ask Ziffr remembers a conversation, so that a follow-up like &quot;and last month?&quot; works.</p>
+      {!acknowledged && (
+        <p role="status" className="rounded-md border p-3 text-sm">Memory is <strong>off</strong> for now, whatever is chosen below. Choose a time, read the note under it and choose <strong>Save Memory</strong> once to switch it on.</p>
+      )}
+      <Choices name="ask-memory" legend="Remember a conversation for" value={choice} disabled={pending} onChange={setChoice}
+        options={(["off", "1h", "24h", "7d"] as const).map((m) => ({ value: m, label: MEMORY_WORDS[m].label }))} />
+      <p className="text-sm text-muted-foreground">{choice === "off"
+        ? "Off: every question stands alone and nothing is kept."
+        : `Ziffr keeps the last 10 questions and answers of each person for ${MEMORY_WORDS[choice].time}, sealed. Only the person who asked can ever see them: not other people, and not Owners or Admins. They are sent to ${providerName} with the next question so follow-ups work. Anyone can erase theirs by writing "forget this" in the chat. Then they are deleted at once.`}</p>
+      {confirming && (
+        <div role="alertdialog" aria-label="Switch Memory off" className="flex flex-col gap-2 rounded-md border p-3 text-sm">
+          <p>Switch Memory off? Every remembered conversation of this Workspace is deleted now.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="destructive" className="min-h-11" disabled={pending} onClick={save}>Yes, delete and switch off</Button>
+            <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={() => setConfirming(false)}>Keep it</Button>
+          </div>
+        </div>
+      )}
+      <div><Button type="submit" variant="outline" className="min-h-11" disabled={pending || unchanged || confirming}>Save Memory</Button></div>
+    </form>
+  );
+}
+
+/** Model quality: Fast and cheap or Better. The model itself is chosen by Ziffr, never typed. */
+function Quality({ saved }: { saved: QualityChoice }) {
+  const [pending, start] = useTransition();
+  const [choice, setChoice] = useState<QualityChoice>(saved);
+  const save = () => start(async () => {
+    try { unwrap(await setAskQualityChoice(choice)); toast.success("Saved"); } catch (err) { toast.error("Not saved", { description: shown(err) }); }
+  });
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <h3 className="text-sm font-semibold">Model quality</h3>
+      <Choices name="ask-quality" legend="Answer with" value={choice} disabled={pending} onChange={setChoice}
+        options={[{ value: "fast", label: "Fast and cheap", hint: "Quick answers that cost the least on your provider account. Right for most questions." }, { value: "better", label: "Better", hint: "Slower and costs more on your provider account, for harder questions." }]} />
+      <div><Button type="submit" variant="outline" className="min-h-11" disabled={pending || choice === saved}>Save quality</Button></div>
     </form>
   );
 }
@@ -169,6 +243,8 @@ function KeySet({ v }: { v: Extract<AskZiffrView, { kind: "key" }> }) {
         </div>
       )}
       {replacing && <KeyForm providerName={v.providerName} replacing onDone={() => setReplacing(false)} />}
+      <Memory providerName={v.providerName} saved={v.memory} acknowledged={v.memoryAcknowledged} />
+      <Quality saved={v.quality} />
       <Caps person={v.capPerson} workspace={v.capWorkspace} />
       <ChatWrites on={v.chatWrites} askOn={v.enabled} caps={v.chatCaps} />
       <Usage rows={v.usage} numberStyle={v.numberStyle} />
