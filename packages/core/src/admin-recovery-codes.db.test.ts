@@ -143,6 +143,19 @@ describe("a step that fails halfway", () => {
     expect(await recoveryCodesLeft(actor)).toBe(10);
     expect(await kinds(a, "second_factor.recovered")).toHaveLength(0);
   });
+  it("keeps the recovery code spent and writes an audit line when the step failed after a change", async () => {
+    const a = await withBrokenAuth();
+    vi.restoreAllMocks();
+    const codes = await makeRecoveryCodes({ personId: a, assurance: aal2() });
+    const actor = { personId: a, assurance: aal1 };
+    vi.spyOn(db().auth.admin.mfa, "listFactors").mockResolvedValue({ data: { factors: [{ id: "f1" }, { id: "f2" }] }, error: null } as never);
+    const del = vi.spyOn(db().auth.admin.mfa, "deleteFactor");
+    del.mockResolvedValueOnce({ data: {}, error: null } as never).mockResolvedValueOnce({ data: null, error: new Error("down") } as never);
+    await expect(useRecoveryCode(actor, `203.0.113.${Math.floor(Math.random() * 250) + 1}`, codes[0])).rejects.toThrow(/did not finish/);
+    expect(await recoveryCodesLeft(actor)).toBe(9);
+    expect(await kinds(a, "second_factor.recovery_failed")).toHaveLength(1);
+    expect(await kinds(a, "second_factor.recovered")).toHaveLength(0);
+  });
   it("writes no reset when the audit line cannot be written", async () => {
     const a = await admin(), b = await admin();
     await makeRecoveryCodes({ personId: b, assurance: aal2() });

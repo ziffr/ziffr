@@ -35,25 +35,35 @@ export async function recoveryCodesLeft(actor: InstallationActor): Promise<numbe
   return count ?? 0;
 }
 
+/** A failed end of the factors, saying whether anything was already changed (an app deleted, sessions ended). */
+class EndFactorsFailed extends Error {
+  constructor(readonly changed: boolean) {
+    super("That did not work. Try again.");
+  }
+}
+
 /** Removes every authenticator app of the person at the authentication service and every recovery code of theirs. Acts for
  * no person: callers check who may ask. Without a sign-in account there is nothing to end. */
 async function endFactorsOf(personId: string): Promise<void> {
+  let changed = false;
   const { data: p } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
   const userId = (p?.auth_user_id as string | null) ?? null;
   if (userId) {
     const { data, error } = await db().auth.admin.mfa.listFactors({ userId });
-    if (error) throw new Error("That did not work. Try again.");
+    if (error) throw new EndFactorsFailed(false);
     for (const f of data?.factors ?? []) {
       const gone = await db().auth.admin.mfa.deleteFactor({ id: f.id, userId });
-      if (gone.error) throw new Error("That did not work. Try again.");
+      if (gone.error) throw new EndFactorsFailed(changed);
+      changed = true;
     }
     // Every session of the account ends too (both addresses, with an audit line), so a session someone else holds does not
     // outlive the factor; the person signs in again. A failure here fails the whole step: the caller must not report success.
     const out = await db().rpc("admin_sign_out_everywhere", { p_user: userId });
-    if (out.error) throw new Error("That did not work. Try again.");
+    if (out.error) throw new EndFactorsFailed(changed);
+    changed = true;
   }
   const { error } = await db().from("second_factor_recovery_codes").delete().eq("person_id", personId);
-  if (error) throw new Error("That did not work. Try again.");
+  if (error) throw new EndFactorsFailed(changed);
 }
 
 /** Uses a recovery code at the code page: it counts as an attempt like any code (5 wrong in 10 minutes lock, 20 an hour per
@@ -78,9 +88,15 @@ export async function useRecoveryCode(actor: InstallationActor, address: string 
   try {
     await endFactorsOf(actor.personId);
   } catch (e) {
-    // The factors did not end, so the person has not recovered: give the code back rather than burn it on a failed step.
-    await db().from("second_factor_recovery_codes").update({ used_at: null }).eq("id", hit);
-    throw e;
+    if (e instanceof EndFactorsFailed && !e.changed) {
+      // Nothing was changed, so the person has not recovered and nothing was lost: give the code back.
+      await db().from("second_factor_recovery_codes").update({ used_at: null }).eq("id", hit);
+      throw new Error("That did not work. Try again.");
+    }
+    // Something was already changed (an app deleted, sessions ended): the code stays spent, or a half-done step could be redone
+    // with the same code. The audit line is best effort; the person signs in again and starts over.
+    await recordInstallationEvent(actor.personId, "second_factor.recovery_failed", actor.personId, address);
+    throw new Error("The recovery did not finish: some of it may be done. Sign in again.");
   }
   // Ends the count of wrong codes, as a verified code does. Best effort: the sign-out has happened, so a failed audit write
   // must not report failure for a recovery that worked (the failure is logged).
