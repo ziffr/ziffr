@@ -46,6 +46,14 @@ describe("VarianceTable", () => {
     expect(html).toContain("13");
     expect(html).not.toContain("77");
   });
+  it("draws 25 rows and says how many more there are, counted after leaving out what the viewer may not see", () => {
+    const ids = Array.from({ length: 30 }, (_, i) => i + 1);
+    const metrics = ids.slice(0, 28).map((i) => metric(i));
+    const series = Object.fromEntries(metrics.map((m) => [m.slug, [{ period: "2026-11-01", value: 12 }]]));
+    const html = renderToStaticMarkup(<VarianceTable widget={widget(ids)} data={data({ metrics, series } as never)} />);
+    expect(html).toContain("and 3 more not shown here");
+    expect(html).not.toContain("Metric 26<");
+  });
   it("shows only the chosen columns", () => {
     const html = renderToStaticMarkup(<VarianceTable widget={widget([1], { varianceColumns: ["variance"] })} data={data()} />);
     expect(html).not.toContain("Period before");

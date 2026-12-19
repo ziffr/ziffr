@@ -48,13 +48,12 @@ function previousText(m: Metric, r: VarianceRow, style: NumberStyle): string {
 export function VarianceTable({ widget, data }: { widget: Pick<Widget, "metric_ids" | "settings">; data: CanvasData }) {
   const cols: readonly VarianceColumn[] = widget.settings.varianceColumns ?? VARIANCE_COLUMNS;
   const back = widget.settings.varianceBack ?? 0;
-  const rows = useMemo(() => {
+  const all = useMemo(() => {
     // Final values of finished periods only; "today" is the data's own day (the Workspace's on a live page, a Snapshot's or frozen View Link's own), never the browser's UTC day. Without one
     // the latest period that has a value is treated as under way, so a value that may not be final is never read.
     return widget.metric_ids
       .map((id) => data.metrics.find((m) => m.id === id))
       .filter((m): m is Metric => !!m && m.kind !== "rating" && !m.archived_at && !m.inputs_withheld)
-      .slice(0, VARIANCE_MAX)
       .map((m) => {
         const points = data.series[m.slug] ?? [];
         const latest = points.reduce((a, p) => (p.period > a ? p.period : a), "");
@@ -65,6 +64,9 @@ export function VarianceTable({ widget, data }: { widget: Pick<Widget, "metric_i
         return { m, r: varianceRow(m, finished, data.targets[m.id], { today, yearStart: data.yearStart, back }) };
       });
   }, [data, widget.metric_ids, back]);
+  // The cut comes after filtering to what this viewer may see, and the card says how many it leaves out: the viewer's own count.
+  const rows = all.slice(0, VARIANCE_MAX);
+  const more = all.length - rows.length;
   if (!rows.length) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="variance-table">There is no Metric here that you may see.</p>;
   const style = data.numberStyle;
   const has = (c: VarianceColumn) => cols.includes(c);
@@ -105,6 +107,7 @@ export function VarianceTable({ widget, data }: { widget: Pick<Widget, "metric_i
           );
         })}
       </ul>
+      {more > 0 && <p className="border-t border-border pt-2 widget-text-xs text-muted-foreground" data-testid="variance-more">and {more} more not shown here</p>}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createDashboard, placeWidget, updateWidget } from "./dashboards";
 import { db } from "./db";
 import { buildView } from "./view-links";
+import { workspaceToday } from "./workspace-clock";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -25,5 +26,7 @@ describe("a Variance table widget", () => {
     await expect(updateWidget(owner, id, { settings: { varianceColumns: ["target", "x"] } } as never)).rejects.toBeDefined();
     const view = await buildView("dashboard", dash);
     expect(view?.widgets?.map((x) => x.id)).toEqual([id]);
+    // A live View Link counts from the Workspace day, like the dashboard screen, so both show the same finished period.
+    expect(view?.data.today).toBe(await workspaceToday(owner.workspaceId));
   });
 });
