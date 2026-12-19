@@ -6,11 +6,10 @@
 // final text; `neutraliseBraces` is what the loop applies to everything else that reaches the model (question, history, tool results), so a Metric
 // called `{{figure:revenue:latest}}` is data and expands nothing. Kept from the Writer's rules (`compose.ts`): links, images, markup, mentions and
 // invisible characters are stripped, and a cause is never stated. Pure but for the writer it is handed: no database, no network.
-import { CAUSE, CHANGE_WORDS, MAGNITUDE, MULTIPLES, NUMBER_WORDS, ROMAN, UNCHECKED, hasLink, plain, stripMarkup, type Writer } from "./compose";
+import { CAUSE, CHANGE_WORDS, MAGNITUDE, MULTIPLES, NUMBER_WORDS, ROMAN, UNCHECKED, UNCHECKED_DE, hasLink, plain, stripMarkup, type Writer } from "./compose";
 import type { Facts, MetricFact } from "./tools";
 
-/** Said in place of anything that could not be checked, in German. */
-export const UNCHECKED_DE = "Einen Teil davon konnte ich nicht prüfen";
+export { UNCHECKED_DE };
 /** The most markers one reply may hold; a marker beyond it makes its sentence unchecked. */
 export const MAX_MARKERS = 12;
 /** The most characters of one reply Ziffr lets through (spec 0128: 1,200). */
@@ -34,7 +33,10 @@ export type MarkerResult = { text: string; shown: ShownFigure[]; unchecked: bool
 /** Options of the figure check. In strict mode (the default) `knownNames` is required: the complete list of Metric names and Other Names the asker may see (an empty list says the Workspace has none); without it typed counts are refused. */
 export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number } & ({ strictTyped?: true; knownNames: string[] } | { strictTyped: false; knownNames?: string[] });
 
-const MARKER = /\{\{(?:(figure|change|target):([a-z0-9-]{1,120}):(\d{4}-\d{2}-\d{2}|latest)|takeaway:(t\d{1,3}))\}\}/g;
+// A period marker names a date for Ziffr to write as the Workspace's own period label ("November 2026"), so the model never types a year or day: `{{period:2026-11-01}}` or `{{period:SLUG:2026-11-01}}`.
+const MARKER = /\{\{(?:(figure|change|target):([a-z0-9-]{1,120}):(\d{4}-\d{2}-\d{2}|latest)|takeaway:(t\d{1,3})|period:(?:([a-z0-9-]{1,120}):)?(\d{4}-\d{2}-\d{2}))\}\}/g;
+/** Whether text is a real calendar date from 1990 to 2100. */
+const realDate = (d: string): boolean => { const [y, m, day] = d.split("-").map(Number); const t = new Date(Date.UTC(y, m - 1, day)); return y >= 1990 && y <= 2100 && t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day; };
 // Brace look-alikes that NFKC does not fold to `{` or `}`; the ASCII braces and these are never allowed to stay in a sentence.
 const BRACES = /[{}\u2774\u2775\u2983\u2984\u2987\u2988\u23A7-\u23AD\u3014\u3015]/u;
 const BRACES_G = new RegExp(BRACES.source, "gu");
@@ -317,6 +319,14 @@ async function expand(kind: string, slug: string, period: string, facts: MarkerF
     shown.push({ kind: "takeaway", slug: null, period: null, text: slug });
     return `${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`;
   }
+  if (kind === "period") {
+    // `slug` is "" for a bare date. A date is real and 1990-2100; with a Metric named it must also be that Metric's own period start (the label is the Metric's own).
+    if (!realDate(period)) return null;
+    if (!slug) return w.dateLabel?.(period) ?? period;
+    const m = facts.metrics.get(slug);
+    if (!m?.fetched || (await w.resolve(m, period)) !== period) return null;
+    return w.period(m, period);
+  }
   const f = facts.metrics.get(slug);
   if (!f?.fetched) return null;
   const p = period === "latest" ? latestOf(f) : await w.resolve(f, period);
@@ -364,10 +374,10 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
     if (sentence.length > MAX_SENTENCE_CHARS) { fail(); continue; }
     const found: { kind: string; slug: string; period: string }[] = [];
     let ok = true;
-    let s = ` ${sentence} `.replace(MARKER, (_m, kind?: string, slug?: string, period?: string, ref?: string) => {
+    let s = ` ${sentence} `.replace(MARKER, (_m, kind?: string, slug?: string, period?: string, ref?: string, pslug?: string, pdate?: string) => {
       if (markers >= MAX_MARKERS || found.length >= MAX_MARKERS) { ok = false; return " "; }
       markers++;
-      found.push(kind ? { kind, slug: slug!, period: period! } : { kind: "takeaway", slug: ref!, period: "" });
+      found.push(kind ? { kind, slug: slug!, period: period! } : pdate ? { kind: "period", slug: pslug ?? "", period: pdate } : { kind: "takeaway", slug: ref!, period: "" });
       return ` ${sentinel(found.length - 1)} `;
     });
     // Spacing is settled before any check, so the checks see what the reader will see.
@@ -382,7 +392,7 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
     // Neighbours are judged on the text the reader will see (markup stripped), for each figure, target or change marker.
     if (ok) for (let i = 0; i < model.length; i++) {
       const code = model.charCodeAt(i) - SENTINEL_BASE;
-      if (code < 0 || code >= found.length || found[code].kind === "takeaway") continue;
+      if (code < 0 || code >= found.length || found[code].kind === "takeaway" || found[code].kind === "period") continue;
       const near = (x: string): string => x.replace(SENTINELS, "_");
       if (markerNeighbourBad(near(model.slice(Math.max(0, i - SIGN_WINDOW), i)), near(model.slice(i + 1, i + 1 + SIGN_WINDOW)))) { ok = false; break; }
     }

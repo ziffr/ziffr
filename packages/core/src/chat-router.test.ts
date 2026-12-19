@@ -85,6 +85,15 @@ describe("routeMessage", () => {
   });
 });
 
+describe("languageOf is strict about German", () => {
+  it("reads English with 'was', 'die', 'an', 'in' as English", () => {
+    for (const t of ["Revenue for the period starting 2026-11-01 was 1,900, right?", "What was the revenue in November?", "Did the plan die in review?", "He was in an office", "It was in the die cast", "Orders was up"]) expect(languageOf(t), t).toBe("en");
+  });
+  it("reads German as German, by one German-only word or several shared function words", () => {
+    for (const t of ["Wie hoch war der Umsatz für den Zeitraum ab 2026-11-01?", "Wie hoch war der Umsatz im November?", "Und der Monat davor?", "Was ist der Umsatz?", "Wer hat die Zahlen", "Zeig mir die Bestellungen für den Monat", "Hilfe", "Danke"]) expect(languageOf(t), t).toBe("de");
+  });
+});
+
 describe("forget this, language", () => {
   it("answers the German forget words in German", () => {
     for (const t of ["vergiss das", "vergiss es", "vergiss alles", "neu anfangen", "vergiss unser gespraech"]) expect(languageOf(t)).toBe("de");
