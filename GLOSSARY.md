@@ -1107,7 +1107,7 @@ Asking Ziffr a question in a direct message of Slack, Telegram or Teams (WhatsAp
 _Avoid_: Chatbot, AI assistant (the program a person connects over MCP), copilot, bot answers
 
 **Chat Proposal** (proposed, spec 0123):
-A change Ask Ziffr has prepared for one person: the exact action, written out in plain words by Ziffr (never by the model), shown in a chat app with Yes and No. It does nothing until that person confirms it in the same conversation, on the same message, within 10 minutes; one is open per person; it is run once, as that person. Its exact arguments are sealed with the Workspace Key and it is kept 30 days at most.
+A change Ask Ziffr has prepared for one person: the exact action, written out in plain words by Ziffr (never by the model), shown in a chat app with Yes and No (in WhatsApp, which has no buttons, a typed yes or no that quotes the message). It records a value or takes one back, nothing else. It does nothing until that person confirms it in the same conversation, on the same message, within 10 minutes; one is open per person; it is run once, as that person. Its exact arguments are sealed with the Workspace Key and it is kept 30 days at most.
 _Avoid_: Command, pending action, draft (a Share Proposal is a sharing prepared for confirmation in the app, and a Prompt is Ziffr's own question)
 
 **Chat writes** (proposed, spec 0123):
