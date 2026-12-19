@@ -30,6 +30,13 @@ describe("routeMessage", () => {
     ["revenue 42?", "did_you_mean"], ["Umsatz 42?", "did_you_mean"], ["what is 42 for revenue", "did_you_mean"],
   ])("%s -> %s", (text, expected) => expect(at(text)).toBe(expected));
 
+  it("a Metric named like 'my metrics' is looked up by its name, not listed", () => {
+    const mine = figure("Meine Kennzahlen");
+    const r = routeMessage({ app: "telegram", text: "Meine Kennzahlen", reply: false, figures: [mine, ...figures], context });
+    expect(r.step === 2 && r.command === "my_metrics").toBe(false);
+    expect(route("Meine Kennzahlen").step === 2).toBe(true);
+  });
+
   it("a reply or button press is step 1, whatever it says", () => {
     expect(route("why is churn up?", true)).toEqual({ step: 1 });
   });

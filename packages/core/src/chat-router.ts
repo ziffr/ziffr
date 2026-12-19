@@ -127,7 +127,7 @@ export function languageOf(text: string): "en" | "de" {
 export const isGreeting = (text: string): boolean => text !== "" && text.length <= 80 && GREETING.test(text);
 
 /** Looks for a fixed word or command. */
-function fixedWord(text: string): Extract<Routed, { step: 2 }> | null {
+function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Routed, { step: 2 }> | null {
   const t = clean(text);
   const at = (command: ChatCommand, argument = "", period: "week" | "month" | null = null): Extract<Routed, { step: 2 }> => ({ step: 2, command, argument, period });
   const ws = WORKSPACE.exec(t.slice(0, 600));
@@ -135,7 +135,8 @@ function fixedWord(text: string): Extract<Routed, { step: 2 }> | null {
   if (STOP.test(t)) return at("stop");
   if (UNDO.test(t)) return at("undo");
   if (HELP.test(t)) return at("help");
-  if (MY_METRICS.test(t)) return at("my_metrics");
+  // A Metric literally named like the phrase is looked up by its name, as readsAsQuestion does for question words.
+  if (MY_METRICS.test(t) && !startsWithName(t, figures)) return at("my_metrics");
   const ask = /^\/ziffr(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i.exec(t);
   if (ask) {
     const arg = (ask[1] ?? "").trim().toLowerCase().replace(/[\s!.]+$/, "");
@@ -195,7 +196,7 @@ export function routeMessage(input: RouteInput): Routed {
   if (reply) return { step: 1 };
   const t = clean(text);
   const hasNumber = DIGIT.test(t);
-  const word = fixedWord(t);
+  const word = fixedWord(t, figures);
   if (word) return word;
   const question = readsAsQuestion(t, figures);
   if (!question) {

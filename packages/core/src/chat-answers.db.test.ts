@@ -32,7 +32,8 @@ describe("Ask Ziffr: help and my Metrics (no model)", () => {
     const { w, ann } = await scene();
     const text = await said(w.actor(ann, "member"), "which metrics do i have");
     expect(text).toContain("Your Metrics (1):");
-    expect(text).toMatch(/- Revenue \(month\): .*100/);
+    expect(text).toMatch(/- Revenue \(.+\): .*100/);
+    expect(text).not.toMatch(/\(month\)/);
     expect(text).not.toMatch(/Secret margin|Quiet number|4321|7777/);
     const de = await said(w.actor(ann, "member"), "welche Metriken habe ich");
     expect(de).toContain("Deine Metriken (1):");
