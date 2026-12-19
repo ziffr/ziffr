@@ -220,12 +220,21 @@ export async function specFrom(actor: Actor, source: DropSource) {
   return spec;
 }
 
+/** Whether a Metric has values for at least two periods: one small read, decides only which View a dropped Metric starts with. The actor has been checked to see the Metric (an Offered one lives in another Workspace). */
+async function hasTrend(metricId: number): Promise<boolean> {
+  // A few rows, not two: a corrected period has several rows, which still count as one value.
+  const { data } = await db().from("observations").select("period_start").eq("metric_id", metricId).order("period_start", { ascending: false }).limit(12);
+  return new Set((data ?? []).map((r) => String(r.period_start))).size >= 2;
+}
+
 async function droppedSpec(actor: Actor, source: DropSource) {
   if (source?.type === "metric") {
     // An Offered Metric may be dropped too (spec 0088 ticket 5): the twin checks an Offer for an id that is not the Workspace's own.
     await assertSeesMetricsOrOffered(actor, [Number(source.id)]);
     // A Rating has no default View: it goes on as a Goal tile (spec 0122). The guard after this still decides the plan; an Offered Metric is never a Rating.
-    const t = TEMPLATES[(await ratingIdsAmong(actor.workspaceId, [Number(source.id)])).length ? "goal" : DEFAULT_TEMPLATE];
+    // A Metric with fewer than two values has no trend to draw: it goes on as the plain Number, not Number + sparkline.
+    const isRating = (await ratingIdsAmong(actor.workspaceId, [Number(source.id)])).length > 0;
+    const t = TEMPLATES[isRating ? "goal" : (await hasTrend(Number(source.id))) ? DEFAULT_TEMPLATE : "big-number"];
     return { template: t.id, metric_ids: [Number(source.id)], settings: t.settings, title: null as string | null, w: t.size.w, h: t.size.h };
   }
   if (source?.type === "widget") {

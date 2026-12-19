@@ -64,6 +64,7 @@
           "view": {
             "enum": [
               "number",
+              "big-number",
               "line",
               "bars",
               "gauge",

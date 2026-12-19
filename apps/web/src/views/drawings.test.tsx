@@ -115,6 +115,7 @@ const cohortBy = (n: number, opts: { gap?: boolean; labels?: (i: number) => stri
 
 const CASES: [string, TemplateId, number[], WidgetSettings, CanvasData][] = [
   ["number", "number", [REVENUE], { window: 12 }, base()],
+  ["big-number", "big-number", [REVENUE], {}, base()],
   ["number-churn", "number", [CHURN], { window: 12 }, base()],
   ["number-quarter", "number", [REVENUE], { window: 12, display: "quarter" }, base()],
   ["number-pending", "number", [REVENUE], { window: 12 }, pending(base())],

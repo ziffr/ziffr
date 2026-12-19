@@ -338,7 +338,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
             </li>
           ))}
         </ul>
-      ), "On its own, as Number + sparkline.")}
+      ), "On its own, as a plain Number, or Number + sparkline once it has two values.")}
       {goals.length > 0 && fold("goals", "Goals", goals.length, all.goals.length, (
         <div className="space-y-3">
           <ul className={CARDS}>
@@ -403,7 +403,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
             </ul>
             {full && <p role="status" className="px-2 pt-1 text-xs text-muted-foreground">{OFFERED_PICK_WORDS.dashboardFull}</p>}
           </>
-        ), "Offered to this Workspace. On its own, as Number + sparkline.");
+        ), "Offered to this Workspace. On its own, as a plain Number, or Number + sparkline once it has two values.");
       })}
       {(own.length > 0 || !query) && fold("team", "The team’s templates", own.length, all.templates.own.length, (
         <ul className={CARDS}>{own.map(templateCard)}</ul>

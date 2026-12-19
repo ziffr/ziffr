@@ -128,7 +128,7 @@ Format: `ziffr.showcase/1`. Shapes (what a generated series does): `steady-growt
 - currencies: EUR, USD, GBP, CHF, SEK, NOK, DKK, PLN, CZK, CAD, AUD, NZD, JPY, SGD, HKD, AED, ZAR, BRL, MXN, INR
 - industries: saas, ecommerce, retail, wholesale, manufacturing, construction, real_estate, professional_services, agency, financial_services, healthcare, education, hospitality, logistics, energy, media, agriculture, other
 - countries: AD, AE, AF, AG, AI, AL, AM, AO, AQ, AR, AS, AT, ... (all 249: `showcase vocabulary` or the `showcase_vocabulary` tool)
-- widget views: number, line, bars, gauge, table, forecast, correlation, matrix, drivers, scoreboard, progress, bullet, stacked, pareto, slope, running-total, bump, heatmap, histogram, control, funnel, cohort, ranked, share, pictogram, story, story-line
+- widget views: number, big-number, line, bars, gauge, table, forecast, correlation, matrix, drivers, scoreboard, progress, bullet, stacked, pareto, slope, running-total, bump, heatmap, histogram, control, funnel, cohort, ranked, share, pictogram, story, story-line
 - views that can draw an offered Metric: number, line, bars, gauge, table, progress, slope, heatmap, pareto, story
 - standard themes: ziffr-light, ziffr-dark, tokyo, paris, oslo, print, survey
 - font sets: plex, franklin, inter, editorial, office, classic, survey, front-page

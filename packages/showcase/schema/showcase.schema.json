@@ -1607,6 +1607,7 @@
                             "type": "string",
                             "enum": [
                               "number",
+                              "big-number",
                               "line",
                               "bars",
                               "gauge",
@@ -1728,6 +1729,7 @@
                             "type": "string",
                             "enum": [
                               "number",
+                              "big-number",
                               "line",
                               "bars",
                               "gauge",

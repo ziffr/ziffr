@@ -31,6 +31,7 @@ const designed = (id: DesignedView, needsBreakdown = false): TemplateDef => {
 /** Every built-in Widget Template by id. */
 export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   number: designed("number"),
+  "big-number": designed("big-number"),
   line: designed("line"),
   bars: designed("bars"),
   gauge: designed("gauge"),

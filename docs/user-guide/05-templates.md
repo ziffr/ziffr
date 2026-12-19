@@ -20,7 +20,8 @@ A **Widget Template** is a starting point for one Widget: a way of drawing a num
 
 | Group | Widget Template | Shows |
 | --- | --- | --- |
-| Numbers | Number + sparkline | The latest value, its change and a small trend |
+| Numbers | Number | Only the latest value and its period, no trend |
+| | Number + sparkline | The latest value, its change and a small trend |
 | | Line chart | The trend with its target band and, if you like, a forecast |
 | | Bars per period | One bar per period, coloured by target |
 | | Gauge vs. target | Where the latest value sits against the target |
