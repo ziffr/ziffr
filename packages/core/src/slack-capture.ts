@@ -13,7 +13,7 @@ import { captureValue } from "./capture";
 import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply } from "./capture-chat";
 import type { AskProposal } from "./ask-chat";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
-import { answerUnasked } from "./chat-route";
+import { answerUnasked, forgetIfAsked } from "./chat-route";
 import { languageOf, routeWords } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
@@ -142,8 +142,15 @@ export async function takeUnaskedSlack(
   const ws = where.ws;
   bot = { ...bot, workspaceId: ws };
   const actor = await slackSenderOf(ws, bot.teamId, user);
-  if (!actor || !(await quickAddOf(actor.workspaceId))) return null;
+  if (!actor) return null;
   const said = (reply: CaptureReply): CaptureReply => (where.name ? { ...reply, text: inWorkspace(workspaceNameValue(where.name), reply.text) } : reply);
+  // "Forget this" comes before the Quick add and turn gates: it calls no model, is not counted, and a person can always erase their turns (spec 0128).
+  const forgotten = await forgetIfAsked(actor, "slack", text);
+  if (forgotten) {
+    for (const reply of forgotten) await say(bot, channel, user, said(reply));
+    return "asked";
+  }
+  if (!(await quickAddOf(actor.workspaceId))) return null;
   const no = await captureBarred(actor, "slack", `${bot.teamId}:${user}`);
   if (no) return no;
   if (!(await takeCaptureTurn(actor, "slack"))) {

@@ -122,7 +122,7 @@ export function readsAsQuestion(text: string, figures: readonly CaptureFigure[])
 
 /** The language a fixed reply is written in: German where the message holds German words, else English. */
 export function languageOf(text: string): "en" | "de" {
-  return /[äöüß]|\b(?:wie|was|warum|wieso|wer|wann|wo|welche|ist|sind|hat|haben|kann|soll|wird|hilfe|danke|meine|woche|monat|nicht|ich|wir|und|der|die|das|umsatz|rückgängig)\b/i.test(text) ? "de" : "en";
+  return /[äöüß]|\b(?:wie|was|warum|wieso|wer|wann|wo|welche|ist|sind|hat|haben|kann|soll|wird|hilfe|danke|meine|woche|monat|nicht|ich|wir|und|der|die|das|umsatz|rückgängig|vergiss|anfangen|gespr(?:ä|ae)ch)\b/i.test(text) ? "de" : "en";
 }
 
 /** Whether a message is only a greeting or a call for help (spec 0076: the Teams app answers it with what it does). */

@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "./actor";
 import type { AskProposal } from "./ask-chat";
-import { answerUnasked } from "./chat-route";
+import { answerUnasked, forgetIfAsked } from "./chat-route";
 import { captureValue, capturedWords, type CapturedPart } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
 import { captureAnswer } from "./capture-words";
@@ -239,6 +239,13 @@ export async function takeAmong(
   senders: Actor[], from: CaptureFrom & { /** How a Chat Proposal is shown here, for the person it is for (spec 0123); none where the app cannot confirm. */ proposal?: (actor: Actor) => AskProposal; text: string; several: string; say: (actor: Actor, replies: CaptureReply[]) => Promise<void>; quiet: () => Promise<boolean> }, effects: SubmissionEffects,
 ): Promise<CaptureTaken | null> {
   const { chat, destination, sender, text, say, quiet } = from;
+  // "Forget this" comes before the Quick add and turn gates, in every Workspace of the person: no model, not counted, always possible (spec 0128).
+  const forgets = await Promise.all(senders.map((a) => forgetIfAsked(a, chat, text)));
+  const done = forgets.findIndex((f) => f);
+  if (done >= 0) {
+    await say(senders[done], forgets[done]!);
+    return { outcome: "asked", workspaceId: senders[done].workspaceId };
+  }
   const on = await Promise.all(senders.map((a) => quickAddOf(a.workspaceId)));
   const open = senders.filter((_, i) => on[i]);
   if (!open.length) return null;

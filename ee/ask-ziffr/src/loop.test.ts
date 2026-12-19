@@ -520,6 +520,14 @@ describe("Chat Memory", () => {
     expect(b.kept).toHaveLength(0);
   });
 
+  it("stores nothing for a period_status turn: its Metrics cannot be checked later", async () => {
+    const { over, kept } = withMemory();
+    const status = async (_n: string, i: Record<string, unknown>, facts: Facts): Promise<string> => { facts.unknown = true; return visibleRead("get_metric", i, facts); };
+    const { d } = deps([turn([use("get_metric", { slug: "revenue" })]), final("It was {{figure:revenue:2026-10-01}}.")], { ...over, tools: () => status });
+    await runAsk(d, actor, "how far is the close", "slack");
+    expect(kept).toHaveLength(0);
+  });
+
   it("hands the Metric ids of the earlier turns in the prompt on to be remembered, proposals too", async () => {
     const { over, kept } = withMemory();
     const { d } = deps([turn([use("get_metric", { slug: "revenue" })]), final("It was {{figure:revenue:2026-10-01}}.")], over);

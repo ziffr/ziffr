@@ -88,6 +88,8 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       return { metrics: found.slice(0, 8).map((f) => ({ slug: f.slug, name: text(f.name, 120), period_label: f.period_label })) };
     }
     case "period_status": {
+      // The Metrics of a Workflow are not listed here, so a later check of what the person may still see is not possible: the turn is not remembered.
+      facts.unknown = true;
       const all = (await listWorkflowNames(ka, { limit: 50 })).items;
       const want = text(input.workflow, 120).toLowerCase();
       const hit = all.filter((w) => String(w.id) === want || w.name.toLowerCase() === want);

@@ -17,7 +17,7 @@ import { whatsAppSends, sendWhatsAppText, sendWhatsAppAnswer, whatsAppSafe, WHAT
 import { whatsAppLinkOf } from "./whatsapp-people";
 import { cannotAnswerHere, languageOf, routeWords, thanksReply } from "./chat-router";
 import type { AskProposal } from "./ask-chat";
-import { answerUnasked, askOfOffer } from "./chat-route";
+import { answerUnasked, askOfOffer, forgetIfAsked } from "./chat-route";
 import { proposalNotSetUp, showChatProposal, typedProposalPress, whatsAppAnswerLine } from "./chat-proposal-press";
 import { takeCaptureTurn } from "./capture-limit";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
@@ -185,6 +185,10 @@ async function askZiffr(ws: string, personId: string, how: { text: string; waId?
     text = words;
   }
   const link = await whatsAppLinkOf(ws, personId);
+  // "Forget this" comes before the turn gate: it calls no model and is not counted, and a person can always erase their turns (spec 0128).
+  const forgotten = await forgetIfAsked(actor, "whatsapp", text.slice(0, 5000));
+  if (forgotten && link && Date.now() - link.lastInboundAt.getTime() < WHATSAPP_WINDOW_MS) { await sayAnswer(ws, personId, forgotten); return "answered"; }
+  if (forgotten) return "limited";
   if (!link || Date.now() - link.lastInboundAt.getTime() >= WHATSAPP_WINDOW_MS) return "limited";
   if (!(await takeCaptureTurn(actor, "whatsapp"))) return "limited";
   const proposal = "text" in how && how.waId && how.messageId ? proposalOf(actor, ws, how.waId, how.messageId, text) : undefined;

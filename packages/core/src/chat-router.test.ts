@@ -84,3 +84,11 @@ describe("routeMessage", () => {
     expect(cannotAnswerHere("en")).toContain("I cannot answer that here");
   });
 });
+
+describe("forget this, language", () => {
+  it("answers the German forget words in German", () => {
+    for (const t of ["vergiss das", "vergiss es", "vergiss alles", "neu anfangen", "vergiss unser gespraech"]) expect(languageOf(t)).toBe("de");
+    expect(languageOf("forget this")).toBe("en");
+  });
+});
+

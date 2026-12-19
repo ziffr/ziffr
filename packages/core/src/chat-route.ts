@@ -13,11 +13,28 @@ import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./captur
 import { askInChat, type AskProposal } from "./ask-chat";
 import { helpText, myMetricsAnswer, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
 import { forgetDialog, rememberTurn } from "./ask-dialog";
-import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, thanksReply } from "./chat-router";
+import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
 import { getMetrics } from "./workspace-data";
 
 const plain = (text: string): CaptureReply[] => [{ text, buttons: [] }];
+
+/** Deletes the person's turns in this app and their log rows of the last 24 hours, and says so only when it is done. No model, no count. */
+async function forgetAnswer(actor: Actor, chat: CaptureChat | "whatsapp", language: "en" | "de"): Promise<CaptureReply[]> {
+  try {
+    await forgetDialog(actor, chat);
+    return plain(forgottenReply(language));
+  } catch {
+    return plain(notForgottenReply(language));
+  }
+}
+
+/** "Forget this" asked in words (the router decides): the answer, or null for any other message. The adapters call it before Quick add, capture and
+ * turn gates, because the notice promises a person can erase their turns at any time; it calls no model and counts no turn. */
+export async function forgetIfAsked(actor: Actor, chat: CaptureChat | "whatsapp", text: string): Promise<CaptureReply[] | null> {
+  const routed = routeWords(chat, text, false);
+  return routed.step === 2 && routed.command === "forget" ? forgetAnswer(actor, chat, languageOf(text)) : null;
+}
 
 /** The answers to a message that Quick add does not take, or null where Quick add takes it (a value nobody asked for,
  * as today). A question is never taken as a value. */
@@ -75,15 +92,7 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
     if (routed.command === "help" || routed.command === "greeting") return plain(helpText(language));
     if (routed.command === "my_metrics") return myMetricsAnswer(actor, language);
     if (routed.command === "undo") return whatsapp ? plain(language === "de" ? "Ich finde keinen Wert von dir von hier, der sich jetzt zurücknehmen lässt." : "I find no value of yours from here that can be taken back now.") : undoAnswer(actor, app, language);
-    if (routed.command === "forget") {
-      // No model, no count: deletes the person's turns in this app and their log rows of the last 24 hours, and says so only when it is done.
-      try {
-        await forgetDialog(actor, chat);
-        return plain(forgottenReply(language));
-      } catch {
-        return plain(notForgottenReply(language));
-      }
-    }
+    if (routed.command === "forget") return forgetAnswer(actor, chat, language);
     if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
     if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     return plain(cannotAnswerHere(language));

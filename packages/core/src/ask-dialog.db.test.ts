@@ -97,7 +97,9 @@ describe("remembering turns", () => {
     expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w.id)).data).toEqual([]);
     expect((await db().from("ask_log").select("id").eq("workspace_id", w.id)).data).toEqual([]);
     // A question asked after it is kept, and other apps are not touched by a forget in this one.
-    expect(await pushDialogTurn(owner, "slack", { ...turn("after"), startedAt: new Date(Date.now() + 1000) })).toBe(true);
+    // A start up to two minutes after it can be a fast app clock, so it is refused as well; one clearly later is kept.
+    expect(await pushDialogTurn(owner, "slack", { ...turn("skewed"), startedAt: new Date(Date.now() + 60_000) })).toBe(false);
+    expect(await pushDialogTurn(owner, "slack", { ...turn("after"), startedAt: new Date(Date.now() + 180_000) })).toBe(true);
     expect(await pushDialogTurn(owner, "teams", { ...turn("elsewhere"), startedAt: started })).toBe(true);
   });
 
