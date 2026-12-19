@@ -311,6 +311,13 @@ const despaced = (s: string): string => s.replace(/\s+(?=[:.\/])/g, "").replace(
 const latestOf = (f: MarkerMetric): string | null => sorted(f.values).pop() ?? null;
 const inRead = (f: MetricFact, p: string): boolean => f.ranges.some(([lo, hi]) => p >= lo && p <= hi);
 
+const MAGNITUDE_ONE = new RegExp(MAGNITUDE.source, MAGNITUDE.flags.replace("g", ""));
+/** Whether a unit word, count noun or magnitude word stands right next to a period marker ("{{period}} EUR", "{{period}} million"): the label would read as a figure. */
+function periodNeighbourBad(before: string, after: string): boolean {
+  const next = /^\s*\p{L}+/u.exec(after)?.[0], prev = /\p{L}+\s*$/u.exec(before)?.[0];
+  return [next, prev].some((w) => !!w && (MAGNITUDE_ONE.test(w) || UNIT_WORDS.test(w) || /^\s*units?$/i.test(w) || COUNT_NOUN.test(w)));
+}
+
 /** Resolves one exact marker to the text Ziffr writes, or null where it cannot be checked. */
 async function expand(kind: string, slug: string, period: string, facts: MarkerFacts, w: MarkerWriter, lang: "en" | "de", shown: ShownFigure[]): Promise<string | null> {
   if (kind === "takeaway") {
@@ -320,12 +327,18 @@ async function expand(kind: string, slug: string, period: string, facts: MarkerF
     return `${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`;
   }
   if (kind === "period") {
-    // `slug` is "" for a bare date. A date is real and 1990-2100; with a Metric named it must also be that Metric's own period start (the label is the Metric's own).
+    // `slug` is "" for a bare date. A date is real and 1990-2100; with a Metric named it must also be that Metric's own period start AND lie in a range read (or hold a value), as a figure marker does.
     if (!realDate(period)) return null;
-    if (!slug) return w.dateLabel?.(period) ?? period;
-    const m = facts.metrics.get(slug);
-    if (!m?.fetched || (await w.resolve(m, period)) !== period) return null;
-    return w.period(m, period);
+    let label: string | undefined;
+    if (!slug) label = w.dateLabel?.(period);
+    else {
+      const m = facts.metrics.get(slug);
+      if (!m?.fetched || (await w.resolve(m, period)) !== period || !(m.values.has(period) || inRead(m, period))) return null;
+      label = w.period(m, period);
+    }
+    // A label is never digits alone (a year span would read as a figure): it is said as "the year 2045".
+    if (!label || !label.trim()) return null;
+    return /^\d+$/.test(label.trim()) ? (lang === "de" ? `das Jahr ${label.trim()}` : `the year ${label.trim()}`) : label;
   }
   const f = facts.metrics.get(slug);
   if (!f?.fetched) return null;
@@ -392,9 +405,10 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
     // Neighbours are judged on the text the reader will see (markup stripped), for each figure, target or change marker.
     if (ok) for (let i = 0; i < model.length; i++) {
       const code = model.charCodeAt(i) - SENTINEL_BASE;
-      if (code < 0 || code >= found.length || found[code].kind === "takeaway" || found[code].kind === "period") continue;
+      if (code < 0 || code >= found.length || found[code].kind === "takeaway") continue;
       const near = (x: string): string => x.replace(SENTINELS, "_");
-      if (markerNeighbourBad(near(model.slice(Math.max(0, i - SIGN_WINDOW), i)), near(model.slice(i + 1, i + 1 + SIGN_WINDOW)))) { ok = false; break; }
+      const before = near(model.slice(Math.max(0, i - SIGN_WINDOW), i)), after = near(model.slice(i + 1, i + 1 + SIGN_WINDOW));
+      if (markerNeighbourBad(before, after) || (found[code].kind === "period" && periodNeighbourBad(before, after))) { ok = false; break; }
     }
     if (ok && (/<[^>]*>|!\[|<\//.test(s) || hasLink(s) || hasLink(despaced(s)) || hasLink(model) || hasLink(despaced(model)))) ok = false;
     if (ok) {

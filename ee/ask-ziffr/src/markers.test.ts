@@ -506,7 +506,22 @@ describe("period markers (a year or date is never typed)", () => {
     expect((await strict("See {{ period:2026-11-01 }}.")).text).toBe(`${UNCHECKED}.`);
     expect((await strict("See {{period:2026-11-01:x}}.")).text).toBe(`${UNCHECKED}.`);
   });
-  it("without a date label in the writer, the date is written as given", async () => {
-    expect((await strict("See {{period:2026-11-01}}.", writer())).text).toBe("See 2026-11-01.");
+  it("refuses a bare date when the writer has no date label (never the raw ISO date)", async () => {
+    expect((await strict("See {{period:2026-11-01}}.", writer())).text).toBe(`${UNCHECKED}.`);
+  });
+  const yearly = metric({ slug: "arr", name: "ARR", period: "year", unit: "EUR", values: new Map([["2026-01-01", 5]]), ranges: [["2026-01-01", "2026-12-31"]] });
+  const yw: MarkerWriter = { ...w(), period: (_f, s) => s.slice(0, 4), resolve: async (_f, d) => `${d.slice(0, 4)}-01-01` };
+  const withYear = (t: string) => checkDialogText(t, facts(revenue, yearly), yw, { knownNames: ["Revenue", "ARR"] });
+  it("never lets a year label pass as a figure: refused beside a unit, sign or magnitude, and said as 'the year' otherwise", async () => {
+    for (const t of ["ARR was {{period:arr:2026-01-01}} EUR.", "ARR was {{period:arr:2026-01-01}} million.", "ARR was €{{period:arr:2026-01-01}}.", "ARR was -{{period:arr:2026-01-01}}.", "ARR was {{period:arr:2026-01-01}}%.", "ARR was {{period:arr:2026-01-01}} units.", "ARR was {{period:arr:2026-01-01}} Metrics."]) {
+      expect((await withYear(t)).text, t).toBe(`${UNCHECKED}.`);
+    }
+    expect((await withYear("ARR in {{period:arr:2026-01-01}} was {{figure:arr:2026-01-01}}.")).text).toBe("ARR in the year 2026 was 5 EUR.");
+    expect((await checkDialogText("Das war {{period:arr:2026-01-01}}.", facts(yearly), yw, { lang: "de", knownNames: ["ARR"] })).text).toBe("Das war das Jahr 2026.");
+  });
+  it("refuses the made-up figure: a year far outside what was read, with a unit beside it", async () => {
+    expect((await withYear("Revenue was {{period:revenue:2045-01-01}} EUR.")).text).toBe(`${UNCHECKED}.`);
+    expect((await withYear("ARR was {{period:arr:2045-01-01}} EUR.")).text).toBe(`${UNCHECKED}.`);
+    expect((await withYear("ARR in {{period:arr:2045-01-01}}.")).text).toBe(`${UNCHECKED}.`);
   });
 });
