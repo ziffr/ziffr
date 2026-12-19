@@ -47,6 +47,10 @@ async function endFactorsOf(personId: string): Promise<void> {
       const gone = await db().auth.admin.mfa.deleteFactor({ id: f.id, userId });
       if (gone.error) throw new Error("That did not work. Try again.");
     }
+    // Every session of the account ends too (both addresses, with an audit line), so a session someone else holds does not
+    // outlive the factor; the person signs in again. A failure here fails the whole step: the caller must not report success.
+    const out = await db().rpc("admin_sign_out_everywhere", { p_user: userId });
+    if (out.error) throw new Error("That did not work. Try again.");
   }
   const { error } = await db().from("second_factor_recovery_codes").delete().eq("person_id", personId);
   if (error) throw new Error("That did not work. Try again.");

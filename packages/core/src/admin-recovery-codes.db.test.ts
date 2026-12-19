@@ -167,3 +167,35 @@ describe("ending the authenticator app at the authentication service", () => {
     expect(await factorsOf(e.authId)).toBe(0);
   });
 });
+
+describe("ending every session", () => {
+  /** An admin with an account signed in twice (two sessions); needs no authenticator app. */
+  async function twoSessions() {
+    const id = await admin();
+    const email = `${id.slice(2, 10)}@example.test`, password = randomUUID();
+    const { data } = await db().auth.admin.createUser({ email, password, email_confirm: true });
+    authUsers.push(data.user!.id);
+    await db().from("profiles").update({ auth_user_id: data.user!.id }).eq("id", id).throwOnError();
+    const client = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } }).auth;
+    const one = client(), two = client();
+    const a = await one.signInWithPassword({ email, password }), b = await two.signInWithPassword({ email, password });
+    expect(a.error).toBeNull();
+    expect(b.error).toBeNull();
+    return { id, other: b.data.session!.refresh_token, mine: a.data.session!.refresh_token, fresh: client() };
+  }
+  it("a reset by another admin ends the person's other sessions", async () => {
+    const e = await twoSessions(), other = await admin();
+    expect((await e.fresh.refreshSession({ refresh_token: e.other })).error).toBeNull(); // a live session before the reset
+    const live = (await e.fresh.getSession()).data.session!.refresh_token;
+    await resetSecondFactorOf({ personId: other, assurance: aal2() }, e.id);
+    expect((await e.fresh.refreshSession({ refresh_token: live })).error).not.toBeNull();
+    expect((await e.fresh.refreshSession({ refresh_token: e.mine })).error).not.toBeNull();
+  });
+  it("a recovery code ends all sessions of the person", async () => {
+    const e = await twoSessions();
+    const codes = await makeRecoveryCodes({ personId: e.id, assurance: aal2() });
+    expect(await useRecoveryCode({ personId: e.id, assurance: aal1 }, null, codes[0])).toBe("ok");
+    expect((await e.fresh.refreshSession({ refresh_token: e.other })).error).not.toBeNull();
+    expect((await e.fresh.refreshSession({ refresh_token: e.mine })).error).not.toBeNull();
+  });
+});

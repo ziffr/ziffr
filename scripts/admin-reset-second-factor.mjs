@@ -30,7 +30,9 @@ if (person.auth_user_id) {
   for (const f of Array.isArray(listed) ? listed : listed?.factors ?? []) {
     await call("DELETE", `/auth/v1/admin/users/${encodeURIComponent(person.auth_user_id)}/factors/${encodeURIComponent(f.id)}`);
   }
+  // End every session of the account (both addresses), so no session signed in before the reset survives it; stops on failure.
+  await call("POST", "/rest/v1/rpc/admin_sign_out_everywhere", { p_user: person.auth_user_id });
 }
 await call("DELETE", `/rest/v1/second_factor_recovery_codes?person_id=eq.${encodeURIComponent(person.id)}`);
 await call("POST", "/rest/v1/installation_audit_events", { actor_id: null, actor_name: "Server", kind: "second_factor.reset", subject: String(person.id).slice(0, 120) });
-console.log(`The second factor of ${person.name} is reset. At their next sign-in they set up a new authenticator app and get new recovery codes.`);
+console.log(`The second factor of ${person.name} is reset. They are signed out everywhere; at their next sign-in they set up a new authenticator app and get new recovery codes.`);

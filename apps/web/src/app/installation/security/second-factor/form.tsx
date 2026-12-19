@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { giveRecoveryCode, giveSecondFactorCode, makeSecondFactorRecoveryCodes, startSecondFactor, type Enrolment } from "@/app/second-factor-actions";
 import { signInAgainForSecondFactor } from "@/app/auth-actions";
@@ -137,7 +138,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
       <ul className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-[var(--radius-control)] border p-3 font-mono text-base" aria-label="Recovery codes">
         {codes.map((c) => <li key={c}>{c}</li>)}
       </ul>
-      <label className="flex items-center gap-2"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />I have saved these codes</label>
+      <label className="flex items-center gap-2"><Checkbox checked={saved} onCheckedChange={(v) => setSaved(v === true)} />I have saved these codes</label>
       <Button type="button" disabled={!saved} onClick={onDone}>Continue</Button>
     </section>
   );
