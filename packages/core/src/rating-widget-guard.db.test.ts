@@ -31,9 +31,9 @@ async function setup() {
 describe("a Rating in a widget", () => {
   it("is refused by placing, saving to the Pool, and a template, in the same words", async () => {
     const t = await setup();
-    await expect(placeWidget(t.owner, t.dashboard, { type: "metric", id: t.rating.id })).rejects.toEqual(refused);
+    // (a plain Metric drop of a Rating is a Goal tile now: see below)
     await expect(placeWidget(t.owner, t.dashboard, { type: "spec", template: "line" as never, metricIds: [t.number.id, t.rating.id] })).rejects.toEqual(refused);
-    await expect(saveToPool(t.owner, { type: "metric", id: t.rating.id }, "Mood tile")).rejects.toEqual(refused);
+    await expect(saveToPool(t.owner, { type: "spec", template: "line" as never, metricIds: [t.rating.id] }, "Mood tile")).rejects.toEqual(refused);
     await expect(createDashboardFromTemplate(t.owner, { template: "deep-dive", name: "Mood", fills: [[t.rating.id]] })).rejects.toEqual(refused);
     expect((await db().from("widgets").select("id").eq("dashboard_id", t.dashboard)).data).toEqual([]);
   });
@@ -94,6 +94,14 @@ describe("the Goal tile, the one widget that holds a Rating", () => {
     const t = await setup();
     const ben = await t.w.person("member");
     await expect(placeWidget(t.w.actor(ben, "member"), t.dashboard, goal(t.rating.id))).rejects.toEqual(expect.any(Forbidden));
+  });
+
+  it("is what one tap on a Rating Metric adds (a Metric drop), and a Number Metric still gets the default view", async () => {
+    const t = await setup();
+    const id = await placeWidget(t.owner, t.dashboard, { type: "metric", id: t.rating.id });
+    expect((await db().from("widgets").select("template, metric_ids").eq("id", id).single()).data).toEqual({ template: "goal", metric_ids: [t.rating.id] });
+    const plain = await placeWidget(t.owner, t.dashboard, { type: "metric", id: t.number.id });
+    expect((await db().from("widgets").select("template").eq("id", plain).single()).data?.template).not.toBe("goal");
   });
 
   it("is changed only to another Rating; a Number widget still refuses a Rating, and a Goal tile may not turn into one", async () => {
