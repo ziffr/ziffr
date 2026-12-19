@@ -100,4 +100,18 @@ describe("GoalTile", () => {
       expect(html).not.toContain("scale-gauge");
     });
   });
+  it("says Not applicable when the page flags the latest answer, though the series leave it out", () => {
+    const html = renderToStaticMarkup(<GoalTile metric={metric} data={data({ series: { mood: [{ period: "2027-01", value: 1 }, { period: "2027-02", value: 3 }] }, goals: { 7: { note: null, period: "2027-03", na: true } } })} />);
+    expect(html).toContain("Not applicable");
+    expect(html).toContain('data-tone="neutral"');
+    expect(html).not.toContain('data-current="true"');
+    expect(html).not.toContain("No check-in yet");
+    expect(html).toContain("Last 2027-02: On");
+  });
+  it("says Not applicable with no other answer, and not for a Rating without the flag", () => {
+    const flagged = renderToStaticMarkup(<GoalTile metric={metric} data={data({ series: {}, goals: { 7: { note: null, period: "2027-03", na: true } } })} />);
+    expect(flagged).toContain("Not applicable");
+    expect(flagged).not.toContain("No check-in yet");
+    expect(renderToStaticMarkup(<GoalTile metric={metric} data={data({ series: {}, goals: { 7: { note: null } } })} />)).toContain("No check-in yet");
+  });
 });
