@@ -20,7 +20,7 @@ async function ws() { const w = await workspace(); cleanups.push(w.cleanup); ret
 describe("every built-in View", () => {
   it("can be placed on a dashboard", async () => {
     const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara); const m2 = await w.metric(sara);
-    // A Goal tile shows one Rating, and a Rating is placed nowhere else (spec 0122).
+    // A Goal tile shows one Rating and a Goals overview many; a Rating is placed in no other widget (specs 0122, 0124).
     const rating = await createMetric(w.actor(sara), { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, { recordCreated: async () => undefined, promptSubmitter: async () => false as const });
     // The stand-in for a Workspace's View Design needs one to draw.
     const added = await addViewDesign(w.actor(sara), writeViewDesign(BUILT_IN_DESIGNS.line));
@@ -35,7 +35,7 @@ describe("every built-in View", () => {
       const settings = template === "design" ? { design: { id: added.id, body: BUILT_IN_DESIGNS.line } }
         : template === "analysis" ? { analysis: { entry: "usual" as const, slots: { metric: [m.id] }, settings: {} } } : undefined;
       // A Funnel is a list of 2 to 8 different Metrics (spec 0117).
-      const metricIds = template === "goal" ? [rating.id] : template === "funnel" ? [m.id, m2.id] : TEMPLATES[template].slots.length ? [m.id] : [];
+      const metricIds = template === "goal" || template === "goals-overview" ? [rating.id] : template === "funnel" ? [m.id, m2.id] : TEMPLATES[template].slots.length ? [m.id] : [];
       // The template's name in the message says which View the database refused.
       await expect(placeWidget(w.actor(sara), dash, { type: "spec", template, metricIds, settings }), template).resolves.toEqual(expect.any(Number));
     }

@@ -6,7 +6,7 @@ const access = vi.hoisted(() => ({ value: false }));
 vi.mock("./feature-access", () => ({ featureAccess: async () => ({ value: access.value }) }));
 vi.mock("./db", () => ({ db: () => ({ from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ in: async (_c: string, ids: number[]) => ({ data: ids.map((id) => ({ id })), error: null }) }) }) }) }) }) }));
 
-import { GOAL_TILE_NEEDS_A_PLAN, assertNoRatingOnWidget, assertNoRatingAdded, holdsRating } from "./rating-widget-guard";
+import { GOAL_TILE_NEEDS_A_PLAN, assertGoalShapes, assertNoRatingOnWidget, assertNoRatingAdded, holdsRating } from "./rating-widget-guard";
 
 beforeEach(() => { access.value = false; });
 
@@ -20,6 +20,16 @@ describe("the Goal tile's plan gate", () => {
     access.value = false;
     await expect(assertNoRatingOnWidget("w", [5], [5], "goal")).resolves.toBeUndefined();
     await expect(assertNoRatingAdded("w", { metric_ids: [5], template: "goal" }, { settings: { x: 1 } })).resolves.toBeUndefined();
+  });
+  it("treats a Goals overview that newly reads all Ratings as newly added, but lets one that stays all stay", async () => {
+    await expect(assertNoRatingOnWidget("w", [], [], "goals-overview", true)).rejects.toEqual(new Refused(GOAL_TILE_NEEDS_A_PLAN));
+    await expect(assertNoRatingAdded("w", { metric_ids: [], template: "goals-overview", settings: {} }, { settings: { ratingSource: "all" } })).rejects.toEqual(new Refused(GOAL_TILE_NEEDS_A_PLAN));
+    await expect(assertNoRatingAdded("w", { metric_ids: [], template: "goals-overview", settings: { ratingSource: "all" } }, { settings: { ratingSource: "all" } })).resolves.toBeUndefined();
+    const shape = (settings: unknown) => ({ store: { a: { type: "ziffr-widget", props: { template: "goals-overview", metricIds: [], settings } } } });
+    await expect(assertGoalShapes("w", shape({ ratingSource: "all" }), shape({}))).rejects.toEqual(new Refused(GOAL_TILE_NEEDS_A_PLAN));
+    await expect(assertGoalShapes("w", shape({ ratingSource: "all" }), shape({ ratingSource: "all" }))).resolves.toBeUndefined();
+    access.value = true;
+    await expect(assertNoRatingOnWidget("w", [], [], "goals-overview", true)).resolves.toBeUndefined();
   });
   it("names only Goal tiles as widgets that hold a Rating", () => {
     expect(holdsRating("goal")).toBe(true);

@@ -11,6 +11,7 @@ import { assertCanEditDashboard, editableWidget } from "./dashboards";
 import { assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { readOfferedMetrics } from "./offered-metrics";
 import { assertOffersReachBeyond, offeredMark } from "./template-offered";
+import { RATING_WIDGET_TITLES, holdsRating } from "./rating-widget-kinds";
 import { NOT_IN_DASHBOARD_TEMPLATES, SLIDE_SHAPES, toDashboardTemplate, toDeckTemplate, toSlideLayout, toTemplate, toWorkflowTemplate, type Choices } from "./team-templates";
 import { askedList, TEXT_METRICS_MAX, textMetricIds } from "./slide-text";
 import { getCanvasData, getGroups } from "./access";
@@ -277,7 +278,7 @@ export async function saveTemplate(actor: Actor, input: { widgetId: number; name
   await mayHoldOffered(actor, widgetMetricIds(w.metric_ids, w.settings));
   if (TEMPLATES[w.template].kind === "layout") throw new Error("Free layouts cannot be saved as templates yet.");
   if (w.template === "note") throw new Refused("A note widget cannot be saved as a template: templates keep no notes.");
-  if (w.template === "goal") throw new Refused("A Goal tile cannot be saved as a template: a template's Slots take no Rating.");
+  if (holdsRating(w.template)) throw new Refused(`${RATING_WIDGET_TITLES[w.template] ?? "A widget of Ratings"} cannot be saved as a template: a template's Slots take no Rating.`);
   // A widget of "all Metrics tagged X" becomes a Slot only as part of a dashboard (spec 0038).
   if (isTagWidget(w)) throw new Refused("A widget that shows all Metrics with a Tag is saved as part of its dashboard: save the dashboard as a template.");
   const prep = await offeredPrep(actor, widgetMetricIds(w.metric_ids, w.settings));
@@ -323,7 +324,7 @@ async function templatableDashboard(actor: Actor, dashboardId: number) {
   // analysis is left out of a dashboard template already; the saved result is cut as well, so no later change can carry it (spec 0116).
   const widgets = (await openRows("widgets", actor.workspaceId, data)).map((w) => { const kept: Record<string, unknown> = { ...withoutKeptResult(w) }; delete kept.id; return kept; }) as unknown as Pick<Widget, "template" | "metric_ids" | "settings" | "title" | "x" | "y" | "w" | "h">[];
   // A Goal tile is left out of a template, but its title and the fact it exists are told in `leftOut`: so its Rating must be one the person sees too.
-  await mayHoldOffered(actor, widgets.flatMap((w) => (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) && w.template !== "goal" ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings))));
+  await mayHoldOffered(actor, widgets.flatMap((w) => (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) && !holdsRating(w.template) ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings))));
   return { name: String(d.name), widgets, fonts: fontSet(d.font_set)?.key };
 }
 

@@ -1,7 +1,7 @@
 // Version history (GLOSSARY: Version): seeing, naming and restoring earlier states of what people build. Who may
 // see and restore follows who may see and edit the object; a restore brings back only what the restorer may show.
 // Every function takes the Actor first and works only inside the actor's Workspace.
-import { assertGoalShapes, assertNoRatingOnWidget, holdsRating, withoutGoalShapes } from "./rating-widget-guard";
+import { assertGoalShapes, assertNoRatingOnWidget, becomesAllInSet, becomesAllRatings, holdsRating, withoutGoalShapes } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { assertSettingsDesigns, assertWidgetDesigns } from "./widget-designs";
@@ -254,7 +254,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // A Rating the widget draws now may stay; a Version never puts one back that is not drawn now (rating-widget-guard.ts).
       {
         const { data: now } = await db().from("widgets").select("metric_ids, settings, template").eq("id", id).eq("workspace_id", ws).maybeSingle();
-        await assertNoRatingOnWidget(ws, widgetMetricIds((s.metric_ids as number[] | undefined) ?? [], s.settings as Parameters<typeof widgetMetricIds>[1]), holdsRating(now?.template as string | undefined) && !holdsRating(s.template as string | undefined) ? [] : widgetMetricIds((now?.metric_ids as number[] | undefined) ?? [], now?.settings as Parameters<typeof widgetMetricIds>[1]), s.template as string);
+        await assertNoRatingOnWidget(ws, widgetMetricIds((s.metric_ids as number[] | undefined) ?? [], s.settings as Parameters<typeof widgetMetricIds>[1]), holdsRating(now?.template as string | undefined) && !holdsRating(s.template as string | undefined) ? [] : widgetMetricIds((now?.metric_ids as number[] | undefined) ?? [], now?.settings as Parameters<typeof widgetMetricIds>[1]), s.template as string, becomesAllRatings(s, now));
       }
       mustRestore(await db().from("widgets").update(await sealedPatch("widgets", ws, id, { template: s.template, metric_ids: s.metric_ids, settings: s.settings, title: s.title })).eq("id", id).eq("workspace_id", ws));
       break;
@@ -271,7 +271,7 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
         const drawn = (list: typeof open) => list.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings));
         const before = drawn(open.filter((w) => holdsRating(w.template)));
         // A Goal tile holds one Rating and nothing else; every other widget is checked as before.
-        for (const w of widgets.filter((x) => holdsRating(x.template as string))) await assertNoRatingOnWidget(ws, idsOf(w), before, w.template as string);
+        for (const w of widgets.filter((x) => holdsRating(x.template as string))) await assertNoRatingOnWidget(ws, idsOf(w), before, w.template as string, becomesAllInSet(w, open));
         await assertNoRatingOnWidget(ws, widgets.filter((x) => !holdsRating(x.template as string)).flatMap(idsOf), drawn(open.filter((w) => !holdsRating(w.template))));
       }
       // Versions from before introductions were kept have none: the introduction then stays as it is.

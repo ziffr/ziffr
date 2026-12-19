@@ -124,6 +124,7 @@ const KEPT_BY: Record<string, How> = {
   "apps/web/src/app/decks/own-powerpoint/[id]/new-version.tsx": BROWSER,
   "apps/web/src/app/decks/own-powerpoint/files.tsx": BROWSER,
   "apps/web/src/canvas/series-store.tsx": BROWSER,
+  "apps/web/src/views/goals-overview.tsx": BROWSER,
   "apps/web/src/components/record-delete-steps.tsx": BROWSER,
   "apps/web/src/components/demo-reset-line.tsx": BROWSER,
   "apps/web/src/components/help-panel.tsx": BROWSER,
