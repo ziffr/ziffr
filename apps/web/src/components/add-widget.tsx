@@ -303,6 +303,22 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               children: <><span className="break-words">Goals overview: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
+          {/* Below target (spec 0124): the Goals that have not reached their Target, worst first; the same two ways to choose Ratings. */}
+          <li>
+            {row({
+              name: "Below target, all my Ratings",
+              source: { type: "spec", template: "goals-below-target", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">Below target: all my Ratings</span><span className="block text-xs text-muted-foreground">Goals short of their Target, worst first</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "Below target, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-below-target", metricIds: ticked },
+              children: <><span className="break-words">Below target: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
           {goals.map((m) => (
             <li key={m.id} className="flex items-center gap-1">
               <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview`}>
