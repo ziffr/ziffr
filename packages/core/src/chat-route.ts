@@ -24,15 +24,17 @@ const plain = (text: string): CaptureReply[] => [{ text, buttons: [] }];
 export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>, proposal?: AskProposal): Promise<CaptureReply[] | null> {
   const startedAt = new Date();
   const replies = await answerByRules(actor, chat, text, later, proposal);
-  // A turn a rule answered is remembered too (spec 0128), so "and last month?" after "how are we doing?" works. Not a greeting, thanks, help, a list, an
+  // A turn a rule answered about one named Metric is remembered too (spec 0128); a Round-up, week or owed list names its Metrics nowhere, so it is not (fail closed). Not a greeting, thanks, help, a list, an
   // undo, "forget this", a Quick add question or the model's own answer (the loop remembers that itself).
-  if (replies?.length && ruleAnswered.has(replies)) await rememberTurn(actor, chat, { question: text.slice(0, CHAT_QUESTION_CHARS), answer: replies.map((r) => r.text).join("\n"), startedAt });
+  if (replies?.length && ruleAnswered.has(replies)) await rememberTurn(actor, chat, { metricIds: ruleAnswered.get(replies), question: text.slice(0, CHAT_QUESTION_CHARS), answer: replies.map((r) => r.text).join("\n"), startedAt });
   return replies;
 }
 
 /** The reply lists a rule made that are worth remembering; a list is marked here when the rule that made it is one of the remembered ones. */
-const ruleAnswered = new WeakSet<CaptureReply[]>();
-const remembered = (replies: CaptureReply[]): CaptureReply[] => { ruleAnswered.add(replies); return replies; };
+const ruleAnswered = new WeakMap<CaptureReply[], number[]>();
+/** Marks a reply as one to remember, with the ids of the Metrics it used; a rule that cannot name them is not marked, so its turn is not stored. */
+const remembered = (replies: CaptureReply[], metricIds: number[]): CaptureReply[] => { ruleAnswered.set(replies, metricIds); return replies; },
+  withMetric = (replies: CaptureReply[], metricId: number | null): CaptureReply[] => (metricId === null ? replies : remembered(replies, [metricId]));
 
 async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>, proposal?: AskProposal): Promise<CaptureReply[] | null> {
   // WhatsApp has no Quick add (spec 0077): its step 3 stays the rule of whatsapp-reply.ts, so it is never answered here, and
@@ -82,23 +84,23 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
         return plain(notForgottenReply(language));
       }
     }
-    if (routed.command === "round_up") return remembered(asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language)));
-    if (routed.command === "my_week") return remembered(asks(HOW)(await weekAnswer(actor, language)));
+    if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
+    if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     return plain(cannotAnswerHere(language));
   }
   // Step 4 reads the Metrics the person sees, not only those they submit to; only a step-4 result of that is taken.
   const { figures: visible } = await visibleFigures(actor);
   const wider = routeMessage({ app: chat, text, reply: false, figures: visible, context });
   if (wider.step === 4) {
-    if (wider.shape === "round_up") return remembered(asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, null, language)));
-    if (wider.shape === "my_week") return remembered(asks(HOW)(await weekAnswer(actor, language)));
-    if (wider.shape === "who_not_answered") return remembered(await notAnsweredAnswer(actor, language));
+    if (wider.shape === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, null, language));
+    if (wider.shape === "my_week") return asks(HOW)(await weekAnswer(actor, language));
+    if (wider.shape === "who_not_answered") return notAnsweredAnswer(actor, language);
     if (wider.shape === "one_metric") {
       const name = whatsapp ? (await visibleFigures(actor)).metrics.find((m) => m.id === wider.metricId)?.name : undefined;
       const follow: [string, string][] = name ? [[language === "de" ? `Warum ${name}?` : `Why did ${name} change?`, `why=${wider.metricId}`]] : [];
-      return remembered(asks(...follow, HOW, MY_WEEK)(await oneMetricAnswer(actor, wider.metricId, wider.periodWords, language)));
+      return withMetric(asks(...follow, HOW, MY_WEEK)(await oneMetricAnswer(actor, wider.metricId, wider.periodWords, language)), wider.metricId);
     }
-    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && remembered(asks(HOW, MY_WEEK)(r)))) ?? plain(cannotAnswerHere(language));
+    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && withMetric(asks(HOW, MY_WEEK)(r), wider.metricId))) ?? plain(cannotAnswerHere(language));
   }
   // A name that fits several Metrics, or a Metric with a period that is not one the person may see: said, never guessed.
   if (text.length <= CHAT_QUESTION_CHARS && !/\p{Nd}/u.test(text)) {

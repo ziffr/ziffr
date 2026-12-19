@@ -502,4 +502,22 @@ describe("Chat Memory", () => {
     await runAsk(d, actor, "hello there", "slack");
     expect(seen[0].quality).toBe("better");
   });
+
+  it("remembers every Metric a read touched, shown or not, and stores nothing where a result's Metrics are unknown", async () => {
+    const touching = async (name: string, i: Record<string, unknown>, facts: Facts): Promise<string> => {
+      const r = await visibleRead("get_metric", i, facts);
+      if (name === "get_metric") facts.touched.add("churn");
+      else facts.unknown = true;
+      return r;
+    };
+    const a = withMemory();
+    const one = deps([turn([use("get_metric", { slug: "revenue" })]), final("It was {{figure:revenue:2026-10-01}}.")], { ...a.over, tools: () => touching });
+    await runAsk(one.d, actor, "any news on churn", "slack");
+    expect(new Set(a.kept[0].slugs)).toEqual(new Set(["revenue", "churn"]));
+    const b = withMemory();
+    const two = deps([turn([use("list_heads_ups", {})]), final("It was {{figure:revenue:2026-10-01}}.")], { ...b.over, tools: () => touching });
+    await runAsk(two.d, actor, "any heads-ups", "slack");
+    expect(b.kept).toHaveLength(0);
+  });
 });
+

@@ -43,10 +43,10 @@ export type MetricFact = { slug: string; name: string; period: string; unit: str
 type TakeawayFact = { ref: string; text: string; strength: string | null; footer: string | null };
 
 /** What one question has collected from its tool results: the only things its answer may show. */
-export type Facts = { metrics: Map<string, MetricFact>; takeaways: Map<string, TakeawayFact>; tools: string[] };
+export type Facts = { metrics: Map<string, MetricFact>; takeaways: Map<string, TakeawayFact>; tools: string[]; /** Slugs of every Metric a tool result was about, shown or not (for what a remembered turn is about). */ touched: Set<string>; /** A result was used whose Metrics are not known: the turn is not remembered. */ unknown: boolean };
 
 /** An empty set of facts for a new question. */
-export const newFacts = (): Facts => ({ metrics: new Map(), takeaways: new Map(), tools: [] });
+export const newFacts = (): Facts => ({ metrics: new Map(), takeaways: new Map(), tools: [], touched: new Set(), unknown: false });
 
 /** Raised by a read that finds the wall time of the question used up; the loop answers it with the cap's words. */
 export class OutOfTime extends Error {}

@@ -358,6 +358,30 @@ describe("remembering a finished turn and reading it back for the loop (spec 012
     expect(await readVisibleDialog(a.w.actor(await a.w.person("member"), "member"), "slack")).toEqual([]);
   });
 
+  it("stores nothing where a read slug cannot be resolved or is not visible, and records the ids a rule used", async () => {
+    const { w, owner } = await setup();
+    const asker = w.actor(await w.person("member"), "member");
+    const hidden = await w.metric(owner.personId, { name: "Salaries" });
+    const open = await w.metric(owner.personId, { name: "Visits" });
+    await w.share(open.id, asker.personId);
+    const turnOf = (slugs: string[], metricIds: number[] = []) => ({ question: "q", answer: "a", slugs, metricIds, startedAt: startedAt() });
+    expect(await rememberTurn(asker, "slack", turnOf(["no-such-slug"]))).toBe(false);
+    expect(await rememberTurn(asker, "slack", turnOf([hidden.slug]))).toBe(false);
+    expect(await rememberTurn(asker, "slack", turnOf([], [hidden.id]))).toBe(false);
+    expect(await readDialog(asker, "slack")).toEqual([]);
+    expect(await rememberTurn(asker, "slack", turnOf([], [open.id]))).toBe(true);
+    expect((await readDialog(asker, "slack"))[0].metricIds).toEqual([String(open.id)]);
+  });
+
+  it("matches a Metric name in the words only as a whole word", async () => {
+    const { w, owner } = await setup();
+    const m = await w.metric(owner.personId, { name: "Ads" });
+    await rememberTurn(owner, "slack", { question: "loads of leads", answer: "fine", slugs: [], startedAt: startedAt() });
+    await rememberTurn(owner, "telegram", { question: "how are ads doing", answer: "fine", slugs: [], startedAt: startedAt() });
+    expect((await readDialog(owner, "slack"))[0].metricIds).toEqual([]);
+    expect((await readDialog(owner, "telegram"))[0].metricIds).toEqual([String(m.id)]);
+  });
+
   it("forget clears what was remembered", async () => {
     const { owner } = await setup();
     await rememberTurn(owner, "slack", { question: "q", answer: "a", slugs: [], startedAt: startedAt() });

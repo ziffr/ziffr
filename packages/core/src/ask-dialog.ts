@@ -173,15 +173,37 @@ export async function visibleDialogMetricIds(actor: Actor): Promise<Set<string>>
   return new Set(listable(metrics.filter((m) => seen.has(m.id) && !m.archived_at)).map((m) => String(m.id)));
 }
 
-/** The ids of the Metrics a turn is about: those the person may see whose slug a tool returned in that turn, or whose name stands in the
- * words of the question or answer (names of fewer than 3 characters are not matched). Stored with the turn, so the turn can be dropped
- * when one of them is no longer visible. Over-inclusive on purpose: a turn is dropped whole rather than shown with a name its reader may no longer see. */
-async function dialogMetricIds(actor: Actor, text: string, slugs: readonly string[]): Promise<string[]> {
+/** The ids of the Metrics a turn is about, or null where they cannot all be told (then nothing is stored). Every slug a tool read and every id a rule
+ * used must exist and be visible to the asker now; a name standing in the question or answer adds its Metric where the asker sees it (whole words only). */
+async function dialogMetricIds(actor: Actor, text: string, slugs: readonly string[], ids: readonly number[]): Promise<string[] | null> {
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const found = new Set<number>();
+  for (const slug of slugs) {
+    // Resolved among all Metrics of the Workspace: one that is gone or not visible now makes the whole turn unstorable.
+    const m = metrics.find((x) => x.slug === slug);
+    if (!m || !seen.has(m.id)) return null;
+    found.add(m.id);
+  }
+  for (const id of ids) {
+    if (!metrics.some((x) => x.id === id) || !seen.has(id)) return null;
+    found.add(id);
+  }
   const said = text.toLowerCase();
-  const read = new Set(slugs);
-  return metrics.filter((m) => seen.has(m.id) && (read.has(m.slug) || (m.name.length >= 3 && said.includes(m.name.toLowerCase())))).map((m) => String(m.id));
+  for (const m of metrics) {
+    const n = m.name.trim().toLowerCase();
+    if (n && seen.has(m.id) && inside2(said, n, 0)) found.add(m.id);
+  }
+  return [...found].map(String);
+}
+
+/** Whether `n` stands as a whole word in `said` at or after `from`. */
+function inside2(said: string, n: string, from: number): boolean {
+  const letter = /[\p{L}\p{Nd}]/u;
+  for (let at = said.indexOf(n, from); at >= 0; at = said.indexOf(n, at + 1)) {
+    if (!letter.test(said.charAt(at - 1)) && !letter.test(said.charAt(at + n.length))) return true;
+  }
+  return false;
 }
 
 /** The acting person's remembered turns for the loop, with the Metrics they may no longer see taken out: every turn whose stored Metric ids
@@ -196,10 +218,11 @@ export async function readVisibleDialog(actor: Actor, app: AskDialogApp, now = n
 
 /** Remembers a finished turn (the question and the text the person was sent) where Memory is on, with the ids of the Metrics it is about. Never
  * throws: a turn that could not be kept is only a missing follow-up. Used by the model loop and for turns a rule answered. */
-export async function rememberTurn(actor: Actor, app: string, turn: { question: string; answer: string; slugs?: readonly string[]; startedAt: Date }): Promise<boolean> {
+export async function rememberTurn(actor: Actor, app: string, turn: { question: string; answer: string; slugs?: readonly string[]; metricIds?: readonly number[]; startedAt: Date }): Promise<boolean> {
   try {
     if (!isApp(app) || (await memoryInEffect(actor.workspaceId)).memory === "off") return false;
-    const metricIds = await dialogMetricIds(actor, `${turn.question}\n${turn.answer}`, turn.slugs ?? []);
+    const metricIds = await dialogMetricIds(actor, `${turn.question}\n${turn.answer}`, turn.slugs ?? [], turn.metricIds ?? []);
+    if (!metricIds) return false;
     return await pushDialogTurn(actor, app, { question: turn.question, answer: turn.answer, metricIds, startedAt: turn.startedAt });
   } catch {
     return false;

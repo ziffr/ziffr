@@ -222,9 +222,9 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   }
   if (outcome === "answered") await deps.noteKey?.(actor, "ok").catch(() => {});
   // Remembered once the answer is final and checked: not a cap, a failure, a refusal or the fixed "could not check" line. A proposal stores only its fixed line.
-  if (deps.remember && outcome === "answered") {
+  if (deps.remember && outcome === "answered" && !facts.unknown) {
     const stored = proposal ? PROPOSAL_REMEMBERED : text && !NOT_REMEMBERED.test(text) ? text : null;
-    if (stored) await deps.remember(actor, app, { question, answer: stored, slugs: proposal ? [] : [...facts.metrics.keys()], startedAt: new Date(started) }).catch(() => {});
+    if (stored) await deps.remember(actor, app, { question, answer: stored, slugs: proposal ? [] : [...new Set([...facts.metrics.keys(), ...facts.touched])], startedAt: new Date(started) }).catch(() => {});
   }
   if (proposal) return proposal;
   return unread && text ? `${NO_HISTORY_WORDS}\n${text}` : text ?? "";
