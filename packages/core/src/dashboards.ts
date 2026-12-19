@@ -3,7 +3,7 @@
 // a dashboard, saved widgets are their owner's, and every Metric a widget draws must be one the actor sees. A Note
 // Widget draws none: it keeps only its words, checked here. A Free Layout is made or changed only where the slide
 // editor that draws it has its key.
-import { assertNoRatingAdded, assertNoRatingOnWidget, readsAllRatings } from "./rating-widget-guard";
+import { assertNoRatingAdded, assertNoRatingOnWidget, ratingIdsAmong, readsAllRatings } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { track } from "./analytics";
 import { db } from "./db";
@@ -224,7 +224,8 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   if (source?.type === "metric") {
     // An Offered Metric may be dropped too (spec 0088 ticket 5): the twin checks an Offer for an id that is not the Workspace's own.
     await assertSeesMetricsOrOffered(actor, [Number(source.id)]);
-    const t = TEMPLATES[DEFAULT_TEMPLATE];
+    // A Rating has no default View: it goes on as a Goal tile (spec 0122). The guard after this still decides the plan; an Offered Metric is never a Rating.
+    const t = TEMPLATES[(await ratingIdsAmong(actor.workspaceId, [Number(source.id)])).length ? "goal" : DEFAULT_TEMPLATE];
     return { template: t.id, metric_ids: [Number(source.id)], settings: t.settings, title: null as string | null, w: t.size.w, h: t.size.h };
   }
   if (source?.type === "widget") {
