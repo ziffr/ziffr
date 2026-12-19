@@ -24,6 +24,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/auth-email.ts":"a sign-in email, nobody's Workspace; a .invalid address is refused by sendMail",
   "packages/core/src/organisation-people.ts": "the mails to an appointed Organisation Admin go only from an Organisation of the hosted Installation (assertOrganisationAdminScreens), never a Practice Workspace; sendMail gets no Workspace",
   "packages/core/src/invitations.ts": "no invitation is made (assertMayLeave, and the database); sendMail gets the Workspace, for invitations and the Transfer ownership emails",
+  "packages/core/src/reply-notices.ts": "the notice goes through sendMail with the Workspace, and noticeWrongSender returns early for a Practice Workspace",
   "packages/core/src/inbound-email.ts": "the answer to an email goes through sendMail with the Workspace",
   "packages/core/src/mail-capture.ts": "no Practice Workspace takes mail at a Quick add address (and none can make one); sendMail gets the Workspace",
   "packages/core/src/deck-mails.ts": "no Deck Mail is prepared or stored there (assertMayLeave and practice_refuses); sendMail gets the Workspace",
