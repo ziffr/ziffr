@@ -19,6 +19,7 @@ import { changeRole, createInviteLink, deleteGroup, inviteMember, removeMemberWi
 import type { WorkspaceRoleName } from "@ziffr/core/actor";
 import { WORKSPACE_ROLE_ORDER, WORKSPACE_ROLE_WORDS } from "@ziffr/core/role-words";
 import { BUSINESS_FUNCTION_LABELS } from "@ziffr/pack/business-functions";
+import { HelpTopicLink } from "@/components/help-panel";
 import { AwayDates } from "./screen";
 import { useTeamData } from "./team-store";
 
@@ -227,12 +228,13 @@ export function InvitePanel() {
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await inviteMember({ email, role, contactPersonId: contact || null })); setLink({ url: made.link, emailed: made.emailed }); toast.success(invitationMessage(made.emailed, email, data.mailOn)); setEmail(""); invites.look(); }); }}>
         <label className="block text-xs text-muted-foreground">Invite by email<Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" disabled={closed} aria-describedby={why} className="mt-1" /></label>
         <label className="block text-xs text-muted-foreground">as<NativeSelect value={role} disabled={closed} onChange={(e) => setRole(e.target.value as WorkspaceRoleName)} className="mt-1 w-full">{grantable.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</NativeSelect></label>
+        <p className="text-xs text-muted-foreground" data-testid="role-line">{WORKSPACE_ROLE_WORDS[role].line}{" "}<HelpTopicLink slug="workspace-settings" hash="members-and-their-roles" className="text-xs">What can each role do?</HelpTopicLink></p>
         {data.contacts.length > 0 && (
           <label className="block text-xs text-muted-foreground">Contact: the outside person this invitation is for (someone who submits without a login)<NativeSelect value={contact} disabled={closed} onChange={(e) => setContact(e.target.value)} className="mt-1 w-full"><option value="">No Contact</option>{data.contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></label>
         )}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="outline" disabled={pending || closed}>Invite</Button>
-          {!data.trial && <Button type="button" variant="ghost" disabled={pending} onClick={() => run(async () => setLink({ url: unwrap(await createInviteLink("member")), emailed: null }), "Link made: nobody was emailed, send it yourself")}><Link2 aria-hidden /> Link for Members</Button>}
+          {!data.trial && (role === "member" || role === "guest") && <Button type="button" variant="ghost" disabled={pending} onClick={() => run(async () => setLink({ url: unwrap(await createInviteLink(role)), emailed: null }), "Link made: nobody was emailed, send it yourself")}><Link2 aria-hidden /> Link for {WORKSPACE_ROLE_WORDS[role].label}s</Button>}
         </div>
       </form>
       {link && (
