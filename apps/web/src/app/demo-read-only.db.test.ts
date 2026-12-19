@@ -949,8 +949,7 @@ describe("with the setting in effect, a visit", () => {
       viewAs("sara");
       await ok("actions:setActionStatus", question, "closed");
       // Ben asks for a dashboard nobody has shared with him (a Metric is never asked for, #3390), and Sara, its owner, grants it.
-      await ok("canvas-actions:createDashboardNamed", "Private dashboard");
-      const priv = (await demoLatestRow("dashboards", "id")).id as number;
+      const priv = (await ok("canvas-actions:createDashboardNamed", "Private dashboard")) as number;
       viewAs("ben");
       await ok("access-actions:requestAccess", "dashboard", priv);
       viewAs("sara");
