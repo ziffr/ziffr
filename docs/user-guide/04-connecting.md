@@ -143,7 +143,7 @@ On a Team or Business plan, a Workspace that has connected its own Model Key can
 
 #### Doing things by chat (Chat writes)
 
-Where your Workspace has switched on **Chat writes**, you can also ask Ziffr in your direct message to **record a value** or to **take one back**, for example "set revenue for August to 42". Chat writes is **off to begin with**, even where Ask Ziffr is on. An Owner or Admin switches it on in [Workspace settings](16-workspace-settings.md#ask-ziffr), and only where Ask Ziffr has its key. If Ziffr shows you no confirmation in your chat app, it is off for your Workspace.
+Where your Workspace has switched on **Chat writes**, you can also ask Ziffr in your direct message to **record a value** or to take one back, for example "set revenue for August to 42". Chat writes is **off to begin with**, even where Ask Ziffr is on. An Owner or Admin switches it on in [Workspace settings](16-workspace-settings.md#ask-ziffr), and only where Ask Ziffr has its key. If Ziffr shows you no confirmation in your chat app, it is off for your Workspace.
 
 What happens, step by step:
 
