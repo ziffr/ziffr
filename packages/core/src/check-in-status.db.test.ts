@@ -9,7 +9,8 @@ import { openOne } from "./sealed-columns";
 import { createMetric } from "./metrics";
 import { GOAL_TILE_NEEDS_A_PLAN } from "./rating-widget-guard";
 import { setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
-import { buildView } from "./view-links";
+import { buildView, createViewLink, openViewLink, previewViewLink } from "./view-links";
+import { showSnapshot, takeSnapshot } from "./snapshots";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -98,5 +99,24 @@ describe("a Check-in status widget", () => {
     await setCloudFeatureSize(caller, { size, values: { goals_ratings: false } });
     await setCloudFeatureAccount(caller, { account: t.owner.personId, size, overrides: [] });
     await expect(placeWidget(t.owner, dash, { type: "spec", template: "goals-check-ins" as never, metricIds: [], settings: { ratingSource: "all" } })).rejects.toEqual(new Refused(GOAL_TILE_NEEDS_A_PLAN));
+  });
+
+  it("carries none of the data of a Rating only it showed, on a live link, a Snapshot link and its preview", async () => {
+    const t = await setup();
+    const dash = await createDashboard(t.owner, "Goals");
+    await placeWidget(t.owner, dash, { type: "spec", template: "goal" as never, metricIds: [t.done.id] });
+    await placeWidget(t.owner, dash, { type: "spec", template: "goals-check-ins" as never, metricIds: [t.late.id] });
+    const onlyDone = (v: { data: { metrics: { id: number }[]; series: Record<string, unknown>; goals?: Record<string, unknown> }; widgets?: { template: string }[] } | null) => {
+      expect(v!.data.metrics.map((m) => m.id)).toEqual([t.done.id]);
+      expect(Object.keys(v!.data.series)).not.toContain(t.late.slug);
+      expect(Object.keys(v!.data.goals ?? {})).not.toContain(String(t.late.id));
+      expect((v!.widgets ?? []).map((w) => w.template)).not.toContain("goals-check-ins");
+    };
+    onlyDone(await buildView("dashboard", dash));
+    const snapshot = await takeSnapshot(t.owner, dash, { kind: "month", start: "2026-11-01" });
+    await showSnapshot(t.owner, snapshot);
+    onlyDone(await previewViewLink(t.owner, dash, snapshot));
+    const token = await createViewLink(t.owner, "dashboard", dash, { label: "", expires: new Date(Date.now() + 86400000).toISOString().slice(0, 10), frozen: false, snapshotId: snapshot });
+    onlyDone(await openViewLink(token));
   });
 });

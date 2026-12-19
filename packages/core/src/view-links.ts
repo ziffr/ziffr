@@ -174,7 +174,9 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   if (type === "dashboard") {
     const { data } = await db().from("widgets").select("*").eq("dashboard_id", id).eq("workspace_id", ws).order("y").order("x");
     // Nothing in a free layout may load from another site when shown through the link (spec 0009).
-    widgets = ((await openRows("widgets", ws, data)) as Widget[]).map((w) => widgetWithoutOutside(w));
+    // The Check-in status names people (who is late): never in a link, also with a chosen list (spec 0124). It is cut
+    // out before any Metric is collected, so nothing only it showed (series, goals, Offers) goes out either.
+    widgets = ((await openRows("widgets", ws, data)) as Widget[]).filter((w) => !namesPeople(w.template)).map((w) => widgetWithoutOutside(w));
     metricIds = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);
@@ -201,8 +203,6 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
       .filter((w) => !isTagWidget(w))
       // Likewise "all Ratings I may see": the link carries only the Ratings it was made with, so the count would be partial (spec 0124).
       .filter((w) => !readsAllRatings(w.template, w.settings))
-      // The Check-in status names people (who is late): never in a link, also with a chosen list (spec 0124).
-      .filter((w) => !namesPeople(w.template))
       .filter((w) => widgetMetricIds(w.metric_ids, w.settings).every((m) => ids.has(m) || offered?.[m] !== undefined))
       .map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
   }
@@ -451,10 +451,20 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     const offeredOut = keptOffered ? Object.fromEntries(Object.entries(keptOffered).filter(([id]) => listed.includes(Number(id)))) : undefined;
     // Read now, as every outside read is: a calculated Metric the Offers do not open beyond members is dropped from what the Snapshot shows.
     const closedHere = await closedForOutsiders(String(dash.workspace_id), s.data.metrics.map((m) => m.id));
-    const seen = await forReader({ personId: dash.owner_id as string, workspaceId: dash.workspace_id as string }, s.widgets, s.data, s.themeId, await stillExisting(String(dash.workspace_id), listed.filter((id: number) => !closedHere.has(id))), offeredOut && Object.keys(offeredOut).length ? offeredOut : undefined);
+    const cut = withoutNamers(s.widgets, await stillExisting(String(dash.workspace_id), listed.filter((id: number) => !closedHere.has(id))));
+    const seen = await forReader({ personId: dash.owner_id as string, workspaceId: dash.workspace_id as string }, cut.widgets, s.data, s.themeId, cut.ids, offeredOut && Object.keys(offeredOut).length ? offeredOut : undefined);
     return snapshotPayload(link.object_id, s, seen);
   }
   return buildView(link.object_type, link.object_id, link.metric_ids ?? [], link.widget_ids ?? null, link.shape_ids ?? null);
+}
+
+/** The Check-in status names people, so a Snapshot link leaves it out and keeps only the Metrics the other widgets draw
+ * (spec 0124). Unchanged when the Snapshot holds none. */
+function withoutNamers(widgets: Widget[], ids: number[]): { widgets: Widget[]; ids: number[] } {
+  if (!widgets.some((w) => namesPeople(w.template))) return { widgets, ids };
+  const rest = widgets.filter((w) => !namesPeople(w.template));
+  const drawn = new Set(rest.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)));
+  return { widgets: rest, ids: ids.filter((id) => drawn.has(id)) };
 }
 
 /** What a View Link to a Snapshot shows: its widgets as the reader may see them, with the words kept with it. */
@@ -519,7 +529,8 @@ export async function previewViewLink(actor: Actor, dashboardId: number, snapsho
     if (!s) return null;
     const ids = await stillExisting(actor.workspaceId, s.data.metrics.map((m) => m.id));
     await assertSeesMetrics(actor, ids);
-    return snapshotPayload(dashboardId, s, await forReader(actor, s.widgets, s.data, s.themeId, ids));
+    const cut = withoutNamers(s.widgets, ids);
+    return snapshotPayload(dashboardId, s, await forReader(actor, cut.widgets, s.data, s.themeId, cut.ids));
   }
   const view = await buildView("dashboard", dashboardId);
   if (!view) return null;
@@ -658,7 +669,8 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   // Only a shown Snapshot of this dashboard: a draft is not for anyone else yet.
   if (!s) throw new Refused("Show the Snapshot to everyone with access first, then make a link to it.");
   // A Metric deleted since stays out of every link, whoever keeps it in the Snapshot (spec 0065).
-  const shown = await stillExisting(actor.workspaceId, s.data.metrics.map((m) => m.id));
+  // The Check-in status is left out of every link, and so are the Metrics only it drew (spec 0124).
+  const shown = withoutNamers(s.widgets, await stillExisting(actor.workspaceId, s.data.metrics.map((m) => m.id))).ids;
   await assertSeesMetrics(actor, shown);
   // A link is outside the members: a Snapshot that keeps a calculation over offered numbers not opened beyond members gets none (spec 0104 decision 4).
   await assertOutsidersMayReceive(actor.workspaceId, shown, actor.personId);
