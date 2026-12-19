@@ -182,11 +182,12 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
   const { data: dropped } = await db().from("slack_links").delete().eq("workspace_id", ws).eq("slack_user_id", slackUserId).neq("person_id", c.person_id).select("person_id");
   for (const d of dropped ?? []) await tellDisconnected({ workspaceId: ws, personId: d.person_id as string, service: "slack", accountId: `${bot.teamId}:${slackUserId}` });
   const { data: before } = await db().from("slack_links").select("slack_user_id").eq("workspace_id", ws).eq("person_id", c.person_id).maybeSingle();
-  // They link an account themselves: finding one by address is allowed again, in the same scope the disconnect covered.
-  if ((await db().rpc("slack_stop_clear", { p_workspace: ws, p_person: c.person_id })).error) return null;
   const linkedAt = new Date();
   const { error } = await db().from("slack_links").upsert({ workspace_id: ws, person_id: c.person_id, team_id: bot.teamId, slack_user_id: slackUserId, matched_by: "code", email: null, linked_at: linkedAt.toISOString() }, { onConflict: "workspace_id,person_id" });
   if (error) return null;
+  // They link an account themselves: finding one by address is allowed again, in the same scope the disconnect covered.
+  // Only after the link stands, so a failed link does not lose the stop.
+  if ((await db().rpc("slack_stop_clear", { p_workspace: ws, p_person: c.person_id })).error) return null;
   if (before?.slack_user_id !== slackUserId) {
     // Only for the name in the email: a connection stands whether or not Slack gives it.
     const user = await callSlack("users.info", { user: slackUserId }, bot.token).then((r) => r.user, () => null);
@@ -222,7 +223,7 @@ export async function slackOptBackIn(actor: Actor): Promise<void> {
  * changes and records nothing more. */
 export async function unlinkSlack(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  if (actor.key) throw new Forbidden("A key does not disconnect a Slack account.");
+  if (actor.key || actor.viaKey) throw new Forbidden("A key does not disconnect a Slack account.");
   // One database transaction (disconnect_my_slack): the stop first, then the links of every Workspace of a hosted
   // Organisation the person belongs to, codes, open proposals and remembered turns. A failure is thrown, never reported as done.
   const { data, error } = await db().rpc("disconnect_my_slack", { p_workspace: actor.workspaceId, p_person: actor.personId });

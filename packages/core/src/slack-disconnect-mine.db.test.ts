@@ -1,3 +1,4 @@
+import { Forbidden } from "./actor";
 // "Disconnect my Slack account" (GLOSSARY: Chat Connection; spec 0007, spec 0095), against the database and a fake Slack:
 // a person ends their own link and only that, and the match by email address does not bring it back.
 import { randomUUID } from "node:crypto";
@@ -81,6 +82,26 @@ describe("Disconnect my Slack account", () => {
     await unlinkSlack({ ...s.act, workspaceId: pw });
     // (A Practice Workspace refuses links too, so there is nothing to delete; the disconnect must still not fail on the stop row.)
     expect((await db().from("slack_auto_link_stops").select("person_id").eq("workspace_id", pw)).data).toEqual([]);
+  });
+
+  it("refuses an Access Key, and in an implicit Organisation leaves other Slack teams' account links alone", async () => {
+    const s = await setting();
+    await expect(unlinkSlack({ ...s.act, viaKey: true, viaKeyName: "k" } as typeof s.act)).rejects.toBeInstanceOf(Forbidden);
+    const { data: w } = await db().from("workspaces").select("organisation_id").eq("id", s.w.id).single();
+    await db().from("slack_account_links").insert({ organisation_id: w!.organisation_id, person_id: s.ann, team_id: "TOTHER1", slack_user_id: "UOTHER1", matched_by: "code" }).throwOnError();
+    await unlinkSlack(s.act);
+    expect((await db().from("slack_account_links").select("team_id").eq("person_id", s.ann)).data).toEqual([{ team_id: "TOTHER1" }]);
+  });
+
+  it("keeps the stop when no link is made, and ends it when one is", async () => {
+    const s = await setting();
+    await unlinkSlack(s.act);
+    // A link that does not happen leaves the stop standing; a real one ends it (only after the link stands).
+    expect(await linkSlackByCode(s.bot, "UANN", "link 000000")).toBeNull();
+    expect((await db().from("slack_auto_link_stops").select("person_id").eq("workspace_id", s.w.id).eq("person_id", s.ann)).data).toHaveLength(1);
+    const { code } = await startSlackLink(s.act);
+    expect(await linkSlackByCode(s.bot, "UANN", `link ${code}`)).not.toBeNull();
+    expect((await db().from("slack_auto_link_stops").select("person_id").eq("person_id", s.ann)).data).toEqual([]);
   });
 
   it("works for a Guest, and a pending Chat Proposal of that Slack account is ended", async () => {

@@ -54,7 +54,8 @@ create trigger slack_links_refuse_stopped before insert or update on slack_links
 create or replace function slack_account_links_refuse_stopped() returns trigger language plpgsql as $$
 declare w uuid;
 begin
-  if new.matched_by = 'email' then
+  -- An implicit Organisation (self-hosted) keeps its Workspaces apart: its links and stops are per Workspace, nothing to do here.
+  if new.matched_by = 'email' and exists (select 1 from organisations where id = new.organisation_id and not implicit) then
     select id into w from workspaces where organisation_id = new.organisation_id order by id limit 1;
     if w is not null then
       perform slack_stop_lock(w, new.person_id);
@@ -86,12 +87,16 @@ begin
              or exists (select 1 from slack_links k where k.workspace_id = x.id and k.person_id = p_person))
   ) s;
   -- Locks in one order, then the stop is written before anything is deleted.
+  -- Rows first, then the lock: the same order as an update of an address match, which locks its row before its trigger takes the lock.
+  perform 1 from slack_links where workspace_id = any (v_ids) and person_id = p_person for update;
+  if not v_implicit then perform 1 from slack_account_links where organisation_id = v_org and person_id = p_person for update; end if;
   perform slack_stop_lock(p_workspace, p_person);
   -- Practice Workspaces refuse a stop row, and refuse matches by address anyway; their links are still deleted below.
   insert into slack_auto_link_stops (workspace_id, person_id) select i, p_person from unnest(v_ids) i where not is_practice_workspace(i) on conflict do nothing;
   delete from slack_links where workspace_id = any (v_ids) and person_id = p_person;
   get diagnostics v_n = row_count; v_ended := v_n;
-  if v_org is not null then
+  -- Not for an implicit Organisation: its Slack teams belong to single Workspaces and the stop is written for this one only.
+  if v_org is not null and not coalesce(v_implicit, true) then
     for l in delete from slack_account_links where organisation_id = v_org and person_id = p_person returning team_id loop
       v_ended := v_ended + 1;
       delete from chat_current_workspaces where person_id = p_person and app = 'slack' and team_key = l.team_id;
