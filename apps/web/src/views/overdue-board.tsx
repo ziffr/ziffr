@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
 import { frozenCount, lateWords, type BoardFacts, type BoardRow } from "@ziffr/core/overdue-board-rules";
-import { askAgainOnBoard } from "@/app/overdue-board-actions";
 
 const GROUPS = [
   { key: "overdue", title: "Overdue", mark: "!", tone: "text-bad" },
@@ -20,7 +19,8 @@ function Row({ r, tone, mark, onAsked }: { r: BoardRow; tone: string; mark: stri
   const [state, setState] = useState<"idle" | "busy" | string>("idle");
   const ask = async () => {
     setState("busy");
-    const res = await askAgainOnBoard(r.metricId, r.start);
+    // Imported when pressed: the action file reaches the database, which a view loaded in the browser (or a test) must not pull in.
+    const res = await (await import("@/app/overdue-board-actions")).askAgainOnBoard(r.metricId, r.start);
     if (res && typeof res === "object" && "error" in res) return setState(String(res.error));
     setState(`Asked ${(res as { asked: number }).asked}`);
     onAsked();
