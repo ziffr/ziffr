@@ -23,32 +23,32 @@ export function leftOutLine(left: GoalsOverviewFacts["left"]): string | null {
 export function GoalsOverviewFactsView({ facts }: { facts: GoalsOverviewFacts }) {
   const counted = TONES.reduce((n, t) => n + facts.counts[t], 0);
   const note = leftOutLine(facts.left);
-  if (!facts.rows.length) return <p className="p-3 text-sm text-muted-foreground" data-testid="goals-overview">No Goals to show yet.</p>;
+  if (!facts.rows.length) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="goals-overview">No Goals to show yet.</p>;
   return (
-    <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 text-sm" data-testid="goals-overview">
+    <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 widget-text-sm" data-testid="goals-overview">
       {counted > 0 && (
         <div className="space-y-1.5">
           <div role="img" aria-label={TONES.map((t) => `${facts.counts[t]} ${TONE_WORDS[t]}`).join(", ")} className="flex h-2.5 gap-0.5" data-testid="goals-overview-bar">
             {TONES.filter((t) => facts.counts[t] > 0).map((t) => <span key={t} data-tone={t} style={{ flexGrow: facts.counts[t] }} className={`min-w-0 basis-0 rounded-[3px] ${TONE_FILL[t]}`} />)}
           </div>
-          <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground" data-testid="goals-overview-legend">
+          <ul className="flex flex-wrap gap-x-3 gap-y-0.5 widget-text-xs text-muted-foreground" data-testid="goals-overview-legend">
             {TONES.map((t) => <li key={t} className="flex items-center gap-1"><span aria-hidden className={`size-2 rounded-full ${TONE_FILL[t]}`} />{facts.counts[t]} {TONE_WORDS[t]}</li>)}
           </ul>
         </div>
       )}
-      {note && <p className="text-xs text-muted-foreground" data-testid="goals-overview-left-out">{note}</p>}
+      {note && <p className="widget-text-xs text-muted-foreground" data-testid="goals-overview-left-out">{note}</p>}
       <ul className="flex flex-col">
         {facts.rows.map((r) => (
           <li key={r.id}>
             <Link href={`/metrics/${encodeURIComponent(r.slug)}`} className="flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-1 py-1 hover:bg-muted/50">
-              <span aria-hidden className={`size-2.5 shrink-0 rounded-full ${TONE_FILL[r.tone]}`} />
+              <span aria-hidden className={`size-[calc(0.625rem*var(--widget-scale,1))] shrink-0 rounded-full ${TONE_FILL[r.tone]}`} />
               <span className="min-w-0 flex-1 break-words">{r.name}</span>
               <span className="max-w-[45%] shrink-0 break-words text-right font-medium text-foreground">{r.words}</span>
             </Link>
           </li>
         ))}
       </ul>
-      {facts.more > 0 && <p className="text-xs text-muted-foreground">{facts.more} more Goals you can see are not shown here.</p>}
+      {facts.more > 0 && <p className="widget-text-xs text-muted-foreground">{facts.more} more Goals you can see are not shown here.</p>}
     </div>
   );
 }
@@ -74,7 +74,7 @@ export function GoalsOverview({ widget, data, forPerson }: { widget: Pick<Widget
     return rollUpGoals(ratings, data.series);
   }, [data, all, widget.metric_ids]);
   if (!forPerson) return <GoalsOverviewFactsView facts={local} />;
-  if (failed) return <p className="p-3 text-sm text-muted-foreground">The Goals could not be loaded. Try again in a moment.</p>;
+  if (failed) return <p className="p-3 widget-text-sm text-muted-foreground">The Goals could not be loaded. Try again in a moment.</p>;
   if (!asked || asked.key !== key) return <div aria-busy="true" aria-label="Loading Goals" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
   return <GoalsOverviewFactsView facts={asked.facts} />;
 }

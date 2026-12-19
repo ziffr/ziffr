@@ -26,10 +26,10 @@ export function moveWords(r: Pick<ChangeRow, "kind" | "from" | "to">): string {
 /** What changed, drawn from facts already read for this person. */
 export function GoalsChangesFactsView({ facts }: { facts: GoalsChangesFacts }) {
   const unchanged = facts.unchanged > 0 ? `${facts.unchanged} unchanged` : null;
-  if (!facts.rows.length && !unchanged) return <p className="p-3 text-sm text-muted-foreground" data-testid="goals-changes">No Goals have moved yet.</p>;
+  if (!facts.rows.length && !unchanged) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="goals-changes">No Goals have moved yet.</p>;
   return (
-    <div className="flex h-full min-w-0 flex-col gap-1 overflow-y-auto p-3 text-sm" data-testid="goals-changes">
-      {!facts.rows.length && <p className="text-xs text-muted-foreground">No Goal has moved since the last check-in.</p>}
+    <div className="flex h-full min-w-0 flex-col gap-1 overflow-y-auto p-3 widget-text-sm" data-testid="goals-changes">
+      {!facts.rows.length && <p className="widget-text-xs text-muted-foreground">No Goal has moved since the last check-in.</p>}
       <ul className="flex flex-col">
         {facts.rows.map((r) => {
           const mark = MARK[r.kind];
@@ -39,16 +39,16 @@ export function GoalsChangesFactsView({ facts }: { facts: GoalsChangesFacts }) {
                 <span aria-hidden className={`w-5 shrink-0 text-lg font-bold leading-tight ${mark.color}`}>{mark.arrow}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block break-words"><span className="font-medium text-foreground">{r.name}</span> <span className="text-muted-foreground">{moveWords(r)}</span></span>
-                  <span className={`block text-xs font-medium ${mark.color}`}>{mark.word}</span>
-                  {r.note && <span className="block break-words text-xs text-muted-foreground">{r.note}</span>}
+                  <span className={`block widget-text-xs font-medium ${mark.color}`}>{mark.word}</span>
+                  {r.note && <span className="block break-words widget-text-xs text-muted-foreground">{r.note}</span>}
                 </span>
               </Link>
             </li>
           );
         })}
       </ul>
-      {facts.more > 0 && <p className="text-xs text-muted-foreground">{facts.more} more Goals you can see have moved and are not shown here.</p>}
-      {unchanged && <p className="border-t border-border pt-2 text-xs text-muted-foreground" data-testid="goals-changes-unchanged">{unchanged}</p>}
+      {facts.more > 0 && <p className="widget-text-xs text-muted-foreground">{facts.more} more Goals you can see have moved and are not shown here.</p>}
+      {unchanged && <p className="border-t border-border pt-2 widget-text-xs text-muted-foreground" data-testid="goals-changes-unchanged">{unchanged}</p>}
     </div>
   );
 }
@@ -75,7 +75,7 @@ export function GoalsChanges({ widget, data, forPerson }: { widget: Pick<Widget,
     return rollUpChanges(ratings, data.series, Object.fromEntries(ratings.map((m) => [m.id, data.goals?.[m.id]?.note ?? null])));
   }, [data, all, widget.metric_ids]);
   if (!forPerson) return <GoalsChangesFactsView facts={local} />;
-  if (failed) return <p className="p-3 text-sm text-muted-foreground">What changed could not be loaded. Try again in a moment.</p>;
+  if (failed) return <p className="p-3 widget-text-sm text-muted-foreground">What changed could not be loaded. Try again in a moment.</p>;
   if (!asked || asked.key !== key) return <div aria-busy="true" aria-label="Loading what changed" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
   return <GoalsChangesFactsView facts={asked.facts} />;
 }

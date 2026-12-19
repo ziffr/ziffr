@@ -52,6 +52,18 @@ describe("GoalTile", () => {
     expect(renderToStaticMarkup(<GoalTile metric={metric} data={data()} />)).not.toContain("Target:");
   });
 
+  describe("in the large view", () => {
+    it("sizes the gauge, the words and the bar from the card's widget scale, so a small card is unchanged", () => {
+      const g = renderToStaticMarkup(<GoalTile metric={metric} data={data()} scaleAs="gauge" />);
+      expect(g).toContain("w-[calc(9rem*var(--widget-scale,1))]");
+      expect(g).toContain("calc(1.125rem*var(--widget-scale,1))");
+      expect(g).toContain("@[40rem]:justify-center");
+      expect(g).toContain("w-[100px]");
+      const b = renderToStaticMarkup(<GoalTile metric={metric} data={data()} />);
+      expect(b).toContain("h-[calc(0.625rem*var(--widget-scale,1))]");
+    });
+  });
+
   describe("as a gauge (spec 0124)", () => {
     const gauge = (m: object = metric, d: object = data()) => renderToStaticMarkup(<GoalTile metric={m as never} data={d as never} scaleAs="gauge" />);
     it("draws one segment per Step, the needle on the latest Step and the Step in words", () => {
