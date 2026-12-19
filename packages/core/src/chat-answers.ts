@@ -123,7 +123,7 @@ export async function roundupAnswer(actor: Actor, period: RoundupWindow | null, 
   const [r, site] = await Promise.all([roundupFor(actor, period ?? undefined), siteOf()]);
   // An absolute address only: with no site address set the text holds a path and no button is offered.
   const link = site ? { label: say(language, "Open in Ziffr", "In Ziffr öffnen"), url: `${site}${r.links.front}` } : undefined;
-  return [{ text: roundupText(r, language, site), buttons: [], ...(link ? { link } : {}) }];
+  return [{ text: roundupText(r, language, site), buttons: [], ...(link ? { link } : {}), rich: { kind: "roundup", roundup: r, language, site } }];
 }
 
 /** The answer to "My week": what the person is asked for, late ones first; Metrics hidden from lists are left out. */
