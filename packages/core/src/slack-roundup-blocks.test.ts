@@ -56,7 +56,7 @@ describe("roundupBlocks", () => {
     expect(safe("a\n*b*_c_ ~d~ `e`")).toBe("a bc d e");
   });
   it("sections are verbatim and names with addresses, mentions or channels come out inert", () => {
-    const names = ["Reset login at https://evil.example/sso", "evil.example/login", "@here", "#general", EVIL];
+    const names = ["Reset login at https://evil.example/sso", "evil.example/login", "@here", "#general", EVIL, "evil*.com/login", "evil.c*om/login", "evil~.example/x"];
     const b = roundupBlocks(base({ missing: { count: names.length, items: names.map((n) => ({ ...m(n), period: "p" })), more: 0 } }), "en", "");
     const sections = b.filter((x) => x.type === "section") as { text: { text: string; verbatim?: boolean } }[];
     for (const s of sections) expect(s.text.verbatim).toBe(true);
@@ -65,6 +65,9 @@ describe("roundupBlocks", () => {
     expect(all).not.toContain("evil.example/");
     expect(all).not.toContain("<");
     expect(all).not.toContain("evil.example/login");
+    expect(all).not.toContain("evil.com/login");
+    expect(all).not.toContain("evil.com/");
+    expect(all).not.toContain("evil.example/x");
   });
   it("cuts on whole characters and never inside an escape", () => {
     expect(cut("a😀b", 2)).toBe("a😀");
