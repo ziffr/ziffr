@@ -31,7 +31,7 @@ type ShownFigure = { kind: "figure" | "change" | "target" | "typed" | "takeaway"
 /** The checked reply: its text, the figures shown, and whether any sentence was replaced (all=true when every sentence was, so the caller adds the Metric link). */
 export type MarkerResult = { text: string; shown: ShownFigure[]; unchecked: boolean; allUnchecked: boolean; markers: number };
 /** How the reply is checked: the language of Ziffr's fixed words and numbers (the Workspace's Number Style), and the length cap. */
-export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number; strictTyped?: boolean };
+export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number; strictTyped?: boolean; knownNames?: string[] };
 
 const MARKER = /\{\{(?:(figure|change|target):([a-z0-9-]{1,120}):(\d{4}-\d{2}-\d{2}|latest)|takeaway:(t\d{1,3}))\}\}/g;
 // Brace look-alikes that NFKC does not fold to `{` or `}`; the ASCII braces and these are never allowed to stay in a sentence.
@@ -166,6 +166,7 @@ const romanWordCount = (s: string): boolean => {
   }
   return false;
 };
+const HAN_NUMERAL = /[〇一二三四五六七八九十百千万零两兩壹貳參肆伍陸柒捌玖拾佰仟萬]/u;
 const COUNT_NOUN = /^\s*(?:metrics?|periods?|goals?|takeaways?|heads-ups?|dashboards?|decks?|findings?|workspaces?|metriken|metrik|perioden?|ziele?|erkenntnisse)(?![\p{L}])/iu;
 
 /** Whether a figure or target marker has a sign, digit, percent or foreign unit sign right next to it (the marker's expansion already carries its own unit). */
@@ -181,29 +182,41 @@ function markerNeighbourBad(before: string, after: string): boolean {
 }
 
 /** The strict check, closed and simple: no period or date stripping at all (periods come through markers), so a typed year or day is just a typed number and is refused. Allowed only: a plain ASCII count 0 to 10 (digit or word) with a Ziffr count noun directly after it, no sign, no unit beside it, and no Metric of the Workspace (read or not) named in the sentence. */
-function strictTyped(sentence: string, facts: MarkerFacts): ShownFigure[] | null {
-  const s = sentence.normalize("NFKC");
+function strictTyped(sentence: string, facts: MarkerFacts, known?: string[]): ShownFigure[] | null {
+  const s = plain(sentence).normalize("NFKC");
   // Two digit runs with up to three other non-letter characters between them are one written number ("5,000", "5·000", "1 0 0 0", "7/10"): refused.
   if (/9[^\p{L}9]{1,3}9/u.test(s.replace(/\p{N}+/gu, "9"))) return null;
-  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || romanWordCount(s) || NUMBER_WORDS.test(s.replace(SMALL_RE, " "))) return null;
-  // Every Metric known to the Workspace counts as named, read or not.
-  const named = [...facts.metrics.values()].some((f) => namedIn(s, f));
-  const tokens: { text: string; start: number; end: number }[] = [];
-  for (const m of s.matchAll(/\p{N}+/gu)) tokens.push({ text: m[0], start: m.index!, end: m.index! + m[0].length });
-  for (const m of s.matchAll(SMALL_RE)) if (SMALL_WORDS[m[0].toLowerCase()] !== undefined) tokens.push({ text: m[0], start: m.index!, end: m.index! + m[0].length });
+  if (HAN_NUMERAL.test(s) || MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || romanWordCount(s) || NUMBER_WORDS.test(s.replace(SMALL_RE, " "))) return null;
+  // Names: every Metric in this turn's facts (read or not) plus `knownNames`, the complete list the asker may see, matched after the same plain() step as the sentence.
+  const names = [...[...facts.metrics.values()].flatMap((f) => [f.name, ...(f.otherNames ?? [])]), ...(known ?? [])].map((n) => plain(n).normalize("NFKC").trim()).filter((n) => n.length >= 2);
+  const named = names.some((n) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(n)}(?![\\p{L}\\p{N}])`, "iu").test(s));
+  const tokens: { text: string; start: number; end: number; article: boolean }[] = [];
+  for (const m of s.matchAll(/\p{N}+/gu)) tokens.push({ text: m[0], start: m.index!, end: m.index! + m[0].length, article: false });
+  for (const m of s.matchAll(SMALL_RE)) {
+    const low = m[0].toLowerCase();
+    tokens.push({ text: m[0], start: m.index!, end: m.index! + m[0].length, article: low !== "eins" && SMALL_WORDS[low] === undefined });
+  }
   if (tokens.length > MAX_TOKENS) return null;
   for (const t of tokens) {
+    const rest = s.slice(t.end), before = s.slice(0, t.start);
+    if (t.article) {
+      // "one", "ein", "eine" ...: article or pronoun unless a Metric is named, a unit follows, or it ends the clause after a colon or a verb.
+      const ends = /^\s*(?:[.!?;,]|$)/.test(rest), cue = /(?::|(?<![\p{L}])(?:is|was|by|ist|war|lag|are|were|sind|at|bei))\s*$/iu.test(before);
+      if (named || unitFollows(rest) || adjacentUnit(s, t.start, t.end).sign || (ends && cue)) return null;
+      continue;
+    }
     const word = /^\p{L}/u.test(t.text);
     if (!word && !/^(?:\d|10)$/.test(t.text)) return null;
-    if (named || signBefore(s.slice(0, t.start)) !== 0 || adjacentUnit(s, t.start, t.end).sign) return null;
-    if (!COUNT_NOUN.test(s.slice(t.end))) return null;
+    // Without the complete list of names the asker may see, a typed count cannot be told from a figure of an unlisted Metric: fail closed.
+    if (!known || named || signBefore(before) !== 0 || adjacentUnit(s, t.start, t.end).sign) return null;
+    if (!COUNT_NOUN.test(rest)) return null;
   }
   return [];
 }
 
 /** Checks the numbers a sentence types itself against what was read; returns the figures matched, or null where any number fails (spec 0128, rules 1 to 8). */
-async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter, strict: boolean): Promise<ShownFigure[] | null> {
-  if (strict) return strictTyped(sentence, facts);
+async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter, strict: boolean, known?: string[]): Promise<ShownFigure[] | null> {
+  if (strict) return strictTyped(sentence, facts, known);
   // A period phrase's own numbers are not figures: ISO dates, Q3 and FY26, a year after a month, "in", "of" or a quarter, a day next to a month name.
   // Only unambiguous phrases are stripped, and never a number a unit sign follows (those are figures).
   // The units and names of the Metrics read also count as a unit word after a number.
@@ -361,7 +374,7 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
       const bare = model.replace(SENTINELS, " ");
       const roman = /[Ⅰ-ⅿ]/.test(sentence);
       if (roman || CAUSE.test(bare) || CHANGE_WORDS.test(bare)) ok = false;
-      else { const typed = await checkTyped(bare, facts, w, opts.strictTyped ?? STRICT_TYPED); if (typed === null) ok = false; else mine.push(...typed); }
+      else { const typed = await checkTyped(bare, facts, w, opts.strictTyped ?? STRICT_TYPED, opts.knownNames); if (typed === null) ok = false; else mine.push(...typed); }
     }
     let final = "";
     if (ok) {

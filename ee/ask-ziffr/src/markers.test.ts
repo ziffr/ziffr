@@ -358,10 +358,10 @@ describe("fifth review: reader-visible neighbours, brackets, bounds, strict defa
   });
   it("strict by default: typed numerals are refused except small counts and period words", async () => {
     expect(STRICT_TYPED).toBe(true);
-    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en" });
+    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en", knownNames: [] });
     expect((await strict("Revenue in August 2026: 128,400 EUR.")).unchecked).toBe(true);
     expect((await strict("Orders is 390.")).unchecked).toBe(true);
-    expect((await checkDialogText("Marketing leads: 3.", facts(metric({ slug: "ml", name: "Marketing leads", values: new Map([["2026-11-01", 3]]) })), writer(), { lang: "en" })).unchecked).toBe(true);
+    expect((await checkDialogText("Marketing leads: 3.", facts(metric({ slug: "ml", name: "Marketing leads", values: new Map([["2026-11-01", 3]]) })), writer(), { lang: "en", knownNames: [] })).unchecked).toBe(true);
     expect((await strict("I looked at two Metrics in August.")).unchecked).toBe(false);
     expect((await strict("Revenue in August was {{figure:revenue:2026-08-01}}.")).unchecked).toBe(false);
   });
@@ -374,7 +374,7 @@ describe("sixth review: glued sign words, punctuation, unit words in strict mode
     for (const x of ["minus-500 EUR", "[-500 EUR]", "\u00ab-500 EUR"]) expect((await run(`Cash in November 2026: ${x}.`, pos)).unchecked, x).toBe(true);
   });
   it("strict mode: a number with a unit word after it is refused, also as a number word", async () => {
-    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en" });
+    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en", knownNames: [] });
     expect((await strict("It fell by 9 percent.")).unchecked).toBe(true);
     expect((await strict("That is five euros.")).unchecked).toBe(true);
     expect((await strict("I looked at two Metrics.")).unchecked).toBe(false);
@@ -386,7 +386,7 @@ describe("seventh review: clause signs and the strict allow-list", () => {
     for (const x of ["(minus) {{figure:orders:latest}}", "minus, {{figure:orders:latest}}", "[negative] {{figure:orders:latest}}"]) expect((await run(`Orders: ${x}.`)).unchecked, x).toBe(true);
   });
   it("strict: only a small count with a count noun and no unit beside it", async () => {
-    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en" });
+    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en", knownNames: [] });
     for (const x of ["It fell by 9 percent.", "That is five euros.", "minus 3 Metrics are late.", "That is 3 percentage points.", "That is 3-percent.", "That is 3 (EUR).", "EUR 3 Metrics are late.", "Es sind 12 Metrics."]) expect((await strict(x)).unchecked, x).toBe(true);
     for (const x of ["3 Metrics are late.", "I looked at two Dashboards.", "Es sind drei Ziele offen."]) expect((await strict(x)).unchecked, x).toBe(false);
   });
@@ -395,7 +395,7 @@ describe("seventh review: clause signs and the strict allow-list", () => {
 describe("eighth review: a count never sits beside a Metric read", () => {
   it("strict: a named Metric makes a typed count unchecked", async () => {
     const hc = facts(metric({ slug: "headcount", name: "Headcount", values: new Map([["2026-11-01", 9]]) }), orders);
-    const strict = (x: string) => checkDialogText(x, hc, writer(), { lang: "en" });
+    const strict = (x: string) => checkDialogText(x, hc, writer(), { lang: "en", knownNames: [] });
     expect((await strict("Headcount is 9 people.")).unchecked).toBe(true);
     expect((await strict("Headcount is up, and 3 Metrics are late.")).unchecked).toBe(true);
     expect((await strict("3 Metrics are late.")).unchecked).toBe(false);
@@ -404,7 +404,7 @@ describe("eighth review: a count never sits beside a Metric read", () => {
 
 describe("ninth review: strict is closed", () => {
   const unread = facts(orders, metric({ slug: "churn", name: "Churn", fetched: false }), metric({ slug: "inc", name: "Open incidents", fetched: false }));
-  const strict = (x: string, f = base) => checkDialogText(x, f, writer(), { lang: "en" });
+  const strict = (x: string, f = base) => checkDialogText(x, f, writer(), { lang: "en", knownNames: [] });
   it("look-alike separators and odd digit forms are refused", async () => {
     for (const x of ["5\u201a000 Metrics.", "5\u00b7000 Metrics.", "5\u2032000 Metrics.", "5\u066c000 Metrics.", "5\u2e01000 Metrics.", "5\u0326000 Metrics.", "1 0 0 0 Metrics.", "10 00 Metrics.", "05 Metrics.", "\u00bd Metric.", "7/10 Metrics."]) expect((await strict(x)).unchecked, x).toBe(true);
     expect((await strict("10 Metrics are late.")).unchecked).toBe(false);
@@ -431,6 +431,20 @@ describe("ninth review: strict is closed", () => {
     expect((await strict("We have xii Metrics.")).unchecked).toBe(true);
     expect((await strict("We have xii percent.")).unchecked).toBe(true);
     for (const x of ["A mix of Metrics is late.", "It was a mild week.", "The mid point is vivid and civil.", "A mill and a dim light."]) expect((await strict(x)).unchecked, x).toBe(false);
+  });
+});
+
+describe("tenth review: one, Han numerals, known names", () => {
+  const known = ["Churn", "Open incidents"];
+  const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en", knownNames: known });
+  it("one and eins, article forms and Han numerals", async () => {
+    for (const x of ["Churn is one percent.", "Open incidents: one.", "Churn liegt bei eins.", "Es sind \u4e09 Metrics.", "Der Wert ist eine."]) expect((await strict(x)).unchecked, x).toBe(true);
+    expect((await strict("This is one of the Metrics.")).unchecked).toBe(false);
+  });
+  it("without knownNames a typed count is refused; with them it is allowed", async () => {
+    expect((await checkDialogText("3 Metrics are late.", base, writer(), { lang: "en" })).unchecked).toBe(true);
+    expect((await strict("3 Metrics are late.")).unchecked).toBe(false);
+    expect((await strict("Churn has 3 Metrics.")).unchecked).toBe(true);
   });
 });
 
