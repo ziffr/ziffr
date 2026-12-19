@@ -437,14 +437,15 @@ async function singleHeads(actor: Actor, all: Metric[], mine: Metric[], ctx: { s
   }
 }
 
-/** The final values of `mine` for the What changed widget (spec 0126), through the same budget as the Heads-ups about one Metric: kept for a few minutes for exactly the same Metrics and values,
- * a scan only within the person's own budget and lane. Returns null (the widget says "too many to rank now, try again") when the budget is used up with nothing kept. */
-export async function budgetedLooks(actor: Actor, all: Metric[], mine: Metric[], day: string, opts: { now?: number } = {}): Promise<SingleLook[] | null> {
+/** The What changed widget's reading (spec 0126), through the same budget as the Heads-ups about one Metric: `rank` works the final values of `mine` into the small finished answer, and only that is kept
+ * (a few minutes, for exactly the same Metrics, values and `extra`: the window and what was told), never the values themselves. A scan runs only within the person's own budget and lane.
+ * Returns null (the widget says "too many to rank now") when the budget is used up with nothing kept. */
+export async function budgetedRank<T>(actor: Actor, all: Metric[], mine: Metric[], day: string, extra: string, rank: (looks: SingleLook[]) => T, opts: { now?: number } = {}): Promise<T | null> {
   const ws = actor.workspaceId;
   try {
-    const rests = hashOf([day, mine.map((m) => [m.id, m.slug, m.formula ?? null, m.total?.open ?? null, m.period, m.aggregation])]);
+    const rests = hashOf([day, extra, mine.map((m) => [m.id, m.slug, m.name, m.formula ?? null, m.total?.open ?? null, m.period, m.polarity, m.unit, m.unit_position, m.decimals, m.aggregation])]);
     const sig = signature(mine.map((m) => m.id), `${rests}|${await valuesFingerprint(ws, all, mine)}`);
-    return await ownHeads(ws, `${actor.personId}~looks`, sig, opts.now ?? Date.now(), "page", () => singleLooks(ws, day, mine));
+    return await ownHeads(ws, `${actor.personId}~changed`, sig, opts.now ?? Date.now(), "page", async () => rank(await singleLooks(ws, day, mine)));
   } catch {
     return null;
   }

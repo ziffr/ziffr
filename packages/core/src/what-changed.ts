@@ -4,7 +4,7 @@
 // Heads-up already told this person (an open row of heads_up_told) is not told again as news: it is only counted.
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
-import { budgetedLooks } from "./heads-ups";
+import { budgetedRank } from "./heads-ups";
 import { listable } from "./hidden-filter";
 import { rankMoves, windowStart, WHAT_CHANGED_PICK_MAX, type WhatChangedFacts } from "./what-changed-rank";
 import { workspaceToday } from "./workspace-clock";
@@ -27,11 +27,12 @@ export async function whatChanged(actor: Actor, pick: { metricIds?: unknown; met
   const seen = (all ? listable(usable) : usable).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id - b.id);
   const today = await workspaceToday(ws, now);
   const from = windowStart({ changeWindow: ["week", "month", "since"].includes(pick.changeWindow as string) ? (pick.changeWindow as WidgetSettings["changeWindow"]) : "week", changeSince: typeof pick.changeSince === "string" && /^\d{4}-\d{2}-\d{2}$/.test(pick.changeSince) ? pick.changeSince : undefined }, today);
-  const looks = seen.length ? await budgetedLooks(actor, metrics, seen, today) : [];
-  // Over the person's own budget with nothing kept: said plainly, never a failure and never a ranking over other Metrics.
-  if (!looks) return { rows: [], more: 0, steady: 0, told: 0, young: 0, busy: true };
-  const points = new Map<number, Point[]>(looks.map((l) => [l.metric.id, l.points]));
-  return rankMoves(seen, points, { from, told: await toldNews(ws, actor.personId, seen.map((m) => m.id)) });
+  const told = await toldNews(ws, actor.personId, seen.map((m) => m.id));
+  // Only the small finished answer is kept by the budget, keyed on the window and on what was told; over the person's own budget with nothing kept, it is said plainly (busy), never a failure.
+  const facts = seen.length
+    ? await budgetedRank(actor, metrics, seen, today, `${from}|${[...told].sort().join(",")}`, (looks) => rankMoves(seen, new Map<number, Point[]>(looks.map((l) => [l.metric.id, l.points])), { from, told }))
+    : rankMoves([], new Map(), { from });
+  return facts ?? { rows: [], more: 0, steady: 0, told: 0, young: 0, busy: true };
 }
 
 /** The Metrics of `ids` that a Heads-up about one value (unusual for the season, a change of direction) told this person and that still stands. */
