@@ -268,7 +268,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
   // A new Goals overview is called by its own name unless a person typed one: it has no single Metric whose name could stand for it.
-  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (source.template === "goals-overview" ? TEMPLATES["goals-overview"].label : null);
+  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (TEMPLATES[source.template as TemplateId]?.kind === "goals" ? TEMPLATES[source.template as TemplateId].label : null);
   return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, typed), w: t.size.w, h: t.size.h };
 }
 

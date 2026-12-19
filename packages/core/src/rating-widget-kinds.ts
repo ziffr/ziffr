@@ -7,10 +7,13 @@ export const GOAL_KIND = "goal";
 /** The Goals overview: many Ratings, chosen or "all I may see". */
 export const GOALS_OVERVIEW_KIND = "goals-overview";
 
+/** What changed: many Ratings, the ones whose latest Step moved since the previous check-in. */
+export const GOALS_CHANGES_KIND = "goals-changes";
+
 /** The kinds that hold exactly one Rating. */
 export const ONE_RATING_KINDS: readonly string[] = [GOAL_KIND];
 /** The kinds that declare they may hold several Ratings. The next widgets of spec 0124 (heatmap, What changed ...) are added here, and only here. */
-export const MANY_RATINGS_KINDS: readonly string[] = [GOALS_OVERVIEW_KIND];
+export const MANY_RATINGS_KINDS: readonly string[] = [GOALS_OVERVIEW_KIND, GOALS_CHANGES_KIND];
 /** Every kind that may hold a Rating: the only place that says so. */
 export const RATING_WIDGET_KINDS: readonly string[] = [...ONE_RATING_KINDS, ...MANY_RATINGS_KINDS];
 
@@ -23,4 +26,4 @@ export const holdsManyRatings = (template: string | null | undefined): boolean =
 export const MANY_RATINGS_MAX = 24;
 
 /** The widget titles told when one of these is left out of a Dashboard template or a Pack, by kind. */
-export const RATING_WIDGET_TITLES: Record<string, string> = { [GOAL_KIND]: "A Goal tile", [GOALS_OVERVIEW_KIND]: "A Goals overview" };
+export const RATING_WIDGET_TITLES: Record<string, string> = { [GOAL_KIND]: "A Goal tile", [GOALS_OVERVIEW_KIND]: "A Goals overview", [GOALS_CHANGES_KIND]: "A What changed widget" };

@@ -303,6 +303,22 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               children: <><span className="break-words">Goals overview: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
+          {/* What changed (spec 0124): the Goals that moved since the previous check-in. */}
+          <li>
+            {row({
+              name: "What changed, all my Ratings",
+              source: { type: "spec", template: "goals-changes", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">What changed: all my Ratings</span><span className="block text-xs text-muted-foreground">Goals that moved since the last check-in, down first</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "What changed, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-changes", metricIds: ticked },
+              children: <><span className="break-words">What changed: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
           {goals.map((m) => (
             <li key={m.id} className="flex items-center gap-1">
               <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview`}>
