@@ -141,7 +141,7 @@ function line(i: RecordSummaryItem, ctx: SummaryContext, several: boolean): stri
   if (before) notes.push(before);
   const wait = i.outcome === "wait_for_approval" ? (several ? say(l, "waits for approval", "wartet auf Freigabe") : "") : "";
   if (wait) notes.push(wait);
-  if (i.outcome === "may_wait_for_approval" && several) notes.push(say(l, "may wait for approval", "wartet ggf. auf Freigabe"));
+  if (i.outcome === "may_wait_for_approval" && several) notes.push(say(l, "may wait for approval", "kann auf Freigabe warten"));
   const where = `${name(ctx, i.metricKey, i.metricName)}, ${escapeForChannel(i.periodLabel, ctx.channel, 40)}`;
   const adds = i.addsUp || i.outcome === "added_to_existing";
   const what = adds ? say(l, `adds ${shown} to what is there`, `fügt ${shown} zu dem hinzu, was da ist`) : shown;
