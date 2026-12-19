@@ -20,6 +20,7 @@ import { inFontSet } from "./font-sets";
 import { workspaceCipher } from "./workspace-keys";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { getCanvasData } from "./access";
+import { withWorkspaceDay } from "./workspace-clock";
 import { closedForOutsiders, hiddenFromOutsiders } from "./derived-offered";
 import { DELETED_MARK, deletedAmong, stillExisting } from "./deleted-metrics";
 import { assertSeesMetrics } from "./sharing";
@@ -182,7 +183,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);
   // Only the series this link can show are read; it filters them further below.
-  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds, keepNoteId: true });
+  const full = await withWorkspaceDay(ws, await getCanvasData(ws, obj.owner_id, { seriesOf: metricIds, keepNoteId: true }));
   // Only Metrics the owner sees and, for a live link, agreed to when making it; added ones stay out.
   // A calculated Metric over offered numbers that lack Beyond members never goes out through a link (spec 0104 ticket 5).
   // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
@@ -236,7 +237,7 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // A Snapshot Part never goes out through a link: someone with one sees no Snapshot's numbers (spec 0061). It lists no
   // Metric, so the rule below would let it pass: it is left out by name here.
   const asked = description.slides.filter((s) => s.type !== "snapshot" && !s.hidden && (!allowedSlides || allowedSlides.includes(s.id)));
-  const full = await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))], keepNoteId: true });
+  const full = await withWorkspaceDay(ws, await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))], keepNoteId: true }));
   // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
   const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
   const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !closed.has(m) && (!allowed || allowed.includes(m))));

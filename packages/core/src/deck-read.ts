@@ -1,6 +1,7 @@
 // What one person reads of a deck Ziffr made (GLOSSARY: Deck, Deck Description, Share; spec 0069). The viewer, the PDF
 // and the downloads are made from this answer and nothing else, so what is not in it reaches no screen and no file.
 import type { DeckDescription } from "@ziffr/pack/deck-description";
+import { withWorkspaceDay } from "./workspace-clock";
 import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
@@ -123,7 +124,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   if (!description) throw new Refused(NOT_A_MADE_DECK);
   const sent = description.slides.filter((s) => role !== "viewer" || !s.hidden);
   const listed = new Set(sent.flatMap((s) => s.metrics));
-  const full = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) });
+  const full = await withWorkspaceDay(actor.workspaceId, await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) }));
   const seen = new Set(full.metrics.map((m) => m.id));
   // A Deck is live: an Offered Metric a slide lists is read now, as a member, through the one read function; once the Offer ended
   // (or never reached this person) the slide is left out whole, as for a Metric they do not see.

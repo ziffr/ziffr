@@ -10,6 +10,7 @@ import { readRecipe } from "./pinned-analysis";
 import { checkedElement } from "./slide-element";
 import type { Panel, WidgetSettings } from "./types";
 import { SLOPE_CHOICES } from "./view-design";
+import { isVarianceBack, isVarianceColumns } from "./variance-table";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -88,6 +89,8 @@ const SETTINGS: Record<Exclude<keyof WidgetSettings, "tagView">, Check> = {
   heatmapPeriod: oneOf(["day", "week", "month", "quarter", "year"]),
   metricSource: oneOf(["all"]),
   changeWindow: oneOf(["week", "month", "since"]),
+  varianceBack: (v) => (isVarianceBack(v) ? v : BAD),
+  varianceColumns: (v) => (isVarianceColumns(v) ? v : BAD),
   changeSince: (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : BAD),
 };
 

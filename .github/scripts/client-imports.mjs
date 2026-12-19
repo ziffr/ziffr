@@ -34,6 +34,8 @@ const PURE = new Set([
   "what-changed-rank",
   // Streak (spec 0126): pure rules, no database, no Actor.
   "streak",
+  // Variance table (spec 0126): pure rules, no database, no Actor.
+  "variance-table",
 ]);
 
 const files = [];

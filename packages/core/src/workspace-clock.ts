@@ -33,6 +33,11 @@ export async function workspaceToday(ws: string, now = new Date()): Promise<stri
   return localTime(now, (data?.time_zone as string | undefined) ?? "UTC").day;
 }
 
+/** Data read live carries the Workspace's day, so a Deck, a live View Link and the dashboard all count the same period as finished (Variance table); data that already has a day (a Snapshot's) keeps it. */
+export async function withWorkspaceDay<T extends { today?: string }>(ws: string, data: T): Promise<T> {
+  return data.today ? data : { ...data, today: await workspaceToday(ws) };
+}
+
 /** The actor's workspace's clock. */
 export async function workspaceClock(actor: Actor): Promise<WorkspaceClock> {
   const { data } = await db().from("workspaces").select("time_zone, run_hour, week_start").eq("id", actor.workspaceId).single();

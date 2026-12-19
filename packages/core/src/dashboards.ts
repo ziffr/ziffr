@@ -39,6 +39,7 @@ import { firstFreePlace } from "./free-place";
 import { isDisplayPeriod, SHOWN_BY } from "./display-periods";
 import { checkTagSource } from "./tag-widgets";
 import { cleanRatingSource } from "./goals-overview";
+import { isVarianceBack, isVarianceColumns } from "./variance-table";
 import { CHANGE_WINDOWS, cleanWhatChanged, isSinceDay } from "./what-changed-rank";
 import { keepThenNowScale } from "./goals-then-now";
 import { holdsManyRatings } from "./rating-widget-kinds";
@@ -100,6 +101,9 @@ function settings(s: unknown): WidgetSettings {
   // The window of a What changed (spec 0126): a known word and a real day, never other text; cleanWhatChanged keeps them only where they mean something.
   if (v.changeWindow !== undefined && !(CHANGE_WINDOWS as readonly unknown[]).includes(v.changeWindow)) throw new Error("What changed looks at a week, a month or since a day.");
   if (v.changeSince !== undefined && !isSinceDay(v.changeSince)) throw new Error("What changed looks since a real day from the year 2000 on, written as year-month-day.");
+  // The period and columns of a Variance table (spec 0126): a small whole number and known column words, never other text.
+  if (v.varianceBack !== undefined && !isVarianceBack(v.varianceBack)) throw new Error("A Variance table reads the latest finished period or one of the eleven before it.");
+  if (v.varianceColumns !== undefined && !isVarianceColumns(v.varianceColumns)) throw new Error("A Variance table shows the Target, the variance and the period before, each once.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
   if (v.compareTarget !== undefined && typeof v.compareTarget !== "boolean") throw new Error("A widget shows its target or hides it.");
   // A pinned analysis (spec 0100 ticket 7b) is only a recipe the one reader rebuilds: a Method, Metric ids, numbers; nothing else is kept.

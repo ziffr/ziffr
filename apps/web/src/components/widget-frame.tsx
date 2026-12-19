@@ -1,5 +1,6 @@
 "use client";
 import { numberedOf } from "@ziffr/core/goal-tile";
+import { VARIANCE_COLUMNS } from "@ziffr/core/variance-table";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { RelativeTime } from "@/components/relative-time";
 import Link from "next/link";
@@ -116,6 +117,37 @@ function ChangeWindowMenu({ K, widget, change }: { K: typeof CM | typeof DM; wid
         ))}
       </K.SubContent>
     </K.Sub>
+  );
+}
+
+/** The period and columns of a Variance table (spec 0126): settings of the widget, so a Deck or Snapshot shows the same table. */
+function VarianceMenu({ K, widget, change }: { K: typeof CM | typeof DM; widget: Props["widget"]; change: (patch: Parameters<typeof updateWidget>[1]) => void }) {
+  const back = widget.settings.varianceBack ?? 0;
+  const cols = widget.settings.varianceColumns ?? [...VARIANCE_COLUMNS];
+  const LABEL = { target: "Target", variance: "Variance", previous: "Period before" } as const;
+  return (
+    <>
+      <K.Sub>
+        <K.SubTrigger className="min-h-11"><CalendarRange /> Period</K.SubTrigger>
+        <K.SubContent>
+          {Array.from({ length: 6 }, (_, n) => (
+            <K.Item key={n} className="min-h-11" onClick={() => change({ settings: { ...widget.settings, varianceBack: n } })}>
+              <Check aria-hidden className={back === n ? "" : "invisible"} /> {n === 0 ? "Latest finished period" : n === 1 ? "The one before" : `${n} periods before`}
+            </K.Item>
+          ))}
+        </K.SubContent>
+      </K.Sub>
+      <K.Sub>
+        <K.SubTrigger className="min-h-11"><Scale /> Columns</K.SubTrigger>
+        <K.SubContent>
+          {VARIANCE_COLUMNS.map((c) => (
+            <K.Item key={c} className="min-h-11" onClick={() => change({ settings: { ...widget.settings, varianceColumns: cols.includes(c) ? cols.filter((x) => x !== c) : VARIANCE_COLUMNS.filter((x) => x === c || cols.includes(x)) } })}>
+              <Check aria-hidden className={cols.includes(c) ? "" : "invisible"} /> {LABEL[c]}
+            </K.Item>
+          ))}
+        </K.SubContent>
+      </K.Sub>
+    </>
   );
 }
 
@@ -273,6 +305,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         </K.Sub>
       )}
       {widget.template === "what-changed" && editable && widget.id && <ChangeWindowMenu K={K} widget={widget} change={change} />}
+      {widget.template === "variance-table" && editable && widget.id && <VarianceMenu K={K} widget={widget} change={change} />}
       {widget.template === "goals-heatmap" && editable && widget.id && (
         // The one rhythm the grid draws (spec 0124): Goals that check in at another rhythm are not drawn in it.
         <K.Sub>

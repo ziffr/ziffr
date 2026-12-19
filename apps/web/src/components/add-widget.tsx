@@ -43,6 +43,7 @@ import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
 import { GoalsPicture, type GoalsPictureKind } from "./goals-pictures";
 import { WhatChangedPicture } from "./what-changed-picture";
 import { StreakPicture } from "./streak-picture";
+import { VarianceTablePicture } from "./variance-table-picture";
 import { Fitted, ViewCard, ViewPicture, useViewsWith } from "./view-cards";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
@@ -344,6 +345,14 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
             <li>
               <ul className={CARDS}>
                 {card({ id: "streak", name: TEMPLATES.streak.label, blurb: TEMPLATES.streak.blurb, source: { type: "spec", template: "streak", metricIds: [] }, picture: () => <StreakPicture /> })}
+              </ul>
+            </li>
+          )}
+          {(!query || "variance table actual target against budget".includes(query.toLowerCase())) && (
+            // Variance table (spec 0126): chosen Metrics; the Slot asks which, never "all I may see".
+            <li>
+              <ul className={CARDS}>
+                {card({ id: "variance-table", name: TEMPLATES["variance-table"].label, blurb: TEMPLATES["variance-table"].blurb, source: { type: "spec", template: "variance-table", metricIds: [] }, picture: () => <VarianceTablePicture /> })}
               </ul>
             </li>
           )}

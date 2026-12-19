@@ -1,0 +1,4 @@
+-- The Variance table widget (spec 0126): the database only learns the new view's name; no row read or changed, no new table.
+-- Cumulative: the latest list on main (20270820090000, What changed) plus the ids open branches add ('streak', 20270822090000) plus 'variance-table', so no id is dropped whichever merges first.
+alter table widgets drop constraint widgets_template_check;
+alter table widgets add constraint widgets_template_check check (template in ('number','big-number','line','bars','gauge','table','forecast','correlation','matrix','drivers','scoreboard','progress','bullet','stacked','pareto','slope','running-total','bump','heatmap','histogram','control','funnel','cohort','ranked','share','pictogram','story-line','story','canvas','note','design','analysis','goal','goals-overview','goals-below-target','goals-changes','goals-check-ins','goals-then-now','goals-heatmap','what-changed','streak','variance-table'));
