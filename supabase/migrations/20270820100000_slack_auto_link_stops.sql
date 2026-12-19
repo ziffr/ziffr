@@ -10,17 +10,39 @@ create table slack_auto_link_stops (
 alter table slack_auto_link_stops enable row level security;
 revoke all on table slack_auto_link_stops from public, anon, authenticated;
 
--- A person's stop and the links they have are changed under one lock per Workspace and person, so a match by address that
--- runs at the same moment as a disconnect either is refused by the stop or is deleted by the disconnect, never survives it.
+-- Where a person's stop counts: every Workspace of a hosted (not implicit) Organisation, else only the Workspace itself.
+create or replace function slack_stop_scope(p_workspace uuid) returns uuid[]
+language sql stable as $$
+  select coalesce((select array_agg(x.id) from workspaces x join organisations o on o.id = x.organisation_id
+                   where o.id = (select organisation_id from workspaces where id = p_workspace) and not o.implicit), array[p_workspace])
+$$;
+
+-- One lock per person and scope, so a match by address that runs at the same moment as a disconnect either is refused
+-- by the stop or is deleted by the disconnect, never survives it.
 create or replace function slack_stop_lock(p_workspace uuid, p_person text) returns void
-language sql as $$ select pg_advisory_xact_lock(hashtextextended('slack_stop:' || p_workspace::text || ':' || p_person, 0)) $$;
+language sql as $$
+  select pg_advisory_xact_lock(hashtextextended('slack_stop:' || (select i from unnest(slack_stop_scope(p_workspace)) i order by i::text limit 1)::text || ':' || p_person, 0))
+$$;
+
+create or replace function slack_stopped(p_workspace uuid, p_person text) returns boolean
+language sql stable as $$
+  select exists (select 1 from slack_auto_link_stops where workspace_id = any (slack_stop_scope(p_workspace)) and person_id = p_person)
+$$;
+
+-- A deliberate link by the person clears their stop in the same scope.
+create or replace function slack_stop_clear(p_workspace uuid, p_person text) returns void
+language plpgsql as $$
+begin
+  perform slack_stop_lock(p_workspace, p_person);
+  delete from slack_auto_link_stops where workspace_id = any (slack_stop_scope(p_workspace)) and person_id = p_person;
+end $$;
 
 -- No match by email address (matched_by = 'email') is written for a person who stopped it. SQLSTATE ZF001 tells the core.
 create or replace function slack_links_refuse_stopped() returns trigger language plpgsql as $$
 begin
   if new.matched_by = 'email' then
     perform slack_stop_lock(new.workspace_id, new.person_id);
-    if exists (select 1 from slack_auto_link_stops where workspace_id = new.workspace_id and person_id = new.person_id) then
+    if slack_stopped(new.workspace_id, new.person_id) then
       raise exception 'slack match by address stopped' using errcode = 'ZF001';
     end if;
   end if;
@@ -30,15 +52,15 @@ create trigger slack_links_refuse_stopped before insert or update on slack_links
   for each row execute function slack_links_refuse_stopped();
 
 create or replace function slack_account_links_refuse_stopped() returns trigger language plpgsql as $$
-declare w record;
+declare w uuid;
 begin
   if new.matched_by = 'email' then
-    for w in select id from workspaces where organisation_id = new.organisation_id order by id loop
-      perform slack_stop_lock(w.id, new.person_id);
-    end loop;
-    if exists (select 1 from slack_auto_link_stops s join workspaces x on x.id = s.workspace_id
-               where x.organisation_id = new.organisation_id and s.person_id = new.person_id) then
-      raise exception 'slack match by address stopped' using errcode = 'ZF001';
+    select id into w from workspaces where organisation_id = new.organisation_id order by id limit 1;
+    if w is not null then
+      perform slack_stop_lock(w, new.person_id);
+      if slack_stopped(w, new.person_id) then
+        raise exception 'slack match by address stopped' using errcode = 'ZF001';
+      end if;
     end if;
   end if;
   return new;
@@ -64,8 +86,9 @@ begin
              or exists (select 1 from slack_links k where k.workspace_id = x.id and k.person_id = p_person))
   ) s;
   -- Locks in one order, then the stop is written before anything is deleted.
-  for w in select unnest(v_ids) as id order by 1 loop perform slack_stop_lock(w, p_person); end loop;
-  insert into slack_auto_link_stops (workspace_id, person_id) select unnest(v_ids), p_person on conflict do nothing;
+  perform slack_stop_lock(p_workspace, p_person);
+  -- Practice Workspaces refuse a stop row, and refuse matches by address anyway; their links are still deleted below.
+  insert into slack_auto_link_stops (workspace_id, person_id) select i, p_person from unnest(v_ids) i where not is_practice_workspace(i) on conflict do nothing;
   delete from slack_links where workspace_id = any (v_ids) and person_id = p_person;
   get diagnostics v_n = row_count; v_ended := v_n;
   if v_org is not null then
@@ -81,7 +104,7 @@ begin
   return v_ended;
 end $$;
 revoke all on function disconnect_my_slack(uuid, text) from public, anon, authenticated;
-revoke all on function slack_stop_lock(uuid, text) from public, anon, authenticated;
+revoke all on function slack_stop_lock(uuid, text), slack_stop_clear(uuid, text), slack_stopped(uuid, text), slack_stop_scope(uuid) from public, anon, authenticated;
 
 -- Erasing a person (spec 0104): the row only says they stopped a match, so it goes with them.
 insert into person_references (table_name, column_name, treatment, erasing) values

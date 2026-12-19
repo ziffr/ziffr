@@ -101,8 +101,8 @@ async function keepMatch(row: { workspace_id: string; person_id: string; slack_u
 
 /** Whether the person disconnected their own Slack account here and has not linked one since. */
 async function autoLinkStopped(workspaceId: string, personId: string): Promise<boolean> {
-  const { data, error } = await db().from("slack_auto_link_stops").select("person_id").eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
-  // Fail closed: a stop that cannot be read counts as set.
+  const { data, error } = await db().rpc("slack_stopped", { p_workspace: workspaceId, p_person: personId });
+  // Fail closed: a stop that cannot be read counts as set. Same scope as the disconnect (a hosted Organisation, else the Workspace).
   return error ? true : Boolean(data);
 }
 
@@ -182,11 +182,8 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
   const { data: dropped } = await db().from("slack_links").delete().eq("workspace_id", ws).eq("slack_user_id", slackUserId).neq("person_id", c.person_id).select("person_id");
   for (const d of dropped ?? []) await tellDisconnected({ workspaceId: ws, personId: d.person_id as string, service: "slack", accountId: `${bot.teamId}:${slackUserId}` });
   const { data: before } = await db().from("slack_links").select("slack_user_id").eq("workspace_id", ws).eq("person_id", c.person_id).maybeSingle();
-  // They link an account themselves: finding one by address is allowed again, in every Workspace of the Organisation the disconnect covered.
-  const { data: here } = await db().from("workspaces").select("organisation_id").eq("id", ws).maybeSingle();
-  const { data: siblings } = await db().from("workspaces").select("id").eq("organisation_id", here?.organisation_id ?? "");
-  const cleared = await db().from("slack_auto_link_stops").delete().eq("person_id", c.person_id).in("workspace_id", [ws, ...(siblings ?? []).map((x) => x.id as string)]);
-  if (cleared.error) return null;
+  // They link an account themselves: finding one by address is allowed again, in the same scope the disconnect covered.
+  if ((await db().rpc("slack_stop_clear", { p_workspace: ws, p_person: c.person_id })).error) return null;
   const linkedAt = new Date();
   const { error } = await db().from("slack_links").upsert({ workspace_id: ws, person_id: c.person_id, team_id: bot.teamId, slack_user_id: slackUserId, matched_by: "code", email: null, linked_at: linkedAt.toISOString() }, { onConflict: "workspace_id,person_id" });
   if (error) return null;

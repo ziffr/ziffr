@@ -72,6 +72,17 @@ describe("Disconnect my Slack account", () => {
     expect((await db().from("slack_links").insert({ ...row, matched_by: "code", email: null })).error).toBeNull();
   });
 
+  it("does not fail in a Practice Workspace, where no stop row can be written", async () => {
+    const s = await setting();
+    // A Practice Workspace is fixed when it is made, so one is made here with a code link in it.
+    const pw = randomUUID();
+    await db().from("workspaces").insert({ id: pw, name: "Practice", practice_for: s.ben }).throwOnError();
+    cleanups.push(async () => { await db().from("workspaces").delete().eq("id", pw); });
+    await unlinkSlack({ ...s.act, workspaceId: pw });
+    // (A Practice Workspace refuses links too, so there is nothing to delete; the disconnect must still not fail on the stop row.)
+    expect((await db().from("slack_auto_link_stops").select("person_id").eq("workspace_id", pw)).data).toEqual([]);
+  });
+
   it("works for a Guest, and a pending Chat Proposal of that Slack account is ended", async () => {
     const s = await setting("guest");
     const id = randomUUID();
