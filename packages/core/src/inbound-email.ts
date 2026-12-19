@@ -16,6 +16,7 @@ import { inboxOf } from "./sign-in-limits";
 import { createHash } from "node:crypto";
 import { takeReplyTest } from "./installation-replies";
 import { holdReply } from "./held-replies";
+import { noticeWrongSender } from "./reply-notices";
 import { newText, replyHtmlText } from "./reply-cleaning";
 import { replyFacts, replyFactsLine, type ReplyFacts } from "./reply-facts";
 import { insertSealed } from "./sealed-columns";
@@ -194,7 +195,12 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return log(d, "expired");
   // Only the person it went to, at the address the workspace keeps for them now: a forwarded copy answers nothing.
   const address = await addressIn(d.workspace_id, d.recipient_id);
-  if (!address || !email.from || email.from !== address.toLowerCase()) return log(d, "wrong_sender");
+  if (!address || !email.from || email.from !== address.toLowerCase()) {
+    const outcome = await log(d, "wrong_sender");
+    // The person is told at the address the Delivery went to, never the sender's: a forged mail must not write to a stranger.
+    if (address) await noticeWrongSender(d, address, claimInbound, effects.transport);
+    return outcome;
+  }
   // A From header can be forged by anyone holding the email (a forwarded copy). Approvals, which change what is
   // published, are only given in Ziffr, or by email when the provider vouched for the sender. Anything else from a
   // sender nobody vouched for (no provider named, or its Authentication-Results did not pass) is held: it changes

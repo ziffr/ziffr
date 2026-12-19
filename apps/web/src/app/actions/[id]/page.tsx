@@ -28,6 +28,7 @@ import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { periodValueNotes } from "@ziffr/core/value-notes";
 import { handOverOffer } from "@ziffr/core/approval-hand-over";
 import type { Actor } from "@ziffr/core/actor";
+import { notRecordedLines } from "@ziffr/core/reply-notices";
 import { HandOverApproval } from "@/components/hand-over-approval";
 import { PeriodValueNotes } from "@/components/period-value-notes";
 import { periodRecordUrl } from "@/lib/period-record-url";
@@ -62,6 +63,8 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
   if (!thread0) notFound();
   const { action: a, metric: m, about, chartMetric, observation: obs, late, chart: window, seesMetric, messages: msgs, deliveries: sent, externalLinks } = thread0;
   const linkUse = await linkUseOn(actor, a.id);
+  // Only for the person asked and the asker: an email reply from another address was not recorded.
+  const notRecorded = (await notRecordedLines(actor, [a.id]))[a.id];
   const isAsker = viewer === a.asker_id;
   // A Self-check is decided only by Confirm or Correct: closed or reopened by hand, it would decide nothing and leave
   // the value waiting (the core refuses it too).
@@ -107,6 +110,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
           <div>
             <div className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{people[a.asker_id]?.name}</span> {a.kind === "task" && a.purpose !== "approval" ? "assigned" : "asked"} <span className="font-medium text-foreground">{people[a.assignee_id]?.name}</span> {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}</div>
             <h1 className="mt-0.5 text-lg font-semibold">{a.purpose === "approval" ? approvalQuestionForWeb(a.question) : a.question}</h1>
+            {notRecorded && <p className="mt-1 text-xs text-muted-foreground">{notRecorded}</p>}
           </div>
         </div>
         {/* The decision comes before the chart, so on a phone it is on the first screen (phone-first 9). */}
