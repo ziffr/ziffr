@@ -46,7 +46,7 @@ function Choose({ widgetId, onDone }: { widgetId: number; onDone: () => void }) 
   return (
     <div className="min-w-0 space-y-3">
       <SlotFills slots={[{ label: choice.question, multiple: true, note: limitWords(min, max, metrics.length) }]} metrics={metrics} fills={[ticked]} onChange={(f) => setTicked(f[0])} />
-      <p className="text-xs text-muted-foreground">Changes this widget only. To offer more Metrics here, add them to the dashboard&apos;s Metric set.</p>
+      <p className="text-xs text-muted-foreground">{choice.ratings ? "Changes this widget only." : "Changes this widget only. To offer more Metrics here, add them to the dashboard\u2019s Metric set."}</p>
       <div className="flex justify-end gap-2">
         <Button variant="outline" className="max-md:min-h-11" onClick={onDone}>Cancel</Button>
         <Button className="max-md:min-h-11" disabled={busy || ticked.length < min || ticked.length > max} onClick={save}>Save</Button>
