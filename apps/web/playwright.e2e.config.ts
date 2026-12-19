@@ -18,7 +18,13 @@ export default defineConfig<E2eOptions>({
   // A dev server compiles each page on its first visit (slow); a production build answers at once. The limits allow the first.
   timeout: 120_000,
   expect: { timeout: 15_000 },
-  reporter: process.env.CI ? [["list"], ["github"]] : [["list"]],
+  // list for people, json for a program (`e2e-report/results.json`), html to browse (`e2e-report/html`); all gitignored.
+  reporter: [
+    ["list"],
+    ["json", { outputFile: "e2e-report/results.json" }],
+    ["html", { outputFolder: "e2e-report/html", open: "never" }],
+    ...(process.env.CI ? ([["github"]] as const) : []),
+  ],
   use: {
     baseURL: process.env.ZIFFR_TEST_URL ?? "http://localhost:3000",
     viewport: { width: 1280, height: 800 },
@@ -26,9 +32,10 @@ export default defineConfig<E2eOptions>({
     timezoneId: "UTC",
     actionTimeout: 20_000,
     navigationTimeout: 60_000,
-    screenshot: "off", // the people fixture attaches one screenshot per person on failure
-    // Every person's context is made by the `people` fixture, which keeps a trace of each from the first retry on.
-    trace: "off",
+    // Playwright's own screenshot of its default `page`; the people's screens are saved by the `people` fixture (the `shot` helper in e2e/fixtures.ts).
+    screenshot: "on",
+    // The people's contexts are made by the `people` fixture, which keeps a trace of each from the first retry on (same rule).
+    trace: "on-first-retry",
   },
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },

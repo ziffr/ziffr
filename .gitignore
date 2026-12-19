@@ -16,6 +16,7 @@ coverage
 apps/web/test-results/
 # the UI tests with several people (apps/web/e2e): saved sessions and failure output
 apps/web/test-results-e2e/
+apps/web/e2e-report/
 # mutation testing (Stryker): its sandbox and reports
 .stryker-tmp/
 packages/core/reports/
