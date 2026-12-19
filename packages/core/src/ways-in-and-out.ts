@@ -8,7 +8,7 @@
 // demo get nothing, and no address, token or other person's link is returned, only states and words.
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { MAX_PROMPT_WAYS } from "./prompt-route";
-import { db } from "./db";
+import { ownWays } from "./own-ways";
 import { track } from "./analytics";
 import { refuseInDemo } from "./demo";
 import { installationHref } from "./admin-address";
@@ -187,11 +187,11 @@ export async function waysInAndOut(actor: Actor): Promise<WaysInAndOut> {
     isInstallationAdmin(actor),
     mySlackLink(actor),
     myTelegramLink(actor),
-    db().from("delivery_preferences").select("connector").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).eq("kind", "reminder").order("position"),
+    ownWays(actor.workspaceId, actor.personId, ["reminder"]),
   ]);
   const reach = await reachOf(actor.workspaceId, actor.personId, true, NOT_TEAMS);
   const cards = wayCards({ ways, role: actor.role, installationAdmin, slackLink, telegramLinked: Boolean(telegramLink) });
-  const askedBy = (prefs.data ?? []).map((p) => String(p.connector)).filter((c): c is (typeof PICKABLE)[number] => (PICKABLE as readonly string[]).includes(c));
+  const askedBy = prefs.map((p) => String(p.connector)).filter((c): c is (typeof PICKABLE)[number] => (PICKABLE as readonly string[]).includes(c));
   const owner = manages(actor.role);
   const more: MoreWay[] = [];
   if (owner) {

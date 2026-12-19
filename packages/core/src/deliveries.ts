@@ -19,7 +19,12 @@ import { appendedLink, unlinked } from "./mail-links";
 import { viaOf } from "./plain-words";
 import { initialDeliveryState, sendQueuedNow } from "./outbound";
 import { holdFor } from "./quiet-hours";
-import { planPrompt, stoppedWays } from "./prompt-reach";
+import { planPrompt, reachOf, stoppedWays } from "./prompt-reach";
+import { ownRows } from "./own-ways";
+import { slackSends } from "./slack-send";
+import { telegramSends } from "./telegram-send";
+import { teamsSends } from "./teams-send";
+import { whatsAppSends } from "./whatsapp-send";
 import { FALLBACK_WAYS, NOT_SENT, notSentReason } from "./prompt-route";
 import { offeredWays, teamsOffered } from "./teams-api";
 import { settingsInEffect, type Settings } from "./settings-in-effect";
@@ -53,22 +58,41 @@ export async function connectorFor(ws: string, recipientId: string, kind: Delive
   return (await waysFor(ws, recipientId, kind))[0];
 }
 
-/** The ways this person gets this kind of message, in their order: their own list, else the team's, else email. Only
- * Prompts go by more than one (GLOSSARY: Delivery Preference); every other kind has one way. Preferences are per
- * workspace: the same person may want Slack in one team and email in another. */
+/** The ways this person gets this kind of message, in their order: their choice for this Workspace if they made one
+ * here, else their account-wide choice (it applies in every Workspace they are in, existing and future), else the team's,
+ * else email. Only Prompts go by more than one (GLOSSARY: Delivery Preference); every other kind has one way. An
+ * account-wide way this Workspace cannot send by, or that does not reach the person here, is skipped, so the message
+ * goes by the next choice and is not lost (never by a channel they have no working link for). */
 export async function waysFor(ws: string, recipientId: string, kind: DeliveryKind): Promise<ConnectorId[]> {
-  const [{ data: mine }, { data: teams }] = await Promise.all([
-    db().from("delivery_preferences").select("connector").eq("kind", PREFERENCE_KIND[kind]).eq("user_id", recipientId).eq("workspace_id", ws).order("position"),
-    db().from("delivery_preferences").select("connector").eq("kind", PREFERENCE_KIND[kind]).is("user_id", null).eq("workspace_id", ws).order("position"),
+  const pk = PREFERENCE_KIND[kind];
+  const [{ override, account }, { data: teams }] = await Promise.all([
+    ownRows(ws, recipientId, [pk]),
+    db().from("delivery_preferences").select("connector").eq("kind", pk).is("user_id", null).eq("workspace_id", ws).order("position"),
   ]);
   // A stored ticket system choice counts as not set (it never sent anything), so the next choice applies and the message
   // is not lost. The demo keeps its own: its Outbox shows ticket examples.
   const counted = (rows: { connector: unknown }[] | null) => (rows ?? []).map((r) => r.connector as ConnectorId).filter((c) => ws === DEMO_WORKSPACE_ID || choosable(c));
-  const own = counted(mine);
+  let own = override.map((r) => r.connector);
+  if (!own.length && account.length) {
+    // Where the Workspace has no such channel at all the way is skipped. A Prompt is then planned against what reaches the
+    // person (planPrompt); any other kind has one way, so it is checked against what reaches them here, too.
+    const wanted = account.map((r) => r.connector);
+    const reach = kind === "prompt" ? null : await reachOf(ws, recipientId, true, { slack: wanted.includes("slack"), teams: wanted.includes("teams") });
+    const sends = ws === DEMO_WORKSPACE_ID ? null : await sendsOf(ws, wanted);
+    own = wanted.filter((c) => (sends ? sends[c] !== false : true) && (reach ? reach[c as keyof typeof reach] !== false : true));
+  }
   const list = own.length ? own : counted(teams);
   // Nobody has chosen, and the team has not either: a Prompt goes by every way that reaches the person (prompt-route.ts
   // leaves out what the Metric refuses or what does not reach them), so connecting Slack or Telegram adds it by itself. WhatsApp never does: only a person or the team chooses it.
   return list.length ? list : kind === "prompt" ? offeredWays(FALLBACK_WAYS, await teamsOffered(ws)) : ["email"];
+}
+
+/** Whether this Workspace sends by each chat channel at all (email and Tickets are not asked: email always sends). */
+async function sendsOf(ws: string, ways: ConnectorId[]): Promise<Partial<Record<ConnectorId, boolean>>> {
+  const ask = async (c: ConnectorId): Promise<boolean | undefined> => c === "slack" ? slackSends(ws) : c === "telegram" ? telegramSends(ws) : c === "teams" ? teamsSends(ws) : c === "whatsapp" ? whatsAppSends(ws) : undefined;
+  const out: Partial<Record<ConnectorId, boolean>> = {};
+  for (const c of new Set(ways)) { const r = await ask(c); if (r !== undefined) out[c] = r; }
+  return out;
 }
 
 /** One figure a run is about to ask one person for, with everything its message needs, collected so that the run can put

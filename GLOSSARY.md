@@ -1336,7 +1336,7 @@ A person's own standing request, on one Metric they may see, to be told through 
 _Avoid_: Notification, subscription, trigger, watch, threshold
 
 **Delivery Preference**:
-Where a person wants to get questions, tasks, reminders and replies. The team sets a default; whoever sends may choose another for one message. For Prompts it is an ordered list of up to three ways, used all at once; every other kind has one way. The ticket system cannot be chosen, and a choice of it made earlier counts as not set.
+Where a person wants to get questions, tasks, reminders and replies. A person's own choice applies in all their Workspaces, existing and future (it is account-wide, kept with no Workspace); in one Workspace they may make it different, which is only used there until they go back to their usual choice. A way a Workspace cannot send by, or that does not reach the person there, is skipped, so the message goes by the next choice and then email. Where the person has chosen nothing the team's default applies; the team sets it, and whoever sends may choose another for one message. For Prompts it is an ordered list of up to three ways, used all at once; every other kind has one way. The ticket system cannot be chosen, and a choice of it made earlier counts as not set.
 _Avoid_: Notification settings, routing
 
 **Usage**:

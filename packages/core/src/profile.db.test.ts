@@ -120,6 +120,7 @@ describe("your Deliveries", () => {
     await setAway(w.actor(ben, "member"), ben, "2026-12-01", "2026-12-05");
     await setAway(w.actor(sara), sara, "2026-12-10", "2026-12-12");
     expect(await myDeliverySettings(w.actor(ben, "member"))).toEqual({
+      account: [],
       mine: [{ kind: "reminder", connector: "email" }],
       team: [{ kind: "question", connector: "slack" }],
       optedOut: false,

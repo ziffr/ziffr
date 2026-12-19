@@ -35,6 +35,22 @@ const get = async (personId: string) => {
 };
 
 describe("downloadMyData", () => {
+  it("holds their account-wide Delivery Preferences, and not another person's", async () => {
+    const w = await workspace("Pref Space");
+    made.push(w.cleanup);
+    const me = await w.person("member");
+    const other = await w.person("member");
+    await account(me);
+    await db().from("delivery_preferences").insert([
+      { user_id: me, workspace_id: null, kind: "task", connector: "slack", position: 0 },
+      { user_id: other, workspace_id: null, kind: "task", connector: "telegram", position: 0 },
+    ]);
+    made.push(async () => { await db().from("delivery_preferences").delete().in("user_id", [me, other]).is("workspace_id", null); });
+    const { file, json } = await get(me);
+    expect(file.you.whereMessagesGoEverywhere).toEqual([{ for: "task", channel: "slack", order: 0 }]);
+    expect(json).not.toContain("telegram");
+  });
+
   it("holds their own data and nothing they may not see or that is another person's", async () => {
     const w = await workspace("Seen Space");
     const gone = await workspace("Left Space Secretname");

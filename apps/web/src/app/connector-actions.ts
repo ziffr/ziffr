@@ -258,9 +258,9 @@ export async function unlinkSlack() {
 }
 
 /** Sets a Delivery Preference. */
-export async function setPreference(userId: string | null, kind: PreferenceKind, connector: ConnectorId | ConnectorId[] | null) {
+export async function setPreference(userId: string | null, kind: PreferenceKind, connector: ConnectorId | ConnectorId[] | null, scope: "workspace" | "account" = "workspace") {
   return attemptAsVisitor("connector-actions:setPreference", async () => {
-    await questions.setPreference(await currentActor(), userId === null ? null : String(userId), kind, connector);
+    await questions.setPreference(await currentActor(), userId === null ? null : String(userId), kind, connector, scope === "account" ? "account" : "workspace");
     done();
   });
 }

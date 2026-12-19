@@ -4,6 +4,8 @@ import { choosable } from "./connectors/index";
 import { Forbidden, type Actor } from "./actor";
 import { APPEARANCES, parseAppearance, type Appearance } from "./appearance";
 import { db } from "./db";
+import { ownRows } from "./own-ways";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { assertNotMadeUp } from "./made-up-person";
 import { isSealed } from "./workspace-keys";
 
@@ -87,12 +89,12 @@ export async function setMyAppearance(actor: Actor, choice: unknown): Promise<Ap
   return choice as Appearance;
 }
 
-/** What the actor's own Deliveries page shows: their Delivery Preferences and the team default beside them, whether
+/** What the actor's own Deliveries page shows: their account-wide Delivery Preferences, their override for this Workspace and the team default beside them, whether
  * they stopped Prompts and reminders by email here, and their Away dates. Nobody else's. */
 export async function myDeliverySettings(actor: Actor) {
   const ws = actor.workspaceId;
-  const [{ data: mine }, { data: team }, { data: optedOut }, { data: away }, digestOut] = await Promise.all([
-    db().from("delivery_preferences").select("kind, connector").eq("workspace_id", ws).eq("user_id", actor.personId).order("position"),
+  const [{ override, account }, { data: team }, { data: optedOut }, { data: away }, digestOut] = await Promise.all([
+    ownRows(ws, actor.personId),
     db().from("delivery_preferences").select("kind, connector").eq("workspace_id", ws).is("user_id", null).order("position"),
     db().from("email_opt_outs").select("person_id").eq("workspace_id", ws).eq("person_id", actor.personId).maybeSingle(),
     db().from("away").select("starts, ends").eq("user_id", actor.personId).maybeSingle(),
@@ -101,7 +103,10 @@ export async function myDeliverySettings(actor: Actor) {
   // A stored ticket system choice reads as not set (connectors/index.ts).
   const rows = (r: { kind: unknown; connector: unknown }[] | null) => (r ?? []).filter((p) => choosable(p.connector)).map((p) => ({ kind: String(p.kind), connector: String(p.connector) }));
   return {
-    mine: rows(mine),
+    // `mine` is the override for this Workspace only; `account` is the choice that applies in every Workspace they are in.
+    // The demo's people are made up: their one choice is kept for the demo Workspace and shown as the usual one.
+    mine: ws === DEMO_WORKSPACE_ID ? [] : rows(override),
+    account: rows(ws === DEMO_WORKSPACE_ID ? override : account),
     team: rows(team),
     optedOut: Boolean(optedOut),
     // The monthly usage email goes to Owners only (spec 0031), so only they are shown the switch.

@@ -243,6 +243,7 @@ const RULES: Record<TipId, Rule> = {
   },
   "your-way": {
     used: async (c) => (await has(db().from("delivery_preferences").select("user_id").in("workspace_id", c.ids).eq("user_id", c.personId).limit(1)))
+      || (await has(db().from("delivery_preferences").select("user_id").is("workspace_id", null).eq("user_id", c.personId).limit(1)))
       || has(db().from("quiet_hours").select("person_id").in("workspace_id", c.ids).eq("person_id", c.personId).limit(1)),
     can: async () => true,
   },
