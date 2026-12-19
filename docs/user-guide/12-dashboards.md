@@ -182,6 +182,10 @@ A **Goals overview** shows many Ratings in one glance. At the top a bar is split
 
 Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all my Ratings** shows every Rating you can see, and is worked out again each time it is drawn, so a Rating shared with you later appears and one you lose sight of is gone, with no trace of it in the names or counts. Or tick up to 24 Ratings and add **the ticked Ratings**; one you may not see is left out for you. A Goals overview is left out when a Dashboard is saved as a template or a Starter Kit, and the window lists it. A Goals overview of **all my Ratings** is not shown in a View Link or a Snapshot, because they carry only the Ratings they were made with; one with ticked Ratings is shown as usual.
 
+### A Below target widget
+
+A **Below target** widget lists only the Goals that have a Target and have not reached it, the furthest away first. Each row shows the Goal's name (press it to open its page), how many Steps short it is ("2 Steps short"; Steps on its Scale, never a percentage), the Target and where it is now ("Target: On track or better · now Off track"), and a small bar of the Scale with a short tick above the Target's Step and a ring around today's Step. A line under the list says how many Goals have no Target ("3 Goals have no target") and how many with a Target have met it; Goals marked Not applicable or with no check-in yet are left out and counted. On a phone the "Steps short" words move under the name. Add it from the widget panel under **Goals** (paid plans): **all my Ratings** or the ticked Ratings, as for the Goals overview; it shows only Ratings you can see, and is left out of templates, Starter Kits and (for **all my Ratings**) View Links and Snapshots, as the overview is.
+
 ### Filling a Widget Template's Slots
 
 When a style or template that needs Metrics is added, a panel beside the page, named after it, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.
@@ -510,7 +514,7 @@ To step through Widgets, use the arrow keys, the space bar, Page Up and Page Dow
 | **What it is for** | One line, such as "The monthly numbers for one region". |
 | **Places to fill** | One Slot for each Metric, however many Widgets show it; a Widget of all Metrics tagged X becomes one "one or more" Slot called "Tagged Metrics" (rename it if you like, but everyone in the Workspace reads the name), since a template names no Tag. "Now:" says which Metric it holds. Give each a name, such as "Revenue metric"; an empty one is called "Metric 1", "Metric 2" and so on. The whole Workspace reads these names, also people who cannot see the Metrics, so the fields start empty. |
 
-A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles, Goals overviews and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
+A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles, Goals overviews, Below target widgets and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
 
 ## Sharing
 
