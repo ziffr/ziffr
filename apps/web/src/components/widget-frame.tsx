@@ -50,6 +50,7 @@ import { CHOOSABLE_CONNECTOR_IDS, CONNECTORS, CONNECTOR_IDS, type ConnectorId } 
 import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
 import { FullScreenButton } from "./full-screen";
+import { panelSide, type PanelSide } from "./panel-side";
 import { ReadOnlyFrame, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
 import { NoteEditButton, NoteEditor, NoteStart } from "./note-editor";
 import { noteCardClass, noteTextOf } from "@/views/note-view";
@@ -117,6 +118,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   // a Snapshot's deck (asOf) shows only what its data carries, like a View Link (read-only cards provide no loader).
   const details = useMemo(() => (widget.settings.asOf ? null : cachedLoader(observationDetailsAction)), [widget.settings.asOf]);
   const [panel, setPanel] = useState<Panel>(null);
+  const [panelPlace, setPanelPlace] = useState<PanelSide>("right");
   // The target chip the body would draw, shown beside the title instead (views/header-status.tsx).
   const [status, setStatus] = useState<HeaderStatus | null>(null);
   // The Takeaway words of an analysis open from the menu, not under the chart; the entry is there when the View has any.
@@ -151,9 +153,14 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   const openText = `${open} open ${open === 1 ? "question or task" : "questions or tasks"} for ${called}`;
   const source: DropSource = widget.id ? { type: "widget", id: widget.id } : { type: "spec", template: widget.template, metricIds: widget.metric_ids, settings: widget.settings, title: widget.title ?? undefined };
 
+  // When the frame fills the screen the panel hangs from a point inside it (top centre, below the header) so it stays on screen.
+  const insideAnchor = { getBoundingClientRect: () => { const r = frame.current?.getBoundingClientRect(); const x = r ? Math.min(Math.max(r.left + r.width / 2, 0), window.innerWidth) : 0; return new DOMRect(x, Math.max(r?.top ?? 0, 0) + 56, 0, 0); } };
   const openPanel = (p: Panel, k?: ActionKind) => {
     if (k) setKind(k);
     // Let the menu close first, so its outside-press doesn't dismiss the popover.
+    // Choose the side now: a Widget that fills the screen (presenter view) has no room beside it.
+    const r = frame.current?.getBoundingClientRect();
+    if (r) setPanelPlace(panelSide(r, window.innerWidth, p === "history" || p === "story" || p === "versions" ? 416 : 320));
     setTimeout(() => setPanel(p), 0);
   };
   const widgetTemplates = data.templates.filter((t): t is WidgetTemplate => t.kind === "widget");
@@ -416,7 +423,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
       <Popover open={panel !== null} onOpenChange={(o) => { if (!o) { setPanel(null); setPeriod(null); setRow(null); } }}>
-        <PopoverContent anchor={frame} side="right" align="start" sideOffset={8} className={cn("p-0", panel === "history" || panel === "story" || panel === "versions" ? "w-[26rem]" : "w-80")}>
+        <PopoverContent anchor={panelPlace === "bottom" ? insideAnchor : frame} side={panelPlace === "bottom" ? "bottom" : panelPlace} align={panelPlace === "bottom" ? "center" : "start"} sideOffset={8} collisionPadding={8} className={cn("max-h-[calc(100dvh-1rem)] overflow-y-auto p-0", panel === "history" || panel === "story" || panel === "versions" ? "w-[26rem]" : "w-80")}>
           {panel === "history" && m && <HistoryPanel metricId={m.id} data={data} />}
           {panel === "versions" && widget.id && <div className="p-3"><VersionsPanel type="widget" id={widget.id} people={data.people} onRestored={() => router.refresh()} /></div>}
           {panel === "story" && m && widget.id && (
