@@ -92,6 +92,14 @@ describe("propose_record_values", () => {
 });
 
 describe("propose_undo_value", () => {
+  it("reads every Metric the person writes, whatever its Sources say now (an undo takes back what was recorded earlier)", async () => {
+    let seen: { anySource?: boolean } | undefined;
+    const { e } = env({ writable: async (_a, _app, opts) => { seen = opts; return [revenue, churn]; } });
+    await run(e, "take back revenue for december", "propose_undo_value", { slug: "revenue", period: "current" });
+    expect(seen?.anySource).toBe(true);
+    await run(e, "revenue for december is 5", "propose_record_values", { items: [{ slug: "revenue", value: 5, period: "current" }] });
+    expect(seen?.anySource).toBeFalsy();
+  });
   it("proposes an undo when the person named the Metric in this message", async () => {
     const { e, made } = env();
     const out = await run(e, "take back revenue for december", "propose_undo_value", { slug: "revenue", period: "current" });

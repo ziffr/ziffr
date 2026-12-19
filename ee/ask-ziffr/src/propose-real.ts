@@ -18,10 +18,11 @@ import type { ProposeEnv } from "./propose";
 export const realProposeEnv: ProposeEnv = {
   chatWrites: (actor) => chatProposalRefusal(actor),
   recording: (actor) => defaultQuickAddOn(actor),
-  async writable(actor, app) {
+  async writable(actor, app, opts) {
     const { mine } = await candidatesOf(actor);
-    // Only Metrics that take values from this chat app (their Sources), as Quick add reads them: one that turned the app off is not offered.
-    return mine.filter(({ metric }) => metric.sources.includes(app)).map(({ metric, otherNames }) => ({
+    // Only Metrics that take values from this chat app (their Sources), as Quick add reads them: one that turned the app off is not offered
+    // for a new value. An undo takes back what was recorded earlier, so it reads every Metric the person writes (the executor allows it too).
+    return mine.filter(({ metric }) => opts?.anySource || metric.sources.includes(app)).map(({ metric, otherNames }) => ({
       slug: metric.slug,
       name: metric.name,
       otherNames,

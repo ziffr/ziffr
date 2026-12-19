@@ -28,8 +28,8 @@ export type ProposeEnv = {
   chatWrites(actor: Actor): Promise<string | null>;
   /** Plain words for "recording a value in chat is off" (Quick add of the Workspace), else null. Asked for a value to record, not for an undo. */
   recording(actor: Actor): Promise<string | null>;
-  /** The Metrics the asker may write from this chat app (those that take its Source), with their Other Names. */
-  writable(actor: Actor, app: ChatProposalApp): Promise<WritableMetric[]>;
+  /** The Metrics the asker may write from this chat app (those that take its Source), with their Other Names; `anySource` lists every Metric the asker writes (an undo). */
+  writable(actor: Actor, app: ChatProposalApp, opts?: { anySource?: boolean }): Promise<WritableMetric[]>;
   /** How the Workspace writes numbers and dates today, for the checks and the summary. */
   context(actor: Actor): Promise<{ style: NumberStyle; today: string; yearStart: YearStart; workspaceName?: string }>;
   /** A period word or a day of this Metric as its period's first day and label, or the words that refuse it. */
@@ -119,7 +119,7 @@ function resolve(writable: readonly WritableMetric[], slug: string | null, words
 export async function propose(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, language: SummaryLanguage, name: string, input: unknown): Promise<ProposeOutcome> {
   const off = await env.chatWrites(actor);
   if (off) return { kind: "ask", words: off };
-  const [writable, ctx] = await Promise.all([env.writable(actor, source.app), env.context(actor)]);
+  const [writable, ctx] = await Promise.all([env.writable(actor, source.app, { anySource: name === "propose_undo_value" }), env.context(actor)]);
   const channel: SummaryChannel = source.app;
   const summaryCtx = { language, channel, style: ctx.style, writable: writable.map((m) => ({ key: m.slug, name: m.name })), workspaceName: ctx.workspaceName };
   if (name === "propose_record_values") return proposeRecord(env, actor, source, message, language, input, writable, ctx, summaryCtx);
