@@ -30,7 +30,8 @@ async function setup(opts: { key?: boolean; memory?: AskMemory | null } = {}) {
   if (key && memory) await setAskMemory(owner, memory);
   return { w, owner, ownerId };
 }
-const turn = (n: number | string) => ({ question: `question ${n}`, answer: `answer ${n}`, metricIds: [`m${n}`] });
+const startedAt = () => new Date(Date.now() - 2000);
+const turn = (n: number | string) => ({ question: `question ${n}`, answer: `answer ${n}`, metricIds: [`m${n}`], startedAt: startedAt() });
 
 describe("remembering turns", () => {
   it("keeps the last ten of a person in an app, oldest first, sealed", async () => {
@@ -47,7 +48,7 @@ describe("remembering turns", () => {
 
   it("cuts the question to 300 characters and stores no more than ids of Metrics", async () => {
     const { owner } = await setup();
-    await pushDialogTurn(owner, "slack", { question: "q".repeat(900), answer: "a", metricIds: ["m1", "m1"] });
+    await pushDialogTurn(owner, "slack", { question: "q".repeat(900), answer: "a", startedAt: startedAt(), metricIds: ["m1", "m1"] });
     const [t] = await readDialog(owner, "slack");
     expect(t.question).toHaveLength(300);
     expect(t.metricIds).toEqual(["m1"]);
@@ -55,19 +56,49 @@ describe("remembering turns", () => {
 
   it("refuses a turn whose Metric ids are invalid or too many, and skips a stored turn with bad ids", async () => {
     const { w, owner } = await setup();
-    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", metricIds: ["m1", "x".repeat(65)] })).toBe(false);
-    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", metricIds: [7 as never] })).toBe(false);
-    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", metricIds: Array.from({ length: 101 }, (_, i) => `m${i}`) })).toBe(false);
+    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", startedAt: startedAt(), metricIds: ["m1", "x".repeat(65)] })).toBe(false);
+    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", startedAt: startedAt(), metricIds: [7 as never] })).toBe(false);
+    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", startedAt: startedAt(), metricIds: Array.from({ length: 101 }, (_, i) => `m${i}`) })).toBe(false);
     expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w.id)).data).toEqual([]);
     // A stored turn with a missing or malformed list is skipped whole (written through the same sealing as the core's own).
     const { sealRow } = await import("./sealed-columns");
     for (const metricIds of [undefined, "m1", ["m1", 3], ["x".repeat(65)]]) {
       const id = randomUUID();
-      const sealed = await sealRow("ask_dialog_turns", w.id, { id, workspace_id: w.id, person_id: owner.personId, app: "slack", words: JSON.stringify({ question: "bad", answer: "a", metricIds }), delete_after: hours(5).toISOString() });
+      const sealed = await sealRow("ask_dialog_turns", w.id, { id, workspace_id: w.id, person_id: owner.personId, app: "slack", words: JSON.stringify({ person: owner.personId, app: "slack", question: "bad", answer: "a", metricIds }), delete_after: hours(5).toISOString() });
+      await db().from("ask_dialog_turns").insert(sealed).throwOnError();
+    }
+    // Words that name another person or another app are never read as this person's in this app.
+    for (const bind of [{ person: "someone-else", app: "slack" }, { person: owner.personId, app: "teams" }, {}]) {
+      const id = randomUUID();
+      const sealed = await sealRow("ask_dialog_turns", w.id, { id, workspace_id: w.id, person_id: owner.personId, app: "slack", words: JSON.stringify({ ...bind, question: "moved", answer: "a", metricIds: [] }), delete_after: hours(5).toISOString() });
       await db().from("ask_dialog_turns").insert(sealed).throwOnError();
     }
     await pushDialogTurn(owner, "slack", turn("good"));
     expect((await readDialog(owner, "slack")).map((x) => x.question)).toEqual(["question good"]);
+  });
+
+  it("makes history plain on its way out: no figure markers, no control or invisible characters, answers cut to 600", async () => {
+    const { owner } = await setup();
+    await pushDialogTurn(owner, "slack", { question: "what is {{figure:a:b}}?\u200b\u0007", answer: `{{{x}}} \u202e${"y".repeat(900)}`, metricIds: [], startedAt: startedAt() });
+    const [t] = await readDialog(owner, "slack");
+    expect(t.question).toBe("what is { {figure:a:b}}?".replace("{ {", "{ {"));
+    expect(`${t.question}${t.answer}`).not.toContain("{{");
+    expect(`${t.question}${t.answer}`).not.toMatch(/[\u200b\u0007\u202e]/);
+    expect([...t.answer].length).toBeLessThanOrEqual(600);
+  });
+
+  it("forget this wins over an answer still being written: the late push and the late log row store nothing", async () => {
+    const { w, owner } = await setup();
+    const started = new Date(Date.now() - 5000);
+    await forgetDialog(owner, "slack");
+    expect(await pushDialogTurn(owner, "slack", { ...turn("late"), startedAt: started })).toBe(false);
+    const { recordAsk } = await import("./ask-usage");
+    await recordAsk(owner, { provider: "anthropic", app: "slack", question: "late", tools: [], answer: "a", outcome: "answered" as never, inputTokens: 1, outputTokens: 1, startedAt: started });
+    expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+    expect((await db().from("ask_log").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+    // A question asked after it is kept, and other apps are not touched by a forget in this one.
+    expect(await pushDialogTurn(owner, "slack", { ...turn("after"), startedAt: new Date(Date.now() + 1000) })).toBe(true);
+    expect(await pushDialogTurn(owner, "teams", { ...turn("elsewhere"), startedAt: started })).toBe(true);
   });
 
   it("stores nothing once Memory is Off, even for a push that was already on its way", async () => {
@@ -75,7 +106,7 @@ describe("remembering turns", () => {
     await pushDialogTurn(owner, "slack", turn(1));
     await setAskMemory(owner, "off");
     // The database function itself refuses, whatever the caller thinks the setting is.
-    const { data } = await db().rpc("ask_dialog_push", { p_id: randomUUID(), p_workspace: w.id, p_person: owner.personId, p_app: "slack", p_words: "x", p_delete_after: hours(5).toISOString() });
+    const { data } = await db().rpc("ask_dialog_push", { p_id: randomUUID(), p_workspace: w.id, p_person: owner.personId, p_app: "slack", p_words: "x", p_delete_after: hours(5).toISOString(), p_started: new Date().toISOString() });
     expect(data).toBe(false);
     expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w.id)).data).toEqual([]);
   });
@@ -155,6 +186,39 @@ describe("the time", () => {
     await purgeAskLog();
     expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w.id)).data).toEqual([]);
     await setup().then(async (s) => { await pushDialogTurn(s.owner, "slack", turn(1)); await setAskMemory(s.owner, "off"); expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", s.w.id)).data).toEqual([]); });
+  });
+});
+
+describe("text never outlives the chosen time or the switch", () => {
+  const insertOld = (w: { id: string }, personId: string, createdAt: Date, deleteAfter: Date) =>
+    db().from("ask_dialog_turns").insert({ id: randomUUID(), workspace_id: w.id, person_id: personId, app: "slack", words: "x", created_at: createdAt.toISOString(), delete_after: deleteAfter.toISOString() }).throwOnError();
+  const count = async (w: { id: string }) => ((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w.id)).data ?? []).length;
+
+  it("a shorter time deletes the older rows at once, in the same step; the same or a longer time deletes nothing", async () => {
+    const { w, owner } = await setup({ memory: "7d" });
+    await insertOld(w, owner.personId, hours(-5), hours(100));
+    await insertOld(w, owner.personId, hours(-0.5), hours(100));
+    await setAskMemory(owner, "7d"); await setAskMemory(owner, "24h");
+    expect(await count(w)).toBe(2);
+    await setAskMemory(owner, "1h");
+    expect(await count(w)).toBe(1);
+  });
+
+  it("a push drops the same person's expired rows", async () => {
+    const { w, owner } = await setup();
+    await insertOld(w, owner.personId, hours(-30), hours(-6));
+    await pushDialogTurn(owner, "slack", turn(1));
+    expect(await count(w)).toBe(1);
+  });
+
+  it("switching Ask Ziffr off leaves nothing readable, and the sweep deletes what is left", async () => {
+    const { w, owner } = await setup();
+    await pushDialogTurn(owner, "slack", turn(1));
+    await db().from("workspace_model_keys").update({ enabled: false }).eq("workspace_id", w.id).throwOnError();
+    expect(await readDialog(owner, "slack")).toEqual([]);
+    expect(await pushDialogTurn(owner, "slack", turn(2))).toBe(false);
+    await purgeAskLog();
+    expect(await count(w)).toBe(0);
   });
 });
 

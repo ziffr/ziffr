@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { plainWords } from "./feedback-bridge";
 import { refuseInDemo } from "./demo";
 import { assertNotMadeUp } from "./made-up-person";
 import { openRows, sealRow } from "./sealed-columns";
@@ -33,10 +34,13 @@ const FORGET_LOG_HOURS = 24;
 /** One remembered turn, as the loop gets it: the question, the answer as sent, and the ids of the Metrics read in that turn (ids only). */
 export type DialogTurn = { at: string; question: string; answer: string; metricIds: string[] };
 /** What a turn to remember holds. */
-export type DialogTurnInput = { question: string; answer: string; metricIds: readonly string[] };
+export type DialogTurnInput = { question: string; answer: string; metricIds: readonly string[]; /** When the person's question arrived: a turn that started before their "forget this" is not kept. */ startedAt: Date };
 
 /** Whether a list is Metric ids that are safe to store and check: strings of at most 64 characters, at most MAX_METRIC_IDS of them. */
 const validIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_METRIC_IDS && v.every((x) => typeof x === "string" && x.length > 0 && x.length <= 64);
+const ANSWER_READ_CHARS = 600;
+/** Remembered words made plain for the model: control and invisible characters removed, `{{` broken so no figure marker can be typed. */
+const neutraliseHistory = (text: string, max: number): string => [...plainWords(text, 1_000_000).replace(/\{(?=\{)/g, "{ ")].slice(0, max).join("");
 const isApp = (v: unknown): v is AskDialogApp => typeof v === "string" && (ASK_DIALOG_APPS as readonly string[]).includes(v);
 const isMemory = (v: unknown): v is AskMemory => typeof v === "string" && (ASK_MEMORY_CHOICES as readonly string[]).includes(v);
 
@@ -123,7 +127,11 @@ export async function readDialog(actor: Actor, app: AskDialogApp, now = new Date
       const ids = w.metricIds;
       // A turn whose ids are missing or malformed is left out whole, never repaired: its visibility could not be checked.
       if (!validIds(ids)) continue;
-      turns.push({ at: String(r.created_at), question: w.question, answer: w.answer, metricIds: ids });
+      // The sealed words name their person and app: a row moved to another person or app is never read as theirs.
+      if (w.person !== actor.personId || w.app !== app) continue;
+      // Every word of history passes here on its way to the model, so it is made plain here: no control or invisible characters, no
+      // `{{` (the figure markers are Ziffr's alone), the answer cut to 600 characters.
+      turns.push({ at: String(r.created_at), question: neutraliseHistory(w.question, QUESTION_CHARS), answer: neutraliseHistory(w.answer, ANSWER_READ_CHARS), metricIds: ids });
     } catch { /* a row that cannot be opened is left out, not guessed at */ }
   }
   return turns;
@@ -139,10 +147,10 @@ export async function pushDialogTurn(actor: Actor, app: AskDialogApp, turn: Dial
     // Refused, not trimmed: a turn whose Metric ids cannot all be kept could not be checked for visibility when read.
     const ids = Array.isArray(turn.metricIds) ? [...new Set(turn.metricIds)] : null;
     if (!validIds(ids)) return false;
-    const words = JSON.stringify({ question: turn.question.slice(0, QUESTION_CHARS), answer: turn.answer.slice(0, ANSWER_CHARS), metricIds: ids });
+    const words = JSON.stringify({ person: actor.personId, app, question: turn.question.slice(0, QUESTION_CHARS), answer: turn.answer.slice(0, ANSWER_CHARS), metricIds: ids });
     const id = randomUUID();
     const sealed = await sealRow("ask_dialog_turns", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, app, words });
-    const { data, error } = await db().rpc("ask_dialog_push", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: app, p_words: String(sealed.words), p_delete_after: new Date(now.getTime() + HOURS[memory] * 3_600_000).toISOString() });
+    const { data, error } = await db().rpc("ask_dialog_push", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: app, p_words: String(sealed.words), p_delete_after: new Date(now.getTime() + HOURS[memory] * 3_600_000).toISOString(), p_started: turn.startedAt instanceof Date ? turn.startedAt.toISOString() : null });
     return !error && data === true;
   } catch {
     return false;
@@ -155,11 +163,10 @@ export async function pushDialogTurn(actor: Actor, app: AskDialogApp, turn: Dial
 export async function forgetDialog(actor: Actor, app: AskDialogApp, now = new Date()): Promise<{ turns: number; log: number }> {
   if (!isApp(app)) throw new Error("That is not a chat app Ask Ziffr knows.");
   const fail = "That could not be forgotten. Try again in a moment.";
-  const t = await db().from("ask_dialog_turns").delete({ count: "exact" }).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("app", app);
-  if (t.error) throw new Error(fail);
-  const l = await db().from("ask_log").delete({ count: "exact" }).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).gte("asked_at", new Date(now.getTime() - FORGET_LOG_HOURS * 3_600_000).toISOString());
-  if (l.error) throw new Error(fail);
-  const counts = { turns: t.count ?? 0, log: l.count ?? 0 };
+  // One SQL function under the person's lock: it deletes, and notes the time so an answer still being written is refused afterwards.
+  const { data, error } = await db().rpc("ask_dialog_forget", { p_workspace: actor.workspaceId, p_person: actor.personId, p_app: app, p_log_since: new Date(now.getTime() - FORGET_LOG_HOURS * 3_600_000).toISOString() });
+  if (error || !data) throw new Error(fail);
+  const counts = { turns: Number((data as { turns?: number }).turns ?? 0), log: Number((data as { log?: number }).log ?? 0) };
   await audit(actor, { kind: "ask_ziffr.memory_forgotten", object: { type: "workspace", id: actor.workspaceId }, details: { app, ...counts } });
   return counts;
 }
