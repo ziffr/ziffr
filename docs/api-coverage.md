@@ -556,6 +556,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `listPersonalWebhooksForAdmin` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `personalWebhookLogForAdmin` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `alertWebhookChoices` (alerts.ts): the Alert form (spec 0037, ticket 4); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
+- `alertDeliveriesFor` (alert-channels.ts): the Alert form's list of the ways this person can be reached; the web app only, read from their own Chat Connections
 - `removePersonalWebhook` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `personalWebhookMayHear` (personal-webhook-hearing.ts): what a Personal Webhook is sent at send time (spec 0037); never the API or MCP on purpose, it decides what leaves for a Webhook
 - `checkedPickedMetrics` (personal-webhook-hearing.ts): checks the Metrics picked on the Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
