@@ -4,6 +4,7 @@
 // the last 30 days of usage (counts, no question text). The key is typed into a password field, never prefilled, and after saving
 // only its last four characters show. The core checks every rule again.
 import { useState, useTransition } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { formatDate, formatNumber } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -29,12 +30,26 @@ export const privacyNotice = (provider: string) => `Your questions, and the numb
 
 const day = (iso: string) => formatDate(iso);
 
+/** Why a typed key looks wrong, in plain words, or null when it looks right. Runs in the browser only; the key is never sent or echoed, and
+ * the only thing said about it is its length. The server checks the same shape again (`MODEL_KEY_WORDS.shape`). */
+export function keyHint(typed: string): string | null {
+  const key = typed.trim();
+  if (key.length === 0) return null;
+  if (/\s/.test(key)) return "It has a space or line break inside. Copy the key again, without anything around it.";
+  if (!key.startsWith("sk-ant-")) return "It does not start with sk-ant-. Copy the key itself, not its name or id, from your provider's page for keys.";
+  if (/[^A-Za-z0-9_-]/.test(key)) return "It contains characters a key does not have. Copy it again, without quotes or other marks.";
+  if (key.length < 27 || key.length > 307) return `It has ${key.length} characters; a key from Anthropic is about 100 and starts with sk-ant-.`;
+  return null;
+}
+
 /** The key form: used to add a key and to replace one. Not prefilled; Save stays off until the notice is ticked and a key is typed. */
 function KeyForm({ providerName, replacing, onDone }: { providerName: string; replacing: boolean; onDone: () => void }) {
   const [pending, start] = useTransition();
   const [key, setKey] = useState("");
   const [ticked, setTicked] = useState(false);
+  const [shown_, setShown] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const hint = keyHint(key);
   const save = () => start(async () => {
     setProblem(null);
     try {
@@ -46,7 +61,12 @@ function KeyForm({ providerName, replacing, onDone }: { providerName: string; re
     <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <label className="flex flex-col gap-1.5 text-sm font-medium">
         {providerName} key
-        <Input type="password" name="model-key" autoComplete="off" autoCapitalize="none" spellCheck={false} value={key} disabled={pending} onChange={(e) => setKey(e.target.value)} className="min-h-11 border-muted-foreground/50 text-base dark:border-muted-foreground/60" />
+        <span className="flex gap-2">
+          <Input type={shown_ ? "text" : "password"} name="model-key" autoComplete="off" autoCapitalize="none" spellCheck={false} value={key} disabled={pending} onChange={(e) => setKey(e.target.value)} className="min-h-11 min-w-0 flex-1 border-muted-foreground/50 text-base dark:border-muted-foreground/60" />
+          <Button type="button" variant="outline" className="size-11 shrink-0 p-0" aria-label={shown_ ? "Hide the key" : "Show the key"} aria-pressed={shown_} onClick={() => setShown(!shown_)}>{shown_ ? <EyeOff aria-hidden /> : <Eye aria-hidden />}</Button>
+        </span>
+        {key.length > 0 && <span className="text-xs font-normal text-muted-foreground">{key.trim().length} characters</span>}
+        {hint && <span role="status" className="text-xs font-normal text-muted-foreground">{hint}</span>}
       </label>
       <label className="flex items-start gap-2 text-sm">
         <Checkbox checked={ticked} disabled={pending} onCheckedChange={(v) => setTicked(v === true)} className="mt-0.5 size-5 border-muted-foreground/50 dark:border-muted-foreground/60" />

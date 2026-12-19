@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/ask-ziffr-actions", () => ({ removeAskKey: vi.fn(), replaceAskKey: vi.fn(), saveAskKey: vi.fn(), setAskEnabled: vi.fn(), setAskChatWrites: vi.fn(), setAskLimits: vi.fn() }));
-import { AskZiffrSection, privacyNotice, type AskZiffrView } from "./ask-ziffr";
+import { AskZiffrSection, keyHint, privacyNotice, type AskZiffrView } from "./ask-ziffr";
 
 const html = (view: AskZiffrView) => renderToStaticMarkup(<AskZiffrSection view={view} />);
 const key = (over: Partial<Extract<AskZiffrView, { kind: "key" }>> = {}): AskZiffrView => ({ kind: "key", providerName: "Anthropic", lastFour: "1234", setAt: "2026-12-10T10:00:00Z", numberStyle: "1,234.5", enabled: true, chatWrites: false, chatCaps: { personProposals: 20, workspaceProposals: 200, personWrites: 30, workspaceWrites: 300 }, capPerson: 30, capWorkspace: 300, usage: [], ...over });
@@ -62,5 +62,24 @@ describe("AskZiffrSection", () => {
     expect(h).toContain("20 prepared changes and 30 values");
     expect(html(key({ chatWrites: true }))).toContain("Switch Chat writes off");
     expect(html(key({ enabled: false }))).toMatch(/<button[^>]*disabled[^>]*>Switch Chat writes on/);
+  });
+
+  it("has a Show button for the key field, with a name, and no counter before anything is typed", () => {
+    const h = html({ kind: "no-key", providerName: "Anthropic" });
+    expect(h).toContain('aria-label="Show the key"');
+    expect(h).toContain('aria-pressed="false"');
+    expect(h).not.toContain("characters</span>");
+  });
+
+  it("says why a key looks wrong, with counts only", () => {
+    const ok = "sk-ant-" + "a".repeat(100);
+    expect(keyHint("")).toBeNull();
+    expect(keyHint(ok)).toBeNull();
+    expect(keyHint(`  ${ok}\n`)).toBeNull();
+    expect(keyHint("abcdefghijklmnopqrstuvwxyz0123456789")).toContain("does not start with sk-ant-");
+    expect(keyHint("sk-ant-abc")).toBe("It has 10 characters; a key from Anthropic is about 100 and starts with sk-ant-.");
+    expect(keyHint("sk-ant-aaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbb")).toContain("space or line break");
+    expect(keyHint("sk-ant-" + "a".repeat(30) + "!")).toContain("characters a key does not have");
+    expect(keyHint("sk-ant-" + "a".repeat(400))).toContain("It has 407 characters");
   });
 });
