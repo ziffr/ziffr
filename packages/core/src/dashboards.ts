@@ -88,6 +88,8 @@ function settings(s: unknown): WidgetSettings {
   if (v.slope !== undefined && !(SLOPE_CHOICES as readonly unknown[]).includes(v.slope)) throw new Error("A slope chart compares rows against the period before or a year earlier, or several Metrics.");
   // How a Goal tile draws its Scale (spec 0124): one of two words, never other text.
   if (v.scaleAs !== undefined && v.scaleAs !== "bar" && v.scaleAs !== "gauge") throw new Error("A Goal tile shows its Scale as a bar or a gauge.");
+  // The Scale a Then and now draws (spec 0124): the text of a key; cleanRatingSource keeps it only where it means something and only when it reads back as Steps.
+  if (v.thenNowScale !== undefined && (typeof v.thenNowScale !== "string" || v.thenNowScale.length > 4000)) throw new Error("A Then and now draws one Scale.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
   if (v.compareTarget !== undefined && typeof v.compareTarget !== "boolean") throw new Error("A widget shows its target or hides it.");
   // A pinned analysis (spec 0100 ticket 7b) is only a recipe the one reader rebuilds: a Method, Metric ids, numbers; nothing else is kept.
@@ -268,7 +270,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
   // A new Goals overview is called by its own name unless a person typed one: it has no single Metric whose name could stand for it.
-  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (source.template === "goals-overview" ? TEMPLATES["goals-overview"].label : null);
+  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (source.template === "goals-overview" || source.template === "goals-then-now" ? TEMPLATES[source.template].label : null);
   return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, typed), w: t.size.w, h: t.size.h };
 }
 

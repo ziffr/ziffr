@@ -182,6 +182,14 @@ A **Goals overview** shows many Ratings in one glance. At the top a bar is split
 
 Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all my Ratings** shows every Rating you can see, and is worked out again each time it is drawn, so a Rating shared with you later appears and one you lose sight of is gone, with no trace of it in the names or counts. Or tick up to 24 Ratings and add **the ticked Ratings**; one you may not see is left out for you. A Goals overview is left out when a Dashboard is saved as a template or a Starter Kit, and the window lists it. A Goals overview of **all my Ratings** is not shown in a View Link or a Snapshot, because they carry only the Ratings they were made with; one with ticked Ratings is shown as usual.
 
+### Then and now
+
+**Then and now** shows how your Goals moved this quarter. A slope chart has the start of the quarter on the left and now on the right, with the Steps of the Scale in words down the side. Each Goal is one line, in the colour of where it ended (good, middling or bad), with a dot at both ends. Under the chart a list says the same in words ("Delivery: At risk to On track"); press a row to open that Rating's page. On a phone the chart fits the width, and on the narrowest phones the Step words beside it are dropped because the list carries the meaning.
+
+The start of the quarter is the latest check-in on or before the day the quarter began, in your Workspace's own quarters. A Goal that had none then starts from its first check-in after it, and the list says so. A Goal with only one check-in, with nothing new since the quarter began, or with Not applicable at either end is not drawn; it is listed in words with the reason.
+
+One chart holds Ratings of one Scale only, because lines on one axis must mean the same thing. Ratings with other Steps, other words or the other direction (Polarity) are never drawn on it; add one Then and now for each Scale. Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all Ratings on** a Scale shows every Rating you can see with that Scale, worked out again each time it is drawn, so one you lose sight of is gone with no trace in the names; or tick up to 24 Ratings of one Scale and add **the ticked Ratings**. Then and now is left out when a Dashboard is saved as a template or a Starter Kit. One of **all Ratings** is not shown in a View Link or a Snapshot, because they carry only the Ratings they were made with.
+
 ### Filling a Widget Template's Slots
 
 When a style or template that needs Metrics is added, a panel beside the page, named after it, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.
@@ -510,7 +518,7 @@ To step through Widgets, use the arrow keys, the space bar, Page Up and Page Dow
 | **What it is for** | One line, such as "The monthly numbers for one region". |
 | **Places to fill** | One Slot for each Metric, however many Widgets show it; a Widget of all Metrics tagged X becomes one "one or more" Slot called "Tagged Metrics" (rename it if you like, but everyone in the Workspace reads the name), since a template names no Tag. "Now:" says which Metric it holds. Give each a name, such as "Revenue metric"; an empty one is called "Metric 1", "Metric 2" and so on. The whole Workspace reads these names, also people who cannot see the Metrics, so the fields start empty. |
 
-A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles, Goals overviews and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
+A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles, Goals overviews, Then and now charts and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
 
 ## Sharing
 
