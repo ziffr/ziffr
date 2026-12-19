@@ -128,7 +128,7 @@ const UNIT_WORDS = /^\s*(?:per\s?cents?|percent|prozent|euros?|dollars?|pounds?|
 function signBefore(before: string): 0 | 1 | 2 {
   let p = before.slice(-SIGN_WINDOW);
   if (/\p{L}{41}\s*$/u.test(p)) return 2;
-  const skip = (x: string): string => x.replace(/[\s(\["'\u201c\u201e:]+$/u, "");
+  const skip = (x: string): string => x.replace(/[\s\p{Ps}\p{Pi}\p{Pf}"':\u201e]+$/u, "");
   p = skip(p);
   let words = false;
   for (let i = 0; i < 4; i++) {
@@ -137,7 +137,7 @@ function signBefore(before: string): 0 | 1 | 2 {
       const head = p.slice(0, -1);
       if (/\p{N}$/u.test(head)) return 0;
       const w = /(?<!\p{L})\p{L}{1,40}$/u.exec(head)?.[0];
-      if (w) return isSign(w) ? 1 : 0;
+      if (w) return isSign(w) || /^(?:minus|negative|negativ)$/i.test(w) ? 1 : 0;
       return words ? 2 : 1;
     }
     if (/(?<![\p{L}])(?:minus|negative|negativ)$/iu.test(p)) return words ? 2 : 1;
@@ -216,8 +216,9 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter,
     const unit = adjacentUnit(s, t.start, t.end);
     const small = !t.text.includes(".") && !t.text.includes(",") && t.readings.every((n) => Number.isInteger(n) && n >= 0 && n <= 10);
     // A small count of the model's own ("two Metrics"): no Metric named, no unit sign next to it.
-    if (small && !named.length && !unit.sign) continue;
-    if (t.word && !named.length && !unit.sign) continue;
+    const hasUnit = !!unit.sign || unitFollows(s.slice(t.end), extra);
+    if (small && !named.length && !hasUnit) continue;
+    if (t.word && !named.length && !hasUnit) continue;
     if (strict) return null;
     const hits: Entry[] = [];
     for (const f of named) {

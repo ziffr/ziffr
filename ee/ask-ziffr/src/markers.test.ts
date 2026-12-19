@@ -367,6 +367,20 @@ describe("fifth review: reader-visible neighbours, brackets, bounds, strict defa
   });
 });
 
+describe("sixth review: glued sign words, punctuation, unit words in strict mode", () => {
+  it("a sign word glued to a dash, and any opening punctuation, still signs", async () => {
+    for (const x of ["minus-{{figure:orders:latest}}", "negative-{{figure:orders:latest}}", "[-{{figure:orders:latest}}]"]) expect((await run(`Orders: ${x}.`)).unchecked, x).toBe(true);
+    const pos = facts(metric({ slug: "cash", name: "Cash", unit: "EUR", values: new Map([["2026-11-01", 500]]) }));
+    for (const x of ["minus-500 EUR", "[-500 EUR]", "\u00ab-500 EUR"]) expect((await run(`Cash in November 2026: ${x}.`, pos)).unchecked, x).toBe(true);
+  });
+  it("strict mode: a number with a unit word after it is refused, also as a number word", async () => {
+    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en" });
+    expect((await strict("It fell by 9 percent.")).unchecked).toBe(true);
+    expect((await strict("That is five euros.")).unchecked).toBe(true);
+    expect((await strict("I looked at two Metrics.")).unchecked).toBe(false);
+  });
+});
+
 describe("numberReadings", () => {
   const rows: [string, number[]][] = [
     ["1234", [1234]], ["1,234", [1234, 1.234]], ["1.234", [1234, 1.234]], ["1.234,50", [1234.5]], ["1,234.50", [1234.5]], ["12,5", [12.5]], ["0.500", [0.5]],
