@@ -10,7 +10,7 @@ The tests only run against an app and a database on your own machine. They refus
 
 Start the app on a local Supabase stack (`pnpm stack`, then `pnpm dev`), then, in `apps/web`:
 
-```
+```sh skip="needs a running local stack"
 export SUPABASE_URL=<API address of the local stack>
 export SUPABASE_ANON_KEY=<its anon key>
 export SUPABASE_SERVICE_ROLE_KEY=<its service key>
@@ -57,7 +57,7 @@ A person is signed in with a password the harness sets through the local stack's
 
 Use the `people` fixture:
 
-```ts
+```ts skip="a fragment of a test, needs the harness"
 test("…", async ({ people }) => {
   const { admin, member, guest } = people;   // three Pages, three isolated contexts
   const m = await people.metric("Revenue " + people.world.run);   // made directly in the database
