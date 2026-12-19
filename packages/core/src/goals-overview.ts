@@ -7,7 +7,7 @@ import { rollUpGoals, type GoalsOverviewFacts } from "./goals-rollup";
 import type { Metric, WidgetSettings } from "./types";
 
 /** The Ratings of a Workspace's Metrics that this actor may see, in use, by name. "All" leaves out Metrics hidden from lists; a chosen one does not. */
-function seenRatings(metrics: Metric[], visible: Set<number>, only: ReadonlySet<number> | null): Metric[] {
+export function seenRatings(metrics: Metric[], visible: Set<number>, only: ReadonlySet<number> | null): Metric[] {
   return metrics
     .filter((m) => m.kind === "rating" && !m.archived_at && visible.has(m.id) && (only ? only.has(m.id) : !m.hidden_from_lists))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id - b.id);

@@ -21,6 +21,7 @@ import { WhenSeen } from "@/components/when-seen";
 import { DesignView } from "./design-view";
 import { DesignBoundary } from "./design-boundary";
 import { GoalsOverview } from "./goals-overview";
+import { GoalsChanges } from "./goals-changes";
 import { GoalsBelowTarget } from "./goals-below-target";
 import { GoalTile } from "./goal-tile";
 import { RatingPlaceholder } from "./rating-placeholder";
@@ -100,6 +101,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A Goals overview reads its own Ratings (for the viewer, or from the page's data): before the series check, because "all" holds no Metric ids (goals-overview.tsx).
   if (widget.template === "goals-below-target") return <GoalsBelowTarget widget={widget} data={data} forPerson={forPerson} />;
   if (widget.template === "goals-overview") return <GoalsOverview widget={widget} data={data} forPerson={forPerson} />;
+  if (widget.template === "goals-changes") return <GoalsChanges widget={widget} data={data} forPerson={forPerson} />;
   // A widget of "all Metrics tagged X" with nothing this viewer may see says so, and nothing about what they may not (spec 0038).
   if (widget.settings.tagSource && widget.metric_ids.length === 0) return <TagEmpty view={widget.settings.tagView} />;
   if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;

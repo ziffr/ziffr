@@ -27,7 +27,7 @@ const PURE = new Set([
   // A Rating's Target Step and how it is judged (spec 0122): pure, no database.
   "rating-target",
   // The kinds of widget that hold Ratings, and the roll-up of many Ratings by tone (spec 0124): pure, no database, no Actor.
-  "rating-widget-kinds", "goals-rollup", "goals-below-target-rollup",
+  "rating-widget-kinds", "goals-rollup", "goals-below-target-rollup", "goals-changes-rollup",
 ]);
 
 const files = [];

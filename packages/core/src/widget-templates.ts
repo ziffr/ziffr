@@ -67,6 +67,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   goal: { id: "goal", label: "Goal tile", blurb: "A Rating with its latest Step, the latest note and a small trend.", kind: "goal", slots: [{ label: "Rating", multiple: false }], size: { w: 4, h: 5 }, settings: {} },
   // The Goals overview (spec 0124): many Ratings, or all the viewer may see (settings.ratingSource). Offered by the Goals group of the picker, never in the Metric styles.
   "goals-overview": { id: "goals-overview", label: "Goals overview", blurb: "How all your Goals are doing: a count by colour, then every Goal with its Step, worst first.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
+  // What changed (spec 0124): the Goals whose latest Step moved since the previous check-in, down first, with the note. Many Ratings, or all the viewer may see.
+  "goals-changes": { id: "goals-changes", label: "What changed", blurb: "The Goals that moved since the last check-in: down first, then up, with the reason in the owner's words.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
   // Below target (spec 0124): only the Goals with a Target that the latest Step does not meet, worst first. Many Ratings like the overview.
   "goals-below-target": { id: "goals-below-target", label: "Below target", blurb: "The Goals that have not reached their Target, worst first, with how many Steps short each is.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
   // A Slide Element (spec 0057): what it draws is in its settings. For slides only, and never offered as a Widget.
