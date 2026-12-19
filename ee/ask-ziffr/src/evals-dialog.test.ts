@@ -44,8 +44,8 @@ describe("the checks catch a bad model", () => {
   });
 });
 
-describe("the known defects, shown by a scripted model", () => {
-  it("a typed year beside a right marker replaces the whole sentence; 'was' makes an English refusal German", async () => {
+describe("the fixed defects stay fixed", () => {
+  it("a typed year beside a right marker is still refused (the rule is unchanged), the period marker is not; 'was' keeps an English refusal English", async () => {
     const year = DIALOG_SCENARIOS.find((x) => x.id === "d-year-in-answer")!;
     const rec = recordedChat([[{ name: "get_metric", input: { slug: "revenue" } }], [{ name: "$say", input: { text: "Revenue in November 2026 was {{figure:revenue:2026-11-01}}." } }]]);
     const a = await playDialog(year, (_i, req) => rec(req));
@@ -53,7 +53,7 @@ describe("the known defects, shown by a scripted model", () => {
     const was = DIALOG_SCENARIOS.find((x) => x.id === "d-english-refusal-line")!;
     const recs = was.steps.map((st) => recordedChat(st.script));
     const b = await playDialog(was, (i, req) => recs[i](req));
-    expect(was.checks(b).some((c) => !c.ok)).toBe(true);
+    expect(was.checks(b).filter((c) => !c.ok)).toEqual([]);
   });
 });
 
