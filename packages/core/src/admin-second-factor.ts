@@ -21,7 +21,7 @@ export type SecondFactorStatus = { setting: AdminMfaSetting; state: "ok" | "enro
 
 /** Who may use the Second Factor page: an Installation Admin, or, on an Installation nobody has claimed yet, any signed-in
  * person (they must enrol before they can claim it). Everyone else gets nothing, as for any Installation page. */
-async function mayUsePage(actor: InstallationActor): Promise<boolean> {
+export async function mayUsePage(actor: InstallationActor): Promise<boolean> {
   if (!actor?.personId) return false;
   return (await isInstallationAdmin(actor)) || !(await installationClaimed());
 }
