@@ -5,6 +5,7 @@ import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
 import { hashToken } from "./link-token";
 import { readsAllRatings } from "./rating-widget-guard";
+import { namesPeople } from "./rating-widget-kinds";
 import { isTagWidget } from "./tag-widgets";
 import { withoutNestedTagSources } from "./tag-source";
 import { tagWidgetCount } from "./tag-lists";
@@ -200,6 +201,8 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
       .filter((w) => !isTagWidget(w))
       // Likewise "all Ratings I may see": the link carries only the Ratings it was made with, so the count would be partial (spec 0124).
       .filter((w) => !readsAllRatings(w.template, w.settings))
+      // The Check-in status names people (who is late): never in a link, also with a chosen list (spec 0124).
+      .filter((w) => !namesPeople(w.template))
       .filter((w) => widgetMetricIds(w.metric_ids, w.settings).every((m) => ids.has(m) || offered?.[m] !== undefined))
       .map((w) => ({ id: w.id, template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h }) as Widget);
   }

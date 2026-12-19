@@ -78,7 +78,7 @@ function Cards(props: Props) {
 function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboardId }: Props & { ensure: (ids: number[]) => Promise<void> }) {
   const phone = useMedia("(max-width: 639px)");
   const [q, setQ] = useState("");
-  /** The Ratings ticked for a Goals overview. */
+  /** The Ratings ticked for a Goals overview or Check-in status. */
   const [ticked, setTicked] = useState<number[]>([]);
   const [, start] = useTransition();
   const people = Object.fromEntries(data.people.map((p) => [p.id, p]));
@@ -303,10 +303,26 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               children: <><span className="break-words">Goals overview: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
+          {/* The Check-in status (spec 0124 section 6): who has checked in, for all my Ratings or the ticked ones. */}
+          <li>
+            {row({
+              name: "Check-in status, all my Ratings",
+              source: { type: "spec", template: "goals-check-ins", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">Check-in status: all my Ratings</span><span className="block text-xs text-muted-foreground">Who has checked in, who is due, who is late</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "Check-in status, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-check-ins", metricIds: ticked },
+              children: <><span className="break-words">Check-in status: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
           {goals.map((m) => (
             <li key={m.id} className="flex items-center gap-1">
-              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview`}>
-                <Checkbox aria-label={`Tick ${m.name} for a Goals overview`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
+              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview or Check-in status`}>
+                <Checkbox aria-label={`Tick ${m.name} for a Goals overview or Check-in status`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
                   onCheckedChange={() => setTicked((t) => (t.includes(m.id) ? t.filter((x) => x !== m.id) : [...t, m.id]))} />
               </label>
               <div className="min-w-0 flex-1">

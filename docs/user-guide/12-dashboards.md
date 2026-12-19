@@ -182,6 +182,12 @@ A **Goals overview** shows many Ratings in one glance. At the top a bar is split
 
 Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all my Ratings** shows every Rating you can see, and is worked out again each time it is drawn, so a Rating shared with you later appears and one you lose sight of is gone, with no trace of it in the names or counts. Or tick up to 24 Ratings and add **the ticked Ratings**; one you may not see is left out for you. A Goals overview is left out when a Dashboard is saved as a template or a Starter Kit, and the window lists it. A Goals overview of **all my Ratings** is not shown in a View Link or a Snapshot, because they carry only the Ratings they were made with; one with ticked Ratings is shown as usual.
 
+### A Check-in status
+
+A **Check-in status** shows who has checked in on your Ratings. At the top a line says how many are done ("5 of 7 checked in this period"). Below, every Goal is listed with the people expected to answer and where it stands, in words: "Done Tue", "Due today", "Due tomorrow", "3 days late". A Goal with no schedule says "no schedule". Press a row to open that Rating's page. On a phone the words sit under the name.
+
+Add it from the widget panel under **Goals** (paid plans, like the Goals overview): **all my Ratings** or **the ticked Ratings** (up to 24). It uses the schedule the Rating already has (its Workflow and its Submitters); nothing new to set up. A Rating you may not see is not in the list or the count. A person is named only if you may see them: a Guest sees no names but their own. A Check-in status is never shown in a View Link, and a Snapshot keeps only the count, not who is late. It is left out when a Dashboard is saved as a template or a Starter Kit.
+
 ### Filling a Widget Template's Slots
 
 When a style or template that needs Metrics is added, a panel beside the page, named after it, asks for each Slot, such as "Metric", "Metric with a breakdown", "First metric" and "Second metric", or "Metrics, one or more". A team template also says which Metrics it was made with ("In the original: …"), as far as you can see them. Once every Slot is filled, a Preview shows the Widget with your Metrics, drawn as wide as the panel allows, also on a narrow screen. Press **Add** (built-in templates) or **Use template** (team templates), or **Cancel**; Escape and **Close** cancel too, and nothing is placed.

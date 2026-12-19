@@ -53,8 +53,8 @@ async function assertManyRatings(workspaceId: string, ids: readonly number[], fr
   if ((await featureAccess({ workspaceId } as never, "goals_ratings")).value === false) throw new Refused(GOAL_TILE_NEEDS_A_PLAN);
 }
 
-/** Whether these settings make a widget of this kind read "all Ratings I may see" (a Goals overview with `ratingSource: "all"`). */
-export const readsAllRatings = (template: string | null | undefined, settings: unknown): boolean => template === GOALS_OVERVIEW_KIND && !!settings && typeof settings === "object" && (settings as { ratingSource?: unknown }).ratingSource === "all";
+/** Whether these settings make a widget of this kind read "all Ratings I may see" (a widget of many Ratings with `ratingSource: "all"`). */
+export const readsAllRatings = (template: string | null | undefined, settings: unknown): boolean => holdsManyRatings(template) && !!settings && typeof settings === "object" && (settings as { ratingSource?: unknown }).ratingSource === "all";
 
 /** Whether `next` reads "all Ratings" while `now` (the same widget as it is today, if any) did not: the case that needs the plan check. Kept here so callers add no branches of their own. */
 export const becomesAllRatings = (next: { template?: unknown; settings?: unknown }, now?: { template?: unknown; settings?: unknown } | null): boolean =>

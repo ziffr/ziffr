@@ -7,10 +7,13 @@ export const GOAL_KIND = "goal";
 /** The Goals overview: many Ratings, chosen or "all I may see". */
 export const GOALS_OVERVIEW_KIND = "goals-overview";
 
+/** The Check-in status: many Ratings, who is expected to check in and who has (spec 0124 section 6). It names people. */
+export const CHECK_INS_KIND = "goals-check-ins";
+
 /** The kinds that hold exactly one Rating. */
 export const ONE_RATING_KINDS: readonly string[] = [GOAL_KIND];
 /** The kinds that declare they may hold several Ratings. The next widgets of spec 0124 (heatmap, What changed ...) are added here, and only here. */
-export const MANY_RATINGS_KINDS: readonly string[] = [GOALS_OVERVIEW_KIND];
+export const MANY_RATINGS_KINDS: readonly string[] = [GOALS_OVERVIEW_KIND, CHECK_INS_KIND];
 /** Every kind that may hold a Rating: the only place that says so. */
 export const RATING_WIDGET_KINDS: readonly string[] = [...ONE_RATING_KINDS, ...MANY_RATINGS_KINDS];
 
@@ -19,8 +22,11 @@ export const holdsRating = (template: string | null | undefined): boolean => typ
 /** Whether a widget of this kind may hold several Ratings. */
 export const holdsManyRatings = (template: string | null | undefined): boolean => typeof template === "string" && MANY_RATINGS_KINDS.includes(template);
 
+/** Whether a widget of this kind names people, so it never goes into a View Link, and shows only counts in a Snapshot. */
+export const namesPeople = (template: string | null | undefined): boolean => template === CHECK_INS_KIND;
+
 /** Most Ratings one widget of many draws (spec 0124 "Questions left": between 12 and 30). */
 export const MANY_RATINGS_MAX = 24;
 
 /** The widget titles told when one of these is left out of a Dashboard template or a Pack, by kind. */
-export const RATING_WIDGET_TITLES: Record<string, string> = { [GOAL_KIND]: "A Goal tile", [GOALS_OVERVIEW_KIND]: "A Goals overview" };
+export const RATING_WIDGET_TITLES: Record<string, string> = { [GOAL_KIND]: "A Goal tile", [GOALS_OVERVIEW_KIND]: "A Goals overview", [CHECK_INS_KIND]: "A Check-in status" };
