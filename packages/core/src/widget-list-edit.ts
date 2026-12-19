@@ -8,6 +8,7 @@ import { visibleMetricIds } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { metricSet } from "./dashboard-metric-set";
 import { editableWidget, updateWidget } from "./dashboards";
+import { holdsRating } from "./rating-widget-kinds";
 import { readRecipe, STANDING_ENTRY, type PinnedRecipe } from "./pinned-analysis";
 import { suggestPeers } from "./standing-suggestion";
 import type { Metric, Widget } from "./types";
@@ -46,7 +47,9 @@ async function candidates(actor: Actor, o: Open): Promise<number[]> {
   const on = o.listed.filter((id) => o.seen.has(id));
   const taken = new Set(o.recipe ? Object.entries(o.recipe.slots).flatMap(([slot, ids]) => (slot === o.list.slot ? [] : ids)) : []);
   const set = (await metricSet(actor, o.widget.dashboard_id!)).metrics.map((m) => m.id);
-  const extra = set.filter((id) => o.seen.has(id) && o.seen.get(id)!.kind !== "rating" && !on.includes(id) && !taken.has(id)).filter((id) =>
+  // A widget of Ratings is offered Ratings only, any other widget no Rating (spec 0122: a Rating is a Step on a Scale, not a number on an axis).
+  const ratings = holdsRating(o.widget.template);
+  const extra = set.filter((id) => o.seen.has(id) && (o.seen.get(id)!.kind === "rating") === ratings && !on.includes(id) && !taken.has(id)).filter((id) =>
     o.recipe?.entry !== STANDING_ENTRY || rankable([...on, id].map((i) => o.seen.get(i)!), [id], [...o.seen.values()]));
   return [...on, ...extra];
 }

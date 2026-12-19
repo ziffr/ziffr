@@ -3,9 +3,10 @@
 // slot drawn as small multiples. Team templates and built-in ones ask the same way; once every slot is filled, a
 // Preview shows the widget with the chosen metrics before it is placed (spec 0011). It is drawn in the side panel (spec 0050).
 import { useCallback, useRef, useState } from "react";
-import { pickable } from "@ziffr/core/metric-row";
+import { pickable, pickableRatings } from "@ziffr/core/metric-row";
 import { Button } from "@/components/ui/button";
 import { fillsComplete, fromTemplate } from "@ziffr/core/team-templates";
+import { holdsRating } from "@ziffr/core/rating-widget-kinds";
 import { templateOf } from "@/views/templates";
 import { loadMetricSet } from "@/app/dashboards/metric-set-actions";
 import type { DropSource } from "@/app/canvas-actions";
@@ -25,6 +26,11 @@ type Ask = { id: number; asked: Asked; fills: number[][]; resolve: (f: number[][
 const builtin = (a: Extract<Asked, { kind: "builtin" }>) => templateOf({ template: a.id, settings: a.settings ?? {} });
 const slotsOf = (a: Asked): Slot[] => (a.kind === "team" ? a.t.slots : builtin(a).slots);
 
+/** Whether a widget of this kind draws Ratings: then only Ratings are offered for its Slots, and none else is filled in beforehand. */
+const ratingsOnly = (a: Asked) => holdsRating(a.kind === "team" ? a.t.view : a.id);
+/** The Metrics a Slot of this widget may be filled with (data.metrics holds only what the person may see). */
+const offeredFor = <M extends { kind?: string; archived_at?: string | null; hidden_from_lists?: boolean | null }>(a: Asked, metrics: M[]): M[] => (ratingsOnly(a) ? pickableRatings(metrics) : pickable(metrics));
+
 /** The widget the chosen metrics make, and its size in grid cells. */
 function made(a: Asked, fills: number[][]): { widget: FrameWidget; size: { w: number; h: number } } {
   if (a.kind === "team") return { widget: fromTemplate(a.t, fills), size: { w: a.t.w, h: a.t.h } };
@@ -41,11 +47,13 @@ export function useSlotFill(data: CanvasData, dashboard?: { id: number } | null)
     // Start from the metrics at hand (the widget being changed) in slot order.
     // One-metric slots take the first metrics in order; "one or more" slots take the rest.
     const slots = slotsOf(asked);
-    const queue = initial.filter((id) => data.metrics.some((m) => m.id === id));
+    // A widget of Ratings starts only from Ratings: the Metric at hand or in the Metric Set may be a plain number.
+    const mine = ratingsOnly(asked) ? offeredFor(asked, data.metrics) : data.metrics;
+    const queue = initial.filter((id) => mine.some((m) => m.id === id));
     const fills = slots.map((s) => (s.multiple ? [] : queue.length ? [queue.shift()!] : []));
     const multi = slots.findIndex((s) => s.multiple);
     // A new widget's Slot of several starts with the Dashboard's Metric Set too; the person may untick before adding.
-    if (multi >= 0) fills[multi] = [...new Set([...queue, ...fromSet.filter((id) => data.metrics.some((m) => m.id === id) && !fills.flat().includes(id))])];
+    if (multi >= 0) fills[multi] = [...new Set([...queue, ...fromSet.filter((id) => mine.some((m) => m.id === id) && !fills.flat().includes(id))])];
     setState({ id: ++asks.current, asked, fills, resolve });
   }), [data.metrics]);
 
@@ -113,7 +121,7 @@ function SlotForm({ asked, initial, data, dashboardId, onDone }: { asked: Asked;
         if (ready) onDone(fills);
       }}
     >
-      <SlotFills slots={slots} metrics={pickable(data.metrics)} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} original={(i) => example(slots[i].exampleIds)} />
+      <SlotFills slots={slots} metrics={offeredFor(asked, data.metrics)} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} original={(i) => example(slots[i].exampleIds)} />
       {ready && withOffered && <p className="text-xs text-muted-foreground">The preview is left out while an offered Metric is picked. It is drawn once the widget is added.</p>}
       {preview && (
         <div className="space-y-1">

@@ -40,6 +40,12 @@ export function inUse<T extends { archived_at?: string | null }>(metrics: readon
   return metrics.filter((m) => !isArchived(m));
 }
 
+/** The Ratings a person is offered for a widget of Ratings (the Goal tile, the Goals widgets): in use, not hidden from lists, and only Ratings. The
+ * counterpart of `pickable`, so one rule says which Metrics each kind of widget may be filled with. */
+export function pickableRatings<T extends { archived_at?: string | null; hidden_from_lists?: boolean | null; kind?: string }>(metrics: readonly T[]): T[] {
+  return listable(inUse(metrics)).filter((m) => m.kind === "rating");
+}
+
 /** The Metrics a person is offered to choose from (the Pool, pickers of widgets, decks and analyses): in use, not hidden from lists
  * (GLOSSARY: Hidden Metric) and not a Rating. A display setting only: it takes nothing from what the person may see. */
 export function pickable<T extends { archived_at?: string | null; hidden_from_lists?: boolean | null; kind?: string }>(metrics: readonly T[]): T[] {

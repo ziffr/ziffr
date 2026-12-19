@@ -197,4 +197,18 @@ describe("Add widget in the Slide-over (a narrow screen)", () => {
     await act(async () => { button("Add Bars per period").click(); });
     expect(onAdd).toHaveBeenCalledTimes(2);
   });
+
+  it("shows the Goals widgets as cards with a picture, on a plan with Goals", async () => {
+    const rating = { ...data.metrics[0], id: 9001, name: "Delivery", kind: "rating" } as (typeof data.metrics)[number];
+    const withGoals = { ...data, metrics: [...data.metrics, rating], plan: { analysesPaid: true, recipes: true, goals: true } };
+    host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+    await act(async () => { root.render(<SlideOverProvider><AddWidget docked={false} onClose={onClose} data={withGoals} saved={saved} metricId={metric.id} onPick={onPick} onAdd={onAdd} /></SlideOverProvider>); });
+    await tick(); await unfold("Goals");
+    for (const id of ["goals-overview-all", "goals-below-target-all", "goals-changes-all", "goals-check-ins-all", "goals-heatmap-week"]) {
+      expect(card(id), id).not.toBeNull();
+      expect(card(id).querySelector("[aria-hidden]"), id).not.toBeNull();
+    }
+    expect(button("Add Goals overview, all my Ratings").disabled).toBe(false);
+    expect(button("Add Goals overview, the ticked Ratings").disabled).toBe(true);
+  });
 });
