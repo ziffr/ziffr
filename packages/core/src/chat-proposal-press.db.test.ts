@@ -114,6 +114,26 @@ describe("showing a proposal", () => {
     expect(await state(b.id)).toBe("not_shown");
   });
 
+  it("does not show a text the chat would change, and says so", async () => {
+    const { actor, id } = await setup();
+    let sends = 0;
+    const told: string[] = [];
+    const ok = await showChatProposal(actor, id, { ...shown("Revenue Shop.de", 4000, async (w) => { told.push(w); }), changed: true }, async () => { sends++; return "m1"; });
+    expect(ok).toBe(false);
+    expect(sends).toBe(0);
+    expect(told[0]).toContain("rename");
+    expect(await state(id)).toBe("not_shown");
+  });
+
+  it("takes the buttons off a message that was sent but whose proposal could not be opened", async () => {
+    const { actor, id } = await setup();
+    const long = "m".repeat(201);
+    const withdrawn: string[] = [];
+    expect(await showChatProposal(actor, id, shown(), async () => long, async (m) => { withdrawn.push(m); })).toBe(false);
+    expect(withdrawn).toEqual([long]);
+    expect(await state(id)).toBe("not_shown");
+  });
+
   // One check for every chat: a summary that does not fit is never cut (a yes to a cut summary would confirm what was not read).
   it.each([["WhatsApp", 4000], ["Telegram", 4096], ["Slack", 3000], ["Teams", TEAMS_CARD_ROOM]])("does not show a summary too long for %s, and says so", async (_app, room) => {
     const { actor, id } = await setup();

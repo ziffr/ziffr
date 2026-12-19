@@ -16,7 +16,7 @@ import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorksp
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
 import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
-import { isProposalPress, pressProposal, proposalButtons, readProposalPress, showChatProposal } from "./chat-proposal-press";
+import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { languageOf } from "./chat-router";
 import { mayAnswer } from "./practice";
 import type { SubmissionEffects } from "./submissions";
@@ -82,9 +82,14 @@ function proposalOf(request: TeamsRequest, actor: Actor, from: TeamsFrom, source
   return {
     source: { app: "teams", conversationId: from.conversationId, messageId: sourceActivityId },
     show: async (prepared) => {
-      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: TEAMS_CARD_ROOM, language, tell: (w) => sendTeams(request, from.conversationId, teamsWords(w)) }, async () => {
-        if (!(await mayAnswer(actor.workspaceId, "teams", named(from).destination)) || (await sendingHeldBack(actor.workspaceId, actor.personId))) return null;
+      const may = async () => (await mayAnswer(actor.workspaceId, "teams", named(from).destination)) && !(await sendingHeldBack(actor.workspaceId, actor.personId));
+      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: TEAMS_CARD_ROOM, language, tell: async (w) => { if (await may()) await sendTeams(request, from.conversationId, teamsWords(w)); } }, async () => {
+        if (!(await may())) return null;
         return sendTeamsWithId(request, from.conversationId, teamsCaptureCard(prepared.summary.text, proposalButtons(prepared.proposalId, prepared.summary, language)));
+      }, async (id) => {
+        // Sent but not open: the card loses its buttons and says why.
+        const app = await teamsAppNow();
+        if (app) await updateTeamsActivity(app, { serviceUrl: request.serviceUrl, conversationId: from.conversationId, activityId: id }, teamsAnsweredCard(proposalNotSetUp(language)));
       });
     },
   };

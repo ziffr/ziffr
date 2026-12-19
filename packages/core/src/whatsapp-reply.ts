@@ -13,12 +13,12 @@ import { questionsIn } from "./note-question";
 import { repliesAllowed } from "./prompt-reply";
 import { REPLY_DAYS, routeReply, type RepliedDelivery } from "./reply-routing";
 import { trialEnded } from "./trials";
-import { whatsAppSends, sendWhatsAppText, sendWhatsAppAnswer, WHATSAPP_WINDOW_MS } from "./whatsapp-send";
+import { whatsAppSends, sendWhatsAppText, sendWhatsAppAnswer, whatsAppSafe, WHATSAPP_WINDOW_MS } from "./whatsapp-send";
 import { whatsAppLinkOf } from "./whatsapp-people";
 import { cannotAnswerHere, languageOf, routeWords, thanksReply } from "./chat-router";
 import type { AskProposal } from "./ask-chat";
 import { answerUnasked, askOfOffer } from "./chat-route";
-import { showChatProposal, typedProposalPress, whatsAppAnswerLine } from "./chat-proposal-press";
+import { proposalNotSetUp, showChatProposal, typedProposalPress, whatsAppAnswerLine } from "./chat-proposal-press";
 import { takeCaptureTurn } from "./capture-limit";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import type { Actor, WorkspaceRoleName } from "./actor";
@@ -201,15 +201,21 @@ function proposalOf(actor: Actor, ws: string, waId: string, sourceMessageId: str
   return {
     source: { app: "whatsapp", conversationId: waId, messageId: sourceMessageId },
     show: async (prepared) => {
-      // The full text is what is sent: WhatsApp's own cleaning (whatsapp-text.ts) only shortens it, so this length is the safe side.
       const full = `${prepared.summary.text}\n\n${whatsAppAnswerLine(language)}`;
-      const tell = async (words: string) => { const link = await whatsAppLinkOf(ws, actor.personId); if (link) await sendWhatsAppAnswer(ws, link, words, []); };
-      await showChatProposal(actor, prepared.proposalId, { text: full, room: 4000, language, tell }, async () => {
+      // WhatsApp's own cleaning (whatsapp-text.ts) drops marks, hidden characters and web-address-like words: where it would change
+      // ANY of the text, the proposal is not shown (never sent changed, never cut), as a name might differ from a near-identical one.
+      const changed = (await whatsAppSafe())(full) !== full;
+      const tell = async (words: string) => {
+        if (await heldBack(ws, actor.personId)) return;
+        const link = await whatsAppLinkOf(ws, actor.personId);
+        if (link) await sendWhatsAppAnswer(ws, link, words, []);
+      };
+      await showChatProposal(actor, prepared.proposalId, { text: full, room: 4000, language, changed, tell }, async () => {
         const link = await whatsAppLinkOf(ws, actor.personId);
         if (!link || (await heldBack(ws, actor.personId))) return null;
         const sent = await sendWhatsAppAnswer(ws, link, full, []);
         return sent.status === "sent" ? sent.id : null;
-      });
+      }, async () => { await tell(proposalNotSetUp(language)); });
     },
   };
 }

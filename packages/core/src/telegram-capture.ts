@@ -13,7 +13,7 @@ import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorksp
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
 import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
-import { isProposalPress, pressProposal, proposalButtons, readProposalPress, showChatProposal } from "./chat-proposal-press";
+import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { languageOf } from "./chat-router";
 import { mayAnswer } from "./practice";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
@@ -87,11 +87,19 @@ function proposalOf(actor: Actor, chatId: number, sourceMessageId: number, quest
   return {
     source: { app: "telegram", conversationId: String(chatId), messageId: String(sourceMessageId) },
     show: async (prepared) => {
-      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: 4096, language, tell: (w) => callTelegram("sendMessage", { chat_id: chatId, text: w, link_preview_options: { is_disabled: true } }) }, async () => {
+      const tell = async (w: string) => {
+        if (!(await mayAnswer(actor.workspaceId, "telegram", String(chatId)))) return;
+        await callTelegram("sendMessage", { chat_id: chatId, text: w, link_preview_options: { is_disabled: true } });
+      };
+      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: 4096, language, tell }, async () => {
         if (!(await mayAnswer(actor.workspaceId, "telegram", String(chatId)))) return null;
         const buttons = proposalButtons(prepared.proposalId, prepared.summary, language).map((b) => [{ text: b.label.slice(0, 64), callback_data: b.data }]);
         const sent = await callTelegram<{ message_id?: unknown }>("sendMessage", { chat_id: chatId, text: prepared.summary.text, link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: buttons } });
         return typeof sent?.message_id === "number" && Number.isSafeInteger(sent.message_id) ? String(sent.message_id) : null;
+      }, async (id) => {
+        // Sent but not open: the buttons would be dead, so they go and the message says why.
+        await callTelegram("editMessageReplyMarkup", { chat_id: chatId, message_id: Number(id), reply_markup: { inline_keyboard: [] } });
+        await tell(proposalNotSetUp(language));
       });
     },
   };

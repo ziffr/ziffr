@@ -12,7 +12,7 @@ import type { Actor } from "./actor";
 import { captureValue } from "./capture";
 import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply } from "./capture-chat";
 import type { AskProposal } from "./ask-chat";
-import { isProposalPress, pressProposal, proposalButtons, readProposalPress, showChatProposal } from "./chat-proposal-press";
+import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { answerUnasked } from "./chat-route";
 import { languageOf } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
@@ -148,7 +148,11 @@ function proposalOf(actor: Actor, bot: SlackBot, at: { user: string; channel: st
   return {
     source: { app: "slack", conversationId: at.channel, messageId: at.sourceTs },
     show: async (prepared) => {
-      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: SLACK_ROOM - (slackEscape(prepared.summary.text).length - prepared.summary.text.length), language, tell: (w) => post(bot, at.channel, at.user, at.said({ text: w, buttons: [] })) }, () => post(bot, at.channel, at.user, at.said({ text: prepared.summary.text, buttons: proposalButtons(prepared.proposalId, prepared.summary, language) })));
+      // The FINAL message (a Workspace's name goes in front when one was picked): its text is what is measured and what is posted.
+      const message = at.said({ text: prepared.summary.text, buttons: proposalButtons(prepared.proposalId, prepared.summary, language) });
+      await showChatProposal(actor, prepared.proposalId, { text: message.text, room: SLACK_ROOM, language, tell: (w) => post(bot, at.channel, at.user, at.said({ text: w, buttons: [] })) },
+        () => post(bot, at.channel, at.user, message),
+        (ts) => clear(bot, at.channel, ts, proposalNotSetUp(language)));
     },
   };
 }

@@ -54,21 +54,37 @@ export const proposalTooLong = (language: SummaryLanguage): string => language =
   ? "Das sind zu viele Werte für eine Nachricht, ich habe nichts eingetragen. Schick mir bitte weniger Werte auf einmal."
   : "That is too many values for one message, so I recorded nothing. Please send fewer values at once.";
 
+/** What Ziffr says when a chat app would change the proposal's words (WhatsApp drops marks and web-address-like words): it is not shown. */
+export const proposalWouldChange = (language: SummaryLanguage): string => language === "de"
+  ? "Diesen Namen kann ich hier nicht unverändert zeigen, deshalb habe ich nichts eingetragen. Benenne die Kennzahl bitte um oder trag den Wert in Ziffr ein."
+  : "I cannot show that name here exactly as it is, so I recorded nothing. Please rename the Metric or enter the value in Ziffr.";
+
+/** What a message says after its buttons were taken away because the proposal could not be opened. */
+export const proposalNotSetUp = (language: SummaryLanguage): string => language === "de"
+  ? "Das konnte nicht vorbereitet werden, ich habe nichts eingetragen. Schick es bitte noch einmal."
+  : "That could not be set up, so I recorded nothing. Please send it again.";
+
 /** Shows a prepared proposal: `send` puts it in the chat and returns the id of the message that carries it, or null where it could
  * not be sent. Only a sent message makes the proposal open (confirmable for ten minutes); else it ends as "not shown" and what it
- * held against the cap is given back. `shown` is the full text the chat will carry, with the room the chat has for it (after its own
- * escaping): a text that does not fit is never cut, since a person could say yes to what they did not read; the proposal ends as not
- * shown and `tell` says so in Ziffr's own words. */
-export async function showChatProposal(actor: Actor, proposalId: string, shown: { text: string; room: number; language: SummaryLanguage; tell: (words: string) => Promise<unknown> }, send: () => Promise<string | null>): Promise<boolean> {
-  if (shown.text.length > shown.room) {
+ * held against the cap is given back. `shown.text` is EXACTLY the text the chat will carry, with the room the chat has for it: a
+ * text that does not fit, or that the chat would change (`changed`), is never cut or altered, since a person could say yes to what
+ * they did not read; the proposal ends as not shown and `tell` says so in Ziffr's own words. `withdraw` takes the buttons off a
+ * message that was sent but whose proposal could not be opened, so no dead Yes stays in the chat. */
+export async function showChatProposal(
+  actor: Actor, proposalId: string,
+  shown: { text: string; room: number; language: SummaryLanguage; changed?: boolean; tell: (words: string) => Promise<unknown> },
+  send: () => Promise<string | null>, withdraw?: (messageId: string) => Promise<unknown>,
+): Promise<boolean> {
+  if (shown.text.length > shown.room || shown.changed) {
     await markChatProposalNotShown(actor, proposalId).catch(() => false);
-    await shown.tell(proposalTooLong(shown.language)).catch(() => undefined);
+    await shown.tell(shown.changed ? proposalWouldChange(shown.language) : proposalTooLong(shown.language)).catch(() => undefined);
     return false;
   }
   let messageId: string | null = null;
   try { messageId = await send(); } catch { messageId = null; }
   if (messageId && messageId.length <= 200 && (await openChatProposal(actor, proposalId, messageId).catch(() => false))) return true;
   await markChatProposalNotShown(actor, proposalId).catch(() => false);
+  if (messageId && withdraw) await withdraw(messageId).catch(() => undefined);
   return false;
 }
 

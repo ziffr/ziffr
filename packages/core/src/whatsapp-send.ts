@@ -187,6 +187,13 @@ export async function sendWhatsAppText(workspaceId: string, to: { waId: string; 
 const BUTTON_TITLE = 20;
 const BUTTON_BODY = 1024;
 
+/** The cleaning every answer passes (whatsapp-text.ts), as a function: the proposal flow compares its text with it and shows nothing it would change. */
+export async function whatsAppSafe(): Promise<(text: string) => string> {
+  const raw = String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
+  const site = /^https?:\/\/\S+$/.test(raw) ? raw : null;
+  return (t: string) => whatsAppSafeText(t, site);
+}
+
 /** An answer to what the person just asked (spec 0119), with the follow-up asks: up to three as Meta's reply buttons where
  * each title fits, else as numbered words under the text. Free text is sent only inside the 24 hours after the person last
  * wrote (`lastInboundAt`); outside it nothing is sent, and no template is used. `perRecipient` lowers the hourly limit for
@@ -194,9 +201,7 @@ const BUTTON_BODY = 1024;
 export async function sendWhatsAppAnswer(workspaceId: string, to: { waId: string; mark: string; lastInboundAt: Date }, text: string, asks: string[], perRecipient?: number, stranger = false): Promise<{ status: "sent"; id: string } | { status: "waiting" | "failed" | "closed" }> {
   if (Date.now() - to.lastInboundAt.getTime() >= WHATSAPP_WINDOW_MS) return { status: "closed" };
   // Names in the words are other people's typing: formatting marks and links are taken out (whatsapp-text.ts).
-  const raw = String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
-  const site = /^https?:\/\/\S+$/.test(raw) ? raw : null;
-  const safe = (t: string) => whatsAppSafeText(t, site);
+  const safe = await whatsAppSafe();
   const body = safe(text).slice(0, MAX_TEXT);
   const labels = asks.map((a) => safe(a).trim() || "Ask");
   const buttons = labels.length > 0 && labels.length <= 3 && labels.every((a) => a.length <= BUTTON_TITLE) && body.length <= BUTTON_BODY;
