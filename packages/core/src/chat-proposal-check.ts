@@ -9,8 +9,8 @@
 //  - each token is used once and is tied to the Metric name (or Other Name) it stands nearest to, as the best
 //    one-to-one pairing of names and tokens along the text: "Revenue 42, Orders 17" proposed as Revenue 17 and
 //    Orders 42 fails;
-//  - `-5` is not `5`; `12%` is a value only for a percent Metric; `42k` and `1,5M` are scales the reader knows and are
-//    flagged so the summary can show "42k -> 42,000"; any other scale word ("Mio", "tausend") is refused;
+//  - `-5` is not `5`; `12%` is a value only for a percent Metric; only `k` is a scale (owner, 2026-12-19): `42k` is read and
+//    flagged so the summary can show "42k -> 42,000"; every other scale token ("M", "bn", "Mio", "tausend") is refused;
 //  - a year, a date or a period word is never a value;
 //  - a token whose Number Style reading is a guess (`1.234`: 1234 or 1.234) is not guessed: the person is asked.
 import { formatNumber } from "./format";
@@ -50,7 +50,7 @@ export type CheckedValue = {
   token: string;
   /** The value as the Workspace writes it ("42,000"). */
   display: string;
-  /** The token had a scale (k, M, bn): the summary says so. */
+  /** The token had the scale k: the summary says so. */
   scaled: boolean;
 };
 
@@ -304,7 +304,7 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
   for (const n of numbersIn(work, ctx.style) as NumberInText[]) {
     const after = work.slice(n.to);
     const percent = PERCENT_AFTER.exec(after);
-    const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /(?:[kKM]|bn)$/u.test(n.text) };
+    const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /k$/iu.test(n.text) };
     if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (hidden.some((h) => h >= n.from - 1 && h <= gapEnd(work, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (/^\+/u.test(n.text) || !wordShapeOk(text, n.from, base.to)) tokens.push({ ...base, state: "unreadable" });
@@ -314,7 +314,8 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
       tokens.push({ ...base, state: "year" });
     } else if (n.value === null) tokens.push({ ...base, state: "unreadable" });
     else if (/\p{N}/u.test(work[n.from - 1] ?? "") || /^\s*\p{N}/u.test(after)) tokens.push({ ...base, state: "unreadable" });
-    else if (UNSUPPORTED_SCALE.test(after)) tokens.push({ ...base, state: "scale_unsupported" });
+    // The shared reader also knows M and bn; a chat value never takes them (a wrong factor of a million is not undoable by eye).
+    else if (/(?:M|bn)$/u.test(n.text) || UNSUPPORTED_SCALE.test(after)) tokens.push({ ...base, state: "scale_unsupported" });
     else {
       const amb = ambiguousReading(n.text.replace(/\s?(?:[kKM]|bn)$/u, ""));
       tokens.push(amb ? { ...base, state: "ambiguous", asGroup: amb.asGroup, asDecimal: amb.asDecimal } : base);

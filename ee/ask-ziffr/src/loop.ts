@@ -84,7 +84,8 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   const run = deps.tools(actor);
   const writer = await deps.writer(actor);
   // Proposals only where there is a message of this turn to tie them to; the person's message (as cut for the model) is the only text their numbers are checked against.
-  const proposing = Boolean(deps.propose && source);
+  // Only where Chat writes are on now: with the switch off the model is not even told it could propose (and is not charged the tokens of the tools).
+  const proposing = Boolean(deps.propose && source) && (await deps.propose!.chatWrites(actor).catch(() => "off")) === null;
   const defs = proposing ? [...TOOL_DEFS, ...PROPOSE_DEFS] : TOOL_DEFS;
   const system = SYSTEM.replace("{ROLE}", `role: ${actor.role}`) + (proposing ? `\n${PROPOSING}` : "");
   const language = languageOf(question);

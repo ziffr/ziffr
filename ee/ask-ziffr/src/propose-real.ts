@@ -5,7 +5,7 @@
 import type { Actor } from "@ziffr/core/actor";
 import { candidatesOf } from "@ziffr/core/capture";
 import { chatPeriodsNamed, chatRecordState, chatUndoTarget, workspaceNameWhenSeveral } from "@ziffr/core/chat-proposal-state";
-import { chatProposalRefusal, createChatProposal } from "@ziffr/core/chat-proposals";
+import { chatProposalRefusal, createChatProposal, defaultQuickAddOn } from "@ziffr/core/chat-proposals";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { isPeriodWord } from "@ziffr/core/period-words";
 import { periodLabel, periodStart } from "@ziffr/core/periods";
@@ -17,9 +17,11 @@ import type { ProposeEnv } from "./propose";
 /** The real environment of the `propose_` tools. */
 export const realProposeEnv: ProposeEnv = {
   chatWrites: (actor) => chatProposalRefusal(actor),
-  async writable(actor) {
+  recording: (actor) => defaultQuickAddOn(actor),
+  async writable(actor, app) {
     const { mine } = await candidatesOf(actor);
-    return mine.map(({ metric, otherNames }) => ({
+    // Only Metrics that take values from this chat app (their Sources), as Quick add reads them: one that turned the app off is not offered.
+    return mine.filter(({ metric }) => metric.sources.includes(app)).map(({ metric, otherNames }) => ({
       slug: metric.slug,
       name: metric.name,
       otherNames,

@@ -43,6 +43,7 @@ function proposeEnvOf(w: AskWrites, made: NewChatProposal[]): ProposeEnv {
   const metricOf = (slug: string) => w.fixture[slug];
   return {
     chatWrites: async () => null,
+    recording: async () => null,
     writable: async () => w.writable.map((slug): WritableMetric => ({ slug, name: metricOf(slug).name, otherNames: metricOf(slug).otherNames ?? [], percent: Boolean(metricOf(slug).percent), unit: { unit: metricOf(slug).unit ?? "", unit_position: "after", decimals: 0 } })),
     context: async () => ({ style: w.style, today: "2026-12-19", yearStart: 1 as never }),
     period: async (_a, _m, p) => {

@@ -17,6 +17,7 @@ import { MAX_PROPOSAL_VALUES } from "./chat-proposal-check";
 import { LostChatRun, type ChatProposalApp, type ChatProposalExecutor, type ChatRunHandle } from "./chat-proposals";
 import { yearStartFor } from "./fiscal-year";
 import { isPeriodWord } from "./period-words";
+import { SOURCE_LABEL } from "./format";
 import { periodLabel } from "./periods";
 import { ValuesLimited } from "./value-admission";
 import { getMetrics } from "./workspace-data";
@@ -89,6 +90,8 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
       if (!metric) return NOT_FOUND;
       const shown = nameOf(metric.name);
       if ((metric as { archived_at?: string | null }).archived_at) return say(l, `${shown} was archived in the meantime, so I did not record it.`, `${shown} wurde inzwischen archiviert, deshalb habe ich nichts eingetragen.`);
+      // The Metric may have turned this chat app off since the summary: nothing is written (a value from the app would be refused anyway).
+      if (isRecordArgs(args) && !metric.sources.includes(app)) return say(l, `${shown} doesn’t take values from ${SOURCE_LABEL[app]} now, so I did not record it.`, `${shown} nimmt keine Werte mehr aus ${SOURCE_LABEL[app]} an, deshalb habe ich nichts eingetragen.`);
       if (!e.period) continue;
       let start = e.period;
       if (isPeriodWord(start)) {
@@ -141,7 +144,7 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
         at += 1;
         taken.push(t);
       },
-    });
+    }, app);
     const metrics = await getMetrics(actor.workspaceId);
     const seeable = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
     const lines: string[] = [];

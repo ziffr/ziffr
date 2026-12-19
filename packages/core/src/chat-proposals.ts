@@ -14,6 +14,7 @@ import { isMemberOf } from "./page-data";
 import { personBlockedIn } from "./user-block";
 import { trialEnded } from "./trials";
 import { chatWritesRefusal } from "./model-key";
+import { quickAddOf } from "./workspace-settings";
 import { askZiffrInstallationOn } from "./ask-ziffr-switch";
 import { refuseInDemo } from "./demo";
 import { assertNotMadeUp } from "./made-up-person";
@@ -61,6 +62,12 @@ export type ChatProposalGuards = (actor: Actor) => Promise<string | null>;
 /** Whether the Workspace's Chat writes switch is on (with Ask Ziffr on, a key and the plan), as plain words for "off", else null. Kept apart
  * from the checks below so that a test can replace it, but the default is the real check and says off on any error. */
 export const defaultChatWritesOn: ChatProposalGuards = (actor) => chatWritesRefusal(actor);
+
+/** Whether Quick add is on for the Workspace, as plain words for "off", else null (spec 0123, decision 5: with Quick add off the model proposes
+ * no value to record; an Undo takes a value back and is not asked). A read that fails says off. */
+export const defaultQuickAddOn: ChatProposalGuards = async (actor) => {
+  try { return (await quickAddOf(actor.workspaceId)) ? null : "Sending values in chat is switched off for this Workspace."; } catch { return "Sending values in chat is switched off for this Workspace."; }
+};
 
 /** The checks every press of Yes passes, in this order and always: the person is a member now, is not blocked (account or Organisation Block),
  * the trial or plan has not ended, Ask Ziffr is on for the installation, then the Workspace's chat writes switch. An extra guard from the caller
@@ -194,7 +201,7 @@ export async function declineChatProposal(actor: Actor, id: string, press: ChatP
  * person, Workspace, app, conversation and message; then the switches are checked again, the sealed arguments are opened and their keyed hash is
  * compared with the stored one, the change is checked for staleness, and only then the executor runs. A press that finds nothing to claim does
  * nothing and says why in plain words. The executor never runs twice for one proposal. */
-export async function confirmChatProposal(actor: Actor, id: string, press: ChatPress, deps: { executor: ChatProposalExecutor; chatWritesOn?: ChatProposalGuards; extraGuard?: ChatProposalGuards }): Promise<ChatPressAnswer> {
+export async function confirmChatProposal(actor: Actor, id: string, press: ChatPress, deps: { executor: ChatProposalExecutor; chatWritesOn?: ChatProposalGuards; extraGuard?: ChatProposalGuards; quickAddOn?: ChatProposalGuards }): Promise<ChatPressAnswer> {
   if (!uuidLike(id) || !isApp(press.app) || !shortText(press.conversationId) || !shortText(press.messageId) || !shortText(press.eventId)) return { sentence: SAID.none, ran: false, ignored: true };
   const { data, error } = await db().rpc("chat_proposal_claim", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: press.app, p_conversation: press.conversationId, p_message: press.messageId, p_event: press.eventId });
   if (error) throw new Error("That could not be saved. Try again in a moment.");
@@ -233,6 +240,9 @@ export async function confirmChatProposal(actor: Actor, id: string, press: ChatP
   try {
     const off = await chatProposalRefusal(actor, deps);
     if (off) return await refuse("switched_off", off);
+    // A value to record needs Quick add on, now and not only when it was proposed; an Undo does not record a new value.
+    const noQuickAdd = claim.kind === "record_values" ? await (deps.quickAddOn ?? defaultQuickAddOn)(actor) : null;
+    if (noQuickAdd) return await refuse("switched_off", noQuickAdd);
     const row = await openOne("chat_proposals", actor.workspaceId, { id, args: claim.args, before: claim.before });
     const argsText = typeof row?.args === "string" ? row.args : null;
     const beforeText = typeof row?.before === "string" ? row.before : null;
