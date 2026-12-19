@@ -19,10 +19,17 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSlotFill } from "@/components/slot-dialog";
 import { ViewCard, ViewPicture, useViewsWith } from "@/components/view-cards";
 import { TEMPLATE_GROUPS, builtinTemplates } from "@/components/template-groups";
+import { GoalsPicture, type GoalsPictureKind } from "@/components/goals-pictures";
+import { thenNowScaleKey } from "@ziffr/core/goals-then-now-rollup";
+import { TEMPLATES } from "@/views/templates";
+import { Target } from "lucide-react";
 import { told } from "@/lib/action-toast";
 import { useMedia } from "@/lib/use-media";
 
 type Dashboard = { id: number; name: string };
+
+/** The Goals widgets the Gallery shows, in this order (spec 0124); each is drawn with made-up Goals, never the person's Ratings. */
+const GOALS_WIDGETS: GoalsPictureKind[] = ["goal", "goals-overview", "goals-below-target", "goals-changes", "goals-check-ins", "goals-then-now", "goals-heatmap"];
 
 /** The Gallery: the Metric picker, the grouped cards, and the step that adds a chosen view to a dashboard. */
 export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, demo }: { data: CanvasData; metricId: number | null; dashboards: Dashboard[]; canCreate: boolean; demo: boolean }) {
@@ -44,7 +51,15 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
   /** Use this…: the slot dialog (starting from the picked Metric), then where it goes. */
   const use = async (id: TemplateId) => {
     const source = await slotFill.complete({ type: "spec", template: id, metricIds: [] }, metric ? [metric.id] : []);
-    if (source) setDestination(source);
+    if (!source) return;
+    // Then and now draws Ratings of ONE Scale: the Scale of the chosen ones, when they share it (as the Add widget panel does).
+    if (id === "goals-then-now" && source.type === "spec") {
+      const keys = new Set(source.metricIds.map((i) => { const r = data.metrics.find((m) => m.id === i); return r ? thenNowScaleKey(r.scale, r.polarity) : null; }));
+      const key = keys.size === 1 ? [...keys][0] : null;
+      setDestination(key ? { ...source, settings: { ...source.settings, thenNowScale: key } } : source);
+      return;
+    }
+    setDestination(source);
   };
   const addTo = (target: number | "new") => start(async () => {
     if (!destination) return;
@@ -88,6 +103,18 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
           </ul>
         </section>
       ))}
+      {/* The Goals widgets, only on a plan that has Ratings and Goals (as the Add widget panel does). */}
+      {data.plan?.goals && (
+        <section aria-labelledby="g-goals">
+          <h2 id="g-goals" className="mb-3 flex items-center gap-2 font-medium"><Target className="size-4" aria-hidden /> Goals</h2>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {GOALS_WIDGETS.map((id) => (
+              <ViewCard key={id} name={TEMPLATES[id].label} blurb={TEMPLATES[id].blurb} picture={<GoalsPicture kind={id} />}
+                action={<Button size="sm" variant="outline" className="shrink-0" onClick={() => void use(id)}>Use this…</Button>} />
+            ))}
+          </ul>
+        </section>
+      )}
       <Dialog open={!!destination} onOpenChange={(o) => { if (!o) setDestination(null); }}>
         <DialogContent>
           <DialogTitle>Add it to…</DialogTitle>

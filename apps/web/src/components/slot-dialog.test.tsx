@@ -113,4 +113,19 @@ describe("the Preview frame at the panel's width", () => {
     await choose(String(data.metrics[0].id));
     expect(panel()!.querySelector("[data-testid=preview]")!.getAttribute("data-width")).toBe("280");
   });
+
+  it("offers a Goals widget only the Ratings, and starts from none of the numbers at hand", async () => {
+    const [a, b] = data.metrics;
+    const ratings = [{ ...a, id: 9001, name: "Delivery", kind: "rating" }, { ...b, id: 9002, name: "Hiring", kind: "rating" }] as typeof data.metrics;
+    const mixed = { ...data, metrics: [...data.metrics, ...ratings] };
+    const Both = () => { fill = useSlotFill(mixed); return <>{fill.dialog}</>; };
+    await act(async () => root.render(<SlideOverProvider><Both /></SlideOverProvider>));
+    // The Metric at hand (a plain number) starts the Slot of a plain view, not that of a Goals overview.
+    await act(async () => { void fill.complete({ type: "spec", template: "goals-overview", metricIds: [] }, [a.id]); }); await tick();
+    const names = [...panel()!.querySelectorAll("li")].map((li) => li.textContent);
+    expect(names.join(" ")).toContain("Delivery");
+    expect(names.join(" ")).toContain("Hiring");
+    expect(names.join(" ")).not.toContain(a.name);
+    expect([...panel()!.querySelectorAll<HTMLInputElement>("[role=checkbox][aria-checked=true]")]).toHaveLength(0);
+  });
 });

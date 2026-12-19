@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { saveMetricSet } from "./dashboard-metric-set";
 import { createDashboard, placeWidget } from "./dashboards";
+import { createMetric } from "./metrics";
 import { db } from "./db";
 import { RevealNeedsConfirm } from "./reveal-consent";
 import { share } from "./sharing";
@@ -48,6 +49,26 @@ describe("the Metrics of one Widget", () => {
     await saveMetricSet(as, d, []);
     await expect(setWidgetMetrics(as, widget, [b, a])).rejects.toEqual(expect.any(Forbidden));
     expect(await list(widget)).toEqual([b, c]);
+  });
+
+  it("offers a Goals widget only Ratings, and a plain widget no Rating", async () => {
+    const { w, sara, a, d, as } = await setUp();
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const rating = (await createMetric(as, { name: "Delivery", kind: "rating", scalePreset: "1-5" } as never, effects)).id;
+    const other = (await createMetric(as, { name: "Pipeline", kind: "rating", scalePreset: "1-5" } as never, effects)).id;
+    await saveMetricSet(as, d, [a, rating, other]);
+    const goals = await placeWidget(as, d, { type: "spec", template: "goals-overview" as never, metricIds: [rating], settings: {} });
+    const choice = await widgetMetricChoice(as, goals);
+    expect(choice.metrics.map((m) => m.name)).toEqual(["Delivery", "Pipeline"]);
+    expect(choice.ticked).toEqual([rating]);
+    // A plain number is not taken for a Goals widget, even from the Metric Set.
+    await expect(setWidgetMetrics(as, goals, [rating, a])).rejects.toEqual(expect.any(Forbidden));
+    await setWidgetMetrics(as, goals, [rating, other]);
+    expect(await list(goals)).toEqual([rating, other]);
+    // And the other way round: a scoreboard of numbers lists no Rating.
+    const numbers = await placeWidget(as, d, { type: "spec", template: "scoreboard" as never, metricIds: [a], settings: {} });
+    expect((await widgetMetricChoice(as, numbers)).metrics.map((m) => m.name)).not.toContain("Delivery");
+    void w; void sara;
   });
 
   it("is for those who edit the Dashboard", async () => {

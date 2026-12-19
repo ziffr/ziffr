@@ -40,6 +40,7 @@ import { SlideOverWindow } from "./slide-over-window";
 import { WhenVisible } from "./template-browser";
 import { TemplateMenu } from "./template-menu";
 import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
+import { GoalsPicture, type GoalsPictureKind } from "./goals-pictures";
 import { Fitted, ViewCard, ViewPicture, useViewsWith } from "./view-cards";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
@@ -83,7 +84,8 @@ function Cards(props: Props) {
   return <SeriesProvider ensure={ensure}><Offered {...props} data={data} ensure={ensure} /></SeriesProvider>;
 }
 
-type PickerRow = (r: { name: string; source: DropSource; disabled?: boolean; children: React.ReactNode }) => React.ReactNode;
+/** One Goals widget as a card with a picture (the same kind of card the other widgets have). */
+type GoalCard = (r: { id: string; name: string; blurb: string; picture: GoalsPictureKind; source: DropSource; disabled?: boolean }) => React.ReactNode;
 
 /** What each Goals widget that reads many Ratings is called in the picker, and the line under its "all my Ratings" row (spec 0124). */
 const MANY_RATINGS_OFFERS = {
@@ -93,37 +95,27 @@ const MANY_RATINGS_OFFERS = {
   "goals-check-ins": { title: "Check-in status", blurb: "Who has checked in, who is due, who is late" },
 } as const;
 
-/** The picker rows "all my Ratings" or "the ticked Ratings" for each of the given many-Ratings widgets, in the order given. */
-function manyRatingsRows(row: PickerRow, ticked: number[], kinds: (keyof typeof MANY_RATINGS_OFFERS)[], which: "all" | "ticked") {
+/** The cards "all my Ratings" or "the ticked Ratings" for each of the given many-Ratings widgets, in the order given. */
+function manyRatingsRows(show: GoalCard, ticked: number[], kinds: (keyof typeof MANY_RATINGS_OFFERS)[], which: "all" | "ticked") {
   return kinds.map((kind) => {
     const { title, blurb } = MANY_RATINGS_OFFERS[kind];
     const all = which === "all";
     const words = all ? "all my Ratings" : "the ticked Ratings";
-    return (
-      <li key={`${kind}-${which}`}>
-        {row({
-          name: `${title}, ${words}`,
-          disabled: !all && !ticked.length,
-          source: all ? { type: "spec", template: kind, metricIds: [], settings: { ratingSource: "all" } } : { type: "spec", template: kind, metricIds: ticked },
-          children: <><span className="break-words">{title}: {words}</span><span className="block text-xs text-muted-foreground">{all ? blurb : ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
-        })}
-      </li>
-    );
+    return show({
+      id: `${kind}-${which}`, name: `${title}, ${words}`, picture: kind, disabled: !all && !ticked.length,
+      source: all ? { type: "spec", template: kind, metricIds: [], settings: { ratingSource: "all" } } : { type: "spec", template: kind, metricIds: ticked },
+      blurb: all ? `${title}, ${words}. ${blurb}` : `${title}, ${words}. ${ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}`,
+    });
   });
 }
 
-/** The picker rows of a Goals heatmap (spec 0124): one rhythm per grid, so weekly and monthly Goals never share one; "all my Ratings" is offered per rhythm. */
-function heatmapRows(row: PickerRow, ticked: number[]) {
-  return ([["week", "all my weekly Ratings"], ["month", "all my monthly Ratings"], [null, "the ticked Ratings"]] as const).map(([way, words]) => (
-    <li key={words}>
-      {row({
-        name: `Goals heatmap, ${words}`,
-        disabled: !way && !ticked.length,
-        source: way ? { type: "spec", template: "goals-heatmap", metricIds: [], settings: { ratingSource: "all", heatmapPeriod: way } } : { type: "spec", template: "goals-heatmap", metricIds: ticked },
-        children: <><span className="break-words">Goals heatmap: {words}</span><span className="block text-xs text-muted-foreground">{way ? `Every Goal by ${way}, the last 8` : ticked.length ? `${ticked.length} ticked, one rhythm` : "Tick Ratings below to choose"}</span></>,
-      })}
-    </li>
-  ));
+/** The cards of a Goals heatmap (spec 0124): one rhythm per grid, so weekly and monthly Goals never share one; "all my Ratings" is offered per rhythm. */
+function heatmapRows(show: GoalCard, ticked: number[]) {
+  return ([["week", "all my weekly Ratings"], ["month", "all my monthly Ratings"], [null, "the ticked Ratings"]] as const).map(([way, words]) => show({
+    id: `goals-heatmap-${way ?? "ticked"}`, name: `Goals heatmap, ${words}`, picture: "goals-heatmap", disabled: !way && !ticked.length,
+    source: way ? { type: "spec", template: "goals-heatmap", metricIds: [], settings: { ratingSource: "all", heatmapPeriod: way } } : { type: "spec", template: "goals-heatmap", metricIds: ticked },
+    blurb: `Goals heatmap, ${words}. ${way ? `Every Goal by ${way}, the last 8` : ticked.length ? `${ticked.length} ticked, one rhythm` : "Tick Ratings below to choose"}`,
+  }));
 }
 
 function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboardId }: Props & { ensure: (ids: number[]) => Promise<void> }) {
@@ -215,31 +207,35 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
     onDragEnd: () => { setDrag(null); onDrag(null); },
   } : {});
 
-  const card = ({ id, name, blurb, why, source, picture, more }: { id: string; name: string; blurb?: string; why?: string | null; source: DropSource; picture: () => React.ReactNode; more?: React.ReactNode }) => {
-    const add = () => onAdd(source, startWith);
+  const card = ({ id, name, blurb, why, source, picture, more, disabled }: { disabled?: boolean; id: string; name: string; blurb?: string; why?: string | null; source: DropSource; picture: () => React.ReactNode; more?: React.ReactNode }) => {
+    const add = () => { if (!disabled) onAdd(source, startWith); };
     return (
       <ViewCard
         key={id}
+        aria-disabled={disabled || undefined}
         compact
         name={hl(name)}
         blurb={blurb}
         why={why}
         title={blurb}
         data-card={id}
-        {...drag(source)}
+        {...(disabled ? {} : drag(source))}
         // Dragged beside the dashboard; elsewhere the whole card is the way to add it.
-        onClick={onDrag ? undefined : add}
-        className={onDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}
+        onClick={onDrag || disabled ? undefined : add}
+        className={disabled ? "cursor-not-allowed opacity-60" : onDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"}
         picture={<WhenVisible className="flex min-w-0 items-center justify-center overflow-hidden max-sm:min-h-32 sm:h-28">{picture}</WhenVisible>}
         action={
           <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
             {more}
-            <Button variant="outline" size="icon-sm" className="max-lg:size-11" title="Add" aria-label={`Add ${name}`} onClick={add}><Plus aria-hidden /></Button>
+            <Button variant="outline" size="icon-sm" className="max-lg:size-11" title="Add" aria-label={`Add ${name}`} disabled={disabled} onClick={add}><Plus aria-hidden /></Button>
           </span>
         }
       />
     );
   };
+
+  /** A Goals widget's card: the same card as any widget, with a sketch of it drawn with made-up Goals. */
+  const show: GoalCard = ({ id, name, blurb, picture, source, disabled }) => card({ id, name, blurb, source, disabled, picture: () => <GoalsPicture kind={picture} /> });
 
   /** A line of the list: dragged or tapped like a card, with + for the next free place. */
   const row = ({ name, source, onPointerEnter, children, more, disabled }: { name: string; source: DropSource; onPointerEnter?: () => void; disabled?: boolean; children: React.ReactNode; more?: React.ReactNode }) => {
@@ -344,47 +340,43 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
         </ul>
       ), "On its own, as Number + sparkline.")}
       {goals.length > 0 && fold("goals", "Goals", goals.length, all.goals.length, (
-        <ul className="space-y-0.5">
-          {manyRatingsRows(row, ticked, ["goals-overview"], "all")}
-          {manyRatingsRows(row, ticked, ["goals-overview"], "ticked")}
-          {/* Then and now (spec 0124): Ratings that share ONE Scale, so each Scale the person's Ratings use is its own offer; the ticked Ratings are offered when they all share one. */}
-          {scaleGroups.map((g) => (
-            <li key={g.key}>
-              {row({
-                name: `Then and now, all Ratings on ${g.words}`,
-                source: { type: "spec", template: "goals-then-now", metricIds: [], settings: { ratingSource: "all", thenNowScale: g.key } },
-                children: <><span className="break-words">Then and now: all Ratings on {g.words}</span><span className="block text-xs text-muted-foreground">{g.count} {g.count === 1 ? "Rating" : "Ratings"}, start of quarter to now</span></>,
-              })}
-            </li>
-          ))}
-          {tickedKey && (
-            <li>
-              {row({
-                name: "Then and now, the ticked Ratings",
-                source: { type: "spec", template: "goals-then-now", metricIds: ticked, settings: { thenNowScale: tickedKey } },
-                children: <><span className="break-words">Then and now: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length} ticked, all on one Scale</span></>,
-              })}
-            </li>
-          )}
-          {manyRatingsRows(row, ticked, ["goals-below-target", "goals-changes", "goals-check-ins"], "all")}
-          {manyRatingsRows(row, ticked, ["goals-below-target", "goals-changes", "goals-check-ins"], "ticked")}
-          {heatmapRows(row, ticked)}
-          {goals.map((m) => (
-            <li key={m.id} className="flex items-center gap-1">
-              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview, Check-in status or heatmap`}>
-                <Checkbox aria-label={`Tick ${m.name} for a Goals overview, Check-in status or heatmap`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
-                  onCheckedChange={() => setTicked((t) => (t.includes(m.id) ? t.filter((x) => x !== m.id) : [...t, m.id]))} />
-              </label>
-              <div className="min-w-0 flex-1">
-                {row({
-                  name: m.name,
-                  source: { type: "spec", template: "goal", metricIds: [m.id] },
-                  children: <><span className="break-words">{hl(m.name)}</span><span className="block text-xs text-muted-foreground">Goal tile</span></>,
-                })}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-3">
+          <ul className={CARDS}>
+            {manyRatingsRows(show, ticked, ["goals-overview"], "all")}
+            {manyRatingsRows(show, ticked, ["goals-overview"], "ticked")}
+            {/* Then and now (spec 0124): Ratings that share ONE Scale, so each Scale the person's Ratings use is its own offer; the ticked Ratings are offered when they all share one. */}
+            {scaleGroups.map((g) => show({
+              id: `then-now-${g.key}`, name: `Then and now, all Ratings on ${g.words}`, picture: "goals-then-now",
+              source: { type: "spec", template: "goals-then-now", metricIds: [], settings: { ratingSource: "all", thenNowScale: g.key } },
+              blurb: `Then and now, all Ratings on ${g.words}. ${g.count} ${g.count === 1 ? "Rating" : "Ratings"}, start of quarter to now`,
+            }))}
+            {tickedKey && show({
+              id: "then-now-ticked", name: "Then and now, the ticked Ratings", picture: "goals-then-now",
+              source: { type: "spec", template: "goals-then-now", metricIds: ticked, settings: { thenNowScale: tickedKey } },
+              blurb: `Then and now, the ticked Ratings. ${ticked.length} ticked, all on one Scale`,
+            })}
+            {manyRatingsRows(show, ticked, ["goals-below-target", "goals-changes", "goals-check-ins"], "all")}
+            {manyRatingsRows(show, ticked, ["goals-below-target", "goals-changes", "goals-check-ins"], "ticked")}
+            {heatmapRows(show, ticked)}
+          </ul>
+          <ul className="space-y-0.5">
+            {goals.map((m) => (
+              <li key={m.id} className="flex items-center gap-1">
+                <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview, Check-in status or heatmap`}>
+                  <Checkbox aria-label={`Tick ${m.name} for a Goals overview, Check-in status or heatmap`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
+                    onCheckedChange={() => setTicked((t) => (t.includes(m.id) ? t.filter((x) => x !== m.id) : [...t, m.id]))} />
+                </label>
+                <div className="min-w-0 flex-1">
+                  {row({
+                    name: m.name,
+                    source: { type: "spec", template: "goal", metricIds: [m.id] },
+                    children: <><span className="break-words">{hl(m.name)}</span><span className="block text-xs text-muted-foreground">Goal tile</span></>,
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
       {!data.plan?.goals && !query && (
         <p className="px-2 text-xs text-muted-foreground" data-testid="goals-plan-note">Ratings and Goals are part of a paid plan. <PhoneAwareLink plain href="/settings/plan" className="underline">See plans</PhoneAwareLink></p>
