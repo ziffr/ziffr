@@ -11,7 +11,7 @@ import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { runAsk, type LoopDeps } from "./loop";
 import { realProposeEnv } from "./propose-real";
-import { periodOf, toolsAs } from "./reads";
+import { periodOf, previousOf, toolsAs, visibleNames } from "./reads";
 
 /** The real dependencies of the loop. */
 export const realDeps: LoopDeps = {
@@ -20,6 +20,7 @@ export const realDeps: LoopDeps = {
   record: (actor, r) => recordAsk(actor, r),
   chat: (provider, key, request) => modelChat(provider, key, request),
   tools: toolsAs,
+  names: visibleNames,
   propose: realProposeEnv,
   async writer(actor) {
     const [style, yearStart] = await Promise.all([numberStyleOf(actor.workspaceId), yearStartOf(actor.workspaceId)]);
@@ -27,6 +28,7 @@ export const realDeps: LoopDeps = {
       value: (f, v) => formatValue({ decimals: f.decimals, unit: f.unit, unit_position: f.unit_position } as never, v, style),
       period: (f, start) => periodLabel(start, f.period as never, yearStart),
       resolve: (f, day) => periodOf(actor, f, day),
+      previous: previousOf,
     };
   },
   now: () => Date.now(),

@@ -9,7 +9,7 @@ import { listAnalysesWithKey, listHeadsUpsWithKey, listTakeawaysWithKey, runAnal
 import { listWorkflowNames, periodTimeline, workflowPeriods } from "@ziffr/core/period-timeline";
 import { schedule } from "@ziffr/core/schedule";
 import { findMetrics } from "@ziffr/core/search";
-import { periodStart } from "@ziffr/core/periods";
+import { periodStart, shiftPeriod } from "@ziffr/core/periods";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { giveResult, MAX_VALUES, noteTakeaway, OutOfTime, READ_TOOLS, type Budget, type Facts, type MetricFact, type RunTool } from "./tools";
 
@@ -131,4 +131,25 @@ export async function periodOf(actor: Actor, f: MetricFact, day: string): Promis
   if (f.values.has(day)) return day;
   if (!DAY.test(day)) return null;
   try { return periodStart(day, f.period as never, await yearStartOf(actor.workspaceId)); } catch { return null; }
+}
+
+/** The period before one, for a "change" marker: the Metric's own previous period start, computed by Ziffr and never by the model. */
+export const previousOf = async (f: MetricFact, start: string): Promise<string | null> => {
+  try { return shiftPeriod(start, f.period as never, -1); } catch { return null; }
+};
+
+/** Every Metric name and Other Name the asker may see (the same visibility as list_metrics; at most 1,000 Metrics), for the typed-count check of the reply: a name that looks like a count ("3 Metrics") is not a figure. Only what the asker sees, so nothing is revealed that a tool would not. */
+export async function visibleNames(actor: Actor, budget?: Budget): Promise<string[]> {
+  const ka = readerOf(actor);
+  const names: string[] = [];
+  let after: number | null = null;
+  for (let page = 0; page < 10; page++) {
+    // Inside the question's wall time: where it is short, the list is empty (every typed count is then refused).
+    if (budget && budget.remainingMs() <= TIME_KEPT_MS * 3) return [];
+    const r = await listMetrics(ka, { after, limit: 100, includeHidden: true });
+    for (const m of r.items) names.push(m.name, ...(m.other_names ?? []));
+    if (r.next === null) break;
+    after = r.next;
+  }
+  return names.filter((n) => typeof n === "string" && n);
 }
