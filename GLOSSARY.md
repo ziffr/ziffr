@@ -1129,6 +1129,10 @@ _Avoid_: Command, pending action, draft (a Share Proposal is a sharing prepared 
 The Workspace setting, off by default, under which Ask Ziffr may prepare Chat Proposals for the Workspace's people. Set by an Owner or Admin.
 _Avoid_: Write mode, actions
 
+**Chat Memory** (proposed, spec 0128):
+The last 10 questions and answers of one person with Ask Ziffr in one chat app and Workspace, kept sealed for the time the Workspace chose (Off, 1 hour, 24 hours, 7 days) so a follow-up question works. Never another person's, never a tool result. Erased by the person writing "forget this", with the person, and by the sweep after its time. An Owner or Admin sets the time (and the Model quality, Fast and cheap or Better); until they have saved it once the memory stays Off.
+_Avoid_: chat history, context, conversation log (the log of questions is Ask Ziffr's own)
+
 **Round-up**:
 The one message Ziffr builds for the asker from the Metrics they may see (the core's `roundupFor` returns it as data; a chat app only draws it): what moved against the period before with its Attainment, what is missing, what is unusual, Heads-ups and Takeaways, with links. No model, no cost, nothing sent to anyone else.
 _Avoid_: Digest, summary, report, briefing

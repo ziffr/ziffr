@@ -258,6 +258,10 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   // Ask Ziffr (spec 0119, Privacy): the person's own questions still in the log, opened, and the counts of their days. Only their own rows.
   const askRows = await rows(budget, "questions to Ask Ziffr", mine("ask_log"));
   const openAsk = new Map((sight && names.complete ? await opened("ask_log", ws, askRows) ?? [] : []).map((r) => [r.id, r]));
+  // The person's own remembered conversation (spec 0128): the questions only, like the log; the answers may hold figures they can no longer see.
+  const memoryRows = await rows(budget, "Ask Ziffr memory", mine("ask_dialog_turns"));
+  const openMemory = new Map((sight && names.complete ? await opened("ask_dialog_turns", ws, memoryRows) ?? [] : []).map((r) => [r.id, r]));
+  const memoryQuestion = (id: unknown) => { try { return scrub((JSON.parse(String(openMemory.get(id)?.words ?? "")) as Record<string, unknown>).question); } catch { return undefined; } };
   const askCounts = await rows(budget, "Ask Ziffr counts", mine("ask_usage_days"), "day");
   const askWords = (id: unknown) => {
     try {
@@ -309,6 +313,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
       return { date: r.created_at, channel: r.connector, kind: r.kind, ...(o ? { subject: scrub(o.subject), ...(OWN_TEXT_KINDS.has(r.kind as string) ? { text: scrub(o.body) } : {}) } : {}) };
     }),
     questionsToAskZiffr: askRows.map((r) => (openAsk.has(r.id) ? { date: r.asked_at, deletedAfter: r.delete_after, ...askWords(r.id) } : hidden(r.asked_at, "You asked Ask Ziffr a question."))),
+    askZiffrMemory: memoryRows.map((r) => (openMemory.has(r.id) ? { app: r.app, date: r.created_at, deletedAfter: r.delete_after, question: memoryQuestion(r.id) } : { app: r.app, date: r.created_at, hidden: true })),
     askZiffrCounts: askCounts.map((r) => ({ day: r.day, questions: r.questions, inputTokens: r.input_tokens, outputTokens: r.output_tokens, refusals: r.refusals })),
     powerPointFiles: files.map((f) => ({ ...(openFiles.get(f.id)?.name ? { name: openFiles.get(f.id)!.name } : {}), uploaded: f.created_at, replaced: f.updated_at })),
     accessKeys: keys.map((k) => ({ ...(sight ? { name: k.name, may: ((k.scopes ?? []) as Scope[]).map((s) => SCOPE_LABEL[s] ?? s) } : {}), kind: k.kind, created: k.created_at, expires: k.expires_on, revoked: k.revoked_at, lastUsed: k.last_used_at })),
