@@ -27,7 +27,7 @@ const PURE = new Set([
   // A Rating's Target Step and how it is judged (spec 0122): pure, no database.
   "rating-target",
   // The kinds of widget that hold Ratings, and the roll-up of many Ratings by tone (spec 0124): pure, no database, no Actor.
-  "rating-widget-kinds", "goals-rollup", "goals-below-target-rollup", "goals-changes-rollup", "check-in-words",
+  "rating-widget-kinds", "goals-rollup", "goals-below-target-rollup", "goals-changes-rollup", "check-in-words", "goals-heatmap-rollup",
   // The Then and now roll-up and the key of one Scale (spec 0124): pure, no database, no Actor.
   "goals-then-now-rollup",
 ]);

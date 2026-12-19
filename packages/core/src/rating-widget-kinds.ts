@@ -16,10 +16,13 @@ export const CHECK_INS_KIND = "goals-check-ins";
 /** Then and now: many Ratings that share one Scale, chosen or "all with this Scale". */
 export const GOALS_THEN_NOW_KIND = "goals-then-now";
 
+/** The Goals heatmap: many Ratings of one cadence, a grid of Goals by period. */
+export const GOALS_HEATMAP_KIND = "goals-heatmap";
+
 /** The kinds that hold exactly one Rating. */
 export const ONE_RATING_KINDS: readonly string[] = [GOAL_KIND];
 /** The kinds that declare they may hold several Ratings. The next widgets of spec 0124 (heatmap, What changed ...) are added here, and only here. */
-export const MANY_RATINGS_KINDS: readonly string[] = [GOALS_OVERVIEW_KIND, GOALS_BELOW_TARGET_KIND, GOALS_CHANGES_KIND, CHECK_INS_KIND, GOALS_THEN_NOW_KIND];
+export const MANY_RATINGS_KINDS: readonly string[] = [GOALS_OVERVIEW_KIND, GOALS_BELOW_TARGET_KIND, GOALS_CHANGES_KIND, CHECK_INS_KIND, GOALS_THEN_NOW_KIND, GOALS_HEATMAP_KIND];
 /** Every kind that may hold a Rating: the only place that says so. */
 export const RATING_WIDGET_KINDS: readonly string[] = [...ONE_RATING_KINDS, ...MANY_RATINGS_KINDS];
 
@@ -35,4 +38,4 @@ export const namesPeople = (template: string | null | undefined): boolean => tem
 export const MANY_RATINGS_MAX = 24;
 
 /** The widget titles told when one of these is left out of a Dashboard template or a Pack, by kind. */
-export const RATING_WIDGET_TITLES: Record<string, string> = { [GOAL_KIND]: "A Goal tile", [GOALS_OVERVIEW_KIND]: "A Goals overview", [GOALS_BELOW_TARGET_KIND]: "A Below target widget", [GOALS_CHANGES_KIND]: "A What changed widget", [CHECK_INS_KIND]: "A Check-in status", [GOALS_THEN_NOW_KIND]: "A Then and now" };
+export const RATING_WIDGET_TITLES: Record<string, string> = { [GOAL_KIND]: "A Goal tile", [GOALS_OVERVIEW_KIND]: "A Goals overview", [GOALS_BELOW_TARGET_KIND]: "A Below target widget", [GOALS_CHANGES_KIND]: "A What changed widget", [CHECK_INS_KIND]: "A Check-in status", [GOALS_THEN_NOW_KIND]: "A Then and now", [GOALS_HEATMAP_KIND]: "A Goals heatmap" };

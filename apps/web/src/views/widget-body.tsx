@@ -20,6 +20,7 @@ import { useEffect, useState, type ComponentProps } from "react";
 import { WhenSeen } from "@/components/when-seen";
 import { DesignView } from "./design-view";
 import { DesignBoundary } from "./design-boundary";
+import { GoalsHeatmap } from "./goals-heatmap";
 import { GoalsOverview } from "./goals-overview";
 import { GoalsThenNow } from "./goals-then-now";
 import { GoalsChanges } from "./goals-changes";
@@ -107,6 +108,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   if (widget.template === "goals-changes") return <GoalsChanges widget={widget} data={data} forPerson={forPerson} />;
   // The Check-in status names people: asked of the server for this person on a live dashboard; a Snapshot or deck draws only counts (goals-check-ins.tsx).
   if (widget.template === "goals-check-ins") return <GoalsCheckIns widget={widget} data={data} forPerson={forPerson} />;
+  if (widget.template === "goals-heatmap") return <GoalsHeatmap widget={widget} data={data} forPerson={forPerson} />;
   // A widget of "all Metrics tagged X" with nothing this viewer may see says so, and nothing about what they may not (spec 0038).
   if (widget.settings.tagSource && widget.metric_ids.length === 0) return <TagEmpty view={widget.settings.tagView} />;
   if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;

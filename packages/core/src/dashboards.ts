@@ -40,6 +40,7 @@ import { checkTagSource } from "./tag-widgets";
 import { cleanRatingSource } from "./goals-overview";
 import { keepThenNowScale } from "./goals-then-now";
 import { holdsManyRatings } from "./rating-widget-kinds";
+import { PERIODS } from "./periods";
 import { tagSourceId, takesTagSource, withoutNestedTagSources } from "./tag-source";
 import { SLOPE_CHOICES } from "./view-design";
 import type { TeamTemplate, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
@@ -92,6 +93,8 @@ function settings(s: unknown): WidgetSettings {
   if (v.scaleAs !== undefined && v.scaleAs !== "bar" && v.scaleAs !== "gauge") throw new Error("A Goal tile shows its Scale as a bar or a gauge.");
   // The Scale a Then and now draws (spec 0124): an opaque key of 16 hex characters; cleanRatingSource keeps it only where it means something, keepThenNowScale only when a Rating the person chose or sees is on that Scale.
   if (v.thenNowScale !== undefined && (typeof v.thenNowScale !== "string" || !/^[0-9a-f]{16}$/.test(v.thenNowScale))) throw new Error("A Then and now draws one Scale.");
+  // The one cadence a Goals heatmap draws (spec 0124): a known period word, never other text.
+  if (v.heatmapPeriod !== undefined && !(PERIODS as readonly unknown[]).includes(v.heatmapPeriod)) throw new Error("A Goals heatmap draws a day, week, month, quarter or year.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
   if (v.compareTarget !== undefined && typeof v.compareTarget !== "boolean") throw new Error("A widget shows its target or hides it.");
   // A pinned analysis (spec 0100 ticket 7b) is only a recipe the one reader rebuilds: a Method, Metric ids, numbers; nothing else is kept.

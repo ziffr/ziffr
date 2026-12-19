@@ -205,6 +205,11 @@ Add it from the widget panel under **Goals** (paid plans, like the Goal tile): *
 The start of the quarter is the latest check-in on or before the day the quarter began, in your Workspace's own quarters. A Goal that had none then starts from its first check-in after it, and the list says so. A Goal with only one check-in, with nothing new since the quarter began, or with Not applicable at either end is not drawn; it is listed in words with the reason.
 
 One chart holds Ratings of one Scale only, because lines on one axis must mean the same thing. Ratings with other Steps, other words or the other direction (Polarity) are never drawn on it; add one Then and now for each Scale. Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all Ratings on** a Scale shows every Rating you can see with that Scale, worked out again each time it is drawn, so one you lose sight of is gone with no trace in the names; or tick up to 24 Ratings of one Scale and add **the ticked Ratings**. Then and now is left out when a Dashboard is saved as a template or a Starter Kit. One of **all Ratings** is not shown in a View Link or a Snapshot, because they carry only the Ratings they were made with.
+### A Goals heatmap
+
+A **Goals heatmap** shows how many Ratings went over the last 8 periods. Every row is a Goal, every column a period, and each cell has the colour of that period's Step with the Step written in it (the number, or Y, M or N for Yes, Maybe and No), so colour is never the only sign. A dashed empty cell means nobody checked in; a grey "n/a" means Not applicable. Under each Goal's name its Scale is written in small words, and pressing the row opens that Rating's page.
+
+One heatmap draws one rhythm, weekly or monthly, so Goals that check in at another rhythm are not shown and a line says how many. Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all my weekly Ratings**, **all my monthly Ratings**, or tick up to 24 Ratings and add **the ticked Ratings**. To change the rhythm later open the widget's menu and choose **Show Goals checked in**. All my Ratings is worked out again each time it is drawn, so a Rating you may not see leaves no trace. On a phone the names stay in view while the periods scroll sideways inside the widget, opening on the latest ones; the page itself never scrolls sideways. A Goals heatmap is left out of templates and Starter Kits, and one of **all my Ratings** is not shown in a View Link or a Snapshot.
 
 ### Filling a Widget Template's Slots
 
@@ -534,7 +539,7 @@ To step through Widgets, use the arrow keys, the space bar, Page Up and Page Dow
 | **What it is for** | One line, such as "The monthly numbers for one region". |
 | **Places to fill** | One Slot for each Metric, however many Widgets show it; a Widget of all Metrics tagged X becomes one "one or more" Slot called "Tagged Metrics" (rename it if you like, but everyone in the Workspace reads the name), since a template names no Tag. "Now:" says which Metric it holds. Give each a name, such as "Revenue metric"; an empty one is called "Metric 1", "Metric 2" and so on. The whole Workspace reads these names, also people who cannot see the Metrics, so the fields start empty. |
 
-A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles, Goals overviews, Below target widgets, What changed widgets, Check-in statuses, Then and now charts and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
+A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles, Goals overviews, Below target widgets, What changed widgets, Check-in statuses, Then and now charts, Goals heatmaps and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
 
 ## Sharing
 

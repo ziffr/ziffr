@@ -249,6 +249,19 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
           </K.SubContent>
         </K.Sub>
       )}
+      {widget.template === "goals-heatmap" && editable && widget.id && (
+        // The one rhythm the grid draws (spec 0124): Goals that check in at another rhythm are not drawn in it.
+        <K.Sub>
+          <K.SubTrigger className="min-h-11"><Scale /> Show Goals checked in</K.SubTrigger>
+          <K.SubContent>
+            {([["week", "Weekly"], ["month", "Monthly"], ["quarter", "Quarterly"]] as const).map(([way, label]) => (
+              <K.Item key={way} className="min-h-11" onClick={() => change({ settings: { ...widget.settings, heatmapPeriod: way } })}>
+                <Check aria-hidden className={widget.settings.heatmapPeriod === way ? "" : "invisible"} /> {label}
+              </K.Item>
+            ))}
+          </K.SubContent>
+        </K.Sub>
+      )}
       {widget.template === "slope" && editable && widget.id && (
         <K.Sub>
           <K.SubTrigger><Scale /> Compare</K.SubTrigger>

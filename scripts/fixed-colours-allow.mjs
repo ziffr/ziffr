@@ -4,6 +4,10 @@
 // An entry whose file no longer holds a fixed colour fails the check, so this list cannot go stale.
 
 export const ALLOWED = [
+  // The Goals heatmap writes a Step on a cell filled in the tone of that Step; the owner-approved look pairs white ink with the green and red fills and dark ink
+  // with the amber one, a pair that must stay readable in every look.
+  { path: "apps/web/src/views/goals-heatmap.tsx", why: "ink on a Step cell is paired with its tone fill for contrast in every look" },
+
   // The four Appearance swatches (Light, Dark, System, High contrast) are drawn in fixed colours on purpose: each must show
   // its own look whatever look the page is drawn in.
   { path: "apps/web/src/app/settings/appearance/form.tsx", why: "the Appearance swatches show each look in its own fixed colours" },
