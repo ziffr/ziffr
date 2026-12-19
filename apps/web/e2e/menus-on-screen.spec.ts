@@ -35,10 +35,6 @@ const SCREENS: Screen[] = [
  * If the menu measures clean, the run fails so the line is removed.
  */
 const FIXME: { screen: string; menu: string; size: string; theme: string; reason: string }[] = [
-  { screen: "metric", menu: "chart point", size: "desktop-1280x800", theme: "any", reason: "The ask-and-assign box opens below the window and the page does not scroll it into view (up to 13 px below the window)" },
-  { screen: "metric", menu: "chart point", size: "narrow-900x700", theme: "any", reason: "The ask-and-assign box opens below the window and the page does not scroll it into view (up to 133 px below the window)" },
-  { screen: "metric", menu: "chart point", size: "phone-390x844", theme: "any", reason: "The ask-and-assign box opens below the window and the page does not scroll it into view (up to 324 px below the window)" },
-  { screen: "metric", menu: "chart point", size: "small-phone-320x640", theme: "any", reason: "The ask-and-assign box opens below the window and the page does not scroll it into view (up to 134 to 202 px below the window)" },
 ];
 
 /** Takes a Snapshot the way a person does (dashboard, More, Snapshots, Take a Snapshot…) in a desktop window, and returns its address. */
