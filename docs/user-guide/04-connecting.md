@@ -141,6 +141,23 @@ A question is never recorded as a value. If a message holds one Metric and one n
 
 On a Team or Business plan, a Workspace that has connected its own Model Key can have Ziffr answer open questions in your direct message too. Ziffr first says "One moment, I am looking…", then sends the answer. It answers one question at a time per person: a second one while the first runs gets "I am still on your last question" and is not counted. The answer is built only from numbers you may see, and in a Slack channel or a group Ziffr still gives the fixed line.
 
+#### Doing things by chat (Chat writes)
+
+Where your Workspace has switched on **Chat writes**, you can also ask Ziffr in your direct message to **record a value** or to **take one back**, for example "set revenue for August to 42". Chat writes is **off to begin with**, even where Ask Ziffr is on. An Owner or Admin switches it on in [Workspace settings](16-workspace-settings.md#ask-ziffr), and only where Ask Ziffr has its key. If Ziffr shows you no confirmation in your chat app, it is off for your Workspace.
+
+What happens, step by step:
+
+1. You write what you want. Ziffr never records from your words alone.
+2. Ziffr shows you what it would do, in its own words: the Metric, the period, the number and, where one is there, what stands now ("Record 42 for Revenue, August 2026? Now: 39."). Ziffr writes this text itself, not the AI model, so you read what will really happen. With several values the list shows each one. A number only counts if you wrote it with digits in your message.
+3. You press **Yes** or **No** (Slack, Telegram and Microsoft Teams). Nothing is recorded until you press Yes. Only you can press it, in the same chat, on that message, within 10 minutes. After that the buttons say it took too long and nothing happens.
+4. Ziffr records it as you, with your own rights, and tells you what it did. To take a value back, ask for "undo": Ziffr shows what it would take back and asks you first.
+
+On **WhatsApp**, which has no buttons, you answer by typing: reply to Ziffr's message with `yes` (or `y`, or `ja`) or `no` (or `nein`). The reply must quote that message and say nothing else; "yes, but 43" does nothing and the proposal stays open.
+
+If the value changed while you were deciding (someone else recorded one), Ziffr says "That changed while you were deciding", shows what stands now and records nothing. Say it again if you still want it. If a value would wait for approval, the summary says so before you press.
+
+What Ziffr **never** does in chat: delete anything, share anything, approve or send back a value, or change who may see what. It records values and takes recorded values back, nothing else. A day allows a limited number of prepared changes and values for you and for the Workspace (see [Workspace settings](16-workspace-settings.md#ask-ziffr)); whoever has used them is told so, and it starts again at midnight. Switching Ask Ziffr or Chat writes off also stops a change that is waiting for a Yes.
+
 If you have not linked your account yet, Ziffr only asks you to link it. If you are in several Workspaces, the answer names the Workspace it is about; see [Chat apps when you are in several Workspaces](#chat-apps-when-you-are-in-several-workspaces). In Slack, a slash command typed in a channel shows a fixed line pointing to your direct message, with no numbers. WhatsApp stays a preview where it is switched on. It answers these same questions in your direct chat, and only while the 24-hour window is open (you wrote to it within the last 24 hours).
 
 ### Send yourself a test message
