@@ -67,13 +67,15 @@ describe("makeRecoveryCodes", () => {
 });
 
 describe("useRecoveryCode", () => {
+  // A fresh address per run: the limit of 20 tries an hour per address would otherwise trip on repeated runs.
+  const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
   it("works once and voids the others, and writes audit lines without the code", async () => {
     const a = await admin();
     const codes = await makeRecoveryCodes({ personId: a, assurance: aal2() });
     const actor = { personId: a, assurance: aal1 };
-    expect(await useRecoveryCode(actor, "203.0.113.7", codes[3].toLowerCase())).toBe("ok");
-    expect(await useRecoveryCode(actor, "203.0.113.7", codes[3])).toBe("wrong");
-    expect(await useRecoveryCode(actor, "203.0.113.7", codes[4])).toBe("wrong");
+    expect(await useRecoveryCode(actor, ip, codes[3].toLowerCase())).toBe("ok");
+    expect(await useRecoveryCode(actor, ip, codes[3])).toBe("wrong");
+    expect(await useRecoveryCode(actor, ip, codes[4])).toBe("wrong");
     expect(await recoveryCodesLeft(actor)).toBe(0);
     expect(await kinds(a, "second_factor.recovered")).toHaveLength(1);
     expect(await kinds(a, "second_factor.verified")).toHaveLength(1);
