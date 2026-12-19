@@ -27,6 +27,12 @@ const numbered = (list: ChatWorkspace[], skip?: string) => list.flatMap((w, i) =
 /** Tells the current Workspace and lists the others (no argument), or switches to the one named by number or exact name
  * and confirms (an argument). `place.within` is the Workspaces the adapter proved this chat for. */
 export async function chatWorkspaceAnswer(actor: Actor, place: ChatPlace, argument: string): Promise<ChatWorkspaceAnswer> {
+  const a = await answerWithSlash(actor, place, argument);
+  // Slack takes every message that starts with a slash as a command of its own: there the word alone is the way.
+  return place.app === "slack" ? { ...a, text: a.text.replace(/\/workspace/g, "workspace") } : a;
+}
+
+async function answerWithSlash(actor: Actor, place: ChatPlace, argument: string): Promise<ChatWorkspaceAnswer> {
   const list = await chatWorkspacesOf(actor, place);
   if (!list.length) return { outcome: "refused", text: NONE };
   if (argument) {
@@ -54,7 +60,11 @@ export async function chosenChatWorkspace(actor: Actor, place: ChatPlace): Promi
 }
 
 /** The refusal of an unasked value from an account that could send in several Workspaces and has chosen none. */
-export const chooseWorkspaceHint = (how: string) => `Nothing was recorded: this account is connected in more than one Workspace, so Ziffr cannot tell which one this is for. ${how} Or send /workspace to choose.`;
+export const chooseWorkspaceHint = (how: string, app?: ChatPlace["app"]) => {
+  const lead = "Nothing was recorded: this account is connected in more than one Workspace, so Ziffr cannot tell which one this is for.";
+  // Slack swallows a message that starts with a slash, so there the word alone is named.
+  return app === "slack" ? `${lead} ${how.replace(/\.$/, "")}, or send the word workspace to choose.` : `${lead} ${how} Or send /workspace to choose.`;
+};
 
 /** Puts the Workspace's name in front of an answer to a value that went to the Current Workspace of a person who has
  * several, so every answer says where it went. */

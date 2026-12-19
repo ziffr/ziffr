@@ -16,7 +16,7 @@ import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, read
 import { answerUnasked } from "./chat-route";
 import { languageOf } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
-import { chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
+import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson, workspaceCommandOf } from "./chat-workspace-command";
 import { slackEscape } from "./connectors/slack";
 import { claimKeptMessage, discardKeptMessage, listKeptMessages } from "./kept-messages";
 import { mayAnswer } from "./practice";
@@ -81,6 +81,15 @@ async function sendersAmong(bot: SlackBot, user: string): Promise<Actor[]> {
   return ofOnePerson(found.filter((a): a is Actor => a !== null));
 }
 
+/** Of the proven senders, those whose Workspace takes values unasked (Quick add on). */
+async function quickAddOpen(among: Actor[]): Promise<Actor[]> {
+  const on = await Promise.all(among.map((a) => quickAddOf(a.workspaceId)));
+  return among.filter((_, i) => on[i]);
+}
+
+/** The place the chat Workspace choice is kept for: this Slack team, within the Workspaces proven for the person. */
+const slackPlace = (bot: SlackBot, open: Actor[]) => ({ app: "slack", teamKey: bot.teamId, within: open.map((a) => a.workspaceId) }) as const;
+
 /** Where a value sent without being asked goes (spec 0112, section e): the one Workspace the Slack user is linked in, or
  * where they are linked in several the one they chose with /workspace and may still use. Never guessed: with none chosen
  * (`several`) nothing is recorded and the person is told how to choose. `name` is set only where a choice decided it, so
@@ -92,10 +101,9 @@ async function unaskedWorkspace(bot: SlackBot, user: string): Promise<{ ws: stri
   // A link left over from a Workspace the person has since left proves nothing: one that still holds is the only one.
   if (among.length === 1) return { ws: among[0].workspaceId, name: null };
   if (among.length < 2) return null;
-  const on = await Promise.all(among.map((a) => quickAddOf(a.workspaceId)));
-  const open = among.filter((_, i) => on[i]);
+  const open = await quickAddOpen(among);
   if (open.length < 2) return null;
-  const chosen = await chosenChatWorkspace(open[0], { app: "slack", teamKey: bot.teamId, within: open.map((a) => a.workspaceId) });
+  const chosen = await chosenChatWorkspace(open[0], slackPlace(bot, open));
   return chosen ? { ws: chosen.id, name: chosen.name } : "several";
 }
 
@@ -106,11 +114,22 @@ export async function takeUnaskedSlack(
 ): Promise<SlackCaptureOutcome | null> {
   const { user, channel, text, quiet } = input;
   if (bot.workspaceId === DEMO_WORKSPACE_ID) return null;
+  // The word `workspace` (Slack swallows a slash typed in a message): read before anything is routed or recorded, only
+  // for a person proven in several Workspaces here; the answer names only those and goes to them alone.
+  const command = workspaceCommandOf(text);
+  if (command && !(await senderWorkspaceOf(bot, user))) {
+    const open = await quickAddOpen(await sendersAmong(bot, user));
+    if (open.length > 1) {
+      const answered = await chatWorkspaceAnswer(open[0], slackPlace(bot, open), command.argument);
+      if (!(await quiet())) await say({ ...bot, workspaceId: open[0].workspaceId }, channel, user, plainly(answered.text));
+      return "asked";
+    }
+  }
   const where = await unaskedWorkspace(bot, user);
   if (!where) return null;
   if (where === "several") {
     // Nothing is written; the refusal names no Workspace.
-    if (!(await quiet())) await say(bot, channel, user, plainly(chooseWorkspaceHint("Reply in the thread of a request.")));
+    if (!(await quiet())) await say(bot, channel, user, plainly(chooseWorkspaceHint("Reply in the thread of a request.", "slack")));
     return "hint";
   }
   const ws = where.ws;
