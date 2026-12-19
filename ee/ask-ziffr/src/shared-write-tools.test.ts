@@ -45,7 +45,20 @@ describe("the chat's propose_ tools", () => {
   it("are in the chat's tool list for the first set only; mark_task_done and reply stay later", () => {
     const given = PROPOSE_DEFS;
     expect(given.map((t) => t.name).sort()).toEqual([...FIRST_SET].sort());
-    for (const t of given) expect(t.input_schema, t.name).toEqual(proposeTools().find((p) => p.name === t.name)!.input_schema);
+    // The one intended difference: in chat the period is the person's own words (a string of 1 to 40 characters); the shared (MCP) schema keeps its stricter period. Everything else is identical.
+    const noPeriod = (schema: Record<string, unknown>): unknown => {
+      const props = { ...(schema.properties as Record<string, any>) };
+      delete props.period;
+      if (props.values?.items?.properties) props.values = { ...props.values, items: { ...props.values.items, properties: Object.fromEntries(Object.entries(props.values.items.properties).filter(([k]) => k !== "period")) } };
+      return { ...schema, properties: props };
+    };
+    const chatPeriod = (schema: Record<string, any>): any => schema.properties.values?.items?.properties?.period ?? schema.properties.period;
+    for (const t of given) {
+      const shared = proposeTools().find((p) => p.name === t.name)!.input_schema;
+      expect(noPeriod(t.input_schema), t.name).toEqual(noPeriod(shared));
+      const period = chatPeriod(t.input_schema);
+      if (period) expect(period, t.name).toMatchObject({ type: "string", minLength: 1, maxLength: 40 });
+    }
     for (const name of ["mark_task_done", "reply"]) expect(PROPOSE_DEFS.some((t) => t.name === `propose_${name}`)).toBe(false);
   });
 });
