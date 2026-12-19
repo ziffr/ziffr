@@ -39,7 +39,8 @@ export function GoalsHeatmapFactsView({ facts }: { facts: GoalsHeatmapFacts }) {
           {facts.rows.map((r) => (
             <Link key={r.id} href={`/metrics/${encodeURIComponent(r.slug)}`} className="group flex min-h-11 items-center gap-1 rounded-[var(--radius-control)] hover:bg-muted/50" data-testid="goals-heatmap-row">
               <span className="sticky left-0 z-10 flex min-h-11 w-[92px] shrink-0 flex-col justify-center bg-card pr-1 group-hover:bg-muted min-[400px]:w-[104px]">
-                <span className="break-words text-xs font-semibold leading-4 text-foreground">{r.name}</span>
+                {/* A very long name stops at two lines (the full name stays in the text the link is named from, and in the title), so a row stays short. */}
+                <span title={r.name} className="line-clamp-2 break-words text-xs font-semibold leading-4 text-foreground">{r.name}</span>
                 <span className="break-words text-xs leading-4 text-muted-foreground">{r.scale}</span>
               </span>
               {r.cells.map((cell, i) => <Cell key={facts.columns[i].start} cell={cell} column={facts.columns[i].label} />)}

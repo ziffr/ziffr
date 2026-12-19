@@ -114,4 +114,11 @@ describe("GoalTile", () => {
     expect(flagged).not.toContain("No check-in yet");
     expect(renderToStaticMarkup(<GoalTile metric={metric} data={data({ series: {}, goals: { 7: { note: null } } })} />)).toContain("No check-in yet");
   });
+  it("leaves its own name line out when the frame header already says it, and keeps the name for screen readers", () => {
+    const html = renderToStaticMarkup(<GoalTile metric={metric} data={data()} nameInFrame />);
+    expect(html).not.toContain("font-semibold text-foreground\">Team mood");
+    expect(html).toContain('aria-label="Team mood"');
+    expect(html).toContain(">On<");
+    expect(renderToStaticMarkup(<GoalTile metric={metric} data={data()} />)).toContain("font-semibold text-foreground\">Team mood");
+  });
 });
