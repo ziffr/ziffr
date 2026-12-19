@@ -132,14 +132,15 @@ In Slack, Telegram and Microsoft Teams you can ask Ziffr a question in your **di
 | `week`, `month`, "how are we doing?" (in Slack also `/ziffr`, `/ziffr week`) | The Round-up: what moved, what is missing, what is unusual, Heads-ups and Takeaways, with links. |
 | A Metric's name, with a period if you like: "revenue", "revenue august" | Its figure for that period, the period before and its Target, with a link. |
 | `my week`, "who has not answered" | What is due from you, and what is still open. |
-| `help` | A few examples and what Ziffr cannot answer. |
+| `help`, "how can you help me", "what can you do" | A few examples of what works, with or without a Model Key. |
+| `my Metrics`, "which metrics do i have" | The Metrics you may see, each with its period and latest value (the first 15, then "and N more"), with a link. Hidden Metrics and ones you may not see are left out. |
 | `undo` | Takes back the last value you sent from that chat. |
 
 A question is never recorded as a value. If a message holds one Metric and one number, Ziffr asks "Did you mean to record 42 for Revenue?" with **Yes** and **No**, and records nothing until you press Yes. A name Ziffr does not know, or one of a Metric you may not see, gets the same "I do not know a Metric called that"; Ziffr never says that a hidden Metric exists.
 
 "I cannot answer that here" means the question is not one of the above. Ziffr says what does work. For open questions, connect your own assistant ([An AI assistant](#an-ai-assistant)).
 
-On a Team or Business plan, a Workspace that has connected its own Model Key can have Ziffr answer open questions in your direct message too. Ziffr first says "One moment, I am looking…", then sends the answer. It answers one question at a time per person: a second one while the first runs gets "I am still on your last question" and is not counted. The answer is built only from numbers you may see, and in a Slack channel or a group Ziffr still gives the fixed line.
+On a Team or Business plan, a Workspace that has connected its own Model Key can have Ziffr answer open questions in your direct message too. Ziffr first says "One moment, I am looking…", then sends the answer. It answers one question at a time per person: a second one while the first runs gets "I am still on your last question" and is not counted. The answer is built only from numbers you may see. Where Ziffr cannot check any part of what the assistant wrote and has no figure to show, it gives the same "I cannot answer that here" line with what does work, never only "I could not check part of this". In a Slack channel or a group Ziffr still gives the fixed line.
 
 #### Doing things by chat (Chat writes)
 

@@ -60,6 +60,12 @@ async function givePlaceBack(actor: Actor, started: string): Promise<void> {
 /** What a chat app gives to let the model prepare a change (spec 0123, ticket 5 wires it): the message of this turn, and how to show a prepared proposal. */
 export type AskProposal = { source: AskSource; show: (prepared: Extract<AskOwnKeyResult, { kind: "proposal" }>) => Promise<void> };
 
+/** Whether a composed answer is only "I could not check part of this" (no figure, the reading fully blanked): useless on its own. The words are those of ee/ask-ziffr compose.ts, pinned by a test there. */
+export function isOnlyUnchecked(text: string): boolean {
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l && l !== "My reading (the assistant's words, not Ziffr's):");
+  return lines.length > 0 && lines.every((l) => l === "I could not check part of this.");
+}
+
 /** Runs the loop once, as the asker, within the hard limit; the text to send, in our own words where it fails. */
 async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: string, language: Lang, proposal?: AskProposal): Promise<string | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -79,7 +85,8 @@ async function answer(actor: Actor, chat: CaptureChat | "whatsapp", question: st
       await proposal.show(result);
       return null;
     }
-    return result.kind === "answered" ? result.text : cannotAnswerHere(language);
+    // Only the "could not check" line is no answer: the fixed words say what does work (never a cause is stated).
+    return result.kind === "answered" && !isOnlyUnchecked(result.text) ? result.text : cannotAnswerHere(language);
   } catch {
     // Nothing of the error is kept: it could repeat a key's start or a request id.
     return askSlow(language);

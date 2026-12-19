@@ -27,6 +27,23 @@ async function scene() {
 }
 const said = async (actor: Parameters<typeof answerUnasked>[0], text: string) => (await answerUnasked(actor, "slack", text))?.map((r) => r.text).join("\n") ?? "";
 
+describe("Ask Ziffr: help and my Metrics (no model)", () => {
+  it("lists only the Metrics the asker may see, never a hidden or unshared one, with period, latest value and the link", async () => {
+    const { w, ann } = await scene();
+    const text = await said(w.actor(ann, "member"), "which metrics do i have");
+    expect(text).toContain("Your Metrics (1):");
+    expect(text).toMatch(/- Revenue \(month\): .*100/);
+    expect(text).not.toMatch(/Secret margin|Quiet number|4321|7777/);
+    const de = await said(w.actor(ann, "member"), "welche Metriken habe ich");
+    expect(de).toContain("Deine Metriken (1):");
+  });
+
+  it("answers a call for help with the help text, which names my Metrics", async () => {
+    const { w, ann } = await scene();
+    for (const q of ["how can you help me", "was kannst du"]) expect(await said(w.actor(ann, "member"), q)).toMatch(/my Metrics|meine Metriken/);
+  });
+});
+
 describe("Ask Ziffr step 4", () => {
   it("answers a Metric with a month by its figure, the period before and its Target", async () => {
     const { w, ann } = await scene();

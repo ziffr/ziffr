@@ -22,6 +22,12 @@ describe("chat adapters leave the order to the router", () => {
     expect(text.indexOf("answerUnasked(actor, chat, text, (later) => say(actor, later), from.proposal?.(actor))")).toBeGreaterThan(-1);
     expect(text.indexOf("answerUnasked(actor, chat, text, (later) => say(actor, later), from.proposal?.(actor))")).toBeLessThan(text.indexOf("captureValue(actor, { message: text"));
   });
+  it("the shared router answers help, greetings and my Metrics without a model, and a model answer of nothing falls back to the fixed words", () => {
+    const route = read("chat-route.ts");
+    expect(route).toMatch(/command === "help" \|\| routed\.command === "greeting"\) return plain\(helpText/);
+    expect(route).toMatch(/command === "my_metrics"\) return myMetricsAnswer/);
+    expect(read("ask-chat.ts")).toMatch(/isOnlyUnchecked\(result\.text\)/);
+  });
   it.each(ADAPTERS)("%s has no word lists or command readers of its own", (file) => {
     const text = read(file);
     expect(text).not.toMatch(/isTeamsGreeting|workspaceCommandOf\(/);

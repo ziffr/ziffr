@@ -18,6 +18,8 @@ describe("routeMessage", () => {
   it.each([
     ["undo", "2:undo"], ["help", "2:help"], ["hilfe", "2:help"], ["/help", "2:help"], ["stop", "2:stop"],
     ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
+    ["how can you help me", "2:help"], ["How can you help me?", "2:help"], ["what can you do", "2:help"], ["was kannst du", "2:help"], ["Was kannst du?", "2:help"], ["wie kannst du mir helfen", "2:help"],
+    ["which metrics do i have", "2:my_metrics"], ["list my metrics", "2:my_metrics"], ["my metrics", "2:my_metrics"], ["welche Metriken habe ich?", "2:my_metrics"], ["meine Metriken", "2:my_metrics"],
     ["hi", "2:greeting"], ["Hallo", "2:greeting"], ["thanks!", "2:thanks"], ["danke", "2:thanks"],
     ["/workspace Club", "2:workspace"], ["workspace", "2:workspace"],
     ["Orders 42", "unasked_value"], ["Umsatz 1.234,50 August", "unasked_value"], ["42", "unasked_value"], ["revenue august 12", "unasked_value"],
