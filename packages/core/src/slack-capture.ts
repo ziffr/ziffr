@@ -11,7 +11,10 @@
 import type { Actor } from "./actor";
 import { captureValue } from "./capture";
 import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply } from "./capture-chat";
+import type { AskProposal } from "./ask-chat";
+import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { answerUnasked } from "./chat-route";
+import { languageOf } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
 import { chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { slackEscape } from "./connectors/slack";
@@ -37,24 +40,33 @@ const ACTION = "ziffr_capture_";
 export const isSlackCapturePress = (actionId: string) => actionId.startsWith(ACTION);
 
 // Plain text, which Slack formats in no way: a Metric's name or the sender's words cannot mention anyone.
+/** The most a Slack message carries here (a block's text and the plain text beside it); a proposal longer than this is not shown. */
+const SLACK_ROOM = 3000;
 const words = (text: string) => ({ type: "section", text: { type: "plain_text", text: text.slice(0, 3000), emoji: false } });
 
 /** Says something in the person's direct message, outside any thread, with buttons below it. A lost answer fails
  * nothing. */
-async function say(bot: SlackBot, channel: string, user: string, reply: CaptureReply) {
+async function say(bot: SlackBot, channel: string, user: string, reply: CaptureReply): Promise<void> {
+  await post(bot, channel, user, reply);
+}
+
+/** The same, and the `ts` Slack gave the message (null where nothing was sent): a Chat Proposal is tied to the message that holds its buttons. */
+async function post(bot: SlackBot, channel: string, user: string, reply: CaptureReply): Promise<string | null> {
   try {
-    if (!(await mayAnswer(bot.workspaceId, "slack", `${bot.teamId}:${user}`))) return;
+    if (!(await mayAnswer(bot.workspaceId, "slack", `${bot.teamId}:${user}`))) return null;
     const elements: Record<string, unknown>[] = reply.buttons.map((b, i) => ({ type: "button", action_id: `${ACTION}${i}`, text: { type: "plain_text", text: b.label.slice(0, 75) }, value: b.data }));
     // A link button opens a page in Ziffr; it carries no data and a press of it changes nothing (Slack only opens the address).
     if (reply.link && /^https:\/\//.test(reply.link.url)) elements.push({ type: "button", action_id: "ziffr_open_link", text: { type: "plain_text", text: reply.link.label.slice(0, 75) }, url: reply.link.url.slice(0, 3000) });
-    await callSlack("chat.postMessage", {
+    const sent = await callSlack("chat.postMessage", {
       channel, ...(await slackIdentityOf(bot.workspaceId, bot.scopes)),
       text: slackEscape(reply.text).slice(0, 3000),
       blocks: [words(reply.text), ...(elements.length ? [{ type: "actions", block_id: "ziffr", elements }] : [])],
       unfurl_links: false, unfurl_media: false,
     }, bot.token);
+    return typeof sent.ts === "string" && /^\d{1,12}\.\d{1,9}$/.test(sent.ts) ? sent.ts : null;
   } catch {
     // The message itself was handled.
+    return null;
   }
 }
 
@@ -90,7 +102,7 @@ async function unaskedWorkspace(bot: SlackBot, user: string): Promise<{ ws: stri
 /** A person's own message in the direct message, outside a thread. Null where this Slack user may send nothing so
  * (not matched to anyone here now, the demo, or Quick add off), so the app answers as to any other message. */
 export async function takeUnaskedSlack(
-  bot: SlackBot, input: { user: string; channel: string; text: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects,
+  bot: SlackBot, input: { user: string; channel: string; text: string; /** The `ts` of the person's own message, which a Chat Proposal is tied to. */ messageTs?: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects,
 ): Promise<SlackCaptureOutcome | null> {
   const { user, channel, text, quiet } = input;
   if (bot.workspaceId === DEMO_WORKSPACE_ID) return null;
@@ -114,7 +126,8 @@ export async function takeUnaskedSlack(
   }
   try {
     // The router decides first (spec 0119): a question is never recorded as a value.
-    const routed = await answerUnasked(actor, "slack", text, async (later) => { for (const reply of later) await say(bot, channel, user, said(reply)); });
+    const routed = await answerUnasked(actor, "slack", text, async (later) => { for (const reply of later) await say(bot, channel, user, said(reply)); },
+      input.messageTs ? proposalOf(actor, bot, { user, channel, sourceTs: input.messageTs, question: text, said }) : undefined);
     if (routed) {
       for (const reply of routed) await say(bot, channel, user, said(reply));
       return "asked";
@@ -127,6 +140,21 @@ export async function takeUnaskedSlack(
     await say(bot, channel, user, said(plainly(CAPTURE_FAILED)));
     return "refused";
   }
+}
+
+/** How a Chat Proposal is shown to this person (spec 0123): its summary with Yes and No buttons, in their direct message. */
+function proposalOf(actor: Actor, bot: SlackBot, at: { user: string; channel: string; sourceTs: string; question: string; said: (r: CaptureReply) => CaptureReply }): AskProposal {
+  const language = languageOf(at.question);
+  return {
+    source: { app: "slack", conversationId: at.channel, messageId: at.sourceTs },
+    show: async (prepared) => {
+      // The FINAL message (a Workspace's name goes in front when one was picked): its text is what is measured and what is posted.
+      const message = at.said({ text: prepared.summary.text, buttons: proposalButtons(prepared.proposalId, prepared.summary, language) });
+      await showChatProposal(actor, prepared.proposalId, { text: message.text, room: SLACK_ROOM, language, tell: (w) => post(bot, at.channel, at.user, at.said({ text: w, buttons: [] })) },
+        () => post(bot, at.channel, at.user, message),
+        (ts) => clear(bot, at.channel, ts, proposalNotSetUp(language)));
+    },
+  };
 }
 
 /** Takes the buttons away from the message pressed, once they have done their work: its own words stay, as Slack sent
@@ -143,9 +171,10 @@ async function clear(bot: SlackBot, channel: string, ts: string, said: string) {
 /** A press of a choice, Yes or Undo button, taken only from the Slack user who may send here now, and only for their own
  * value or Kept Message. `said` is the pressed message's words; `quiet` holds back notices about refusals. */
 export async function pressedSlackCapture(
-  bot: SlackBot, input: { user: string; channel: string; ts: string; data: string; said: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects,
+  bot: SlackBot, input: { user: string; channel: string; ts: string; data: string; said: string; /** What claimed this press once (a hash of Slack's trigger id). */ pressId?: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects,
 ): Promise<SlackCaptureOutcome> {
   const { user, channel, ts, data, said, quiet } = input;
+  if (isProposalPress(data)) return pressedSlackProposal(bot, { user, channel, ts, data, said, pressId: input.pressId });
   // Only in a direct message, whose ids begin with D: never answered into a channel or group.
   const press = channel.startsWith("D") ? readCapturePress(data) : null;
   if (!press || bot.workspaceId === DEMO_WORKSPACE_ID) return "ignored";
@@ -196,4 +225,22 @@ export async function pressedSlackCapture(
   await clear(bot, channel, ts, said);
   for (const reply of taken.replies) await say(bot, channel, user, reply);
   return taken.outcome;
+}
+
+/** The press of a Chat Proposal's Yes or No in a direct message. The Actor is whoever Slack proves the presser to be (never what the
+ * button says); the claim binds the press to the channel and message the proposal was shown in and to that person. A press by
+ * anyone else, in another channel, on another message, or one that finds no open proposal is ignored without a word. */
+async function pressedSlackProposal(bot: SlackBot, input: { user: string; channel: string; ts: string; data: string; said: string; pressId?: string }): Promise<SlackCaptureOutcome> {
+  const { user, channel, ts, data, said } = input;
+  const asked = channel.startsWith("D") && input.pressId && bot.workspaceId !== DEMO_WORKSPACE_ID ? readProposalPress(data) : null;
+  if (!asked || !input.pressId) return "ignored";
+  const ws = await senderWorkspaceOf(bot, user);
+  const senders = ws ? [await slackSenderOf(ws, bot.teamId, user)].filter((a): a is Actor => a !== null) : await sendersAmong(bot, user);
+  if (!senders.length) return "wrong_user";
+  const answered = await pressProposal(senders, asked, { app: "slack", conversationId: channel, messageId: ts, eventId: input.pressId });
+  if (!answered) return "ignored";
+  const here = { ...bot, workspaceId: answered.actor.workspaceId };
+  await clear(here, channel, ts, said);
+  await say(here, channel, user, plainly(answered.sentence));
+  return answered.ran ? "captured" : "asked";
 }

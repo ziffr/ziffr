@@ -137,7 +137,7 @@ async function handle(workspaceId: string, m: Msg, claimedIn = workspaceId): Pro
   }
   // Only a linked account is answered, and what it says is read as a reply (whatsapp-reply.ts); strangers are ignored.
   if (!linked) return stranger(workspaceId, m, text);
-  const done = await handleWhatsAppMessage(workspaceId, linked.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, at: m.at });
+  const done = await handleWhatsAppMessage(workspaceId, linked.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, id: m.id, at: m.at });
   await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", claimedIn).eq("message_id", m.id);
 }
 
@@ -214,6 +214,6 @@ async function handleMany(holder: string, reach: string[], m: Msg): Promise<void
     await db().from("whatsapp_messages").update({ outcome: "hint" }).eq("workspace_id", holder).eq("message_id", m.id);
     return;
   }
-  const done = await handleWhatsAppMessage(target.ws, target.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, at: m.at });
+  const done = await handleWhatsAppMessage(target.ws, target.personId, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted, id: m.id, at: m.at });
   await db().from("whatsapp_messages").update({ delivery_id: done.deliveryId, outcome: done.outcome }).eq("workspace_id", holder).eq("message_id", m.id);
 }

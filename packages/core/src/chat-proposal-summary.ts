@@ -27,21 +27,14 @@ export function collapseName(name: string): string {
 
 const cut = (s: string, n: number) => (Array.from(s).length > n ? `${Array.from(s).slice(0, n - 1).join("")}…` : s);
 
-/** Text made safe to stand inside a message of the channel: Slack's & < >, Telegram's HTML set, Teams' markdown
- * characters, and WhatsApp's formatting marks; a link is broken so that no channel makes one of it. Input is cleaned
- * and cut first, so an entity is never split. */
+/** A name made safe to stand inside a message of the channel, in the way the channel REALLY carries it: every app gets plain
+ * text (Slack in a plain_text block, with its fallback escaped when posted; Telegram with no parse mode; Teams in a text run;
+ * WhatsApp as it is), so no mark is added that the person would then see as a stray character, and what is composed is what
+ * is read. Input is cleaned and cut first; a link is broken so that no channel makes one of it, except in WhatsApp, whose own
+ * cleaning drops a link-like word and so makes the proposal "not shown" (chat-proposal-press.ts) rather than changing it. */
 export function escapeForChannel(text: string, channel: SummaryChannel, max = SHOWN_NAME_LENGTH): string {
-  const s = cut(collapseName(text), max).replace(/:\/\//gu, `:/${ZWSP}/`);
-  switch (channel) {
-    case "slack":
-      return s.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/([*_~`])/gu, `$1${ZWSP}`);
-    case "telegram":
-      return s.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/"/gu, "&quot;");
-    case "teams":
-      return s.replace(/([\\`*_~[\]()<>#|])/gu, "\\$1");
-    case "whatsapp":
-      return s.replace(/([*_~`])/gu, `$1${ZWSP}`);
-  }
+  const s = cut(collapseName(text), max);
+  return channel === "whatsapp" ? s : s.replace(/:\/\//gu, `:/${ZWSP}/`);
 }
 
 // A short stand-in for a key that is too long to show whole: its start and a checksum of all of it.
