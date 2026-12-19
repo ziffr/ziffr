@@ -3,14 +3,14 @@
 // the one Scale the setting names are read, so two Scales never share an axis. Only the facts the widget draws go back; the roll-up itself is pure (goals-then-now-rollup.ts).
 import { Forbidden, type Actor } from "./actor";
 import { seenRatings } from "./goals-overview";
-import { rollUpThenNow, thenNowKeySteps, thenNowScaleKey, type ThenNowFacts } from "./goals-then-now-rollup";
+import { isThenNowKey, rollUpThenNow, thenNowScaleKey, type ThenNowFacts } from "./goals-then-now-rollup";
 import { MANY_RATINGS_MAX } from "./rating-widget-kinds";
 import type { WidgetSettings } from "./types";
 
 /** How many periods back an answer is looked for: enough for a quarter of daily check-ins and the answer before it. */
 const LOOK_BACK = 400;
 
-/** Then and now for this actor. `scaleKey` names the Scale (a key that does not read back as Steps gives nothing); `ratingSource: "all"` reads every Rating they may see
+/** Then and now for this actor. `scaleKey` names the Scale by its opaque key (one that is no key, or that none of the Ratings the actor sees has, gives nothing); `ratingSource: "all"` reads every Rating they may see
  * on it when called (never a list kept earlier), otherwise `metricIds` are the Ratings chosen and any the actor may not see is dropped as if it did not exist. Ids come
  * from a browser: whole numbers, at most MANY_RATINGS_MAX. "Now" is the latest answer; the start is the latest answer on or before the first day of this quarter
  * (the Workspace's own quarters), or the first one after it when there is none. */
@@ -22,7 +22,8 @@ export async function goalsThenNow(actor: Actor, pick: { metricIds?: unknown; ra
   const { periodStart } = await import("./periods");
   const { workspaceToday } = await import("./workspace-clock"); // the quarter is the Workspace's own, by its day, not the server's
   const quarterStart = periodStart(await workspaceToday(actor.workspaceId), "quarter", await yearStartOf(actor.workspaceId));
-  const key = thenNowKeySteps(pick.scaleKey) ? (pick.scaleKey as string) : null;
+  // A key is opaque: it names no Steps. A key that no Rating the person sees has is read like a key no Scale has: nothing, and the same nothing.
+  const key = isThenNowKey(pick.scaleKey) ? pick.scaleKey : null;
   if (!key) return rollUpThenNow([], {}, null, quarterStart);
   const { getMetrics, getRecentObservations } = await import("./workspace-data"); // lazy: access.ts imports the loaders, which import much
   const { visibleMetricIds } = await import("./access");
@@ -41,4 +42,16 @@ export async function goalsThenNow(actor: Actor, pick: { metricIds?: unknown; ra
   }
   const facts = rollUpThenNow(listed, answers, key, quarterStart);
   return { ...facts, more: seen.length - listed.length };
+}
+
+/** On save: keeps the Scale key of a Then and now only when it is the Scale of a Rating the person chose (and may see), or, for "all", of a Rating they see; otherwise
+ * drops it, so a key cannot be made up to probe for Scales. Changes `settings` in place. */
+export async function keepThenNowScale(actor: Actor, settings: WidgetSettings, all: boolean, metricIds: readonly number[]): Promise<void> {
+  if (!isThenNowKey(settings.thenNowScale)) { delete settings.thenNowScale; return; }
+  const { getMetrics } = await import("./workspace-data");
+  const { visibleMetricIds } = await import("./access");
+  const metrics = await getMetrics(actor.workspaceId);
+  const visible = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const found = seenRatings(metrics, visible, all ? null : new Set<number>(metricIds)).some((m) => thenNowScaleKey(m.scale, m.polarity) === settings.thenNowScale);
+  if (!found) delete settings.thenNowScale;
 }

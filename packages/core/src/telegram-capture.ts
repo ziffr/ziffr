@@ -11,7 +11,10 @@
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
+import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
+import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
+import { languageOf } from "./chat-router";
 import { mayAnswer } from "./practice";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { callTelegram } from "./telegram-api";
@@ -25,7 +28,7 @@ export type TelegramCaptureOutcome = "captured" | "asked" | "undone" | "limited"
 export type TelegramCaptured = { outcome: TelegramCaptureOutcome; workspaceId: string | null; deliveryId: null };
 
 /** Whether a button press is one of this module's. */
-export const isCapturePress = (data: string) => /^[kunx]:/.test(data);
+export const isCapturePress = (data: string) => /^[kunxp]:/.test(data);
 
 const done = (outcome: TelegramCaptureOutcome, workspaceId: string | null = null): TelegramCaptured => ({ outcome, workspaceId, deliveryId: null });
 
@@ -77,6 +80,31 @@ export async function telegramKnows(userId: number, chatId: number): Promise<boo
   return (await sendersOf(userId, chatId)).length > 0;
 }
 
+/** How a Chat Proposal is shown to this person (spec 0123): its summary with Yes and No buttons, in their private chat. The message
+ * that carries the buttons is the one the press is later bound to; a send that fails ends the proposal as not shown. */
+function proposalOf(actor: Actor, chatId: number, sourceMessageId: number, question: string): AskProposal {
+  const language = languageOf(question);
+  return {
+    source: { app: "telegram", conversationId: String(chatId), messageId: String(sourceMessageId) },
+    show: async (prepared) => {
+      const tell = async (w: string) => {
+        if (!(await mayAnswer(actor.workspaceId, "telegram", String(chatId)))) return;
+        await callTelegram("sendMessage", { chat_id: chatId, text: w, link_preview_options: { is_disabled: true } });
+      };
+      await showChatProposal(actor, prepared.proposalId, { text: prepared.summary.text, room: 4096, language, tell }, async () => {
+        if (!(await mayAnswer(actor.workspaceId, "telegram", String(chatId)))) return null;
+        const buttons = proposalButtons(prepared.proposalId, prepared.summary, language).map((b) => [{ text: b.label.slice(0, 64), callback_data: b.data }]);
+        const sent = await callTelegram<{ message_id?: unknown }>("sendMessage", { chat_id: chatId, text: prepared.summary.text, link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: buttons } });
+        return typeof sent?.message_id === "number" && Number.isSafeInteger(sent.message_id) ? String(sent.message_id) : null;
+      }, async (id) => {
+        // Sent but not open: the buttons would be dead, so they go and the message says why.
+        await callTelegram("editMessageReplyMarkup", { chat_id: chatId, message_id: Number(id), reply_markup: { inline_keyboard: [] } });
+        await tell(proposalNotSetUp(language));
+      });
+    },
+  };
+}
+
 /** A person's own message in a private chat that replies to nothing. Null where this account has no Workspace that
  * takes it, so the bot answers as to any other message. */
 export async function takeUnaskedTelegram(input: { userId: number; chatId: number; messageId: number | undefined; text: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects): Promise<TelegramCaptured | null> {
@@ -90,6 +118,8 @@ export async function takeUnaskedTelegram(input: { userId: number; chatId: numbe
   }
   const taken = await takeAmong(senders, {
     ...named(userId, chatId), text, quiet,
+    // Only where the person's own message has an id: the proposal is tied to it.
+    ...(messageId !== undefined ? { proposal: (actor: Actor) => proposalOf(actor, chatId, messageId, text) } : {}),
     several: chooseWorkspaceHint("Send the value in Ziffr, or reply to a request."),
     say: (actor, replies) => answer(actor, chatId, messageId, where ? replies.map((r) => ({ ...r, text: inWorkspace(where!, r.text) })) : replies),
   }, effects);
@@ -108,6 +138,17 @@ export async function pressedCapture(cq: { pressId: string; data: string; userId
   /** Takes the buttons away from the message pressed, once they have done their work. */
   const clear = () => callTelegram("editMessageReplyMarkup", { chat_id: chatId, message_id: messageId, reply_markup: { inline_keyboard: [] } }).catch(() => {});
 
+  // A Chat Proposal's button: the Actor is whoever this Telegram account is proven to be; the press must come from the chat and
+  // message the proposal was shown in (the claim checks both, and the person).
+  if (isProposalPress(data)) {
+    const asked = readProposalPress(data);
+    const senders = asked ? await sendersOf(userId, chatId) : [];
+    const answered = asked && senders.length ? await pressProposal(senders, asked, { app: "telegram", conversationId: String(chatId), messageId: String(messageId), eventId: pressId }) : null;
+    if (!answered) return end("ignored");
+    await clear();
+    await say(answered.actor, chatId, answered.sentence, messageId);
+    return end(answered.ran ? "captured" : "asked", answered.actor);
+  }
   const press = readCapturePress(data);
   if (!press) return end("ignored");
   const { outcome, actor, replies, notice } = await pressAmong(await sendersOf(userId, chatId), press, named(userId, chatId), effects);

@@ -1,7 +1,8 @@
 // The pure part of Then and now (spec 0124 section 7): what is one Scale, which quarter column an answer lands in, and what is left out in words.
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { SCALE_PRESETS } from "./rating-presets";
-import { rollUpThenNow, thenNowKeySteps, thenNowScaleKey } from "./goals-then-now-rollup";
+import { isThenNowKey, rollUpThenNow, thenNowScaleKey } from "./goals-then-now-rollup";
 
 const scale = SCALE_PRESETS["1-4-status"].steps;
 const rating = (id: number, name: string, extra: Record<string, unknown> = {}) => ({ id, slug: `r${id}`, name, polarity: "higher" as const, scale, ...extra });
@@ -9,14 +10,21 @@ const key = thenNowScaleKey(scale, "higher")!;
 const Q = "2026-10-01";
 
 describe("thenNowScaleKey", () => {
-  it("is the same only for identical Steps and Polarity, and reads back as Steps worst first", () => {
+  it("is the same only for identical Steps and Polarity, and is opaque: 16 hex characters that hold no Step word", () => {
+    expect(key).toMatch(/^[0-9a-f]{16}$/);
+    expect(isThenNowKey(key)).toBe(true);
+    for (const bad of [null, 3, "x", "", `${key}0`, key.toUpperCase(), "[]", "x".repeat(5000)]) expect(isThenNowKey(bad)).toBe(false);
+    for (const step of scale) expect(key.toLowerCase()).not.toContain(step.label.toLowerCase());
     expect(thenNowScaleKey(scale, "higher")).toBe(thenNowScaleKey([...scale].reverse(), "higher"));
     expect(thenNowScaleKey(scale, "lower")).not.toBe(key);
     expect(thenNowScaleKey(scale.map((s) => ({ ...s, label: `${s.label}!` })), "higher")).not.toBe(key);
     expect(thenNowScaleKey([{ label: "Only", value: 1 }], "higher")).toBeNull();
-    expect(thenNowKeySteps(key)?.map((s) => s.label)).toEqual(["Off track", "At risk", "On track", "Done"]);
-    expect(thenNowKeySteps(thenNowScaleKey(scale, "lower"))?.map((s) => s.label)).toEqual(["Done", "On track", "At risk", "Off track"]);
-    for (const bad of [null, 3, "x", "[]", JSON.stringify(["higher", [["a", "1"], ["b", 2]]]), "x".repeat(5000)]) expect(thenNowKeySteps(bad)).toBeNull();
+  });
+  it("is the first 16 hex characters of a SHA-256 of the canonical Steps (the same in the browser and on the server)", () => {
+    const canon = JSON.stringify(["higher", scale.map((s) => [s.label, s.value])]);
+    expect(key).toBe(createHash("sha256").update(canon).digest("hex").slice(0, 16));
+    const odd = [{ label: "Très bien ✓", value: 1 }, { label: "x".repeat(300), value: 2 }];
+    expect(thenNowScaleKey(odd, "lower")).toBe(createHash("sha256").update(JSON.stringify(["lower", odd.map((s) => [s.label, s.value])])).digest("hex").slice(0, 16));
   });
 });
 

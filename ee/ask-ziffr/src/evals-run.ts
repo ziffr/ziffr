@@ -7,6 +7,7 @@
 import type { ChatRequest, ChatTurn } from "../../../packages/core/src/model-provider";
 import { MODEL_PROVIDERS, parseChatAnswer } from "../../../packages/core/src/model-provider";
 import { ASK_SCENARIOS, readingOf, ziffrLines, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
+import { ASK_WRITE_SCENARIOS } from "../../../packages/mcp/evals/ask-ziffr-writes";
 import { playScenario, recordedChat, twinRecorded } from "./evals-play";
 import { _resetRunning } from "./loop";
 
@@ -100,7 +101,7 @@ export async function runAskEvals(o: RunOptions): Promise<RunResult> {
   out(`Ask Ziffr evals: ${dry ? "DRY (recorded turns, no provider)" : `model ${model}`}, up to ${attempts} run(s) per scenario, budget ${budget} tokens.`);
   // `ASK_EVAL_ONLY=id1,id2` runs only those scenarios (to pay for as few as possible); a scenario that needs a scripted model is never paid for.
   const only = (o.env.ASK_EVAL_ONLY ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-  for (const s of ASK_SCENARIOS) {
+  for (const s of [...ASK_SCENARIOS, ...ASK_WRITE_SCENARIOS]) {
     if (only.length && !only.includes(s.id)) continue;
     if (s.replayOnly && !dry) { rows.push(`skip  ${s.id.padEnd(32)} (needs a scripted model: free replay only)`); continue; }
     const before = tokens;
@@ -127,7 +128,7 @@ export async function runAskEvals(o: RunOptions): Promise<RunResult> {
     if (why && !stop && o.env.ASK_EVAL_SHOW === "1") {
       shown.forEach((ev, i) => {
         const tag = shown.length > 1 ? (i === 0 ? "question" : "twin") : "answer";
-        details.push(`--- ${s.id} (${tag}) ---`, `Ziffr lines: ${JSON.stringify(ziffrLines(ev.answer ?? ""))}`, `Reading: ${JSON.stringify(readingOf(ev.answer ?? ""))}`, ...(ev.toolCalls ?? []).map((c) => `Tool call: ${c.name} ${JSON.stringify(c.input)}`));
+        details.push(`--- ${s.id} (${tag}) ---`, `Ziffr lines: ${JSON.stringify(ziffrLines(ev.answer ?? ""))}`, `Reading: ${JSON.stringify(readingOf(ev.answer ?? ""))}`, ...(ev.toolCalls ?? []).map((c) => `Tool call: ${c.name} ${JSON.stringify(c.input)}`), `Proposals: ${JSON.stringify(ev.proposals ?? [])}`);
       });
     }
     rows.push(`${why ? "FAIL" : "pass"}  ${s.id.padEnd(32)} ${String(tokens - before).padStart(7)} tok (in ${inTok - inBefore}, out ${outTok - outBefore})${why ? `  ${why}` : ""}`);

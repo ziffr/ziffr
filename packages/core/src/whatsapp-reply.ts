@@ -13,10 +13,12 @@ import { questionsIn } from "./note-question";
 import { repliesAllowed } from "./prompt-reply";
 import { REPLY_DAYS, routeReply, type RepliedDelivery } from "./reply-routing";
 import { trialEnded } from "./trials";
-import { whatsAppSends, sendWhatsAppText, sendWhatsAppAnswer, WHATSAPP_WINDOW_MS } from "./whatsapp-send";
+import { whatsAppSends, sendWhatsAppText, sendWhatsAppAnswer, whatsAppSafe, WHATSAPP_WINDOW_MS } from "./whatsapp-send";
 import { whatsAppLinkOf } from "./whatsapp-people";
 import { cannotAnswerHere, languageOf, routeWords, thanksReply } from "./chat-router";
+import type { AskProposal } from "./ask-chat";
 import { answerUnasked, askOfOffer } from "./chat-route";
+import { proposalNotSetUp, showChatProposal, typedProposalPress, whatsAppAnswerLine } from "./chat-proposal-press";
 import { takeCaptureTurn } from "./capture-limit";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import type { Actor, WorkspaceRoleName } from "./actor";
@@ -35,7 +37,7 @@ export type WhatsAppOutcome =
 
 /** A linked person's message as the webhook read it: `text` is what they typed, `pressed` the words of a button they
  * pressed, `quoted` the id of the message they replied to. */
-export type WhatsAppMessage = { waId: string; type: string; text: string | null; pressed: string | null; quoted: string | null; /** When it was sent, where known: an old message is not matched to a Prompt by its number alone. */ at?: Date };
+export type WhatsAppMessage = { waId: string; type: string; text: string | null; pressed: string | null; quoted: string | null; /** The id Meta gave the message; a typed yes to a Chat Proposal is claimed once by it (spec 0123). */ id?: string; /** When it was sent, where known: an old message is not matched to a Prompt by its number alone. */ at?: Date };
 /** What a message led to: its outcome and the Delivery it was a reply to, when it was one. */
 export type WhatsAppHandled = { outcome: WhatsAppOutcome; deliveryId: number | null };
 
@@ -171,7 +173,7 @@ type Asked = "answered" | "no" | "refused" | "limited";
 /** Answers one message of Ask Ziffr: the router decides (chat-route.ts) and the answers hold only what the person may see.
  * Before any answer is worked out: a blocked person gets nothing (a failure to tell is a refusal), the 24 hours must be open,
  * and the person has a turn of their own on this way, so no work is done for an answer that cannot or may not be sent. */
-async function askZiffr(ws: string, personId: string, how: { text: string } | Pick): Promise<Asked> {
+async function askZiffr(ws: string, personId: string, how: { text: string; waId?: string; messageId?: string } | Pick): Promise<Asked> {
   if (ws === DEMO_WORKSPACE_ID) return "no";
   if ((await personBlockedIn(personId, ws)) || (await heldBack(ws, personId))) return "refused";
   const actor = await actorOf(ws, personId);
@@ -185,10 +187,37 @@ async function askZiffr(ws: string, personId: string, how: { text: string } | Pi
   const link = await whatsAppLinkOf(ws, personId);
   if (!link || Date.now() - link.lastInboundAt.getTime() >= WHATSAPP_WINDOW_MS) return "limited";
   if (!(await takeCaptureTurn(actor, "whatsapp"))) return "limited";
-  const replies = await answerUnasked(actor, "whatsapp", text.slice(0, 5000));
+  const proposal = "text" in how && how.waId && how.messageId ? proposalOf(actor, ws, how.waId, how.messageId, text) : undefined;
+  const replies = await answerUnasked(actor, "whatsapp", text.slice(0, 5000), undefined, proposal);
   if (!replies) return "no";
   await sayAnswer(ws, personId, replies);
   return "answered";
+}
+
+/** How a Chat Proposal is shown here (spec 0123): WhatsApp has no buttons, so the summary says "Reply YES to this message", and a typed
+ * yes that quotes THIS message confirms it (typedProposalPress). The id Meta gives the message is what that quote is matched to. */
+function proposalOf(actor: Actor, ws: string, waId: string, sourceMessageId: string, question: string): AskProposal {
+  const language = languageOf(question);
+  return {
+    source: { app: "whatsapp", conversationId: waId, messageId: sourceMessageId },
+    show: async (prepared) => {
+      const full = `${prepared.summary.text}\n\n${whatsAppAnswerLine(language)}`;
+      // WhatsApp's own cleaning (whatsapp-text.ts) drops marks, hidden characters and web-address-like words: where it would change
+      // ANY of the text, the proposal is not shown (never sent changed, never cut), as a name might differ from a near-identical one.
+      const changed = (await whatsAppSafe())(full) !== full;
+      const tell = async (words: string) => {
+        if (await heldBack(ws, actor.personId)) return;
+        const link = await whatsAppLinkOf(ws, actor.personId);
+        if (link) await sendWhatsAppAnswer(ws, link, words, []);
+      };
+      await showChatProposal(actor, prepared.proposalId, { text: full, room: 4000, language, changed, tell }, async () => {
+        const link = await whatsAppLinkOf(ws, actor.personId);
+        if (!link || (await heldBack(ws, actor.personId))) return null;
+        const sent = await sendWhatsAppAnswer(ws, link, full, []);
+        return sent.status === "sent" ? sent.id : null;
+      }, async () => { await tell(proposalNotSetUp(language)); });
+    },
+  };
 }
 
 /** What the outcome of an ask is, for the message record. */
@@ -205,6 +234,19 @@ export async function handleWhatsAppMessage(ws: string, personId: string, m: Wha
   const said = (m.text ?? "").trim();
   const quoted = m.quoted ? await quotedDelivery(ws, personId, m.quoted) : null;
   if (STOP.test(said) || (m.pressed !== null && STOP.test(m.pressed.trim()))) return stopThese(ws, personId, quoted?.id ?? null);
+  // A typed yes or no that quotes the message showing a Chat Proposal (spec 0123), before anything else is read: only exactly yes, y, ja,
+  // no or nein, quoting that very message, from the person it was shown to. Anything else, "yes, but 43" too, is no answer to it: the
+  // proposal stays open and the message goes through the ordinary ladder.
+  if (m.text !== null && m.quoted && m.id && !quoted) {
+    const actor = await actorOf(ws, personId);
+    if (!(await personBlockedIn(personId, ws)) && !(await heldBack(ws, personId))) {
+      const decided = await typedProposalPress(actor, { text: m.text, quoted: m.quoted, conversationId: m.waId, eventId: m.id });
+      if (decided) {
+        await sayAnswer(ws, personId, [{ text: decided.sentence, buttons: [] }]);
+        return { outcome: "replied", deliveryId: null };
+      }
+    }
+  }
   // A reply button of the newest answer is the ask it names; a press of any other button is not read.
   if (m.text === null && m.pressed !== null && m.quoted) {
     const done = await askZiffr(ws, personId, { quoted: m.quoted, pressed: m.pressed.trim() });
@@ -231,7 +273,7 @@ export async function handleWhatsAppMessage(ws: string, personId: string, m: Wha
   // no value unasked, so a value and a greeting keep today's hint.
   const routed = routeWords("whatsapp", said, false);
   if (!(routed.step === 2 && routed.command === "greeting")) {
-    const done = await askZiffr(ws, personId, { text: said });
+    const done = await askZiffr(ws, personId, { text: said, waId: m.waId, ...(m.id ? { messageId: m.id } : {}) });
     // A person held back or without a turn gets nothing, not even the hint.
     if (done !== "no") return { outcome: askedOutcome(done), deliveryId: null };
   }

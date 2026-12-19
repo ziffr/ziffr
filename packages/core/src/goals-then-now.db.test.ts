@@ -93,21 +93,61 @@ describe("goalsThenNow", () => {
     expect(await goalsThenNow(t.owner, { ratingSource: "all", scaleKey: thenNowScaleKey(SCALE_PRESETS["1-5"].steps, "lower")! })).toMatchObject({ drawn: [], steps: null });
     // A key that is no key reads nothing, and ids that are not whole numbers or too many are refused.
     expect(await goalsThenNow(t.owner, { ratingSource: "all", scaleKey: "x" })).toMatchObject({ drawn: [], leftOut: [], steps: null });
+    expect(await goalsThenNow(t.owner, { ratingSource: "all", scaleKey: "a".repeat(16) })).toEqual(await goalsThenNow(t.owner, { ratingSource: "all", scaleKey: "x" }));
     await expect(goalsThenNow(t.ben, { metricIds: ["1 or 1=1"], scaleKey: FIVE })).rejects.toEqual(expect.any(Forbidden));
     await expect(goalsThenNow(t.ben, { metricIds: Array.from({ length: MANY_RATINGS_MAX + 1 }, (_, i) => i + 1), scaleKey: FIVE })).rejects.toEqual(expect.any(Forbidden));
   });
 });
 
+describe("the Scale key", () => {
+  it("holds no Step word, so a custom Scale stays unreadable to someone who sees the Dashboard but no Rating on it", async () => {
+    const t = await setup();
+    const custom = [{ label: "Codename Hydra", value: 1 }, { label: "Codename Kraken", value: 2 }, { label: "Codename Wyvern", value: 3 }];
+    const hidden = await t.rate("Hidden custom", { scale: custom });
+    await t.w.value(hidden.id, before, 1); await t.w.value(hidden.id, later, 3);
+    const key = thenNowScaleKey(custom, "higher")!;
+    expect(key).not.toMatch(/codename|hydra|kraken|wyvern/i);
+    // Ben sees no Rating on it: the answer is the one a key no Scale has gets, whole.
+    const none = await goalsThenNow(t.ben, { ratingSource: "all", scaleKey: "0".repeat(16) });
+    expect(await goalsThenNow(t.ben, { ratingSource: "all", scaleKey: key })).toEqual(none);
+    expect(await goalsThenNow(t.ben, { metricIds: [hidden.id], scaleKey: key })).toEqual(none);
+    expect(JSON.stringify(await goalsThenNow(t.ben, { ratingSource: "all", scaleKey: key }))).not.toMatch(/Codename/);
+    expect((await goalsThenNow(t.owner, { ratingSource: "all", scaleKey: key })).drawn.map((r) => r.name)).toEqual(["Hidden custom"]);
+  });
+  it("is kept on save only when it is the Scale of a Rating the person chose, or for all of one they see", async () => {
+    const t = await setup();
+    const dash = await createDashboard(t.owner, "Goals");
+    const four = thenNowScaleKey(SCALE_PRESETS["1-4"].steps, "higher")!;
+    const stored = async (id: number) => (await db().from("widgets").select("settings").eq("id", id).single()).data!.settings as Record<string, unknown>;
+    const chosenFive = await placeWidget(t.owner, dash, { type: "spec", template: "goals-then-now" as never, metricIds: [t.seen.id], settings: { thenNowScale: FIVE } });
+    expect(await stored(chosenFive)).toHaveProperty("thenNowScale", FIVE);
+    const wrongChoice = await placeWidget(t.owner, dash, { type: "spec", template: "goals-then-now" as never, metricIds: [t.seen.id], settings: { thenNowScale: four } });
+    expect(await stored(wrongChoice)).not.toHaveProperty("thenNowScale");
+    const madeUp = await placeWidget(t.owner, dash, { type: "spec", template: "goals-then-now" as never, metricIds: [], settings: { ratingSource: "all", thenNowScale: "f".repeat(16) } });
+    expect(await stored(madeUp)).not.toHaveProperty("thenNowScale");
+    const allFour = await placeWidget(t.owner, dash, { type: "spec", template: "goals-then-now" as never, metricIds: [], settings: { ratingSource: "all", thenNowScale: four } });
+    expect(await stored(allFour)).toHaveProperty("thenNowScale", four);
+    // Ben may not see Delivery's Secret sibling: a Scale only a hidden Rating has is not his to name.
+    const custom = [{ label: "Alpha", value: 1 }, { label: "Beta", value: 2 }];
+    await t.rate("Only owner", { scale: custom });
+    const probe = await placeWidget(t.ben, dash, { type: "spec", template: "goals-then-now" as never, metricIds: [], settings: { ratingSource: "all", thenNowScale: thenNowScaleKey(custom, "higher")! } }).catch(() => null);
+    if (probe !== null) expect(await stored(probe)).not.toHaveProperty("thenNowScale");
+    // An update that names another Scale is checked the same way.
+    await updateWidget(t.owner, chosenFive, { settings: { thenNowScale: four } } as never);
+    expect(await stored(chosenFive)).not.toHaveProperty("thenNowScale");
+  });
+});
+
 describe("a Then and now widget", () => {
-  it("keeps \"all\" and its Scale as settings with no Metric, and drops a Scale that is no key or sits on another widget", async () => {
+  it("keeps \"all\" and its Scale as settings with no Metric, refuses a Scale that is no key, and drops one that sits on another widget", async () => {
     const t = await setup();
     const dash = await createDashboard(t.owner, "Goals");
     const id = await placeWidget(t.owner, dash, { type: "spec", template: "goals-then-now" as never, metricIds: [t.seen.id], settings: { ratingSource: "all", thenNowScale: FIVE } });
     const row = (await db().from("widgets").select("metric_ids, settings").eq("id", id).single()).data!;
     expect(row.metric_ids).toEqual([]);
     expect(row.settings).toMatchObject({ ratingSource: "all", thenNowScale: FIVE });
-    const junk = await placeWidget(t.owner, dash, { type: "spec", template: "goals-then-now" as never, metricIds: [t.seen.id], settings: { thenNowScale: "<b>x</b>" } });
-    expect((await db().from("widgets").select("settings").eq("id", junk).single()).data!.settings).not.toHaveProperty("thenNowScale");
+    // Anything that is not 16 lower-case hex characters is refused, so the Step words of no Scale can be stored in it.
+    for (const junk of ["<b>x</b>", "Poor,Fair,Good", FIVE.toUpperCase(), `${FIVE}0`]) await expect(placeWidget(t.owner, dash, { type: "spec", template: "goals-then-now" as never, metricIds: [t.seen.id], settings: { thenNowScale: junk } })).rejects.toThrow();
     const overview = await placeWidget(t.owner, dash, { type: "spec", template: "goals-overview" as never, metricIds: [t.seen.id], settings: { thenNowScale: FIVE } });
     expect((await db().from("widgets").select("settings").eq("id", overview).single()).data!.settings).not.toHaveProperty("thenNowScale");
     const number = await t.w.metric(t.owner.personId, { name: "Visits" });

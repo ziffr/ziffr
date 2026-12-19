@@ -17,7 +17,8 @@ import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import type { CanvasData, Widget, WidgetTemplate } from "@ziffr/core/types";
 import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
 import { Checkbox } from "@/components/ui/checkbox";
-import { thenNowKeySteps, thenNowScaleKey } from "@ziffr/core/goals-then-now-rollup";
+import { numberedOf } from "@ziffr/core/goal-tile";
+import { thenNowScaleKey } from "@ziffr/core/goals-then-now-rollup";
 import { MANY_RATINGS_MAX } from "@ziffr/core/rating-widget-kinds";
 import { deleteSavedWidget, type DropSource } from "@/app/canvas-actions";
 import { placedAtOnce } from "@/app/gallery/widget-with";
@@ -71,10 +72,9 @@ export function AddWidget({ docked, onClose, onDrag, ...props }: Props & { docke
 }
 
 /** The panel's content, with a store of its own for the series it draws: the Slide-over is read once and gets no later ones. */
-/** A Scale's Steps in words for an offer: every Step for a short Scale, "1 to 10" for a long one. Null for a key that is no Scale. */
-function scaleWords(key: string): string | null {
-  const steps = thenNowKeySteps(key);
-  if (!steps) return null;
+/** A Scale's Steps in words for an offer: every Step for a short Scale, "1 to 10" for a long one. The picker works from the Ratings' own Scales; a key names none. */
+function scaleWords(scale: unknown): string {
+  const steps = numberedOf(scale);
   return steps.length > 6 ? `${steps[0]!.label} to ${steps.at(-1)!.label}` : steps.map((x) => x.label).join(", ");
 }
 
@@ -134,8 +134,10 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
   const all = find("");
   const { note, styles, metrics, widgets, designs, goals } = found;
   // The Scales the person's Ratings use, each one offer for Then and now; a Rating of another Scale is never drawn with them.
-  const scaleGroups = [...all.goals.reduce((m, r) => { const k = thenNowScaleKey(r.scale, r.polarity); if (k) m.set(k, (m.get(k) ?? 0) + 1); return m; }, new Map<string, number>())]
-    .map(([key, count]) => ({ key, count, words: scaleWords(key) })).filter((g) => g.words);
+  // Only the Ratings "all" would read count (not archived, not hidden from lists), so the offer never names a Scale or a number "all" would not use.
+  const countable = all.goals.filter((r) => !r.hidden_from_lists && !r.archived_at);
+  const scaleGroups = [...countable.reduce((m, r) => { const k = thenNowScaleKey(r.scale, r.polarity); if (k) m.set(k, { count: (m.get(k)?.count ?? 0) + 1, words: m.get(k)?.words ?? scaleWords(r.scale) }); return m; }, new Map<string, { count: number; words: string }>())]
+    .map(([key, g]) => ({ key, ...g }));
   const tickedKeys = new Set(ticked.map((id) => { const r = all.goals.find((x) => x.id === id); return r ? thenNowScaleKey(r.scale, r.polarity) : null; }));
   const tickedKey = ticked.length && tickedKeys.size === 1 ? [...tickedKeys][0] : null;
   const { own, packs } = found.templates;
@@ -335,6 +337,22 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               })}
             </li>
           )}
+          {/* Below target (spec 0124): the Goals that have not reached their Target, worst first; the same two ways to choose Ratings. */}
+          <li>
+            {row({
+              name: "Below target, all my Ratings",
+              source: { type: "spec", template: "goals-below-target", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">Below target: all my Ratings</span><span className="block text-xs text-muted-foreground">Goals short of their Target, worst first</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "Below target, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-below-target", metricIds: ticked },
+              children: <><span className="break-words">Below target: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
           {goals.map((m) => (
             <li key={m.id} className="flex items-center gap-1">
               <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview`}>

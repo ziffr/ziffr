@@ -69,6 +69,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   "goals-overview": { id: "goals-overview", label: "Goals overview", blurb: "How all your Goals are doing: a count by colour, then every Goal with its Step, worst first.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
   // Then and now (spec 0124): Ratings that share one Scale, from the start of the quarter to now (settings.thenNowScale picks the Scale). Offered by the Goals group of the picker.
   "goals-then-now": { id: "goals-then-now", label: "Then and now", blurb: "Goals on one shared Scale, from the start of the quarter to now: one line each, in the colour of where it ended.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
+  // Below target (spec 0124): only the Goals with a Target that the latest Step does not meet, worst first. Many Ratings like the overview.
+  "goals-below-target": { id: "goals-below-target", label: "Below target", blurb: "The Goals that have not reached their Target, worst first, with how many Steps short each is.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
   // A Slide Element (spec 0057): what it draws is in its settings. For slides only, and never offered as a Widget.
   slide: { id: "slide", label: "Slide Element", blurb: "A part of a slide drawn in the deck's Theme.", kind: "slide", slots: [], size: { w: 6, h: 6 }, settings: {} },
   "story-line": { id: "story-line", label: "Finding: annotated line", blurb: "The trend with callouts at moments that matter.", kind: "story", slots: one, size: { w: 8, h: 9 }, settings: { window: 12, callouts: [] } },

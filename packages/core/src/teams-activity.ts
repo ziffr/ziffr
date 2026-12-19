@@ -19,10 +19,10 @@ export type TeamsEvent =
    * held, empty when it had none. Whether this account may press it is checked later. */
   | { kind: "card"; tenantId: string; conversationId: string; userId: string; verb: TeamsVerb; deliveryId: number; value: string; text: string }
   /** A button under the answer to a value sent unasked. `data` is what it carries, unread. */
-  | { kind: "capture"; tenantId: string; conversationId: string; userId: string; data: string }
+  | { kind: "capture"; tenantId: string; conversationId: string; userId: string; data: string; /** The id of the card's activity the press answers (`replyToId`), where Teams sent one: a Chat Proposal's press needs it (spec 0123). */ replyToId: string | null }
   /** Any other message, cut just past the longest a value sent unasked may be. `own` says it holds the sender's own
    * words and nothing else: no file, card, quote, forwarded message or command. */
-  | { kind: "typed"; tenantId: string; conversationId: string; userId: string; text: string; own: boolean };
+  | { kind: "typed"; tenantId: string; conversationId: string; userId: string; text: string; own: boolean; /** The id of the person's own activity, which a Chat Proposal is tied to. */ activityId: string | null };
 
 /** What a card's button asks for. */
 export type TeamsVerb = keyof typeof TEAMS_VERBS;
@@ -70,7 +70,7 @@ function pressed(activity: unknown, ids: { tenantId: string; conversationId: str
   if (of(action, "verb") === TEAMS_CAPTURE_VERB) {
     // No longer than Telegram lets a button carry; what it says is read strictly where it is taken (capture-chat.ts).
     const capture = of(data, "capture");
-    return userId && typeof capture === "string" && capture.length <= 64 ? { kind: "capture", ...ids, userId, data: capture } : null;
+    return userId && typeof capture === "string" && capture.length <= 64 ? { kind: "capture", ...ids, userId, data: capture, replyToId: id(of(activity, "replyToId"), 200) } : null;
   }
   if (!verb || !userId || typeof deliveryId !== "number" || !Number.isSafeInteger(deliveryId) || deliveryId <= 0) return null;
   return { kind: "card", ...ids, userId, verb, deliveryId, value: field(of(data, "value"), 100).trim(), text: field(of(data, "text"), 5000) };
@@ -98,7 +98,7 @@ export function teamsEventOf(activity: unknown): TeamsEvent | null {
     // Words that begin like a code are not a number, and are not answered: a misspelt command stays silent.
     if (!userId || /^\s*(connect|link)\b/i.test(text)) return null;
     const said = text.trim().slice(0, CAPTURE_CHARS + 1);
-    return { kind: "typed", tenantId, conversationId, userId, text: said, own: said !== "" && ownWords(activity, said) };
+    return { kind: "typed", tenantId, conversationId, userId, text: said, own: said !== "" && ownWords(activity, said), activityId: id(of(activity, "id"), 200) };
   }
   const bot = id(of(of(activity, "recipient"), "id"), 200);
   if (!bot) return null;
