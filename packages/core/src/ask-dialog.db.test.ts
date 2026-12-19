@@ -85,7 +85,7 @@ describe("remembering turns", () => {
     await pushDialogTurn(owner, "slack", turn(1));
     // A trigger that refuses deletes makes the one transaction fail as a whole.
     const spy = vi.spyOn(db(), "rpc").mockResolvedValueOnce({ data: null, error: { message: "boom" } } as never);
-    await expect(setAskMemory(owner, "off")).rejects.toThrow("Memory is off, but the remembered conversations could not be deleted. Try again in a moment.");
+    await expect(setAskMemory(owner, "off")).rejects.toThrow("Memory could not be switched off, and nothing was deleted. Ask Ziffr still remembers conversations. Try again in a moment.");
     spy.mockRestore();
     expect(await auditRowsOf(w.id, "ask_ziffr.memory_set")).toHaveLength(1); // only the setup's own line
     expect(await readDialog(owner, "slack")).toHaveLength(1);

@@ -876,6 +876,11 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `noteModelKeyOutcome` (model-key.ts): notes in our own words that the provider refused the key or had no credit (spec 0119, ticket 11); only the model loop of a chat question calls it, so no route reaches it
 - `recordAsk` (ask-usage.ts): counts one question of Ask Ziffr and writes its sealed log row (spec 0119, ticket 11); only the model loop calls it, so no route reaches it
 - `setAskCaps` (ask-usage.ts): the daily caps of Ask Ziffr (spec 0119, ticket 10); only an Owner or Admin signed in on the settings screen sets them, an Access Key is refused, so no route reaches it
+- `setAskMemory` (ask-dialog.ts): how long Ask Ziffr remembers a person's conversations (spec 0128); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
+- `setAskQuality` (ask-dialog.ts): which model quality Ask Ziffr answers with (spec 0128); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
+- `readDialog` (ask-dialog.ts): the asker's own remembered turns for the next question in a chat app (spec 0128); only the model loop reads it, so no route reaches it
+- `pushDialogTurn` (ask-dialog.ts): remembers one question and answer of the asker (spec 0128); only the model loop calls it, so no route reaches it
+- `forgetDialog` (ask-dialog.ts): the person writing "forget this" in a chat app erases their own memory and last-day log (spec 0128); only the chat app handler calls it, so no route reaches it
 - `createChatProposal` (chat-proposals.ts): prepares a change for one person to confirm in a chat app (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
 - `openChatProposal` (chat-proposals.ts): makes a prepared change confirmable once its summary was sent (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
 - `declineChatProposal` (chat-proposals.ts): the press of No on a prepared change (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it

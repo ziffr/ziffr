@@ -18,6 +18,7 @@ export const ASK_DIALOG_APPS = ["slack", "telegram", "teams", "whatsapp"] as con
 export type AskDialogApp = (typeof ASK_DIALOG_APPS)[number];
 /** How long a Workspace's Ask Ziffr remembers a conversation (Off, 1 hour, 24 hours, 7 days). */
 export type AskMemory = "off" | "1h" | "24h" | "7d";
+/** The Memory choices, in the order the settings screen offers them. */
 export const ASK_MEMORY_CHOICES: readonly AskMemory[] = ["off", "1h", "24h", "7d"];
 /** The Model quality choices. */
 export const ASK_QUALITY_CHOICES = ["fast", "better"] as const;
@@ -76,7 +77,7 @@ export async function setAskMemory(actor: Actor, memory: AskMemory): Promise<voi
   if (!isMemory(memory)) throw new Error("Choose Off, 1 hour, 24 hours or 7 days.");
   const { data: set, error } = await db().rpc("ask_dialog_set_memory", { p_workspace: actor.workspaceId, p_memory: memory, p_person: actor.personId });
   // One transaction: for Off the setting and the deletion of every remembered turn happen together, or the call fails and the audit line is not written.
-  if (error) throw new Error(memory === "off" ? "Memory is off, but the remembered conversations could not be deleted. Try again in a moment." : "That could not be changed. Try again in a moment.");
+  if (error) throw new Error(memory === "off" ? "Memory could not be switched off, and nothing was deleted. Ask Ziffr still remembers conversations. Try again in a moment." : "The change could not be confirmed. Check the Memory setting and try again.");
   if (set !== true) throw new Error("There is no key yet. Add one first.");
   await audit(actor, { kind: "ask_ziffr.memory_set", object: { type: "workspace", id: actor.workspaceId }, details: { memory } });
 }
