@@ -381,6 +381,17 @@ describe("sixth review: glued sign words, punctuation, unit words in strict mode
   });
 });
 
+describe("seventh review: clause signs and the strict allow-list", () => {
+  it("a sign word anywhere before a marker fails it", async () => {
+    for (const x of ["(minus) {{figure:orders:latest}}", "minus, {{figure:orders:latest}}", "[negative] {{figure:orders:latest}}"]) expect((await run(`Orders: ${x}.`)).unchecked, x).toBe(true);
+  });
+  it("strict: only a small count with a count noun and no unit beside it", async () => {
+    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en" });
+    for (const x of ["It fell by 9 percent.", "That is five euros.", "minus 3 Metrics are late.", "That is 3 percentage points.", "That is 3-percent.", "That is 3 (EUR).", "EUR 3 Metrics are late.", "Es sind 12 Metrics."]) expect((await strict(x)).unchecked, x).toBe(true);
+    for (const x of ["3 Metrics are late.", "I looked at two Dashboards.", "Es sind drei Ziele offen."]) expect((await strict(x)).unchecked, x).toBe(false);
+  });
+});
+
 describe("numberReadings", () => {
   const rows: [string, number[]][] = [
     ["1234", [1234]], ["1,234", [1234, 1.234]], ["1.234", [1234, 1.234]], ["1.234,50", [1234.5]], ["1,234.50", [1234.5]], ["12,5", [12.5]], ["0.500", [0.5]],

@@ -128,7 +128,7 @@ const UNIT_WORDS = /^\s*(?:per\s?cents?|percent|prozent|euros?|dollars?|pounds?|
 function signBefore(before: string): 0 | 1 | 2 {
   let p = before.slice(-SIGN_WINDOW);
   if (/\p{L}{41}\s*$/u.test(p)) return 2;
-  const skip = (x: string): string => x.replace(/[\s\p{Ps}\p{Pi}\p{Pf}"':\u201e]+$/u, "");
+  const skip = (x: string): string => x.replace(/[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Po}]+$/u, "");
   p = skip(p);
   let words = false;
   for (let i = 0; i < 4; i++) {
@@ -151,13 +151,15 @@ function signBefore(before: string): 0 | 1 | 2 {
 const SIGN_WINDOW = 64;
 /** The most numeric tokens one sentence may hold before the typed-number check gives up and refuses it. */
 const MAX_TOKENS = 40;
-/** Typed numerals are refused (the sentence becomes "I could not check part of this") except counts up to 10 with no Metric or unit sign beside them and period words. Five reviews in a row found new ways to write a number around the matcher below, so the default is strict; the matcher stays, isolated, and runs only with `strictTyped: false`. */
+/** Typed numerals are refused (the sentence becomes "I could not check part of this") except a count up to 10 with a known count noun right after it and no unit beside it, and period words. Five reviews in a row found new ways to write a number around the matcher below, so the default is strict; the matcher stays, isolated, and runs only with `strictTyped: false`. */
 export const STRICT_TYPED = true;
+/** Nouns that make a small typed number a count of Ziffr things, not a figure ("3 Metrics are late"); a short fixed list, English and German. */
+const COUNT_NOUN = /^\s*(?:metrics?|periods?|goals?|ratings?|takeaways?|heads-ups?|people|persons?|dashboards?|decks?|findings?|tasks?|questions?|workspaces?|metriken|metrik|perioden?|ziele?|bewertungen?|personen|erkenntnisse|aufgaben?|fragen?)(?![\p{L}])/iu;
 
 /** Whether a figure or target marker has a sign, digit, percent or foreign unit sign right next to it (the marker's expansion already carries its own unit). */
 function markerNeighbourBad(before: string, after: string): boolean {
   before = before.slice(-SIGN_WINDOW); after = after.slice(0, SIGN_WINDOW);
-  if (signBefore(before)) return true;
+  if (signBefore(before) || /(?<!\p{L})(?:minus|negative|negativ)(?!\p{L})/iu.test(before)) return true;
   if (/(?:[\p{N}%\u2030]|\p{Sc})\s?$/u.test(before)) return true;
   const b = /(?<![A-Za-z])([A-Za-z]{3})\s?$/.exec(before)?.[1];
   if (b && isSign(b)) return true;
@@ -217,9 +219,10 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter,
     const small = !t.text.includes(".") && !t.text.includes(",") && t.readings.every((n) => Number.isInteger(n) && n >= 0 && n <= 10);
     // A small count of the model's own ("two Metrics"): no Metric named, no unit sign next to it.
     const hasUnit = !!unit.sign || unitFollows(s.slice(t.end), extra);
+    // Strict: only a small count with a known count noun directly after it, and no unit or sign beside it (the sign look-back above already made a signed number negative).
+    if (strict) { if (small && COUNT_NOUN.test(s.slice(t.end)) && !hasUnit && t.readings.every((n) => n >= 0)) continue; return null; }
     if (small && !named.length && !hasUnit) continue;
     if (t.word && !named.length && !hasUnit) continue;
-    if (strict) return null;
     const hits: Entry[] = [];
     for (const f of named) {
       let periods = periodCache.get(f.slug);
