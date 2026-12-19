@@ -13,6 +13,7 @@ import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { removeAskKey, replaceAskKey, saveAskKey, setAskChatWrites, setAskEnabled, setAskLimits, setAskMemoryChoice, setAskQualityChoice } from "@/app/ask-ziffr-actions";
 
 /** What the section needs, all read on the server for an Owner or Admin. */
@@ -31,7 +32,7 @@ const INTRO = "Ask Ziffr answers questions in your chat app. \"How are we doing\
 const MEMORY_WORDS: Record<MemoryChoice, { label: string; time: string }> = { off: { label: "Off", time: "" }, "1h": { label: "1 hour", time: "1 hour" }, "24h": { label: "24 hours", time: "24 hours" }, "7d": { label: "7 days", time: "7 days" } };
 
 /** The notice a person ticks before a key can be saved; the words are fixed by spec 0128 and name the time chosen for Memory (Off leaves the kept-conversation sentence out). */
-export const privacyNotice = (provider: string, memory: MemoryChoice = "24h") => `Your questions, and the numbers and words needed to answer them, are sent to ${provider} under your own account.${memory === "off" ? "" : ` So that follow-up questions work, the last 10 questions and answers of each person are kept by Ziffr, sealed, for ${MEMORY_WORDS[memory].time}, and sent to ${provider} with the next question; a person can erase theirs by writing "forget this".`} Ziffr does not see your provider's answer except to show it to the person who asked. Check your provider's terms for how long they keep it.`;
+export const privacyNotice = (provider: string, memory: MemoryChoice = "24h") => `Your questions, and the numbers and words needed to answer them, are sent to ${provider} under your own account.${memory === "off" ? "" : ` So that follow-up questions work, the last 10 questions and answers of each person are kept by Ziffr, sealed, for ${MEMORY_WORDS[memory].time}, and sent to ${provider} with the next question; a person can delete theirs, and the last 24 hours of the question log, by writing "forget this".`} A sealed log of each question is kept for 30 days to check use and cost. Ziffr does not see your provider's answer except to show it to the person who asked. Check your provider's terms for how long they keep it.`;
 
 const day = (iso: string) => formatDate(iso);
 
@@ -91,12 +92,14 @@ function Choices<T extends string>({ name, legend, value, options, disabled, onC
   return (
     <fieldset className="flex min-w-0 flex-col gap-1" disabled={disabled}>
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
-      {options.map((o) => (
-        <label key={o.value} className="flex min-h-11 items-start gap-3 rounded-md border px-3 py-2 text-sm has-[:checked]:border-foreground">
-          <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="mt-0.5 size-5 shrink-0" />
-          <span className="min-w-0"><span className="font-medium">{o.label}</span>{o.hint && <span className="block text-muted-foreground">{o.hint}</span>}</span>
-        </label>
-      ))}
+      <RadioGroup name={name} value={value} disabled={disabled} onValueChange={(v) => onChange(v as T)} aria-label={legend}>
+        {options.map((o) => (
+          <label key={o.value} className="flex min-h-11 items-start gap-3 rounded-md border px-3 py-2 text-sm has-[[data-checked]]:border-foreground">
+            <RadioGroupItem value={o.value} className="mt-0.5" />
+            <span className="min-w-0"><span className="font-medium">{o.label}</span>{o.hint && <span className="block text-muted-foreground">{o.hint}</span>}</span>
+          </label>
+        ))}
+      </RadioGroup>
     </fieldset>
   );
 }
@@ -122,8 +125,8 @@ function Memory({ providerName, saved, acknowledged }: { providerName: string; s
       <Choices name="ask-memory" legend="Remember a conversation for" value={choice} disabled={pending} onChange={setChoice}
         options={(["off", "1h", "24h", "7d"] as const).map((m) => ({ value: m, label: MEMORY_WORDS[m].label }))} />
       <p className="text-sm text-muted-foreground">{choice === "off"
-        ? "Off: every question stands alone and nothing is kept."
-        : `Ziffr keeps the last 10 questions and answers of each person for ${MEMORY_WORDS[choice].time}, sealed. Only the person who asked can ever see them: not other people, and not Owners or Admins. They are sent to ${providerName} with the next question so follow-ups work. Anyone can erase theirs by writing "forget this" in the chat. Then they are deleted at once.`}</p>
+        ? "Off: every question stands alone and no conversation is remembered. A sealed log of each question and answer is still kept for 30 days to check use and cost; no screen in Ziffr shows it, and this page lists only counts."
+        : `Ziffr keeps the last 10 questions and answers of each person for ${MEMORY_WORDS[choice].time}, sealed. Only the person who asked can ever see them: not other people, and not Owners or Admins. They are sent to ${providerName} with the next question so follow-ups work. Writing "forget this" in the chat deletes the person's remembered conversation and the last 24 hours of the log at once. A sealed log of each question and answer is also kept for 30 days to check use and cost; no screen in Ziffr shows it, and older entries go after 30 days.`}</p>
       {confirming && (
         <div role="alertdialog" aria-label="Switch Memory off" className="flex flex-col gap-2 rounded-md border p-3 text-sm">
           <p>Switch Memory off? Every remembered conversation of this Workspace is deleted now.</p>
