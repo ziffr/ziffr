@@ -8,7 +8,7 @@ import type { Stack } from "./stack";
 
 export const WHO = ["admin", "member", "guest"] as const;
 export type Who = (typeof WHO)[number];
-export const ROLE: Record<Who, "admin" | "member" | "guest"> = { admin: "admin", member: "member", guest: "guest" };
+const ROLE: Record<Who, "admin" | "member" | "guest"> = { admin: "admin", member: "member", guest: "guest" };
 const NAMES: Record<Who, string> = { admin: "Ada Admin", member: "Mia Member", guest: "Gus Guest" };
 
 export type Person = { id: string; authId: string; name: string; email: string; password: string };

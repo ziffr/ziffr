@@ -1,6 +1,6 @@
 // The local Supabase stack and the app the UI tests (apps/web/e2e) run against (GLOSSARY: Workspace, Actor).
 // Safety rule: these tests create people, sign them in and change data. They run against an app and a stack on THIS
-// machine only; a live address stops the run before anything is written. `ZIFFR_E2E_ALLOW_REMOTE` does not exist on purpose.
+// machine only; a live address stops the run before anything is written. There is no switch to allow another address, on purpose.
 import { execFileSync } from "node:child_process";
 
 export type Stack = { url: string; anonKey: string; serviceKey: string };
@@ -11,7 +11,7 @@ export const appUrl = () => process.env.ZIFFR_TEST_URL ?? "http://localhost:3000
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "host.docker.internal"]);
 
 /** Stops the run unless the address is a machine-local one (never app.ziffr.net or any other live server). */
-export function assertLocal(address: string, what: string) {
+function assertLocal(address: string, what: string) {
   const host = new URL(address).hostname;
   if (!LOCAL_HOSTS.has(host)) throw new Error(`UI tests with several people only run against a local ${what}; "${host}" is not local. See docs/guides/ui-tests-with-several-people.md.`);
 }
