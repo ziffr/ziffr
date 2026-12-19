@@ -4,7 +4,7 @@
 import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
 import { hashToken } from "./link-token";
-import { readsAllRatings, settingsWithoutNamers, withoutNamerShapes } from "./rating-widget-guard";
+import { readsAllRatings, settingsWithoutNamers, withoutAllRatingShapes, withoutNamerShapes } from "./rating-widget-guard";
 import { namesPeople } from "./rating-widget-kinds";
 import { isTagWidget } from "./tag-widgets";
 import { withoutNestedTagSources } from "./tag-source";
@@ -168,7 +168,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // per person, and someone with a link is nobody Ziffr knows. They are left out before anything else is read.
   // Of a deck made with the old editor a link lists only typed words (old-deck.ts), and a slide that keeps numbers goes
   // out with none of them.
-  let slides = type === "deck" ? withoutNamerShapes(withoutKeptNumbers(oldSlidesFor(obj.document as unknown, () => true, false).document).document) : undefined;
+  let slides = type === "deck" ? withoutAllRatingShapes(withoutNamerShapes(withoutKeptNumbers(oldSlidesFor(obj.document as unknown, () => true, false).document).document)) : undefined;
   let widgets: Widget[] | undefined;
   let metricIds: number[];
   if (type === "dashboard") {
@@ -270,7 +270,9 @@ export function deckForLink(document: unknown, shown: Set<number>, records: stri
   // A deck nobody opened yet holds its template and the ids that fill it, which a link does not carry.
   if (!doc?.store) return (doc as { importSeed?: unknown } | null)?.importSeed ? null : document;
   const gone = new Set<string>();
-  const keep = Object.entries(doc.store).filter(([key, r]) => {
+  // A shape that reads "all Ratings I may see" (also in a nested free layout) would show only the link's partial list: it stays out.
+  const whole = withoutAllRatingShapes(doc);
+  const keep = Object.entries(whole.store!).filter(([key, r]) => {
     if (records && !records.includes(key)) return false;
     // Belt and braces: a Check-in status shape never goes out (it was cut from the slides already).
     if (r?.type === "ziffr-widget" && namesPeople(String((r.props as { template?: unknown } | undefined)?.template))) return false;

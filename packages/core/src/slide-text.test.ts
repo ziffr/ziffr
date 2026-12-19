@@ -136,6 +136,21 @@ describe("a View Link", () => {
     expect(out.store["shape:shown"]).toMatchObject({ meta: { metrics: [1, 0] } });
   });
 
+  it("keeps a Goal tile but drops a widget of many Ratings that reads all, also in a nested free layout", () => {
+    const widget = (template: string, metricIds: number[], settings: unknown) => ({ type: "ziffr-widget", typeName: "shape", props: { template, metricIds, settings: JSON.stringify(settings) } });
+    const inner = { store: { "shape:deep": widget("goals-below-target", [], { ratingSource: "all" }) } };
+    const doc = { store: {
+      "shape:tile": widget("goal", [1], {}),
+      "shape:all": widget("goals-overview", [], { ratingSource: "all" }),
+      "shape:chosen": widget("goals-overview", [1], { ratingSource: "chosen" }),
+      "shape:outer": widget("number", [], { canvas: { document: inner } }),
+    } };
+    const out = deckForLink(doc, new Set([1]), null) as typeof doc;
+    expect(Object.keys(out.store)).toEqual(["shape:tile", "shape:chosen", "shape:outer"]);
+    expect(JSON.stringify(out)).not.toContain("goals-below-target");
+    expect([...deckAsOf(out).keys()]).toEqual([]);
+  });
+
   it("shows only the boxes the deck had when it was made", () => {
     expect(Object.keys((deckForLink(document, new Set([1, 2]), ["shape:plain"]) as typeof document).store)).toEqual(["shape:plain"]);
   });
