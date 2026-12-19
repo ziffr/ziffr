@@ -42,6 +42,7 @@ import { TemplateMenu } from "./template-menu";
 import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
 import { GoalsPicture, type GoalsPictureKind } from "./goals-pictures";
 import { WhatChangedPicture } from "./what-changed-picture";
+import { StreakPicture } from "./streak-picture";
 import { Fitted, ViewCard, ViewPicture, useViewsWith } from "./view-cards";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
@@ -338,6 +339,14 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               {about === m.id && <div className="stock mx-2 mb-2 rounded-[var(--radius-card)] p-3"><MetricPreview metric={m} data={data} /></div>}
             </li>
           ))}
+          {(!query || "streak in a row on target run".includes(query.toLowerCase())) && (
+            // Streak (spec 0126): chosen Metrics with a Target; the Slot asks which, never "all I may see".
+            <li>
+              <ul className={CARDS}>
+                {card({ id: "streak", name: TEMPLATES.streak.label, blurb: TEMPLATES.streak.blurb, source: { type: "spec", template: "streak", metricIds: [] }, picture: () => <StreakPicture /> })}
+              </ul>
+            </li>
+          )}
           {(!query || "what changed moved history unusual".includes(query.toLowerCase())) && (
             // The Metrics that moved most against their own history (spec 0126), beside the Metrics they rank.
             <li>

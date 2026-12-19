@@ -25,6 +25,7 @@ import { GoalsOverview } from "./goals-overview";
 import { GoalsThenNow } from "./goals-then-now";
 import { GoalsChanges } from "./goals-changes";
 import { WhatChanged } from "./what-changed";
+import { Streak } from "./streak";
 import { GoalsCheckIns } from "./goals-check-ins";
 import { GoalsBelowTarget } from "./goals-below-target";
 import { GoalTile } from "./goal-tile";
@@ -114,6 +115,8 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A widget of "all Metrics tagged X" with nothing this viewer may see says so, and nothing about what they may not (spec 0038).
   if (widget.settings.tagSource && widget.metric_ids.length === 0) return <TagEmpty view={widget.settings.tagView} />;
   if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
+  // A Streak judges final values against the Targets the page already holds: after the series check, so it waits for them.
+  if (widget.template === "streak") return <Streak widget={widget} data={data} />;
   // The Goal tile is the one widget that draws a Rating: its Steps with their tone, the note extract and a small trend (goal-tile.tsx).
   if (widget.template === "goal") {
     const m = widget.metric_ids.map((id) => data.metrics.find((x) => x.id === id)).find((x) => x?.kind === "rating");

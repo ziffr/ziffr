@@ -32,6 +32,8 @@ const PURE = new Set([
   "goals-then-now-rollup",
   // The What changed ranking for Metrics (spec 0126): pure, no database, no Actor.
   "what-changed-rank",
+  // Streak (spec 0126): pure rules, no database, no Actor.
+  "streak",
 ]);
 
 const files = [];
