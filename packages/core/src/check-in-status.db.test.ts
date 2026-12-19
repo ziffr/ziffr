@@ -3,6 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
+import { createDeck, saveDeck } from "./decks";
+import { CHECK_IN_ONLY_ON_DASHBOARD, settingsWithoutNamers, withoutNamerShapes } from "./rating-widget-guard";
+import { deckForLink } from "./view-links";
 import { db } from "./db";
 import { checkInStatus } from "./check-in-status";
 import { openOne } from "./sealed-columns";
@@ -73,12 +76,10 @@ describe("checkInStatus", () => {
     expect([all.done, all.total]).toEqual([1, 2]);
     expect((await checkInStatus(t.owner, { ratingSource: "all" }, NOW)).rows.map((r) => r.name)).toContain("Secret reorganisation");
   });
-  it("names a person only to someone who may see them: a Guest sees no other name", async () => {
+  it("has nothing to say to a Guest, who cannot see the people behind a Rating, and names people to a Member", async () => {
     const t = await setup();
-    const asGuest = await checkInStatus(t.gus, { ratingSource: "all" }, NOW);
-    expect(asGuest.rows.length).toBeGreaterThan(0);
-    expect(asGuest.rows.every((r) => r.who.length === 0 && r.whoMore === 0)).toBe(true);
-    expect(JSON.stringify(asGuest)).not.toContain(await nameOf(t.ana));
+    expect(await checkInStatus(t.gus, { ratingSource: "all" }, NOW)).toEqual({ done: 0, total: 0, rows: [], more: 0 });
+    expect(await checkInStatus(t.gus, { metricIds: [t.late.id] }, NOW)).toEqual({ done: 0, total: 0, rows: [], more: 0 });
     expect((await checkInStatus(t.ben, { ratingSource: "all" }, NOW)).rows.find((r) => r.name === "Delivery")!.who).toEqual([await nameOf(t.ana)]);
   });
   it("refuses ids that are not whole numbers", async () => {
@@ -118,5 +119,20 @@ describe("a Check-in status widget", () => {
     onlyDone(await previewViewLink(t.owner, dash, snapshot));
     const token = await createViewLink(t.owner, "dashboard", dash, { label: "", expires: new Date(Date.now() + 86400000).toISOString().slice(0, 10), frozen: false, snapshotId: snapshot });
     onlyDone(await openViewLink(token));
+  });
+
+  const shape = (id: string, template: string, metricIds: number[]) => ({ id, type: "ziffr-widget", typeName: "shape", parentId: "page:page", props: { w: 600, h: 300, template, metricIds, settings: "{}", title: "" } });
+  const docOf = (...shapes: { id: string }[]) => ({ store: Object.fromEntries(shapes.map((x) => [x.id, x])) });
+
+  it("cannot sit on a slide, and a link strips it from a deck and from a free layout anyway", async () => {
+    const t = await setup();
+    const deck = await createDeck(t.owner, "Board", { derived: true });
+    await expect(saveDeck(t.owner, deck, docOf(shape("shape:c", "goals-check-ins", [t.late.id])))).rejects.toEqual(new Refused(CHECK_IN_ONLY_ON_DASHBOARD));
+    // Belt and braces: a document that holds one all the same (stored before the rule, or by another path) goes out without it.
+    const held = docOf(shape("shape:c", "goals-check-ins", [t.late.id]), shape("shape:g", "goal", [t.done.id]));
+    expect(Object.keys((withoutNamerShapes(held) as typeof held).store)).toEqual(["shape:g"]);
+    expect(Object.keys((deckForLink(held, new Set([t.late.id, t.done.id]), null) as typeof held).store)).toEqual(["shape:g"]);
+    const nested = { canvas: { document: held, stamp: {} } };
+    expect(Object.keys((settingsWithoutNamers(nested).canvas.document as typeof held).store)).toEqual(["shape:g"]);
   });
 });

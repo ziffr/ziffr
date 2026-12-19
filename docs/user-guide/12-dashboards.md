@@ -186,7 +186,7 @@ Add it from the widget panel under **Goals** (paid plans, like the Goal tile): *
 
 A **Check-in status** shows who has checked in on your Ratings. At the top a line says how many are done ("5 of 7 checked in this period"). Below, every Goal is listed with the people expected to answer and where it stands, in words: "Done Tue", "Due today", "Due tomorrow", "3 days late". A Goal with no schedule says "no schedule". Press a row to open that Rating's page. On a phone the words sit under the name.
 
-Add it from the widget panel under **Goals** (paid plans, like the Goals overview): **all my Ratings** or **the ticked Ratings** (up to 24). It uses the schedule the Rating already has (its Workflow and its Submitters); nothing new to set up. A Rating you may not see is not in the list or the count. A person is named only if you may see them: a Guest sees no names but their own. A Check-in status is never shown in a View Link, and a Snapshot keeps only the count, not who is late. It is left out when a Dashboard is saved as a template or a Starter Kit.
+Add it from the widget panel under **Goals** (paid plans, like the Goals overview): **all my Ratings** or **the ticked Ratings** (up to 24). It uses the schedule the Rating already has (its Workflow and its Submitters); nothing new to set up. A Rating you may not see is not in the list or the count. A person is named only if you may see them, and a Guest sees nothing in it at all. A value that is waiting for approval does not count as checked in yet. A Check-in status is never shown in a View Link, a deck slide or a free layout, and a Snapshot keeps only the count, not who is late. It is left out when a Dashboard is saved as a template or a Starter Kit.
 
 ### A Below target widget
 

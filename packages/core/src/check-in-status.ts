@@ -14,41 +14,45 @@ const NAMES_SHOWN = 3;
 
 /** The Check-in status for this actor: `ratingSource: "all"` reads every Rating they may see now; otherwise `metricIds` are chosen and any the actor may not see is dropped as if it did not exist. Ids come from a browser: whole numbers, at most MANY_RATINGS_MAX. `now` is for tests. */
 export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; ratingSource?: WidgetSettings["ratingSource"] | unknown }, now: Date = new Date()): Promise<CheckInFacts> {
+  // A Guest cannot see the people who own or answer a Rating, and the widget shows only to someone who sees both: it has nothing to say to them (spec 0124).
+  if (actor.role === "guest") return { done: 0, total: 0, rows: [], more: 0 };
   const all = pick.ratingSource === "all";
   const chosen = Array.isArray(pick.metricIds) ? pick.metricIds : [];
   if (chosen.length > MANY_RATINGS_MAX || !chosen.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Forbidden(`Ask for at most ${MANY_RATINGS_MAX} Ratings by id.`);
   // Lazy imports keep this file light for a browser that imports only the words.
-  const [{ getMetrics, getRecentObservations }, { visibleMetricIds, peopleFor }, { db }, { yearStartOf }, { openWorkflowRows }, { feedIdsAmong }, { localTime }, { workingPeriod, dueDate }, { workingDaysBetween }] = await Promise.all([
+  const [{ getMetrics, getRecentObservations, allRows }, { visibleMetricIds, peopleFor }, { db }, { yearStartOf }, { openWorkflowRows }, { feedIdsAmong }, { localTime }, { workingPeriod, dueDate }, { workingDaysBetween }] = await Promise.all([
     import("./workspace-data"), import("./access"), import("./db"), import("./fiscal-year"), import("./workflow-rows"), import("./feed-people"), import("./workspace-clock"), import("./workflow-rules"), import("./schedule"),
   ]);
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   const seen = seenRatings(metrics, visible, all ? null : new Set<number>(chosen));
-  const ids = seen.map((m) => m.id);
+  // Only the Ratings that will be listed are read below (the first MANY_RATINGS_MAX by name), so no read grows with the Workspace.
+  const listed = seen.slice(0, MANY_RATINGS_MAX);
+  const ids = listed.map((m) => m.id);
   if (!ids.length) return { done: 0, total: 0, rows: [], more: 0 };
-  const [{ data: wsRow }, yearStart, { data: flows }, { data: tokens }, latest, people] = await Promise.all([
+  const [{ data: wsRow }, yearStart, { data: flows }, tokens, latest, people] = await Promise.all([
     db().from("workspaces").select("time_zone").eq("id", ws).single(),
     yearStartOf(ws),
     db().from("workflows").select("id, config").eq("workspace_id", ws),
-    db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null),
+    allRows<{ metric_id: number; submitter_id: string }>((from, to) => db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null).order("id").range(from, to)),
     getRecentObservations(ws, 1, ids),
     peopleFor(actor),
   ]);
   const timeZone = String(wsRow?.time_zone ?? "UTC");
   const today = localTime(now, timeZone).day;
   const workflows = new Map((await openWorkflowRows(ws, flows)).map((w) => [w.id as number, w.config as WorkflowConfig]));
-  const feeds = await feedIdsAmong([...new Set((tokens ?? []).map((t) => t.submitter_id as string))]);
+  const feeds = await feedIdsAmong([...new Set(tokens.map((t) => t.submitter_id as string))]);
   const name = new Map(people.map((p) => [p.id, p.name]));
   const expected = new Map<number, string[]>();
-  for (const t of tokens ?? []) {
+  for (const t of tokens) {
     const who = t.submitter_id as string;
     if (feeds.has(who)) continue;
     expected.set(t.metric_id as number, [...(expected.get(t.metric_id as number) ?? []), who]);
   }
   const answered = new Map(latest.map((o) => [o.metric_id, o]));
   let done = 0; let total = 0;
-  const rows = seen.map((m): CheckInRow => {
+  const rows = listed.map((m): CheckInRow => {
     const flowId = (m as typeof m & { workflow_id?: number | null }).workflow_id; // the Metric row carries it, the type does not (as in schedule.ts)
     const cfg = flowId ? workflows.get(flowId) : undefined;
     const askedIds = expected.get(m.id) ?? [];
@@ -69,5 +73,5 @@ export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; r
   // Late first, then due, then done, then without a schedule: what needs a person comes first.
   const order: Record<CheckInState, number> = { late: 0, due: 1, done: 2, none: 3 };
   rows.sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id - b.id);
-  return { done, total, rows: rows.slice(0, MANY_RATINGS_MAX), more: Math.max(0, rows.length - MANY_RATINGS_MAX) };
+  return { done, total, rows, more: Math.max(0, seen.length - MANY_RATINGS_MAX) };
 }

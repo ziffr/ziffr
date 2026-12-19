@@ -4,7 +4,7 @@
 import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
 import { hashToken } from "./link-token";
-import { readsAllRatings } from "./rating-widget-guard";
+import { readsAllRatings, settingsWithoutNamers, withoutNamerShapes } from "./rating-widget-guard";
 import { namesPeople } from "./rating-widget-kinds";
 import { isTagWidget } from "./tag-widgets";
 import { withoutNestedTagSources } from "./tag-source";
@@ -168,7 +168,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // per person, and someone with a link is nobody Ziffr knows. They are left out before anything else is read.
   // Of a deck made with the old editor a link lists only typed words (old-deck.ts), and a slide that keeps numbers goes
   // out with none of them.
-  let slides = type === "deck" ? withoutKeptNumbers(oldSlidesFor(obj.document as unknown, () => true, false).document).document : undefined;
+  let slides = type === "deck" ? withoutNamerShapes(withoutKeptNumbers(oldSlidesFor(obj.document as unknown, () => true, false).document).document) : undefined;
   let widgets: Widget[] | undefined;
   let metricIds: number[];
   if (type === "dashboard") {
@@ -176,7 +176,7 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
     // Nothing in a free layout may load from another site when shown through the link (spec 0009).
     // The Check-in status names people (who is late): never in a link, also with a chosen list (spec 0124). It is cut
     // out before any Metric is collected, so nothing only it showed (series, goals, Offers) goes out either.
-    widgets = ((await openRows("widgets", ws, data)) as Widget[]).filter((w) => !namesPeople(w.template)).map((w) => widgetWithoutOutside(w));
+    widgets = ((await openRows("widgets", ws, data)) as Widget[]).filter((w) => !namesPeople(w.template)).map((w) => widgetWithoutOutside({ ...w, settings: settingsWithoutNamers(w.settings) }));
     metricIds = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   // A made deck went another way (above): these are slides of the old editor.
   } else metricIds = deckMetricIds(slides, false);
@@ -272,6 +272,8 @@ export function deckForLink(document: unknown, shown: Set<number>, records: stri
   const gone = new Set<string>();
   const keep = Object.entries(doc.store).filter(([key, r]) => {
     if (records && !records.includes(key)) return false;
+    // Belt and braces: a Check-in status shape never goes out (it was cut from the slides already).
+    if (r?.type === "ziffr-widget" && namesPeople(String((r.props as { template?: unknown } | undefined)?.template))) return false;
     let ids: number[];
     if (r?.type === "ziffr-widget") ids = deckMetricIds({ store: { x: r } }, false).concat(Array.isArray(r.props?.metricIds) ? (r.props!.metricIds as unknown[]).map(Number) : []);
     // A text box stays out whole, as a widget does: its words are written around the values.
