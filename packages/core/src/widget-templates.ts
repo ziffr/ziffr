@@ -10,7 +10,7 @@ export type TemplateDef = {
   id: TemplateId;
   label: string;
   blurb: string;
-  kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide" | "goal" | "goals" | "changes" | "streak";
+  kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide" | "goal" | "goals" | "changes" | "streak" | "variance";
   /** Templates that draw a Breakdown (a Finding of one period's, or a View of every period's): offered only for a Metric that has one. */
   needsBreakdown?: boolean;
   /** The metrics it asks for when it is added (GLOSSARY: Slot); none for a free layout or a note, which start empty. */
@@ -82,6 +82,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   "what-changed": { id: "what-changed", label: "What changed", blurb: "The Metrics that moved most against their own history this week or this month, with how unusual each move is. Never why.", kind: "changes", slots: [{ label: "Metrics", multiple: true }], size: { w: 6, h: 11 }, settings: { changeWindow: "week" } },
   // Streak (spec 0126): per Metric with a Target the last 12 finished periods as marks and the run of periods on target. Chosen Metrics only (never "all I may see"). Offered by its own card in the Metrics group of the picker, never in the Metric styles.
   streak: { id: "streak", label: "Streak", blurb: "How many periods in a row a Metric has been on target: the last 12 as marks, with the longest run.", kind: "streak", slots: [{ label: "Metrics with a Target", multiple: true }], size: { w: 6, h: 9 }, settings: {} },
+  // Variance table (spec 0126): rows of chosen Metrics with Actual, Target, variance and the period before, for one finished period. Chosen Metrics only (never "all I may see"). Offered by its own card in the Metrics group of the picker, never in the Metric styles.
+  "variance-table": { id: "variance-table", label: "Variance table", blurb: "Actual against Target for one finished period, with how far apart they are and the period before. Metrics without a Target say so.", kind: "variance", slots: [{ label: "Metrics", multiple: true }], size: { w: 8, h: 9 }, settings: { varianceBack: 0, varianceColumns: ["target", "variance", "previous"] } },
   // A Slide Element (spec 0057): what it draws is in its settings. For slides only, and never offered as a Widget.
   slide: { id: "slide", label: "Slide Element", blurb: "A part of a slide drawn in the deck's Theme.", kind: "slide", slots: [], size: { w: 6, h: 6 }, settings: {} },
   "story-line": { id: "story-line", label: "Finding: annotated line", blurb: "The trend with callouts at moments that matter.", kind: "story", slots: one, size: { w: 8, h: 9 }, settings: { window: 12, callouts: [] } },
@@ -101,7 +103,7 @@ export const templatesFor = (hasBreakdown: boolean) => [...METRIC_TEMPLATES, ...
  * Design, which is offered by its own name (GLOSSARY: View Design), and the Note Widget, which draws none and is
  * offered by itself. */
 // A pinned analysis is not offered here either: it is made from a result ("Save as widget" on the Analysis Canvas), with its recipe filled.
-export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout" && t.kind !== "goal" && t.kind !== "goals" && t.kind !== "changes" && t.kind !== "streak");
+export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout" && t.kind !== "goal" && t.kind !== "goals" && t.kind !== "changes" && t.kind !== "streak" && t.kind !== "variance");
 
 /** Whether a view of this name exists. Only the list's own entries count: the name may come from a browser, and
  * "constructor" is `in` every object. */

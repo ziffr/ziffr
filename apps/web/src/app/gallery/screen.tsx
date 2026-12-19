@@ -22,6 +22,7 @@ import { TEMPLATE_GROUPS, builtinTemplates } from "@/components/template-groups"
 import { GoalsPicture, type GoalsPictureKind } from "@/components/goals-pictures";
 import { WhatChangedPicture } from "@/components/what-changed-picture";
 import { StreakPicture } from "@/components/streak-picture";
+import { VarianceTablePicture } from "@/components/variance-table-picture";
 import { thenNowScaleKey } from "@ziffr/core/goals-then-now-rollup";
 import { TEMPLATES } from "@/views/templates";
 import { Target } from "lucide-react";
@@ -113,6 +114,8 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
             action={<Button size="sm" variant="outline" className="shrink-0" onClick={() => void use("what-changed")}>Use this…</Button>} />
           <ViewCard name={TEMPLATES.streak.label} blurb={TEMPLATES.streak.blurb} picture={<StreakPicture />}
             action={<Button size="sm" variant="outline" className="shrink-0" onClick={() => void use("streak")}>Use this…</Button>} />
+          <ViewCard name={TEMPLATES["variance-table"].label} blurb={TEMPLATES["variance-table"].blurb} picture={<VarianceTablePicture />}
+            action={<Button size="sm" variant="outline" className="shrink-0" onClick={() => void use("variance-table")}>Use this…</Button>} />
         </ul>
       </section>
       {/* The Goals widgets, only on a plan that has Ratings and Goals (as the Add widget panel does). */}

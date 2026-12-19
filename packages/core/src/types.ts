@@ -235,7 +235,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap" | "what-changed" | "streak";
+export type TemplateId = "number" | "big-number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap" | "what-changed" | "streak" | "variance-table";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -338,6 +338,10 @@ export type WidgetSettings = {
   changeWindow?: "week" | "month" | "since";
   /** The first day of a window "since" a date ("YYYY-MM-DD"). */
   changeSince?: string;
+  /** Which finished period a Variance table reads (spec 0126): 0 is the latest finished one, n the n-th before it, each Metric in its own period. */
+  varianceBack?: number;
+  /** The columns a Variance table shows besides the Actual (variance-table.ts); absent means all of them. */
+  varianceColumns?: ("target" | "variance" | "previous")[];
   /** Set when a Tag widget is drawn, never stored: the Tag's name, how many more Metrics than drawn the viewer sees, and
    * whether the Tag was removed. Counts only what this viewer sees. */
   tagView?: { name: string | null; more: number; removed: boolean } | null;
