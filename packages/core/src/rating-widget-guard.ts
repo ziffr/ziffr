@@ -5,7 +5,7 @@
 // functions), an import and a restore. It looks at the Workspace's own Metrics by id, so an Offered Metric (never a Rating) passes.
 // Only the ids of Metrics in this Workspace are read; nothing of a Metric goes back but the plain words.
 import { widgetMetricIds } from "./widget-metrics";
-import { MANY_RATINGS_MAX, RATING_WIDGET_KINDS, holdsManyRatings, holdsRating } from "./rating-widget-kinds";
+import { MANY_RATINGS_MAX, RATING_WIDGET_KINDS, holdsManyRatings, holdsRating, namesPeople } from "./rating-widget-kinds";
 import { Refused } from "./actor";
 import { db } from "./db";
 
@@ -91,6 +91,8 @@ const goalShapes = (document: unknown) => (typeof (document as Shapes)?.store ==
  * those its settings name too (the same reader as a dashboard widget), and the plan includes Goals for a Rating the deck did not draw on a
  * Goal tile before. Malformed lists give an id no check accepts. */
 export async function assertGoalShapes(workspaceId: string, document: unknown, before: unknown): Promise<void> {
+  // The Check-in status names people and shows on a dashboard only: a slide has no way to leave them out for a link (spec 0124).
+  if (holdsNamerShape(document)) throw new Refused(CHECK_IN_ONLY_ON_DASHBOARD);
   const had = goalShapes(before).flatMap((r) => shapeIds(r));
   const wasAll = goalShapes(before).some((r) => readsAllRatings(String(r.props?.template), shapeSettings(r)));
   // A shape that reads "all" is new when no shape of the deck read "all" before (a shape has no id to match it by).
@@ -118,4 +120,47 @@ export function withoutGoalShapes<T>(document: T): T {
   if (!doc?.store || typeof doc.store !== "object") return document;
   const store = Object.fromEntries(Object.entries(doc.store).map(([k, r]) => [k, r?.type === "ziffr-widget" && holdsRating(typeof r.props?.template === "string" ? r.props.template : null) ? { ...r, props: { ...r.props, metricIds: [] } } : r]));
   return { ...doc, store } as T;
+}
+
+/** Why a slide may not hold a Check-in status. */
+export const CHECK_IN_ONLY_ON_DASHBOARD = "The Check-in status shows on a dashboard only, not on a slide.";
+
+const NAMER_DEPTH = 4;
+type Rec = { type?: unknown; props?: Record<string, unknown> };
+const isNamer = (r: Rec | undefined) => r?.type === "ziffr-widget" && namesPeople(typeof r.props?.template === "string" ? r.props.template : null);
+const shapeSettingsOf = (r: Rec): unknown => { const raw = r.props?.settings; if (typeof raw !== "string") return raw; try { return JSON.parse(raw); } catch { return undefined; } };
+
+/** True when a slide document, or a free layout nested in one of its widgets (a few levels deep), holds a Check-in status shape. */
+export function holdsNamerShape(document: unknown, depth = NAMER_DEPTH): boolean {
+  const store = (document as { store?: Record<string, Rec> } | null)?.store;
+  if (!store || typeof store !== "object" || depth < 0) return false;
+  return Object.values(store).some((r) => isNamer(r) || (r?.type === "ziffr-widget" && holdsNamerShape((shapeSettingsOf(r) as { canvas?: { document?: unknown } } | undefined)?.canvas?.document, depth - 1)));
+}
+
+/** A slide document without its Check-in status shapes: they name people, so no View Link carries one (spec 0124). Free layouts
+ * nested in a widget are cleaned too, a few levels deep. The original is not changed. */
+export function withoutNamerShapes<T>(document: T, depth = NAMER_DEPTH): T {
+  const doc = document as { store?: Record<string, Rec> } | null;
+  if (!doc?.store || typeof doc.store !== "object") return document;
+  let changed = false;
+  const store: Record<string, Rec> = {};
+  for (const [k, r] of Object.entries(doc.store)) {
+    if (isNamer(r)) { changed = true; continue; }
+    if (r?.type === "ziffr-widget" && depth > 0) {
+      const raw = r.props?.settings;
+      const inner = shapeSettingsOf(r);
+      const cleaned = settingsWithoutNamers(inner, depth - 1);
+      if (cleaned !== inner) { changed = true; store[k] = { ...r, props: { ...r.props, settings: typeof raw === "string" ? JSON.stringify(cleaned) : cleaned } }; continue; }
+    }
+    store[k] = r;
+  }
+  return changed ? ({ ...doc, store } as T) : document;
+}
+
+/** A widget's settings with the Check-in status shapes of a free layout it holds taken out (the same rule, for a canvas inside a widget). */
+export function settingsWithoutNamers<T>(settings: T, depth = NAMER_DEPTH): T {
+  const canvas = (settings as { canvas?: { document?: unknown } } | null)?.canvas;
+  if (!canvas?.document) return settings;
+  const document = withoutNamerShapes(canvas.document, depth);
+  return document === canvas.document ? settings : ({ ...(settings as object), canvas: { ...canvas, document } } as T);
 }

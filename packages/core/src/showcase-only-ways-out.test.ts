@@ -126,6 +126,8 @@ const KEPT_BY: Record<string, How> = {
   "apps/web/src/canvas/series-store.tsx": BROWSER,
   "apps/web/src/views/goals-overview.tsx": BROWSER,
   "apps/web/src/views/goals-then-now.tsx": BROWSER,
+  "apps/web/src/views/goals-changes.tsx": BROWSER,
+  "apps/web/src/views/goals-check-ins.tsx": BROWSER,
   "apps/web/src/views/goals-below-target.tsx": BROWSER,
   "apps/web/src/components/record-delete-steps.tsx": BROWSER,
   "apps/web/src/components/demo-reset-line.tsx": BROWSER,
