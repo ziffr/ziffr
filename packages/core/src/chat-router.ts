@@ -16,7 +16,7 @@ export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
 export const CHAT_QUESTION_CHARS = 300;
 
 /** What a message is about, from the first fixed word. */
-export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week";
+export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget";
 
 /** The shapes step 4 knows (spec 0119): each is answered by a rule, no model. */
 export type ChatShape = "round_up" | "one_metric" | "my_week" | "who_not_answered" | "why";
@@ -81,6 +81,8 @@ const MY_METRICS = /^(?:(?:which|what) metrics (?:do i have|can i see|are there)
 const UNDO = /^\/?(?:undo|rückgängig|rueckgaengig)[\s!.]*$/i;
 const ROUND_UP = /^(?:round-?up|round up)[\s!.]*$/i;
 const MY_WEEK = /^(?:my week|meine woche|my schedule|mein plan)[\s!.]*$/i;
+// "Forget this" (spec 0128): the whole message, in English or German; "forget this Metric" is not one. Answered by the shared router, never by an adapter.
+const FORGET = /^\/?(?:forget (?:this|that|everything|our conversation)|start over|vergiss (?:das|es|alles|unser gespr(?:ä|ae)ch)|neu anfangen)[\s!.?]*$/i;
 const WORKSPACE = /^\/?workspace(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i;
 const STOP = /^\/?stop(?:@\w{1,64})?(?:\s+all)?[\s!.]*$/i;
 
@@ -135,6 +137,8 @@ function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Rou
   if (STOP.test(t)) return at("stop");
   if (UNDO.test(t)) return at("undo");
   if (HELP.test(t)) return at("help");
+  // A Metric literally named like the phrase is looked up by its name, as for "my metrics".
+  if (FORGET.test(t) && !startsWithName(t, figures)) return at("forget");
   // A Metric literally named like the phrase is looked up by its name, as readsAsQuestion does for question words.
   if (MY_METRICS.test(t) && !startsWithName(t, figures)) return at("my_metrics");
   const ask = /^\/ziffr(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i.exec(t);
@@ -233,3 +237,11 @@ export const didYouMeanWords = (language: "en" | "de", number: string, metric: s
 export function routeWords(app: ChatApp, text: string, reply: boolean): Routed {
   return routeMessage({ app, text, reply, figures: [], context: { style: "1,234.5", languages: [], today: "1970-01-01", yearStartOf: () => 1 } });
 }
+
+/** The fixed reply to "forget this": said only once the deletion is done (spec 0128; the answer counts nothing and calls no model). */
+export const forgottenReply = (language: "en" | "de"): string =>
+  language === "de" ? "Vergessen. Ich habe unser Gespräch und deine Fragen der letzten 24 Stunden gelöscht." : "Forgotten. I deleted our conversation and your last 24 hours of questions.";
+
+/** Said where "forget this" could not be done, so "forgotten" is never claimed falsely. */
+export const notForgottenReply = (language: "en" | "de"): string =>
+  language === "de" ? "Das konnte ich gerade nicht vergessen. Versuche es in einer Minute noch einmal." : "I could not forget that right now. Try again in a minute.";

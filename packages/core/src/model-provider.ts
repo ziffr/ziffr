@@ -119,7 +119,7 @@ export type ChatBlock = { type: "text"; text: string } | { type: "tool_use"; id:
 /** What Ziffr sends back in a turn: a person's words or the results of the tools the model called. */
 export type ChatMessage = { role: "user"; content: string | { type: "tool_result"; tool_use_id: string; content: string }[] } | { role: "assistant"; content: ChatBlock[] };
 /** One call of the model: what to send and how long to wait. */
-export type ChatRequest = { system: string; messages: ChatMessage[]; tools: ChatTool[]; maxTokens: number; timeoutMs: number };
+export type ChatRequest = { system: string; messages: ChatMessage[]; tools: ChatTool[]; maxTokens: number; timeoutMs: number; /** The Workspace's Model quality; the model id is a constant picked here, never text from outside. */ quality?: AskQuality };
 /** What one turn gave: the validated blocks and the tokens used, or one of the four outcomes (never any text of the provider's). */
 export type ChatTurn = { result: "ok"; blocks: ChatBlock[]; stop: "end_turn" | "tool_use" | "max_tokens" | "other"; inputTokens: number; outputTokens: number } | { result: "refused" | "no_credit" | "unavailable" };
 
@@ -162,7 +162,7 @@ export async function modelChat(provider: ModelProviderId, key: string, request:
   try {
     const res = await providerRequest(p.address, {
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: p.chatModel, max_tokens: request.maxTokens, system: request.system, messages: request.messages, tools: request.tools }),
+      body: JSON.stringify({ model: chatModelFor(provider, request.quality), max_tokens: request.maxTokens, system: request.system, messages: request.messages, tools: request.tools }),
     }, fetchImpl, request.timeoutMs);
     // The body is read with a cap: a longer one is stopped, not held, and is "unavailable".
     const { text, over } = await readCapped(res, MODEL_ANSWER_MAX_CHARS);

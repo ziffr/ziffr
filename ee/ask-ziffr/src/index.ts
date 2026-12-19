@@ -2,6 +2,7 @@
 // calls for an open question, once the plan includes `ask_with_own_key` (checked by the open core before this runs). It runs the model
 // loop (`loop.ts`) with the real key store, counts, provider and reads. The settings screen and the full usage page are later tickets.
 import { registerAskOwnKey, type AskOwnKeyHook } from "@ziffr/core/ask-ziffr-hook";
+import { askQualityInEffect, readVisibleDialog, rememberTurn, ASK_DIALOG_APPS, type AskDialogApp } from "@ziffr/core/ask-dialog";
 import { countQuestion, recordAsk } from "@ziffr/core/ask-usage";
 import { formatValue } from "@ziffr/core/format";
 import { modelChat } from "@ziffr/core/model-provider";
@@ -32,6 +33,10 @@ export const realDeps: LoopDeps = {
     };
   },
   now: () => Date.now(),
+  // Memory (spec 0128): the asker's own turns in this app, read again for visibility now; nothing when the app is not one with a Memory.
+  history: async (actor, app) => ((ASK_DIALOG_APPS as readonly string[]).includes(app) ? readVisibleDialog(actor, app as AskDialogApp) : []),
+  remember: async (actor, app, turn) => { await rememberTurn(actor, app, turn); },
+  quality: askQualityInEffect,
   noteKey: noteModelKeyOutcome,
 };
 

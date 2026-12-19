@@ -20,6 +20,8 @@ describe("routeMessage", () => {
     ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
     ["how can you help me", "2:help"], ["How can you help me?", "2:help"], ["what can you do", "2:help"], ["was kannst du", "2:help"], ["Was kannst du?", "2:help"], ["wie kannst du mir helfen", "2:help"],
     ["which metrics do i have", "2:my_metrics"], ["list my metrics", "2:my_metrics"], ["my metrics", "2:my_metrics"], ["welche Metriken habe ich?", "2:my_metrics"], ["meine Metriken", "2:my_metrics"],
+    ["forget this", "2:forget"], ["Forget that!", "2:forget"], ["forget everything", "2:forget"], ["forget our conversation.", "2:forget"], ["start over", "2:forget"],
+    ["vergiss das", "2:forget"], ["Vergiss es!", "2:forget"], ["vergiss alles", "2:forget"], ["vergiss unser Gespräch", "2:forget"], ["neu anfangen", "2:forget"],
     ["hi", "2:greeting"], ["Hallo", "2:greeting"], ["thanks!", "2:thanks"], ["danke", "2:thanks"],
     ["/workspace Club", "2:workspace"], ["workspace", "2:workspace"],
     ["Orders 42", "unasked_value"], ["Umsatz 1.234,50 August", "unasked_value"], ["42", "unasked_value"], ["revenue august 12", "unasked_value"],
@@ -29,6 +31,10 @@ describe("routeMessage", () => {
     ["what should we do about churn?", "5"], ["Was sollen wir gegen Abwanderung tun?", "5"], ["comment ça va ?", "5"], ["tell me a joke", "5"],
     ["revenue 42?", "did_you_mean"], ["Umsatz 42?", "did_you_mean"], ["what is 42 for revenue", "did_you_mean"],
   ])("%s -> %s", (text, expected) => expect(at(text)).toBe(expected));
+
+  it("'forget this' is the whole message: a longer question about a Metric is not it", () => {
+    for (const t of ["forget this Metric", "please forget this", "should we forget this deal?", "vergiss das Budget nicht"]) expect(at(t)).not.toBe("2:forget");
+  });
 
   it("a Metric named like 'my metrics' is looked up by its name, not listed", () => {
     const mine = figure("Meine Kennzahlen");

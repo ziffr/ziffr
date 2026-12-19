@@ -12,7 +12,7 @@ export const MAX_VALUES = 40;
 /** The most characters of one tool result; a longer one is cut (what is sent to the provider stays small). */
 const TOOL_RESULT_MAX_CHARS = 6_000;
 /** The caps of one question (spec 0119): tool steps, input and output tokens, and wall time. */
-export const CAPS = { steps: 6, inputTokens: 20_000, outputTokens: 1_500, wallMs: 30_000 } as const;
+export const CAPS = { steps: 6, inputTokens: 30_000, outputTokens: 1_500, wallMs: 30_000 } as const;
 
 /** The tool list the provider is given: the read tools both Ask Ziffr and the MCP server have, from the SDK's one definition (ticket #3292), then `give_answer`. */
 export const TOOL_DEFS: ChatTool[] = [

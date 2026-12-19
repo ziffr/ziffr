@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askDialogSettings, forgetDialog, pushDialogTurn, readDialog, setAskMemory, setAskQuality, type AskMemory } from "./ask-dialog";
+import { askDialogSettings, forgetDialog, pushDialogTurn, readDialog, readVisibleDialog, rememberTurn, setAskMemory, setAskQuality, type AskMemory } from "./ask-dialog";
 import { purgeAskLog } from "./ask-log-retention";
 import { db } from "./db";
 import { erasePerson } from "./erase-person";
@@ -322,5 +322,46 @@ describe("the table is read only through ask-dialog.ts, by Workspace, person and
       expect(m[0]).toContain('.eq("person_id", actor.personId)');
       expect(m[0]).toContain('.eq("app", app)');
     }
+  });
+});
+
+describe("remembering a finished turn and reading it back for the loop (spec 0128, ticket 4)", () => {
+  it("stores the Metrics a turn is about, and blanks the turn once the asker no longer sees one of them", async () => {
+    const { w, owner } = await setup();
+    const asker = w.actor(await w.person("member"), "member");
+    const seen = await w.metric(owner.personId, { name: "Pipeline value" });
+    await w.share(seen.id, asker.personId);
+    const kept = await rememberTurn(asker, "slack", { question: "how is the pipeline", answer: "Pipeline value looks fine.", slugs: [seen.slug], startedAt: startedAt() });
+    expect(kept).toBe(true);
+    expect((await readVisibleDialog(asker, "slack")).map((t) => t.question)).toEqual(["how is the pipeline"]);
+    await w.unshare(seen.id, asker.personId);
+    expect(await readVisibleDialog(asker, "slack")).toEqual([]);
+    // The stored turn is still there for the person (and goes at forget), but is never read back into a request.
+    expect(await readDialog(asker, "slack")).toHaveLength(1);
+  });
+
+  it("keeps a turn that names no Metric, stores nothing with Memory Off, for a person with no Metrics, or in an app without Memory", async () => {
+    const { owner } = await setup();
+    expect(await rememberTurn(owner, "telegram", { question: "hello", answer: "Hi.", slugs: [], startedAt: startedAt() })).toBe(true);
+    expect(await readVisibleDialog(owner, "telegram")).toHaveLength(1);
+    expect(await rememberTurn(owner, "email", { question: "hello", answer: "Hi.", slugs: [], startedAt: startedAt() })).toBe(false);
+    await setAskMemory(owner, "off");
+    expect(await rememberTurn(owner, "telegram", { question: "again", answer: "Hi.", slugs: [], startedAt: startedAt() })).toBe(false);
+    expect(await readVisibleDialog(owner, "telegram")).toEqual([]);
+  });
+
+  it("never reads another person's, Workspace's or app's turns", async () => {
+    const a = await setup(); const b = await setup();
+    await rememberTurn(a.owner, "slack", { question: "mine", answer: "x", slugs: [], startedAt: startedAt() });
+    expect(await readVisibleDialog(b.owner, "slack")).toEqual([]);
+    expect(await readVisibleDialog(a.owner, "teams")).toEqual([]);
+    expect(await readVisibleDialog(a.w.actor(await a.w.person("member"), "member"), "slack")).toEqual([]);
+  });
+
+  it("forget clears what was remembered", async () => {
+    const { owner } = await setup();
+    await rememberTurn(owner, "slack", { question: "q", answer: "a", slugs: [], startedAt: startedAt() });
+    await forgetDialog(owner, "slack");
+    expect(await readVisibleDialog(owner, "slack")).toEqual([]);
   });
 });
