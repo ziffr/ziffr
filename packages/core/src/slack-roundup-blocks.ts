@@ -21,7 +21,7 @@ const ARROW = { up: "▲", down: "▼", same: "▬" } as const;
 
 /** A word from outside as mrkdwn text that does nothing: escaped, without formatting marks, on one line. */
 export const safe = (s: string): string =>
-  slackEscape(withoutAddresses(String(s).replace(/\s+/g, " ").trim())).replace(/[*_~`]/g, "").replace(/:(?=[a-z0-9_+-]+:)/gi, ":\u200b");
+  slackEscape(withoutAddresses(String(s).replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim())).replace(/:(?=[a-z0-9_+-]+:)/gi, ":\u200b");
 
 /** At most `room` whole characters (not UTF-16 units), never ending inside an &amp;-style escape. */
 export function cut(s: string, room: number): string {
