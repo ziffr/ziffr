@@ -194,7 +194,7 @@ describe("againstTarget", () => {
 describe("At this rate", () => {
   // Thirty months of orders with a steady rise and a small, uneven miss; July 2026 is the running month.
   const history = months("2024-01-01", ...Array.from({ length: 30 }, (_, i) => 100 + i * 2 + [3, -2, 4, -3, 1, -4, 2, 0, -1, 3][i % 10]));
-  const rate = (over: Partial<Parameters<typeof runningTotal>[0]> = {}) => run({ points: history, today: "2026-07-15", rate: true, ...over });
+  const rate = (over: Partial<Omit<Parameters<typeof runningTotal>[0], "points">> = {}) => run({ points: history, today: "2026-07-15", rate: true, ...over });
 
   it("adds the forecast for the rest of the year to the finished values, with a range, in words", () => {
     const m = ok(rate());
