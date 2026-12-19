@@ -121,6 +121,23 @@ describe("a Chat Proposal", () => {
     expect(r.result).toEqual({ values: 1 });
   });
 
+  it("a second tap while the first run is still going says it is being done right now, not 'already done'", async () => {
+    const { actor } = await setup();
+    const id = await shown(actor, "msg-1");
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    const slow: ChatProposalExecutor = { stale: async () => null, run: async () => { await gate; return { sentence: "Recorded.", result: { values: 1 } }; } };
+    const first = confirmChatProposal(actor, id, press("msg-1", { eventId: "tap-1" }), { executor: slow, chatWritesOn: allow, quickAddOn: allow });
+    for (let i = 0; i < 50 && (await row(id)).state !== "running"; i++) await new Promise((r) => setTimeout(r, 40));
+    const second = await confirmChatProposal(actor, id, press("msg-1", { eventId: "tap-2" }), { executor: slow, chatWritesOn: allow, quickAddOn: allow });
+    expect(second).toMatchObject({ ran: false });
+    expect(second.sentence).toBe("That is being done right now.");
+    release();
+    expect((await first).ran).toBe(true);
+    const third = await confirmChatProposal(actor, id, press("msg-1", { eventId: "tap-3" }), { executor: slow, chatWritesOn: allow, quickAddOn: allow });
+    expect(third.sentence).toBe("That was already done.");
+  });
+
   it("eval 8: a press after ten minutes does nothing and says so", async () => {
     const { w, me, actor } = await setup();
     const id = await shown(actor, "msg-1");

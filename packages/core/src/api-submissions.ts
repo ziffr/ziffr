@@ -10,7 +10,7 @@ import { db } from "./db";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
-import { submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
+import { submitCaptured, submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
 import { cleanNote, type NoteSaved } from "./value-note-store";
 import { undoValue, type Undone } from "./undo-value";
 import type { ChangeSource } from "./webhook-events";
@@ -84,7 +84,7 @@ async function sendingTo(actor: Actor | KeyActor, slug: string) {
 
 /** Submits a value for the Metric with this slug (scope values:submit). A Metric the key's creator does not see is
  * Forbidden, like one that does not exist. */
-export async function submitObservation(actor: Actor | KeyActor, slug: string, input: ApiSubmissionInput, effects: SubmissionEffects = submissionEffects): Promise<ApiSubmissionResult> {
+export async function submitObservation(actor: Actor | KeyActor, slug: string, input: ApiSubmissionInput, effects: SubmissionEffects = submissionEffects, via?: ChatSource): Promise<ApiSubmissionResult> {
   assertScope(actor, "values:submit");
   const { metric, token, reads } = await sendingTo(actor, slug);
   if (!token) return { ok: false, reason: "not_submitter", detail: `You do not submit values for ${metric.name}.` };
@@ -116,10 +116,14 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
       return { ok: false, reason: "which_period", detail: `Nothing was recorded. No period was named, and ${name(missing)} has no value for ${metric.name} although it is asked for. Which period is the value for: ${name(missing)} (period ${missing}), which has ended, or ${name(period)} (period ${period}), which is running? Send it again with that period.` };
     }
   }
-  const result = await submitValue({
-    source: "api", sender: token.code, text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
-    value: { value, breakdown }, period: named, valueNote: input.note ?? undefined, accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
-  }, effects);
+  // A value the person confirmed in a chat app is recorded as that app's, like Quick add's (the Metric's Sources decide, its history
+  // says Slack, Teams, Telegram or WhatsApp); only a program's goes in as the API's.
+  const result = via
+    ? (await submitCaptured({ source: via, sender: "", text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000), value: { value, breakdown }, period: named, valueNote: input.note ?? undefined, workspaceId: actor.workspaceId }, metric.id, effects, actor.personId)).result
+    : await submitValue({
+      source: "api", sender: token.code, text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
+      value: { value, breakdown }, period: named, valueNote: input.note ?? undefined, accessKeyId: actor.key ? Number(actor.key.id) : undefined, workspaceId: actor.workspaceId,
+    }, effects);
   // Visibility: why a note was not kept can tell what a period holds (as many notes as it keeps), so a key that may not
   // read metrics is told only what is wrong with the words it sent. Accepted: such a key still sees `saved: false` on a
   // valid note when the period holds as many as it keeps, as a note that was not kept is never reported as kept; the
@@ -135,6 +139,8 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   if (result.outcome === "rejected_raw_allowance") return { ok: false, reason: "raw_allowance", detail: RAW_ALLOWANCE_WORDS };
   // A key that reads is told which Sources the Metric takes and how to change them, so a Metric made without the API
   // Source is not a dead end (ticket #612); one that may not read learns nothing it could not send.
+  // The chat app itself turned off for this Metric: said in Ziffr's words, naming only the Metric the person confirmed.
+  if (via && !result.ok && result.outcome === "rejected_source") return { ok: false, reason: "refused", detail: `${metric.name} doesn’t accept values from ${SOURCE_LABEL[via]}. The Metric's owner or an Editor can turn it on in the Metric's settings in Ziffr.` };
   if (!result.ok && result.outcome === "rejected_source" && reads) {
     const accepted = offeredWays(metric.sources, await teamsOffered(actor.workspaceId)).map((x) => SOURCE_LABEL[x] ?? x).join(", ") || "none";
     return { ok: false, reason: "refused", detail: `${metric.name} doesn’t accept values from the API. It accepts values from: ${accepted}. The Metric's owner or an Editor can turn the API Source on with update_metric (sources: list every Source to keep, api among them; PATCH /metrics/{slug} for programs), or in the Metric's settings in Ziffr.` };
@@ -157,6 +163,9 @@ function ownNoteProblem(words: unknown): string {
   return "problem" in cleaned ? cleaned.problem : "The note could not be saved. The value stands.";
 }
 
+/** The chat apps whose Source a confirmed chat value is recorded under (the Source ids of Slack, Teams, Telegram and WhatsApp). */
+export type ChatSource = "slack" | "teams" | "telegram" | "whatsapp";
+
 /** The most values one call may send (spec 0077, #1547). */
 export const VALUES_PER_CALL = 50;
 
@@ -178,7 +187,7 @@ const CODE = { locked: "locked", period_condensed: "period_condensed", raw_allow
  * stop the rest. `untouched`: every one only asks which period is meant, so nothing at all was written or sent.
  * Visibility: nothing is added up or compared across the values, and a Metric the creator does not see answers as one
  * that does not exist. */
-export async function submitObservations(actor: Actor | KeyActor, items: ApiValueItem[], effects: SubmissionEffects = submissionEffects, progress?: BatchProgress<ApiItemResult>): Promise<{ results: ApiItemResult[]; untouched: boolean }> {
+export async function submitObservations(actor: Actor | KeyActor, items: ApiValueItem[], effects: SubmissionEffects = submissionEffects, progress?: BatchProgress<ApiItemResult>, via?: ChatSource): Promise<{ results: ApiItemResult[]; untouched: boolean }> {
   assertScope(actor, "values:submit");
   if (!Array.isArray(items) || !items.length || items.length > VALUES_PER_CALL) throw new Refused(`Send 1 to ${VALUES_PER_CALL} values in one call.`);
   // Items an earlier call of the same Idempotency-Key took keep their stored results and are not run again.
@@ -191,7 +200,7 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
     await progress?.alive?.();
     const metric = String(named);
     try {
-      const r = await submitObservation(actor, metric, input, effects);
+      const r = await submitObservation(actor, metric, input, effects, via);
       if (r.ok) results.push({ metric, status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}), ...(r.note ? { note: r.note } : {}) });
       else if (r.reason === "which_period") results.push({ metric, status: "which_period", detail: r.detail });
       else results.push({ metric, status: "refused", code: CODE[r.reason], detail: r.detail, ...(r.note ? { note: r.note } : {}) });

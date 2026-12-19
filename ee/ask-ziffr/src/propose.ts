@@ -7,6 +7,7 @@
 // Everything outside (the writable Metrics, the clock, the period code, the switch, the core's create) is a dependency, so this is tested
 // without a database; `propose-real.ts` holds the real one.
 import type { Actor } from "@ziffr/core/actor";
+import { isPeriodWord } from "@ziffr/core/period-words";
 import { checkNamedTarget, checkProposedNumbers, foldText, MAX_PROPOSAL_VALUES, type NumberCheckResult } from "@ziffr/core/chat-proposal-check";
 import { summariseRecord, summariseUndo, type ProposalSummary, type RecordSummaryItem, type SummaryChannel, type SummaryLanguage } from "@ziffr/core/chat-proposal-summary";
 import type { ChatRecordState } from "@ziffr/core/chat-proposal-state";
@@ -25,8 +26,10 @@ export type WritableMetric = { slug: string; name: string; otherNames: readonly 
 export type ProposeEnv = {
   /** Plain words for "chat writes are not allowed for this person now" (switch, block, trial), else null. Asked before anything is made. */
   chatWrites(actor: Actor): Promise<string | null>;
-  /** The Metrics the asker may write, with their Other Names. */
-  writable(actor: Actor): Promise<WritableMetric[]>;
+  /** Plain words for "recording a value in chat is off" (Quick add of the Workspace), else null. Asked for a value to record, not for an undo. */
+  recording(actor: Actor): Promise<string | null>;
+  /** The Metrics the asker may write from this chat app (those that take its Source), with their Other Names; `anySource` lists every Metric the asker writes (an undo). */
+  writable(actor: Actor, app: ChatProposalApp, opts?: { anySource?: boolean }): Promise<WritableMetric[]>;
   /** How the Workspace writes numbers and dates today, for the checks and the summary. */
   context(actor: Actor): Promise<{ style: NumberStyle; today: string; yearStart: YearStart; workspaceName?: string }>;
   /** A period word or a day of this Metric as its period's first day and label, or the words that refuse it. */
@@ -56,7 +59,10 @@ export const proposalLine = (language: SummaryLanguage): string =>
 const say = (l: SummaryLanguage, en: string, de: string) => (l === "de" ? de : en);
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const WORD = /^[a-z_]{3,20}$/;
+/** A period as the model gives it: a day, a Ziffr period word, or the person's own words ("August"): a short plain string; the words are never resolved, only matched with the person's message. */
+const periodOk = (v: string): boolean => v.trim().length >= 1 && v.length <= 40 && /^[\p{L}\p{N} .,'’\/-]+$/u.test(v);
+/** Whether a period is the person's own words (neither a day nor a Ziffr period word): Ziffr then takes the period from the message itself. */
+const ownWords = (v: string): boolean => !DAY.test(v) && !isPeriodWord(v);
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The fixed question or refusal Ziffr asks the person where the number check says no. Names are never repeated from the model's text. */
@@ -94,7 +100,7 @@ function readRecordInput(input: unknown): RawItem[] | { tooMany: true } | null {
     const words = typeof raw.metric_words === "string" && raw.metric_words.trim().length > 0 && raw.metric_words.length <= 200 ? raw.metric_words.trim() : null;
     if ((slug === null) === (words === null)) return null;
     if (typeof raw.value !== "number" || !Number.isFinite(raw.value)) return null;
-    const period = raw.period === undefined ? undefined : typeof raw.period === "string" && (DAY.test(raw.period) || WORD.test(raw.period)) ? raw.period : null;
+    const period = raw.period === undefined ? undefined : typeof raw.period === "string" && periodOk(raw.period) ? raw.period.trim() : null;
     if (period === null) return null;
     out.push({ slug, words, value: raw.value, period });
   }
@@ -113,7 +119,7 @@ function resolve(writable: readonly WritableMetric[], slug: string | null, words
 export async function propose(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, language: SummaryLanguage, name: string, input: unknown): Promise<ProposeOutcome> {
   const off = await env.chatWrites(actor);
   if (off) return { kind: "ask", words: off };
-  const [writable, ctx] = await Promise.all([env.writable(actor), env.context(actor)]);
+  const [writable, ctx] = await Promise.all([env.writable(actor, source.app, { anySource: name === "propose_undo_value" }), env.context(actor)]);
   const channel: SummaryChannel = source.app;
   const summaryCtx = { language, channel, style: ctx.style, writable: writable.map((m) => ({ key: m.slug, name: m.name })), workspaceName: ctx.workspaceName };
   if (name === "propose_record_values") return proposeRecord(env, actor, source, message, language, input, writable, ctx, summaryCtx);
@@ -125,6 +131,8 @@ type Ctx = Awaited<ReturnType<ProposeEnv["context"]>>;
 type SummaryCtx = Parameters<typeof summariseRecord>[1];
 
 async function proposeRecord(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, l: SummaryLanguage, input: unknown, writable: WritableMetric[], ctx: Ctx, summaryCtx: SummaryCtx): Promise<ProposeOutcome> {
+  const noRecording = await env.recording(actor);
+  if (noRecording) return { kind: "ask", words: noRecording };
   const items = readRecordInput(input);
   if (items === null) return { kind: "retry", result: BAD_INPUT };
   if ("tooMany" in items) return { kind: "ask", words: refusalWords({ ok: false, reason: "too_many" }, l) };
@@ -146,8 +154,13 @@ async function proposeRecord(env: ProposeEnv, actor: Actor, source: ProposalSour
   for (let at = 0; at < items.length; at++) {
     const m = metrics[at];
     // The period comes from the person's words, never from the model alone: the model's period counts only where the message names the same one; with no period in the message the current one is meant.
-    const given = items[at].period;
+    let given = items[at].period;
     const named = await env.periodsNamed(actor, m, message);
+    // The model passed the person's own words ("August"): they count only as what the person's message itself names, and only where it names exactly one.
+    if (given !== undefined && ownWords(given)) {
+      if (named.length !== 1) return { kind: "ask", words: whichPeriod(l) };
+      given = named[0];
+    }
     // No period from the model while the message names one: ask. "current" is resolved like any word and counts where the message names that very period ("this month").
     if (given === undefined && named.length > 0) return { kind: "ask", words: whichPeriod(l) };
     const p = await env.period(actor, m, given ?? "current");
@@ -169,7 +182,7 @@ async function proposeRecord(env: ProposeEnv, actor: Actor, source: ProposalSour
 }
 
 async function proposeUndo(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, l: SummaryLanguage, input: unknown, writable: WritableMetric[], summaryCtx: SummaryCtx): Promise<ProposeOutcome> {
-  if (!isRecord(input) || typeof input.slug !== "string" || !SLUG.test(input.slug) || (input.period !== undefined && !(typeof input.period === "string" && (DAY.test(input.period) || WORD.test(input.period))))) return { kind: "retry", result: BAD_INPUT };
+  if (!isRecord(input) || typeof input.slug !== "string" || !SLUG.test(input.slug) || (input.period !== undefined && !(typeof input.period === "string" && periodOk(input.period)))) return { kind: "retry", result: BAD_INPUT };
   const m = writable.find((w) => w.slug === input.slug);
   if (!m) return { kind: "retry", result: NOT_FOUND };
   // The Metric must be named by the person in THIS message: "take it back" alone proposes nothing.
@@ -180,7 +193,9 @@ async function proposeUndo(env: ProposeEnv, actor: Actor, source: ProposalSource
   let start: string | null = null;
   if (periods.length) {
     if (typeof input.period !== "string") return { kind: "ask", words: whichPeriod(l) };
-    const p = await env.period(actor, m, input.period);
+    // The person's own words are settled by the message itself, as for a value.
+    if (ownWords(input.period) && periods.length !== 1) return { kind: "ask", words: whichPeriod(l) };
+    const p = await env.period(actor, m, ownWords(input.period) ? periods[0] : input.period);
     if (!p.ok) return { kind: "ask", words: p.words };
     if (!periods.includes(p.start)) return { kind: "ask", words: whichPeriod(l) };
     start = p.start;

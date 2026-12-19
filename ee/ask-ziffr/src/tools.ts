@@ -20,8 +20,17 @@ export const TOOL_DEFS: ChatTool[] = [
   { name: "give_answer", description: "Finish: call this as soon as you have read what you need (you have at most 6 steps). Say which figures and which Takeaways to show, in order; Ziffr writes them itself from what the tools returned. `reading` is optional, 2 sentences at most, with no numbers or figures of any kind (Ziffr writes the figures itself), no links.", input_schema: { type: "object", properties: { items: { type: "array", maxItems: 8, items: { type: "object", properties: { type: { enum: ["figure", "takeaway"] }, metric: { type: "string", description: "For a figure: the Metric's slug exactly as a tool returned it, not its display name." }, period: { type: "string" }, ref: { type: "string" } }, required: ["type"], additionalProperties: false } }, reading: { type: "string", maxLength: 800 } }, required: ["items"], additionalProperties: false } },
 ];
 
+/** In chat the model passes the period in the person's own words ("August", "last month"), as the loop prompt says: a short string. Ziffr takes the period only from the words of the person's message (propose.ts), never from this text. The MCP server keeps its stricter schema. */
+const CHAT_PERIOD = { type: "string", minLength: 1, maxLength: 40, description: "The period in the user's own words (\"August\", \"last month\", \"yesterday\"), or a day YYYY-MM-DD the user wrote. Leave it out when they named none. Ziffr works the period out from the user's message itself." };
+function withChatPeriod(schema: Record<string, unknown>): Record<string, unknown> {
+  const props = schema.properties as Record<string, Record<string, unknown>>;
+  const values = props.values as { items?: { properties?: Record<string, unknown> } } | undefined;
+  const items = values?.items?.properties ? { ...props.values, items: { ...values.items, properties: { ...values.items.properties, period: CHAT_PERIOD } } } : undefined;
+  return { ...schema, properties: { ...props, ...(items ? { values: items } : {}), ...("period" in props ? { period: CHAT_PERIOD } : {}) } };
+}
+
 /** The `propose_` tools (spec 0123, ticket 7), generated from the SDK's shared write definitions: the first release only (record values, undo a value). The loop adds them to the model's list only for a question that can be proposed from (a chat message to tie it to, and the proposing code); they change nothing themselves. */
-export const PROPOSE_DEFS: ChatTool[] = proposeTools().map((t): ChatTool => ({ name: t.name, description: t.description, input_schema: t.input_schema }));
+export const PROPOSE_DEFS: ChatTool[] = proposeTools().map((t): ChatTool => ({ name: t.name, description: t.description, input_schema: withChatPeriod(t.input_schema) }));
 /** The names of the `propose_` tools. */
 export const PROPOSE_TOOLS: ReadonlySet<string> = new Set(PROPOSE_DEFS.map((t) => t.name));
 

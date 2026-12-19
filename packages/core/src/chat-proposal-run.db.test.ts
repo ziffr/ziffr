@@ -48,6 +48,36 @@ describe("the executor of Chat Proposals", () => {
     expect((await auditRowsOf(w.id, "ask_ziffr.proposal_confirmed")).length).toBe(1);
   });
 
+  it("records the chat app as the Source, so a Metric that takes Slack but not the API accepts it, and the history says Slack", async () => {
+    const { m, w, actor } = await setup();
+    await w.patchMetric(m.id, { sources: ["slack"] });
+    const id = await shown(actor, "m1", "record_values", rec(m.slug, 42), { items: [{ metric: m.slug, period, seen: "empty" }] });
+    expect((await confirmChatProposal(actor, id, press("m1"), { executor, chatWritesOn: allow })).ran).toBe(true);
+    const v = (await db().from("observations").select("source").eq("metric_id", m.id)).data ?? [];
+    expect(v.map((r) => r.source)).toEqual(["slack"]);
+  });
+
+  it("refuses in Ziffr's own words, before writing, when the Metric stopped taking the chat app's Source", async () => {
+    const { m, w, actor } = await setup();
+    const id = await shown(actor, "m1", "record_values", rec(m.slug, 42), { items: [{ metric: m.slug, period, seen: "empty" }] });
+    await w.patchMetric(m.id, { sources: ["web_form", "api"] });
+    const a = await confirmChatProposal(actor, id, press("m1"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(false);
+    expect(a.sentence).toContain("did not record it");
+    expect((await valuesOf(m.id)).length).toBe(0);
+    expect((await row(id)).state).toBe("refused");
+  });
+
+  it("refuses a record proposal when Quick add was switched off after it was made, but not an undo", async () => {
+    const { m, w, actor } = await setup();
+    await db().from("workspaces").update({ quick_add: false }).eq("id", w.id).throwOnError();
+    const id = await shown(actor, "m1", "record_values", rec(m.slug, 42));
+    const a = await confirmChatProposal(actor, id, press("m1"), { executor });
+    expect(a.ran).toBe(false);
+    expect(a.sentence).toContain("switched off");
+    expect((await valuesOf(m.id)).length).toBe(0);
+  });
+
   it("refuses a Metric the person may not see, ends refused and gives the reservation back", async () => {
     const { m, w } = await setup();
     const stranger = await w.person("member");

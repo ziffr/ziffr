@@ -14,6 +14,7 @@ function env(over: Partial<ProposeEnv> = {}) {
   const made: unknown[] = [];
   const e: ProposeEnv = {
     chatWrites: async () => null,
+    recording: async () => null,
     writable: async () => [revenue, churn],
     context: async () => ({ style: "1,234.5", today: "2026-12-18", yearStart: 1 as never }),
     period: async (_a, _m, p) => ({ ok: true, start: p === "current" ? "2026-12-01" : p, label: "December 2026" }),
@@ -91,6 +92,14 @@ describe("propose_record_values", () => {
 });
 
 describe("propose_undo_value", () => {
+  it("reads every Metric the person writes, whatever its Sources say now (an undo takes back what was recorded earlier)", async () => {
+    let seen: { anySource?: boolean } | undefined;
+    const { e } = env({ writable: async (_a, _app, opts) => { seen = opts; return [revenue, churn]; } });
+    await run(e, "take back revenue for december", "propose_undo_value", { slug: "revenue", period: "current" });
+    expect(seen?.anySource).toBe(true);
+    await run(e, "revenue for december is 5", "propose_record_values", { items: [{ slug: "revenue", value: 5, period: "current" }] });
+    expect(seen?.anySource).toBeFalsy();
+  });
   it("proposes an undo when the person named the Metric in this message", async () => {
     const { e, made } = env();
     const out = await run(e, "take back revenue for december", "propose_undo_value", { slug: "revenue", period: "current" });
@@ -207,6 +216,27 @@ describe("the period of a value comes from the person's message", () => {
     expect(same.made[0]).toMatchObject({ args: { items: [{ period: "2026-12-01" }] } });
     const other = await sets("revenue 42 for november", { values: [{ slug: "revenue", value: 42, period: "current" }] }, ["2026-11-01"]);
     expect(other.out).toEqual({ kind: "ask", words: "Which period?" });
+  });
+  it("takes the person's own period words only through the period the message names", async () => {
+    const ok = await sets("revenue 42 for august", { values: [{ slug: "revenue", value: 42, period: "August" }] }, ["2026-08-01"]);
+    expect(ok.out.kind).toBe("proposal");
+    expect(ok.made[0]).toMatchObject({ args: { items: [{ period: "2026-08-01" }] } });
+    const none = await sets("revenue 42", { values: [{ slug: "revenue", value: 42, period: "August" }] }, []);
+    expect(none.out).toEqual({ kind: "ask", words: "Which period?" });
+    const two = await sets("revenue 42 for august or july", { values: [{ slug: "revenue", value: 42, period: "last quarter" }] }, ["2026-08-01", "2026-07-01"]);
+    expect(two.out).toEqual({ kind: "ask", words: "Which period?" });
+  });
+  it("makes no record proposal while Quick add is off, and still allows an undo", async () => {
+    const off = env({ recording: async () => "Sending values in chat is switched off for this Workspace." });
+    expect(await run(off.e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] })).toEqual({ kind: "ask", words: "Sending values in chat is switched off for this Workspace." });
+    expect(off.made).toHaveLength(0);
+    expect((await run(off.e, "take back revenue for december", "propose_undo_value", { slug: "revenue", period: "current" })).kind).toBe("proposal");
+  });
+  it("asks the writable list for the chat app's Source", async () => {
+    let asked = "";
+    const { e } = env({ writable: async (_a, app) => { asked = app; return []; } });
+    await run(e, "revenue 42", "propose_record_values", { values: [{ slug: "revenue", value: 42 }] });
+    expect(asked).toBe("telegram");
   });
   it("asks which period when the message names one and the model left it out", async () => {
     const left = await sets("revenue 42 for november", { values: [{ slug: "revenue", value: 42 }] }, ["2026-11-01"]);

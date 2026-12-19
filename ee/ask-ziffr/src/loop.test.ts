@@ -305,6 +305,7 @@ describe("proposals (spec 0123, ticket 7)", () => {
   const source = { app: "telegram" as const, conversationId: "c1", messageId: "m1" };
   const proposeEnv = (made: unknown[] = [], over: Partial<NonNullable<LoopDeps["propose"]>> = {}): NonNullable<LoopDeps["propose"]> => ({
     chatWrites: async () => null,
+    recording: async () => null,
     writable: async () => [{ slug: "revenue", name: "Revenue", otherNames: [], percent: false, unit: { unit: "EUR", unit_position: "after", decimals: 0 } }],
     context: async () => ({ style: "1,234.5", today: "2026-12-18", yearStart: 1 as never }),
     period: async (_a, _m, p) => ({ ok: true, start: p === "current" ? "2026-12-01" : p, label: "December 2026" }),
@@ -321,6 +322,12 @@ describe("proposals (spec 0123, ticket 7)", () => {
     const b = deps([turn([use("give_answer", { items: [] })])]);
     await runAsk(b.d, actor, "revenue 42", "telegram", source);
     expect(b.seen[0].tools.some((t) => t.name.startsWith("propose_"))).toBe(false);
+  });
+  it("offers no propose_ tool while Chat writes are off", async () => {
+    const a = deps([turn([use("give_answer", { items: [] })])], { propose: proposeEnv([], { chatWrites: async () => "Chat writes are off." }) });
+    await runAsk(a.d, actor, "revenue 42", "telegram", source);
+    expect(a.seen[0].tools.some((t) => t.name.startsWith("propose_"))).toBe(false);
+    expect(a.seen[0].system).not.toContain("propose_");
   });
   it("ends with a Chat Proposal and Ziffr's own line; the model's reading is dropped", async () => {
     const made: unknown[] = [];

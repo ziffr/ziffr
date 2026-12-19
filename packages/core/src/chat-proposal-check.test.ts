@@ -127,14 +127,13 @@ describe("named target", () => {
 
 describe("scale letters and foreign digits", () => {
   const one = (message: string, value: number, style: "1,234.5" | "1.234,5" = "1,234.5") => checkProposedNumbers(ctx(message, style), [{ metric: "revenue", value }]);
-  it("keeps the case of a scale letter (M is a million, m is refused)", () => {
-    expect(one("Revenue 1.5M", 1_500_000)).toMatchObject({ ok: true, values: [{ token: "1.5M", display: "1,500,000", scaled: true }] });
-    expect(one("Revenue 1.5 M", 1_500_000)).toMatchObject({ ok: true, values: [{ scaled: true }] });
-    expect(one("Revenue 1,5 M", 1_500_000)).toMatchObject({ ok: true });
-    expect(one("Revenue 1.5 M", 1.5).ok).toBe(false);
-    expect(one("Revenue 1.5m", 1.5).ok).toBe(false);
-    expect(one("Revenue 1.5 m", 1.5)).toMatchObject({ ok: false, reason: "scale_unsupported" });
-    for (const w of ["b", "B", "t", "T", "tn"]) expect(one(`Revenue 4 ${w}`, 4)).toMatchObject({ ok: false, reason: "scale_unsupported" });
+  it("reads only k as a scale; M, bn and every other scale token are refused", () => {
+    expect(one("Revenue 42k", 42_000)).toMatchObject({ ok: true, values: [{ token: "42k", display: "42,000", scaled: true }] });
+    expect(one("Revenue 1.5k", 1_500)).toMatchObject({ ok: true });
+    for (const w of ["1.5M", "1.5 M", "2 M", "1,5 bn", "4 b", "4 B", "4 t", "4 T", "4 tn", "4 Mio", "4 tausend"])
+      expect([w, one(`Revenue ${w}`, 4)]).toEqual([w, expect.objectContaining({ ok: false, reason: "scale_unsupported" })]);
+    // A lower-case m is no scale either; it is refused as no readable number (nothing is proposed).
+    for (const w of ["1.5m", "1.5 m"]) expect(one(`Revenue ${w}`, 4)).toMatchObject({ ok: false });
   });
   it("asks about an ambiguous number that carries a scale", () => {
     expect(one("Revenue 1.234k", 1234)).toMatchObject({ ok: false, reason: "ambiguous_style" });
