@@ -38,6 +38,7 @@ const READS: readonly string[] = [
   "settings-actions:readWorkspaceAppLook",
   "canvas-actions:getHistory",
   "canvas-actions:offeredPick",
+  "canvas-actions:metricsWithBreakdown",
   "canvas-actions:peopleWhoSee",
   "dashboards/metric-set-actions:loadMetricSet",
   "dashboards/metric-set-actions:countForEveryWidget",

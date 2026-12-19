@@ -9,7 +9,9 @@ import { sampleCanvasData } from "@ziffr/core/sample-data";
 import type { WidgetTemplate } from "@ziffr/core/types";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboards/1" }));
-vi.mock("@/app/canvas-actions", () => ({ offeredPick: async () => null }));
+// Which Metrics have a breakdown: set per test (the core answers it; only the ones the person sees).
+const withRows: { ids: number[] } = { ids: [] };
+vi.mock("@/app/canvas-actions", () => ({ offeredPick: async () => null, metricsWithBreakdown: async () => withRows.ids }));
 vi.mock("@/app/dashboards/metric-set-actions", () => ({ loadMetricSet: async () => ({ metrics: [] }) }));
 // The Preview itself is tested in preview.test.tsx: here only the width it is asked to draw at matters.
 vi.mock("./preview", () => ({ Preview: (p: { width?: number }) => <div data-testid="preview" data-width={p.width} /> }));
@@ -69,6 +71,21 @@ describe("the Slot window in the side panel", () => {
     await submit(); await tick();
     expect(answer).toEqual([[data.metrics[0].id]]);
     expect(panel()).toBeNull();
+  });
+
+  it("offers only Metrics with a breakdown for ranked bars, and says so when none has one", async () => {
+    const ranked = { ...t, view: "ranked", name: "Ranked", slots: [{ label: "Metric with a breakdown", multiple: false }] } as unknown as WidgetTemplate;
+    withRows.ids = [data.metrics[1].id];
+    await act(async () => { void fill.ask(ranked); }); await tick();
+    const options = [...panel()!.querySelectorAll("option")].map((o) => o.textContent);
+    expect(options).toContain(data.metrics[1].name);
+    expect(options).not.toContain(data.metrics[0].name);
+    await act(async () => { button("Cancel").click(); }); await tick();
+    withRows.ids = [];
+    await act(async () => { void fill.ask(ranked); }); await tick();
+    expect(panel()!.textContent).toContain("No Metric has a breakdown yet. Send label and value lines");
+    expect(panel()!.querySelector("select")).toBeNull();
+    expect(button("Use template").hasAttribute("disabled")).toBe(true);
   });
 
   it("answers null and closes on Cancel", async () => {

@@ -52,3 +52,11 @@ export function pickable<T extends { archived_at?: string | null; hidden_from_li
   // A Rating is offered in no widget or deck picker until the Goal tile exists (rating-widget-guard.ts); the core refuses it anyway.
   return listable(inUse(metrics)).filter((m) => m.kind !== "rating");
 }
+
+/** The Metrics a person is offered for a widget that draws a Breakdown: what `pickable` offers, and only those among `withBreakdown` (the ids
+ * `metricIdsWithBreakdown` gave). Null `withBreakdown` (not known yet) offers nothing, never every Metric. */
+export function pickableWithBreakdown<T extends { id: number; archived_at?: string | null; hidden_from_lists?: boolean | null; kind?: string }>(metrics: readonly T[], withBreakdown: ReadonlySet<number> | readonly number[] | null): T[] {
+  if (!withBreakdown) return [];
+  const has = new Set(withBreakdown);
+  return pickable(metrics).filter((m) => has.has(m.id));
+}

@@ -11,6 +11,7 @@ import { RevealNeedsConfirm, revealAsk, type RevealAsk } from "@ziffr/core/revea
 import type { ActionError } from "@/lib/action-error";
 import { listOfferedForPicker } from "@ziffr/core/offered-picker";
 import * as questions from "@ziffr/core/questions";
+import { metricIdsWithBreakdown } from "@ziffr/core/breakdown-pickers";
 import type { DropSource } from "@ziffr/core/dashboards";
 import type { ConnectorId } from "@ziffr/core/connectors/index";
 import type { ActionKind, ShareRole, TemplateId, WidgetSettings } from "@ziffr/core/types";
@@ -166,6 +167,11 @@ export async function canvasExplain(metricId: number) {
  * The core decides who gets a list (not a Guest, not a key, only an owner or Editor of the Dashboard); nothing else is sent. */
 export async function offeredPick(dashboardId?: number) {
   return listOfferedForPicker(await currentActor(), dashboardId === undefined ? {} : { dashboardId: Number(dashboardId) });
+}
+
+/** The ids of the Metrics this person sees that have a breakdown: what a chooser for a breakdown widget offers (the core answers only for what they see). */
+export async function metricsWithBreakdown(): Promise<number[]> {
+  return metricIdsWithBreakdown(await currentActor());
 }
 
 /** History popover: every Observation plus Actions for one metric. */

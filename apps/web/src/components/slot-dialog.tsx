@@ -2,12 +2,13 @@
 // Using a Widget Template: pick the metrics for each slot (GLOSSARY: Slot). One metric per slot, or one or more for a
 // slot drawn as small multiples. Team templates and built-in ones ask the same way; once every slot is filled, a
 // Preview shows the widget with the chosen metrics before it is placed (spec 0011). It is drawn in the side panel (spec 0050).
-import { useCallback, useRef, useState } from "react";
-import { pickable, pickableRatings } from "@ziffr/core/metric-row";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { pickable, pickableRatings, pickableWithBreakdown } from "@ziffr/core/metric-row";
 import { Button } from "@/components/ui/button";
 import { fillsComplete, fromTemplate } from "@ziffr/core/team-templates";
 import { holdsRating } from "@ziffr/core/rating-widget-kinds";
-import { templateOf } from "@/views/templates";
+import { templateOf, TEMPLATES } from "@/views/templates";
+import { metricsWithBreakdown } from "@/app/canvas-actions";
 import { loadMetricSet } from "@/app/dashboards/metric-set-actions";
 import type { DropSource } from "@/app/canvas-actions";
 import type { CanvasData, Slot, TeamTemplate, TemplateId, WidgetSettings, WidgetTemplate } from "@ziffr/core/types";
@@ -30,6 +31,11 @@ const slotsOf = (a: Asked): Slot[] => (a.kind === "team" ? a.t.slots : builtin(a
 const ratingsOnly = (a: Asked) => holdsRating(a.kind === "team" ? a.t.view : a.id);
 /** The Metrics a Slot of this widget may be filled with (data.metrics holds only what the person may see). */
 const offeredFor = <M extends { kind?: string; archived_at?: string | null; hidden_from_lists?: boolean | null }>(a: Asked, metrics: M[]): M[] => (ratingsOnly(a) ? pickableRatings(metrics) : pickable(metrics));
+
+/** Whether a widget of this kind draws a Breakdown: then only Metrics that have one are offered for its Slot. */
+const needsBreakdown = (a: Asked) => Boolean(TEMPLATES[a.kind === "team" ? a.t.view : a.id]?.needsBreakdown);
+/** What a breakdown widget's chooser says when no Metric has a breakdown (the Preview's own words). */
+const NO_BREAKDOWN_YET = "No Metric has a breakdown yet. Send label and value lines with a Metric's next value, or paste rows on its web form.";
 
 /** The widget the chosen metrics make, and its size in grid cells. */
 function made(a: Asked, fills: number[][]): { widget: FrameWidget; size: { w: number; h: number } } {
@@ -103,7 +109,24 @@ export function useSlotFill(data: CanvasData, dashboard?: { id: number } | null)
 function SlotForm({ asked, initial, data, dashboardId, onDone }: { asked: Asked; initial: number[][]; data: CanvasData; dashboardId?: number; onDone: (f: number[][] | null) => void }) {
   const [fills, setFills] = useState(initial);
   const slots = slotsOf(asked);
-  const ready = fillsComplete(slots, fills);
+  // Which Metrics have a breakdown, asked of the core once (null until known); only for a widget that draws one.
+  const breakdownOnly = needsBreakdown(asked);
+  const [withBreakdown, setWithBreakdown] = useState<number[] | null>(null);
+  useEffect(() => {
+    if (!breakdownOnly) return;
+    let live = true;
+    metricsWithBreakdown().then((ids) => {
+      if (!live) return;
+      setWithBreakdown(ids);
+      // A Metric of the Workspace at hand that has no breakdown is not kept as a pick (an Offered Metric is not the Workspace's own list).
+      setFills((f) => f.map((col) => col.filter((id) => ids.includes(id) || !data.metrics.some((m) => m.id === id))));
+    }, () => { if (live) setWithBreakdown([]); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- asked once when the panel opens; the page's Metrics do not change under it
+  }, [breakdownOnly]);
+  const offeredMetrics = breakdownOnly ? pickableWithBreakdown(data.metrics, withBreakdown) : offeredFor(asked, data.metrics);
+  const none = breakdownOnly && withBreakdown !== null && offeredMetrics.length === 0;
+  const ready = fillsComplete(slots, fills) && !none;
   // Offered Metrics beside the Workspace's own, only where a Dashboard is being edited: the core lists them for its owner and Editors alone.
   const pick = useOfferedPick(dashboardId, dashboardId !== undefined);
   const view = asked.kind === "team" ? asked.t.view : asked.id;
@@ -121,7 +144,8 @@ function SlotForm({ asked, initial, data, dashboardId, onDone }: { asked: Asked;
         if (ready) onDone(fills);
       }}
     >
-      <SlotFills slots={slots} metrics={offeredFor(asked, data.metrics)} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} original={(i) => example(slots[i].exampleIds)} />
+      {breakdownOnly && withBreakdown === null && <p className="text-sm text-muted-foreground">Looking for Metrics with a breakdown…</p>}
+      {none ? <p className="text-sm text-muted-foreground">{NO_BREAKDOWN_YET}</p> : (breakdownOnly && withBreakdown === null) ? null : <SlotFills slots={slots} metrics={offeredMetrics} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} original={(i) => example(slots[i].exampleIds)} />}
       {ready && withOffered && <p className="text-xs text-muted-foreground">The preview is left out while an offered Metric is picked. It is drawn once the widget is added.</p>}
       {preview && (
         <div className="space-y-1">
