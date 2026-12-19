@@ -55,6 +55,8 @@ if (env.ZIFFR_DEMO !== "0" && demoNeedsFilling(marker, seed)) {
   const notes = res.ok ? await seedFunction("prototype_seed_calculation_notes") : null;
   // The demo's Tags and what each Metric is for (#742), after the Metrics the history adds.
   const words = res.ok ? await seedFunction("prototype_seed_metric_words") : null;
+  // The demo's Ratings and its dashboard "Goals" (#3386), after the people the history seeds.
+  const goals = res.ok ? await seedFunction("prototype_seed_goals") : null;
   // Last, so it sees everything seeded above (spec 0051).
   const showcase = res.ok ? await seedFunction("prototype_seed_showcase") : null;
   if (res.ok && !showcase?.ok) console.error("Ziffr: the demo's showcase could not be seeded.");
@@ -64,6 +66,7 @@ if (env.ZIFFR_DEMO !== "0" && demoNeedsFilling(marker, seed)) {
   if (res.ok && !filledIn?.ok) console.error("Ziffr: the demo's Filled-in Values could not be seeded.");
   if (res.ok && !notes?.ok) console.error("Ziffr: how the demo's Metrics are calculated could not be seeded.");
   if (res.ok && !words?.ok) console.error("Ziffr: the demo's Tags could not be seeded.");
+  if (res.ok && !goals?.ok) console.error("Ziffr: the demo's Goals could not be seeded.");
   if (!res.ok) {
     // The demo is not worth stopping the Installation for; the next start tries again, as does the nightly job.
     console.error(`Ziffr: the demo could not be filled in (${res.status}): ${(await res.text()).slice(0, 300)}`);
