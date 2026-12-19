@@ -12,13 +12,15 @@ import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { removeAskKey, replaceAskKey, saveAskKey, setAskChatWrites, setAskEnabled, setAskLimits } from "@/app/ask-ziffr-actions";
+import { removeAskKey, replaceAskKey, saveAskKey, setAskChatWrites, setAskEnabled, setAskLimits, testAskKey, copyOrganisationAskKey } from "@/app/ask-ziffr-actions";
 
 /** What the section needs, all read on the server for an Owner or Admin. */
 export type AskZiffrView =
   | { kind: "no-plan" }
-  | { kind: "no-key"; providerName: string }
-  | { kind: "key"; providerName: string; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; chatWrites: boolean; chatCaps: ChatCaps; capPerson: number; capWorkspace: number; usage: UsageRow[] };
+  | { kind: "no-key"; providerName: string; organisationKey: OrganisationKeyView | null }
+  | { kind: "key"; providerName: string; organisationKey: OrganisationKeyView | null; copiedFromOrganisation: boolean; organisationKeyNewer: boolean; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; chatWrites: boolean; chatCaps: ChatCaps; capPerson: number; capWorkspace: number; usage: UsageRow[] };
+/** What a Workspace's Owner or Admin may know of the Organisation's key: its last four characters and when it was set, never the key. */
+export type OrganisationKeyView = { lastFour: string; setAt: string };
 type ChatCaps = { personProposals: number; workspaceProposals: number; personWrites: number; workspaceWrites: number };
 type UsageRow = { day: string; person: string | null; questions: number; tokens: number; proposals: number; writes: number };
 
@@ -57,6 +59,28 @@ function KeyForm({ providerName, replacing, onDone }: { providerName: string; re
         <Button type="submit" className="min-h-11" disabled={pending || !ticked || key.trim().length === 0}>{replacing ? "Replace key" : "Save key"}</Button>
         {replacing && <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={onDone}>Cancel</Button>}
       </div>
+    </form>
+  );
+}
+
+/** "Use my Organisation's key": copies the Organisation's key into this Workspace after the same privacy notice is ticked here. */
+function OrganisationKeyChoice({ providerName, org, again, onDone }: { providerName: string; org: OrganisationKeyView; again: boolean; onDone?: () => void }) {
+  const [pending, start] = useTransition();
+  const [ticked, setTicked] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const use = () => start(async () => {
+    setProblem(null);
+    try { unwrap(await copyOrganisationAskKey(ticked)); toast.success("Key copied"); onDone?.(); } catch (err) { setProblem(shown(err)); }
+  });
+  return (
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); use(); }}>
+      <p className="text-sm">{again ? `The Organisation's key is newer (${providerName} key ending …${org.lastFour}, set on ${day(org.setAt)}). Copy it again to use it here.` : `Your Organisation has a ${providerName} key ending …${org.lastFour}, set on ${day(org.setAt)}. Use it here: it is copied into this Workspace, and later changes to the Organisation's key do not change this Workspace.`}</p>
+      <label className="flex items-start gap-2 text-sm">
+        <Checkbox checked={ticked} disabled={pending} onCheckedChange={(v) => setTicked(v === true)} className="mt-0.5 size-5 border-muted-foreground/50 dark:border-muted-foreground/60" />
+        <span className="min-w-0">{privacyNotice(providerName)}</span>
+      </label>
+      {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
+      <div><Button type="submit" variant="outline" className="min-h-11" disabled={pending || !ticked}>{again ? "Copy the Organisation's key again" : "Use my Organisation's key"}</Button></div>
     </form>
   );
 }
@@ -131,11 +155,12 @@ function KeySet({ v }: { v: Extract<AskZiffrView, { kind: "key" }> }) {
   return (
     <>
       <div className="flex flex-col gap-1 text-sm">
-        <p>{v.providerName} key ending …{v.lastFour}, set on {day(v.setAt)}.</p>
+        <p>{v.providerName} key ending …{v.lastFour}, set on {day(v.setAt)}{v.copiedFromOrganisation ? ", copied from your Organisation" : ""}.</p>
         <p className="text-muted-foreground">Ask Ziffr is {v.enabled ? "on" : "off"}. {v.enabled ? "" : "Open questions get the free reply until you switch it on."}</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant={v.enabled ? "outline" : "default"} className="min-h-11" disabled={pending} aria-pressed={v.enabled} onClick={() => act(() => setAskEnabled(!v.enabled), v.enabled ? "Ask Ziffr is off" : "Ask Ziffr is on")}>{v.enabled ? "Switch off" : "Switch on"}</Button>
+        <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={() => act(() => testAskKey(), "Works")}>Test key</Button>
         <Button type="button" variant="outline" className="min-h-11" disabled={pending || replacing} onClick={() => setReplacing(true)}>Replace key</Button>
         {!removing && <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={() => setRemoving(true)}>Remove key</Button>}
       </div>
@@ -148,7 +173,9 @@ function KeySet({ v }: { v: Extract<AskZiffrView, { kind: "key" }> }) {
           </div>
         </div>
       )}
+      {replacing && v.organisationKey && <OrganisationKeyChoice providerName={v.providerName} org={v.organisationKey} again={false} onDone={() => setReplacing(false)} />}
       {replacing && <KeyForm providerName={v.providerName} replacing onDone={() => setReplacing(false)} />}
+      {!replacing && v.organisationKey && v.organisationKeyNewer && <OrganisationKeyChoice providerName={v.providerName} org={v.organisationKey} again />}
       <Caps person={v.capPerson} workspace={v.capWorkspace} />
       <ChatWrites on={v.chatWrites} askOn={v.enabled} caps={v.chatCaps} />
       <Usage rows={v.usage} numberStyle={v.numberStyle} />
@@ -161,6 +188,7 @@ export function AskZiffrSection({ view }: { view: AskZiffrView }) {
   return (
     <SettingsSection title="Ask Ziffr" description={INTRO}>
       {view.kind === "no-plan" && <p className="text-sm">Your plan does not include answering with your own key. It is part of Team, Business and the free trial. The free reply to &quot;how are we doing&quot; works on every plan.</p>}
+      {view.kind === "no-key" && view.organisationKey && <OrganisationKeyChoice providerName={view.providerName} org={view.organisationKey} again={false} />}
       {view.kind === "no-key" && <KeyForm providerName={view.providerName} replacing={false} onDone={() => undefined} />}
       {view.kind === "key" && <KeySet v={view} />}
     </SettingsSection>
