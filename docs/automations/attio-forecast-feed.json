@@ -1,0 +1,1471 @@
+{
+  "name": "Attio forecast to Ziffr (values)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Attio forecast to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for.\n2. Add the credentials: a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>) on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 6 (change the hour in this node), and a minute or so after a change in Attio when you set up the webhook (UTC).\n\nDeal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline, and if you like commit, worst case and best case (from the deal's own commit flag and worst-case and best-case values), won and lost this year, and the same four for next quarter, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means won, lost or open is set in a node; deals in other currencies are converted with the rates of the European Central Bank.\n\nThe Feed must be set to State (Settings, Feeds in Ziffr): every run sends the figures as they stand now and replaces the earlier ones. Salespeople with Metrics of their own go in the node \"Owners\". The webhook \"Attio update\" runs the same work a minute or so after a change to a deal in Attio (see the guide); the daily run is the safety net.",
+        "width": 460,
+        "height": 420
+      },
+      "id": "0b718674-fac6-5d14-9a46-63bad3209eb7",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -500
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "id": "db6141c3-b49f-5605-ae4c-8fdf998f197c",
+      "name": "Every day at 6",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4033c171-006b-530b-8ef9-5ec023e7b8f8",
+              "name": "ziffrUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "37f1861e-5fba-540a-9b18-f8d13ab62c5a",
+              "name": "homeCurrency",
+              "value": "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR",
+              "type": "string"
+            },
+            {
+              "id": "2a53f40f-0353-59b4-ade4-e0274fa50652",
+              "name": "closeDateAttribute",
+              "value": "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY",
+              "type": "string"
+            },
+            {
+              "id": "9da9a178-22a5-5822-99b3-cddad18e5f39",
+              "name": "valueAttribute",
+              "value": "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value",
+              "type": "string"
+            },
+            {
+              "id": "0fc39176-3d0e-5a4e-9438-582a90c3ca22",
+              "name": "commitAttribute",
+              "value": "REPLACE-WITH-THE-COMMIT-CHECKBOX-ATTRIBUTE-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "abe85ff7-ef91-5db8-9e9b-c740b8b5cb9c",
+              "name": "commitTrueValues",
+              "value": "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True",
+              "type": "string"
+            },
+            {
+              "id": "3b245df2-9de8-5da1-b253-f7618af049b1",
+              "name": "createdDateAttribute",
+              "value": "REPLACE-WITH-THE-CREATED-ON-DATE-ATTRIBUTE-OR-LEAVE-TO-USE-THE-TIME-ATTIO-CREATED-THE-DEAL",
+              "type": "string"
+            },
+            {
+              "id": "8e800676-1d7b-5d95-bba4-940e6fb15a14",
+              "name": "worstAttribute",
+              "value": "REPLACE-WITH-THE-WORST-CASE-VALUE-ATTRIBUTE-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "27f74cd8-8c33-5aef-a0e5-8ddde4d23652",
+              "name": "bestAttribute",
+              "value": "REPLACE-WITH-THE-BEST-CASE-VALUE-ATTRIBUTE-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "d9e2c6a0-4ed6-5ecc-a822-0bf1730508a2",
+              "name": "attioWebhookSecret",
+              "value": "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES",
+              "type": "string"
+            },
+            {
+              "id": "3385cad7-a397-5d10-9c1f-bcd741c72406",
+              "name": "updateDelaySeconds",
+              "value": "REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60",
+              "type": "string"
+            },
+            {
+              "id": "686feda3-ba93-58f9-a597-70e3b06a6a02",
+              "name": "timeZone",
+              "value": "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin",
+              "type": "string"
+            },
+            {
+              "id": "89f28e15-b0a4-5337-9e16-f5ea9ae19859",
+              "name": "pipelineMetric",
+              "value": "REPLACE-WITH-THE-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "7940c086-b207-5932-9872-e79b9c090d7e",
+              "name": "commitMetric",
+              "value": "REPLACE-WITH-THE-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "92b9c866-6c4d-54e9-8433-3e067aba434a",
+              "name": "worstMetric",
+              "value": "REPLACE-WITH-THE-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "5a95f802-f41f-524d-8c03-8600a298d92a",
+              "name": "bestMetric",
+              "value": "REPLACE-WITH-THE-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "6223c7c3-7dc3-50da-9eeb-449009c11b06",
+              "name": "closedWonMetric",
+              "value": "REPLACE-WITH-THE-CLOSED-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "32a16f9a-618d-5d07-bde1-7fd0667684e7",
+              "name": "closedLostMetric",
+              "value": "REPLACE-WITH-THE-CLOSED-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "23d71da3-8621-5e68-a595-09e5a1e077b3",
+              "name": "nextPipelineMetric",
+              "value": "REPLACE-WITH-THE-NEXT-QUARTER-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "394e581c-13ce-5ef8-baa2-32c30b366f04",
+              "name": "nextCommitMetric",
+              "value": "REPLACE-WITH-THE-NEXT-QUARTER-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "8355e400-63f8-5f1b-9e52-48cc6b945de0",
+              "name": "nextWorstMetric",
+              "value": "REPLACE-WITH-THE-NEXT-QUARTER-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "2752dd95-a444-5d18-88ee-0bde29cfb9e3",
+              "name": "nextBestMetric",
+              "value": "REPLACE-WITH-THE-NEXT-QUARTER-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "06e80b1d-ed10-58f5-b015-9957bad1711c",
+              "name": "yearWonMetric",
+              "value": "REPLACE-WITH-THE-YEARLY-WON-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "26091f5f-a371-53d1-825d-8ba0ff5e48e7",
+              "name": "yearLostMetric",
+              "value": "REPLACE-WITH-THE-YEARLY-LOST-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "60168cf8-84e9-58bc-8e28-97db53c18331",
+              "name": "closedWonCommitMetric",
+              "value": "REPLACE-WITH-THE-WON-FROM-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "a21e913c-56ec-532e-b2ed-33ec88aeee29",
+              "name": "pipelineDealsMetric",
+              "value": "REPLACE-WITH-THE-NUMBER-OF-PIPELINE-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "3bea1b2f-e161-5f46-beb9-485703431f09",
+              "name": "commitDealsMetric",
+              "value": "REPLACE-WITH-THE-NUMBER-OF-COMMITTED-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "784f92e0-638a-5742-a9f2-811dc0fe7be7",
+              "name": "nextPipelineDealsMetric",
+              "value": "REPLACE-WITH-THE-NUMBER-OF-NEXT-QUARTER-PIPELINE-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "970cc1e3-5d7a-58aa-a52d-495cbd433fad",
+              "name": "nextCommitDealsMetric",
+              "value": "REPLACE-WITH-THE-NUMBER-OF-NEXT-QUARTER-COMMITTED-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "6d6cc091-dc8b-5e87-8fbb-ad2e8889b961",
+              "name": "closedWonDealsMetric",
+              "value": "REPLACE-WITH-THE-NUMBER-OF-DEALS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "17a231e1-63e9-5b5e-8802-b667568161f9",
+              "name": "closedLostDealsMetric",
+              "value": "REPLACE-WITH-THE-NUMBER-OF-DEALS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "9b9999ae-9354-5424-a92c-12239a6773ec",
+              "name": "yearWonDealsMetric",
+              "value": "REPLACE-WITH-THE-YEARLY-NUMBER-OF-DEALS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "73d6f4d0-d0a4-5647-8fdf-02a0ea9b0cca",
+              "name": "yearLostDealsMetric",
+              "value": "REPLACE-WITH-THE-YEARLY-NUMBER-OF-DEALS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "83fe9b0b-c061-54ac-9fd8-c136b1bb83d5",
+              "name": "closedWonCycleAvgMetric",
+              "value": "REPLACE-WITH-THE-AVERAGE-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "b71daaca-429e-58a4-8b5d-39e66935cbbb",
+              "name": "closedWonCycleMedianMetric",
+              "value": "REPLACE-WITH-THE-MEDIAN-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "93a446a7-d97c-59ea-bb0e-c1bb47f68665",
+              "name": "closedLostCycleAvgMetric",
+              "value": "REPLACE-WITH-THE-AVERAGE-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "b28fa2d8-ec3b-50c2-988d-56320226d9ec",
+              "name": "closedLostCycleMedianMetric",
+              "value": "REPLACE-WITH-THE-MEDIAN-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "bc00996a-fb56-58f8-bfe8-9777ab372b05",
+              "name": "yearWonCycleAvgMetric",
+              "value": "REPLACE-WITH-THE-YEARLY-AVERAGE-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "5221096e-15cc-59fb-9211-b87c94eb9a70",
+              "name": "yearWonCycleMedianMetric",
+              "value": "REPLACE-WITH-THE-YEARLY-MEDIAN-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "93f9223d-c85e-5841-aa6f-f10597f72915",
+              "name": "yearLostCycleAvgMetric",
+              "value": "REPLACE-WITH-THE-YEARLY-AVERAGE-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            },
+            {
+              "id": "f930d48d-bba4-5c0e-a45f-cb71a5926b4b",
+              "name": "yearLostCycleMedianMetric",
+              "value": "REPLACE-WITH-THE-YEARLY-MEDIAN-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "includeBinary": true
+        }
+      },
+      "id": "ebfe84c5-8f1a-59a2-b57c-3e4b8ba7a2e0",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9a2ceb45-35fc-5067-be22-7980784dd8d3",
+      "name": "What is filled",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// OWNERS: the one table to edit if salespeople have Metrics of their own (quarterly Metrics, and yearly ones for won and lost this\n// year). Leave the list empty to send the team's figures only.\n// One line per salesperson:\n//   owner     Attio's id of the deal owner, the workspace member (owner, referenced_actor_id), a UUID\n//   others    the slug of that person's Metric for a figure, the same figures as in the Settings node: closedWon, closedLost,\n//             pipeline, commit, worst, best, yearWon, yearLost, nextPipeline, nextCommit, nextWorst, nextBest.\n//             Leave one out to send nothing for it.\n// Owner ids stay in n8n: Ziffr is sent only a slug, a period and a number.\nconst OWNERS = [\n  // { owner: '5f1feef5-fe73-4c0e-9d97-5b0a96a7d32b', closedWon: 'closed-won-ana', closedLost: 'closed-lost-ana', pipeline: 'pipeline-ana', commit: 'commit-ana', worst: 'worst-ana', best: 'best-ana', yearWon: 'won-this-year-ana', yearLost: 'lost-this-year-ana', nextPipeline: 'next-pipeline-ana', nextCommit: 'next-commit-ana', nextWorst: 'next-worst-ana', nextBest: 'next-best-ana' },\n];\nreturn [{ json: { owners: OWNERS } }];\n"
+      },
+      "id": "fa3cd536-95d2-59ae-92cc-36d86b8a9b8a",
+      "name": "Owners",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Which quarter, which Fiscal Year, in the time zone of the Settings node (the Attio forecast template). The figures are for the\n// quarter that is running now, as they stand now: they are filed under the quarter's first day, the year's under the Fiscal\n// Year's first day, and every run sends them again: this Feed is set to State, so a later run replaces the earlier figures and\n// an identical one changes nothing. Quarters are counted from the month your Workspace's year starts in, which Ziffr says.\n// Closed won and lost are also filed under the first day of each earlier quarter of the Fiscal Year (deals closed inside that quarter).\n// Next quarter's figures are filed under the current quarter too, as Metrics of their own: Ziffr takes no period that has not begun.\nconst DAY = 86400000;\nconst s = $('Settings').first().json;\nconst zone = String(s.timeZone ?? '').trim();\nlet clock;\ntry {\n  if (zone === '') throw new Error('empty');\n  clock = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });\n} catch {\n  throw new Error('Settings: timeZone is not a time zone. Write it like Europe/Berlin, America/New_York or UTC.');\n}\n// The time of day a clock in that zone shows at an instant, written as if it were UTC.\nconst wall = (at) => {\n  const p = Object.fromEntries(clock.formatToParts(new Date(at)).map((x) => [x.type, Number(x.value)]));\n  return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);\n};\n// The instant a day begins in that zone (asked twice, since the clocks may change in between).\nconst startOfDay = (day) => {\n  const guess = day - (wall(day) - day);\n  return day - (wall(guess) - guess);\n};\nconst iso = (day) => new Date(day).toISOString().slice(0, 10);\n\nconst nowMs = Date.now();\nconst today = Math.floor(wall(nowMs) / DAY) * DAY;\n\nconst overview = $('What is filled').first().json;\n// Only a State Feed takes the figures as they stand now and replaces the earlier ones; an Events Feed would add every run's figures up.\nif (overview.update_mode !== 'state') throw new Error('This Feed is not set to State (Ziffr says ' + String(overview.update_mode ?? 'nothing').slice(0, 20) + '). Open the Feed in Ziffr under Settings, Feeds and set how it updates to State: this template sends the figures as they stand now, again and again. No figure was sent.');\nconst yearStart = overview.year_start_month;\nif (!Number.isInteger(yearStart) || yearStart < 1 || yearStart > 12) throw new Error('Ziffr did not say which month your year starts in; check the Ziffr address and the Feed Key. No figure was sent.');\nconst now = new Date(today);\nconst into = (now.getUTCMonth() - (yearStart - 1) + 12) % 12;\nconst quarterFirst = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (into % 3), 1);\nconst yearFirst = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - into, 1);\nconst month = (day, n) => { const d = new Date(day); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1); };\nconst nextFirst = month(quarterFirst, 3);\nconst nextEnd = month(quarterFirst, 6);\nconst period = iso(quarterFirst);\n// Every quarter of the Fiscal Year so far, the one running last (at most four): Closed won and Closed lost are filed under each.\nconst quarters = [];\nfor (let first = yearFirst; first <= quarterFirst; first = month(first, 3)) quarters.push({ first: iso(first), last: iso(month(first, 3) - DAY), fromMs: startOfDay(first), beforeMs: startOfDay(month(first, 3)) });\n\n// Every Metric named here is quarterly (the year's are yearly), and Ziffr must count the same period as this run does.\nconst FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'worst', 'best', 'yearWon', 'yearLost', 'nextPipeline', 'nextCommit', 'nextWorst', 'nextBest'];\nconst wanted = new Map();\nfor (const f of FIGURES) {\n  wanted.set(String(s[f + 'Metric'] ?? '').trim(), f);\n  for (const line of [].concat($('Owners').first().json.owners ?? [])) if (line && line[f] !== undefined) wanted.set(String(line[f]).trim(), f);\n}\nconst listed = overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nfor (const m of listed.filter((x) => wanted.has(x.slug))) {\n  const year = wanted.get(m.slug).startsWith('year');\n  if (m.period !== (year ? 'year' : 'quarter')) throw new Error('The Metric ' + m.slug + ' is not ' + (year ? 'yearly' : 'quarterly') + '. ' + (year ? 'The Closed this year figure is yearly: use a yearly Metric' : 'These figures are quarterly: use quarterly Metrics') + '. No figure was sent.');\n  const want = year ? iso(yearFirst) : period;\n  if (typeof m.current === 'string' && m.current !== want) throw new Error('Ziffr counts the ' + (year ? 'year' : 'quarter') + ' of ' + m.slug + ' as starting ' + m.current + ', this run as starting ' + want + ' (Ziffr counts days in its server\\'s time, normally UTC). Run this again in a few hours. No figure was sent.');\n}\nconst home = String(s.homeCurrency ?? '').trim();\nif (!/^[A-Za-z]{3}$/.test(home)) throw new Error('Settings: homeCurrency is the three letters of the currency your Metrics are in, such as EUR.');\nconst closeAttr = String(s.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[sS]*/, '');\nif (closeAttr !== '' && !/^[a-z0-9_]{1,60}$/.test(closeAttr)) throw new Error('Settings: closeDateAttribute is the slug of a date attribute of your deals (lower case letters, digits and underscores), or empty.');\n\nreturn [{ json: {\n  period,\n  quarterFirst: period,\n  quarterLast: iso(nextFirst - DAY),\n  nextFirst: iso(nextFirst),\n  nextLast: iso(nextEnd - DAY),\n  yearFirst: iso(yearFirst),\n  quarters,\n  today: iso(today),\n  // The same bounds as instants, for deals that keep dates with a time of day.\n  nowMs,\n  fromMs: startOfDay(quarterFirst),\n  beforeMs: startOfDay(nextFirst),\n  nextBeforeMs: startOfDay(nextEnd),\n  yearFromMs: startOfDay(yearFirst),\n} }];\n"
+      },
+      "id": "4161db44-d137-56d6-89e8-5fe4706216cb",
+      "name": "Period",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// STAGES: the one table that says what each stage of your Attio deals means. Attio's stages are free text, so there is no\n// fixed forecast category: write the stage titles exactly as Attio shows them (capitals and any emoji included).\n//   won       the stages that mean a deal is won (counted in \"closed won\" and \"won this year\", by the date it was won)\n//   lost      the stages that mean a deal is lost (counted in \"closed lost\" and \"lost this year\", by the date it was lost)\n//   open      the stages of a deal that can still close (counted in the pipeline, commit, worst and best case)\n// Commit, worst and best case are not set by stage: they come from attributes of each deal (the Settings node).\n// Before it reads any deal the workflow reads Attio's own list of stages and stops, naming what it found, if a title here is\n// not one of them.\nconst STAGES = {\n  won: ['Won 🎉'],\n  lost: ['Lost'],\n  open: ['Lead', 'In Progress'],\n};\nreturn [{ json: { stages: STAGES } }];\n"
+      },
+      "id": "c6561999-1439-567b-b509-6472b7c4b78a",
+      "name": "Stages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.attio.com/v2/objects/deals/attributes/stage/statuses",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "show_archived",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2d240260-06f1-5fdf-8d34-6abb86ca42c7",
+      "name": "Read stages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Attio API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attio: are the stage titles of the node Stages the ones Attio has? Asked before any deal is read, so a typo stops the\n// run with a plain message and not with an empty sum.\nconst st = $('Stages').first().json.stages;\nconst listed = $('Read stages').first().json.data;\nif (!Array.isArray(listed)) throw new Error('Attio did not answer with a list of stages. Check the API key (it needs the permissions to read records and to read the object configuration). No figure was sent.');\nconst found = listed.map((x) => String(x.title));\nconst KEYS = ['won', 'lost', 'open'];\nfor (const k of KEYS) if (!Array.isArray(st[k]) || st[k].some((t) => typeof t !== 'string' || t.trim() === '')) throw new Error('Stages: ' + k + ' is a list of stage titles in quotes, such as [\\'Lead\\'].');\nif (!st.won.length) throw new Error('Stages: won is empty. Name the stage(s) that mean a deal is won.');\nif (!st.open.length) throw new Error('Stages: open is empty. Name the stage(s) of a deal that can still close.');\nfor (const k of KEYS) {\n  const missing = st[k].filter((t) => !found.includes(t));\n  if (missing.length) throw new Error('Stages: ' + k + ' names ' + missing.map((t) => '“' + t.slice(0, 60) + '”').join(', ') + ', which Attio does not have as a stage of deals. It has: ' + found.map((t) => '“' + t + '”').join(', ').slice(0, 500) + '. No figure was sent.');\n}\nfor (const [a, b] of [['won', 'open'], ['lost', 'open'], ['won', 'lost']]) {\n  const both = st[a].filter((t) => st[b].includes(t));\n  if (both.length) throw new Error('Stages: “' + both[0].slice(0, 60) + '” is in both ' + a + ' and ' + b + '.');\n}\n// A figure is only sent when what it needs is named: a sum of nothing would pass for the real thing.\nconst given = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !String(v).trim().startsWith('REPLACE-WITH-');\nconst cfg = $('Settings').first().json;\nconst wants = (...fs) => fs.some((f) => [cfg[f + 'Metric'], ...[].concat($('Owners').first().json.owners ?? []).map((l) => l?.[f])].some(given));\nif (wants('commit', 'nextCommit') && !given(cfg.commitAttribute)) throw new Error('A Metric for commit is named, but Settings: commitAttribute is not set. Name the commit flag of your deals, or empty the Metric settings. No figure was sent.');\nif (wants('worst', 'nextWorst') && !given(cfg.worstAttribute)) throw new Error('A Metric for worst case is named, but Settings: worstAttribute is not set. Name the attribute of your deals that holds the worst-case value, or empty the Metric setting. No figure was sent.');\nif (wants('best', 'nextBest') && !given(cfg.bestAttribute)) throw new Error('A Metric for best case is named, but Settings: bestAttribute is not set. Name the attribute of your deals that holds the best-case value, or empty the Metric setting. No figure was sent.');\nif (wants('closedLost', 'yearLost') && !st.lost.length) throw new Error('A Metric for lost deals is named, but Stages: lost is empty. Name the stage(s) that mean a deal is lost, or empty the Metric setting. No figure was sent.');\nreturn [{ json: { found } }];\n"
+      },
+      "id": "3026c24c-f558-55c4-a513-6236587b7aad",
+      "name": "Check stages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.attio.com/v2/objects/deals/records/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => { const st = $('Stages').first().json.stages.won; if (!st.length) return JSON.stringify({ limit: 1, offset: 0 }); const c = String($('Settings').first().json.closeDateAttribute ?? '').trim(); const p = $('Period').first().json; const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); const f = [{ $or: st.map((t) => ({ stage: t })) }]; if (/^[a-z0-9_]{1,60}$/.test(c)) f.push({ [c]: { $gte: day(p.yearFirst, -1) } }, { [c]: { $lte: day(p.today, 1) } }); return JSON.stringify({ filter: f.length > 1 ? { $and: f } : f[0], limit: 500, offset: 0 }); })() }}",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "body",
+                    "name": "offset",
+                    "value": "={{ $pageCount * 500 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.data.length < 500 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 100,
+              "requestInterval": 100
+            }
+          }
+        }
+      },
+      "id": "9bd11639-518e-5548-b5cd-c70ede23506e",
+      "name": "Read won deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Attio API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.attio.com/v2/objects/deals/records/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => { const st = $('Stages').first().json.stages.lost; if (!st.length) return JSON.stringify({ limit: 1, offset: 0 }); const c = String($('Settings').first().json.closeDateAttribute ?? '').trim(); const p = $('Period').first().json; const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); const f = [{ $or: st.map((t) => ({ stage: t })) }]; if (/^[a-z0-9_]{1,60}$/.test(c)) f.push({ [c]: { $gte: day(p.yearFirst, -1) } }, { [c]: { $lte: day(p.today, 1) } }); return JSON.stringify({ filter: f.length > 1 ? { $and: f } : f[0], limit: 500, offset: 0 }); })() }}",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "body",
+                    "name": "offset",
+                    "value": "={{ $pageCount * 500 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.data.length < 500 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 100,
+              "requestInterval": 100
+            }
+          }
+        }
+      },
+      "id": "733c92a1-4898-5200-bba2-a89a31c494b3",
+      "name": "Read lost deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Attio API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.attio.com/v2/objects/deals/records/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => { const st = $('Stages').first().json.stages.open; if (!st.length) return JSON.stringify({ limit: 1, offset: 0 }); const c = String($('Settings').first().json.closeDateAttribute ?? '').trim(); const p = $('Period').first().json; const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); const f = [{ $or: st.map((t) => ({ stage: t })) }]; if (/^[a-z0-9_]{1,60}$/.test(c)) f.push({ [c]: { $gte: day(p.quarterFirst, -1) } }, { [c]: { $lte: day(p.nextLast, 1) } }); return JSON.stringify({ filter: f.length > 1 ? { $and: f } : f[0], limit: 500, offset: 0 }); })() }}",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "body",
+                    "name": "offset",
+                    "value": "={{ $pageCount * 500 }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ $response.body.data.length < 500 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 100,
+              "requestInterval": 100
+            }
+          }
+        }
+      },
+      "id": "ac7ad349-cdf9-5415-9468-977771a36cef",
+      "name": "Read open deals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        500
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Attio API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "aa8f5b58-11b9-5462-bf58-a38b181c1b90",
+      "name": "Deals read",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attio: which currencies other than the home currency the deals that count are in, so that the next node asks for their\n// rates once. Only the codes go to the rates service, never an amount or a deal.\nconst notes = [];\n// ---- Attio: what counts, shared by the node that asks for rates and the node that adds up ----\n// Needs: notes. Makes `counted`: one { owner, kind, amount, code, w, b, q, y, next, commit } per deal that counts, in the deal's\n// own currency. kind is 'won', 'lost' or 'open'; amount is the deal's value; w and b (open deals only) are its worst-case and\n// best-case values, each { amount, code } or null when the deal has none (or the attribute is not named); q: it counts for this\n// quarter, y: it was won or lost this Fiscal Year so far, qi: which quarter of the Fiscal Year it closed in (an index into the\n// Period node's `quarters`, -1 for an open deal), next: an open deal that closes next quarter; commit: the deal's commit\n// flag is on. `seen` holds the owner of every deal read in a listed stage, whatever its date, to tell \"no deals at all\" from\n// \"none this quarter\".\nconst p = $('Period').first().json;\nconst ownerKey = (id) => String(id);\nconst STAGES = $('Stages').first().json.stages;\nconst cfg = $('Settings').first().json;\nconst home = String(cfg.homeCurrency ?? '').trim().toUpperCase();\nconst closeAttr = String(cfg.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\\s\\S]*/, '');\nconst named = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !String(v).trim().startsWith('REPLACE-WITH-');\nconst LOST_FIGURES = ['closedLost', 'yearLost', 'closedLostDeals', 'yearLostDeals', 'closedLostCycleAvg', 'closedLostCycleMedian', 'yearLostCycleAvg', 'yearLostCycleMedian'];\nconst wantsLost = [...LOST_FIGURES.map((f) => cfg[f + 'Metric']), ...[].concat($('Owners').first().json.owners ?? []).flatMap((l) => LOST_FIGURES.map((f) => l?.[f]))].some(named);\n// The deal attributes of the Settings node. A slug left as it came counts as not set (the value attribute is then `value`).\nconst slugOf = (v, dflt) => { const t = String(v ?? '').trim(); return t === '' || t.startsWith('REPLACE-WITH-') ? dflt : t; };\nconst attr = (key, dflt) => {\n  const a = slugOf(cfg[key], dflt);\n  if (a !== '' && !/^[a-z0-9_]{1,60}$/.test(a)) throw new Error('Settings: ' + key + ' is the slug of an attribute of your deals (lower case letters, digits and underscores), or empty.');\n  return a;\n};\nconst valueAttr = attr('valueAttribute', 'value');\nconst worstAttr = attr('worstAttribute', '');\nconst bestAttr = attr('bestAttribute', '');\nconst commitAttr = attr('commitAttribute', '');\nconst createdAttr = attr('createdDateAttribute', '');\n// The words that mean \"yes\" for a commit flag that is a select or status (or text): a list, or a comma-separated line. Not case-sensitive.\nconst yes = (() => {\n  let raw = cfg.commitTrueValues;\n  if (typeof raw === 'string' && raw.trim().startsWith('[')) { try { raw = JSON.parse(raw); } catch { throw new Error('Settings: commitTrueValues is a list such as Yes,True.'); } }\n  if (!Array.isArray(raw)) raw = String(slugOf(raw, 'Yes,True')).split(',');\n  return raw.map((x) => String(x).trim().toLowerCase()).filter((x) => x !== '');\n})();\nconst dealsOf = (node) => {\n  const pages = $(node).all().map((i) => i.json);\n  if (!pages.length || !pages.every((x) => Array.isArray(x.data))) throw new Error('Attio did not answer with a list of deals (' + node + '). No figure was sent.');\n  // A page is 500 deals and the read stops at the first shorter one: a full last page means the read hit its limit.\n  if (pages[pages.length - 1].data.length >= 500) throw new Error('Attio has more deals than this template reads (' + node + '; at most 50,000). Narrow it (the stages, closeDateAttribute) or ask for it to be raised. No figure was sent.');\n  // A deal that moves to another page while they are read is counted once.\n  return [...new Map(pages.flatMap((x) => x.data).map((d, i) => [String((d.id && d.id.record_id) || 'n' + i), d])).values()];\n};\nconst first = (v) => (Array.isArray(v) && v.length ? v[0] : null);\nconst valueOf = (d, slug) => first(d.values && d.values[slug]);\nconst moneys = (l) => [l, l.w, l.b].filter(Boolean);\n// A date is either a day (YYYY-MM-DD) or an instant; an instant without a zone is in UTC.\nconst when = (v) => {\n  const t = String(v ?? '').trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(t)) return { day: t };\n  const at = Date.parse(/(Z|[+-]\\d\\d:?\\d\\d)$/.test(t) ? t : t + 'Z');\n  return Number.isFinite(at) ? { at } : null;\n};\n// Is a date in the span? A day is compared as written, an instant against the instants the Period node worked out (from, before).\nconst within = (w, firstDay, lastDay, fromMs, beforeMs) => (w.day !== undefined ? w.day >= firstDay && w.day <= lastDay : w.at >= fromMs && w.at < beforeMs);\nconst counted = [];\nconst seen = [];\nlet unpriced = 0;\nlet undated = 0;\nlet stagedClosed = 0;\nlet noCycle = 0;\nconst ownerOf = (d) => { const a = valueOf(d, 'owner'); return String((a && a.referenced_actor_id) || ''); };\nconst titleOf = (d) => { const v = valueOf(d, 'stage'); return v && v.status ? String(v.status.title) : ''; };\n// A money attribute of a deal: null when it has no value, else { amount, code } (a value needs a currency, unless it is 0).\n// A currency attribute carries its own code. A plain number attribute (Attio's \"number\" type, `value`) has none: it is read in the\n// currency of the deal's own value (`dealCode`).\nconst price = (d, slug, what, dealCode) => {\n  const v = valueOf(d, slug);\n  if (!v) return null;\n  const plain = v.currency_value === null || v.currency_value === undefined;\n  const raw = plain ? v.value : v.currency_value;\n  if (raw === null || raw === undefined || (plain && typeof raw !== 'number' && typeof raw !== 'string')) return null;\n  const amount = Number(raw);\n  if (!Number.isFinite(amount)) throw new Error('Attio gave a deal ' + what + ' that is not a number. No figure was sent.');\n  const own = v.currency_code === null || v.currency_code === undefined ? '' : String(v.currency_code).trim().toUpperCase();\n  const code = own !== '' ? own : plain ? dealCode : '';\n  if (amount !== 0 && !/^[A-Z]{3}$/.test(code)) throw new Error('A deal that counts has a ' + what + ' (' + slug.slice(0, 60) + ') but no currency_code, so it cannot be added up. Set a currency on it in Attio. No figure was sent.');\n  return { amount, code };\n};\n// The commit flag: a checkbox (value true; an unchecked one has no value at all, which is not committed), or a select or status whose title (or a text whose value) is one of commitTrueValues.\nconst isCommit = (d) => {\n  if (!commitAttr) return false;\n  const v = valueOf(d, commitAttr);\n  if (!v) return false;\n  if (typeof v.value === 'boolean') return v.value;\n  const label = v.option && typeof v.option === 'object' ? v.option.title : v.status && typeof v.status === 'object' ? v.status.title : typeof v.value === 'string' ? v.value : undefined;\n  if (label === undefined || label === null) throw new Error('Settings: commitAttribute (' + commitAttr.slice(0, 60) + ') is not a checkbox, select, status or text attribute of your deals, so the commit flag cannot be read. No figure was sent.');\n  return yes.includes(String(label).trim().toLowerCase());\n};\nconst take = (d, kind, flags) => {\n  const v = price(d, valueAttr, 'value');\n  if (!v) unpriced++;\n  const open = kind === 'open';\n  const dealCode = v ? v.code : '';\n  counted.push({ owner: ownerOf(d), kind, amount: v ? v.amount : 0, code: v ? v.code : '', w: open && worstAttr ? price(d, worstAttr, 'worst-case value', dealCode) : null, b: open && bestAttr ? price(d, bestAttr, 'best-case value', dealCode) : null, q: false, y: false, qi: -1, next: false, commit: false, days: null, ...flags });\n};\n// A closed deal counts by its close date, or when its stage was set if there is no close date attribute.\nconst closedOn = (d, what) => {\n  let w = null;\n  const c = closeAttr ? valueOf(d, closeAttr) : null;\n  if (c) w = when(c.value);\n  if (!w) { const st = valueOf(d, 'stage'); if (st && st.active_from) { w = when(st.active_from); stagedClosed++; } }\n  if (!w) throw new Error('A ' + what + ' deal has no close date' + (closeAttr ? ' in “' + closeAttr.slice(0, 60) + '”' : ' (closeDateAttribute is empty)') + ' and Attio did not say when its stage was set, so “closed this quarter” cannot be worked out. Set closeDateAttribute in the Settings node to a date attribute of your deals. No figure was sent.');\n  return w;\n};\n// Closed deals count from the first day up to now, never later: a close date still to come is not closed yet.\nconst upToNow = (w, firstDay, fromMs) => within(w, firstDay, p.today, fromMs, p.nowMs + 1);\n// The sales cycle of a closed deal: whole days from the day the deal was made to its close day. The day it was made is the date attribute\n// named in createdDateAttribute when the deal has a value there (for deals imported from another system, which Attio dates with the import),\n// else the time Attio created the record (created_at, in UTC). null (and counted in `noCycle`) when there is no usable day, or the close\n// day is before it; such a deal is in the counts and sums, not in the days.\nconst madeAt = (d) => {\n  const c = createdAttr ? valueOf(d, createdAttr) : null;\n  const w = c ? when(c.value) : null;\n  if (w) return w.day !== undefined ? Date.parse(w.day + 'T00:00:00Z') : w.at;\n  return Date.parse(d.created_at);\n};\nconst cycleDays = (d, w) => {\n  const made = madeAt(d);\n  const closed = w.day !== undefined ? Date.parse(w.day + 'T00:00:00Z') : w.at;\n  const n = Number.isFinite(made) && Number.isFinite(closed) ? Math.floor(closed / 864e5) - Math.floor(made / 864e5) : -1;\n  if (n < 0) { noCycle++; return null; }\n  return n;\n};\nconst quarterOf = (w) => p.quarters.findIndex((k) => within(w, k.first, k.last, k.fromMs, k.beforeMs));\nfor (const d of dealsOf('Read won deals')) {\n  if (!STAGES.won.includes(titleOf(d))) continue;\n  seen.push(ownerOf(d));\n  const w = closedOn(d, 'won');\n  const y = upToNow(w, p.yearFirst, p.yearFromMs);\n  const q = y && upToNow(w, p.quarterFirst, p.fromMs);\n  if (y) take(d, 'won', { q, y, qi: quarterOf(w), days: cycleDays(d, w), commit: isCommit(d) });\n}\nfor (const d of dealsOf('Read lost deals')) {\n  if (!STAGES.lost.includes(titleOf(d))) continue;\n  seen.push(ownerOf(d));\n  if (!wantsLost) continue;\n  const w = closedOn(d, 'lost');\n  const y = upToNow(w, p.yearFirst, p.yearFromMs);\n  const q = y && upToNow(w, p.quarterFirst, p.fromMs);\n  if (y) take(d, 'lost', { q, y, qi: quarterOf(w), days: cycleDays(d, w) });\n}\nfor (const d of dealsOf('Read open deals')) {\n  const title = titleOf(d);\n  if (!STAGES.open.includes(title)) continue;\n  seen.push(ownerOf(d));\n  let q = true;\n  let next = false;\n  if (closeAttr) {\n    const c = valueOf(d, closeAttr);\n    const w = c ? when(c.value) : null;\n    if (!w) { undated++; continue; }\n    q = within(w, p.quarterFirst, p.quarterLast, p.fromMs, p.beforeMs);\n    next = !q && within(w, p.nextFirst, p.nextLast, p.beforeMs, p.nextBeforeMs);\n    if (!q && !next) continue;\n  }\n  take(d, 'open', { q, next, commit: isCommit(d) });\n}\nconst foreign = [...new Set(counted.flatMap(moneys).filter((m) => m.amount !== 0 && m.code !== home).map((m) => m.code))].sort();\n// With nothing to convert the question still needs a valid one; its answer is not used.\nreturn [{ json: { base: home, symbols: foreign.length ? foreign.join(',') : (home === 'USD' ? 'EUR' : 'USD') } }];\n"
+      },
+      "id": "a5af8899-043e-593b-a98d-04f736f6059e",
+      "name": "Currencies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.frankfurter.dev/v1/latest",
+        "authentication": "none",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "base",
+              "value": "={{ $('Currencies').first().json.base }}"
+            },
+            {
+              "name": "symbols",
+              "value": "={{ $('Currencies').first().json.symbols }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bfa6bad2-15b3-5bef-a72f-caa0e3fe02dd",
+      "name": "Read rates",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attio -> Ziffr: the sales forecast figures as they stand now, for the quarter that is running (and the Fiscal Year). The\n// first part reads what Attio answered and makes one plain line per deal that counts (the node \"Read ...\"; the rules are in the\n// part shared with the node that asks for rates); the next node gets the rows { metric, period, value } and notes for the person\n// running it, which may name owner ids and stay in n8n. Only the rows are sent to Ziffr: no deal, name, email or owner id leaves n8n.\n// All adding up and all converting happens here: a deal in another currency is converted at the rate of the day of the run\n// (the European Central Bank, via Frankfurter); a deal without a currency, or a currency without a rate, stops the run.\n// What is sent (each figure only when it has a Metric slug in the Settings node, or in a line of Owners). Of the open deals that\n// close this quarter (V is a deal's value, W its worst-case value, B its best-case value, C its commit flag):\n//  - pipeline: V of all of them, committed included;  commit: V of those with C on (a plain sum, not plus closed won);\n//  - worst: W of all of them;  best: B of all of them (committed included: W and B are the low and high end of the deal's own\n//    value, so C does not matter to them). A deal with no W (or no B) uses its own value V for that figure (a deal with no range\n//    is read as \"no spread\"), and the output says how many did, per figure. A W or B of 0 is a number and is used as it is. W above V and B below V are not checked, only noted;\n//  - closedWon, closedLost: deals won / lost this quarter up to now, and again for every EARLIER quarter of the Fiscal Year (the deals\n//    that closed inside that quarter), each filed under its quarter's first day, so the figure of a quarter that has ended is rebuilt\n//    from Attio on every run and a deal changed later corrects it;  yearWon, yearLost: since the Fiscal Year began, filed under its first day;\n//  - nextPipeline, nextCommit, nextWorst, nextBest: the same four for open deals that close NEXT quarter, filed under the current\n//    quarter (Ziffr takes no period that has not begun); they need closeDateAttribute;\n//  - the team's figures add up every owner; a line in Owners adds up that owner's deals only;\n//  - 0 is sent when Attio showed deals and the figure's own deals add up to nothing. When it showed no deal at all (for the\n//    team, or for an owner of the table), nothing is sent: that is more often a missing right or a wrong id than a real\n//    nothing, and a missing value can be typed in, while a wrong 0 would stay.\n// The low case (closed won + worst), the high case (closed won + best) and the commit view (closed won + commit) are not worked\n// out here: they are Derived Metrics (sums of Metrics) that the person makes in Ziffr.\n// Every run sends the figures as they are now; Ziffr (a Feed set to State) replaces the earlier ones and ignores identical ones.\nconst lines = [];\nconst notes = [];\n// ---- Attio: what counts, shared by the node that asks for rates and the node that adds up ----\n// Needs: notes. Makes `counted`: one { owner, kind, amount, code, w, b, q, y, next, commit } per deal that counts, in the deal's\n// own currency. kind is 'won', 'lost' or 'open'; amount is the deal's value; w and b (open deals only) are its worst-case and\n// best-case values, each { amount, code } or null when the deal has none (or the attribute is not named); q: it counts for this\n// quarter, y: it was won or lost this Fiscal Year so far, qi: which quarter of the Fiscal Year it closed in (an index into the\n// Period node's `quarters`, -1 for an open deal), next: an open deal that closes next quarter; commit: the deal's commit\n// flag is on. `seen` holds the owner of every deal read in a listed stage, whatever its date, to tell \"no deals at all\" from\n// \"none this quarter\".\nconst p = $('Period').first().json;\nconst ownerKey = (id) => String(id);\nconst STAGES = $('Stages').first().json.stages;\nconst cfg = $('Settings').first().json;\nconst home = String(cfg.homeCurrency ?? '').trim().toUpperCase();\nconst closeAttr = String(cfg.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\\s\\S]*/, '');\nconst named = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !String(v).trim().startsWith('REPLACE-WITH-');\nconst LOST_FIGURES = ['closedLost', 'yearLost', 'closedLostDeals', 'yearLostDeals', 'closedLostCycleAvg', 'closedLostCycleMedian', 'yearLostCycleAvg', 'yearLostCycleMedian'];\nconst wantsLost = [...LOST_FIGURES.map((f) => cfg[f + 'Metric']), ...[].concat($('Owners').first().json.owners ?? []).flatMap((l) => LOST_FIGURES.map((f) => l?.[f]))].some(named);\n// The deal attributes of the Settings node. A slug left as it came counts as not set (the value attribute is then `value`).\nconst slugOf = (v, dflt) => { const t = String(v ?? '').trim(); return t === '' || t.startsWith('REPLACE-WITH-') ? dflt : t; };\nconst attr = (key, dflt) => {\n  const a = slugOf(cfg[key], dflt);\n  if (a !== '' && !/^[a-z0-9_]{1,60}$/.test(a)) throw new Error('Settings: ' + key + ' is the slug of an attribute of your deals (lower case letters, digits and underscores), or empty.');\n  return a;\n};\nconst valueAttr = attr('valueAttribute', 'value');\nconst worstAttr = attr('worstAttribute', '');\nconst bestAttr = attr('bestAttribute', '');\nconst commitAttr = attr('commitAttribute', '');\nconst createdAttr = attr('createdDateAttribute', '');\n// The words that mean \"yes\" for a commit flag that is a select or status (or text): a list, or a comma-separated line. Not case-sensitive.\nconst yes = (() => {\n  let raw = cfg.commitTrueValues;\n  if (typeof raw === 'string' && raw.trim().startsWith('[')) { try { raw = JSON.parse(raw); } catch { throw new Error('Settings: commitTrueValues is a list such as Yes,True.'); } }\n  if (!Array.isArray(raw)) raw = String(slugOf(raw, 'Yes,True')).split(',');\n  return raw.map((x) => String(x).trim().toLowerCase()).filter((x) => x !== '');\n})();\nconst dealsOf = (node) => {\n  const pages = $(node).all().map((i) => i.json);\n  if (!pages.length || !pages.every((x) => Array.isArray(x.data))) throw new Error('Attio did not answer with a list of deals (' + node + '). No figure was sent.');\n  // A page is 500 deals and the read stops at the first shorter one: a full last page means the read hit its limit.\n  if (pages[pages.length - 1].data.length >= 500) throw new Error('Attio has more deals than this template reads (' + node + '; at most 50,000). Narrow it (the stages, closeDateAttribute) or ask for it to be raised. No figure was sent.');\n  // A deal that moves to another page while they are read is counted once.\n  return [...new Map(pages.flatMap((x) => x.data).map((d, i) => [String((d.id && d.id.record_id) || 'n' + i), d])).values()];\n};\nconst first = (v) => (Array.isArray(v) && v.length ? v[0] : null);\nconst valueOf = (d, slug) => first(d.values && d.values[slug]);\nconst moneys = (l) => [l, l.w, l.b].filter(Boolean);\n// A date is either a day (YYYY-MM-DD) or an instant; an instant without a zone is in UTC.\nconst when = (v) => {\n  const t = String(v ?? '').trim();\n  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(t)) return { day: t };\n  const at = Date.parse(/(Z|[+-]\\d\\d:?\\d\\d)$/.test(t) ? t : t + 'Z');\n  return Number.isFinite(at) ? { at } : null;\n};\n// Is a date in the span? A day is compared as written, an instant against the instants the Period node worked out (from, before).\nconst within = (w, firstDay, lastDay, fromMs, beforeMs) => (w.day !== undefined ? w.day >= firstDay && w.day <= lastDay : w.at >= fromMs && w.at < beforeMs);\nconst counted = [];\nconst seen = [];\nlet unpriced = 0;\nlet undated = 0;\nlet stagedClosed = 0;\nlet noCycle = 0;\nconst ownerOf = (d) => { const a = valueOf(d, 'owner'); return String((a && a.referenced_actor_id) || ''); };\nconst titleOf = (d) => { const v = valueOf(d, 'stage'); return v && v.status ? String(v.status.title) : ''; };\n// A money attribute of a deal: null when it has no value, else { amount, code } (a value needs a currency, unless it is 0).\n// A currency attribute carries its own code. A plain number attribute (Attio's \"number\" type, `value`) has none: it is read in the\n// currency of the deal's own value (`dealCode`).\nconst price = (d, slug, what, dealCode) => {\n  const v = valueOf(d, slug);\n  if (!v) return null;\n  const plain = v.currency_value === null || v.currency_value === undefined;\n  const raw = plain ? v.value : v.currency_value;\n  if (raw === null || raw === undefined || (plain && typeof raw !== 'number' && typeof raw !== 'string')) return null;\n  const amount = Number(raw);\n  if (!Number.isFinite(amount)) throw new Error('Attio gave a deal ' + what + ' that is not a number. No figure was sent.');\n  const own = v.currency_code === null || v.currency_code === undefined ? '' : String(v.currency_code).trim().toUpperCase();\n  const code = own !== '' ? own : plain ? dealCode : '';\n  if (amount !== 0 && !/^[A-Z]{3}$/.test(code)) throw new Error('A deal that counts has a ' + what + ' (' + slug.slice(0, 60) + ') but no currency_code, so it cannot be added up. Set a currency on it in Attio. No figure was sent.');\n  return { amount, code };\n};\n// The commit flag: a checkbox (value true; an unchecked one has no value at all, which is not committed), or a select or status whose title (or a text whose value) is one of commitTrueValues.\nconst isCommit = (d) => {\n  if (!commitAttr) return false;\n  const v = valueOf(d, commitAttr);\n  if (!v) return false;\n  if (typeof v.value === 'boolean') return v.value;\n  const label = v.option && typeof v.option === 'object' ? v.option.title : v.status && typeof v.status === 'object' ? v.status.title : typeof v.value === 'string' ? v.value : undefined;\n  if (label === undefined || label === null) throw new Error('Settings: commitAttribute (' + commitAttr.slice(0, 60) + ') is not a checkbox, select, status or text attribute of your deals, so the commit flag cannot be read. No figure was sent.');\n  return yes.includes(String(label).trim().toLowerCase());\n};\nconst take = (d, kind, flags) => {\n  const v = price(d, valueAttr, 'value');\n  if (!v) unpriced++;\n  const open = kind === 'open';\n  const dealCode = v ? v.code : '';\n  counted.push({ owner: ownerOf(d), kind, amount: v ? v.amount : 0, code: v ? v.code : '', w: open && worstAttr ? price(d, worstAttr, 'worst-case value', dealCode) : null, b: open && bestAttr ? price(d, bestAttr, 'best-case value', dealCode) : null, q: false, y: false, qi: -1, next: false, commit: false, days: null, ...flags });\n};\n// A closed deal counts by its close date, or when its stage was set if there is no close date attribute.\nconst closedOn = (d, what) => {\n  let w = null;\n  const c = closeAttr ? valueOf(d, closeAttr) : null;\n  if (c) w = when(c.value);\n  if (!w) { const st = valueOf(d, 'stage'); if (st && st.active_from) { w = when(st.active_from); stagedClosed++; } }\n  if (!w) throw new Error('A ' + what + ' deal has no close date' + (closeAttr ? ' in “' + closeAttr.slice(0, 60) + '”' : ' (closeDateAttribute is empty)') + ' and Attio did not say when its stage was set, so “closed this quarter” cannot be worked out. Set closeDateAttribute in the Settings node to a date attribute of your deals. No figure was sent.');\n  return w;\n};\n// Closed deals count from the first day up to now, never later: a close date still to come is not closed yet.\nconst upToNow = (w, firstDay, fromMs) => within(w, firstDay, p.today, fromMs, p.nowMs + 1);\n// The sales cycle of a closed deal: whole days from the day the deal was made to its close day. The day it was made is the date attribute\n// named in createdDateAttribute when the deal has a value there (for deals imported from another system, which Attio dates with the import),\n// else the time Attio created the record (created_at, in UTC). null (and counted in `noCycle`) when there is no usable day, or the close\n// day is before it; such a deal is in the counts and sums, not in the days.\nconst madeAt = (d) => {\n  const c = createdAttr ? valueOf(d, createdAttr) : null;\n  const w = c ? when(c.value) : null;\n  if (w) return w.day !== undefined ? Date.parse(w.day + 'T00:00:00Z') : w.at;\n  return Date.parse(d.created_at);\n};\nconst cycleDays = (d, w) => {\n  const made = madeAt(d);\n  const closed = w.day !== undefined ? Date.parse(w.day + 'T00:00:00Z') : w.at;\n  const n = Number.isFinite(made) && Number.isFinite(closed) ? Math.floor(closed / 864e5) - Math.floor(made / 864e5) : -1;\n  if (n < 0) { noCycle++; return null; }\n  return n;\n};\nconst quarterOf = (w) => p.quarters.findIndex((k) => within(w, k.first, k.last, k.fromMs, k.beforeMs));\nfor (const d of dealsOf('Read won deals')) {\n  if (!STAGES.won.includes(titleOf(d))) continue;\n  seen.push(ownerOf(d));\n  const w = closedOn(d, 'won');\n  const y = upToNow(w, p.yearFirst, p.yearFromMs);\n  const q = y && upToNow(w, p.quarterFirst, p.fromMs);\n  if (y) take(d, 'won', { q, y, qi: quarterOf(w), days: cycleDays(d, w), commit: isCommit(d) });\n}\nfor (const d of dealsOf('Read lost deals')) {\n  if (!STAGES.lost.includes(titleOf(d))) continue;\n  seen.push(ownerOf(d));\n  if (!wantsLost) continue;\n  const w = closedOn(d, 'lost');\n  const y = upToNow(w, p.yearFirst, p.yearFromMs);\n  const q = y && upToNow(w, p.quarterFirst, p.fromMs);\n  if (y) take(d, 'lost', { q, y, qi: quarterOf(w), days: cycleDays(d, w) });\n}\nfor (const d of dealsOf('Read open deals')) {\n  const title = titleOf(d);\n  if (!STAGES.open.includes(title)) continue;\n  seen.push(ownerOf(d));\n  let q = true;\n  let next = false;\n  if (closeAttr) {\n    const c = valueOf(d, closeAttr);\n    const w = c ? when(c.value) : null;\n    if (!w) { undated++; continue; }\n    q = within(w, p.quarterFirst, p.quarterLast, p.fromMs, p.beforeMs);\n    next = !q && within(w, p.nextFirst, p.nextLast, p.beforeMs, p.nextBeforeMs);\n    if (!q && !next) continue;\n  }\n  take(d, 'open', { q, next, commit: isCommit(d) });\n}\nconst rates = {};\nlet rateDate = '';\nconst foreign = [...new Set(counted.flatMap(moneys).filter((m) => m.amount !== 0 && m.code !== home).map((m) => m.code))];\nif (foreign.length) {\n  const got = $('Read rates').first().json;\n  // Frankfurter v1: { base, date, rates: { USD: 1.08 } }, \"1 base is this many of the currency\".\n  const table = got && typeof got.rates === 'object' && got.rates !== null && !Array.isArray(got.rates) ? got.rates : {};\n  for (const c of foreign) {\n    const r = Number(table[c]);\n    if (!Number.isFinite(r) || r <= 0) throw new Error('No exchange rate for ' + c + ' (to ' + home + ') from Frankfurter, so the deals in ' + c + ' cannot be added up. No figure was sent.');\n    rates[c] = r;\n  }\n  rateDate = String(got.date ?? '').slice(0, 10);\n  notes.push({ why: 'Rates used (European Central Bank' + (rateDate ? ', ' + rateDate : '') + '): ' + foreign.map((c) => '1 ' + home + ' = ' + rates[c] + ' ' + c).join('; ') });\n}\nconst conv = (m) => (m === null ? null : { amount: m.code === home || m.amount === 0 ? m.amount : m.amount / rates[m.code], code: home });\nfor (const l of counted) lines.push({ ...l, amount: conv(l).amount, code: home, w: conv(l.w), b: conv(l.b) });\n// Worst and best case count every open deal of the period, committed ones too. An empty value counts the deal's own value (already in the\n// home currency here), and is reported, per figure. A value on the \"wrong\" side of V is used as given.\nfor (const [when, key] of [['this quarter', 'q'], ['next quarter', 'next']]) {\n  const open = lines.filter((l) => l.kind === 'open' && l[key]);\n  for (const [attrName, field, label, odd, oddWhy] of [[worstAttr, 'w', 'worst case', (l) => l.w.amount > l.amount + 0.005, 'above the deal\\'s value'], [bestAttr, 'b', 'best case', (l) => l.b.amount < l.amount - 0.005, 'below the deal\\'s value']]) {\n    if (!attrName) continue;\n    const lacking = open.filter((l) => l[field] === null).length;\n    if (lacking) {\n      notes.push({ why: label[0].toUpperCase() + label.slice(1) + ': ' + lacking + ' of ' + open.length + ' deal(s) closing ' + when + ' had no ' + attrName.slice(0, 60) + ' and counted its value' });\n      for (const l of open) if (l[field] === null) l[field] = { amount: l.amount, code: home };\n    }\n    const strange = open.filter((l) => l[field] !== null && odd(l)).length;\n    if (strange) notes.push({ why: strange + ' deal(s) closing ' + when + ' have a ' + label + ' value ' + oddWhy + ' (' + attrName.slice(0, 60) + '); it is used as it is' });\n  }\n}\nif (unpriced) notes.push({ why: unpriced + ' deal(s) have no value and count as 0' });\nif (noCycle) notes.push({ why: noCycle + ' closed deal(s) have no usable creation time or close before they were made: they count in the totals and the numbers of deals, not in the sales cycle days' });\nif (undated) notes.push({ why: undated + ' open deal(s) have no date in ' + closeAttr.slice(0, 60) + ' and are not in the pipeline' });\nif (!closeAttr) notes.push({ why: 'closeDateAttribute is empty: a closed deal counts by the time its stage was set (' + stagedClosed + ' deal(s) read so), and every open deal is in the pipeline of this quarter, whatever its date' });\n\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst OWNER = /^[A-Za-z0-9-]{1,40}$/;\nconst FIGURES = ['closedWon', 'closedLost', 'pipeline', 'commit', 'worst', 'best', 'yearWon', 'yearLost', 'nextPipeline', 'nextCommit', 'nextWorst', 'nextBest',\n  // How many deals, and the sales cycle in days (close day minus the day Attio made the deal) of the closed ones: the average and the median.\n  'pipelineDeals', 'commitDeals', 'nextPipelineDeals', 'nextCommitDeals',\n  'closedWonCommit', 'closedWonDeals', 'closedLostDeals', 'yearWonDeals', 'yearLostDeals',\n  'closedWonCycleAvg', 'closedWonCycleMedian', 'closedLostCycleAvg', 'closedLostCycleMedian', 'yearWonCycleAvg', 'yearWonCycleMedian', 'yearLostCycleAvg', 'yearLostCycleMedian'];\nconst s = cfg;\nconst slugIn = (value, where) => {\n  const v = String(value ?? '').trim();\n  // Every figure is optional: an empty setting, or one left as it came, sends nothing for it.\n  if (v === '' || v.startsWith('REPLACE-WITH-')) return '';\n  if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty to skip that figure.');\n  return v;\n};\nconst used = new Set();\nconst once = (slug) => {\n  if (!slug) return slug;\n  if (used.has(slug)) throw new Error('The Metric ' + slug + ' is named twice (Settings or Owners); each figure needs its own. No figure was sent.');\n  used.add(slug);\n  return slug;\n};\nconst team = {};\nfor (const f of FIGURES) team[f] = once(slugIn(s[f + 'Metric'], 'Settings: ' + f + 'Metric'));\n\nconst table = $('Owners').first().json.owners;\nif (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');\nconst seenOwners = new Set();\nconst people = table.map((line, i) => {\n  const where = 'Owners, line ' + (i + 1);\n  const owner = String(line?.owner ?? '').trim();\n  if (!OWNER.test(owner)) throw new Error(where + ': owner is not an owner id (letters and digits only, as the CRM shows it).');\n  const extra = Object.keys(line).filter((k) => k !== 'owner' && !FIGURES.includes(k));\n  if (extra.length) throw new Error(where + ': “' + extra[0].slice(0, 40) + '” is not known; a line takes owner, ' + FIGURES.join(', ') + '.');\n  if (seenOwners.has(ownerKey(owner))) throw new Error(where + ': the same owner appears twice.');\n  seenOwners.add(ownerKey(owner));\n  const slugs = {};\n  for (const f of FIGURES) slugs[f] = once(slugIn(line[f], where + ': ' + f));\n  return { owner, slugs };\n});\nif (used.size === 0) throw new Error('Name at least one Metric to fill, in the Settings node or in Owners.');\n\nconst sum = (list, field) => list.reduce((total, l) => total + (field === undefined ? l.amount : l[field] === null ? 0 : l[field].amount), 0);\nconst timed = (l) => l.filter((x) => x.days !== null && x.days !== undefined);\nconst mean = (l) => (l.length ? Math.round((l.reduce((t, x) => t + x.days, 0) / l.length) * 10) / 10 : null);\nconst median = (l) => {\n  if (!l.length) return null;\n  const d = l.map((x) => x.days).sort((x, y) => x - y);\n  const m = d.length >> 1;\n  return d.length % 2 ? d[m] : (d[m - 1] + d[m]) / 2;\n};\n// What the closed deals of a span add up to: the amount (and the part of the won amount that was committed), how many, and their sales cycle (a figure with no deal to tell it from is null and is not sent).\nconst closedSet = (list, keep, prefix) => {\n  const won = list.filter((l) => l.kind === 'won' && keep(l));\n  const lost = list.filter((l) => l.kind === 'lost' && keep(l));\n  return {\n    [prefix + 'Won']: sum(won), [prefix + 'Lost']: sum(lost), [prefix + 'WonCommit']: sum(won.filter((l) => l.commit)), [prefix + 'WonDeals']: won.length, [prefix + 'LostDeals']: lost.length,\n    [prefix + 'WonCycleAvg']: mean(timed(won)), [prefix + 'WonCycleMedian']: median(timed(won)), [prefix + 'LostCycleAvg']: mean(timed(lost)), [prefix + 'LostCycleMedian']: median(timed(lost)),\n  };\n};\nconst figuresOf = (list) => {\n  const open = list.filter((l) => l.kind === 'open');\n  const now = open.filter((l) => l.q);\n  const later = open.filter((l) => l.next);\n  return {\n    ...closedSet(list, (l) => l.q, 'closed'),\n    ...closedSet(list, (l) => l.y, 'year'),\n    pipeline: sum(now),\n    commit: sum(now.filter((l) => l.commit)),\n    worst: sum(now, 'w'),\n    best: sum(now, 'b'),\n    pipelineDeals: now.length,\n    commitDeals: now.filter((l) => l.commit).length,\n    // One entry per earlier quarter of the Fiscal Year, in order (the quarter running is not in it: its figures are above).\n    earlier: p.quarters.slice(0, -1).map((k, i) => ({ period: k.first, ...closedSet(list, (l) => l.qi === i, 'closed') })),\n    nextPipeline: sum(later),\n    nextCommit: sum(later.filter((l) => l.commit)),\n    nextWorst: sum(later, 'w'),\n    nextBest: sum(later, 'b'),\n    nextPipelineDeals: later.length,\n    nextCommitDeals: later.filter((l) => l.commit).length,\n  };\n};\n// A figure that cannot be told is left out, and the run says why once.\nconst left = {};\nfor (const f of FIGURES) {\n  if (f.startsWith('next') && !closeAttr) left[f] = 'closeDateAttribute is empty, so next quarter\\'s deals cannot be told from this quarter\\'s: no next-quarter figure is sent. Name a close date attribute of your deals in the Settings node.';\n}\nconst said = new Set();\nconst rows = [];\n// Earlier quarters come after every current figure, so a call that is cut at its row limit loses history, not the quarter running.\nconst history = [];\nconst add = (slugs, list, who, nobody) => {\n  if (!Object.values(slugs).some(Boolean)) return;\n  if (list === null) { notes.push({ why: nobody }); return; }\n  const values = figuresOf(list);\n  for (const f of FIGURES) {\n    if (!slugs[f]) continue;\n    if (left[f]) { if (!said.has(f)) { said.add(f); notes.push({ why: left[f] }); } continue; }\n    if (values[f] === null) continue; // no closed deal to tell a sales cycle from\n    rows.push({ metric: slugs[f], period: f.startsWith('year') ? p.yearFirst : p.quarterFirst, value: Math.round(values[f] * 100) / 100 });\n  }\n  for (const f of FIGURES.filter((x) => x.startsWith('closed'))) {\n    if (!slugs[f]) continue;\n    for (const k of values.earlier) if (k[f] !== null) history.push({ metric: slugs[f], period: k.period, value: Math.round(k[f] * 100) / 100 });\n  }\n};\nconst read = (owner) => seen.some((o) => owner === undefined || ownerKey(o) === ownerKey(owner));\nadd(team, read() ? lines : null, 'team', 'Attio showed no deal at all in the stages of the Stages node: nothing is sent for the team (not 0). Check that the key may read the deals.');\nfor (const person of people) add(person.slugs, read(person.owner) ? lines.filter((l) => ownerKey(l.owner) === ownerKey(person.owner)) : null, person.owner, 'Attio showed no deal of owner ' + person.owner + ' in the stages of the Stages node: nothing is sent for them (not 0). Check the id.');\n// Ids only, to help fill the table: whose deals are in this read and have no line.\nconst unlisted = [...new Set(seen.filter((o) => o !== '' && !seenOwners.has(ownerKey(o))))].filter((o) => OWNER.test(o));\nif (unlisted.length) notes.push({ why: 'Owner ids with deals and no line in Owners (they count towards the team only): ' + unlisted.slice(0, 50).join(', ') + (unlisted.length > 50 ? ' and more' : '') });\nrows.push(...history);\nreturn [{ json: { rows, skipped: notes, none: 'Nothing was sent for the quarter starting ' + p.quarterFirst + '. ' + notes.map((n) => n.why).join(' ') } }];\n"
+      },
+      "id": "97cdee1a-6641-5e89-bbd4-0b4553fc11ac",
+      "name": "Figures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures alone, so a retried run records nothing twice.\n// Only { metric, period, value } leaves: no other field of a row is read.\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst overview = $('What is filled').first().json;\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.\n  const known = metricOf.get(metric);\n  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }\n  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  items.push(period === '' ? { metric, value: Number(raw) } : { metric, period, value: Number(raw) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst key = 'attio-forecast-' + h.toString(36) + '-' + send.length + '-' + $execution.id;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
+      },
+      "id": "d696c58e-fd2d-5612-a3b2-d79e7b4f26ef",
+      "name": "Shape values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "cf64036b-c5fb-5549-9edf-7bb4af67b8e4",
+      "name": "Send to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2860,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// What now (spec 0043): decides what to do with Ziffr's answer to \"Send to Ziffr\", which keeps the whole answer (status, headers,\n// body) instead of failing on a bad status. The node \"Route\" after it sends the run on:\n//  - done:  Ziffr took the batch (2xx) and refused no value; \"Check the answers\" counts what happened;\n//  - wait:  not now; \"Wait to try again\" waits, then \"Send to Ziffr\" sends the same items with the same key;\n//  - stop:  the batch will not be taken as sent or a value was refused; \"Ziffr did not take the values\" says why;\n//  - lookup: the tries ran out; \"What Ziffr recorded\" asks GET /api/v1/idempotency/{key} first, so the error says how far Ziffr got.\n// The key is made once in \"Shape values\" and never changes for the same figures, so a try whose answer got lost records nothing twice.\nconst MAX_TRIES = 150; // about 24 hours: 30 s, 60 s, 120 s, 240 s, 480 s, then 10 minutes a try\nconst FIRST_WAIT = 30;\nconst LONGEST_WAIT = 600;\nconst CONFLICT_WAIT = 5; // a 409 `in_progress`: Ziffr's first call with this key still runs (or a dead one is taken over after 60 s of quiet)\nconst LONGEST_RETRY_AFTER = 3600;\nconst shaped = $('Shape values').first().json;\nconst answer = $input.first().json;\nconst tries = $runIndex + 1;\nconst status = Number(answer.statusCode ?? answer.status);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\nconst err = body.error !== null && typeof body.error === 'object' ? body.error : {};\nconst code = String(err.code ?? '');\nconst message = String(err.message ?? '');\nconst headers = answer.headers !== null && typeof answer.headers === 'object' ? answer.headers : {};\nconst sent = Number(headers['retry-after']);\nconst retryAfter = Number.isFinite(sent) && sent >= 0 ? Math.min(Math.ceil(sent), LONGEST_RETRY_AFTER) : null;\nconst backoff = Math.min(LONGEST_WAIT, FIRST_WAIT * Math.pow(2, tries - 1));\nconst out = (action, extra) => [{ json: { action, items: shaped.items, key: shaped.key, tries, ...extra } }];\nconst stop = (why) => out('stop', { why: why.replace(/\\.?$/, '.') + ' Key: ' + shaped.key + '.' });\nconst said = (what) => what + (code ? ' (' + code + ')' : '') + (message ? ': ' + message : '');\n\nif (status >= 200 && status < 300) {\n  const results = Array.isArray(body.results) ? body.results : [];\n  const refused = results.filter((r) => r && r.status === 'refused');\n  if (refused.length === 0) return out('done', { results });\n  // The other values were recorded all the same (each stands on its own); a new key is only for the values after they are fixed.\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  return stop('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : '') + '.');\n}\n// 409 `idempotency_conflict` is the same key with other values: waiting cannot help, and a new key would send the numbers twice.\nif (status === 409 && code === 'idempotency_conflict') return stop('The same Idempotency-Key was used for other numbers.');\n// Any other 409 is waited out with the same key, `in_progress` included. So are a lost answer (no status), 429, 500, 502, 503 and 504.\nconst retry = !Number.isFinite(status) || status === 409 || status === 429 || status === 500 || (status >= 502 && status <= 504);\nif (!retry) return stop(said('Ziffr answered ' + status + ' and will not take this as it is.'));\nif (tries >= MAX_TRIES) return out('lookup', { why: said('Ziffr kept answering ' + (Number.isFinite(status) ? status : 'with a network error') + ' for ' + tries + ' tries.') + ' Key: ' + shaped.key + '.' });\nconst itemsDone = status === 409 && code === 'in_progress' && Number.isFinite(Number(err.items_done)) ? Number(err.items_done) : null;\nconst progress = itemsDone === null ? undefined : 'Ziffr is still working on this batch: ' + itemsDone + ' of ' + shaped.items.length + ' items recorded so far.';\nif (progress) console.log(progress);\nconst waitSeconds = status === 409 ? (retryAfter ?? CONFLICT_WAIT) : (retryAfter ?? backoff);\nreturn out('wait', { waitSeconds, lastStatus: Number.isFinite(status) ? status : 'network error', ...(progress ? { progress } : {}) });\n"
+      },
+      "id": "703eb152-5311-5d91-8613-9c271819f097",
+      "name": "What now",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "done",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "stop",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stop"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "lookup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lookup"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b692e7ac-d912-5a07-9c19-bd7a513ace6f",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr's answer to a batch of values (spec 0043): one result per item, in the order sent. A refused item fails the run,\n// so that n8n shows it as failed and its owner looks; the rest were recorded all the same (each item stands on its own).\nconst results = Array.isArray($input.first().json.results) ? $input.first().json.results : [];\nconst shaped = $('Shape values').first().json;\nconst refused = results.filter((r) => r.status === 'refused');\nif (refused.length) {\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  throw new Error('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : ''));\n}\nconst count = (s) => results.filter((r) => r.status === s).length;\nreturn [{ json: { recorded: count('recorded'), waitingForApproval: count('awaiting_approval'), proposedAsCorrection: count('locked'), alreadyThere: shaped.settled, skippedRows: shaped.skipped } }];\n"
+      },
+      "id": "68f4be7d-36fa-59d1-94a0-2dfbfc702431",
+      "name": "Check the answers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr did not take the values (spec 0043): the one node where a delivery that cannot succeed ends. It fails the run on purpose,\n// with Ziffr's reason, so that n8n shows the run as failed and an Error Trigger or error workflow can tell a person. To tell\n// someone yourself instead, turn on the setting that continues after an error in this node and wire it on to Slack or mail.\n// It is reached two ways: straight from \"Route\" (the batch will not be taken; the item holds `why`), or after \"What Ziffr recorded\"\n// (the tries ran out; the item is that node's answer to GET /api/v1/idempotency/{key}, and \"What now\" holds the reason).\n// If the lookup fails too, the old message is all there is.\nconst here = $input.first().json;\nlet gave = here;\nlet recorded = '';\nif (here.why === undefined) {\n  gave = $('What now').itemMatching(0).json;\n  const status = Number(here.statusCode ?? here.status);\n  const body = here.body !== null && typeof here.body === 'object' ? here.body : {};\n  if (status === 200 && (body.state === 'running' || body.state === 'done') && Number.isFinite(Number(body.items_total))) {\n    const results = Array.isArray(body.results) ? body.results : [];\n    const refused = results.filter((r) => r && r.status === 'refused');\n    recorded = ' Ziffr has ' + Number(body.items_done) + ' of ' + Number(body.items_total) + ' items recorded' + (body.state === 'running' ? ' (the batch is not finished)' : '') + '.';\n    if (refused.length > 0) recorded += ' Refused: ' + refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ') + (refused.length > 10 ? '; and more' : '') + '. Fix those by hand.';\n    recorded += ' Do not send the recorded ones again, and do not make a new key for the same numbers.';\n  }\n}\nif (gave.why !== undefined) throw new Error('Ziffr did not take the values (try ' + gave.tries + '): ' + gave.why + recorded);\nreturn [];\n"
+      },
+      "id": "d45ee9c9-533a-559b-9d05-67d9f98ecc21",
+      "name": "Ziffr did not take the values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "73c000bc-2165-55c6-aa04-517b409e541b",
+      "name": "What Ziffr recorded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3520,
+        680
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.waitSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "900e5722-d85f-57eb-a769-fde41b52d394",
+      "name": "Wait to try again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3300,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "e1fc6aa3-2472-5bf0-93c7-0305fa2882b5",
+      "name": "Note Settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "114996e5-b222-5a39-b816-2761316a307a",
+      "name": "Note What is filled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What it reads\n\nDeal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline, and if you like commit, worst case and best case (from the deal's own commit flag and worst-case and best-case values), won and lost this year, and the same four for next quarter, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means won, lost or open is set in a node; deals in other currencies are converted with the rates of the European Central Bank.\n\nCredential: a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>).",
+        "width": 1970,
+        "height": 190
+      },
+      "id": "61cc54f2-23d5-5a7c-953f-5cacb5db6c73",
+      "name": "Note What it reads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "791da6c6-bf0b-5d5b-ab13-be4bc55548f8",
+      "name": "Note Shape values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2630,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "width": 660,
+        "height": 190
+      },
+      "id": "88e6d8dd-032d-5cde-ac05-a63982ba5635",
+      "name": "Note Send to Ziffr",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2850,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.",
+        "width": 300,
+        "height": 120
+      },
+      "id": "0c0716d3-3e8e-50d2-84f4-8b79bceaa60c",
+      "name": "Note Ziffr did not take the values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3510,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "attio-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "8f81439c-bf86-5bf2-9569-b3981b0d1d0c",
+      "name": "Attio update",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        560
+      ],
+      "webhookId": "5fdea548-9faf-5798-b20a-c6d0190e32d0"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "6e9bac71-5fe5-594d-8cb5-bd5a710ce696",
+              "leftValue": "={{ $json.headers === undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "60bda442-3ae2-5722-8ace-9006a396a4e9",
+      "name": "Is scheduled run",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Attio -> this workflow: checks that a webhook delivery really comes from Attio, and keeps the record events.\n// Attio signs the raw request body with HMAC-SHA256 (hex) and the webhook's secret, in the header Attio-Signature (also\n// sent as X-Attio-Signature). A delivery whose signature does not match, or a missing secret, stops the run here.\n// Needs nothing on the server: the HMAC is written out below (a self-hosted n8n blocks the crypto module unless the server allows it).\n// SHA-256 and HMAC-SHA-256 without any module (n8n's Code node blocks the crypto module unless the server allows it).\nconst K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);\nfunction sha256(bytes) {\n  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);\n  const len = bytes.length, padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);\n  padded.set(bytes); padded[len] = 0x80;\n  const dv = new DataView(padded.buffer);\n  dv.setUint32(padded.length - 8, Math.floor((len * 8) / 0x100000000)); dv.setUint32(padded.length - 4, (len * 8) >>> 0);\n  const w = new Uint32Array(64), rotr = (x, n) => (x >>> n) | (x << (32 - n));\n  for (let o = 0; o < padded.length; o += 64) {\n    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);\n    for (let i = 16; i < 64; i++) { const a = rotr(w[i-15],7) ^ rotr(w[i-15],18) ^ (w[i-15] >>> 3), b = rotr(w[i-2],17) ^ rotr(w[i-2],19) ^ (w[i-2] >>> 10); w[i] = (w[i-16] + a + w[i-7] + b) >>> 0; }\n    let [a,b,c,d,e,f,g,h] = H;\n    for (let i = 0; i < 64; i++) {\n      const t1 = (h + (rotr(e,6) ^ rotr(e,11) ^ rotr(e,25)) + ((e & f) ^ (~e & g)) + K256[i] + w[i]) >>> 0;\n      const t2 = ((rotr(a,2) ^ rotr(a,13) ^ rotr(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;\n      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;\n    }\n    H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;\n  }\n  const out = new Uint8Array(32), odv = new DataView(out.buffer);\n  for (let i = 0; i < 8; i++) odv.setUint32(i * 4, H[i]);\n  return out;\n}\nfunction hmacSha256Hex(keyBytes, msgBytes) {\n  let k = keyBytes.length > 64 ? sha256(keyBytes) : keyBytes;\n  const ipad = new Uint8Array(64).fill(0x36), opad = new Uint8Array(64).fill(0x5c);\n  for (let i = 0; i < k.length; i++) { ipad[i] ^= k[i]; opad[i] ^= k[i]; }\n  const inner = sha256(Uint8Array.from([...ipad, ...msgBytes]));\n  return Array.from(sha256(Uint8Array.from([...opad, ...inner])), (b) => b.toString(16).padStart(2, '0')).join('');\n}\nconst input = $input.first().json;\nconst secret = String($('Settings').first().json.attioWebhookSecret ?? '').trim();\nif (!secret || secret.startsWith('REPLACE-WITH-')) throw new Error('Settings: attioWebhookSecret is empty. Put the secret Attio gave you when you made the webhook there. The delivery was not used.');\nconst headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));\nconst given = String(headers['attio-signature'] || headers['x-attio-signature'] || '').trim().toLowerCase();\nconst raw = await this.helpers.getBinaryDataBuffer(0, 'data');\nconst expected = hmacSha256Hex(new TextEncoder().encode(secret), new Uint8Array(raw));\n// Constant time (every character is compared, no early exit); a different length is already a mismatch.\nlet diff = given.length ^ expected.length;\nfor (let i = 0; i < expected.length; i++) diff |= (given.charCodeAt(i) || 0) ^ expected.charCodeAt(i);\nif (diff !== 0) throw new Error('Attio webhook: the signature is missing or does not match, so the delivery was not used.');\n\n// Attio sends { webhook_id, events: [{ event_type, id: { workspace_id, object_id, record_id, ... }, actor }] }, one event a\n// delivery today, an array in principle. The events carry no values: they only say that something changed.\nlet body;\ntry { body = JSON.parse(raw.toString('utf8')); } catch (e) { return []; }\nconst KINDS = ['record.created', 'record.updated', 'record.deleted', 'record.merged'];\nconst events = (body && Array.isArray(body.events) ? body.events : [])\n  .filter((e) => e && KINDS.includes(e.event_type) && e.id && typeof e.id.object_id === 'string')\n  .slice(0, 1000)\n  .map((e) => ({ event_type: e.event_type, object_id: e.id.object_id }));\nif (!events.length) return [];\nreturn [{ json: { events } }];\n"
+      },
+      "id": "3d06a6fc-7244-58ee-a350-72dd5e5b02d5",
+      "name": "Verify Attio event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.attio.com/v2/objects/deals",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "9635b3c2-d294-5b59-aac8-cec146bb54f1",
+      "name": "Read Deals object",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        560
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Attio API Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Only a change to a deal starts a run, and only one run waits at a time.\n//  - The events say which object changed, not what changed; other objects (people, companies) are ignored here.\n//  - updateDelaySeconds (Settings, 60 if left as shipped) is how long to wait after the first change before the same\n//    full read as the weekly run: bursts of changes become one run. Nothing is ever added up from the events.\n//  - The lock is in the workflow's static data (kept only while the workflow is active). It is released at the end of a\n//    run, and expires after 10 minutes so a run that died cannot block the next ones for ever.\nconst s = $('Settings').first().json;\nconst got = $('Read Deals object').first().json;\nconst dealsId = got && got.data && got.data.id && got.data.id.object_id;\nif (typeof dealsId !== 'string' || !dealsId) throw new Error('Attio did not say which object is the Deals object, so the change was not used. The weekly run is not affected.');\nif (!$('Verify Attio event').first().json.events.some((e) => e.object_id === dealsId)) return [];\n\nconst text = String(s.updateDelaySeconds ?? '').trim();\nlet delay = 60;\nif (text !== '' && !text.startsWith('REPLACE-WITH-')) {\n  delay = /^\\d{1,6}$/.test(text) ? Number(text) : NaN;\n  if (!(delay >= 10 && delay <= 300)) throw new Error('Settings: updateDelaySeconds is the seconds to wait after a change in Attio, a whole number from 10 to 300. Leave it as it is for 60.');\n}\n\nconst state = $getWorkflowStaticData('global');\nconst now = Date.now();\nconst EXPIRES = 10 * 60 * 1000;\nif (state.attioRun && Number.isFinite(state.attioRun.at) && now - state.attioRun.at < EXPIRES) return [];\nstate.attioRun = { at: now };\nreturn [{ json: { waitSeconds: delay } }];\n"
+      },
+      "id": "f0ccc658-7f97-5135-a4d4-1610731eb0f0",
+      "name": "Pick Deals events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.waitSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "e3aa19bc-0132-5e6c-ba78-a9b384e472e5",
+      "name": "Wait for more changes",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        560
+      ],
+      "webhookId": "eacfc140-2803-5fae-a083-7b5b37a9acc0"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The run is over: a change in Attio may start the next one. (A run that stops with an error leaves the lock, which\n// expires by itself after 10 minutes.)\ndelete $getWorkflowStaticData('global').attioRun;\nreturn $input.all();\n"
+      },
+      "id": "85915a4c-c85a-556d-8784-a5d2ea23ea4a",
+      "name": "Release the lock",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 6": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Is scheduled run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What is filled": {
+      "main": [
+        [
+          {
+            "node": "Owners",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Owners": {
+      "main": [
+        [
+          {
+            "node": "Period",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Period": {
+      "main": [
+        [
+          {
+            "node": "Stages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Stages": {
+      "main": [
+        [
+          {
+            "node": "Read stages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read stages": {
+      "main": [
+        [
+          {
+            "node": "Check stages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check stages": {
+      "main": [
+        [
+          {
+            "node": "Read won deals",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read lost deals",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read open deals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deals read": {
+      "main": [
+        [
+          {
+            "node": "Currencies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Currencies": {
+      "main": [
+        [
+          {
+            "node": "Read rates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read rates": {
+      "main": [
+        [
+          {
+            "node": "Figures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Figures": {
+      "main": [
+        [
+          {
+            "node": "Shape values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape values": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Ziffr": {
+      "main": [
+        [
+          {
+            "node": "What now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What now": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Check the answers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait to try again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "What Ziffr recorded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What Ziffr recorded": {
+      "main": [
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait to try again": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read won deals": {
+      "main": [
+        [
+          {
+            "node": "Deals read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read lost deals": {
+      "main": [
+        [
+          {
+            "node": "Deals read",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Read open deals": {
+      "main": [
+        [
+          {
+            "node": "Deals read",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Attio update": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is scheduled run": {
+      "main": [
+        [
+          {
+            "node": "What is filled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify Attio event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Attio event": {
+      "main": [
+        [
+          {
+            "node": "Read Deals object",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Deals object": {
+      "main": [
+        [
+          {
+            "node": "Pick Deals events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Deals events": {
+      "main": [
+        [
+          {
+            "node": "Wait for more changes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for more changes": {
+      "main": [
+        [
+          {
+            "node": "What is filled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the answers": {
+      "main": [
+        [
+          {
+            "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

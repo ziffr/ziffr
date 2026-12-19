@@ -48,14 +48,15 @@ class WF {
   http(name, method, url, cred, x, y, { body, headers, query } = {}) {
     const p = { method, url };
     let creds;
-    if (cred[0] === "predefined") { p.authentication = "predefinedCredentialType"; p.nodeCredentialType = cred[1]; }
+    if (cred[0] === "none") { p.authentication = "none"; } // a public service that wants no login
+    else if (cred[0] === "predefined") { p.authentication = "predefinedCredentialType"; p.nodeCredentialType = cred[1]; }
     else { p.authentication = "genericCredentialType"; p.genericAuthType = cred[1]; }
-    creds = { [cred[1]]: { name: cred[2] } };
+    creds = cred[0] === "none" ? undefined : { [cred[1]]: { name: cred[2] } };
     if (query) { p.sendQuery = true; p.queryParameters = { parameters: query.map(([name, value]) => ({ name, value })) }; }
     if (headers) { p.sendHeaders = true; p.headerParameters = { parameters: headers.map(([name, value]) => ({ name, value })) }; }
     if (body) Object.assign(p, { sendBody: true, contentType: "json", specifyBody: "json", jsonBody: body });
     p.options = {};
-    return this.add(name, "n8n-nodes-base.httpRequest", p, x, y, 4.2, { credentials: creds });
+    return this.add(name, "n8n-nodes-base.httpRequest", p, x, y, 4.2, creds ? { credentials: creds } : {});
   }
   settings(fields, x, y) {
     const assignments = fields.map(([name, value]) => ({ id: nid(this.key, "set" + name), name, value, type: "string" }));
@@ -300,7 +301,20 @@ const DAILY = { name: "Every day at 9", rule: { interval: [{ triggerAtHour: 9 }]
 // Figures that are a month's total are sent once a month, for the month that has just ended: one value a period, never two.
 const MONTHLY = { name: "On the 1st at 9", rule: { interval: [{ field: "months", triggerAtDayOfMonth: 1, triggerAtHour: 9 }] }, when: "on the 1st of every month at 9, for the month that has just ended" };
 /** The node every Feed template shares (feed-finish.js): checks the rows, leaves out what is filled, makes the key. */
-const finishFor = (system) => fill(code("feed-finish"), { SYSTEM: system });
+const finishFor = (system, sendPast = false) => {
+  const text = fill(code("feed-finish"), { SYSTEM: system });
+  if (!sendPast) return text;
+  // A State Feed rebuilds the figure of a quarter that has ended on every run (a deal changed later corrects it): an identical figure
+  // changes nothing in Ziffr, a changed one replaces it, a locked period answers "locked" (a proposed correction). So no past period is held back here.
+  const held = "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n";
+  if (!text.includes(held)) throw new Error("feed-finish.js changed: the filter of filled past periods was not found");
+  const keyLine = "const key = '@@SYSTEM@@-' + h.toString(36) + '-' + send.length;";
+  const withKey = text.includes(keyLine.replace("@@SYSTEM@@", system)) ? keyLine.replace("@@SYSTEM@@", system) : null;
+  if (!withKey) throw new Error("feed-finish.js changed: the key line was not found");
+  // A State Feed's key also holds the run: figures that return to an earlier set (a deal deleted again) must not be answered from Ziffr's memory of the key (24 hours).
+  return text.replace(held, "  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n")
+    .replace(withKey, withKey.replace("send.length;", "send.length + '-' + $execution.id;"));
+};
 /** What the source nodes of the figure-making kind share: the Settings' slugs and the month that has just ended. */
 const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings").trimEnd() });
 /** `reads` adds the read nodes (in order) and returns their names; `figures` is the code of the one node about the source,
@@ -319,7 +333,7 @@ function feedFlow(s, reads) {
   const names = reads(w, 660, 300);
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
-  w.code("Shape values", finishFor(s.system), x + 220, 300);
+  w.code("Shape values", finishFor(s.system, s.sendPast), x + 220, 300);
   const send = w.http("Send to Ziffr", "POST", FEED_URL, FEED_CRED, x + 440, 300, { headers: [["Idempotency-Key", "={{ $json.key }}"]], body: "={{ JSON.stringify({ items: $json.items }) }}" });
   // Keep the whole answer and never fail on a status: "What now" reads it. A refused connection stays an item too, so it is waited out like a 503.
   send.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 60000 };
@@ -351,6 +365,7 @@ function feedFlow(s, reads) {
   w.link("Route", "What Ziffr recorded", 3);
   w.link("What Ziffr recorded", "Ziffr did not take the values");
   w.link("Wait to try again", "Send to Ziffr");
+  s.extend?.(w);
   return w;
 }
 const sheetsFeed = () => feedFlow({ ...SHEETS, figures: fill(code("sheets-figures"), { LABEL: SHEETS.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["spreadsheetId", "REPLACE-WITH-THE-SPREADSHEET-ID"], ["sheetName", "REPLACE-WITH-THE-SHEET-NAME"]], fillIn: "where the figures are", readNames: ["Read the sheet"] }, (w, x, y) => {
@@ -588,11 +603,11 @@ const CATEGORY_RULES = "//  - commit: closed plus the open amounts in the foreca
 function crmFeed(s, reads) {
   const categories = s.figures.includes("commit");
   const figures = fill(code("crm-figures"), {
-    SOURCE: code(`crm-${s.system}`).trimEnd(), LABEL: s.crm, FIGURES: s.figures.map((f) => `'${f}'`).join(", "),
+    SOURCE: (s.source ?? code(`crm-${s.system}`)).trimEnd(), LABEL: s.crm, FIGURES: s.figures.map((f) => `'${f}'`).join(", "),
     RULES: categories ? CATEGORY_RULES : `//  - ${s.crm} has no forecast category, so there is no commit or best case here;\n`,
   });
   const owners = fill(code("crm-owners"), { OWNER: s.ownerHelp, EXAMPLE: s.ownerExample, MORE: categories ? ", commit: 'commit-ana', bestCase: 'best-case-ana'" : "" });
-  return feedFlow({ ...s, key: s.id, system: s.id, figures, schedule: WEEKLY, settings: crmSettings(s.figures, s.own), extraNote: CRM_NOTE }, (w, x, y) => {
+  return feedFlow({ ...s, key: s.id, system: s.id, figures, schedule: WEEKLY, settings: crmSettings(s.figures, s.own), extraNote: CRM_NOTE + (s.noteMore ?? "") }, (w, x, y) => {
     w.code("Owners", owners, x, y);
     w.code("Week", fill(code("crm-week"), { CHECK: s.check ?? "" }), x + 220, y);
     return ["Owners", "Week", ...reads(w, x + 440, y)];
@@ -702,7 +717,124 @@ const anyFeed = () => {
   return w;
 };
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ANY];
+/** The Attio template sends figures of the quarter that is running, as they stand now, to a Feed set to State (spec 0110): every run sends them again. */
+const DAILY_AT_6 = { name: "Every day at 6", rule: { interval: [{ triggerAtHour: 6 }] }, when: "every day at 6 (change the hour in this node), and a minute or so after a change in Attio when you set up the webhook" };
+const ATTIO_FIGURES = ["pipeline", "commit", "worst", "best", "closedWon", "closedLost", "nextPipeline", "nextCommit", "nextWorst", "nextBest", "yearWon", "yearLost",
+  "closedWonCommit", "pipelineDeals", "commitDeals", "nextPipelineDeals", "nextCommitDeals", "closedWonDeals", "closedLostDeals", "yearWonDeals", "yearLostDeals",
+  "closedWonCycleAvg", "closedWonCycleMedian", "closedLostCycleAvg", "closedLostCycleMedian", "yearWonCycleAvg", "yearWonCycleMedian", "yearLostCycleAvg", "yearLostCycleMedian"];
+const ATTIO_SLUGS = {
+  pipeline: "REPLACE-WITH-THE-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  commit: "REPLACE-WITH-THE-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  worst: "REPLACE-WITH-THE-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  best: "REPLACE-WITH-THE-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWon: "REPLACE-WITH-THE-CLOSED-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedLost: "REPLACE-WITH-THE-CLOSED-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextPipeline: "REPLACE-WITH-THE-NEXT-QUARTER-PIPELINE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextCommit: "REPLACE-WITH-THE-NEXT-QUARTER-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextWorst: "REPLACE-WITH-THE-NEXT-QUARTER-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextBest: "REPLACE-WITH-THE-NEXT-QUARTER-BEST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearWon: "REPLACE-WITH-THE-YEARLY-WON-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearLost: "REPLACE-WITH-THE-YEARLY-LOST-THIS-YEAR-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWonCommit: "REPLACE-WITH-THE-WON-FROM-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  pipelineDeals: "REPLACE-WITH-THE-NUMBER-OF-PIPELINE-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  commitDeals: "REPLACE-WITH-THE-NUMBER-OF-COMMITTED-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextPipelineDeals: "REPLACE-WITH-THE-NUMBER-OF-NEXT-QUARTER-PIPELINE-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  nextCommitDeals: "REPLACE-WITH-THE-NUMBER-OF-NEXT-QUARTER-COMMITTED-DEALS-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWonDeals: "REPLACE-WITH-THE-NUMBER-OF-DEALS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedLostDeals: "REPLACE-WITH-THE-NUMBER-OF-DEALS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearWonDeals: "REPLACE-WITH-THE-YEARLY-NUMBER-OF-DEALS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearLostDeals: "REPLACE-WITH-THE-YEARLY-NUMBER-OF-DEALS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWonCycleAvg: "REPLACE-WITH-THE-AVERAGE-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedWonCycleMedian: "REPLACE-WITH-THE-MEDIAN-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedLostCycleAvg: "REPLACE-WITH-THE-AVERAGE-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  closedLostCycleMedian: "REPLACE-WITH-THE-MEDIAN-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearWonCycleAvg: "REPLACE-WITH-THE-YEARLY-AVERAGE-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearWonCycleMedian: "REPLACE-WITH-THE-YEARLY-MEDIAN-SALES-CYCLE-DAYS-WON-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearLostCycleAvg: "REPLACE-WITH-THE-YEARLY-AVERAGE-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+  yearLostCycleMedian: "REPLACE-WITH-THE-YEARLY-MEDIAN-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
+};
+const ATTIO_FORECAST = {
+  id: "attio-forecast", system: "attio-forecast", crm: "Attio", label: "Attio forecast", file: "attio-forecast-feed.json", guide: "attio-forecast-feed.md",
+  reads: "Deal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline, and if you like commit, worst case and best case (from the deal's own commit flag and worst-case and best-case values), won and lost this year, and the same four for next quarter, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means won, lost or open is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
+  needs: "An Attio API key that can read records and the object configuration, and nothing else, and a Feed set to State in Ziffr.",
+  fillIn: "your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for", credLabel: "a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>)", readNames: ["Read stages", "Read won deals", "Read lost deals", "Read open deals", "Read rates"],
+  ownerHelp: "Attio's id of the deal owner",
+  own: [["homeCurrency", "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR"], ["closeDateAttribute", "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY"], ["valueAttribute", "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value"], ["commitAttribute", "REPLACE-WITH-THE-COMMIT-CHECKBOX-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["commitTrueValues", "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True"], ["createdDateAttribute", "REPLACE-WITH-THE-CREATED-ON-DATE-ATTRIBUTE-OR-LEAVE-TO-USE-THE-TIME-ATTIO-CREATED-THE-DEAL"], ["worstAttribute", "REPLACE-WITH-THE-WORST-CASE-VALUE-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["bestAttribute", "REPLACE-WITH-THE-BEST-CASE-VALUE-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["attioWebhookSecret", "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES"], ["updateDelaySeconds", "REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60"]],
+  extraNote: "The Feed must be set to State (Settings, Feeds in Ziffr): every run sends the figures as they stand now and replaces the earlier ones. Salespeople with Metrics of their own go in the node \"Owners\". The webhook \"Attio update\" runs the same work a minute or so after a change to a deal in Attio (see the guide); the daily run is the safety net.",
+  check: `const home = String(s.homeCurrency ?? '').trim();
+if (!/^[A-Za-z]{3}$/.test(home)) throw new Error('Settings: homeCurrency is the three letters of the currency your Metrics are in, such as EUR.');
+const closeAttr = String(s.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\s\S]*/, '');
+if (closeAttr !== '' && !/^[a-z0-9_]{1,60}$/.test(closeAttr)) throw new Error('Settings: closeDateAttribute is the slug of a date attribute of your deals (lower case letters, digits and underscores), or empty.');
+`,
+};
+const ATTIO_CREDENTIAL = ["generic", "httpHeaderAuth", "Attio API Key"];
+/** Reads can be retried: Attio answers 429 with Retry-After when more than 100 reads a second are asked, and nothing is changed by asking again. */
+const attioRetry = (n) => Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+/** Every page of the deals in some stages: 500 a page, up to 100 pages; the Figures node fails if the last page is still full. */
+function attioDeals(w, name, stages, x, y) {
+  // The question holds the dates too: Attio only returns deals closing in the span the figures need (this Fiscal Year up to today for won and lost,
+  // this and next quarter for open ones), a day wider each side because the Figures node checks every deal against the exact span (an instant attribute, a time zone).
+  // Without a close date attribute in the Settings, every deal of the stages is read. A deal with no close date is not asked for, so it never counts as before only by its stage time.
+  const span = stages === "open" ? ["quarterFirst", "nextLast"] : ["yearFirst", "today"];
+  const n = w.http(name, "POST", "https://api.attio.com/v2/objects/deals/records/query", ATTIO_CREDENTIAL, x, y, {
+    // An empty list of stages (no lost stage named) asks for one deal that the Figures ignore: an empty $or is not a question Attio answers.
+    body: `={{ (() => { const st = $('Stages').first().json.stages.${stages}; if (!st.length) return JSON.stringify({ limit: 1, offset: 0 }); const c = String($('Settings').first().json.closeDateAttribute ?? '').trim(); const p = $('Period').first().json; const day = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); const f = [{ $or: st.map((t) => ({ stage: t })) }]; if (/^[a-z0-9_]{1,60}$/.test(c)) f.push({ [c]: { $gte: day(p.${span[0]}, -1) } }, { [c]: { $lte: day(p.${span[1]}, 1) } }); return JSON.stringify({ filter: f.length > 1 ? { $and: f } : f[0], limit: 500, offset: 0 }); })() }}`,
+  });
+  n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "offset", value: "={{ $pageCount * 500 }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ $response.body.data.length < 500 }}", limitPagesFetched: true, maxRequests: 100, requestInterval: 100 } } };
+  return attioRetry(n);
+}
+/** The second way in: Attio's webhook. It answers 200 at once (Attio waits 5 seconds), checks the signature, waits, then joins the regular path. */
+function attioWebhook(w) {
+  w.add("Attio update", "n8n-nodes-base.webhook", { httpMethod: "POST", path: "attio-REPLACE-WITH-A-LONG-RANDOM-STRING", responseMode: "onReceived", options: { rawBody: true } }, 0, 560, 2, { webhookId: nid(w.key, "webhookId") });
+  w.add("Is scheduled run", "n8n-nodes-base.if", { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict" }, conditions: [{ id: nid(w.key, "isScheduled"), leftValue: "={{ $json.headers === undefined }}", rightValue: "", operator: { type: "boolean", operation: "true", singleValue: true } }], combinator: "and" }, options: {} }, 440, 300, 2.2);
+  w.code("Verify Attio event", code("attio-verify"), 440, 560);
+  attioRetry(w.http("Read Deals object", "GET", "https://api.attio.com/v2/objects/deals", ATTIO_CREDENTIAL, 660, 560));
+  w.code("Pick Deals events", code("attio-pick"), 880, 560);
+  w.add("Wait for more changes", "n8n-nodes-base.wait", { resume: "timeInterval", amount: "={{ $json.waitSeconds }}", unit: "seconds" }, 1100, 560, 1.1, { webhookId: nid(w.key, "waitId") });
+  w.code("Release the lock", code("attio-release"), 0, 0);
+  w.conn.Settings = { main: [] };
+  w.link("Attio update", "Settings");
+  w.link("Settings", "Is scheduled run");
+  w.link("Is scheduled run", "What is filled", 0);
+  w.link("Is scheduled run", "Verify Attio event", 1);
+  for (const [a, b] of [["Verify Attio event", "Read Deals object"], ["Read Deals object", "Pick Deals events"], ["Pick Deals events", "Wait for more changes"], ["Wait for more changes", "What is filled"]]) w.link(a, b);
+  const last = w.nodes.find((n) => n.name === "Check the answers");
+  const release = w.nodes.find((n) => n.name === "Release the lock");
+  release.position = [last.position[0] + 220, last.position[1]];
+  w.link("Check the answers", "Release the lock");
+}
+/** "Check stages" starts the three deal reads at once; each ends in its own input of "Deals read" (the chain of feedFlow ran Check stages into it directly). */
+function attioFanOut(w) {
+  const reads = ["Read won deals", "Read lost deals", "Read open deals"];
+  w.conn["Check stages"] = { main: [reads.map((node) => ({ node, type: "main", index: 0 }))] };
+  reads.forEach((r, i) => { w.conn[r] = { main: [[{ node: "Deals read", type: "main", index: i }]] }; });
+}
+const attioForecast = () => {
+  const s = ATTIO_FORECAST;
+  const figures = fill(code("attio-figures"), { READ: code("attio-read").trimEnd() });
+  return feedFlow({ ...s, key: s.id, figures, schedule: DAILY_AT_6, sendPast: true, extend: (w) => { attioFanOut(w); attioWebhook(w); },
+    settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ...s.own, ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...ATTIO_FIGURES.map((f) => [`${f}Metric`, ATTIO_SLUGS[f]])],
+  }, (w, x, y) => {
+    w.code("Owners", code("attio-owners"), x, y);
+    w.code("Period", fill(code("attio-period"), { CHECK: s.check }), x + 220, y);
+    w.code("Stages", code("attio-stages"), x + 440, y);
+    attioRetry(w.http("Read stages", "GET", "https://api.attio.com/v2/objects/deals/attributes/stage/statuses", ATTIO_CREDENTIAL, x + 660, y, { query: [["show_archived", "true"]] }));
+    w.code("Check stages", code("attio-check-stages"), x + 880, y);
+    // The three reads of the deals run side by side (fanOut below), each paging on its own, and "Deals read" waits for all three: the time of the slowest, not of the three added up.
+    attioDeals(w, "Read won deals", "won", x + 1100, y - 200);
+    attioDeals(w, "Read lost deals", "lost", x + 1100, y);
+    attioDeals(w, "Read open deals", "open", x + 1100, y + 200);
+    w.add("Deals read", "n8n-nodes-base.merge", { numberInputs: 3 }, x + 1320, y, 3);
+    w.code("Currencies", fill(code("attio-currencies"), { READ: code("attio-read").trimEnd() }), x + 1540, y);
+    // The rates of the day, from the European Central Bank through Frankfurter: free, no key; only currency codes are sent.
+    const rates = w.http("Read rates", "GET", "https://api.frankfurter.dev/v1/latest", ["none"], x + 1980, y, { query: [["base", "={{ $('Currencies').first().json.base }}"], ["symbols", "={{ $('Currencies').first().json.symbols }}"]] });
+    attioRetry(rates).onError = "continueRegularOutput"; // not needed when every deal is in the home currency; the sums say what is missing when it is
+    return ["Owners", "Period", "Stages", "Read stages", "Check stages", "Deals read", "Currencies", "Read rates"];
+  });
+};
+
+
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ANY];
 
 export function generate() {
   const [todo, google, asana] = SYSTEMS_LIST;
@@ -714,7 +846,7 @@ export function generate() {
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "any-feed.json": anyFeed() };
   const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),
