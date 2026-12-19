@@ -127,6 +127,7 @@ const KEPT_BY: Record<string, How> = {
   "apps/web/src/views/goals-overview.tsx": BROWSER,
   "apps/web/src/views/goals-then-now.tsx": BROWSER,
   "apps/web/src/views/goals-changes.tsx": BROWSER,
+  "apps/web/src/views/what-changed.tsx": BROWSER,
   "apps/web/src/views/goals-check-ins.tsx": BROWSER,
   "apps/web/src/views/goals-below-target.tsx": BROWSER,
   "apps/web/src/views/goals-heatmap.tsx": BROWSER,

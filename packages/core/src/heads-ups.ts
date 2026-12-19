@@ -61,10 +61,10 @@ export type ScanResult = { metrics: number; pairs: number; capped: boolean };
 
 // The finished Heads-ups of a person's own scan, kept for a few minutes (the key holds the Workspace and the person), and the one
 // scan a person has under way, so two calls at once share it.
-const budget = new ScanBudget<HeadsUp[]>();
+const budget = new ScanBudget<unknown>();
 const pageLane = limiter();
 const jobLane = limiter(1);
-const underway = new Map<string, { sig: string; heads: Promise<HeadsUp[]> }>();
+const underway = new Map<string, { sig: string; heads: Promise<unknown> }>();
 
 /** Forgets what the budget kept (for tests). */
 export function resetHeadsUpBudget(): void {
@@ -136,10 +136,12 @@ function ingredients(metrics: readonly Metric[]): Map<number, Set<number>> {
  * it cannot be combined to that Period), and which Metric was updated how recently. Only values of the last ten years are read: no series is longer than 120 periods, and
  * a yearly Metric has few values. A value that is not final (waiting for Approval, or sent back; value-state.ts, the rule Alerts read too) is not used: the period is left
  * out (a gap), so no Heads-up rests on a value not approved yet. */
-async function finalValues(ws: string, day: string, sees?: (metricId: number) => boolean) {
+async function finalValues(ws: string, day: string, sees?: (metricId: number) => boolean, only?: ReadonlySet<number>) {
   const [metrics, yearStart] = await Promise.all([getMetrics(ws), yearStartOf(ws)]);
+  // With `only`, just those Metrics and what they are worked out from are read, so a few chosen Metrics do not load the whole Workspace.
+  const wanted = only ? [...new Set([...only].flatMap((id) => [id, ...(ingredients(metrics).get(id) ?? [])]))] : undefined;
   const [all, waiting] = await Promise.all([
-    getLatestObservations(ws, { from: shiftPeriod(day, "year", -10) }),
+    getLatestObservations(ws, { from: shiftPeriod(day, "year", -10), metricIds: wanted }),
     // Page by page: a hosted database answers at most 1,000 rows a request, and a Workspace may have more periods waiting.
     allRows<{ metric_id: number; period_start: string }>((from, to) => db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("state", [...NOT_FINAL_STATES]).order("metric_id").order("period_start").range(from, to)),
   ]);
@@ -195,7 +197,7 @@ async function scanSubset(ws: string, day: string, pick: (all: Metric[]) => Metr
  * its final levels on its own Period. Nothing here reads a Metric outside `mine`, except that a Derived Metric's values come from its inputs. */
 async function singleLooks(ws: string, day: string, mine: Metric[]): Promise<SingleLook[]> {
   const seen = new Set(mine.map((m) => m.id));
-  const { series, levels, updatedAmong } = await finalValues(ws, day, (id) => seen.has(id));
+  const { series, levels, updatedAmong } = await finalValues(ws, day, (id) => seen.has(id), seen);
   const updated = updatedAmong(mine);
   const withValues = mine.filter((m) => (series[m.slug]?.length ?? 0) > 0);
   const looked = capMetrics(withValues.map((m) => ({ m, id: m.id, latest: updated(m) })));
@@ -304,14 +306,14 @@ export async function headsUpJob(opts: { today?: string; budgetMs?: number } = {
 // their turn, a few at most). Over their own budget with nothing kept for exactly this signature, it says so and tells nothing: it
 // never answers from a result worked out over other Metrics. The job reads what is kept but keeps nothing, so it cannot push a
 // page's result out.
-async function ownHeads(ws: string, person: string, sig: string, now: number, lane: "page" | "job", compute: () => Promise<HeadsUp[]>): Promise<HeadsUp[]> {
+async function ownHeads<T>(ws: string, person: string, sig: string, now: number, lane: "page" | "job", compute: () => Promise<T>): Promise<T> {
   const who = `${ws}:${person}`;
-  const kept = budget.fresh(who, sig, now);
+  const kept = budget.fresh(who, sig, now) as T | undefined;
   if (kept) return kept;
   const running = underway.get(who);
-  if (running && running.sig === sig) return running.heads;
+  if (running && running.sig === sig) return running.heads as Promise<T>;
   if (!budget.mayScan(who, now)) {
-    const old = budget.stale(who, sig, now);
+    const old = budget.stale(who, sig, now) as T | undefined;
     if (old) return old;
     throw new Error("Heads-ups could not be read. Try again in a moment.");
   }
@@ -432,5 +434,19 @@ async function singleHeads(actor: Actor, all: Metric[], mine: Metric[], ctx: { s
     return await ownHeads(ws, `${actor.personId}~single`, sig, opts.now ?? Date.now(), opts.lane ?? "page", make);
   } catch {
     return [];
+  }
+}
+
+/** The What changed widget's reading (spec 0126), through the same budget as the Heads-ups about one Metric: `rank` works the final values of `mine` into the small finished answer, and only that is kept
+ * (a few minutes, for exactly the same Metrics, values and `extra`: the window and what was told), never the values themselves. A scan runs only within the person's own budget and lane.
+ * Returns null (the widget says "too many to rank now") when the budget is used up with nothing kept. */
+export async function budgetedRank<T>(actor: Actor, all: Metric[], mine: Metric[], day: string, extra: string, rank: (looks: SingleLook[]) => T, opts: { now?: number } = {}): Promise<T | null> {
+  const ws = actor.workspaceId;
+  try {
+    const rests = hashOf([day, extra, mine.map((m) => [m.id, m.slug, m.name, m.formula ?? null, m.total?.open ?? null, m.period, m.polarity, m.unit, m.unit_position, m.decimals, m.aggregation])]);
+    const sig = signature(mine.map((m) => m.id), `${rests}|${await valuesFingerprint(ws, all, mine)}`);
+    return await ownHeads(ws, `${actor.personId}~changed`, sig, opts.now ?? Date.now(), "page", async () => rank(await singleLooks(ws, day, mine)));
+  } catch {
+    return null;
   }
 }
