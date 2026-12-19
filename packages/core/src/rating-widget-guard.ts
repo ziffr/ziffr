@@ -5,6 +5,7 @@
 // functions), an import and a restore. It looks at the Workspace's own Metrics by id, so an Offered Metric (never a Rating) passes.
 // Only the ids of Metrics in this Workspace are read; nothing of a Metric goes back but the plain words.
 import { widgetMetricIds } from "./widget-metrics";
+import { GOALS_OVERVIEW_KIND, MANY_RATINGS_MAX, RATING_WIDGET_KINDS, holdsManyRatings, holdsRating } from "./rating-widget-kinds";
 import { Refused } from "./actor";
 import { db } from "./db";
 
@@ -15,10 +16,10 @@ export const GOAL_TILE_NEEDS_A_RATING = "A Goal tile shows one Rating Metric.";
 /** What a person is told when a Goal tile is added on a plan without Ratings and Goals. */
 export const GOAL_TILE_NEEDS_A_PLAN = "Ratings and Goals are part of a paid plan.";
 
-/** The widget kinds (templates) that may hold a Rating, and need one: the only place that says so. Number widgets never do. */
-export const RATING_WIDGET_KINDS: readonly string[] = ["goal"];
-/** Whether a widget of this kind holds a Rating (a Goal tile). */
-export const holdsRating = (template: string | null | undefined): boolean => typeof template === "string" && RATING_WIDGET_KINDS.includes(template);
+/** What a person is told when a widget of many Ratings is given a Metric that is no Rating, or too many. */
+export const GOALS_OVERVIEW_NEEDS_RATINGS = `A Goals overview shows up to ${MANY_RATINGS_MAX} Rating Metrics.`;
+// The kinds that hold a Rating live in rating-widget-kinds.ts (pure); they are re-exported here for the callers that always imported them from the guard.
+export { RATING_WIDGET_KINDS, holdsRating };
 
 /** Which of these Metric ids are Ratings of this Workspace. Fails closed: when the database does not answer, the write is not made. */
 export async function ratingIdsAmong(workspaceId: string, ids: readonly number[]): Promise<number[]> {
@@ -33,12 +34,35 @@ export async function ratingIdsAmong(workspaceId: string, ids: readonly number[]
  * Rating and nothing else, and the plan must include Ratings and Goals when a Metric is newly added). `already` are the ids a widget draws
  * now: a Rating placed before this rule stays and may be kept, retitled or moved, but no other is added. Call it after the permission and
  * sight checks. */
-export async function assertNoRatingOnWidget(workspaceId: string, ids: readonly number[], already: readonly number[] = [], template?: string | null): Promise<void> {
+export async function assertNoRatingOnWidget(workspaceId: string, ids: readonly number[], already: readonly number[] = [], template?: string | null, newlyAll = false): Promise<void> {
   const had = new Set(already);
   const fresh = ids.filter((n) => !had.has(n));
+  if (holdsManyRatings(template)) return assertManyRatings(workspaceId, ids, fresh, newlyAll);
   if (holdsRating(template)) return assertGoalTile(workspaceId, ids, fresh);
   if ((await ratingIdsAmong(workspaceId, fresh)).length) throw new Refused(RATING_NOT_ON_A_WIDGET);
 }
+
+/** The rule of a widget of many Ratings (a Goals overview): none (it then reads "all Ratings I may see" or waits to be set), or up to MANY_RATINGS_MAX
+ * Ratings of this Workspace and nothing else, and a plan that has Ratings and Goals for what is newly added. */
+async function assertManyRatings(workspaceId: string, ids: readonly number[], fresh: readonly number[], newlyAll: boolean): Promise<void> {
+  const list = [...new Set(ids)];
+  if (list.length > MANY_RATINGS_MAX || (list.length && (await ratingIdsAmong(workspaceId, list)).length !== list.length)) throw new Refused(GOALS_OVERVIEW_NEEDS_RATINGS);
+  // "All Ratings I may see" keeps no ids, so a widget that newly becomes one is "newly added" too; one that stays "all" after a lapse stays (never hidden).
+  if (!fresh.length && !newlyAll) return;
+  const { featureAccess } = await import("./feature-access"); // lazy: Feature Access reaches the Prompt code
+  if ((await featureAccess({ workspaceId } as never, "goals_ratings")).value === false) throw new Refused(GOAL_TILE_NEEDS_A_PLAN);
+}
+
+/** Whether these settings make a widget of this kind read "all Ratings I may see" (a Goals overview with `ratingSource: "all"`). */
+export const readsAllRatings = (template: string | null | undefined, settings: unknown): boolean => template === GOALS_OVERVIEW_KIND && !!settings && typeof settings === "object" && (settings as { ratingSource?: unknown }).ratingSource === "all";
+
+/** Whether `next` reads "all Ratings" while `now` (the same widget as it is today, if any) did not: the case that needs the plan check. Kept here so callers add no branches of their own. */
+export const becomesAllRatings = (next: { template?: unknown; settings?: unknown }, now?: { template?: unknown; settings?: unknown } | null): boolean =>
+  readsAllRatings(next.template as string | undefined, next.settings) && !readsAllRatings(now?.template as string | undefined, now?.settings);
+
+/** The same for a widget set: `w` reads "all Ratings" and no widget of `open` (the set as it is today) does. */
+export const becomesAllInSet = (w: { template?: unknown; settings?: unknown }, open: readonly { template?: unknown; settings?: unknown }[]): boolean =>
+  readsAllRatings(w.template as string | undefined, w.settings) && !open.some((x) => readsAllRatings(x.template as string | undefined, x.settings));
 
 /** The Goal tile's own rule: one Rating of this Workspace, nothing else, and a plan that has Ratings and Goals for what is newly added. */
 async function assertGoalTile(workspaceId: string, ids: readonly number[], fresh: readonly number[]): Promise<void> {
@@ -56,7 +80,8 @@ export async function assertNoRatingAdded(workspaceId: string, cur: { metric_ids
   const was = widgetMetricIds(cur.metric_ids ?? [], cur.settings as never);
   // A Rating drawn by a Goal tile is no excuse to keep it in a number widget; one drawn before the rule stays where it was.
   const already = holdsRating(cur.template) && !holdsRating(template) ? [] : was;
-  await assertNoRatingOnWidget(workspaceId, widgetMetricIds(next.metricIds ?? cur.metric_ids ?? [], (next.settings ?? cur.settings) as never), already, template);
+  const settings = next.settings ?? cur.settings;
+  await assertNoRatingOnWidget(workspaceId, widgetMetricIds(next.metricIds ?? cur.metric_ids ?? [], settings as never), already, template, readsAllRatings(template, settings) && !readsAllRatings(cur.template, cur.settings));
 }
 
 type Shapes = { store?: Record<string, { type?: unknown; props?: { template?: unknown; metricIds?: unknown } }> } | null;
@@ -67,11 +92,18 @@ const goalShapes = (document: unknown) => (typeof (document as Shapes)?.store ==
  * Goal tile before. Malformed lists give an id no check accepts. */
 export async function assertGoalShapes(workspaceId: string, document: unknown, before: unknown): Promise<void> {
   const had = goalShapes(before).flatMap((r) => shapeIds(r));
-  for (const r of goalShapes(document)) await assertNoRatingOnWidget(workspaceId, shapeIds(r), had, "goal");
+  const wasAll = goalShapes(before).some((r) => readsAllRatings(String(r.props?.template), shapeSettings(r)));
+  // A shape that reads "all" is new when no shape of the deck read "all" before (a shape has no id to match it by).
+  for (const r of goalShapes(document)) await assertNoRatingOnWidget(workspaceId, shapeIds(r), had, String(r.props?.template), !wasAll && readsAllRatings(String(r.props?.template), shapeSettings(r)));
 }
 
 type Shape = NonNullable<ReturnType<typeof goalShapes>[number]>;
 /** Every Metric a Goal shape draws: its own list and whatever its settings (an object or a JSON string) name. */
+function shapeSettings(r: Shape): unknown {
+  const raw = (r.props as { settings?: unknown } | undefined)?.settings;
+  if (typeof raw !== "string") return raw;
+  try { return JSON.parse(raw); } catch { return undefined; }
+}
 function shapeIds(r: Shape): number[] {
   const raw = (r.props as { settings?: unknown } | undefined)?.settings;
   let settings: unknown = raw;

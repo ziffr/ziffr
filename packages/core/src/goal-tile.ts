@@ -2,7 +2,7 @@
 // as pure rules so a browser, a View Link, a Snapshot and a deck draw the same. It imports no database and no Actor, so client code may use it.
 
 /** The template (widget view) of the Goal tile: the one View that may hold a Rating. */
-export const GOAL_TEMPLATE = "goal";
+export const GOAL_TEMPLATE = "goal"; // = GOAL_KIND in rating-widget-kinds.ts, which lists every kind that holds a Rating
 
 /** How a Step reads against the goal, as a Design Token colour name the page maps to `var(--good)` and the like; never a fixed colour. */
 export type GoalTone = "good" | "middling" | "bad" | "neutral";

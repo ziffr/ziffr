@@ -3,7 +3,7 @@
 // a dashboard, saved widgets are their owner's, and every Metric a widget draws must be one the actor sees. A Note
 // Widget draws none: it keeps only its words, checked here. A Free Layout is made or changed only where the slide
 // editor that draws it has its key.
-import { assertNoRatingAdded, assertNoRatingOnWidget } from "./rating-widget-guard";
+import { assertNoRatingAdded, assertNoRatingOnWidget, readsAllRatings } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { track } from "./analytics";
 import { db } from "./db";
@@ -37,6 +37,7 @@ import { holdsSnapshotPart } from "./snapshot-parts";
 import { firstFreePlace } from "./free-place";
 import { isDisplayPeriod, SHOWN_BY } from "./display-periods";
 import { checkTagSource } from "./tag-widgets";
+import { cleanRatingSource } from "./goals-overview";
 import { tagSourceId, takesTagSource, withoutNestedTagSources } from "./tag-source";
 import { SLOPE_CHOICES } from "./view-design";
 import type { TeamTemplate, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
@@ -208,7 +209,7 @@ export async function specFrom(actor: Actor, source: DropSource) {
   const spec = await droppedSpec(actor, source);
   if (spec.template === "canvas") refuseFreeLayout();
   // Every way a widget is made or saved to the Pool (a Metric, a copy, a template, a spec, the API, MCP) ends here, after the sight checks.
-  await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(spec.metric_ids ?? [], spec.settings), [], spec.template);
+  await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(spec.metric_ids ?? [], spec.settings), [], spec.template, readsAllRatings(spec.template, spec.settings));
   return spec;
 }
 
@@ -247,6 +248,8 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   let s = visitorSettings(actor, fromBrowser(source.settings ?? TEMPLATES[source.template].settings));
   // "All Metrics tagged X" (spec 0038) replaces the list: nothing is stored of the Metrics the person sees now.
   if (await checkTagSource(actor, source.template, s)) metricIds = [];
+  // "All Ratings I may see" (Goals overview, spec 0124) is kept as a setting and no list, like a Tag.
+  if (cleanRatingSource(source.template, s)) metricIds = [];
   // A widget of a Workspace's View Design draws the design as the Workspace keeps it, never one the browser made up.
   if (source.template === "design") s.design = await allowedDesign(actor, s.design);
   else delete s.design;
@@ -264,7 +267,9 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   } else delete s.analysis;
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
-  return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, title(visitorOptionalText(actor, source.title, "name"))), w: t.size.w, h: t.size.h };
+  // A new Goals overview is called by its own name unless a person typed one: it has no single Metric whose name could stand for it.
+  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (source.template === "goals-overview" ? TEMPLATES["goals-overview"].label : null);
+  return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, typed), w: t.size.w, h: t.size.h };
 }
 
 // The result kept with a pin of a paid question over own Metrics (analyses-save.ts): `{ kept }` or nothing; never over an Offered Metric.
@@ -408,6 +413,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings && !tagged && tagSourceId(cur.settings) && !metricIds?.length) throw new Refused("Pick the Metrics to show instead of the Tag.");
   if (patch.template && !newSettings && tagSourceId(cur.settings) && !takesTagSource({ template, settings: cur.settings })) throw new Refused("A widget that shows a Tag changes only to a view of a list of Metrics. Fix its list first.");
   if (tagged || (patch.template && !newSettings && tagSourceId(cur.settings))) metricIdsNow = [];
+  if (newSettings && cleanRatingSource(template, newSettings)) metricIdsNow = [];
   // A Funnel is an ordered list of 2 to 8 different Metrics (spec 0117): checked on the server whatever the browser sent.
   assertFunnelList(template, metricIdsNow, cur.metric_ids, patch.template);
   if (metricIdsNow || newSettings) await assertSeesNewMetrics(actor, cur, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings), opts.keepUnseen);

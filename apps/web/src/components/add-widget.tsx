@@ -16,6 +16,8 @@ import { sampleDesignWidget } from "@ziffr/core/design-files";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import type { CanvasData, Widget, WidgetTemplate } from "@ziffr/core/types";
 import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
+import { Checkbox } from "@/components/ui/checkbox";
+import { MANY_RATINGS_MAX } from "@ziffr/core/rating-widget-kinds";
 import { deleteSavedWidget, type DropSource } from "@/app/canvas-actions";
 import { placedAtOnce } from "@/app/gallery/widget-with";
 import { SeriesProvider, useCanvasSeries, useSeriesReady } from "@/canvas/series-store";
@@ -76,6 +78,8 @@ function Cards(props: Props) {
 function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboardId }: Props & { ensure: (ids: number[]) => Promise<void> }) {
   const phone = useMedia("(max-width: 639px)");
   const [q, setQ] = useState("");
+  /** The Ratings ticked for a Goals overview. */
+  const [ticked, setTicked] = useState<number[]>([]);
   const [, start] = useTransition();
   const people = Object.fromEntries(data.people.map((p) => [p.id, p]));
   const firstName = (id: string) => people[id]?.name.split(" ")[0] ?? "someone";
@@ -283,13 +287,35 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
       ), "On its own, as Number + sparkline.")}
       {goals.length > 0 && fold("goals", "Goals", goals.length, all.goals.length, (
         <ul className="space-y-0.5">
+          {/* The Goals overview (spec 0124): every Rating the person sees, read when it is drawn, or the few ticked below (at most MANY_RATINGS_MAX). */}
+          <li>
+            {row({
+              name: "Goals overview, all my Ratings",
+              source: { type: "spec", template: "goals-overview", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">Goals overview: all my Ratings</span><span className="block text-xs text-muted-foreground">Every Rating you can see, worst first</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "Goals overview, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-overview", metricIds: ticked },
+              children: <><span className="break-words">Goals overview: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
           {goals.map((m) => (
-            <li key={m.id}>
-              {row({
-                name: m.name,
-                source: { type: "spec", template: "goal", metricIds: [m.id] },
-                children: <><span className="break-words">{hl(m.name)}</span><span className="block text-xs text-muted-foreground">Goal tile</span></>,
-              })}
+            <li key={m.id} className="flex items-center gap-1">
+              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview`}>
+                <Checkbox aria-label={`Tick ${m.name} for a Goals overview`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
+                  onCheckedChange={() => setTicked((t) => (t.includes(m.id) ? t.filter((x) => x !== m.id) : [...t, m.id]))} />
+              </label>
+              <div className="min-w-0 flex-1">
+                {row({
+                  name: m.name,
+                  source: { type: "spec", template: "goal", metricIds: [m.id] },
+                  children: <><span className="break-words">{hl(m.name)}</span><span className="block text-xs text-muted-foreground">Goal tile</span></>,
+                })}
+              </div>
             </li>
           ))}
         </ul>

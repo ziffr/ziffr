@@ -9,6 +9,7 @@
 // as on the live dashboard; until then they are drafts for the dashboard's owner and Editors who see all they kept.
 // Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too. A Metric deleted
 // since stays, marked as deleted, for who saw it when it was deleted (deleted-metrics.ts, spec 0065).
+import { readsAllRatings } from "./rating-widget-guard";
 import { track } from "./analytics";
 import { allowedNow, restsNow } from "./total-parts";
 import type { KeptData } from "./total-views";
@@ -136,7 +137,8 @@ async function snapshotWidgets(actor: Actor, dashboardId: number): Promise<{ wid
   const { data: rows } = await db().from("widgets").select("*").eq("workspace_id", ws).eq("dashboard_id", dashboardId).order("y").order("x");
   // Nothing in a free layout may load from another site when shown (spec 0009).
   // A widget of "all Metrics tagged X" is kept with the Metrics the person taking it sees now, and follows the Tag no more (spec 0038).
-  const widgets = await recordedWidgets(actor, ((await openRows("widgets", ws, rows)) as Widget[]).map((w) => widgetWithoutOutside(w)));
+  // An "all Ratings I may see" Goals overview is left out: a copy can only hold the Ratings it carries, so it would show a partial count (spec 0124).
+  const widgets = (await recordedWidgets(actor, ((await openRows("widgets", ws, rows)) as Widget[]).map((w) => widgetWithoutOutside(w)))).filter((w) => !readsAllRatings(w.template, w.settings));
   return { widgets, metricIds: [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))] };
 }
 
