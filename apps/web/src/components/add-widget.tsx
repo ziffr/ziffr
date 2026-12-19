@@ -92,7 +92,7 @@ type GoalCard = (r: { id: string; name: string; blurb: string; picture: GoalsPic
 const MANY_RATINGS_OFFERS = {
   "goals-overview": { title: "Goals overview", blurb: "Every Rating you can see, worst first" },
   "goals-below-target": { title: "Below target", blurb: "Goals short of their Target, worst first" },
-  "goals-changes": { title: "What changed", blurb: "Goals that moved since the last check-in, down first" },
+  "goals-changes": { title: "Goals: what changed", blurb: "Goals that moved since the last check-in, down first" },
   "goals-check-ins": { title: "Check-in status", blurb: "Who has checked in, who is due, who is late" },
 } as const;
 

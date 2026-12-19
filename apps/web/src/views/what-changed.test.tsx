@@ -25,6 +25,6 @@ describe("WhatChangedFactsView", () => {
   });
   it("says plainly when there are too many to rank now", () => {
     const html = renderToStaticMarkup(<WhatChangedFactsView facts={{ rows: [], more: 0, steady: 0, told: 0, young: 0, busy: true }} style={style} />);
-    expect(html).toContain("Too many to rank right now");
+    expect(html).toContain("Too many to sort right now");
   });
 });

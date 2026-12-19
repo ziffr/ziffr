@@ -24,7 +24,7 @@ function Trend({ values }: { values: number[] }) {
 
 /** What changed, drawn from facts already read for this person. */
 export function WhatChangedFactsView({ facts, style }: { facts: WhatChangedFacts; style: NumberStyle }) {
-  if (facts.busy) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="what-changed">Too many to rank right now. Try again in a moment.</p>;
+  if (facts.busy) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="what-changed">Too many to sort right now. Try again in a moment.</p>;
   const steady = facts.steady > 0 ? `${facts.steady} ${facts.steady === 1 ? "is" : "are"} steady` : null;
   if (!facts.rows.length && !steady) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="what-changed">Nothing has moved in this time.</p>;
   return (
