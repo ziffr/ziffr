@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { askDialogSettings, forgetDialog, pushDialogTurn, readDialog, setAskMemory, setAskQuality, type AskMemory } from "./ask-dialog";
 import { purgeAskLog } from "./ask-log-retention";
 import { db } from "./db";
@@ -47,10 +47,48 @@ describe("remembering turns", () => {
 
   it("cuts the question to 300 characters and stores no more than ids of Metrics", async () => {
     const { owner } = await setup();
-    await pushDialogTurn(owner, "slack", { question: "q".repeat(900), answer: "a", metricIds: ["m1", "m1", "x".repeat(200)] });
+    await pushDialogTurn(owner, "slack", { question: "q".repeat(900), answer: "a", metricIds: ["m1", "m1"] });
     const [t] = await readDialog(owner, "slack");
     expect(t.question).toHaveLength(300);
     expect(t.metricIds).toEqual(["m1"]);
+  });
+
+  it("refuses a turn whose Metric ids are invalid or too many, and skips a stored turn with bad ids", async () => {
+    const { w, owner } = await setup();
+    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", metricIds: ["m1", "x".repeat(65)] })).toBe(false);
+    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", metricIds: [7 as never] })).toBe(false);
+    expect(await pushDialogTurn(owner, "slack", { question: "q", answer: "a", metricIds: Array.from({ length: 101 }, (_, i) => `m${i}`) })).toBe(false);
+    expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+    // A stored turn with a missing or malformed list is skipped whole (written through the same sealing as the core's own).
+    const { sealRow } = await import("./sealed-columns");
+    for (const metricIds of [undefined, "m1", ["m1", 3], ["x".repeat(65)]]) {
+      const id = randomUUID();
+      const sealed = await sealRow("ask_dialog_turns", w.id, { id, workspace_id: w.id, person_id: owner.personId, app: "slack", words: JSON.stringify({ question: "bad", answer: "a", metricIds }), delete_after: hours(5).toISOString() });
+      await db().from("ask_dialog_turns").insert(sealed).throwOnError();
+    }
+    await pushDialogTurn(owner, "slack", turn("good"));
+    expect((await readDialog(owner, "slack")).map((x) => x.question)).toEqual(["question good"]);
+  });
+
+  it("stores nothing once Memory is Off, even for a push that was already on its way", async () => {
+    const { w, owner } = await setup();
+    await pushDialogTurn(owner, "slack", turn(1));
+    await setAskMemory(owner, "off");
+    // The database function itself refuses, whatever the caller thinks the setting is.
+    const { data } = await db().rpc("ask_dialog_push", { p_id: randomUUID(), p_workspace: w.id, p_person: owner.personId, p_app: "slack", p_words: "x", p_delete_after: hours(5).toISOString() });
+    expect(data).toBe(false);
+    expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+  });
+
+  it("does not switch Off, or write the Audit Log line, when the deletion fails", async () => {
+    const { w, owner } = await setup();
+    await pushDialogTurn(owner, "slack", turn(1));
+    // A trigger that refuses deletes makes the one transaction fail as a whole.
+    const spy = vi.spyOn(db(), "rpc").mockResolvedValueOnce({ data: null, error: { message: "boom" } } as never);
+    await expect(setAskMemory(owner, "off")).rejects.toThrow("Memory is off, but the remembered conversations could not be deleted. Try again in a moment.");
+    spy.mockRestore();
+    expect(await auditRowsOf(w.id, "ask_ziffr.memory_set")).toHaveLength(1); // only the setup's own line
+    expect(await readDialog(owner, "slack")).toHaveLength(1);
   });
 
   it("is per person, per app and per Workspace: nothing crosses", async () => {

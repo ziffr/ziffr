@@ -34,6 +34,8 @@ export type DialogTurn = { at: string; question: string; answer: string; metricI
 /** What a turn to remember holds. */
 export type DialogTurnInput = { question: string; answer: string; metricIds: readonly string[] };
 
+/** Whether a list is Metric ids that are safe to store and check: strings of at most 64 characters, at most MAX_METRIC_IDS of them. */
+const validIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_METRIC_IDS && v.every((x) => typeof x === "string" && x.length > 0 && x.length <= 64);
 const isApp = (v: unknown): v is AskDialogApp => typeof v === "string" && (ASK_DIALOG_APPS as readonly string[]).includes(v);
 const isMemory = (v: unknown): v is AskMemory => typeof v === "string" && (ASK_MEMORY_CHOICES as readonly string[]).includes(v);
 
@@ -72,14 +74,10 @@ export async function askDialogSettings(actor: Actor): Promise<AskDialogSettings
 export async function setAskMemory(actor: Actor, memory: AskMemory): Promise<void> {
   await mayManage(actor);
   if (!isMemory(memory)) throw new Error("Choose Off, 1 hour, 24 hours or 7 days.");
-  const { data: row, error: readError } = await db().from("workspace_model_keys").select("ask_memory_ack_at").eq("workspace_id", actor.workspaceId).maybeSingle();
-  if (readError) throw new Error("That could not be changed. Try again in a moment.");
-  if (!row) throw new Error("There is no key yet. Add one first.");
-  const patch: Record<string, unknown> = { ask_memory: memory };
-  if (!row.ask_memory_ack_at) { patch.ask_memory_ack_at = new Date().toISOString(); patch.ask_memory_ack_by = actor.personId; }
-  const { error } = await db().from("workspace_model_keys").update(patch).eq("workspace_id", actor.workspaceId);
-  if (error) throw new Error("That could not be changed. Try again in a moment.");
-  if (memory === "off") await db().from("ask_dialog_turns").delete().eq("workspace_id", actor.workspaceId);
+  const { data: set, error } = await db().rpc("ask_dialog_set_memory", { p_workspace: actor.workspaceId, p_memory: memory, p_person: actor.personId });
+  // One transaction: for Off the setting and the deletion of every remembered turn happen together, or the call fails and the audit line is not written.
+  if (error) throw new Error(memory === "off" ? "Memory is off, but the remembered conversations could not be deleted. Try again in a moment." : "That could not be changed. Try again in a moment.");
+  if (set !== true) throw new Error("There is no key yet. Add one first.");
   await audit(actor, { kind: "ask_ziffr.memory_set", object: { type: "workspace", id: actor.workspaceId }, details: { memory } });
 }
 
@@ -121,7 +119,9 @@ export async function readDialog(actor: Actor, app: AskDialogApp, now = new Date
     try {
       const w = JSON.parse(String(r.words)) as Record<string, unknown>;
       if (typeof w.question !== "string" || typeof w.answer !== "string") continue;
-      const ids = Array.isArray(w.metricIds) ? w.metricIds.filter((x): x is string => typeof x === "string").slice(0, MAX_METRIC_IDS) : [];
+      const ids = w.metricIds;
+      // A turn whose ids are missing or malformed is left out whole, never repaired: its visibility could not be checked.
+      if (!validIds(ids)) continue;
       turns.push({ at: String(r.created_at), question: w.question, answer: w.answer, metricIds: ids });
     } catch { /* a row that cannot be opened is left out, not guessed at */ }
   }
@@ -135,11 +135,14 @@ export async function pushDialogTurn(actor: Actor, app: AskDialogApp, turn: Dial
     if (!isApp(app) || typeof turn?.question !== "string" || typeof turn.answer !== "string") return false;
     const { memory } = await memoryInEffect(actor.workspaceId);
     if (memory === "off") return false;
-    const words = JSON.stringify({ question: turn.question.slice(0, QUESTION_CHARS), answer: turn.answer.slice(0, ANSWER_CHARS), metricIds: [...new Set(turn.metricIds.filter((x) => typeof x === "string" && x.length <= 64))].slice(0, MAX_METRIC_IDS) });
+    // Refused, not trimmed: a turn whose Metric ids cannot all be kept could not be checked for visibility when read.
+    const ids = Array.isArray(turn.metricIds) ? [...new Set(turn.metricIds)] : null;
+    if (!validIds(ids)) return false;
+    const words = JSON.stringify({ question: turn.question.slice(0, QUESTION_CHARS), answer: turn.answer.slice(0, ANSWER_CHARS), metricIds: ids });
     const id = randomUUID();
     const sealed = await sealRow("ask_dialog_turns", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, app, words });
-    const { error } = await db().rpc("ask_dialog_push", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: app, p_words: String(sealed.words), p_delete_after: new Date(now.getTime() + HOURS[memory] * 3_600_000).toISOString() });
-    return !error;
+    const { data, error } = await db().rpc("ask_dialog_push", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_app: app, p_words: String(sealed.words), p_delete_after: new Date(now.getTime() + HOURS[memory] * 3_600_000).toISOString() });
+    return !error && data === true;
   } catch {
     return false;
   }
