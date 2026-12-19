@@ -34,7 +34,7 @@ export const MODEL_KEY_WORDS = {
   refused: "Your provider refused this key.",
   no_credit: "Your provider says this account is out of credit.",
   unavailable: "Your provider is slow right now; try again in a minute.",
-  shape: "That does not look like a key from your provider. Copy it again from your provider's page for keys.",
+  shape: "That does not look like a key from your provider. A key from Anthropic is long (about 100 characters) and starts with sk-ant-. Copy it again from your provider's page for keys.",
 } as const;
 
 /** What the test call found. */
