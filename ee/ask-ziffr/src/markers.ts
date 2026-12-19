@@ -49,15 +49,19 @@ const sorted = (m: Map<string, number>): string[] => [...m.keys()].sort();
 const ISO = /\b\d{4}-\d{2}-\d{2}\b/g;
 const MONTHS = "jan(?:uary|uar)?|feb(?:ruary|ruar)?|mar(?:ch)?|märz|mär|apr(?:il)?|may|mai|june?|juni?|july?|juli?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|dez(?:ember)?";
 // Words and signs that stand for a unit next to a number.
-const UNIT_ALIASES: Record<string, string> = { "€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY", "%": "%" };
+const UNIT_ALIASES: Record<string, string> = { "€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY", "₹": "INR", "₩": "KRW", "₽": "RUB", "₺": "TRY", "₪": "ILS", "₫": "VND", "₴": "UAH", "₦": "NGN", "₱": "PHP", "฿": "THB", "%": "%" };
+// ISO 4217 codes, read in any case ("usd" is a unit sign as much as "USD"); any other upper-case three letters next to a number count as a sign too.
+const ISO_CODES = new Set<string>((Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf("currency"));
+const isSign = (w: string): boolean => /^(?:%|\u2030|\p{Sc})$/u.test(w) || /^[A-Z]{3}$/.test(w) || ISO_CODES.has(w.toUpperCase());
 const unitKey = (u: string): string => (UNIT_ALIASES[u] ?? u).trim().toUpperCase();
 // Number words up to ten (English, German; "one" and "ein" are pronoun and article, never read as numbers).
 const SMALL_WORDS: Record<string, number> = { zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, null: 0, zwei: 2, drei: 3, vier: 4, "fünf": 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
 const SMALL_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:one|eins?|eine[mnrs]?|${Object.keys(SMALL_WORDS).join("|")})(?![\\p{L}\\p{N}])`, "giu");
-const NUM = /(?<![\p{L}\p{N}.,])(?:\d{1,3}(?:[\u00a0\u202f '’]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?![\p{N}])/gu;
+const NUM = /(?<![\p{L}\p{N}.,])[-\u2212]?(?:\d{1,3}(?:[\u00a0\u202f '’]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?![\p{N}])/gu;
 
 /** Every number a written token can mean: both readings where it is ambiguous ("1.234" is 1234 in English style and 1.234 in German), none where it is malformed. */
 export function numberReadings(token: string): number[] {
+  if (/^[-\u2212]/.test(token)) return numberReadings(token.slice(1)).map((n) => -n);
   const s = token.replace(/[\u00a0\u202f '’]/g, "");
   const dots = (s.match(/\./g) ?? []).length;
   const commas = (s.match(/,/g) ?? []).length;
@@ -105,22 +109,29 @@ async function periodsNamed(w: MarkerWriter, f: MarkerMetric, sentence: string):
   return out;
 }
 
-/** The unit sign right next to a number token ("EUR", "€", "%"), or null; a plain unit word ("units", "orders") is not checked, a sign must be the Metric's own unit. */
+/** The unit sign right next to a number token ("EUR", "usd", "€", "₹", "%"), or null; a plain unit word ("units", "orders") is not checked, a sign must be the Metric's own unit. */
 function adjacentUnit(s: string, start: number, end: number): { sign: string | null } {
-  const after = /^\s?(%|\u2030|[€$£¥]|[A-Z]{3}(?![A-Za-z])|[A-Za-z]{1,20})/.exec(s.slice(end));
-  const before = /([€$£¥]|(?<![A-Za-z])[A-Z]{3})\s?$/.exec(s.slice(Math.max(0, start - 5), start));
-  const a = after?.[1];
-  const sign = before?.[1] ?? (a && /^(?:%|\u2030|[€$£¥]|[A-Z]{3})$/.test(a) ? a : null);
-  return { sign };
+  const a = /^\s?(%|\u2030|\p{Sc}|[A-Za-z]{1,20})/u.exec(s.slice(end))?.[1];
+  const b = /(\p{Sc}|(?<![A-Za-z])[A-Za-z]{3})\s?$/u.exec(s.slice(Math.max(0, start - 5), start))?.[1];
+  return { sign: b && isSign(b) ? b : a && isSign(a) ? a : null };
 }
+
+/** Whether what follows a number is a unit sign, so the number is a figure and not a period's year. */
+const unitFollows = (rest: string): boolean => { const m = /^\s?(%|\u2030|\p{Sc}|[A-Za-z]{3}(?![A-Za-z])|units?(?![A-Za-z]))/u.exec(rest); return !!m && (isSign(m[1]) || /^units?$/i.test(m[1])); };
 
 /** Checks the numbers a sentence types itself against what was read; returns the figures matched, or null where any number fails (spec 0128, rules 1 to 8). */
 async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter): Promise<ShownFigure[] | null> {
   // A period phrase's own numbers are not figures: ISO dates, Q3 and FY26, a year after a month, "in", "of" or a quarter, a day next to a month name.
-  let s = sentence.replace(ISO, " ").replace(/(?<![\p{L}\p{N}])(?:Q[1-4]|FY|GJ|H[12])\s?(?:\d{2,4}(?:\/\d{2,4})?)?(?![\p{N}])/giu, " ");
-  s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${MONTHS})\\.?\\s+(?:\\d{1,2}(?:st|nd|rd|th)?,?\\s+)?(?:(?:19|20)\\d{2})?(?![\\p{N}])`, "giu"), " ")
-    .replace(new RegExp(`(?<![\\p{N}])\\d{1,2}(?:st|nd|rd|th)?\\.?\\s+(?:${MONTHS})\\.?(?:\\s+(?:19|20)\\d{2})?(?![\\p{L}\\p{N}])`, "giu"), " ")
-    .replace(/(?<![\p{L}\p{N}])(?:in|im|of|von|year|jahr|since|seit|during|for|bis|until)\s+(?:19|20)\d{2}(?!\p{N}|[.,]\p{N})/giu, " ");
+  // Only unambiguous phrases are stripped, and never a number a unit sign follows (those are figures).
+  const keepIfUnit = (rest: string, tail: string): string => (unitFollows(rest) ? ` ${tail}` : " ");
+  const yr = "(?:19|20)\\d{2}";
+  const mon = `(?<![\\p{L}\\p{N}])(?:${MONTHS})\\.?`;
+  let s = sentence.replace(ISO, " ");
+  s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:Q[1-4]|H[12]|FY|GJ)(?:\\s?(${yr}(?:\\/\\d{2,4})?|\\d{2}(?:\\/\\d{2})?)(?![\\p{N}]))?`, "giu"), (m, y: string | undefined, off: number, str: string) => (y ? keepIfUnit(str.slice(off + m.length), y) : " "));
+  s = s.replace(new RegExp(`${mon}(?:\\s+\\d{1,2}(?:st|nd|rd|th)?,?(?![\\p{N}]))?(?:\\s+(${yr})(?![\\p{N}]))?`, "giu"), (m, y: string | undefined, off: number, str: string) => (y ? keepIfUnit(str.slice(off + m.length), y) : " "))
+    .replace(new RegExp(`(?<![\\p{N}])\\d{1,2}(?:st|nd|rd|th)?\\.?\\s+(?:${MONTHS})\\.?(?![\\p{L}\\p{N}])`, "giu"), " ")
+    // "in 2026": only after a preposition of time. "of" and "for" are no longer enough alone ("a total of 2050"); after a month or quarter the year is already part of that phrase.
+    .replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:in|im|since|seit|during|bis|until|year|jahr)\\s+(${yr})(?!\\p{N}|[.,]\\p{N})`, "giu"), (m, y: string, off: number, str: string) => keepIfUnit(str.slice(off + m.length), y));
   const all = entriesOf(facts);
   const named = [...facts.metrics.values()].filter((f) => f.fetched && namedIn(s, f));
   // Small number words count as figures only where the sentence is about a Metric or holds a unit sign.
@@ -160,6 +171,8 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter)
   return shown;
 }
 
+/** The text with the spaces a model puts before a colon, dot or slash taken out and each marker as a digit, so "https ://x", "evil .com" and "{{figure}}.com" are seen as the links they become. */
+const despaced = (s: string): string => s.replace(/\s+(?=[:.\/])/g, "").replace(/(?<=\/)\s+/g, "").replace(SENTINELS, "0");
 const latestOf = (f: MarkerMetric): string | null => sorted(f.values).pop() ?? null;
 const inRead = (f: MetricFact, p: string): boolean => f.ranges.some(([lo, hi]) => p >= lo && p <= hi);
 
@@ -223,6 +236,8 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
       found.push(kind ? { kind, slug: slug!, period: period! } : { kind: "takeaway", slug: ref!, period: "" });
       return ` ${sentinel(found.length - 1)} `;
     });
+    // Spacing is settled before any check, so the checks see what the reader will see.
+    s = s.replace(/\s+/g, " ").replace(/\s+([.,;:!?)])(?=\s|$)/g, "$1");
     // Anything that still looks like a marker, nested or malformed, makes the sentence unchecked: nothing is smuggled through it.
     if (BRACES.test(s)) ok = false;
     const mine: ShownFigure[] = [];
@@ -232,12 +247,15 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
     if (ok) {
       const bare = s.replace(SENTINELS, " ");
       const roman = /[Ⅰ-ⅿ]/.test(sentence);
-      if (roman || hasLink(s) || CAUSE.test(bare) || CHANGE_WORDS.test(bare)) ok = false;
+      if (roman || hasLink(s) || hasLink(despaced(s)) || CAUSE.test(bare) || CHANGE_WORDS.test(bare)) ok = false;
       else { const typed = await checkTyped(bare, facts, w); if (typed === null) ok = false; else mine.push(...typed); }
     }
     let final = "";
     if (ok) {
-      final = stripMarkup(s.replace(BRACES_G, " ")).replace(SENTINELS, (c) => expanded[c.charCodeAt(0) - SENTINEL_BASE] ?? "").replace(/\s+([.,;:!?)])/g, "$1").replace(/\(\s+/g, "(").replace(/ {2,}/g, " ").trim();
+      const model = stripMarkup(s.replace(BRACES_G, " ")).replace(/\s+([.,;:!?)])(?=\s|$)/g, "$1").replace(/\(\s+/g, "(");
+      // The link check runs again on the text as it will be sent (markers still in place), after the stripping and the spacing.
+      if (hasLink(model) || hasLink(despaced(model))) ok = false;
+      final = model.replace(SENTINELS, (c) => expanded[c.charCodeAt(0) - SENTINEL_BASE] ?? "").replace(/ {2,}/g, " ").trim();
       if (!final) ok = false;
     }
     if (ok && chars + final.length + (out.length ? 1 : 0) > maxChars) { fail(); break; }

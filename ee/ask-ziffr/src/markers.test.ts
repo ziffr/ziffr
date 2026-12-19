@@ -235,6 +235,57 @@ describe("typed numbers", () => {
   });
 });
 
+describe("review fixes: links, hidden numbers, signs and currencies", () => {
+  const bad = (input: string, f = base) => async () => { const r = await run(input, f); expect(r.unchecked, input).toBe(true); expect(r.text).not.toMatch(/evil|https|\.com/); };
+  it("a link split by spaces is still a link", async () => {
+    await bad("See https ://evil .example/x now.")();
+    await bad("Visit evil .com today.")();
+    await bad("Orders {{figure:orders:latest}}.com are up.")();
+    await bad("Orders {{figure:orders:latest}} .com are up.")();
+    await bad("Go to www .evil .com / x.")();
+  });
+  it("spacing before punctuation is tidied and a plain sentence still passes", async () => {
+    expect((await run("Orders are {{figure:orders:latest}} .")).text).toBe("Orders are 390.");
+    expect((await run("Orders ( {{figure:orders:latest}} ) rose.")).text).toBe("Orders (390) rose.");
+  });
+  it("a number does not hide behind a period phrase", async () => {
+    const f = facts(metric({ slug: "orders", name: "Orders", values: new Map([["2026-11-01", 2050]]) }), metric({ slug: "old", name: "Legacy", values: new Map([["2026-11-01", 1950]]), unit: "EUR" }), metric({ slug: "q", name: "Quotes", values: new Map([["2026-11-01", 4120]]) }));
+    await bad("Orders had a total of 2060 last year.", f)();
+    await bad("Legacy was of 1960 EUR.", f)();
+    await bad("Quotes in Q3 4130.", f)();
+    await bad("Legacy in 1960 EUR.", f)();
+    await bad("Legacy in 1960%.", f)();
+    // the same figures, written as the figure they are, pass
+    expect((await run("Orders in November 2026: 2050.", f)).unchecked).toBe(false);
+    expect((await run("Legacy in November 2026: 1950 EUR.", f)).unchecked).toBe(false);
+    expect((await run("Quotes in November 2026: 4120.", f)).unchecked).toBe(false);
+    // a real period phrase is still not a figure
+    expect((await run("In 2026 and in Q3 2026 and in Q3 26 and in August 2026 two Metrics stayed.", f)).unchecked).toBe(false);
+  });
+  it("the minus sign is part of the number", async () => {
+    const f = facts(metric({ slug: "cash", name: "Cash", unit: "EUR", values: new Map([["2026-11-01", -500], ["2026-10-01", 500]]) }));
+    expect((await run("Cash in November 2026: -500 EUR.", f)).unchecked).toBe(false);
+    expect((await run("Cash in November 2026: \u2212500 EUR.", f)).unchecked).toBe(false);
+    expect((await run("Cash in October 2026: 500 EUR.", f)).unchecked).toBe(false);
+    expect((await run("Cash in October 2026: -500 EUR.", f)).unchecked).toBe(true);
+    expect((await run("Cash in November 2026: 500 EUR.", f)).unchecked).toBe(true);
+    // a hyphen in a range or a word stays a separator
+    expect((await run("Orders between 390-412 in November 2026.")).unchecked).toBe(true);
+    expect(numberReadings("-1,5")).toEqual([-1.5]);
+  });
+  it("any currency sign or code, in any case, must be the Metric's unit", async () => {
+    for (const unit of ["usd", "USD", "\u20b9", "\u20a9", "chf"]) {
+      const r = await run(`Revenue in August 2026: 128,400 ${unit}`.replace(/\.$/, "") + ".");
+      expect(r.unchecked, unit).toBe(true);
+    }
+    expect((await run("Revenue in August 2026: \u20b9128,400.")).unchecked).toBe(true);
+    expect((await run("Revenue in August 2026: 128,400 eur.")).unchecked).toBe(false);
+    expect((await run("Revenue in August 2026: \u20ac128,400.")).unchecked).toBe(false);
+    const inr = facts(metric({ slug: "revenue", name: "Revenue", unit: "INR", values: new Map([["2026-08-01", 128400]]) }));
+    expect((await run("Revenue in August 2026: \u20b9128,400.", inr)).unchecked).toBe(false);
+  });
+});
+
 describe("numberReadings", () => {
   const rows: [string, number[]][] = [
     ["1234", [1234]], ["1,234", [1234, 1.234]], ["1.234", [1234, 1.234]], ["1.234,50", [1234.5]], ["1,234.50", [1234.5]], ["12,5", [12.5]], ["0.500", [0.5]],
