@@ -14,7 +14,7 @@ export const UNCHECKED_DE = "Einen Teil davon konnte ich nicht prüfen";
 /** The most markers one reply may hold; a marker beyond it makes its sentence unchecked. */
 export const MAX_MARKERS = 12;
 /** The most characters of one reply Ziffr lets through (spec 0128: 1,200). */
-export const MAX_REPLY_CHARS = 1200;
+const MAX_REPLY_CHARS = 1200;
 /** The most characters of model text looked at; the rest is dropped as unchecked, which bounds the work on hostile input. */
 const MAX_INPUT_CHARS = 20_000;
 
@@ -25,7 +25,7 @@ export type MarkerFacts = { metrics: Map<string, MarkerMetric>; takeaways: Facts
 /** The Writer of `compose.ts` plus the period code the checks need: the period before one, and the period starts a sentence names (optional; without it only names the Writer writes, or ISO dates, are recognised). */
 export type MarkerWriter = Writer & { previous(f: MetricFact, start: string): Promise<string | null>; periodsIn?(f: MetricFact, sentence: string): string[] | Promise<string[]> };
 /** What Ziffr showed as a figure: a marker it expanded or a typed number it matched, for the "figures shown" line. */
-export type ShownFigure = { kind: "figure" | "change" | "target" | "typed" | "takeaway"; slug: string | null; period: string | null; text: string };
+type ShownFigure = { kind: "figure" | "change" | "target" | "typed" | "takeaway"; slug: string | null; period: string | null; text: string };
 /** The checked reply: its text, the figures shown, and whether any sentence was replaced (all=true when every sentence was, so the caller adds the Metric link). */
 export type MarkerResult = { text: string; shown: ShownFigure[]; unchecked: boolean; allUnchecked: boolean; markers: number };
 /** How the reply is checked: the language of Ziffr's fixed words and numbers (the Workspace's Number Style), and the length cap. */
