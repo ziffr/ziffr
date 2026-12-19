@@ -104,20 +104,29 @@ describe("askAgain rest", () => {
     const { data: sent } = await db().from("prompts").select("id").eq("metric_id", t.shown.id);
     expect(sent ?? []).toHaveLength(0);
   });
-  it("never asks again for a value not yet due, and rests a person across Metrics", async () => {
+  it("never asks again for a value not yet due", async () => {
     const t = await setup();
-    const board = await overdueBoard(t.owner, { metricSource: "all" }, NOW);
-    for (const r of board.soon) {
-      expect(r.canAsk).toBe(false);
-      expect((await askAgain(t.owner, { metricId: r.metricId, start: r.start }, NOW)).asked).toBe(0);
-    }
-    const row = board.overdue.find((r) => r.name === "Revenue")!;
+    // A Metric that began in the middle of last month: its only missing value is October's, due three working days after it ends.
+    const NOW_SOON = new Date("2026-11-02T12:00:00Z");
+    const fresh = await t.w.metric(t.sara, { name: "Fresh", period: "month", created_at: "2026-10-15T00:00:00Z" });
+    const { data: flow } = await db().from("workflows").select("id").eq("workspace_id", t.w.id).limit(1).single();
+    await db().from("metrics").update({ workflow_id: flow!.id }).eq("id", fresh.id);
+    await db().from("tokens").insert({ code: `tk-ob-fresh`, metric_id: fresh.id, submitter_id: t.benId, created_at: "2026-10-15T00:00:00Z" });
+    const row = (await overdueBoard(t.owner, { metricIds: [fresh.id] }, NOW_SOON)).soon.find((r) => r.metricId === fresh.id);
+    expect(row, "a row in the soon group").toBeDefined();
+    expect(row!.canAsk).toBe(false);
+    await expect(Promise.resolve(askAgain(t.owner, { metricId: fresh.id, start: row!.start }, NOW_SOON))).resolves.toEqual({ asked: 0 });
+    const { data: sent } = await db().from("prompts").select("id").eq("metric_id", fresh.id);
+    expect(sent ?? []).toHaveLength(0);
+  });
+  it("rests a person across Metrics", async () => {
+    const t = await setup();
+    const row = (await overdueBoard(t.owner, { metricSource: "all" }, NOW)).overdue.find((r) => r.name === "Revenue")!;
     const first = await askAgain(t.owner, { metricId: t.shown.id, start: row.start }, NOW);
+    expect(first.asked).toBeGreaterThan(0);
     // The per-Metric claim is cleared, so only the rest per person can stop a second press.
     await db().from("ask_again_claims").delete().eq("metric_id", t.shown.id);
-    const second = await askAgain(t.owner, { metricId: t.shown.id, start: row.start }, NOW);
-    expect(first.asked).toBeGreaterThanOrEqual(0);
-    if (first.asked > 0) expect(second.asked).toBe(0);
+    expect((await askAgain(t.owner, { metricId: t.shown.id, start: row.start }, NOW)).asked).toBe(0);
   });
   it("fails closed when the claim cannot be made", async () => {
     const t = await setup();
