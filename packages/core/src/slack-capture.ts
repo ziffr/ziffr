@@ -120,6 +120,11 @@ export async function takeUnaskedSlack(
   if (command && !(await senderWorkspaceOf(bot, user))) {
     const open = await quickAddOpen(await sendersAmong(bot, user));
     if (open.length > 1) {
+      // Counted like any other turn, before anything is switched: a refused command changes no choice.
+      if (!(await takeCaptureTurn(open[0], "slack"))) {
+        if (!(await quiet())) await say({ ...bot, workspaceId: open[0].workspaceId }, channel, user, plainly(CAPTURE_LIMITED));
+        return "limited";
+      }
       const answered = await chatWorkspaceAnswer(open[0], slackPlace(bot, open), command.argument);
       if (!(await quiet())) await say({ ...bot, workspaceId: open[0].workspaceId }, channel, user, plainly(answered.text));
       return "asked";

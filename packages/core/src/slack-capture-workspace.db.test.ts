@@ -3,6 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { CAPTURE_TURNS_PER_MINUTE } from "./capture-limit";
+import { currentChatWorkspace } from "./chat-current-workspace";
 import { takeUnaskedSlack } from "./slack-capture";
 import type { SlackBot } from "./slack-connection";
 import { fakeSlack } from "./test/fake-slack";
@@ -71,5 +73,14 @@ describe("the word workspace in a Slack direct message", () => {
     const stranger = await s.send("UNOBODY12345", "workspace");
     expect(stranger.outcome).toBeNull();
     expect(stranger.said).toEqual([]);
+  });
+
+  it("counts the command as a turn: after the limit it switches nothing", async () => {
+    const s = await setup(["Club", "Shop", "Garage"], [0, 1, 2]);
+    for (let i = 0; i < CAPTURE_TURNS_PER_MINUTE; i++) expect((await s.send(s.user, "workspace")).outcome).toBe("asked");
+    const refused = await s.send(s.user, "workspace Garage");
+    expect(refused.outcome).toBe("limited");
+    const now = await currentChatWorkspace({ personId: s.ann, workspaceId: "", role: "member" }, { app: "slack", teamKey: s.team, within: s.ids.slice(0, 3) });
+    expect(now?.workspace.name).not.toBe("Garage");
   });
 });
