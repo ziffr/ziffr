@@ -98,16 +98,16 @@ begin
   select demo, 'sara', dash, false, v.title, v.template, coalesce((select array_agg(id) from metrics where workspace_id = demo and slug = v.slug), '{}'::int[]), v.settings, v.x, v.y, v.w, v.h
   from (values
     ('Goals overview',   'goals-overview',    null::text,              '{"ratingSource":"all"}'::jsonb, 0,  0,  6, 10),
-    ('What changed',     'goals-changes',     null,                    '{"ratingSource":"all"}', 6,  0,  6, 10),
-    ('Below target',     'goals-below-target', null,                   '{"ratingSource":"all"}', 0,  10, 6, 9),
-    ('Check-in status',  'goals-check-ins',   null,                    '{"ratingSource":"all"}', 6,  10, 6, 9),
-    ('Then and now',     'goals-then-now',    null,                    jsonb_build_object('ratingSource', 'all', 'thenNowScale', five_key), 0, 19, 6, 9),
-    ('Goals by week',    'goals-heatmap',     null,                    '{"ratingSource":"all","heatmapPeriod":"week"}', 6, 19, 6, 9),
-    ('Team health check', 'goal',             'team-health-check',     '{}', 0,  28, 4, 7),
-    ('Project confidence', 'goal',            'project-confidence',    '{}', 4,  28, 4, 7),
-    ('Sprint goal met',  'goal',              'sprint-goal-met',       '{"scaleAs":"gauge"}', 8, 28, 4, 7),
-    ('Customer satisfaction', 'goal',         'customer-satisfaction', '{"scaleAs":"gauge"}', 0, 35, 4, 7),
-    ('Onboarding experience', 'goal',         'onboarding-experience', '{}', 4, 35, 4, 7)
+    ('What changed',     'goals-changes',     null,                    '{"ratingSource":"all"}', 6,  0,  6, 15),
+    ('Below target',     'goals-below-target', null,                   '{"ratingSource":"all"}', 0,  10, 6, 11),
+    ('Check-in status',  'goals-check-ins',   null,                    '{"ratingSource":"all"}', 6,  15, 6, 10),
+    ('Then and now',     'goals-then-now',    null,                    jsonb_build_object('ratingSource', 'all', 'thenNowScale', five_key), 0, 25, 6, 9),
+    ('Goals by week',    'goals-heatmap',     null,                    '{"ratingSource":"all","heatmapPeriod":"week"}', 6, 25, 6, 9),
+    ('Team health check', 'goal',             'team-health-check',     '{}', 0,  34, 4, 7),
+    ('Project confidence', 'goal',            'project-confidence',    '{}', 4,  34, 4, 7),
+    ('Sprint goal met',  'goal',              'sprint-goal-met',       '{"scaleAs":"gauge"}', 8, 34, 4, 7),
+    ('Customer satisfaction', 'goal',         'customer-satisfaction', '{"scaleAs":"gauge"}', 0, 41, 4, 7),
+    ('Onboarding experience', 'goal',         'onboarding-experience', '{}', 4, 41, 4, 7)
   ) as v(title, template, slug, settings, x, y, w, h);
 end $$;
 revoke execute on function prototype_seed_goals() from public, anon, authenticated;
