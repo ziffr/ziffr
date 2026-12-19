@@ -38,8 +38,8 @@ function Mark({ mark, span, yearStart }: { mark: StreakMark; span: Span; yearSta
 /** The Streak of Metrics, drawn from the page's own data. */
 export function Streak({ widget, data }: { widget: Pick<Widget, "metric_ids">; data: CanvasData }) {
   const rows = useMemo(() => {
-    // Final values of finished periods only; "today" is the data's own day (a Snapshot's or frozen View Link's), not the day it is looked at.
-    const today = data.today ?? new Date().toISOString().slice(0, 10);
+    // Final values of finished periods only; "today" is the data's own day (a Snapshot's, a frozen View Link's or the live page's Workspace day), never the browser's UTC day: with no day the latest period counts as under way.
+    const today = data.today;
     return widget.metric_ids
       .map((id) => data.metrics.find((m) => m.id === id))
       .filter((m): m is Metric => !!m && m.kind !== "rating" && !m.archived_at && !m.inputs_withheld)
@@ -47,10 +47,12 @@ export function Streak({ widget, data }: { widget: Pick<Widget, "metric_ids">; d
       .map((m) => {
         const targets = data.targets[m.id];
         if (!hasTarget(m, targets)) return { m, facts: null };
-        const running = periodStart(today, m.period as Span, data.yearStart);
+        // No day: a day far ahead would count every period finished, so use the latest period with a value as the one under way.
+        const points = data.series[m.slug] ?? [];
+        const running = today ? periodStart(today, m.period as Span, data.yearStart) : points.reduce((late, p) => (p.period > late ? p.period : late), "");
         const waiting = new Set(data.pending?.[m.id] ?? []);
-        const finished = (data.series[m.slug] ?? []).filter((p) => !waiting.has(p.period) && p.period < running);
-        return { m, facts: streakOf(m, finished, targets, { today, yearStart: data.yearStart, method: data.attainmentMethod }) };
+        const finished = points.filter((p) => !waiting.has(p.period) && p.period < running);
+        return { m, facts: streakOf(m, finished, targets, { today: today ?? running, yearStart: data.yearStart, method: data.attainmentMethod }) };
       });
   }, [data, widget.metric_ids]);
   if (!rows.length) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="streak">There is no Metric here that you may see.</p>;

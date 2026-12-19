@@ -5,7 +5,7 @@ import "react-resizable/css/styles.css";
 import { pickable } from "@ziffr/core/metric-row";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
 import { BookOpen, Check, Eye, Home, Pin, LayoutDashboard, LayoutGrid, LayoutTemplate, MonitorPlay, Newspaper, Pencil, Plus, Presentation, Users } from "lucide-react";
 import { NewDashboardDialog } from "@/components/new-dashboard-dialog";
@@ -178,7 +178,9 @@ const NO_OFFERS: Record<number, RecordingOffer> = {};
 /** The Dashboards screen: the viewer's dashboards, the canvas of the current one and its Add widget panel. The page sends
  * the series of the widgets on it; widgets, editors and the panel fetch any other they need (ticket #125). */
 export function DashboardScreen(props: Props) {
-  const { data, ensure } = useCanvasSeries(props.data);
+  const { data: read, ensure } = useCanvasSeries(props.data);
+  // A live page carries no day of its own, so give its widgets the Workspace's day (not the browser's UTC day): a Workspace west of UTC is a day behind UTC for part of the evening.
+  const data = useMemo(() => (read.today || !props.today ? read : { ...read, today: props.today }), [read, props.today]);
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 

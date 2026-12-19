@@ -36,4 +36,15 @@ describe("Streak", () => {
     expect(html).toContain("No Target is set");
     expect(html).not.toContain("<img");
   });
+  it("a Workspace west of UTC at the day boundary: the day it is given decides, so November is still under way on 30 Nov evening (1 Dec UTC)", () => {
+    // 30 Nov 17:00 in Los Angeles is 1 Dec 01:00 UTC: the page hands over the Workspace day, 2026-11-30.
+    const html = renderToStaticMarkup(<Streak widget={{ metric_ids: [1] }} data={data({ today: "2026-11-30" })} />);
+    expect(html).not.toContain("November 2026: off target");
+    expect(html).toContain("2 in a row on target");
+  });
+  it("with no day at all the latest period counts as under way, never the browser's day", () => {
+    const html = renderToStaticMarkup(<Streak widget={{ metric_ids: [1] }} data={data({ today: undefined })} />);
+    expect(html).not.toContain("December 2026: on target"); // the latest period is under way
+    expect(html).toContain("November 2026: off target");
+  });
 });
