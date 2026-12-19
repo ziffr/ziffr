@@ -57,11 +57,11 @@ const unitKey = (u: string): string => (UNIT_ALIASES[u] ?? u).trim().toUpperCase
 // Number words up to ten (English, German; "one" and "ein" are pronoun and article, never read as numbers).
 const SMALL_WORDS: Record<string, number> = { zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, null: 0, zwei: 2, drei: 3, vier: 4, "fünf": 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
 const SMALL_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:one|eins?|eine[mnrs]?|${Object.keys(SMALL_WORDS).join("|")})(?![\\p{L}\\p{N}])`, "giu");
-const NUM = /(?<![\p{L}\p{N}.,])[-\u2212]?(?:\d{1,3}(?:[\u00a0\u202f '’]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?![\p{N}])/gu;
+const NUM = /(?<![\p{L}\p{N}.,])[-\u2010-\u2015\u2212]?(?:\d{1,3}(?:[\u00a0\u202f '’]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?![\p{N}])/gu;
 
 /** Every number a written token can mean: both readings where it is ambiguous ("1.234" is 1234 in English style and 1.234 in German), none where it is malformed. */
 export function numberReadings(token: string): number[] {
-  if (/^[-\u2212]/.test(token)) return numberReadings(token.slice(1)).map((n) => -n);
+  if (/^[-\u2010-\u2015\u2212]/.test(token)) return numberReadings(token.slice(1)).map((n) => -n);
   const s = token.replace(/[\u00a0\u202f '’]/g, "");
   const dots = (s.match(/\./g) ?? []).length;
   const commas = (s.match(/,/g) ?? []).length;
@@ -128,7 +128,14 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter)
   const mon = `(?<![\\p{L}\\p{N}])(?:${MONTHS})\\.?`;
   let s = sentence.replace(ISO, " ");
   s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:Q[1-4]|H[12]|FY|GJ)(?:\\s?(${yr}(?:\\/\\d{2,4})?|\\d{2}(?:\\/\\d{2})?)(?![\\p{N}]))?`, "giu"), (m, y: string | undefined, off: number, str: string) => (y ? keepIfUnit(str.slice(off + m.length), y) : " "));
-  s = s.replace(new RegExp(`${mon}(?:\\s+\\d{1,2}(?:st|nd|rd|th)?,?(?![\\p{N}]))?(?:\\s+(${yr})(?![\\p{N}]))?`, "giu"), (m, y: string | undefined, off: number, str: string) => (y ? keepIfUnit(str.slice(off + m.length), y) : " "))
+  const namedEarly = [...facts.metrics.values()].some((f) => f.fetched && namedIn(sentence, f));
+  s = s.replace(new RegExp(`${mon}(?:\\s+(0?[1-9]|[12]\\d|3[01])(st|nd|rd|th)?,?(?![\\p{N}]))?(?:\\s+(${yr})(?![\\p{N}]))?`, "giu"), (m, d: string | undefined, suf: string | undefined, y: string | undefined, off: number, str: string) => {
+    const rest = str.slice(off + m.length);
+    // A day is a figure where a unit follows, or where a Metric is named and nothing (suffix, year) marks it as a date.
+    const keepDay = !!d && (unitFollows(rest) || (namedEarly && !suf && !y));
+    const keepYear = !!y && unitFollows(rest);
+    return ` ${keepDay ? d : ""} ${keepYear ? y : ""} `;
+  })
     .replace(new RegExp(`(?<![\\p{N}])\\d{1,2}(?:st|nd|rd|th)?\\.?\\s+(?:${MONTHS})\\.?(?![\\p{L}\\p{N}])`, "giu"), " ")
     // "in 2026": only after a preposition of time. "of" and "for" are no longer enough alone ("a total of 2050"); after a month or quarter the year is already part of that phrase.
     .replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:in|im|since|seit|during|bis|until|year|jahr)\\s+(${yr})(?!\\p{N}|[.,]\\p{N})`, "giu"), (m, y: string, off: number, str: string) => keepIfUnit(str.slice(off + m.length), y));
@@ -138,6 +145,11 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter)
   const tokens: { text: string; readings: number[]; start: number; end: number; word: boolean }[] = [];
   for (const m of s.matchAll(NUM)) tokens.push({ text: m[0], readings: numberReadings(m[0]), start: m.index!, end: m.index! + m[0].length, word: false });
   for (const m of s.matchAll(SMALL_RE)) { const n = SMALL_WORDS[m[0].toLowerCase()]; if (n !== undefined) tokens.push({ text: m[0], readings: [n], start: m.index!, end: m.index! + m[0].length, word: true }); }
+  // A dash or "minus" before the number (also before its currency sign) is a sign, unless it follows a digit or letter directly (a range, a compound).
+  for (const t of tokens) {
+    if (t.word || /^[-\u2010-\u2015\u2212]/.test(t.text)) continue;
+    if (/(?:^|[\s(])(?:[-\u2010-\u2015\u2212]|minus)\s*(?:\p{Sc}|[A-Za-z]{3})?\s*$/iu.test(s.slice(0, t.start))) t.readings = t.readings.map((n) => -n);
+  }
   // Any digit that is not part of a recognised token (glued to letters, "EUR412") cannot be checked.
   let rest = s; for (const t of tokens.filter((x) => !x.word)) rest = rest.slice(0, t.start) + " ".repeat(t.end - t.start) + rest.slice(t.end);
   if (/\p{N}/u.test(rest)) return null;
@@ -243,18 +255,17 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
     const mine: ShownFigure[] = [];
     const expanded: string[] = [];
     if (ok) for (const m of found) { const e = await expand(m.kind, m.slug, m.period, facts, w, lang, mine); if (e === null) { ok = false; break; } expanded.push(neutraliseBraces(e)); }
-    // The model's own words, with every marker as a single mark: the rules of `compose.ts` that stay (links, causes) and the typed-number check.
+    // The checks run on the text the reader will see: markup stripped and spacing settled once, before anything is judged (spans like <Orders> and images fail outright).
+    const model = ok ? stripMarkup(s.replace(BRACES_G, " ")).replace(/\s+([.,;:!?)])(?=\s|$)/g, "$1").replace(/\(\s+/g, "(").replace(/\s+/g, " ").trim() : "";
+    if (ok && (/<[^>]*>|!\[|<\//.test(s) || hasLink(s) || hasLink(despaced(s)) || hasLink(model) || hasLink(despaced(model)))) ok = false;
     if (ok) {
-      const bare = s.replace(SENTINELS, " ");
+      const bare = model.replace(SENTINELS, " ");
       const roman = /[Ⅰ-ⅿ]/.test(sentence);
-      if (roman || hasLink(s) || hasLink(despaced(s)) || CAUSE.test(bare) || CHANGE_WORDS.test(bare)) ok = false;
+      if (roman || CAUSE.test(bare) || CHANGE_WORDS.test(bare)) ok = false;
       else { const typed = await checkTyped(bare, facts, w); if (typed === null) ok = false; else mine.push(...typed); }
     }
     let final = "";
     if (ok) {
-      const model = stripMarkup(s.replace(BRACES_G, " ")).replace(/\s+([.,;:!?)])(?=\s|$)/g, "$1").replace(/\(\s+/g, "(");
-      // The link check runs again on the text as it will be sent (markers still in place), after the stripping and the spacing.
-      if (hasLink(model) || hasLink(despaced(model))) ok = false;
       final = model.replace(SENTINELS, (c) => expanded[c.charCodeAt(0) - SENTINEL_BASE] ?? "").replace(/ {2,}/g, " ").trim();
       if (!final) ok = false;
     }

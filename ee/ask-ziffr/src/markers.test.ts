@@ -286,6 +286,23 @@ describe("review fixes: links, hidden numbers, signs and currencies", () => {
   });
 });
 
+describe("second review: days, dashes and markup", () => {
+  const f = facts(metric({ slug: "conv", name: "Conversion", unit: "%", values: new Map([["2026-11-01", 12]]) }), metric({ slug: "revenue", name: "Revenue", unit: "EUR", values: new Map([["2026-11-01", 77]]) }), metric({ slug: "cash", name: "Cash", unit: "EUR", values: new Map([["2026-11-01", -500]]) }));
+  it("a day next to a unit or a named Metric is a figure", async () => {
+    expect((await run("Conversion in November 45%.", f)).unchecked).toBe(true);
+    expect((await run("Revenue in November 99 EUR.", f)).unchecked).toBe(true);
+    expect((await run("Conversion in November 12%.", f)).unchecked).toBe(false);
+  });
+  it("every way of writing a minus counts", async () => {
+    for (const x of ["-\u20ac500", "-EUR 500", "- 500 EUR", "\u2013500 EUR", "minus 500 EUR", "\u2212 500 EUR"]) expect((await run(`Cash in November 2026: ${x}.`, f)).unchecked, x).toBe(false);
+    for (const x of ["\u20ac500", "EUR 500", "500 EUR"]) expect((await run(`Cash in November 2026: ${x}.`, f)).unchecked, x).toBe(true);
+  });
+  it("markup spans and images fail", async () => {
+    expect((await run("Profit is 390 <Orders>.")).unchecked).toBe(true);
+    expect((await run("Orders ![x](y) are up.")).unchecked).toBe(true);
+  });
+});
+
 describe("numberReadings", () => {
   const rows: [string, number[]][] = [
     ["1234", [1234]], ["1,234", [1234, 1.234]], ["1.234", [1234, 1.234]], ["1.234,50", [1234.5]], ["1,234.50", [1234.5]], ["12,5", [12.5]], ["0.500", [0.5]],
