@@ -37,7 +37,7 @@ const KINDS = Object.keys(KIND_LABEL) as AlertKind[];
 const numberOf = (c: AlertCondition | undefined): string => (!c ? "" : c.kind === "at_or_above" || c.kind === "below" ? c.value : c.kind === "share_of_target" || c.kind === "changed_more" ? c.share : "");
 
 /** The form for one Alert: its condition, way of delivery and the option. Makes it, or changes `initial`. */
-function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeams, webhooks, onDone }: { metricId: number; initial?: MyAlert; choices?: AlertChoices; offerTeams?: boolean; webhooks: WebhookChoice[]; onDone: () => void }) {
+function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeams, deliveries = choices?.deliveries, webhooks, onDone }: { metricId: number; initial?: MyAlert; choices?: AlertChoices; offerTeams?: boolean; /** The ways this person can be reached on here (their own list). */ deliveries?: AlertDelivery[]; webhooks: WebhookChoice[]; onDone: () => void }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   const unavailable = choices?.unavailable ?? {};
@@ -80,8 +80,9 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
         <Field className="gap-1">
           <FieldLabel htmlFor="alert-delivery">Tell me by</FieldLabel>
           <NativeSelect id="alert-delivery" className="w-full" value={delivery} onChange={(e) => setDelivery(e.target.value as AlertDelivery)}>
-            {(Object.keys(DELIVERY_WORDS) as AlertDelivery[]).filter((d) => d !== "teams" || offerTeams || initial?.delivery === "teams").map((d) => <NativeSelectOption key={d} value={d}>{DELIVERY_WORDS[d]}</NativeSelectOption>)}
+            {(Object.keys(DELIVERY_WORDS) as AlertDelivery[]).filter((d) => deliveries ? deliveries.includes(d) || initial?.delivery === d : d !== "teams" || offerTeams || initial?.delivery === d).map((d) => <NativeSelectOption key={d} value={d}>{DELIVERY_WORDS[d]}{deliveries && !deliveries.includes(d) ? " (not connected)" : ""}</NativeSelectOption>)}
           </NativeSelect>
+          {deliveries && initial && !deliveries.includes(initial.delivery) && <FieldDescription className="text-xs">You are no longer connected to {DELIVERY_WORDS[initial.delivery]} here, so this Alert cannot reach you there. Connect it under Your channels, or pick another way.</FieldDescription>}
           <FieldDescription className="text-xs">&ldquo;My usual way&rdquo; follows your Delivery Preference.</FieldDescription>
         </Field>
         {!offered && kind !== "missing_after_due" && (
@@ -110,7 +111,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
 
 /** The person's Alerts, each with its state, why it is paused, and Pause or Resume, Edit and Delete. With `showMetric`
  * (Your settings) each names its Metric. */
-export function AlertRows({ alerts, showMetric, choices, offerTeams, webhooks = [] }: { alerts: MyAlert[]; showMetric?: boolean; choices?: AlertChoices; /** Whether the server offers Teams, where no `choices` say so. */ offerTeams?: boolean; webhooks?: WebhookChoice[] }) {
+export function AlertRows({ alerts, showMetric, choices, offerTeams, deliveries, webhooks = [] }: { alerts: MyAlert[]; showMetric?: boolean; choices?: AlertChoices; /** The ways this person can be reached on here, where no `choices` say so. */ deliveries?: AlertDelivery[]; /** Whether the server offers Teams, where no `choices` say so. */ offerTeams?: boolean; webhooks?: WebhookChoice[] }) {
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState<number | null>(null);
   const router = useRouter();
@@ -133,7 +134,7 @@ export function AlertRows({ alerts, showMetric, choices, offerTeams, webhooks = 
               <Button variant="ghost" size="icon-sm" className="text-muted-foreground" disabled={pending} aria-label="Delete the Alert" onClick={() => run(() => deleteAlert(a.id), "Alert deleted")}><Trash2 aria-hidden /></Button>
             </div>
           </div>
-          {editing === a.id && <div className="border-t border-border pt-3"><AlertForm metricId={a.metric.id} initial={a} choices={choices} offerTeams={offerTeams} webhooks={webhooks} onDone={() => setEditing(null)} /></div>}
+          {editing === a.id && <div className="border-t border-border pt-3"><AlertForm metricId={a.metric.id} initial={a} choices={choices} offerTeams={offerTeams} deliveries={deliveries} webhooks={webhooks} onDone={() => setEditing(null)} /></div>}
         </li>
       ))}
     </ul>

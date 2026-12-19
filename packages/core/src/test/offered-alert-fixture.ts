@@ -19,7 +19,9 @@ export async function offeredAlertIn(target: { id: string }, member: string, via
   await must(db().from("workspaces").update({ organisation_id: await organisationIdOf(src.id), accepts_offers: true }).eq("id", target.id));
   await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
   await must(db().from("offers").insert({ source_workspace_id: src.id, target_workspace_id: target.id, metric_id: metric.id, created_by: owner }));
-  const alertId = await createOfferedAlert({ personId: member, workspaceId: target.id, role: "member" }, { metricId: metric.id, condition: { kind: "at_or_above", value: "15" }, delivery: via });
+  const alertId = await createOfferedAlert({ personId: member, workspaceId: target.id, role: "member" }, { metricId: metric.id, condition: { kind: "at_or_above", value: "15" }, delivery: "usual" });
+  // The way is set straight in the table: the core refuses a chat app the person is not linked to, and these tests are about sending.
+  await must(db().from("alerts").update({ delivery: via }).eq("id", alertId));
   return {
     alertId, metricId: metric.id,
     fire: () => checkAlerts(metric.id),
