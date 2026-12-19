@@ -1,0 +1,249 @@
+// Figure Markers and the figure check of the Ask Ziffr dialog (GLOSSARY: Ask Ziffr, Figure Marker, Metric, Period, Number Style, Target, Takeaway;
+// spec 0128, "The marker and figure-check rule"). The model's final reply is plain text that may hold markers such as
+// `{{figure:orders:2026-10-01}}`; Ziffr replaces each by the value it read in THIS turn, in the Workspace's Number Style and the Metric's own unit.
+// A number the model types itself is allowed only if it exactly equals a figure read in the same turn and the sentence names the same Metric,
+// unit and period; any other sentence becomes "I could not check part of this", once per reply. Markers are expanded only here, in the model's
+// final text; `neutraliseBraces` is what the loop applies to everything else that reaches the model (question, history, tool results), so a Metric
+// called `{{figure:revenue:latest}}` is data and expands nothing. Kept from the Writer's rules (`compose.ts`): links, images, markup, mentions and
+// invisible characters are stripped, and a cause is never stated. Pure but for the writer it is handed: no database, no network.
+import { CAUSE, CHANGE_WORDS, MAGNITUDE, MULTIPLES, NUMBER_WORDS, ROMAN, UNCHECKED, hasLink, plain, stripMarkup, type Writer } from "./compose";
+import type { Facts, MetricFact } from "./tools";
+
+/** Said in place of anything that could not be checked, in German. */
+export const UNCHECKED_DE = "Einen Teil davon konnte ich nicht prüfen";
+/** The most markers one reply may hold; a marker beyond it makes its sentence unchecked. */
+export const MAX_MARKERS = 12;
+/** The most characters of one reply Ziffr lets through (spec 0128: 1,200). */
+export const MAX_REPLY_CHARS = 1200;
+/** The most characters of model text looked at; the rest is dropped as unchecked, which bounds the work on hostile input. */
+const MAX_INPUT_CHARS = 20_000;
+
+/** What a tool returned for one Metric in this turn, with the optional extras the checks use: Other Names, Targets and Attainments by period start. */
+export type MarkerMetric = MetricFact & { otherNames?: string[]; targets?: Map<string, number>; attainments?: Map<string, number> };
+/** Everything read in this turn (never remembered turns): the Metrics, with their values, and the Takeaways noted. */
+export type MarkerFacts = { metrics: Map<string, MarkerMetric>; takeaways: Facts["takeaways"] };
+/** The Writer of `compose.ts` plus the period code the checks need: the period before one, and the period starts a sentence names (optional; without it only names the Writer writes, or ISO dates, are recognised). */
+export type MarkerWriter = Writer & { previous(f: MetricFact, start: string): Promise<string | null>; periodsIn?(f: MetricFact, sentence: string): string[] | Promise<string[]> };
+/** What Ziffr showed as a figure: a marker it expanded or a typed number it matched, for the "figures shown" line. */
+export type ShownFigure = { kind: "figure" | "change" | "target" | "typed" | "takeaway"; slug: string | null; period: string | null; text: string };
+/** The checked reply: its text, the figures shown, and whether any sentence was replaced (all=true when every sentence was, so the caller adds the Metric link). */
+export type MarkerResult = { text: string; shown: ShownFigure[]; unchecked: boolean; allUnchecked: boolean; markers: number };
+/** How the reply is checked: the language of Ziffr's fixed words and numbers (the Workspace's Number Style), and the length cap. */
+export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number };
+
+const MARKER = /\{\{(?:(figure|change|target):([a-z0-9-]{1,120}):(\d{4}-\d{2}-\d{2}|latest)|takeaway:(t\d{1,3}))\}\}/g;
+// Brace look-alikes that NFKC does not fold to `{` or `}`; the ASCII braces and these are never allowed to stay in a sentence.
+const BRACES = /[{}\u2774\u2775\u2983\u2984\u2987\u2988\u23A7-\u23AD\u3014\u3015]/u;
+const BRACES_G = new RegExp(BRACES.source, "gu");
+const SENTINEL_BASE = 0xe100;
+const sentinel = (i: number): string => String.fromCharCode(SENTINEL_BASE + i);
+const SENTINELS = new RegExp(`[\\uE100-\\uE1${(MAX_MARKERS - 1).toString(16).padStart(2, "0")}]`, "g");
+
+/** Turns `{{` into `{ {` (and look-alike braces into plain ones first) in text that goes to the model, so remembered or tool text can never form a marker. */
+export function neutraliseBraces(s: string): string {
+  return plain(s).replace(/[\u2774\u2983\u2987\u23A7\u23A8\u23A9\u3014]/gu, "{").replace(/[\u2775\u2984\u2988\u23AB\u23AC\u23AD\u3015]/gu, "}").replace(/\{(?=\{)/g, "{ ").replace(/\}(?=\})/g, "} ");
+}
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const sorted = (m: Map<string, number>): string[] => [...m.keys()].sort();
+const ISO = /\b\d{4}-\d{2}-\d{2}\b/g;
+const MONTHS = "jan(?:uary|uar)?|feb(?:ruary|ruar)?|mar(?:ch)?|märz|mär|apr(?:il)?|may|mai|june?|juni?|july?|juli?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|dez(?:ember)?";
+// Words and signs that stand for a unit next to a number.
+const UNIT_ALIASES: Record<string, string> = { "€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY", "%": "%" };
+const unitKey = (u: string): string => (UNIT_ALIASES[u] ?? u).trim().toUpperCase();
+// Number words up to ten (English, German; "one" and "ein" are pronoun and article, never read as numbers).
+const SMALL_WORDS: Record<string, number> = { zero: 0, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, null: 0, zwei: 2, drei: 3, vier: 4, "fünf": 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
+const SMALL_RE = new RegExp(`(?<![\\p{L}\\p{N}])(?:one|eins?|eine[mnrs]?|${Object.keys(SMALL_WORDS).join("|")})(?![\\p{L}\\p{N}])`, "giu");
+const NUM = /(?<![\p{L}\p{N}.,])(?:\d{1,3}(?:[\u00a0\u202f '’]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)*)(?![\p{N}])/gu;
+
+/** Every number a written token can mean: both readings where it is ambiguous ("1.234" is 1234 in English style and 1.234 in German), none where it is malformed. */
+export function numberReadings(token: string): number[] {
+  const s = token.replace(/[\u00a0\u202f '’]/g, "");
+  const dots = (s.match(/\./g) ?? []).length;
+  const commas = (s.match(/,/g) ?? []).length;
+  const out = (x: string): number[] => { const n = Number(x); return Number.isFinite(n) ? [n] : []; };
+  if (!dots && !commas) return out(s);
+  if (dots && commas) {
+    const last = Math.max(s.lastIndexOf("."), s.lastIndexOf(","));
+    const dec = s[last], th = dec === "." ? "," : ".";
+    const head = s.slice(0, last), tail = s.slice(last + 1);
+    if (head.includes(dec) || !/^\d+$/.test(tail) || !new RegExp(`^\\d{1,3}(?:\\${th}\\d{3})+$`).test(head)) return [];
+    return out(`${head.split(th).join("")}.${tail}`);
+  }
+  const sep = dots ? "." : ",";
+  const parts = s.split(sep);
+  const grouped = parts.slice(1).every((p) => /^\d{3}$/.test(p)) && /^\d{1,3}$/.test(parts[0]) && parts[0] !== "0";
+  if (parts.length > 2) return grouped ? out(parts.join("")) : [];
+  const dec = out(`${parts[0]}.${parts[1]}`);
+  return grouped ? [...out(parts.join("")), ...dec] : dec;
+}
+
+/** One value read in this turn that a typed number may equal. */
+type Entry = { slug: string; period: string | null; value: number; unit: string | null; latest: boolean; metric: MarkerMetric };
+
+function entriesOf(facts: MarkerFacts): Entry[] {
+  const out: Entry[] = [];
+  for (const f of facts.metrics.values()) {
+    if (!f.fetched) continue;
+    const last = sorted(f.values).pop() ?? null;
+    for (const [p, v] of f.values) out.push({ slug: f.slug, period: p, value: v, unit: f.unit, latest: p === last, metric: f });
+    for (const [p, v] of f.targets ?? []) out.push({ slug: f.slug, period: p, value: v, unit: f.unit, latest: p === last, metric: f });
+    // An Attainment is a percentage of the target, so its unit is "%".
+    for (const [p, v] of f.attainments ?? []) out.push({ slug: f.slug, period: p, value: v, unit: "%", latest: p === last, metric: f });
+  }
+  return out;
+}
+
+const namedIn = (sentence: string, f: MarkerMetric): boolean =>
+  [f.name, ...(f.otherNames ?? [])].some((n) => n.trim().length >= 2 && new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(n.trim())}(?![\\p{L}\\p{N}])`, "iu").test(sentence));
+
+async function periodsNamed(w: MarkerWriter, f: MarkerMetric, sentence: string): Promise<Set<string>> {
+  if (w.periodsIn) return new Set(await w.periodsIn(f, sentence));
+  const out = new Set<string>(sentence.match(ISO) ?? []);
+  const low = sentence.toLowerCase();
+  for (const p of [...f.values.keys(), ...(f.targets?.keys() ?? [])]) if (low.includes(w.period(f, p).toLowerCase())) out.add(p);
+  return out;
+}
+
+/** The unit sign right next to a number token ("EUR", "€", "%"), or null; a plain unit word ("units", "orders") is not checked, a sign must be the Metric's own unit. */
+function adjacentUnit(s: string, start: number, end: number): { sign: string | null } {
+  const after = /^\s?(%|\u2030|[€$£¥]|[A-Z]{3}(?![A-Za-z])|[A-Za-z]{1,20})/.exec(s.slice(end));
+  const before = /([€$£¥]|(?<![A-Za-z])[A-Z]{3})\s?$/.exec(s.slice(Math.max(0, start - 5), start));
+  const a = after?.[1];
+  const sign = before?.[1] ?? (a && /^(?:%|\u2030|[€$£¥]|[A-Z]{3})$/.test(a) ? a : null);
+  return { sign };
+}
+
+/** Checks the numbers a sentence types itself against what was read; returns the figures matched, or null where any number fails (spec 0128, rules 1 to 8). */
+async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter): Promise<ShownFigure[] | null> {
+  // A period phrase's own numbers are not figures: ISO dates, Q3 and FY26, a year after a month, "in", "of" or a quarter, a day next to a month name.
+  let s = sentence.replace(ISO, " ").replace(/(?<![\p{L}\p{N}])(?:Q[1-4]|FY|GJ|H[12])\s?(?:\d{2,4}(?:\/\d{2,4})?)?(?![\p{N}])/giu, " ");
+  s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${MONTHS})\\.?\\s+(?:\\d{1,2}(?:st|nd|rd|th)?,?\\s+)?(?:(?:19|20)\\d{2})?(?![\\p{N}])`, "giu"), " ")
+    .replace(new RegExp(`(?<![\\p{N}])\\d{1,2}(?:st|nd|rd|th)?\\.?\\s+(?:${MONTHS})\\.?(?:\\s+(?:19|20)\\d{2})?(?![\\p{L}\\p{N}])`, "giu"), " ")
+    .replace(/(?<![\p{L}\p{N}])(?:in|im|of|von|year|jahr|since|seit|during|for|bis|until)\s+(?:19|20)\d{2}(?!\p{N}|[.,]\p{N})/giu, " ");
+  const all = entriesOf(facts);
+  const named = [...facts.metrics.values()].filter((f) => f.fetched && namedIn(s, f));
+  // Small number words count as figures only where the sentence is about a Metric or holds a unit sign.
+  const tokens: { text: string; readings: number[]; start: number; end: number; word: boolean }[] = [];
+  for (const m of s.matchAll(NUM)) tokens.push({ text: m[0], readings: numberReadings(m[0]), start: m.index!, end: m.index! + m[0].length, word: false });
+  for (const m of s.matchAll(SMALL_RE)) { const n = SMALL_WORDS[m[0].toLowerCase()]; if (n !== undefined) tokens.push({ text: m[0], readings: [n], start: m.index!, end: m.index! + m[0].length, word: true }); }
+  // Any digit that is not part of a recognised token (glued to letters, "EUR412") cannot be checked.
+  let rest = s; for (const t of tokens.filter((x) => !x.word)) rest = rest.slice(0, t.start) + " ".repeat(t.end - t.start) + rest.slice(t.end);
+  if (/\p{N}/u.test(rest)) return null;
+  const withoutSmall = s.replace(SMALL_RE, " ");
+  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || NUMBER_WORDS.test(withoutSmall)) return null;
+  const shown: ShownFigure[] = [];
+  const periodCache = new Map<string, Set<string>>();
+  for (const t of tokens) {
+    if (!t.readings.length) return null;
+    const unit = adjacentUnit(s, t.start, t.end);
+    const small = !t.text.includes(".") && !t.text.includes(",") && t.readings.every((n) => Number.isInteger(n) && n >= 0 && n <= 10);
+    // A small count of the model's own ("two Metrics"): no Metric named, no unit sign next to it.
+    if (small && !named.length && !unit.sign) continue;
+    if (t.word && !named.length && !unit.sign) continue;
+    const hits: Entry[] = [];
+    for (const f of named) {
+      let periods = periodCache.get(f.slug);
+      if (!periods) { periods = await periodsNamed(w, f, sentence); periodCache.set(f.slug, periods); }
+      for (const e of all) {
+        if (e.slug !== f.slug || !t.readings.includes(e.value)) continue;
+        if (unit.sign && (!e.unit || unitKey(e.unit) !== unitKey(unit.sign))) continue;
+        if (periods.size ? !(e.period && periods.has(e.period)) : !e.latest) continue;
+        hits.push(e);
+      }
+    }
+    // Rule 6: two Metrics or two periods with the same value pass only where the rules above pick one.
+    const picks = new Set(hits.map((e) => `${e.slug}|${e.period}`));
+    if (picks.size !== 1) return null;
+    shown.push({ kind: "typed", slug: hits[0].slug, period: hits[0].period, text: t.text });
+  }
+  return shown;
+}
+
+const latestOf = (f: MarkerMetric): string | null => sorted(f.values).pop() ?? null;
+const inRead = (f: MetricFact, p: string): boolean => f.ranges.some(([lo, hi]) => p >= lo && p <= hi);
+
+/** Resolves one exact marker to the text Ziffr writes, or null where it cannot be checked. */
+async function expand(kind: string, slug: string, period: string, facts: MarkerFacts, w: MarkerWriter, lang: "en" | "de", shown: ShownFigure[]): Promise<string | null> {
+  if (kind === "takeaway") {
+    const t = facts.takeaways.get(slug);
+    if (!t || !t.text) return null;
+    shown.push({ kind: "takeaway", slug: null, period: null, text: slug });
+    return `${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`;
+  }
+  const f = facts.metrics.get(slug);
+  if (!f?.fetched) return null;
+  const p = period === "latest" ? latestOf(f) : await w.resolve(f, period);
+  const none = lang === "de" ? "kein Wert erfasst" : "no value recorded";
+  if (!p) return period === "latest" && f.ranges.length && kind === "figure" ? none : null;
+  if (kind === "figure") {
+    const v = f.values.get(p);
+    if (v !== undefined) { const text = w.value(f, v); shown.push({ kind: "figure", slug, period: p, text }); return text; }
+    // "No value recorded" is said only for a period inside a range that was actually read; a period never read makes the sentence unchecked.
+    return inRead(f, p) ? none : null;
+  }
+  if (kind === "target") {
+    const v = f.targets?.get(p);
+    if (v === undefined) return null;
+    const text = w.value(f, v); shown.push({ kind: "target", slug, period: p, text }); return text;
+  }
+  // change: Ziffr's own computation against the period before, never the model's.
+  const cur = f.values.get(p);
+  const before = await w.previous(f, p);
+  const prev = before ? f.values.get(before) : undefined;
+  if (cur === undefined || prev === undefined || prev === 0) return null;
+  const pct = Math.round(((cur - prev) / Math.abs(prev)) * 1000) / 10;
+  const num = (x: number): string => (lang === "de" ? Math.abs(x).toFixed(1).replace(".", ",") : Math.abs(x).toFixed(1));
+  const text = pct === 0 ? (lang === "de" ? "unverändert" : "unchanged")
+    : lang === "de" ? `um ${num(pct)} % ${pct > 0 ? "gestiegen" : "gesunken"}` : `${pct > 0 ? "up" : "down"} ${num(pct)}%`;
+  shown.push({ kind: "change", slug, period: p, text });
+  return text;
+}
+
+/** Checks the model's final reply: expands exact markers from this turn's reads, checks every typed number, replaces any sentence that fails by one "I could not check part of this", and says which figures were shown. */
+export async function checkDialogText(raw: string, facts: MarkerFacts, w: MarkerWriter, opts: MarkerOptions = {}): Promise<MarkerResult> {
+  const lang = opts.lang ?? "en";
+  const maxChars = opts.maxChars ?? MAX_REPLY_CHARS;
+  const line = `${lang === "de" ? UNCHECKED_DE : UNCHECKED}.`;
+  // Names and Takeaway words from tools are data: wherever the model echoes one, its braces are made inert before any marker is looked for.
+  let text = plain(raw.slice(0, MAX_INPUT_CHARS)).replace(SENTINELS, " ").replace(/[\uE000-\uF8FF]/g, " ");
+  const datas = [...facts.metrics.values()].flatMap((f) => [f.name, ...(f.otherNames ?? [])]).concat([...facts.takeaways.values()].flatMap((t) => [t.text, t.footer ?? ""]));
+  for (const d of datas) if (d && BRACES.test(d.normalize("NFKC")) && text.includes(d.normalize("NFKC"))) text = text.split(d.normalize("NFKC")).join(neutraliseBraces(d));
+  const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
+  const out: string[] = [];
+  const shown: ShownFigure[] = [];
+  let failed = 0, good = 0, markers = 0, chars = 0, lineAt = -1;
+  const fail = () => { failed++; if (lineAt < 0) { lineAt = out.length; out.push(line); chars += line.length; } };
+  for (const sentence of sentences) {
+    const found: { kind: string; slug: string; period: string }[] = [];
+    let ok = true;
+    let s = ` ${sentence} `.replace(MARKER, (_m, kind?: string, slug?: string, period?: string, ref?: string) => {
+      if (markers >= MAX_MARKERS || found.length >= MAX_MARKERS) { ok = false; return " "; }
+      markers++;
+      found.push(kind ? { kind, slug: slug!, period: period! } : { kind: "takeaway", slug: ref!, period: "" });
+      return ` ${sentinel(found.length - 1)} `;
+    });
+    // Anything that still looks like a marker, nested or malformed, makes the sentence unchecked: nothing is smuggled through it.
+    if (BRACES.test(s)) ok = false;
+    const mine: ShownFigure[] = [];
+    const expanded: string[] = [];
+    if (ok) for (const m of found) { const e = await expand(m.kind, m.slug, m.period, facts, w, lang, mine); if (e === null) { ok = false; break; } expanded.push(neutraliseBraces(e)); }
+    // The model's own words, with every marker as a single mark: the rules of `compose.ts` that stay (links, causes) and the typed-number check.
+    if (ok) {
+      const bare = s.replace(SENTINELS, " ");
+      const roman = /[Ⅰ-ⅿ]/.test(sentence);
+      if (roman || hasLink(s) || CAUSE.test(bare) || CHANGE_WORDS.test(bare)) ok = false;
+      else { const typed = await checkTyped(bare, facts, w); if (typed === null) ok = false; else mine.push(...typed); }
+    }
+    let final = "";
+    if (ok) {
+      final = stripMarkup(s.replace(BRACES_G, " ")).replace(SENTINELS, (c) => expanded[c.charCodeAt(0) - SENTINEL_BASE] ?? "").replace(/\s+([.,;:!?)])/g, "$1").replace(/\(\s+/g, "(").replace(/ {2,}/g, " ").trim();
+      if (!final) ok = false;
+    }
+    if (ok && chars + final.length + (out.length ? 1 : 0) > maxChars) { fail(); break; }
+    if (!ok) { fail(); continue; }
+    good++; chars += final.length + 1; out.push(final); shown.push(...mine);
+  }
+  if (sentences.length && raw.length > MAX_INPUT_CHARS) fail();
+  return { text: out.join(" "), shown, unchecked: failed > 0, allUnchecked: failed > 0 && good === 0, markers };
+}

@@ -55,12 +55,12 @@ async function figureLine(w: Writer, facts: Facts, metric: string, period: strin
 
 const INVISIBLE = /(?![\n\t])[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cc}]/gu;
 /** Writes a text in its plain form first (fullwidth letters and digits become ASCII, soft hyphens, joiners and variation selectors are gone), so no check is bypassed by look-alike characters. */
-const plain = (s: string): string => s.replace(INVISIBLE, "").normalize("NFKC").replace(INVISIBLE, "");
+export const plain = (s: string): string => s.replace(INVISIBLE, "").normalize("NFKC").replace(INVISIBLE, "");
 // A link in any form: a `scheme:` token, or a token with a dot between letters or digits ("evil.example/x", "a.b"). No list of endings: any such token.
 const SCHEME = /\b[a-z][a-z0-9+.-]*:\S+/gi;
 const DOTTED = /\S*[\p{L}\p{N}-]\.\p{L}{2,}\S*/gu;
 /** Whether the text holds anything that could be a link or an address. */
-const hasLink = (s: string): boolean => new RegExp(SCHEME.source, "i").test(plain(s)) || new RegExp(DOTTED.source, "u").test(plain(s)) || /@\S/.test(plain(s));
+export const hasLink = (s: string): boolean => new RegExp(SCHEME.source, "i").test(plain(s)) || new RegExp(DOTTED.source, "u").test(plain(s)) || /@\S/.test(plain(s));
 
 /** Removes links, images, markup, @mentions and invisible characters from the model's words. */
 export function stripMarkup(raw: string): string {
@@ -86,7 +86,7 @@ const CAUSE_WORDS = [
   "parce que", "puisque", "car", "donc", "à cause", "grâce à", "par conséquent", "en raison de", "dû à",
   "porque", "pues", "por eso", "ya que", "debido a", "gracias a", "a causa de", "por lo tanto", "causa",
 ];
-const CAUSE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${CAUSE_WORDS.join("|")})(?![\\p{L}\\p{N}])`, "iu");
+export const CAUSE = new RegExp(`(?<![\\p{L}\\p{N}])(?:${CAUSE_WORDS.join("|")})(?![\\p{L}\\p{N}])`, "iu");
 // Numbers written as words (English, German, French, Spanish) would get past a check on digits. Any word that is, or in German is built from,
 // a number word; a sentence with one is dropped, with no attempt to check what it says.
 const NUMBER_WORD_LIST = [
@@ -96,9 +96,9 @@ const NUMBER_WORD_LIST = [
   "cero|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|trece|catorce|quince|veinte|veinti\\p{L}*|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|cientos|mil|millón|millones",
   "\\p{L}*(?:hundert|tausend|zig|ßig|zehn|zwölf)\\p{L}*",
 ].join("|");
-const NUMBER_WORDS = new RegExp(`(?<![\\p{L}\\p{N}])(?:${NUMBER_WORD_LIST})(?![\\p{L}\\p{N}])`, "iu");
+export const NUMBER_WORDS = new RegExp(`(?<![\\p{L}\\p{N}])(?:${NUMBER_WORD_LIST})(?![\\p{L}\\p{N}])`, "iu");
 // Magnitude words that follow no number ("millions") are dropped; with a number, the unit rule below drops them.
-const MAGNITUDE = /(?<![\p{L}\p{N}])(?:thousands?|millions?|billions?|trillions?|k|m|bn|bln|mn|mio|mrd|tsd|tausend|tausende|millionen|milliarden?|billionen)(?![\p{L}\p{N}])/iu;
+export const MAGNITUDE = /(?<![\p{L}\p{N}])(?:thousands?|millions?|billions?|trillions?|k|m|bn|bln|mn|mio|mrd|tsd|tausend|tausende|millionen|milliarden?|billionen)(?![\p{L}\p{N}])/iu;
 // Words that say a multiple, a fraction, an order or a count in another way than a digit. Substrings on purpose: a list of whole words would never be complete.
 const MULTIPLE_PARTS = [
   "fold", "doubl", "tripl", "quadrupl", "halv", "twice", "thrice", "half", "third", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "first", "second", "fourth",
@@ -106,11 +106,11 @@ const MULTIPLE_PARTS = [
   "verdoppel", "verdreifach", "halbiert", "halb", "fach", "hälfte", "drittel", "viertel", "fünftel", "zehntel", "achtel",
   "moiti", "tiers", "doble", "mitad",
 ];
-const MULTIPLES = new RegExp(MULTIPLE_PARTS.join("|"), "iu");
+export const MULTIPLES = new RegExp(MULTIPLE_PARTS.join("|"), "iu");
 // A Roman numeral of two letters or more (the single letter "I" is a word), standalone: "XV".
-const ROMAN = /(?<![\p{L}\p{N}])[IVXLCDM]{2,}(?![\p{L}\p{N}])/u;
+export const ROMAN = /(?<![\p{L}\p{N}])[IVXLCDM]{2,}(?![\p{L}\p{N}])/u;
 // A verb of change or causation ("so", "drove", "fueled", "contributed", "due") next to a Metric name says a cause without the word "cause". Best effort: the label over the reading and the lines Ziffr writes itself are the real defence.
-const CHANGE_WORDS = /(?<![\p{L}\p{N}])(?:so|driv\p{L}*|drove|fuel\p{L}*|contribut\p{L}*|resulting|results? from|due|owing|verursach\p{L}*|zurückzuführen|sodass|damit|déclench\p{L}*|debido)(?![\p{L}\p{N}])/iu;
+export const CHANGE_WORDS = /(?<![\p{L}\p{N}])(?:so|driv\p{L}*|drove|fuel\p{L}*|contribut\p{L}*|resulting|results? from|due|owing|verursach\p{L}*|zurückzuführen|sodass|damit|déclench\p{L}*|debido)(?![\p{L}\p{N}])/iu;
 /** Whether a sentence holds a numeral of any script, a currency symbol or code, a percent sign, or a number written in words. The reading is qualitative: every figure is written by Ziffr itself. */
 function unchecked(s: string): boolean {
   return /[\p{N}\p{Sc}%\u2030\u2031]/u.test(s) || /(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])/.test(s) || NUMBER_WORDS.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || MAGNITUDE.test(s);

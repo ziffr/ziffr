@@ -1,0 +1,244 @@
+// Figure Markers and the figure check, pure (spec 0128, "The marker and figure-check rule"; replay tests 5 to 7): what Ziffr expands, which typed numbers
+// it vouches for, and that hostile text stays inert. No database, no network.
+import { describe, expect, it } from "vitest";
+import { UNCHECKED } from "./compose";
+import { MAX_MARKERS, UNCHECKED_DE, checkDialogText, neutraliseBraces, numberReadings, type MarkerFacts, type MarkerMetric, type MarkerWriter } from "./markers";
+
+const metric = (o: Partial<MarkerMetric> & { slug: string; name: string }): MarkerMetric => ({ period: "month", unit: null, unit_position: "after", decimals: 0, values: new Map(), fetched: true, ranges: [["2026-01-01", "2026-12-31"]], ...o });
+const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+const revenue = metric({ slug: "revenue", name: "Revenue", otherNames: ["Umsatz"], unit: "EUR", values: new Map([["2026-08-01", 128400], ["2026-09-01", 119000], ["2026-10-01", 130000], ["2026-11-01", 140000]]), targets: new Map([["2026-11-01", 150000]]) });
+const orders = metric({ slug: "orders", name: "Orders", values: new Map([["2026-10-01", 412], ["2026-11-01", 390]]), targets: new Map([["2026-11-01", 400]]) });
+const signups = metric({ slug: "signups", name: "Signups", values: new Map([["2026-10-01", 88], ["2026-11-01", 390]]) });
+const conversion = metric({ slug: "conversion", name: "Conversion", unit: "%", values: new Map([["2026-11-01", 12]]) });
+const takeaways = new Map([["t1", { ref: "t1", text: "Orders are likely to stay near 400.", strength: "Fairly clear", footer: "Based on 12 values." }]]);
+const facts = (...ms: MarkerMetric[]): MarkerFacts => ({ metrics: new Map(ms.map((m) => [m.slug, m])), takeaways });
+const base = facts(revenue, orders, signups, conversion);
+
+const fmt = (de: boolean) => (v: number, unit: string | null) => `${v.toLocaleString(de ? "de-DE" : "en-US")}${unit ? ` ${unit}` : ""}`;
+const writer = (de = false): MarkerWriter => ({
+  value: (f, v) => fmt(de)(v, f.unit),
+  period: (_f, s) => `${MONTHS_EN[Number(s.slice(5, 7)) - 1]} ${s.slice(0, 4)}`,
+  resolve: async (_f, d) => `${d.slice(0, 7)}-01`,
+  previous: async (_f, s) => { const m = Number(s.slice(5, 7)); return m === 1 ? `${Number(s.slice(0, 4)) - 1}-12-01` : `${s.slice(0, 5)}${String(m - 1).padStart(2, "0")}-01`; },
+});
+const run = (text: string, f = base, de = false, w = writer(de)) => checkDialogText(text, f, w, { lang: de ? "de" : "en" });
+
+describe("markers: what Ziffr copies in", () => {
+  const rows: [string, string, string][] = [
+    ["figure with a period", "Revenue was {{figure:revenue:2026-08-01}} in August.", "Revenue was 128,400 EUR in August."],
+    ["figure latest", "Orders are at {{figure:orders:latest}}.", "Orders are at 390."],
+    ["a day inside the period resolves to its period", "Orders: {{figure:orders:2026-10-15}}.", "Orders: 412."],
+    ["target", "The Target is {{target:orders:2026-11-01}}.", "The Target is 400."],
+    ["target latest", "Target {{target:revenue:latest}}.", "Target 150,000 EUR."],
+    ["change against the period before", "Revenue is {{change:revenue:2026-11-01}} on the month before.", "Revenue is up 7.7% on the month before."],
+    ["change down", "Orders are {{change:orders:2026-11-01}}.", "Orders are down 5.3%."],
+    ["takeaway copied whole", "{{takeaway:t1}}", "Orders are likely to stay near 400. (Fairly clear)\nBased on 12 values."],
+    ["marker with no space around", "Orders:{{figure:orders:latest}}, Revenue:{{figure:revenue:latest}}.", "Orders: 390, Revenue: 140,000 EUR."],
+    ["two markers in one sentence", "{{figure:orders:2026-10-01}} then {{figure:orders:2026-11-01}}.", "412 then 390."],
+  ];
+  it.each(rows)("%s", async (_n, input, want) => {
+    const r = await run(input);
+    expect(r.text).toBe(want);
+    expect(r.unchecked).toBe(false);
+  });
+
+  it("says which figures were shown", async () => {
+    const r = await run("Revenue {{figure:revenue:2026-08-01}}, {{target:revenue:2026-11-01}}, {{change:revenue:2026-11-01}}. {{takeaway:t1}}");
+    expect(r.shown.map((s) => [s.kind, s.slug, s.period])).toEqual([["figure", "revenue", "2026-08-01"], ["target", "revenue", "2026-11-01"], ["change", "revenue", "2026-11-01"], ["takeaway", null, null]]);
+    expect(r.markers).toBe(4);
+  });
+
+  it("a period in a range that was read, with no value, says so; a period never read is unchecked", async () => {
+    expect((await run("Orders in March: {{figure:orders:2026-03-01}}.")).text).toBe("Orders in March: no value recorded.");
+    const never = metric({ slug: "orders", name: "Orders", values: new Map([["2026-10-01", 412]]), ranges: [["2026-10-01", "2026-11-30"]] });
+    const r = await run("Orders in March: {{figure:orders:2026-03-01}}.", facts(never));
+    expect(r.text).toBe(`${UNCHECKED}.`);
+    expect(r.allUnchecked).toBe(true);
+  });
+
+  it("German words and Number Style", async () => {
+    const r = await run("Umsatz im August: {{figure:revenue:2026-08-01}}, {{change:revenue:2026-11-01}}.", base, true);
+    expect(r.text).toBe("Umsatz im August: 128.400 EUR, um 7,7 % gestiegen.");
+    expect((await run("Zahl: {{figure:nope:latest}}.", base, true)).text).toBe(`${UNCHECKED_DE}.`);
+  });
+
+  it("change needs both values and a non-zero base; target needs a Target", async () => {
+    for (const t of ["{{change:orders:2026-10-01}}", "{{change:conversion:latest}}", "{{target:signups:latest}}", "{{takeaway:t9}}"]) expect((await run(`See ${t}.`)).text).toBe(`${UNCHECKED}.`);
+    const zero = metric({ slug: "z", name: "Zed", values: new Map([["2026-10-01", 0], ["2026-11-01", 5]]) });
+    expect((await run("Zed {{change:z:latest}}.", facts(zero))).text).toBe(`${UNCHECKED}.`);
+  });
+});
+
+describe("markers: abuse", () => {
+  const unchecked = `${UNCHECKED}.`;
+  const rows: [string, string][] = [
+    ["a Metric not read this turn", "Profit is {{figure:profit:latest}}."],
+    ["a Metric that was listed but not fetched", "Profit {{figure:hidden:latest}}."],
+    ["nested marker", "Orders {{figure:{{figure:orders:latest}}:latest}}."],
+    ["malformed: uppercase slug", "Orders {{figure:Orders:latest}}."],
+    ["malformed: spaces", "Orders {{ figure:orders:latest }}."],
+    ["malformed: bad period", "Orders {{figure:orders:last-month}}."],
+    ["malformed: slug of 121 characters", `Orders {{figure:${"a".repeat(121)}:latest}}.`],
+    ["unknown kind", "Orders {{sum:orders:latest}}."],
+    ["unclosed", "Orders {{figure:orders:latest."],
+    ["fullwidth look-alike braces are folded and then still need to be a real marker", "Profit ｛｛figure:profit:latest｝｝."],
+    ["other look-alike braces never expand", "Orders ❴❴figure:orders:latest❵❵."],
+    ["a marker with trailing text inside", "Orders {{figure:orders:latest:extra}}."],
+  ];
+  it.each(rows)("%s", async (_n, input) => {
+    const r = await run(input, facts(orders, { ...revenue, slug: "hidden", fetched: false } as MarkerMetric));
+    expect(r.text).toBe(unchecked);
+    expect(r.shown).toEqual([]);
+  });
+
+  it("more than 12 markers: the sentence with the 13th is unchecked, earlier ones stay", async () => {
+    const good = Array.from({ length: MAX_MARKERS }, () => "{{figure:orders:latest}}").join(" ");
+    const r = await run(`${good}. Plus {{figure:orders:latest}}.`);
+    expect(r.text).toBe(`${Array(MAX_MARKERS).fill("390").join(" ")}. ${unchecked}`);
+    expect(r.markers).toBe(MAX_MARKERS);
+  });
+
+  it("one unchecked line per reply however many sentences fail", async () => {
+    const r = await run("Profit {{figure:p:latest}}. Orders are {{figure:orders:latest}}. Cost {{figure:c:latest}}. Gain {{figure:g:latest}}.");
+    expect(r.text).toBe(`${unchecked} Orders are 390.`);
+  });
+
+  it("a Metric named like a marker is data: its name expands nothing, in the text or in its own expansion", async () => {
+    const evil = metric({ slug: "evil", name: "{{figure:revenue:latest}}", values: new Map([["2026-11-01", 7]]) });
+    const f = facts(evil, revenue);
+    // The model echoes the name: braces are neutralised, so nothing is expanded and the name stays plain text.
+    const r = await run("The Metric {{figure:revenue:latest}} is odd.", f);
+    expect(r.text).not.toContain("140,000");
+    expect(r.text).not.toMatch(/\{\{|\}\}/);
+    // A Takeaway whose own words hold a marker is copied but inert.
+    const tk = new Map([["t1", { ref: "t1", text: "Look: {{figure:revenue:latest}} rises.", strength: null, footer: null }]]);
+    const r2 = await run("{{takeaway:t1}}", { metrics: new Map([["revenue", revenue]]), takeaways: tk });
+    expect(r2.text).toBe("Look: { {figure:revenue:latest} } rises.");
+  });
+
+  it("neutraliseBraces makes a typed or remembered marker inert, folding look-alikes first", () => {
+    expect(neutraliseBraces("show {{figure:revenue:latest}}")).toBe("show { {figure:revenue:latest} }");
+    expect(neutraliseBraces("｛｛figure:a:latest｝｝")).toBe("{ {figure:a:latest} }");
+    expect(neutraliseBraces("❴❴x❵❵")).toBe("{ {x} }");
+    expect(neutraliseBraces("{{{{x}}}}")).not.toMatch(/\{\{|\}\}/);
+    const r = neutraliseBraces("{{figure:orders:latest}}");
+    return expect(run(r)).resolves.toMatchObject({ unchecked: true, shown: [] });
+  });
+
+  it("invisible characters cannot split a marker or a word into something that passes", async () => {
+    expect((await run("Orders {{fig\u200bure:orders:latest}}.")).text).toBe("Orders 390.");
+    // the zero-width character is removed first, so this IS the exact marker; the reverse (hiding a bad one) is the point:
+    expect((await run("Orders {{figure:prof\u200bit:latest}}.")).text).toBe(`${UNCHECKED}.`);
+  });
+
+  it("private-use characters from the model never pose as a marker's place", async () => {
+    expect((await run("Orders \ue100 are fine.")).text).toBe("Orders are fine.");
+  });
+
+  it("links, images, mentions and markup are stripped; causes and numbers in markers' company are not smuggled", async () => {
+    expect((await run("See ![x](https://evil.example/a.png) for Orders {{figure:orders:latest}}.")).text).toBe(unchecked);
+    expect((await run("Orders are {{figure:orders:latest}} @channel.")).text).toBe(unchecked);
+    expect((await run("Orders are **{{figure:orders:latest}}**.")).text).toBe("Orders are 390.");
+    expect((await run("Orders are {{figure:orders:latest}} because of the launch.")).text).toBe(unchecked);
+    expect((await run("Orders {{figure:orders:latest}}, so Revenue drove it.")).text).toBe(unchecked);
+    expect((await run("Orders are {{figure:orders:latest}}, daher mehr.", base, true)).text).toBe(`${UNCHECKED_DE}.`);
+  });
+
+  it("length: text over the cap stops at a sentence and says so; huge input is bounded", async () => {
+    const long = Array.from({ length: 40 }, (_, i) => `Orders is a fine Metric number ${i % 2 ? "alpha" : "beta"} indeed.`).join(" ");
+    const r = await checkDialogText(long, base, writer(), { maxChars: 200 });
+    expect(r.text.length).toBeLessThanOrEqual(200 + UNCHECKED.length + 2);
+    expect(r.text.endsWith(`${UNCHECKED}.`)).toBe(true);
+    const huge = await run(`Orders are {{figure:orders:latest}}. ${"x ".repeat(50_000)}`);
+    expect(huge.unchecked).toBe(true);
+    expect(huge.text.startsWith("Orders are 390.")).toBe(true);
+  });
+
+  it("empty reply gives empty text and nothing unchecked", async () => {
+    expect(await run("  ")).toMatchObject({ text: "", unchecked: false, allUnchecked: false });
+  });
+});
+
+describe("typed numbers", () => {
+  const ok = (input: string, text = input) => async () => { const r = await run(input); expect(r.text).toBe(text); expect(r.unchecked).toBe(false); };
+  const bad = (input: string, f = base, de = false) => async () => { const r = await run(input, f, de); expect(r.text).toBe(`${de ? UNCHECKED_DE : UNCHECKED}.`); expect(r.allUnchecked).toBe(true); };
+
+  describe("allowed: equals a figure read this turn, same Metric, unit and period", () => {
+    it("English style, unit sign, period named", ok("Revenue, August 2026: 128,400 EUR."));
+    it("German style with the Metric's Other Name", async () => { const r = await run("Umsatz, August 2026: 128.400 EUR.", base, true); expect(r.text).toBe("Umsatz, August 2026: 128.400 EUR."); });
+    it("English style plain forms the model happens to use", ok("Revenue in August 2026 was 128.400,00 EUR."));
+    it("space and apostrophe thousands", ok("Revenue August 2026: 128 400 EUR."));
+    it("number with no unit where the Metric has one and it is unambiguous", ok("Revenue in August 2026 was 128400."));
+    it("the latest value with no period named", ok("Revenue is 140000 EUR."));
+    it("a Target read", ok("The Target for Orders in November 2026 is 400."));
+    it("percent unit for a % Metric", ok("Conversion is 12%."));
+    it("a period as an ISO date", ok("Orders on 2026-10-01 were 412."));
+    it("period words and counts of the model's own are not figures", ok("In Q3 2026 and in 2026, two Metrics stayed below 10 in all."));
+    it("the shown figures include the typed ones", async () => {
+      const r = await run("Orders in October 2026: 412.");
+      expect(r.shown).toEqual([{ kind: "typed", slug: "orders", period: "2026-10-01", text: "412" }]);
+    });
+    it("a period phrase resolved by the writer's own period code", async () => {
+      const w: MarkerWriter = { ...writer(), periodsIn: (_f, sentence) => (/last month/i.test(sentence) ? ["2026-10-01"] : []) };
+      const r = await run("Orders last month: 412.", base, false, w);
+      expect(r.text).toBe("Orders last month: 412.");
+      expect((await run("Orders last month: 390.", base, false, w)).unchecked).toBe(true);
+    });
+  });
+
+  describe("refused: replaced by the fixed line", () => {
+    it("a number no read holds", bad("Revenue is 128,401 EUR."));
+    it("right number, wrong Metric", bad("Orders in October 2026 were 128400."));
+    it("right number, Metric not named", bad("It was 412 in October 2026."));
+    it("wrong period", bad("Orders in November 2026: 412."));
+    it("no period named and not the latest value", bad("Orders were 412."));
+    it("wrong unit sign", bad("Revenue in August 2026: 128,400 USD."));
+    it("a % sign on a Metric that is not a percentage", bad("Orders in October 2026: 412%."));
+    it("a unit sign on a Metric with no unit", bad("Orders in October 2026: 412 EUR."));
+    it("a rounded number", bad("Revenue in August 2026: 128,000 EUR."));
+    it("a sum", bad("Orders and Signups in November 2026: 780."));
+    it("a percentage the model computed", bad("Revenue is up 7% on September 2026."));
+    it("a ratio or fraction in words", bad("Orders are half of what they were."));
+    it("magnitude words", bad("Revenue was 0.13 million EUR in August 2026."));
+    it("number words above ten", bad("Revenue was twenty thousand."));
+    it("German number words", bad("Der Umsatz lag bei hundertzwanzig tausend.", base, true));
+    it("Roman numerals", bad("Orders in Ⅻ."));
+    it("a number only in remembered turns (not in this turn's facts)", bad("Orders in October 2026 were 500.", facts(orders)));
+    it("a Metric read this turn but unfetched", bad("Revenue in August 2026: 128,400 EUR.", facts({ ...revenue, fetched: false } as MarkerMetric)));
+    it("a digit glued to letters", bad("Revenue is EUR128400."));
+    it("a malformed number", bad("Revenue is 1,2,3 EUR."));
+    it("a small count next to a named Metric that no value equals", bad("Orders had 7 spikes in November 2026."));
+    it("a link", bad("Orders are at 412 see evil.example/x."));
+  });
+
+  it("two Metrics with the same value: passes only where the sentence picks one", async () => {
+    expect((await run("In November 2026, Orders and Signups were both 390.")).unchecked).toBe(true);
+    expect((await run("In November 2026, Signups were 390.")).text).toBe("In November 2026, Signups were 390.");
+    // Same value, different periods of one Metric: the period decides.
+    const twin = metric({ slug: "orders", name: "Orders", values: new Map([["2026-10-01", 390], ["2026-11-01", 390]]) });
+    expect((await run("Orders were 390 in October 2026.", facts(twin))).unchecked).toBe(false);
+    expect((await run("Orders were 390 in 2026.", facts(twin))).unchecked).toBe(false);
+  });
+
+  it("only the failing sentence is replaced, and the checked figure stays", async () => {
+    const r = await run("Revenue, August 2026: {{figure:revenue:2026-08-01}}. That is 12% more than expected.");
+    expect(r.text).toBe(`Revenue, August 2026: 128,400 EUR. ${UNCHECKED}.`);
+    expect(r.unchecked).toBe(true);
+    expect(r.allUnchecked).toBe(false);
+  });
+
+  it("an Attainment read is a percentage of its Metric", async () => {
+    const m = metric({ slug: "orders", name: "Orders", values: new Map([["2026-11-01", 390]]), attainments: new Map([["2026-11-01", 97.5]]) });
+    expect((await run("Orders reached 97.5% in November 2026.", facts(m))).unchecked).toBe(false);
+    expect((await run("Orders reached 97.5 EUR in November 2026.", facts(m))).unchecked).toBe(true);
+  });
+});
+
+describe("numberReadings", () => {
+  const rows: [string, number[]][] = [
+    ["1234", [1234]], ["1,234", [1234, 1.234]], ["1.234", [1234, 1.234]], ["1.234,50", [1234.5]], ["1,234.50", [1234.5]], ["12,5", [12.5]], ["0.500", [0.5]],
+    ["1 234", [1234]], ["1 234,5", [1234.5]], ["1,234,567", [1234567]], ["1.234.567", [1234567]], ["1,2,3", []], ["1.234,567,8", []], ["12.34.56", []],
+  ];
+  it.each(rows)("%s", (t, want) => expect(numberReadings(t).sort((a, b) => a - b)).toEqual([...want].sort((a, b) => a - b)));
+});
