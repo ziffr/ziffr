@@ -10,7 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "eval:ask-ziffr": "vitest run --config vitest.eval.config.ts"
+    "eval:ask-ziffr": "vitest run --config vitest.eval.config.ts",
+    "eval:ask-dialog": "vitest run --config vitest.eval-dialog.config.ts"
   },
   "dependencies": {
     "@ziffr/core": "workspace:*",

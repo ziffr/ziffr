@@ -10,6 +10,11 @@ const IGNORED_PATH = [
   /\.test\.(ts|tsx|mjs|js)$/,
   /(^|\/)(test|tests|__tests__|e2e|__fixtures__|fixtures)\//,
   /^apps\/web\/phone\/.*\.spec\.ts$/,
+  // Developer eval files of the Ask Ziffr dialog and its like: run by hand, never shipped to people.
+  /^ee\/[^/]+\/src\/evals-[^/]*\.ts$/,
+  // An Extension's README is documentation; the release-note check itself is repository tooling.
+  /^ee\/[^/]+\/README\.md$/,
+  /^scripts\/release-note-files(\.test)?\.mjs$/,
   // The Sales Agent (spec 0099) is not released or deployed yet; remove this line when it goes live, so its changes get notes.
   /^apps\/agent\//,
 ];

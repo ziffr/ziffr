@@ -65,7 +65,7 @@ const READS = /from\("observations"\)|from\("value_recordings"\)|from\("condense
 
 function sources(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
-    if (["node_modules", ".next", "dist", "test"].includes(name)) continue;
+    if (["node_modules", ".next", "dist", "test", "e2e"].includes(name)) continue;
     const p = join(dir, name);
     if (statSync(p).isDirectory()) sources(p, out);
     else if (/\.tsx?$/.test(name) && !/\.test\.tsx?$|\.d\.ts$/.test(name)) out.push(relative(root, p));
