@@ -22,7 +22,7 @@ Ziffr draws one Metric well and a few Metrics together less well. People keep as
 ## Rules for every widget here
 
 1. **Only what the viewer may see.** Each widget is drawn from a list of Metrics the person may see, read when drawn. A Metric they may not see leaves no name, no count, no "and 1 more", no hatched gap. Counts such as "12 more are steady" are the viewer's own.
-2. **A Snapshot, a Deck and a View Link carry only what is needed**, drawn from the Metric as it was, so a frozen widget never disagrees with its numbers. Text that belongs to a note follows the rules of that note.
+2. **A Snapshot, a Deck and a View Link carry only what is needed**, drawn from the Metric as it was, so a frozen widget never disagrees with its numbers. Text that belongs to a note follows the rules of that note. The one exception is the Headline in a Deck, which is live (see the owner's decisions at the end).
 3. **Colour is never the only signal.** Every status has a word and a sign or shape beside it. Tones come from the one rule the Goal tile uses (`stepTone`, Polarity and Design Tokens); nothing invents colours.
 4. **A missing value is never 0.** An empty period is blank or an empty ring, never counted as a miss and never the lightest shade.
 5. **A phone is a first-class card** (`docs/guides/phone-screens.md`): its own reflow, 44 px taps, no sideways page scroll, looked at in a real browser at 390 and 320 wide, light and dark. Large and wall-screen cards grow through the widget scale.
@@ -120,8 +120,10 @@ One or two sentences about the Metrics in a widget's choice: "Revenue is 3 % abo
 
 Tickets 3 to 7 do not depend on one another and can be built in parallel.
 
-## Open questions for the owner
+## Decisions by the owner (2026-12-19)
 
-1. **What changed: "since I last looked".** Does Ziffr remember when each person last looked (a new stored fact), or is the window a fixed choice (this week, this month, since a date)? A fixed choice stores nothing and is my recommendation for the first version.
-2. **Overdue board and View Links.** I propose never on a View Link (it names people). Agree?
-3. **Headline** in a Deck or a Snapshot is frozen text. Is that wanted, or should a Deck show it live?
+1. **What changed** uses a fixed window the viewer chooses (this week, this month, since a date). Ziffr stores nothing about when someone last looked.
+2. **The Overdue board is never carried by a View Link**, because it names people.
+3. **A Headline in a Deck is live:** it is worded again from the stored values each time the Deck is opened, by the same rules and for the viewer's own visibility. A Snapshot stays frozen, as a Snapshot always is: its Headline is the sentence as it was. This is the one exception to rule 2, and it is why a Deck's Headline never names a Metric the person opening it may not see.
+
+No open questions remain.
