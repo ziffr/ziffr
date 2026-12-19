@@ -303,6 +303,44 @@ describe("second review: days, dashes and markup", () => {
   });
 });
 
+describe("third review: signs, marker neighbours, month-like names", () => {
+  const cash = facts(metric({ slug: "cash", name: "Cash", unit: "EUR", values: new Map([["2026-11-01", -500]]) }));
+  const pos = facts(metric({ slug: "cash", name: "Cash", unit: "EUR", values: new Map([["2026-11-01", 500]]) }));
+  it("any dash or sign word before the number negates it, with currency signs, codes and punctuation between", async () => {
+    for (const x of [":-\u20ac500", "-US$500", "negative 500 EUR", "negative EUR 500", "negativ 500 EUR", "(-500 EUR)", "minus CHF 500"]) {
+      const sentence = `Cash in November 2026${x.startsWith(":") ? "" : ": "}${x}.`;
+      expect((await run(sentence, pos)).unchecked, `${x} vs +500`).toBe(true);
+    }
+    for (const x of ["negative 500 EUR", ":-\u20ac500"]) expect((await run(`Cash in November 2026${x.startsWith(":") ? "" : ": "}${x}.`, cash)).unchecked, x).toBe(false);
+  });
+  it("a figure or target marker with a sign, digit or foreign unit next to it fails", async () => {
+    for (const x of ["-{{figure:orders:latest}}", "minus {{figure:orders:latest}}", "negative {{figure:orders:latest}}", "-\u20ac{{figure:orders:latest}}", "5{{figure:orders:latest}}", "{{figure:orders:latest}}%", "{{figure:revenue:latest}} USD", "USD {{figure:revenue:latest}}", "-{{target:orders:2026-11-01}}"]) {
+      expect((await run(`Orders: ${x}.`)).unchecked, x).toBe(true);
+    }
+    expect((await run("Orders: {{figure:orders:latest}} and Revenue {{figure:revenue:latest}}.")).unchecked).toBe(false);
+    expect((await run("Orders (Q3-{{figure:orders:latest}}).")).unchecked).toBe(false);
+  });
+  it("a Metric named like a month is still named, so a wrong small number is refused", async () => {
+    const m = facts(metric({ slug: "ml", name: "Marketing leads", values: new Map([["2026-11-01", 9]]) }));
+    expect((await run("Marketing leads: 3.", m)).unchecked).toBe(true);
+    expect((await run("Marketing leads: 9.", m)).unchecked).toBe(false);
+  });
+});
+
+describe("fourth review: unit words, bare two-digit years, ambiguous dashes", () => {
+  it("a number followed by a unit word is a figure, not a year", async () => {
+    expect((await run("Conversion in Q3 45 percent.")).unchecked).toBe(true);
+    expect((await run("Conversion in Q3 45.")).unchecked).toBe(true);
+    expect((await run("Revenue in November 2050 euros.")).unchecked).toBe(true);
+    expect((await run("Orders in H1 87.")).unchecked).toBe(true);
+  });
+  it("a spaced dash with other words before the number is ambiguous and fails", async () => {
+    const cash = facts(metric({ slug: "cash", name: "Cash", unit: "EUR", values: new Map([["2026-11-01", -500]]) }));
+    expect((await run("Cash in November 2026 \u2013 was 500 EUR.", cash)).unchecked).toBe(true);
+    expect((await run("Cash in November 2026: -500 EUR.", cash)).unchecked).toBe(false);
+  });
+});
+
 describe("numberReadings", () => {
   const rows: [string, number[]][] = [
     ["1234", [1234]], ["1,234", [1234, 1.234]], ["1.234", [1234, 1.234]], ["1.234,50", [1234.5]], ["1,234.50", [1234.5]], ["12,5", [12.5]], ["0.500", [0.5]],

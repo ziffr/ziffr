@@ -116,39 +116,77 @@ function adjacentUnit(s: string, start: number, end: number): { sign: string | n
   return { sign: b && isSign(b) ? b : a && isSign(a) ? a : null };
 }
 
-/** Whether what follows a number is a unit sign, so the number is a figure and not a period's year. */
-const unitFollows = (rest: string): boolean => { const m = /^\s?(%|\u2030|\p{Sc}|[A-Za-z]{3}(?![A-Za-z])|units?(?![A-Za-z]))/u.exec(rest); return !!m && (isSign(m[1]) || /^units?$/i.test(m[1])); };
+/** Whether what follows a number is a unit (sign, code, or word such as "percent", "euros", "cents" or a Metric's own unit or name), so the number is a figure and not a period's year or day. `extra` holds the words of the Metrics read. */
+const unitFollows = (rest: string, extra?: RegExp): boolean => {
+  const m = /^\s*(%|\u2030|\p{Sc}|[A-Za-z]{3}(?![A-Za-z])|units?(?![A-Za-z]))/u.exec(rest);
+  if (m && (isSign(m[1]) || /^units?$/i.test(m[1]))) return true;
+  return UNIT_WORDS.test(rest) || !!extra?.test(rest);
+};
+const UNIT_WORDS = /^\s*(?:per\s?cents?|percent|prozent|euros?|dollars?|pounds?|cents?|pfund)(?![\p{L}])/iu;
+
+/** What stands before a number or marker: 0 no sign, 1 a sign (any dash, "minus", "negative" or "negativ", with only currency signs or codes between it and the number, after any punctuation; a dash directly after a letter or digit is a separator), 2 ambiguous (a sign with other words between it and the number: "- was 500"), which callers fail closed on. */
+function signBefore(before: string): 0 | 1 | 2 {
+  let p = before.replace(/\s+$/, "");
+  let words = false;
+  for (let i = 0; i < 4; i++) {
+    const d = /(.)?[-\u2010-\u2015\u2212]$/u.exec(p);
+    if (d) return d[1] && /[\p{L}\p{N}]/u.test(d[1]) ? 0 : words ? 2 : 1;
+    if (/(?<![\p{L}])(?:minus|negative|negativ)$/iu.test(p)) return words ? 2 : 1;
+    const m = /(\p{Sc}+|\p{L}+)\s*$/u.exec(p);
+    if (!m) return 0;
+    if (!/^\p{Sc}+$/u.test(m[1]) && !isSign(m[1])) words = true;
+    p = p.slice(0, m.index).replace(/\s+$/, "");
+  }
+  return 0;
+}
+
+/** Whether a figure or target marker has a sign, digit, percent or foreign unit sign right next to it (the marker's expansion already carries its own unit). */
+function markerNeighbourBad(before: string, after: string): boolean {
+  if (signBefore(before)) return true;
+  if (/(?:[\p{N}%\u2030]|\p{Sc})\s?$/u.test(before)) return true;
+  const b = /(?<![A-Za-z])([A-Za-z]{3})\s?$/.exec(before)?.[1];
+  if (b && isSign(b)) return true;
+  if (/^\s?(?:[\p{N}%\u2030]|\p{Sc})/u.test(after)) return true;
+  const a = /^\s?([A-Za-z]{3})(?![A-Za-z])/.exec(after)?.[1];
+  return !!(a && isSign(a));
+}
 
 /** Checks the numbers a sentence types itself against what was read; returns the figures matched, or null where any number fails (spec 0128, rules 1 to 8). */
 async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter): Promise<ShownFigure[] | null> {
   // A period phrase's own numbers are not figures: ISO dates, Q3 and FY26, a year after a month, "in", "of" or a quarter, a day next to a month name.
   // Only unambiguous phrases are stripped, and never a number a unit sign follows (those are figures).
-  const keepIfUnit = (rest: string, tail: string): string => (unitFollows(rest) ? ` ${tail}` : " ");
-  const yr = "(?:19|20)\\d{2}";
-  const mon = `(?<![\\p{L}\\p{N}])(?:${MONTHS})\\.?`;
-  let s = sentence.replace(ISO, " ");
-  s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:Q[1-4]|H[12]|FY|GJ)(?:\\s?(${yr}(?:\\/\\d{2,4})?|\\d{2}(?:\\/\\d{2})?)(?![\\p{N}]))?`, "giu"), (m, y: string | undefined, off: number, str: string) => (y ? keepIfUnit(str.slice(off + m.length), y) : " "));
+  // The units and names of the Metrics read also count as a unit word after a number.
+  const words = [...facts.metrics.values()].flatMap((f) => [f.unit ?? "", f.name, ...(f.otherNames ?? [])]).map((x) => x.trim()).filter((x) => x.length >= 2);
+  const extra = words.length ? new RegExp(`^\\s*(?:${words.map(escapeRe).join("|")})(?![\\p{L}\\p{N}])`, "iu") : undefined;
   const namedEarly = [...facts.metrics.values()].some((f) => f.fetched && namedIn(sentence, f));
+  const keepIfUnit = (rest: string, tail: string): string => (unitFollows(rest, extra) ? ` ${tail}` : " ");
+  const yr = "(?:19|20)\\d{2}";
+  const mon = `(?<![\\p{L}\\p{N}])(?:${MONTHS})\\.?(?![\\p{L}])`;
+  let s = sentence.replace(ISO, " ");
+  s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:Q[1-4]|H[12]|FY|GJ)(?:\\s?(${yr}(?:\\/\\d{2,4})?|\\d{2}(?:\\/\\d{2})?)(?![\\p{N}]))?`, "giu"), (m, y: string | undefined, off: number, str: string) => (y ? (namedEarly && /^[A-Za-z]+[1-4]?\s+\d{2}(?:\/\d{2})?$/.test(m) ? ` ${y} ` : keepIfUnit(str.slice(off + m.length), y)) : " "));
   s = s.replace(new RegExp(`${mon}(?:\\s+(0?[1-9]|[12]\\d|3[01])(st|nd|rd|th)?,?(?![\\p{N}]))?(?:\\s+(${yr})(?![\\p{N}]))?`, "giu"), (m, d: string | undefined, suf: string | undefined, y: string | undefined, off: number, str: string) => {
     const rest = str.slice(off + m.length);
     // A day is a figure where a unit follows, or where a Metric is named and nothing (suffix, year) marks it as a date.
-    const keepDay = !!d && (unitFollows(rest) || (namedEarly && !suf && !y));
-    const keepYear = !!y && unitFollows(rest);
+    const keepDay = !!d && (unitFollows(rest, extra) || (namedEarly && !suf && !y));
+    const keepYear = !!y && unitFollows(rest, extra);
     return ` ${keepDay ? d : ""} ${keepYear ? y : ""} `;
   })
     .replace(new RegExp(`(?<![\\p{N}])\\d{1,2}(?:st|nd|rd|th)?\\.?\\s+(?:${MONTHS})\\.?(?![\\p{L}\\p{N}])`, "giu"), " ")
     // "in 2026": only after a preposition of time. "of" and "for" are no longer enough alone ("a total of 2050"); after a month or quarter the year is already part of that phrase.
     .replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:in|im|since|seit|during|bis|until|year|jahr)\\s+(${yr})(?!\\p{N}|[.,]\\p{N})`, "giu"), (m, y: string, off: number, str: string) => keepIfUnit(str.slice(off + m.length), y));
   const all = entriesOf(facts);
-  const named = [...facts.metrics.values()].filter((f) => f.fetched && namedIn(s, f));
+  // Named from the ORIGINAL sentence: stripping period words ("Mar" in "Marketing leads") can never remove the name that triggers the check.
+  const named = [...facts.metrics.values()].filter((f) => f.fetched && namedIn(sentence, f));
   // Small number words count as figures only where the sentence is about a Metric or holds a unit sign.
   const tokens: { text: string; readings: number[]; start: number; end: number; word: boolean }[] = [];
   for (const m of s.matchAll(NUM)) tokens.push({ text: m[0], readings: numberReadings(m[0]), start: m.index!, end: m.index! + m[0].length, word: false });
   for (const m of s.matchAll(SMALL_RE)) { const n = SMALL_WORDS[m[0].toLowerCase()]; if (n !== undefined) tokens.push({ text: m[0], readings: [n], start: m.index!, end: m.index! + m[0].length, word: true }); }
-  // A dash or "minus" before the number (also before its currency sign) is a sign, unless it follows a digit or letter directly (a range, a compound).
+  // Any dash or sign word before the number (also before its currency sign or code) negates it, unless a dash follows a digit or letter directly (a range, a compound).
   for (const t of tokens) {
     if (t.word || /^[-\u2010-\u2015\u2212]/.test(t.text)) continue;
-    if (/(?:^|[\s(])(?:[-\u2010-\u2015\u2212]|minus)\s*(?:\p{Sc}|[A-Za-z]{3})?\s*$/iu.test(s.slice(0, t.start))) t.readings = t.readings.map((n) => -n);
+    const sg = signBefore(s.slice(0, t.start));
+    if (sg === 2) return null;
+    if (sg === 1) t.readings = t.readings.map((n) => -n);
   }
   // Any digit that is not part of a recognised token (glued to letters, "EUR412") cannot be checked.
   let rest = s; for (const t of tokens.filter((x) => !x.word)) rest = rest.slice(0, t.start) + " ".repeat(t.end - t.start) + rest.slice(t.end);
@@ -242,7 +280,8 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
   for (const sentence of sentences) {
     const found: { kind: string; slug: string; period: string }[] = [];
     let ok = true;
-    let s = ` ${sentence} `.replace(MARKER, (_m, kind?: string, slug?: string, period?: string, ref?: string) => {
+    let s = ` ${sentence} `.replace(MARKER, (_m, kind: string | undefined, slug: string | undefined, period: string | undefined, ref: string | undefined, off: number, str: string) => {
+      if (kind && markerNeighbourBad(str.slice(0, off), str.slice(off + _m.length))) { ok = false; return " "; }
       if (markers >= MAX_MARKERS || found.length >= MAX_MARKERS) { ok = false; return " "; }
       markers++;
       found.push(kind ? { kind, slug: slug!, period: period! } : { kind: "takeaway", slug: ref!, period: "" });
