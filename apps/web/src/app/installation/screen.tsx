@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RelativeTime } from "@/components/relative-time";
-import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, replyTestStatus, saveInstallationSettings, receiveTestEmail, confirmMailServerName, liftMailBlock, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
+import { addInstallationAdmin, checkTelegram, makeInboundSecret, removeInstallationAdmin, resetAdminSecondFactor, replyTestStatus, saveInstallationSettings, receiveTestEmail, confirmMailServerName, liftMailBlock, sendTestEmail, startReplyTest, startTelegramTest, telegramTestStatus } from "@/app/installation-actions";
 import type { MxView, ReplyTestStatus } from "@ziffr/core/installation-replies";
 import type { TelegramTestStatus } from "@ziffr/core/installation-telegram-test";
 import type { InstallationAdminRow } from "@ziffr/core/installation-admins";
@@ -96,6 +96,16 @@ export function AdminsSection({ admins }: { admins: InstallationAdminRow[] }) {
             <span className="font-medium">{a.name}{a.you && <span className="font-normal text-muted-foreground"> (you)</span>}</span>
             {a.email && a.email !== a.name && <span className="text-muted-foreground">{a.email}</span>}
             <span className="ml-auto text-xs text-muted-foreground">{a.from === "server" ? "Named on the server" : a.addedAt ? <>Added <RelativeTime at={a.addedAt} /></> : null}</span>
+            {a.personId && !a.you && (
+              <Button
+                type="button" size="sm" variant="outline" disabled={pending}
+                title="They lost their authenticator app and their recovery codes. Needs a new code of yours."
+                onClick={() => {
+                  if (!window.confirm(`Reset the second factor of ${a.name}? Their authenticator app and recovery codes stop working, and they are emailed.`)) return;
+                  start(async () => { await report(resetAdminSecondFactor(a.personId!), `The second factor of ${a.name} was reset.`); });
+                }}
+              >Reset second factor</Button>
+            )}
             {a.from === "page" && a.personId && (
               <Button
                 type="button" size="sm" variant="outline"
