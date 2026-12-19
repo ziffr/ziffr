@@ -99,3 +99,15 @@ describe("the Metric page of a Derived Metric with an input the viewer does not 
     expect(words).not.toMatch(/unseen-input|Payroll|1234/);
   });
 });
+
+describe("the Metric page of a Metric the viewer may not see", () => {
+  // Issue #3390: it answers as for a Metric that does not exist, with no name and no hint that it is there.
+  const open = (slug: string, tab?: string) => MetricPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve({ tab }) }).then(() => null, (e: unknown) => e as { digest?: string; message?: string });
+  it.each([undefined, "targets", "history", "settings"])("is not found like a missing one (%s tab)", async (tab) => {
+    const unseen = await open("unseen-input", tab);
+    const missing = await open("no-such-metric", tab);
+    expect(unseen?.digest).toMatch(/404|NOT_FOUND/);
+    expect(unseen?.digest).toBe(missing?.digest);
+    expect(JSON.stringify(unseen)).not.toMatch(/Payroll/);
+  });
+});
