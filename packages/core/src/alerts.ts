@@ -26,6 +26,7 @@ import { offerServedTo, readServedOffer } from "./offered-served";
 import { listOwnPersonalWebhooks } from "./personal-webhooks";
 import type { Metric } from "./types";
 import { teamsOffered } from "./teams-api";
+import { alertDeliveriesFor } from "./alert-channels";
 
 /** How long an Alert without sight of its Metric is kept before it is removed (owner decision, spec 0032). */
 export const ALERT_NO_ACCESS_DAYS = 180;
@@ -123,6 +124,13 @@ function checkOptions(delivery: unknown, include: unknown): { delivery: AlertDel
   return { delivery: d as AlertDelivery, include: include === true };
 }
 
+/** A way of delivery the person can be reached on here, or refused in plain words. A way an Alert already has is kept as it is. */
+async function checkReachable(actor: Actor, delivery: AlertDelivery, stored?: string | null): Promise<void> {
+  if (delivery === "usual" || delivery === "email" || delivery === stored) return;
+  if (!(await alertDeliveriesFor(actor)).includes(delivery)) throw new AlertRefused(`You are not connected to ${DELIVERY_NAME[delivery]} in this Workspace, so an Alert cannot tell you there. Connect it under Your channels first.`);
+}
+const DELIVERY_NAME: Record<AlertDelivery, string> = { usual: "your usual way", email: "email", slack: "Slack", teams: "Teams", telegram: "Telegram" };
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Personal Webhooks one Alert may also send to. */
 export const ALERT_WEBHOOKS_MAX = 3;
@@ -188,6 +196,7 @@ export async function createAlert(actor: Actor, input: AlertInput): Promise<numb
   // Version 1 (spec 0104 decision 5): no Alert on a calculation over offered numbers. The words name no Workspace and no Metric.
   if (metric.uses_offered_inputs) throw new AlertRefused("This number is calculated from numbers offered by another Workspace, so it cannot have an Alert yet.");
   const { delivery, include } = checkOptions(input.delivery, input.includeUnapproved);
+  await checkReachable(actor, delivery);
   await checkPossible(actor, metric, input.condition);
   const { kind, level } = split(input.condition);
   const webhookIds = input.webhookIds === undefined ? [] : await checkedWebhooks(actor, input.webhookIds);
@@ -264,6 +273,8 @@ export type AlertChoices = {
   archived: boolean;
   /** Whether the server offers Teams as a way to be told (spec 0076). */
   offerTeams?: boolean;
+  /** The ways of delivery this person can be reached on here (their own, nobody else's). */
+  deliveries?: AlertDelivery[];
 };
 
 /** The kinds an Alert on this Metric can use and the limits, so the editor says so instead of offering what would be
@@ -277,7 +288,7 @@ export async function alertChoices(actor: Actor, metricId: number): Promise<Aler
   // Counted as the database counts them, Alerts on Metrics the person can no longer see included.
   const mine = await db().from("alerts").select("metric_id").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
   const rows = mine.data ?? [];
-  return { unavailable, offerTeams: await teamsOffered(actor.workspaceId), held: { person: rows.length, metric: rows.filter((r) => Number(r.metric_id) === metric.id).length, perPerson: await effectiveLimit("alertsPerPerson", actor.workspaceId), perMetric: ALERTS_PER_METRIC }, archived: Boolean(metric.archived_at) };
+  return { unavailable, offerTeams: await teamsOffered(actor.workspaceId), deliveries: await alertDeliveriesFor(actor), held: { person: rows.length, metric: rows.filter((r) => Number(r.metric_id) === metric.id).length, perPerson: await effectiveLimit("alertsPerPerson", actor.workspaceId), perMetric: ALERTS_PER_METRIC }, archived: Boolean(metric.archived_at) };
 }
 
 /** What may be changed on an Alert: its condition, way of delivery, option, and whether it is paused. */
@@ -290,7 +301,7 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
   refuseInDemo(actor);
   if (!Number.isInteger(id)) throw new Forbidden(NOT_FOUND);
   if (typeof change !== "object" || change === null) throw new AlertRefused("That is not a change to an Alert.");
-  const { data } = await db().from("alerts").select("id, metric_id, kind, webhook_ids, source_workspace_id").eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
+  const { data } = await db().from("alerts").select("id, metric_id, kind, delivery, webhook_ids, source_workspace_id").eq("id", id).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
   if (!data) throw new Forbidden(NOT_FOUND);
   // An Alert on an Offered Metric changes like any other, except that it only hears final values. Sight of the Metric is the
   // Offer's: asked for a new condition, and by the fan-out at every fire.
@@ -301,7 +312,7 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
     const o = change.delivery === undefined ? null : checkOptions(change.delivery, undefined);
     if (change.paused !== undefined && typeof change.paused !== "boolean") throw new AlertRefused("An Alert is paused or not.");
     const own: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (o) own.delivery = o.delivery;
+    if (o) { await checkReachable(actor, o.delivery, data.delivery as string); own.delivery = o.delivery; }
     if (change.paused !== undefined) own.paused_by_person = change.paused;
     // Webhooks: taking them off is always allowed; naming them needs the person's own and the Offer's switch on (the database asks again).
     if (change.webhookIds !== undefined) {
@@ -328,7 +339,7 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (change.delivery !== undefined || change.includeUnapproved !== undefined) {
     const o = checkOptions(change.delivery, change.includeUnapproved);
-    if (change.delivery !== undefined) patch.delivery = o.delivery;
+    if (change.delivery !== undefined) { await checkReachable(actor, o.delivery, data.delivery as string); patch.delivery = o.delivery; }
     if (change.includeUnapproved !== undefined) patch.include_unapproved = o.include;
   }
   if (change.paused !== undefined && typeof change.paused !== "boolean") throw new AlertRefused("An Alert is paused or not.");
@@ -438,6 +449,7 @@ export async function createOfferedAlert(actor: Actor, input: { metricId: number
   if (!Number.isInteger(input.metricId) || input.metricId <= 0) throw new Forbidden(NOT_FOUND);
   const offered = await servedToMember(actor, input.metricId);
   const { delivery } = checkOptions(input.delivery, undefined);
+  await checkReachable(actor, delivery);
   const { kind, level } = await checkOffered(actor, offered, input.condition);
   const webhookIds = input.webhookIds === undefined ? [] : await checkedWebhooks(actor, input.webhookIds);
   if (webhookIds.length && kind === "missing_after_due") throw new AlertRefused(MISSING_NO_WEBHOOK);

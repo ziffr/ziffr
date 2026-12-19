@@ -293,3 +293,36 @@ describe("what the editor may offer", () => {
     expect((await refusal(alertChoices(w.actor(ann, "member"), 999999)))?.message).toBe(e?.message);
   });
 });
+
+describe("the ways an Alert may tell the person", () => {
+  it("offers only usual and email until a chat app is connected, and refuses a way the person is not connected to", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara, { name: "Cash" });
+    const a = w.actor(sara);
+    expect((await alertChoices(a, m.id)).deliveries).toEqual(["usual", "email"]);
+    for (const delivery of ["slack", "telegram", "teams"] as const) {
+      const e = await refusal(createAlert(a, { metricId: m.id, condition: above("5"), delivery }));
+      expect(e?.message).toMatch(/not connected to .* in this Workspace/);
+    }
+    const id = await createAlert(a, { metricId: m.id, condition: above("5"), delivery: "email" });
+    expect((await refusal(updateAlert(a, id, { delivery: "slack" })))?.message).toMatch(/not connected to Slack/);
+    expect((await listMyAlerts(a, m.id))[0]).toMatchObject({ delivery: "email" });
+  });
+
+  it("accepts Slack once the Workspace has it, and keeps a stored way that was later disconnected", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara, { name: "Cash" });
+    const a = w.actor(sara);
+    const team = `T${Date.now().toString(36).toUpperCase()}`;
+    const token = "bot-token-0123456789-0123456789";
+    expect((await db().from("slack_installations").insert({ workspace_id: w.id, team_id: team, app_id: "A1234567", bot_user_id: "U1234567", bot_token: token })).error).toBeNull();
+    expect((await alertChoices(a, m.id)).deliveries).toEqual(["usual", "email", "slack"]);
+    const id = await createAlert(a, { metricId: m.id, condition: above("5"), delivery: "slack" });
+    await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", w.id);
+    expect((await alertChoices(a, m.id)).deliveries).toEqual(["usual", "email"]);
+    // Changing only the condition, or saving the same way again, is not refused: the Alert is not silently changed.
+    await updateAlert(a, id, { condition: above("6"), delivery: "slack" });
+    expect((await listMyAlerts(a, m.id))[0]).toMatchObject({ delivery: "slack", condition: above("6") });
+    expect((await refusal(updateAlert(a, id, { delivery: "telegram" })))?.message).toMatch(/not connected to Telegram/);
+  });
+});
