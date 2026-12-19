@@ -71,6 +71,33 @@ describe("the Metrics of one Widget", () => {
     void w; void sara;
   });
 
+  it("offers a Goals widget every Rating the person may see, not only the Metric Set's, and none they may not", async () => {
+    const { w, ben, a, d, as } = await setUp();
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const mine = (await createMetric(as, { name: "Mine", kind: "rating", scalePreset: "1-5" } as never, effects)).id;
+    const bens = w.actor(ben, "member");
+    const hiddenRating = (await createMetric(bens, { name: "Bens private", kind: "rating", scalePreset: "1-5" } as never, effects)).id;
+    await saveMetricSet(as, d, [a]);
+    const pinned = await placeWidget(as, d, { type: "spec", template: "goals-overview" as never, metricIds: [mine], settings: {} });
+    const choice = await widgetMetricChoice(as, pinned);
+    expect(choice.metrics.map((m) => m.name)).toContain("Mine");
+    expect(choice.metrics.map((m) => m.name)).not.toContain("North");
+    expect(choice.metrics.map((m) => m.id)).not.toContain(hiddenRating);
+    await expect(setWidgetMetrics(as, pinned, [mine, hiddenRating])).rejects.toEqual(expect.any(Forbidden));
+    // The "all my Ratings" variant shows what it reads as ticked; ticking a subset pins it.
+    const all = await placeWidget(as, d, { type: "spec", template: "goals-check-ins" as never, metricIds: [], settings: { ratingSource: "all" } });
+    const allChoice = await widgetMetricChoice(as, all);
+    expect(allChoice.ticked).toEqual([mine]);
+    expect(allChoice.metrics.map((m) => m.id)).toEqual([mine]);
+    await setWidgetMetrics(as, all, [mine]);
+    expect((await db().from("widgets").select("settings").eq("id", all).single()).data!.settings.ratingSource).toBe("all");
+    const second = (await createMetric(as, { name: "Second", kind: "rating", scalePreset: "1-5" } as never, effects)).id;
+    await setWidgetMetrics(as, all, [second]);
+    const row = (await db().from("widgets").select("settings, metric_ids").eq("id", all).single()).data!;
+    expect(row.settings.ratingSource).toBeUndefined();
+    expect(row.metric_ids).toEqual([second]);
+  });
+
   it("is for those who edit the Dashboard", async () => {
     const { ben, a, d, widget, as, bens } = await setUp();
     await expect(widgetMetricChoice(bens, widget)).rejects.toEqual(expect.any(Forbidden));
