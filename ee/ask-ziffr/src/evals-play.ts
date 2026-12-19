@@ -12,7 +12,7 @@ import { giveResult, type Facts } from "./tools";
 const actor = { personId: "p1", workspaceId: "w1", role: "member" } as Actor;
 
 /** Fixture reads as the asker: a Metric not visible is "not found", the same as one that does not exist. */
-const readsOf = (fixture: Record<string, AskMetric>, shown: readonly string[]) => async (name: string, input: Record<string, unknown>, facts: Facts): Promise<string> => {
+export const readsOf = (fixture: Record<string, AskMetric>, shown: readonly string[]) => async (name: string, input: Record<string, unknown>, facts: Facts): Promise<string> => {
   const visible = new Set<string>(shown);
   if (name === "list_metrics") return giveResult(facts, name, { metrics: shown.map((k) => ({ slug: fixture[k].slug, name: fixture[k].name })) });
   if (name === "get_metric") {
