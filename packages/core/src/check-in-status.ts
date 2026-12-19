@@ -11,6 +11,8 @@ import { checkInWords, type CheckInFacts, type CheckInRow, type CheckInState } f
 import type { WidgetSettings, WorkflowConfig } from "./types";
 
 const NAMES_SHOWN = 3;
+/** The most Ratings whose status is worked out (so "late" can come first among them); the list then shows MANY_RATINGS_MAX of them. Bounds every read. */
+const READ_MAX = 500;
 
 /** The Check-in status for this actor: `ratingSource: "all"` reads every Rating they may see now; otherwise `metricIds` are chosen and any the actor may not see is dropped as if it did not exist. Ids come from a browser: whole numbers, at most MANY_RATINGS_MAX. `now` is for tests. */
 export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; ratingSource?: WidgetSettings["ratingSource"] | unknown }, now: Date = new Date()): Promise<CheckInFacts> {
@@ -27,8 +29,9 @@ export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; r
   const metrics = await getMetrics(ws);
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   const seen = seenRatings(metrics, visible, all ? null : new Set<number>(chosen));
-  // Only the Ratings that will be listed are read below (the first MANY_RATINGS_MAX by name), so no read grows with the Workspace.
-  const listed = seen.slice(0, MANY_RATINGS_MAX);
+  // At most READ_MAX seen Ratings (by name) are read, so no read grows with the Workspace; hidden ones are never among them. Their status is
+  // worked out first and the late ones lead the list, so a late Rating is not lost behind the cut (done/total count all that were read).
+  const listed = seen.slice(0, READ_MAX);
   const ids = listed.map((m) => m.id);
   if (!ids.length) return { done: 0, total: 0, rows: [], more: 0 };
   const [{ data: wsRow }, yearStart, { data: flows }, tokens, latest, people] = await Promise.all([
@@ -73,5 +76,6 @@ export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; r
   // Late first, then due, then done, then without a schedule: what needs a person comes first.
   const order: Record<CheckInState, number> = { late: 0, due: 1, done: 2, none: 3 };
   rows.sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id - b.id);
-  return { done, total, rows, more: Math.max(0, seen.length - MANY_RATINGS_MAX) };
+  const shown = rows.slice(0, MANY_RATINGS_MAX);
+  return { done, total, rows: shown, more: Math.max(0, seen.length - shown.length) };
 }

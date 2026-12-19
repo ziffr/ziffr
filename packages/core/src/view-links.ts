@@ -450,10 +450,11 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     // only while the Offer still stands with the switch on, read as `beyond` for the link's maker; the stored values, not a fresh read.
     const listed = (link.metric_ids ?? []).map(Number);
     const keptOffered = await keptBeyond(String(dash.workspace_id), String(link.created_by), s.offered);
-    const offeredOut = keptOffered ? Object.fromEntries(Object.entries(keptOffered).filter(([id]) => listed.includes(Number(id)))) : undefined;
-    // Read now, as every outside read is: a calculated Metric the Offers do not open beyond members is dropped from what the Snapshot shows.
+        // Read now, as every outside read is: a calculated Metric the Offers do not open beyond members is dropped from what the Snapshot shows.
     const closedHere = await closedForOutsiders(String(dash.workspace_id), s.data.metrics.map((m) => m.id));
     const cut = withoutNamers(s.widgets, await stillExisting(String(dash.workspace_id), listed.filter((id: number) => !closedHere.has(id))));
+    // Offered numbers too only where a remaining widget still draws them.
+    const offeredOut = keptOffered ? Object.fromEntries(Object.entries(keptOffered).filter(([id]) => listed.includes(Number(id)) && cut.drawn.has(Number(id)))) : undefined;
     const seen = await forReader({ personId: dash.owner_id as string, workspaceId: dash.workspace_id as string }, cut.widgets, s.data, s.themeId, cut.ids, offeredOut && Object.keys(offeredOut).length ? offeredOut : undefined);
     return snapshotPayload(link.object_id, s, seen);
   }
@@ -462,11 +463,11 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
 
 /** The Check-in status names people, so a Snapshot link leaves it out and keeps only the Metrics the other widgets draw
  * (spec 0124). Unchanged when the Snapshot holds none. */
-function withoutNamers(widgets: Widget[], ids: number[]): { widgets: Widget[]; ids: number[] } {
-  if (!widgets.some((w) => namesPeople(w.template))) return { widgets, ids };
-  const rest = widgets.filter((w) => !namesPeople(w.template));
+function withoutNamers(widgets: Widget[], ids: number[]): { widgets: Widget[]; ids: number[]; drawn: Set<number> } {
+  // Also the Check-in status shapes inside a free layout a widget holds: its Ratings must not stay in the link's ids either.
+  const rest = widgets.filter((w) => !namesPeople(w.template)).map((w) => { const settings = settingsWithoutNamers(w.settings); return settings === w.settings ? w : { ...w, settings }; });
   const drawn = new Set(rest.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)));
-  return { widgets: rest, ids: ids.filter((id) => drawn.has(id)) };
+  return { widgets: rest, ids: ids.filter((id) => drawn.has(id)), drawn };
 }
 
 /** What a View Link to a Snapshot shows: its widgets as the reader may see them, with the words kept with it. */
@@ -672,7 +673,8 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   if (!s) throw new Refused("Show the Snapshot to everyone with access first, then make a link to it.");
   // A Metric deleted since stays out of every link, whoever keeps it in the Snapshot (spec 0065).
   // The Check-in status is left out of every link, and so are the Metrics only it drew (spec 0124).
-  const shown = withoutNamers(s.widgets, await stillExisting(actor.workspaceId, s.data.metrics.map((m) => m.id))).ids;
+  const cutNow = withoutNamers(s.widgets, await stillExisting(actor.workspaceId, s.data.metrics.map((m) => m.id)));
+  const shown = cutNow.ids;
   await assertSeesMetrics(actor, shown);
   // A link is outside the members: a Snapshot that keeps a calculation over offered numbers not opened beyond members gets none (spec 0104 decision 4).
   await assertOutsidersMayReceive(actor.workspaceId, shown, actor.personId);
@@ -681,7 +683,7 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: "dashboard", object_id: dashboardId, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen: null, show_names: input?.showNames === true, snapshot_id: snapshotId,
     // The words as the owner sees them now: someone outside reads these, whatever is written in Ziffr later. Sealed for
     // the link with the Workspace Key (spec 0028).
-    snapshot_words: sealObject(await workspaceCipher(actor.workspaceId), { table: "view_links", column: "snapshot_words", row: linkId }, s.words), metric_ids: [...shown, ...Object.entries(s.offered ?? {}).filter(([, t]) => t.state === "available" && t.beyond === true).map(([id]) => Number(id))], widget_ids: null, shape_ids: null, workspace_id: actor.workspaceId }).select("id").single();
+    snapshot_words: sealObject(await workspaceCipher(actor.workspaceId), { table: "view_links", column: "snapshot_words", row: linkId }, s.words), metric_ids: [...shown, ...Object.entries(s.offered ?? {}).filter(([id, t]) => t.state === "available" && t.beyond === true && cutNow.drawn.has(Number(id))).map(([id]) => Number(id))], widget_ids: null, shape_ids: null, workspace_id: actor.workspaceId }).select("id").single();
   // A trial's limit (ZF437) or any other refusal of the database: no link was made, so no token goes out.
   if (madeError) throw new Refused(trialLimitMessage(madeError.code) ?? "The View Link could not be made. Try again.");
   await audit(actor, { kind: "view_link.created", object: { type: "dashboard", id: dashboardId, name: s.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: true, show_names: input?.showNames === true, snapshot_id: snapshotId, period: s.label, expires_on: expires, metrics: s.data.metrics.length } });

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { createDeck, saveDeck } from "./decks";
-import { CHECK_IN_ONLY_ON_DASHBOARD, settingsWithoutNamers, withoutNamerShapes } from "./rating-widget-guard";
+import { CHECK_IN_ONLY_ON_DASHBOARD, holdsNamerShape, settingsWithoutNamers, withoutNamerShapes } from "./rating-widget-guard";
 import { deckForLink } from "./view-links";
 import { db } from "./db";
 import { checkInStatus } from "./check-in-status";
@@ -134,5 +134,32 @@ describe("a Check-in status widget", () => {
     expect(Object.keys((deckForLink(held, new Set([t.late.id, t.done.id]), null) as typeof held).store)).toEqual(["shape:g"]);
     const nested = { canvas: { document: held, stamp: {} } };
     expect(Object.keys((settingsWithoutNamers(nested).canvas.document as typeof held).store)).toEqual(["shape:g"]);
+  });
+  it("cuts a Check-in status held in a free layout, also two levels deep, from a Snapshot link, its preview and the offered ids", async () => {
+    const t = await setup();
+    const dash = await createDashboard(t.owner, "Goals");
+    await placeWidget(t.owner, dash, { type: "spec", template: "goal" as never, metricIds: [t.done.id] });
+    const inner = { canvas: { document: docOf(shape("shape:c", "goals-check-ins", [t.late.id])) } };
+    const outer = { canvas: { document: docOf({ ...shape("shape:w", "number", []), props: { w: 1, h: 1, template: "number", metricIds: [], settings: JSON.stringify(inner), title: "" } } as never) } };
+    // Free layouts cannot be made any more, so the stored rows are put in as they would have been before.
+    await db().from("widgets").insert([
+      { owner_id: t.owner.personId, dashboard_id: dash, template: "canvas", metric_ids: [], settings: { canvas: inner.canvas }, x: 0, y: 4, w: 4, h: 3, workspace_id: t.w.id },
+      { owner_id: t.owner.personId, dashboard_id: dash, template: "canvas", metric_ids: [], settings: outer, x: 4, y: 4, w: 4, h: 3, workspace_id: t.w.id },
+    ]);
+    const snapshot = await takeSnapshot(t.owner, dash, { kind: "month", start: "2026-11-01" });
+    await showSnapshot(t.owner, snapshot);
+    const nothingOfLate = (v: { data: { metrics: { id: number }[]; series: Record<string, unknown>; goals?: Record<string, unknown> } } | null) => {
+      expect(v!.data.metrics.map((m) => m.id)).not.toContain(t.late.id);
+      expect(Object.keys(v!.data.series)).not.toContain(t.late.slug);
+      expect(Object.keys(v!.data.goals ?? {})).not.toContain(String(t.late.id));
+    };
+    nothingOfLate(await previewViewLink(t.owner, dash, snapshot));
+    const token = await createViewLink(t.owner, "dashboard", dash, { label: "", expires: new Date(Date.now() + 86400000).toISOString().slice(0, 10), frozen: false, snapshotId: snapshot });
+    nothingOfLate(await openViewLink(token));
+    const { data: link } = await db().from("view_links").select("metric_ids").eq("snapshot_id", snapshot).single();
+    expect(link!.metric_ids).not.toContain(t.late.id);
+    // The deeper level is cut by the pure rule too, and the refusal looks as deep.
+    expect(JSON.stringify(withoutNamerShapes(outer.canvas.document))).not.toContain("goals-check-ins");
+    expect(holdsNamerShape(outer.canvas.document)).toBe(true);
   });
 });
