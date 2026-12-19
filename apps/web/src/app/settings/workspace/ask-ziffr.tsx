@@ -22,7 +22,7 @@ export type AskZiffrView =
   | { kind: "no-key"; providerName: string }
   | { kind: "key"; providerName: string; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; memory: MemoryChoice; quality: QualityChoice; memoryAcknowledged: boolean; chatWrites: boolean; chatCaps: ChatCaps; capPerson: number; capWorkspace: number; usage: UsageRow[] };
 export type MemoryChoice = "off" | "1h" | "24h" | "7d";
-export type QualityChoice = "fast" | "better";
+type QualityChoice = "fast" | "better";
 type ChatCaps = { personProposals: number; workspaceProposals: number; personWrites: number; workspaceWrites: number };
 type UsageRow = { day: string; person: string | null; questions: number; tokens: number; proposals: number; writes: number };
 
