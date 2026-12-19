@@ -4,12 +4,11 @@
 // Actor, so a person never reads another person's memory and nothing crosses a Workspace or an app; the table has no browser grant.
 // Nothing here holds a tool result or a Metric value beyond the words of the answer; Audit Log lines carry counts and choices, never text.
 import { randomUUID } from "node:crypto";
-import { assertCan, Forbidden, type Actor } from "./actor";
+import { type Actor } from "./actor";
+import { mayManage } from "./ask-usage";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { plainWords } from "./feedback-bridge";
-import { refuseInDemo } from "./demo";
-import { assertNotMadeUp } from "./made-up-person";
 import { openRows, sealRow } from "./sealed-columns";
 import { DEMO_WORKSPACE_ID } from "./team";
 
@@ -56,13 +55,6 @@ async function memoryInEffect(workspaceId: string): Promise<{ memory: AskMemory;
 
 /** What a Workspace's Ask Ziffr remembers for (the setting) and which model quality it picked; null for anyone but an Owner or Admin. */
 export type AskDialogSettings = { memory: AskMemory; quality: "fast" | "better"; acknowledged: boolean; acknowledgedAt: string | null };
-
-async function mayManage(actor: Actor): Promise<void> {
-  await assertNotMadeUp(actor, "do that in a Showcase");
-  if (actor.viaKey) throw new Forbidden("An Access Key cannot change Ask Ziffr.");
-  assertCan(actor, "manage-members");
-  refuseInDemo(actor);
-}
 
 /** The Memory and Model quality settings, for the Owner or Admin who sets them. Never the key. Null where there is no key yet. */
 export async function askDialogSettings(actor: Actor): Promise<AskDialogSettings | null> {

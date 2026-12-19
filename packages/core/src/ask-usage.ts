@@ -60,7 +60,8 @@ export const ASK_CAP_BOUNDS = { person: { min: 1, max: 1000 }, workspace: { min:
 /** One person's day: questions and tokens, no text. `person` is the name now, or null for a person who was erased. */
 export type AskUsageDay = { day: string; person: string | null; questions: number; tokens: number; refusals: number; proposals: number; writes: number };
 
-async function mayManage(actor: Actor): Promise<void> {
+/** The one gate for the Ask Ziffr settings: Owner or Admin, no Access Key, no Showcase, no demo. */
+export async function mayManage(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.viaKey) throw new Forbidden("An Access Key cannot change Ask Ziffr.");
   assertCan(actor, "manage-members");
