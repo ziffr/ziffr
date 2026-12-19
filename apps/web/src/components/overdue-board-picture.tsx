@@ -11,10 +11,10 @@ const SAMPLE: { name: string; mark: string; words: string; tone: string }[] = [
 export function OverdueBoardPicture() {
   return (
     <div aria-hidden className="relative w-full overflow-hidden rounded-[var(--radius-card)] bg-[var(--muted)] p-3 pt-6 text-xs select-none">
-      <ul className="space-y-1.5">
+      <ul className="space-y-2">
         {SAMPLE.map((r) => (
-          <li key={r.name} className="flex items-center gap-2">
-            <span className={`w-3 shrink-0 font-bold ${r.tone}`}>{r.mark}</span>
+          <li key={r.name} className="flex items-baseline gap-2.5">
+            <b aria-hidden className={`w-3 shrink-0 text-center ${r.tone}`}>{r.mark}</b>
             <span className="min-w-0 flex-1 truncate">{r.name}</span>
             <span className={r.tone}>{r.words}</span>
           </li>
