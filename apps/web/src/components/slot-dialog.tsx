@@ -35,7 +35,7 @@ const offeredFor = <M extends { kind?: string; archived_at?: string | null; hidd
 /** Whether a widget of this kind draws a Breakdown: then only Metrics that have one are offered for its Slot. */
 const needsBreakdown = (a: Asked) => Boolean(TEMPLATES[a.kind === "team" ? a.t.view : a.id]?.needsBreakdown);
 /** What a breakdown widget's chooser says when no Metric has a breakdown (the Preview's own words). */
-export const NO_BREAKDOWN_YET = "No Metric has a breakdown yet. Send label and value lines with a Metric's next value, or paste rows on its web form.";
+const NO_BREAKDOWN_YET = "No Metric has a breakdown yet. Send label and value lines with a Metric's next value, or paste rows on its web form.";
 
 /** The widget the chosen metrics make, and its size in grid cells. */
 function made(a: Asked, fills: number[][]): { widget: FrameWidget; size: { w: number; h: number } } {
