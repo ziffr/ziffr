@@ -12,7 +12,7 @@
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "./actor";
 import type { AskProposal } from "./ask-chat";
-import { answerUnasked, forgetIfAsked } from "./chat-route";
+import { answerUnasked, forgetAmong } from "./chat-route";
 import { captureValue, capturedWords, type CapturedPart } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
 import { captureAnswer } from "./capture-words";
@@ -240,11 +240,10 @@ export async function takeAmong(
 ): Promise<CaptureTaken | null> {
   const { chat, destination, sender, text, say, quiet } = from;
   // "Forget this" comes before the Quick add and turn gates, in every Workspace of the person: no model, not counted, always possible (spec 0128).
-  const forgets = await Promise.all(senders.map((a) => forgetIfAsked(a, chat, text)));
-  const done = forgets.findIndex((f) => f);
-  if (done >= 0) {
-    await say(senders[done], forgets[done]!);
-    return { outcome: "asked", workspaceId: senders[done].workspaceId };
+  const forgot = await forgetAmong(senders, chat, text);
+  if (forgot) {
+    if (forgot.replies) await say(senders[0], forgot.replies);
+    return { outcome: "asked", workspaceId: senders[0].workspaceId };
   }
   const on = await Promise.all(senders.map((a) => quickAddOf(a.workspaceId)));
   const open = senders.filter((_, i) => on[i]);

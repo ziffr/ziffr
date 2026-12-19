@@ -886,7 +886,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `visibleDialogMetricIds` (ask-dialog.ts): the Metrics the asker sees now, to drop remembered turns about one they no longer see (spec 0128); only the model loop reads it, so no route reaches it
 - `readVisibleDialog` (ask-dialog.ts): the asker's remembered turns for the next question with the ones about a Metric they no longer see taken out (spec 0128); only the model loop reads it, so no route reaches it
 - `rememberTurn` (ask-dialog.ts): remembers a finished turn of the asker with the Metrics it is about (spec 0128); only the model loop and the chat app's rule answers call it, so no route reaches it
-- `forgetIfAsked` (chat-route.ts): answers "forget this" asked in words before the chat apps' Quick add and turn gates (spec 0128); only the chat adapters call it, so no route reaches it
 - `createChatProposal` (chat-proposals.ts): prepares a change for one person to confirm in a chat app (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
 - `openChatProposal` (chat-proposals.ts): makes a prepared change confirmable once its summary was sent (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it
 - `declineChatProposal` (chat-proposals.ts): the press of No on a prepared change (spec 0123, ticket 2); only the chat adapters of Ask Ziffr call it, as the person who is asking, so no route reaches it

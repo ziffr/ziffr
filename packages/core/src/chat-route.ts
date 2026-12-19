@@ -16,24 +16,23 @@ import { forgetDialog, rememberTurn } from "./ask-dialog";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
 import { getMetrics } from "./workspace-data";
+import { sendingHeldBack } from "./user-block";
 
 const plain = (text: string): CaptureReply[] => [{ text, buttons: [] }];
 
-/** Deletes the person's turns in this app and their log rows of the last 24 hours, and says so only when it is done. No model, no count. */
-async function forgetAnswer(actor: Actor, chat: CaptureChat | "whatsapp", language: "en" | "de"): Promise<CaptureReply[]> {
-  try {
-    await forgetDialog(actor, chat);
-    return plain(forgottenReply(language));
-  } catch {
-    return plain(notForgottenReply(language));
-  }
-}
-
-/** "Forget this" asked in words (the router decides): the answer, or null for any other message. The adapters call it before Quick add, capture and
- * turn gates, because the notice promises a person can erase their turns at any time; it calls no model and counts no turn. */
-export async function forgetIfAsked(actor: Actor, chat: CaptureChat | "whatsapp", text: string): Promise<CaptureReply[] | null> {
+/** "Forget this" asked in words (the router decides), for every Workspace of the person that is given: null for any other message. It deletes in each
+ * Workspace, and the success words are the answer only when EVERY deletion worked (else the failure words). `replies` is null where nothing may be
+ * said: a blocked or held-back person may still erase their own turns, but is not messaged (a check that fails counts as blocked). The adapters call it
+ * before Quick add, capture, turn and Workspace gates, because the notice promises a person can erase at any time; no model, no turn counted. */
+export async function forgetAmong(actors: readonly Actor[], chat: CaptureChat | "whatsapp", text: string): Promise<{ replies: CaptureReply[] | null } | null> {
   const routed = routeWords(chat, text, false);
-  return routed.step === 2 && routed.command === "forget" ? forgetAnswer(actor, chat, languageOf(text)) : null;
+  if (routed.step !== 2 || routed.command !== "forget" || !actors.length) return null;
+  const language = languageOf(text);
+  const done = await Promise.all(actors.map(async (a) => {
+    try { await forgetDialog(a, chat); return true; } catch { return false; }
+  }));
+  const mute = (await Promise.all(actors.map(async (a) => { try { return Boolean(await sendingHeldBack(a.workspaceId, a.personId)); } catch { return true; } }))).some(Boolean);
+  return { replies: mute ? null : plain(done.every(Boolean) ? forgottenReply(language) : notForgottenReply(language)) };
 }
 
 /** The answers to a message that Quick add does not take, or null where Quick add takes it (a value nobody asked for,
@@ -92,7 +91,11 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
     if (routed.command === "help" || routed.command === "greeting") return plain(helpText(language));
     if (routed.command === "my_metrics") return myMetricsAnswer(actor, language);
     if (routed.command === "undo") return whatsapp ? plain(language === "de" ? "Ich finde keinen Wert von dir von hier, der sich jetzt zurücknehmen lässt." : "I find no value of yours from here that can be taken back now.") : undoAnswer(actor, app, language);
-    if (routed.command === "forget") return forgetAnswer(actor, chat, language);
+    if (routed.command === "forget") {
+      // Normally answered before this (forgetAmong); kept for a way that reaches here.
+      const r = await forgetAmong([actor], chat, text);
+      return r?.replies ?? plain(notForgottenReply(language));
+    }
     if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
     if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     return plain(cannotAnswerHere(language));
