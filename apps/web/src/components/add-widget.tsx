@@ -338,18 +338,21 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               {about === m.id && <div className="stock mx-2 mb-2 rounded-[var(--radius-card)] p-3"><MetricPreview metric={m} data={data} /></div>}
             </li>
           ))}
+          {(!query || "what changed moved history unusual".includes(query.toLowerCase())) && (
+            // The Metrics that moved most against their own history (spec 0126), beside the Metrics they rank.
+            <li>
+              <ul className={CARDS}>
+                {([["week", "this week"], ["month", "this month"]] as const).map(([way, words]) => card({
+                  id: `what-changed-${way}`, name: `What changed ${words}`,
+                  blurb: `What changed ${words}, all my Metrics. ${TEMPLATES["what-changed"].blurb}`,
+                  source: { type: "spec", template: "what-changed", metricIds: [], settings: { metricSource: "all", changeWindow: way } },
+                  picture: () => <WhatChangedPicture />,
+                }))}
+              </ul>
+            </li>
+          )}
         </ul>
       ), "On its own, as a plain Number, or Number + sparkline once it has two values.")}
-      {(!query || "what changed moved history unusual".includes(query.toLowerCase())) && fold("changed", "What changed", 2, 2, (
-        <ul className={CARDS}>
-          {([["week", "this week"], ["month", "this month"]] as const).map(([way, words]) => card({
-            id: `what-changed-${way}`, name: `What changed ${words}`,
-            blurb: `What changed ${words}, all my Metrics. ${TEMPLATES["what-changed"].blurb}`,
-            source: { type: "spec", template: "what-changed", metricIds: [], settings: { metricSource: "all", changeWindow: way } },
-            picture: () => <WhatChangedPicture />,
-          }))}
-        </ul>
-      ), "The Metrics that moved most against their own history.")}
       {goals.length > 0 && fold("goals", "Goals", goals.length, all.goals.length, (
         <div className="space-y-3">
           <ul className={CARDS}>
