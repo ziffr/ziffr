@@ -256,6 +256,19 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
           </K.SubContent>
         </K.Sub>
       )}
+      {widget.template === "what-changed" && editable && widget.id && (
+        // The window the ranking looks at (spec 0126): a setting of the widget, nothing is kept about when anyone last looked.
+        <K.Sub>
+          <K.SubTrigger className="min-h-11"><Scale /> Look at</K.SubTrigger>
+          <K.SubContent>
+            {([["week", "This week"], ["month", "This month"]] as const).map(([way, label]) => (
+              <K.Item key={way} className="min-h-11" onClick={() => change({ settings: { ...widget.settings, changeWindow: way } })}>
+                <Check aria-hidden className={(widget.settings.changeWindow ?? "week") === way ? "" : "invisible"} /> {label}
+              </K.Item>
+            ))}
+          </K.SubContent>
+        </K.Sub>
+      )}
       {widget.template === "goals-heatmap" && editable && widget.id && (
         // The one rhythm the grid draws (spec 0124): Goals that check in at another rhythm are not drawn in it.
         <K.Sub>

@@ -10,7 +10,7 @@ export type TemplateDef = {
   id: TemplateId;
   label: string;
   blurb: string;
-  kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide" | "goal" | "goals";
+  kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide" | "goal" | "goals" | "changes";
   /** Templates that draw a Breakdown (a Finding of one period's, or a View of every period's): offered only for a Metric that has one. */
   needsBreakdown?: boolean;
   /** The metrics it asks for when it is added (GLOSSARY: Slot); none for a free layout or a note, which start empty. */
@@ -78,6 +78,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   "goals-below-target": { id: "goals-below-target", label: "Below target", blurb: "The Goals that have not reached their Target, worst first, with how many Steps short each is.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
   // The Goals heatmap (spec 0124): Goals by periods of ONE cadence (settings.heatmapPeriod), a tone with the Step written in each cell.
   "goals-heatmap": { id: "goals-heatmap", label: "Goals heatmap", blurb: "Every Goal by period, each cell in the colour of its Step: for a quarterly review.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 8, h: 11 }, settings: {} },
+  // What changed for Metrics (spec 0126): the Metrics that moved furthest outside their own usual range in a window the viewer chooses. Many Metrics, or all the viewer may see (settings.metricSource). Offered by its own group of the picker, never in the Metric styles.
+  "what-changed": { id: "what-changed", label: "What changed", blurb: "The Metrics that moved most against their own history this week or this month, with how unusual each move is. Never why.", kind: "changes", slots: [{ label: "Metrics", multiple: true }], size: { w: 6, h: 11 }, settings: { changeWindow: "week" } },
   // A Slide Element (spec 0057): what it draws is in its settings. For slides only, and never offered as a Widget.
   slide: { id: "slide", label: "Slide Element", blurb: "A part of a slide drawn in the deck's Theme.", kind: "slide", slots: [], size: { w: 6, h: 6 }, settings: {} },
   "story-line": { id: "story-line", label: "Finding: annotated line", blurb: "The trend with callouts at moments that matter.", kind: "story", slots: one, size: { w: 8, h: 9 }, settings: { window: 12, callouts: [] } },
@@ -97,7 +99,7 @@ export const templatesFor = (hasBreakdown: boolean) => [...METRIC_TEMPLATES, ...
  * Design, which is offered by its own name (GLOSSARY: View Design), and the Note Widget, which draws none and is
  * offered by itself. */
 // A pinned analysis is not offered here either: it is made from a result ("Save as widget" on the Analysis Canvas), with its recipe filled.
-export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout" && t.kind !== "goal" && t.kind !== "goals");
+export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout" && t.kind !== "goal" && t.kind !== "goals" && t.kind !== "changes");
 
 /** Whether a view of this name exists. Only the list's own entries count: the name may come from a browser, and
  * "constructor" is `in` every object. */
