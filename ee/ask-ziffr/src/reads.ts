@@ -139,11 +139,13 @@ export const previousOf = async (f: MetricFact, start: string): Promise<string |
 };
 
 /** Every Metric name and Other Name the asker may see (the same visibility as list_metrics; at most 1,000 Metrics), for the typed-count check of the reply: a name that looks like a count ("3 Metrics") is not a figure. Only what the asker sees, so nothing is revealed that a tool would not. */
-export async function visibleNames(actor: Actor): Promise<string[]> {
+export async function visibleNames(actor: Actor, budget?: Budget): Promise<string[]> {
   const ka = readerOf(actor);
   const names: string[] = [];
   let after: number | null = null;
   for (let page = 0; page < 10; page++) {
+    // Inside the question's wall time: where it is short, the list is empty (every typed count is then refused).
+    if (budget && budget.remainingMs() <= TIME_KEPT_MS * 3) return [];
     const r = await listMetrics(ka, { after, limit: 100, includeHidden: true });
     for (const m of r.items) names.push(m.name, ...(m.other_names ?? []));
     if (r.next === null) break;

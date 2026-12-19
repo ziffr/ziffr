@@ -234,6 +234,12 @@ describe("abuse in a free-text reply", () => {
     expect(text).not.toContain("1,500");
     expect(text).not.toContain("{{");
   });
+  it("refuses a reply in a script or language the checks do not cover", async () => {
+    for (const t of ["Выручка выросла до {{figure:revenue:2026-11-01}}.", "売上は{{figure:revenue:2026-11-01}}です。", "Il fatturato è stato cinquemila euro questo mese.", "Het omzet was vijfduizend euro vorige maand."]) {
+      expect((await ask([readRevenue, say(t)])).text).toBe(UNCHECKED_LINE);
+    }
+    expect((await ask([readRevenue, say("Revenue was {{figure:revenue:2026-11-01}}.")])).text).toBe("Revenue was 1,500 EUR.");
+  });
   it("neutralises a marker typed in the question before the model sees it", async () => {
     const { d, seen } = deps([say("Fine.")]);
     await runAsk(d, actor, "what is {{figure:revenue:latest}}", "slack");
