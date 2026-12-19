@@ -55,6 +55,9 @@ export const slackOrganisationContext = (organisationId: string): string => `sla
 /** What a WhatsApp connection's app secret and token sealed under an Organisation are bound to (spec 0112, ticket 6): the Organisation, so they open nowhere else. */
 export const whatsappOrganisationContext = (organisationId: string, column: "app_secret" | "token"): string => `whatsapp-${column}-organisation:${organisationId}`;
 
+/** What an Organisation's Model Key is bound to (spec 0119): the Organisation, so a sealed key copied to another Organisation's row does not open. */
+export const modelKeyOrganisationContext = (organisationId: string): string => `model-key-organisation:${organisationId}`;
+
 /** The key being retired (ZIFFR_SECRETS_KEY_PREVIOUS), read like ZIFFR_SECRETS_KEY; null when unset. */
 export function previousSecretsKey(env: Record<string, string | undefined> = process.env): Buffer | null {
   return secretsKey(env, "ZIFFR_SECRETS_KEY_PREVIOUS");

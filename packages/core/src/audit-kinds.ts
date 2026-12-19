@@ -219,6 +219,7 @@ export const AUDIT_KINDS = {
   "whatsapp.marketing_templates_changed": "changed whether WhatsApp templates Meta classes as marketing may be used",
   "ask_ziffr.key_set": "added the Model Key of Ask Ziffr, after accepting that questions and the numbers needed to answer them go to the provider, for",
   "ask_ziffr.key_replaced": "replaced the Model Key of Ask Ziffr, after accepting that questions and the numbers needed to answer them go to the provider, for",
+  "ask_ziffr.key_copied": "copied the Organisation's Model Key of Ask Ziffr into this Workspace, after accepting that questions and the numbers needed to answer them go to the provider, for",
   "ask_ziffr.key_removed": "removed the Model Key of Ask Ziffr for",
   "ask_ziffr.enabled": "switched Ask Ziffr on for this Workspace",
   "ask_ziffr.disabled": "switched Ask Ziffr off for this Workspace",

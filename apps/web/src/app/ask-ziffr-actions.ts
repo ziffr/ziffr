@@ -7,7 +7,7 @@ import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { isModelProvider } from "@ziffr/core/model-provider";
-import { removeModelKey, replaceModelKey, saveModelKey, setChatWrites, setModelKeyEnabled } from "@ziffr/core/model-key";
+import { removeModelKey, replaceModelKey, saveModelKey, setChatWrites, setModelKeyEnabled, testStoredModelKey, copyOrganisationModelKey } from "@ziffr/core/model-key";
 import { setAskCaps } from "@ziffr/core/ask-usage";
 
 /** What the form sends to add or replace a key. */
@@ -80,6 +80,27 @@ export async function setAskChatWrites(on: boolean) {
     const actor = await currentActor();
     refuseInDemo(actor, "ask-ziffr-actions:setAskChatWrites");
     await setChatWrites(actor, on === true);
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Copies the Organisation's Model Key into this Workspace (Owner or Admin of it, on a plan that includes it), after the privacy box is ticked here.
+ * The browser sends only the tick: the key never passes through it, and the Organisation is the Workspace's own, found by the core. */
+export async function copyOrganisationAskKey(privacyAcknowledged: boolean) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "ask-ziffr-actions:copyOrganisationAskKey");
+    await copyOrganisationModelKey(actor, { privacyAcknowledged: privacyAcknowledged === true });
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Tests the stored key with one small call: "Works", or the plain words of what is wrong; never any text of the provider's. */
+export async function testAskKey() {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "ask-ziffr-actions:testAskKey");
+    await testStoredModelKey(actor);
     revalidatePath("/settings/workspace");
   });
 }

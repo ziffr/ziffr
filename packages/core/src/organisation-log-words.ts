@@ -33,6 +33,9 @@ export function wordOrganisationLogLine(l: OrganisationLogWords): string {
     case "Billing offer withdrawn": return `${who} withdrew the offer of billing to ${whom}.`;
     case "Billing default changed": return `${whom} no longer holds billing; the first Organisation Admin does.`;
     case "Billing taken by first buyer": return `${who} became the Billing Owner by buying the Plan.`;
+    case "Model Key set": return `${who} set the Organisation's key for Ask Ziffr.`;
+    case "Model Key removed": return `${who} removed the Organisation's key for Ask Ziffr.`;
+    case "Model Key copied": return `${who} copied the Organisation's key for Ask Ziffr${inWorkspace(l.workspace)}.`;
     default: return `${who}: ${l.kind}.`;
   }
 }
