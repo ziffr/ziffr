@@ -14,6 +14,8 @@ async function ws(name?: string) { const w = await workspace(name); cleanups.pus
 const metricFx = (): MetricEffects => ({ recordCreated: vi.fn(async () => {}), promptSubmitter: vi.fn(async () => {}) });
 const notices = () => ({ notify: vi.fn(async () => {}) });
 const forbidden = expect.any(Forbidden);
+/** A deck of this owner that nobody else sees; its name is what a notice must never give away. */
+async function deckOf(w: { id: string }, owner: string) { const { data } = await db().from("decks").insert({ name: "Secret deck", owner_id: owner, workspace_id: w.id, document: { store: {} } }).select("id").single(); return data!; }
 
 describe("creating Metrics", () => {
   it("creates in the actor's workspace, owned by them, with fields checked and a Token per submitter", async () => {
@@ -163,27 +165,47 @@ describe("sharing", () => {
 describe("who can see this, and asking for access", () => {
   it("answers only those who see it, and gives the owner the open requests", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
-    const m = await w.metric(sara);
-    await expect(whoCanSee(w.actor(ben, "member"), "metric", m.id)).rejects.toEqual(forbidden);
+    const m = await deckOf(w, sara);
+    await expect(whoCanSee(w.actor(ben, "member"), "deck", m.id)).rejects.toEqual(forbidden);
     const fx = notices();
-    expect(await requestAccess(w.actor(ben, "member"), "metric", m.id, fx)).toMatch(/Asked/);
+    expect(await requestAccess(w.actor(ben, "member"), "deck", m.id, fx)).toMatch(/Asked/);
     expect(fx.notify).toHaveBeenCalledWith(expect.objectContaining({ recipientId: sara, senderId: ben }));
-    const seen = await whoCanSee(w.actor(sara), "metric", m.id);
+    const seen = await whoCanSee(w.actor(sara), "deck", m.id);
     expect(seen.isOwner).toBe(true);
     expect(seen.requests.map((r) => r.requester_id)).toEqual([ben]);
   });
   it("lets only the owner decide, and a grant makes the requester a Viewer", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
-    const m = await w.metric(sara);
-    await requestAccess(w.actor(ben, "member"), "metric", m.id, notices());
+    const m = await deckOf(w, sara);
+    await requestAccess(w.actor(ben, "member"), "deck", m.id, notices());
     const { data: req } = await db().from("access_requests").select("id").eq("workspace_id", w.id).single();
     await expect(decideAccess(w.actor(ann, "member"), req!.id, true, notices())).rejects.toEqual(forbidden);
     const other = await ws("Other");
     await expect(decideAccess({ personId: sara, workspaceId: other.id, role: "owner" }, req!.id, true, notices())).rejects.toEqual(forbidden);
     const fx = notices();
     await decideAccess(w.actor(sara), req!.id, true, fx);
-    expect(await canSee(w.actor(ben, "member"), "metric", m.id)).toBe(true);
+    expect(await canSee(w.actor(ben, "member"), "deck", m.id)).toBe(true);
     expect(fx.notify).toHaveBeenCalledWith(expect.objectContaining({ recipientId: ben }));
+  });
+  it("tells a declined asker nothing of the thing: no name, a link to the home only", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await deckOf(w, sara);
+    await requestAccess(w.actor(ben, "member"), "deck", m.id, notices());
+    const { data: req } = await db().from("access_requests").select("id").eq("workspace_id", w.id).single();
+    const fx = notices();
+    await decideAccess(w.actor(sara), req!.id, false, fx);
+    const sent = JSON.stringify((fx.notify as ReturnType<typeof vi.fn>).mock.calls);
+    expect(sent).not.toContain("Secret deck");
+    expect(fx.notify).toHaveBeenCalledWith(expect.objectContaining({ recipientId: ben, link: "/" }));
+  });
+  it("refuses asking for a Metric exactly as for one that does not exist", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    const missing = await requestAccess(w.actor(ben, "member"), "metric", 999999999, notices()).catch((e) => e);
+    const unseen = await requestAccess(w.actor(ben, "member"), "metric", m.id, notices()).catch((e) => e);
+    expect(missing).toEqual(forbidden);
+    expect(unseen).toEqual(missing);
+    expect((await db().from("access_requests").select("id").eq("workspace_id", w.id)).data).toEqual([]);
   });
   it("refuses asking for something in another workspace", async () => {
     const a = await ws("A"); const b = await ws("B"); const ann = await a.person("member"); const zoe = await b.person("owner");
@@ -229,8 +251,8 @@ describe("the team", () => {
 describe("after the review", () => {
   it("declines a request from someone who has left, instead of leaving it open", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
-    const m = await w.metric(sara);
-    await requestAccess(w.actor(ben, "member"), "metric", m.id, notices());
+    const m = await deckOf(w, sara);
+    await requestAccess(w.actor(ben, "member"), "deck", m.id, notices());
     await db().from("memberships").delete().eq("workspace_id", w.id).eq("user_id", ben);
     const { data: req } = await db().from("access_requests").select("id").eq("workspace_id", w.id).single();
     await decideAccess(w.actor(sara), req!.id, true, notices());

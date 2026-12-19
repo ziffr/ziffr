@@ -133,14 +133,15 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
-  if (!metric) notFound();
+  // The same reads whether or not the slug exists, then one answer for "missing" and "not shared with you": no name, no hint (rule 3, #3390).
+  const visible = await visibleMetricIds(viewer, metrics);
+  if (!metric || !visible.has(metric.id)) notFound();
   // A Rating's Targets tab holds its one Target, a Step to reach (spec 0122), not targets by period.
   const rating = metric.kind === "rating";
   const tabs = TABS;
   const tab = asked;
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
-  const visible = await visibleMetricIds(viewer, metrics);
   const peopleById = Object.fromEntries(people.map((p) => [p.id, p]));
   const ownerName = peopleById[metric.owner_id]?.name ?? "the owner";
 
@@ -160,8 +161,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Metrics of every period, each on its common period with this one (spec 0019); those kept to their own period say why.
   const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
 
-  // A Metric this person may not see answers exactly as one that does not exist: no name, no hint it is there (rule 3).
-  if (!visible.has(metric.id)) notFound();
   // The Question form offers only people who can see this Metric: asking anyone else is refused by the core, so the list never invites it.
   const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => p.id !== viewer && !p.contact).map((p) => p.id)));
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
