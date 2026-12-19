@@ -63,6 +63,15 @@ describe("Disconnect my Slack account", () => {
     expect((await db().from("slack_auto_link_stops").select("person_id").eq("workspace_id", s.w.id)).data).toEqual([]);
   });
 
+  it("refuses a match by address in the database itself while the stop stands, and an old match is not honoured", async () => {
+    const s = await setting();
+    await unlinkSlack(s.act);
+    const row = { workspace_id: s.w.id, person_id: s.ann, team_id: s.bot.teamId, slack_user_id: "UANNEMAIL", matched_by: "email", email: "x@example.test" };
+    expect((await db().from("slack_links").insert(row)).error?.code).toBe("ZF001");
+    // A code link is the person's own and is let through.
+    expect((await db().from("slack_links").insert({ ...row, matched_by: "code", email: null })).error).toBeNull();
+  });
+
   it("works for a Guest, and a pending Chat Proposal of that Slack account is ended", async () => {
     const s = await setting("guest");
     const id = randomUUID();
@@ -87,7 +96,18 @@ describe("Disconnect my Slack account in an Organisation", () => {
     const ann = await w.person("member"), ben = await w.person("member");
     await linkSlackAccount(w.actor(ann, "member"), { organisationId: org, teamId: team, slackUserId: "UANNORG", matchedBy: "code" });
     await linkSlackAccount(w.actor(ben, "member"), { organisationId: org, teamId: team, slackUserId: "UBENORG", matchedBy: "code" });
+    // A second Workspace of the Organisation the person belongs to, with its own link.
+    const second = randomUUID();
+    await db().from("workspaces").insert({ id: second, name: "Second", organisation_id: org }).throwOnError();
+    cleanups.push(async () => { await db().from("workspaces").delete().eq("id", second); });
+    await db().from("memberships").insert({ workspace_id: second, user_id: ann, role: "member" }).throwOnError();
+    await db().from("slack_links").insert({ workspace_id: second, person_id: ann, team_id: team, slack_user_id: "UANNORG", matched_by: "code" }).throwOnError();
+    await db().from("slack_links").insert({ workspace_id: second, person_id: ben, team_id: team, slack_user_id: "UBENORG", matched_by: "code" }).throwOnError();
     await unlinkSlack(w.actor(ann, "member"));
+    // Every Workspace of the Organisation the person belongs to: links gone and stops set, in one step; Ben's stay.
+    expect((await db().from("slack_links").select("workspace_id, person_id").eq("person_id", ann)).data).toEqual([]);
+    expect((await db().from("slack_links").select("workspace_id").eq("person_id", ben)).data).toHaveLength(1);
+    expect((await db().from("slack_auto_link_stops").select("workspace_id").eq("person_id", ann)).data).toHaveLength(2);
     expect(await mySlackAccountLink(w.actor(ann, "member"), org, team)).toBeNull();
     expect(await mySlackAccountLink(w.actor(ben, "member"), org, team)).not.toBeNull();
     expect(await linkSlackAccount(w.actor(ann, "member"), { organisationId: org, teamId: team, slackUserId: "UANNORG", matchedBy: "email", email: "ann@example.test" })).toBe("stopped");
