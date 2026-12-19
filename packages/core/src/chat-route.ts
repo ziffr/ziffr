@@ -12,15 +12,47 @@ import { candidatesOf, capturedWords, contextOf, figuresOf } from "./capture";
 import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./capture-chat";
 import { askInChat, type AskProposal } from "./ask-chat";
 import { helpText, myMetricsAnswer, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
-import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, languageOf, routeMessage, thanksReply } from "./chat-router";
+import { forgetDialog, rememberTurn } from "./ask-dialog";
+import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
 import { getMetrics } from "./workspace-data";
+import { sendingHeldBack } from "./user-block";
 
 const plain = (text: string): CaptureReply[] => [{ text, buttons: [] }];
+
+/** "Forget this" asked in words (the router decides), for every Workspace of the person that is given: null for any other message. It deletes in each
+ * Workspace, and the success words are the answer only when EVERY deletion worked (else the failure words). `replies` is null where nothing may be
+ * said: a blocked or held-back person may still erase their own turns, but is not messaged (a check that fails counts as blocked). The adapters call it
+ * before Quick add, capture, turn and Workspace gates, because the notice promises a person can erase at any time; no model, no turn counted. */
+export async function forgetAmong(actors: readonly Actor[], chat: CaptureChat | "whatsapp", text: string): Promise<{ replies: CaptureReply[] | null } | null> {
+  const routed = routeWords(chat, text, false);
+  if (routed.step !== 2 || routed.command !== "forget" || !actors.length) return null;
+  const language = languageOf(text);
+  const done = await Promise.all(actors.map(async (a) => {
+    try { await forgetDialog(a, chat); return true; } catch { return false; }
+  }));
+  const mute = (await Promise.all(actors.map(async (a) => { try { return Boolean(await sendingHeldBack(a.workspaceId, a.personId)); } catch { return true; } }))).some(Boolean);
+  return { replies: mute ? null : plain(done.every(Boolean) ? forgottenReply(language) : notForgottenReply(language)) };
+}
 
 /** The answers to a message that Quick add does not take, or null where Quick add takes it (a value nobody asked for,
  * as today). A question is never taken as a value. */
 export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>, proposal?: AskProposal): Promise<CaptureReply[] | null> {
+  const startedAt = new Date();
+  const replies = await answerByRules(actor, chat, text, later, proposal);
+  // A turn a rule answered about one named Metric is remembered too (spec 0128); a Round-up, week or owed list names its Metrics nowhere, so it is not (fail closed). Not a greeting, thanks, help, a list, an
+  // undo, "forget this", a Quick add question or the model's own answer (the loop remembers that itself).
+  if (replies?.length && ruleAnswered.has(replies)) await rememberTurn(actor, chat, { metricIds: ruleAnswered.get(replies), question: text.slice(0, CHAT_QUESTION_CHARS), answer: replies.map((r) => r.text).join("\n"), startedAt });
+  return replies;
+}
+
+/** The reply lists a rule made that are worth remembering; a list is marked here when the rule that made it is one of the remembered ones. */
+const ruleAnswered = new WeakMap<CaptureReply[], number[]>();
+/** Marks a reply as one to remember, with the ids of the Metrics it used; a rule that cannot name them is not marked, so its turn is not stored. */
+const remembered = (replies: CaptureReply[], metricIds: number[]): CaptureReply[] => { ruleAnswered.set(replies, metricIds); return replies; },
+  withMetric = (replies: CaptureReply[], metricId: number | null): CaptureReply[] => (metricId === null ? replies : remembered(replies, [metricId]));
+
+async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>, proposal?: AskProposal): Promise<CaptureReply[] | null> {
   // WhatsApp has no Quick add (spec 0077): its step 3 stays the rule of whatsapp-reply.ts, so it is never answered here, and
   // it has nothing of its own to undo (a value there only answers a Prompt). Its answers carry follow-up asks as `buttons`
   // (label only), which whatsapp-send.ts offers as reply buttons or numbered words.
@@ -59,6 +91,11 @@ export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp"
     if (routed.command === "help" || routed.command === "greeting") return plain(helpText(language));
     if (routed.command === "my_metrics") return myMetricsAnswer(actor, language);
     if (routed.command === "undo") return whatsapp ? plain(language === "de" ? "Ich finde keinen Wert von dir von hier, der sich jetzt zurücknehmen lässt." : "I find no value of yours from here that can be taken back now.") : undoAnswer(actor, app, language);
+    if (routed.command === "forget") {
+      // Normally answered before this (forgetAmong); kept for a way that reaches here.
+      const r = await forgetAmong([actor], chat, text);
+      return r?.replies ?? plain(notForgottenReply(language));
+    }
     if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
     if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     return plain(cannotAnswerHere(language));
@@ -73,9 +110,9 @@ export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp"
     if (wider.shape === "one_metric") {
       const name = whatsapp ? (await visibleFigures(actor)).metrics.find((m) => m.id === wider.metricId)?.name : undefined;
       const follow: [string, string][] = name ? [[language === "de" ? `Warum ${name}?` : `Why did ${name} change?`, `why=${wider.metricId}`]] : [];
-      return asks(...follow, HOW, MY_WEEK)(await oneMetricAnswer(actor, wider.metricId, wider.periodWords, language));
+      return withMetric(asks(...follow, HOW, MY_WEEK)(await oneMetricAnswer(actor, wider.metricId, wider.periodWords, language)), wider.metricId);
     }
-    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && asks(HOW, MY_WEEK)(r))) ?? plain(cannotAnswerHere(language));
+    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && withMetric(asks(HOW, MY_WEEK)(r), wider.metricId))) ?? plain(cannotAnswerHere(language));
   }
   // A name that fits several Metrics, or a Metric with a period that is not one the person may see: said, never guessed.
   if (text.length <= CHAT_QUESTION_CHARS && !/\p{Nd}/u.test(text)) {

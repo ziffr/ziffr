@@ -5,12 +5,15 @@
 // Nothing here holds a tool result or a Metric value beyond the words of the answer; Audit Log lines carry counts and choices, never text.
 import { randomUUID } from "node:crypto";
 import { type Actor } from "./actor";
+import { visibleMetricIds } from "./access";
 import { mayManage } from "./ask-usage";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { plainWords } from "./feedback-bridge";
+import { listable } from "./hidden-filter";
 import { openRows, sealRow } from "./sealed-columns";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { getMetrics } from "./workspace-data";
 
 /** The chat apps a conversation lives in. */
 export const ASK_DIALOG_APPS = ["slack", "telegram", "teams", "whatsapp"] as const;
@@ -45,7 +48,7 @@ const isMemory = (v: unknown): v is AskMemory => typeof v === "string" && (ASK_M
 
 /** The Memory in effect for a Workspace: "off" where there is no key, or no Owner or Admin has saved the Memory setting since the new
  * notice (spec 0128, Privacy), so a Workspace never stores text about people under a notice nobody read. Errors read as off. */
-async function memoryInEffect(workspaceId: string): Promise<{ memory: AskMemory; quality: "fast" | "better" }> {
+export async function memoryInEffect(workspaceId: string): Promise<{ memory: AskMemory; quality: "fast" | "better" }> {
   const off = { memory: "off" as const, quality: "fast" as const };
   if (workspaceId === DEMO_WORKSPACE_ID) return off;
   const { data, error } = await db().from("workspace_model_keys").select("ask_memory, ask_quality, ask_memory_ack_at, enabled").eq("workspace_id", workspaceId).maybeSingle();
@@ -161,4 +164,67 @@ export async function forgetDialog(actor: Actor, app: AskDialogApp, now = new Da
   const counts = { turns: Number((data as { turns?: number }).turns ?? 0), log: Number((data as { log?: number }).log ?? 0) };
   await audit(actor, { kind: "ask_ziffr.memory_forgotten", object: { type: "workspace", id: actor.workspaceId }, details: { app, ...counts } });
   return counts;
+}
+
+/** The Metrics the asker may read right now, as ids: seen as the Ask Ziffr reads see them (the same sight as a key), not archived, not hidden from lists. */
+export async function visibleDialogMetricIds(actor: Actor): Promise<Set<string>> {
+  const metrics = await getMetrics(actor.workspaceId);
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  return new Set(listable(metrics.filter((m) => seen.has(m.id) && !m.archived_at)).map((m) => String(m.id)));
+}
+
+/** The ids of the Metrics a turn is about, or null where they cannot all be told (then nothing is stored). Every slug a tool read and every id a rule
+ * used must exist and be visible to the asker now; a name standing in the question or answer adds its Metric where the asker sees it (whole words only). */
+async function dialogMetricIds(actor: Actor, text: string, slugs: readonly string[], ids: readonly number[]): Promise<string[] | null> {
+  const metrics = await getMetrics(actor.workspaceId);
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const found = new Set<number>();
+  for (const slug of slugs) {
+    // Resolved among all Metrics of the Workspace: one that is gone or not visible now makes the whole turn unstorable.
+    const m = metrics.find((x) => x.slug === slug);
+    if (!m || !seen.has(m.id)) return null;
+    found.add(m.id);
+  }
+  for (const id of ids) {
+    if (!metrics.some((x) => x.id === id) || !seen.has(id)) return null;
+    found.add(id);
+  }
+  const said = text.toLowerCase();
+  for (const m of metrics) {
+    const n = m.name.trim().toLowerCase();
+    if (n && seen.has(m.id) && inside2(said, n, 0)) found.add(m.id);
+  }
+  return [...found].map(String);
+}
+
+/** Whether `n` stands as a whole word in `said` at or after `from`. */
+function inside2(said: string, n: string, from: number): boolean {
+  const letter = /[\p{L}\p{Nd}]/u;
+  for (let at = said.indexOf(n, from); at >= 0; at = said.indexOf(n, at + 1)) {
+    if (!letter.test(said.charAt(at - 1)) && !letter.test(said.charAt(at + n.length))) return true;
+  }
+  return false;
+}
+
+/** The acting person's remembered turns for the loop, with the Metrics they may no longer see taken out: every turn whose stored Metric ids
+ * are not all visible now is dropped whole (not repaired), the others stay (spec 0128, loop rule 2). Throws where visibility cannot be told,
+ * so the caller answers the question alone and says so. */
+export async function readVisibleDialog(actor: Actor, app: AskDialogApp, now = new Date()): Promise<DialogTurn[]> {
+  const turns = await readDialog(actor, app, now);
+  if (!turns.some((t) => t.metricIds.length)) return turns;
+  const seen = await visibleDialogMetricIds(actor);
+  return turns.filter((t) => t.metricIds.every((id) => seen.has(id)));
+}
+
+/** Remembers a finished turn (the question and the text the person was sent) where Memory is on, with the ids of the Metrics it is about. Never
+ * throws: a turn that could not be kept is only a missing follow-up. Used by the model loop and for turns a rule answered. */
+export async function rememberTurn(actor: Actor, app: string, turn: { question: string; answer: string; slugs?: readonly string[]; metricIds?: readonly number[]; startedAt: Date }): Promise<boolean> {
+  try {
+    if (!isApp(app) || (await memoryInEffect(actor.workspaceId)).memory === "off") return false;
+    const metricIds = await dialogMetricIds(actor, `${turn.question}\n${turn.answer}`, turn.slugs ?? [], turn.metricIds ?? []);
+    if (!metricIds) return false;
+    return await pushDialogTurn(actor, app, { question: turn.question, answer: turn.answer, metricIds, startedAt: turn.startedAt });
+  } catch {
+    return false;
+  }
 }

@@ -53,13 +53,14 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
   switch (name) {
     case "list_metrics": {
       const { items, next } = await listMetrics(ka, { limit: 50 });
-      for (const m of items) fact(facts, m);
+      for (const m of items) { fact(facts, m); facts.touched.add(m.slug); }
       return { metrics: items.map((m) => ({ slug: m.slug, name: text(m.name, 120), period: m.period, unit: m.unit })), more: next !== null };
     }
     case "get_metric": {
       const slug = text(input.slug, 120);
       const m = await getMetric(ka, slug);
       const f = fact(facts, m);
+      facts.touched.add(m.slug);
       const from = typeof input.from === "string" && DAY.test(input.from) ? input.from : null;
       const to = typeof input.to === "string" && DAY.test(input.to) ? input.to : null;
       const all: { period: string; value: number; state: string }[] = [];
@@ -83,9 +84,12 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
     }
     case "find": {
       const found = await findMetrics(ka, text(input.words, 100));
+      for (const f of found.slice(0, 8)) facts.touched.add(f.slug);
       return { metrics: found.slice(0, 8).map((f) => ({ slug: f.slug, name: text(f.name, 120), period_label: f.period_label })) };
     }
     case "period_status": {
+      // The Metrics of a Workflow are not listed here, so a later check of what the person may still see is not possible: the turn is not remembered.
+      facts.unknown = true;
       const all = (await listWorkflowNames(ka, { limit: 50 })).items;
       const want = text(input.workflow, 120).toLowerCase();
       const hit = all.filter((w) => String(w.id) === want || w.name.toLowerCase() === want);
@@ -99,26 +103,34 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
     case "my_schedule": {
       const s = await schedule(ka);
       // Only values asked for and Approvals, by Metric name and period: the words of a Task or Question are a colleague's free text.
-      const entries = [...s.overdue, ...s.days.flatMap((d) => d.entries), ...s.undated].filter((e) => e.metric && (e.kind === "value_due" || e.kind === "approval"));
-      return { today: s.today, entries: entries.slice(0, 20).map((e) => ({ kind: e.kind, metric: text(e.metric?.name, 120), period: e.period.label, date: e.date, late: e.overdue })) };
+      const entries0 = [...s.overdue, ...s.days.flatMap((d) => d.entries), ...s.undated].filter((e) => e.metric && (e.kind === "value_due" || e.kind === "approval"));
+      const entries = entries0.slice(0, 20);
+      for (const e of entries) if (e.metric) facts.touched.add(e.metric.slug);
+      return { today: s.today, entries: entries.map((e) => ({ kind: e.kind, metric: text(e.metric?.name, 120), period: e.period.label, date: e.date, late: e.overdue })) };
     }
     case "list_takeaways": {
       const r = await listTakeawaysWithKey(ka, text(input.metric, 120));
+      facts.touched.add(r.metric.slug);
       return { metric: { slug: r.metric.slug, name: text(r.metric.name, 120) }, takeaways: r.takeaways.slice(0, 6).map((t) => ({ ref: noteTakeaway(facts, t.takeaway), title: text(t.title, 120), sentence: text(t.takeaway.sentence ?? t.takeaway.refusal, 600) })) };
     }
     case "list_heads_ups": {
       const items = (await listHeadsUpsWithKey(ka)).slice(0, 5);
+      for (const h of items) { if (!h.metrics.length) facts.unknown = true; for (const m of h.metrics) facts.touched.add(m.slug); }
       return { heads_ups: items.map((h) => ({ ref: noteTakeaway(facts, h.takeaway), metrics: h.metrics.map((m) => text(m.name, 120)), sentence: text(h.takeaway.sentence ?? h.takeaway.refusal, 600) })) };
     }
     case "list_analyses": {
       const slugs = Array.isArray(input.metrics) ? input.metrics.slice(0, 6).map((s) => text(s, 120)) : [];
       const r = await listAnalysesWithKey(ka, slugs);
+      for (const sl of slugs) facts.touched.add(sl);
       return { methods: r.groups.flatMap((g) => g.methods).slice(0, 20).map((m) => ({ id: m.id, name: text(m.name, 120), sentence: text(m.sentence, 200), fits: m.fit, slots: Object.keys(m.slots ?? {}), business_plan: m.plan === "Business" })) };
     }
     case "run_analysis": {
       const slotsIn = input.slots && typeof input.slots === "object" && !Array.isArray(input.slots) ? (input.slots as Record<string, unknown>) : {};
       const slots: Record<string, string[]> = {};
       for (const [k, v] of Object.entries(slotsIn).slice(0, 6)) if (Array.isArray(v)) slots[text(k, 40)] = v.slice(0, 6).map((s) => text(s, 120));
+      const slotted = Object.values(slots).flat();
+      if (!slotted.length) facts.unknown = true;
+      for (const sl of slotted) facts.touched.add(sl);
       const r = await runAnalysisWithKey(ka, { method: text(input.method, 80), slots });
       return { method: r.method, ref: noteTakeaway(facts, r.takeaway), sentence: text(r.takeaway.sentence ?? r.takeaway.refusal, 600) };
     }

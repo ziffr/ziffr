@@ -13,7 +13,7 @@ import { captureValue } from "./capture";
 import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply } from "./capture-chat";
 import type { AskProposal } from "./ask-chat";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
-import { answerUnasked } from "./chat-route";
+import { answerUnasked, forgetAmong } from "./chat-route";
 import { languageOf, routeWords } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
@@ -132,6 +132,16 @@ export async function takeUnaskedSlack(
       return "asked";
     }
   }
+  // "Forget this" comes before the Workspace choice and the Quick add and turn gates, for every Workspace the person is proven in here: no model, not counted, always possible (spec 0128).
+  if (routedWords.step === 2 && routedWords.command === "forget") {
+    const proven = await senderWorkspaceOf(bot, user);
+    const mine = proven ? [await slackSenderOf(proven, bot.teamId, user)].filter((x): x is Actor => x !== null) : await sendersAmong(bot, user);
+    const forgot = await forgetAmong(mine, "slack", text);
+    if (forgot) {
+      if (forgot.replies) for (const reply of forgot.replies) await say({ ...bot, workspaceId: mine[0].workspaceId }, channel, user, reply);
+      return "asked";
+    }
+  }
   const where = await unaskedWorkspace(bot, user);
   if (!where) return null;
   if (where === "several") {
@@ -142,8 +152,9 @@ export async function takeUnaskedSlack(
   const ws = where.ws;
   bot = { ...bot, workspaceId: ws };
   const actor = await slackSenderOf(ws, bot.teamId, user);
-  if (!actor || !(await quickAddOf(actor.workspaceId))) return null;
+  if (!actor) return null;
   const said = (reply: CaptureReply): CaptureReply => (where.name ? { ...reply, text: inWorkspace(workspaceNameValue(where.name), reply.text) } : reply);
+  if (!(await quickAddOf(actor.workspaceId))) return null;
   const no = await captureBarred(actor, "slack", `${bot.teamId}:${user}`);
   if (no) return no;
   if (!(await takeCaptureTurn(actor, "slack"))) {
