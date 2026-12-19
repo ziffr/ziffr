@@ -17,7 +17,7 @@ function said(period: string, metric: Metric, data: CanvasData): string {
 }
 
 /** The tile of one Rating Metric, from the data the page holds (a View Link or Snapshot holds only the owner name, the Steps and the note extract). */
-export function GoalTile({ metric, data, scaleAs = "bar" }: { metric: Metric; data: CanvasData; /** How the Scale is drawn (widget setting, spec 0124); the gauge only from three Steps up. */ scaleAs?: "bar" | "gauge" }) {
+export function GoalTile({ metric, data, scaleAs = "bar", nameInFrame = false }: { metric: Metric; data: CanvasData; /** How the Scale is drawn (widget setting, spec 0124); the gauge only from three Steps up. */ scaleAs?: "bar" | "gauge"; /** The widget frame header already says the Rating's name (no title of its own, or the same words): the tile leaves its own name line out and keeps the name as its accessible name. */ nameInFrame?: boolean }) {
   const points = data.series[metric.slug] ?? [];
   const facts = goalTileFacts(metric, points);
   const view = scaleView(metric.scale, metric.polarity);
@@ -49,9 +49,9 @@ export function GoalTile({ metric, data, scaleAs = "bar" }: { metric: Metric; da
   );
   const beforeLine = before && <span className="break-words text-xs text-muted-foreground">Last {said(before.period, metric, data)}: {beforeStep ? stepWords(view, beforeStep) : before.label}</span>;
   return (
-    <div className={`flex h-full min-w-0 flex-col justify-center text-sm ${gauge ? "gap-1 p-2 @[22rem]:gap-1.5 @[22rem]:p-3" : "gap-1.5 p-3"}`} data-testid="goal-tile">
+    <div className={`flex h-full min-w-0 flex-col justify-center text-sm ${gauge ? "gap-1 p-2 @[22rem]:gap-1.5 @[22rem]:p-3" : "gap-1.5 p-3"}`} data-testid="goal-tile" {...(nameInFrame ? { role: "group", "aria-label": metric.name } : {})}>
       <div className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{metric.name}</span>
+        {nameInFrame ? <span className="flex-1" /> : <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{metric.name}</span>}
         {words && !gauge && (
           <span className="flex shrink-0 items-center gap-1.5 text-foreground">
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${TONE_FILL[naNow ? "neutral" : facts.tone]}`} data-tone={naNow ? "neutral" : facts.tone} />

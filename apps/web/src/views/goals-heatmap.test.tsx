@@ -25,4 +25,12 @@ describe("GoalsHeatmapFactsView", () => {
     expect(html).toContain("&lt;img");
     expect(renderToStaticMarkup(<GoalsHeatmapFactsView facts={heatmapFacts([], {}, {}, opts)} />)).toContain("No Goals to show yet.");
   });
+  it("stops a very long name at two lines, with the whole name in the title and in the link's text", () => {
+    const long = "Delivery on time ".repeat(30).trim();
+    const html = renderToStaticMarkup(<GoalsHeatmapFactsView facts={heatmapFacts([r(1, long)], {}, {}, opts)} />);
+    expect(html).toContain("line-clamp-2");
+    expect(html).toContain(`title="${long}"`);
+    expect(html).toContain(`>${long}<`);
+    expect(html).toContain("min-h-11");
+  });
 });
