@@ -222,6 +222,17 @@ describe("text never outlives the chosen time or the switch", () => {
   });
 });
 
+describe("a push racing a shorter time", () => {
+  it("expires within the new time, whatever expiry the caller worked out from the old setting", async () => {
+    const { w, owner } = await setup({ memory: "7d" });
+    await setAskMemory(owner, "1h");
+    const { data } = await db().rpc("ask_dialog_push", { p_id: randomUUID(), p_workspace: w.id, p_person: owner.personId, p_app: "slack", p_words: "x", p_delete_after: hours(150).toISOString(), p_started: new Date().toISOString() });
+    expect(data).toBe(true);
+    const row = (await db().from("ask_dialog_turns").select("delete_after").eq("workspace_id", w.id).single()).data;
+    expect(new Date(String(row?.delete_after)).getTime()).toBeLessThanOrEqual(hours(1.01).getTime());
+  });
+});
+
 describe("forget this", () => {
   it("deletes the person's turns in this app and their log rows of the last 24 hours, and nobody else's", async () => {
     const { w, owner } = await setup();
