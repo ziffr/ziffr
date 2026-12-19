@@ -8,6 +8,7 @@ import { formatValue } from "@ziffr/core/format";
 import { modelChat } from "@ziffr/core/model-provider";
 import { noteModelKeyOutcome, openModelKeyForLoop } from "@ziffr/core/model-key";
 import { periodLabel } from "@ziffr/core/periods";
+import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { runAsk, type LoopDeps } from "./loop";
@@ -30,8 +31,11 @@ export const realDeps: LoopDeps = {
       period: (f, start) => periodLabel(start, f.period as never, yearStart),
       resolve: (f, day) => periodOf(actor, f, day),
       previous: previousOf,
+      // A bare date of a period marker: a first of a month reads as that month, any other day as the day.
+      dateLabel: (d) => periodLabel(d, d.endsWith("-01") ? "month" : "day", yearStart),
     };
   },
+  today: (actor) => workspaceToday(actor.workspaceId),
   now: () => Date.now(),
   // Memory (spec 0128): the asker's own turns in this app, read again for visibility now; nothing when the app is not one with a Memory.
   history: async (actor, app) => ((ASK_DIALOG_APPS as readonly string[]).includes(app) ? readVisibleDialog(actor, app as AskDialogApp) : []),

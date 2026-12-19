@@ -22,19 +22,56 @@ function Cell({ cell, column }: { cell: HeatCell; column: string }) {
   return <span className={`${CELL} ${TONE_FILL[cell.tone]} ${TONE_INK[cell.tone]}`} data-cell="step" data-tone={cell.tone} title={`${column}: ${cell.words}`}><span className="sr-only">{column}: {cell.words} </span><span aria-hidden>{cell.text}</span></span>;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** The short column header: "26 Oct" for days and weeks, "Oct" for months; the year (two digits) only on the first column and where it changes. Quarters and years keep the core's label. */
+export function shortHeader(start: string, label: string, period: Period, previousStart?: string): { top: string; year: string } {
+  const [y, m, d] = start.split("-").map(Number);
+  if (!y || !m || !d) return { top: label, year: "" };
+  const year = previousStart === undefined || Number(previousStart.slice(0, 4)) !== y ? `'${String(y).slice(2)}` : "";
+  if (period === "day" || period === "week") return { top: `${d} ${MONTHS[m - 1]}`, year };
+  if (period === "month") return { top: MONTHS[m - 1], year };
+  return { top: label, year: "" };
+}
+
 /** The grid drawn from facts already read for this person. */
 export function GoalsHeatmapFactsView({ facts }: { facts: GoalsHeatmapFacts }) {
   const scroller = useRef<HTMLDivElement>(null);
-  // Open on the newest periods: the scroll box starts at its right end.
-  useEffect(() => { const el = scroller.current; if (el) el.scrollLeft = el.scrollWidth; }, [facts]);
+  // Open on the newest periods: scroll so the newest columns fill the room beside the names and the first one shown starts exactly where the names end,
+  // never half under them (the trailing padding below makes that position reachable).
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const place = () => {
+      const heads = Array.from(el.querySelectorAll<HTMLElement>("[data-heat-head]"));
+      const names = el.querySelector<HTMLElement>("[data-heat-names]");
+      if (heads.length < 2 || !names) { el.scrollLeft = el.scrollWidth; return; }
+      const edge = names.offsetWidth + 4; // names plus the gap
+      // Positions inside the scrolled content (the box itself is not the offset parent).
+      const at = (h: HTMLElement) => h.getBoundingClientRect().left - el.getBoundingClientRect().left + el.scrollLeft;
+      const pitch = at(heads[1]) - at(heads[0]);
+      const fit = Math.max(1, Math.floor((el.clientWidth - edge + 4) / pitch));
+      el.scrollLeft = at(heads[Math.max(0, heads.length - fit)]) - edge;
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [facts]);
   if (!facts.rows.length) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="goals-heatmap">{facts.other ? `No Goals check in ${PERIOD_ADVERB[facts.period]}. The ${facts.other} you can see check in at another rhythm.` : "No Goals to show yet."}</p>;
   return (
     <div className="flex h-full min-w-0 flex-col gap-2 p-3 widget-text-sm" data-testid="goals-heatmap">
-      <div ref={scroller} className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-x-contain" data-testid="goals-heatmap-scroll">
-        <div className="flex w-max min-w-full flex-col gap-1">
-          <div className="flex items-end gap-1" aria-hidden>
-            <span className="sticky left-0 z-10 w-[92px] shrink-0 bg-card min-[400px]:w-[104px]" />
-            {facts.columns.map((c) => <span key={c.start} className="w-8 shrink-0 text-center text-[11px] leading-4 text-muted-foreground">{c.label}</span>)}
+      {/* Snap with the name column's width as padding, so no period column is ever half under the names; the trailing padding lets the newest column snap in full. */}
+      <div ref={scroller} className="min-h-0 min-w-0 flex-1 snap-x snap-mandatory scroll-pl-[96px] overflow-auto overscroll-x-contain min-[400px]:scroll-pl-[108px]" data-testid="goals-heatmap-scroll">
+        <div className="flex w-max min-w-full flex-col gap-1 pr-9">
+          <div className="flex items-end gap-1">
+            <span data-heat-names className="sticky left-0 z-10 w-[92px] self-stretch shrink-0 bg-card min-[400px]:w-[104px]" />
+            {facts.columns.map((c, i) => {
+              const h = shortHeader(c.start, c.label, facts.period, facts.columns[i - 1]?.start);
+              // Short words on the page; the full words in the name a screen reader and a hover give.
+              return <span key={c.start} data-heat-head role="img" aria-label={c.label} title={c.label} className="flex w-[calc(2rem*var(--widget-scale,1))] shrink-0 snap-start flex-col items-center text-center text-[10px] leading-4 text-muted-foreground"><span className="whitespace-nowrap">{h.top}</span><span className="h-4 whitespace-nowrap">{h.year}</span></span>;
+            })}
           </div>
           {facts.rows.map((r) => (
             <Link key={r.id} href={`/metrics/${encodeURIComponent(r.slug)}`} className="group flex min-h-11 items-center gap-1 rounded-[var(--radius-control)] hover:bg-muted/50" data-testid="goals-heatmap-row">

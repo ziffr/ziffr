@@ -8,7 +8,8 @@ import { openRows } from "./sealed-columns";
 import { deliverPrompt } from "./deliveries";
 import { INBOUND_PER_SENDER, newText, parseInbound, receiveEmail, senderFailed, senderVerified, type InboundEmail } from "./inbound-email";
 import { connectorsView } from "./page-data";
-import { ask } from "./questions";
+import { ask, setActionStatus } from "./questions";
+import { noticeWrongSender, notRecordedLines } from "./reply-notices";
 import type { SubmissionEffects } from "./submissions";
 import { valuesOf, workspace, opened } from "./test/db-fixtures";
 
@@ -169,6 +170,77 @@ describe("replies by email", () => {
     // One sender whose quoted name holds a comma and an "@" is vouched for as before.
     expect(await send((raw) => raw.replace("From: Someone", `From: "Lee, Ann @ work"`))).toBe("recorded");
     expect(await valuesOf(m.id)).toMatchObject([{ value: 42, source: "mail" }]);
+  });
+  it("tells the person a reply from another address was not recorded: a line in the app, one mail a day to the Delivery's own address, none to the sender", async () => {
+    const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
+    const m = await w.metric(sara, { name: "Revenue" });
+    await w.share(m.id, ben);
+    const actionId = await ask(w.actor(sara), { metricId: m.id, period: "2026-10-01", assigneeId: ben, text: "Is October right?" });
+    const { data: d } = await db().from("deliveries").select("id, reply_token").eq("action_id", actionId).eq("recipient_id", ben).single();
+    const benMail = await emailOf(ben); const stranger = address("stranger");
+    const mails = async (to: string, subject: string) => ((await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}" subject:"${subject}"`)}`)).json()) as { messages: { Snippet: string }[] }).messages;
+    expect(await notRecordedLines(w.actor(ben), [actionId])).toEqual({});
+    expect(await receiveEmail(await parseInbound(reply({ from: stranger, token: d!.reply_token!, text: "Yes it is right." })))).toBe("wrong_sender");
+    // Nothing was recorded, and the person asked is told at their own address, in words that hold neither the reply nor the sender.
+    expect(await db().from("thread_messages").select("id", { count: "exact", head: true }).eq("action_id", actionId)).toMatchObject({ count: 0 });
+    const told = await mails(benMail, "Your reply was not recorded");
+    expect(told).toHaveLength(1);
+    expect(told[0].Snippet).not.toMatch(/Yes it is right/);
+    expect(JSON.stringify(told)).not.toContain(stranger);
+    expect(await mails(stranger, "")).toHaveLength(0);
+    // A second wrong-sender reply the same day sends no second mail.
+    expect(await receiveEmail(await parseInbound(reply({ from: stranger, token: d!.reply_token!, text: "Again." })))).toBe("wrong_sender");
+    expect(await mails(benMail, "Your reply was not recorded")).toHaveLength(1);
+    // In the app: the person asked sees their own address, the asker the line without it, anyone else nothing.
+    const asked = (await notRecordedLines(w.actor(ben), [actionId]))[actionId];
+    expect(asked).toContain(benMail);
+    expect(asked).not.toContain(stranger);
+    const asker = (await notRecordedLines(w.actor(sara), [actionId]))[actionId];
+    expect(asker).toMatch(/another address and was not recorded/);
+    expect(asker).not.toContain(benMail);
+    const other = await w.person("member", { email: address("other") });
+    expect(await notRecordedLines(w.actor(other), [actionId])).toEqual({});
+    // A reply from the right address still records, and clears the line.
+    expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Yes, checked." })))).toBe("replied");
+    expect(await notRecordedLines(w.actor(ben), [actionId])).toEqual({});
+  });
+  it("sends no notice from a Practice Workspace, and at most a few an hour to one person", async () => {
+    const p = await workspace("Practice", { practice: true }); cleanups.push(p.cleanup);
+    const claim = async () => true;
+    const target = address("practice");
+    expect(await noticeWrongSender({ id: 1, workspace_id: p.id, recipient_id: randomUUID(), action_id: 1 }, target, claim)).toBe(false);
+    expect(((await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${target}"`)}`)).json()) as { messages: unknown[] }).messages).toHaveLength(0);
+  });
+  it("sends no notice to someone who stopped email, for a closed question, for a figure request, or past the inbox's daily limit", async () => {
+    const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
+    const m = await w.metric(sara, { name: "Revenue" });
+    await w.share(m.id, ben);
+    const benMail = await emailOf(ben);
+    const mails = async () => ((await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${benMail}" subject:"Your reply was not recorded"`)}`)).json()) as { messages: unknown[] }).messages.length;
+    const wrong = async (token: string) => receiveEmail(await parseInbound(reply({ from: address("stranger"), token, text: "x 1" })));
+    const tokenOf = async (id: number) => (await db().from("deliveries").select("reply_token").eq("action_id", id).eq("recipient_id", ben).single()).data!.reply_token as string;
+    const open = await ask(w.actor(sara), { metricId: m.id, period: "2026-10-01", assigneeId: ben, text: "One?" });
+    // Stopped: nothing.
+    await db().from("email_opt_outs").insert({ workspace_id: w.id, person_id: ben });
+    expect(await wrong(await tokenOf(open))).toBe("wrong_sender");
+    expect(await mails()).toBe(0);
+    await db().from("email_opt_outs").delete().eq("workspace_id", w.id).eq("person_id", ben);
+    // Closed question: nothing.
+    const closed = await ask(w.actor(sara), { metricId: m.id, period: "2026-09-01", assigneeId: ben, text: "Two?" });
+    const closedToken = await tokenOf(closed);
+    await setActionStatus(w.actor(sara), closed, "closed");
+    expect(await wrong(closedToken)).toBe("wrong_sender");
+    expect(await mails()).toBe(0);
+    // A figure request (no Action): nothing here, the First Steps line stays.
+    expect(await noticeWrongSender({ id: 999999, workspace_id: w.id, recipient_id: ben, action_id: null }, benMail, async () => true)).toBe(false);
+    // The open one is told once; further questions of the same inbox are told up to the daily limit, then no more.
+    expect(await wrong(await tokenOf(open))).toBe("wrong_sender");
+    expect(await mails()).toBe(1);
+    for (let i = 0; i < 4; i++) {
+      const id = await ask(w.actor(sara), { metricId: m.id, period: `2026-0${i + 1}-01`, assigneeId: ben, text: `Q${i}?` });
+      await wrong(await tokenOf(id));
+    }
+    expect(await mails()).toBe(3);
   });
   it("puts a reply about a question into its Thread, and a Correction line as a proposed Correction", async () => {
     const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });

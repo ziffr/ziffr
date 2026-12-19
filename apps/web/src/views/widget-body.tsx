@@ -24,6 +24,8 @@ import { GoalsHeatmap } from "./goals-heatmap";
 import { GoalsOverview } from "./goals-overview";
 import { GoalsThenNow } from "./goals-then-now";
 import { GoalsChanges } from "./goals-changes";
+import { WhatChanged } from "./what-changed";
+import { Streak } from "./streak";
 import { GoalsCheckIns } from "./goals-check-ins";
 import { GoalsBelowTarget } from "./goals-below-target";
 import { GoalTile } from "./goal-tile";
@@ -105,6 +107,7 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   if (widget.template === "goals-below-target") return <GoalsBelowTarget widget={widget} data={data} forPerson={forPerson} />;
   if (widget.template === "goals-overview") return <GoalsOverview widget={widget} data={data} forPerson={forPerson} />;
   if (widget.template === "goals-then-now") return <GoalsThenNow widget={widget} data={data} forPerson={forPerson} />;
+  if (widget.template === "what-changed") return <WhatChanged widget={widget} data={data} forPerson={forPerson} />;
   if (widget.template === "goals-changes") return <GoalsChanges widget={widget} data={data} forPerson={forPerson} />;
   // The Check-in status names people: asked of the server for this person on a live dashboard; a Snapshot or deck draws only counts (goals-check-ins.tsx).
   if (widget.template === "goals-check-ins") return <GoalsCheckIns widget={widget} data={data} forPerson={forPerson} />;
@@ -112,6 +115,8 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // A widget of "all Metrics tagged X" with nothing this viewer may see says so, and nothing about what they may not (spec 0038).
   if (widget.settings.tagSource && widget.metric_ids.length === 0) return <TagEmpty view={widget.settings.tagView} />;
   if (!ready) return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
+  // A Streak judges final values against the Targets the page already holds: after the series check, so it waits for them.
+  if (widget.template === "streak") return <Streak widget={widget} data={data} />;
   // The Goal tile is the one widget that draws a Rating: its Steps with their tone, the note extract and a small trend (goal-tile.tsx).
   if (widget.template === "goal") {
     const m = widget.metric_ids.map((id) => data.metrics.find((x) => x.id === id)).find((x) => x?.kind === "rating");

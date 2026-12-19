@@ -41,6 +41,8 @@ const field = (form: URLSearchParams, name: string, most: number) => (form.get(n
 async function holds(link: { matched_by: string; email: string | null }, personId: string, workspaces: ChatWorkspace[]): Promise<boolean> {
   if (link.matched_by === "code") return true;
   if (!link.email) return false;
+  // A person who disconnected their own Slack account is not held by an address match again (fail closed on an error).
+  for (const w of workspaces) { const { data, error } = await db().rpc("slack_stopped", { p_workspace: w.id, p_person: personId }); if (error || data) return false; }
   for (const w of workspaces) if ((await addressIn(w.id, personId))?.toLowerCase() === link.email) return true;
   return false;
 }

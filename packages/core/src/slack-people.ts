@@ -6,9 +6,10 @@
 // way, and whoever a code takes one from is emailed too (connection-notices.ts).
 import { assertNotMadeUp } from "./made-up-person";
 import { randomBytes } from "node:crypto";
-import type { Actor, WorkspaceRoleName } from "./actor";
+import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { slackAccountName } from "./connection-notice-words";
 import { tellConnected, tellDisconnected } from "./connection-notices";
+import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { addressIn } from "./mail";
 import { callSlack, SlackError } from "./slack-api";
@@ -42,8 +43,11 @@ export async function slackUserFor(bot: SlackBot, personId: string): Promise<Sla
   if (link && link.team_id === bot.teamId) {
     // A code link is a member's own; a Contact has no login to make one.
     if (link.matched_by === "code" && member) return { userId: link.slack_user_id, by: "code" };
-    if (link.matched_by === "email" && address && link.email === address.toLowerCase()) return { userId: link.slack_user_id, by: "email" };
+    if (link.matched_by === "email" && address && link.email === address.toLowerCase() && !(await autoLinkStopped(ws, personId))) return { userId: link.slack_user_id, by: "email" };
   }
+  // They disconnected their own account: nobody finds it again by address until they link one with a code themselves.
+  // (The database refuses the write too, so a match found at the same moment as the disconnect cannot survive it.)
+  if (await autoLinkStopped(ws, personId)) return { userId: null, why: "They disconnected their Slack account." };
   if (!address) return { userId: null, why: member ? "No address to find them on Slack by." : "They are not in this workspace, or have no address." };
   let user: { id?: unknown; deleted?: unknown; is_bot?: unknown; team_id?: unknown; profile?: { email?: unknown } };
   try {
@@ -64,6 +68,7 @@ export async function slackUserFor(bot: SlackBot, personId: string): Promise<Sla
   const linkedAt = new Date();
   const row = { workspace_id: ws, person_id: personId, team_id: bot.teamId, slack_user_id: user.id, matched_by: "email", email: address.toLowerCase(), linked_at: linkedAt.toISOString() };
   let { error, changed } = await keepMatch(row);
+  if (error?.code === STOPPED_CODE) return { userId: null, why: "They disconnected their Slack account." };
   if (error?.code === "23505" && member) {
     // A member's own proven address outweighs a Contact's, which a member typed: a Contact found first by a member's
     // address must not keep that member's Slack account. A member or a code link holding it stays.
@@ -93,6 +98,16 @@ async function keepMatch(row: { workspace_id: string; person_id: string; slack_u
   // No row of the person's own: the conflict is someone else being that Slack user.
   return { error: same.error ?? (same.data?.length ? null : added.error), changed: false };
 }
+
+/** Whether the person disconnected their own Slack account here and has not linked one since. */
+async function autoLinkStopped(workspaceId: string, personId: string): Promise<boolean> {
+  const { data, error } = await db().rpc("slack_stopped", { p_workspace: workspaceId, p_person: personId });
+  // Fail closed: a stop that cannot be read counts as set. Same scope as the disconnect (a hosted Organisation, else the Workspace).
+  return error ? true : Boolean(data);
+}
+
+/** The database refuses a match by address for a person who stopped it (trigger, SQLSTATE ZF001). */
+export const STOPPED_CODE = "ZF001";
 
 /** A Slack account as a notice names it, with the connected Slack workspace's name. */
 async function accountOf(workspaceId: string, slackUserId: string, user: unknown): Promise<string> {
@@ -126,7 +141,7 @@ export async function slackSenderOf(workspaceId: string, teamId: string, slackUs
     // Only a member or Contact of this workspace has one.
     addressIn(workspaceId, personId),
   ]);
-  const holds = link?.matched_by === "code" ? Boolean(member) : Boolean(address && link?.email === address.toLowerCase());
+  const holds = link?.matched_by === "code" ? Boolean(member) : Boolean(address && link?.email === address.toLowerCase() && !(await autoLinkStopped(workspaceId, personId)));
   return holds ? { personId, workspaceId, role: (member?.role as WorkspaceRoleName | undefined) ?? "guest" } : null;
 }
 
@@ -170,6 +185,9 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
   const linkedAt = new Date();
   const { error } = await db().from("slack_links").upsert({ workspace_id: ws, person_id: c.person_id, team_id: bot.teamId, slack_user_id: slackUserId, matched_by: "code", email: null, linked_at: linkedAt.toISOString() }, { onConflict: "workspace_id,person_id" });
   if (error) return null;
+  // They link an account themselves: finding one by address is allowed again, in the same scope the disconnect covered.
+  // Only after the link stands, so a failed link does not lose the stop.
+  if ((await db().rpc("slack_stop_clear", { p_workspace: ws, p_person: c.person_id })).error) return null;
   if (before?.slack_user_id !== slackUserId) {
     // Only for the name in the email: a connection stands whether or not Slack gives it.
     const user = await callSlack("users.info", { user: slackUserId }, bot.token).then((r) => r.user, () => null);
@@ -198,10 +216,19 @@ export async function slackOptBackIn(actor: Actor): Promise<void> {
   await db().from("slack_opt_outs").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
 }
 
-/** Forgets the actor's link to Slack in their workspace; Slack messages then find them by address again, if at all. */
+/** The person disconnects their own Slack account (spec 0007, spec 0095): ends only their own link in this Workspace and
+ * on the Organisation's Slack team, drops the code they had waiting, forgets what Ask Ziffr remembered from Slack and
+ * any Chat Proposal still open there, and notes that Slack must not find them by address again until they link an
+ * account themselves with a code. Nobody else's link and not the Slack connection are touched. Doing it twice
+ * changes and records nothing more. */
 export async function unlinkSlack(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
-  await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId);
+  if (actor.key || actor.viaKey) throw new Forbidden("A key does not disconnect a Slack account.");
+  // One database transaction (disconnect_my_slack): the stop first, then the links of every Workspace of a hosted
+  // Organisation the person belongs to, codes, open proposals and remembered turns. A failure is thrown, never reported as done.
+  const { data, error } = await db().rpc("disconnect_my_slack", { p_workspace: actor.workspaceId, p_person: actor.personId });
+  if (error) throw new Error("Your Slack account could not be disconnected.");
+  if (Number(data) > 0) await recordAudit(actor.workspaceId, actor.personId, { kind: "slack.account_left", object: { type: "person", id: actor.personId, name: null } });
 }
 
 /** The one Workspace a Slack user is linked in among those that use this Slack team, for a value sent without being asked: null where they are linked in none, or in several (which one is meant is never guessed). */

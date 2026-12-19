@@ -98,6 +98,8 @@ export async function resetDemoWorkspace(opts: { onlyWhenNeeded?: boolean; openT
   await ok("no Calculation Notes", () => db().rpc("prototype_seed_calculation_notes"));
   // Tags, the calculated Metrics and what each Metric is for (#742), after the history, which adds Metrics of its own.
   await ok("no Tags or Metric descriptions", () => db().rpc("prototype_seed_metric_words"));
+  // Five Ratings with their check-ins and the dashboard "Goals" (#3386), after the history, whose people they use.
+  await ok("no Goals", () => db().rpc("prototype_seed_goals"));
   // Each role's Pack, Dashboard and Deck (#2162), after the history, whose Metrics some Packs use, and after the Heads-ups.
   await ok("no Packs for the roles", () => seedDemoRolePacks());
   await ok("no Outbox", () => seedDemoOutbox());

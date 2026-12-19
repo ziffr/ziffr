@@ -103,6 +103,22 @@ export function WidgetFrame(props: Props) {
   return <InteractiveFrame {...props} />;
 }
 
+/** The window What changed looks at (spec 0126): a setting of the widget, nothing is kept about when anyone last looked. */
+function ChangeWindowMenu({ K, widget, change }: { K: typeof CM | typeof DM; widget: Props["widget"]; change: (patch: Parameters<typeof updateWidget>[1]) => void }) {
+  return (
+    <K.Sub>
+      <K.SubTrigger className="min-h-11"><Scale /> Look at</K.SubTrigger>
+      <K.SubContent>
+        {([["week", "This week"], ["month", "This month"]] as const).map(([way, label]) => (
+          <K.Item key={way} className="min-h-11" onClick={() => change({ settings: { ...widget.settings, changeWindow: way } })}>
+            <Check aria-hidden className={(widget.settings.changeWindow ?? "week") === way ? "" : "invisible"} /> {label}
+          </K.Item>
+        ))}
+      </K.SubContent>
+    </K.Sub>
+  );
+}
+
 /** A widget seen through a View Link (GLOSSARY: View Link): what it shows, nothing it can do. */
 function InteractiveFrame({ widget, data, targets, editable = false, className, dragHandle, mayWrite = false, mayCompare = false, lazy, noMaximise = false }: Props) {
   const [saveTemplateOpen, setSaveTemplateOpen] = useState(false);
@@ -256,6 +272,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
           </K.SubContent>
         </K.Sub>
       )}
+      {widget.template === "what-changed" && editable && widget.id && <ChangeWindowMenu K={K} widget={widget} change={change} />}
       {widget.template === "goals-heatmap" && editable && widget.id && (
         // The one rhythm the grid draws (spec 0124): Goals that check in at another rhythm are not drawn in it.
         <K.Sub>

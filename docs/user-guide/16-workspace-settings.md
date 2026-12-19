@@ -560,7 +560,7 @@ The Slack row can be used when this Ziffr is set up for Slack (never in the demo
 | **Disconnect Slack** | Owners and Admins | After asking, stops all messages there. Who was found on Slack is forgotten. |
 | **Link my Slack account** | Everyone not yet linked | Gives you a short code. Send the Ziffr app on Slack the message "link" and the code within ten minutes. |
 | **Link another account** | Everyone who is linked | The same code, to put another Slack account in place of the one Ziffr has. |
-| **Forget me on Slack** | Everyone who is linked | Ziffr no longer reaches you on Slack in this Workspace |
+| **Disconnect my Slack account** | Everyone who is linked, also Guests | After asking, ends only your own link: Ziffr no longer reaches you on Slack, a code you had waiting stops working, and what you sent to Ziffr from Slack is no longer answered or kept. Nobody else's account and not the Slack connection are touched. Ziffr does not look for you on Slack by your email address again until you press **Link my Slack account** and send the code yourself. Shown next to **Link another account**. |
 | **Get them on Slack again** | Whoever stopped them | Shown if you pressed "Stop these on Slack" under a Prompt or reminder there |
 
 Once Slack is connected, the row says how Slack knows you: by your email address, or because you linked your account. If your Slack address differs from the one you sign in with, link your account.
@@ -651,8 +651,8 @@ Ziffr emails a Member when a Telegram, Slack or Teams account becomes theirs in 
 
 | How the account became yours | What the email offers if it was not you |
 | --- | --- |
-| By your own link (**Connect Telegram**) or code (**Link my Slack account** or **Link another account**) | A **Not you? Disconnect it** button. It opens a page, without signing in, that asks first; **Disconnect** there ends that connection and any link or code still waiting. The button works for that one connection only. After disconnecting Slack, Ziffr may find your own Slack account again by your email address. |
-| Slack found it by your email address | How to put your own in its place: **Open Connectors**, choose **Link another account** under Slack and send the code from your own Slack account. An Owner or Admin can disconnect Slack. |
+| By your own link (**Connect Telegram**) or code (**Link my Slack account** or **Link another account**) | A **Not you? Disconnect it** button. It opens a page, without signing in, that asks first; **Disconnect** there ends that connection and any link or code still waiting. The button works for that one connection only. After you disconnect Slack there, Ziffr may find your own Slack account again by your email address; if you do not want that, use **Disconnect my Slack account** under Slack in Connectors, which Ziffr then keeps. |
+| Slack found it by your email address | How to put your own in its place: **Open Connectors**, choose **Link another account** under Slack and send the code from your own Slack account. Press **Disconnect my Slack account** there to end it for good; an Owner or Admin can disconnect Slack for everyone. |
 
 Either way, also tell an Owner or Admin. Where this Ziffr has no secrets key (`ZIFFR_SECRETS_KEY`), there is no **Not you? Disconnect it** button: the email points you to **Connectors** instead.
 

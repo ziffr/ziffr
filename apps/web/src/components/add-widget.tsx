@@ -41,6 +41,8 @@ import { WhenVisible } from "./template-browser";
 import { TemplateMenu } from "./template-menu";
 import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
 import { GoalsPicture, type GoalsPictureKind } from "./goals-pictures";
+import { WhatChangedPicture } from "./what-changed-picture";
+import { StreakPicture } from "./streak-picture";
 import { Fitted, ViewCard, ViewPicture, useViewsWith } from "./view-cards";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
@@ -91,7 +93,7 @@ type GoalCard = (r: { id: string; name: string; blurb: string; picture: GoalsPic
 const MANY_RATINGS_OFFERS = {
   "goals-overview": { title: "Goals overview", blurb: "Every Rating you can see, worst first" },
   "goals-below-target": { title: "Below target", blurb: "Goals short of their Target, worst first" },
-  "goals-changes": { title: "What changed", blurb: "Goals that moved since the last check-in, down first" },
+  "goals-changes": { title: "Goals: what changed", blurb: "Goals that moved since the last check-in, down first" },
   "goals-check-ins": { title: "Check-in status", blurb: "Who has checked in, who is due, who is late" },
 } as const;
 
@@ -337,6 +339,27 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               {about === m.id && <div className="stock mx-2 mb-2 rounded-[var(--radius-card)] p-3"><MetricPreview metric={m} data={data} /></div>}
             </li>
           ))}
+          {(!query || "streak in a row on target run".includes(query.toLowerCase())) && (
+            // Streak (spec 0126): chosen Metrics with a Target; the Slot asks which, never "all I may see".
+            <li>
+              <ul className={CARDS}>
+                {card({ id: "streak", name: TEMPLATES.streak.label, blurb: TEMPLATES.streak.blurb, source: { type: "spec", template: "streak", metricIds: [] }, picture: () => <StreakPicture /> })}
+              </ul>
+            </li>
+          )}
+          {(!query || "what changed moved history unusual".includes(query.toLowerCase())) && (
+            // The Metrics that moved most against their own history (spec 0126), beside the Metrics they rank.
+            <li>
+              <ul className={CARDS}>
+                {([["week", "this week"], ["month", "this month"]] as const).map(([way, words]) => card({
+                  id: `what-changed-${way}`, name: `What changed ${words}`,
+                  blurb: `What changed ${words}, all my Metrics. ${TEMPLATES["what-changed"].blurb}`,
+                  source: { type: "spec", template: "what-changed", metricIds: [], settings: { metricSource: "all", changeWindow: way } },
+                  picture: () => <WhatChangedPicture />,
+                }))}
+              </ul>
+            </li>
+          )}
         </ul>
       ), "On its own, as a plain Number, or Number + sparkline once it has two values.")}
       {goals.length > 0 && fold("goals", "Goals", goals.length, all.goals.length, (

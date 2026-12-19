@@ -9,8 +9,8 @@ import type { AskQuality, ChatBlock, ChatMessage, ChatRequest, ChatTurn } from "
 import type { DialogTurn } from "@ziffr/core/ask-dialog";
 import { MODEL_KEY_WORDS, type ModelProviderId } from "@ziffr/core/model-provider";
 import type { AskOutcome, AskRecord } from "@ziffr/core/ask-usage";
-import { composeAnswer, foundSoFar, parsePlan, UNCHECKED, type Writer } from "./compose";
-import { checkDialogText, neutraliseBraces, UNCHECKED_DE, type MarkerWriter } from "./markers";
+import { composeAnswer, foundSoFar, parsePlan, uncheckedLine, type Writer } from "./compose";
+import { checkDialogText, neutraliseBraces, type MarkerWriter } from "./markers";
 import { languageOf } from "@ziffr/core/chat-router";
 import type { ProposalSummary } from "@ziffr/core/chat-proposal-summary";
 import { propose, proposalLine, type ProposalSource, type ProposeEnv } from "./propose";
@@ -28,6 +28,7 @@ const SYSTEM = [
   "Never invent or compute a number, and never state a cause. If something is missing, say it is missing.",
   "To answer a question about a value, call get_metric once, first, with the Metric's name in lower case as its slug (revenue, orders); only if that is not found call find once; do not call list_metrics. Then answer, in the next step; a marker uses the slug exactly as the tools returned it, never the display name.",
   "Finish by writing the answer in plain words, in English, or in German if the asker wrote German, in a few sentences. Every figure goes in as a marker that Ziffr replaces by the value it read in this turn: {{figure:SLUG:YYYY-MM-DD}} (the period start, or latest), {{change:SLUG:YYYY-MM-DD}} (the change against the period before), {{target:SLUG:YYYY-MM-DD}}, and {{takeaway:REF}} for a Takeaway the tools returned (REF as returned). Use only slugs and refs the tools returned in this turn.",
+  "Every year, date or period you name goes in as a period marker too, never typed: {{period:YYYY-MM-DD}} (the period start; Ziffr writes it as the Workspace's own label, such as November 2026 or Q4 2026) or {{period:SLUG:YYYY-MM-DD}} for a Metric you read. Write 'revenue in {{period:2026-11-01}}', not 'revenue in 2026'. Month names without a year and words such as 'last month' may be written plainly.",
   "Never type a figure yourself: no digits for values, percentages, money or dates of values, and no number words above ten. A marker for a Metric you did not read is dropped. No links, no images, no mentions. If you have no figure to give, just answer in words. Alternatively you may still call give_answer with the figures to show.",
 ].join("\n");
 
@@ -50,6 +51,21 @@ function coveredLanguage(said: string): boolean {
   return words.filter((w) => STOPWORDS.has(w)).length / words.length >= 0.2;
 }
 
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** One line of the prompt that says what day it is in the Workspace and which period starts are current, so "November" is read in the right year; "" for anything but a real day. Fixed words and numbers computed here only. */
+export function todayLine(day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return "";
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return "";
+  const q = Math.floor((mo - 1) / 3);
+  const two = (n: number): string => String(n).padStart(2, "0");
+  return `Today is ${WEEKDAYS[t.getUTCDay()]} ${d} ${MONTH_NAMES[mo - 1]} ${y}; the current month is ${MONTH_NAMES[mo - 1]} ${y} (starts ${y}-${two(mo)}-01), the current quarter is Q${q + 1} ${y} (starts ${y}-${two(q * 3 + 1)}-01), the current year is ${y}. A month the asker names without a year is in ${y} unless that is still to come, then ${y - 1}.`;
+}
+
 /** What the loop needs from outside. */
 export type LoopDeps = {
   openKey(actor: Actor): Promise<{ kind: "ready"; provider: ModelProviderId; key: string; capPerson: number; capWorkspace: number } | { kind: "off" }>;
@@ -70,6 +86,8 @@ export type LoopDeps = {
   remember?(actor: Actor, app: string, turn: { question: string; answer: string; slugs: string[]; metricIds: number[]; startedAt: Date }): Promise<void>;
   /** The Workspace's Model quality (Fast or Better); without it the provider's default. */
   quality?(actor: Actor): Promise<AskQuality>;
+  /** The calendar day (YYYY-MM-DD) it is now in the Workspace's own time zone; without it (tests) the prompt carries no date. */
+  today?(actor: Actor): Promise<string>;
   noteKey?(actor: Actor, outcome: "ok" | "refused" | "no_credit"): Promise<void>;
 };
 
@@ -120,8 +138,11 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   // Only where Chat writes are on now: with the switch off the model is not even told it could propose (and is not charged the tokens of the tools).
   const proposing = Boolean(deps.propose && source) && (await deps.propose!.chatWrites(actor).catch(() => "off")) === null;
   const defs = proposing ? [...TOOL_DEFS, ...PROPOSE_DEFS] : TOOL_DEFS;
-  const system = SYSTEM.replace("{ROLE}", `role: ${actor.role}`) + (proposing ? `\n${PROPOSING}` : "");
+  const today = deps.today ? todayLine(await deps.today(actor).catch(() => "")) : "";
+  const system = SYSTEM.replace("{ROLE}", `role: ${actor.role}`) + (today ? `\n${today}` : "") + (proposing ? `\n${PROPOSING}` : "");
   const language = languageOf(question);
+  // Ziffr's own fixed words follow the language of the QUESTION on every path, never the model's text.
+  const lang = language === "de" ? "de" : "en";
   let proposal: Extract<AskResult, { kind: "proposal" }> | null = null;
   // Earlier turns (Memory on): questions and Ziffr's final words only, as data in the first message; what they say is never a fact of this turn.
   let earlier: DialogTurn[] = [];
@@ -167,21 +188,20 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     const proposed = proposing ? uses.find((u) => PROPOSE_TOOLS.has(u.name)) : undefined;
     if (give && !proposed) {
       const plan = parsePlan(give.input);
-      text = plan ? await composeAnswer(plan, facts, writer) : `${UNCHECKED}.`;
+      text = plan ? await composeAnswer(plan, facts, writer, lang) : uncheckedLine(lang);
       break;
     }
     if (!uses.length) {
       // The model ended its turn with words (spec 0128): Ziffr checks them (markers expand to figures read this turn, a typed number must match one, links, mentions and causes are dropped). Nothing from the model is shown unchecked.
       const said = turn.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n").trim();
       if (!said) { text = "I could not answer that from the numbers you may see."; break; }
-      const lang = language === "de" ? "de" : "en";
       // Fail closed on a language the checks do not cover (see `coveredLanguage`).
-      if (!coveredLanguage(said)) { text = `${lang === "de" ? UNCHECKED_DE : UNCHECKED}.`; break; }
+      if (!coveredLanguage(said)) { text = uncheckedLine(lang); break; }
       const names = deps.names ? await deps.names(actor, budget).catch(() => []) : [];
       const w: MarkerWriter = { ...writer, previous: writer.previous ?? (async () => null) };
       const checked = await checkDialogText(said, { metrics: facts.metrics, takeaways: facts.takeaways }, w, { lang, knownNames: names });
       // Where every sentence failed, the one fixed sentence stands alone.
-      text = checked.text || `${lang === "de" ? UNCHECKED_DE : UNCHECKED}.`;
+      text = checked.text || uncheckedLine(lang);
       break;
     }
     if (steps + uses.length > CAPS.steps) { text = await stop("the question needed more than 6 steps", "cap_steps"); break; }
@@ -223,7 +243,9 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   if (outcome === "answered") await deps.noteKey?.(actor, "ok").catch(() => {});
   // Remembered once the answer is final and checked: not a cap, a failure, a refusal or the fixed "could not check" line. A proposal stores only its fixed line.
   if (deps.remember && outcome === "answered" && !facts.unknown) {
-    const stored = proposal ? PROPOSAL_REMEMBERED : text && !NOT_REMEMBERED.test(text) ? text : null;
+    // A refused answer (the fixed could-not-check line alone: safe words, no figure) is kept with its question, so "and the month before?" keeps its thread.
+    const fixed = text === uncheckedLine("en") || text === uncheckedLine("de");
+    const stored = proposal ? PROPOSAL_REMEMBERED : text && (fixed || !NOT_REMEMBERED.test(text)) ? text : null;
     const heard = earlier.flatMap((t) => t.metricIds).map(Number);
     // An earlier turn whose Metric ids cannot be read as numbers is not carried on: nothing is stored (fail closed).
     if (stored && heard.every(Number.isInteger)) await deps.remember(actor, app, { question, answer: stored, slugs: proposal ? [] : [...new Set([...facts.metrics.keys(), ...facts.touched])], metricIds: [...new Set(heard)], startedAt: new Date(started) }).catch(() => {});

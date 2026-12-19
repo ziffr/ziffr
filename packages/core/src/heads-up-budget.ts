@@ -94,6 +94,11 @@ export class ScanBudget<T> {
     makeRoom(this.kept, who, KEEP_PER_WORKSPACE, KEEP_AT_MOST);
   }
 
+  /** Forgets the result kept under `key`. */
+  drop(key: string): void {
+    this.kept.delete(key);
+  }
+
   /** Forgets everything (for tests). */
   clear(): void {
     this.kept.clear();

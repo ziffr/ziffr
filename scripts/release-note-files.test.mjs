@@ -5,11 +5,11 @@ import { ignoredByPath, needingReleaseNote, onlyComments } from "./release-note-
 
 test("paths that need no release note", () => {
   for (const f of ["packages/core/src/api-workflow-run.db.test.ts", "apps/web/src/x.test.tsx", "scripts/a.test.mjs", "apps/web/e2e/a.ts", "apps/web/phone/view-link.spec.ts",
-    "packages/core/__tests__/a.ts", "packages/core/test/fixtures/a.json", "docs/specs/0001.md", "AGENTS.md", ".github/workflows/ci.yml"]) assert.ok(ignoredByPath(f), f);
+    "packages/core/__tests__/a.ts", "packages/core/test/fixtures/a.json", "docs/specs/0001.md", "AGENTS.md", ".github/workflows/ci.yml", "ee/ask-ziffr/src/evals-dialog.ts", "ee/ask-ziffr/src/evals-dialog-run.ts"]) assert.ok(ignoredByPath(f), f);
 });
 
 test("paths that still need one", () => {
-  for (const f of ["packages/core/src/metrics.ts", "packages/sdk/README.md", "apps/web/src/app/page.tsx", "supabase/migrations/1.sql", "package.json", "pnpm-lock.yaml"]) assert.ok(!ignoredByPath(f), f);
+  for (const f of ["packages/core/src/metrics.ts", "packages/sdk/README.md", "apps/web/src/app/page.tsx", "supabase/migrations/1.sql", "ee/ask-ziffr/src/loop.ts", "package.json", "pnpm-lock.yaml"]) assert.ok(!ignoredByPath(f), f);
 });
 
 test("comment-only diffs", () => {
