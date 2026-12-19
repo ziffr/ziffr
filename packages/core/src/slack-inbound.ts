@@ -128,7 +128,7 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
       return none(name ? "linked" : "refused");
     }
     if (ownWords(e, text)) {
-      const taken = await takeUnaskedSlack(bot, { user, channel, text, quiet: () => keepsQuiet(bot) }, effects.submission);
+      const taken = await takeUnaskedSlack(bot, { user, channel, text, ...(ts ? { messageTs: ts } : {}), quiet: () => keepsQuiet(bot) }, effects.submission);
       if (taken) return none(taken);
     }
     if (await keepsQuiet(bot)) return none("too_many");
@@ -189,12 +189,12 @@ export async function receiveSlackInteraction(payload: unknown, effects: SlackIn
   const { data: claim, error } = await db().from("slack_events").insert({ event_id: pressId, team_id: bot.teamId, workspace_id: bot.workspaceId, outcome: "taken" }).select("id").single();
   if (error?.code === "23505") return "duplicate";
   if (error || !claim) throw new Error("The Slack button press could not be recorded.");
-  const outcome = await pressed(bot, p, effects.submission);
+  const outcome = await pressed(bot, p, effects.submission, pressId);
   await db().from("slack_events").update({ outcome }).eq("id", claim.id);
   return outcome;
 }
 
-async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects): Promise<SlackOutcome> {
+async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects, pressId?: string): Promise<SlackOutcome> {
   const action = obj(Array.isArray(p.actions) ? p.actions[0] : null);
   const container = obj(p.container);
   const channel = str(container.channel_id);
@@ -204,7 +204,7 @@ async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects): P
     if (!isSlackId(channel) || !TS.test(ts) || !isSlackId(presser)) return "ignored";
     const blocks = obj(p.message).blocks;
     const said = str(obj(obj(Array.isArray(blocks) ? blocks[0] : null).text).text).slice(0, 3000);
-    return pressedSlackCapture(bot, { user: presser, channel, ts, data: str(action.value).slice(0, 100), said, quiet: () => keepsQuiet(bot) }, submission);
+    return pressedSlackCapture(bot, { user: presser, channel, ts, data: str(action.value).slice(0, 100), said, ...(pressId ? { pressId } : {}), quiet: () => keepsQuiet(bot) }, submission);
   }
   const id = Number(str(action.value));
   if (!Number.isSafeInteger(id) || id <= 0 || !isSlackId(channel) || !TS.test(ts)) return "ignored";
