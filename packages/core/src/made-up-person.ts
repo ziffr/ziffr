@@ -10,3 +10,9 @@ export async function assertNotMadeUp(actor: Pick<Actor, "personId">, what: stri
   const { data, error } = await db().from("profiles").select("made_up_in").eq("id", actor.personId).maybeSingle();
   if (error || data?.made_up_in) throw new Forbidden(`A made-up person cannot ${what}.`);
 }
+
+/** True if the actor is a made-up person (a failed read counts as one, so nothing outlives a doubtful visit). */
+export async function isMadeUp(actor: Pick<Actor, "personId">): Promise<boolean> {
+  const { data, error } = await db().from("profiles").select("made_up_in").eq("id", actor.personId).maybeSingle();
+  return !!error || !!data?.made_up_in;
+}

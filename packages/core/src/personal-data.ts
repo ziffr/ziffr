@@ -397,6 +397,8 @@ export async function downloadMyData(me: Myself, options: { sessionStartedAt: Da
     you: {
       name: who.name, email: who.email, phone: who.phone, slackHandle: who.slack_handle, colour: who.color, appearance: who.appearance,
       signIn: user ? { email: user.email, created: user.created_at, lastSignIn: user.last_sign_in_at, ways: user.app_metadata?.providers ?? [] } : null,
+      // Their account-wide Delivery Preferences (no Workspace); the Workspace ones are listed under each Workspace.
+      whereMessagesGoEverywhere: (await rows(budget, "preferences", () => db().from("delivery_preferences").select("kind, connector, position").eq("user_id", personId).is("workspace_id", null), "position")).map((r) => ({ for: r.kind, channel: r.connector, order: r.position })),
       installationAdmin: (await rows(budget, "admin", mine("installation_admins", "person_id"), "person_id")).length > 0,
       awayDates: (await rows(budget, "away dates", mine("away", "user_id"), "starts")).map((a) => ({ from: a.starts, to: a.ends })),
       usageDigestStopped: (await rows(budget, "preferences", mine("usage_digest_opt_outs", "person_id"), "person_id")).map((r) => r.opted_out_at),

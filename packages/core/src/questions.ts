@@ -1,6 +1,8 @@
 // Questions and tasks (GLOSSARY: Action, Question, Task, Thread, Delivery Preference): asking about a value or assigning
 // work on it, replying in its Thread, closing it, and where each person hears about it. Every function takes the Actor
 // first and works only inside the actor's Workspace.
+import { isPracticeWorkspace, isShowcaseWorkspace } from "./practice";
+import { isMadeUp } from "./made-up-person";
 import { MAX_PROMPT_WAYS } from "./prompt-route";
 import { remindDueTasks } from "./scheduled-runs";
 import { format } from "date-fns";
@@ -177,7 +179,8 @@ export async function setPreference(actor: Actor, personId: string | null, kind:
   const ws = actor.workspaceId;
   // Account-wide (GLOSSARY: Delivery Preference): the person's own choice for every Workspace they are in, saved with no
   // Workspace. Only for the actor themselves, never for the team; the demo's people are made up, so there it stays in the demo.
-  if (scope === "account" && personId !== null && ws !== DEMO_WORKSPACE_ID) {
+  // A made-up person (Showcase Visit) and Practice or Showcase Workspaces keep it in the Workspace: an account-wide row would outlive the visit.
+  if (scope === "account" && personId !== null && ws !== DEMO_WORKSPACE_ID && !(await isPracticeWorkspace(ws)) && !(await isShowcaseWorkspace(ws)) && !(await isMadeUp(actor))) {
     await db().from("delivery_preferences").delete().eq("user_id", personId).eq("kind", kind).is("workspace_id", null);
     if (ways.length) {
       const { error } = await db().from("delivery_preferences").insert(ways.map((c, position) => ({ user_id: personId, kind, connector: c, position, workspace_id: null })));
