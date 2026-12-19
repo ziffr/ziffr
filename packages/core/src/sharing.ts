@@ -210,6 +210,9 @@ export async function whoCanSee(actor: Actor, type: ObjectType, id: number) {
 /** Asks the owner for access to something in the actor's workspace; the owner hears about it. Returns what happened. */
 export async function requestAccess(actor: Actor, type: ObjectType, id: number, effects: NoticeEffects = noticeEffectsFor(actor)): Promise<string> {
   assertType(type);
+  // A Metric is never asked for: no screen offers it, and an answer here would tell whether the id exists (the same
+  // refusal as for a missing one, issue #3390).
+  if (type === "metric") throw new Forbidden();
   const obj = await sharedObject(actor.workspaceId, type, id);
   if (!obj) throw new Forbidden();
   if (await canSee(actor, type, id)) return "You can see it already.";
@@ -235,5 +238,8 @@ export async function decideAccess(actor: Actor, requestId: number, grant: boole
   if (!stillHere) grant = false;
   if (grant) await share(actor, r.object_type, r.object_id, r.requester_id, "viewer");
   await db().from("access_requests").update({ status: grant ? "granted" : "declined" }).eq("id", requestId).eq("workspace_id", actor.workspaceId);
-  await effects.notify({ recipientId: r.requester_id, senderId: actor.personId, subject: grant ? `You can now see ${obj.name}` : `No access to ${obj.name}`, text: grant ? `${obj.name} is shared with you as Viewer.` : `The owner declined your request for ${obj.name}.`, link: path(r.object_type, r.object_id, obj.slug) });
+  // A declined asker may not see the thing, so the notice names nothing and links only to the app's home.
+  await effects.notify(grant
+    ? { recipientId: r.requester_id, senderId: actor.personId, subject: `You can now see ${obj.name}`, text: `${obj.name} is shared with you as Viewer.`, link: path(r.object_type, r.object_id, obj.slug) }
+    : { recipientId: r.requester_id, senderId: actor.personId, subject: "Your request was declined", text: "The owner declined your request.", link: "/" });
 }

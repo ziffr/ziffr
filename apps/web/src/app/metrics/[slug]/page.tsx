@@ -5,7 +5,7 @@ import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense, type ComponentProps } from "react";
 import { notFound, redirect } from "next/navigation";
-import { Info, Lock, Sigma } from "lucide-react";
+import { Info, Sigma } from "lucide-react";
 import { getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { ComparisonsCard } from "./comparisons-card";
@@ -83,7 +83,6 @@ import { canAskNow } from "@ziffr/core/ask-now";
 import { askingStops } from "@ziffr/core/prompt-preview";
 import { MetricWorkflow } from "@/components/metric-workflow";
 import { alertMeData } from "./alert-me";
-import { RequestAccess } from "@/components/who-can-see";
 import type { PeriodState, Workflow } from "@ziffr/core/types";
 import { getGroups, getRawShares, readableActions, visibleDashboards, visibleMetricIds } from "@/lib/access";
 import { isDemo } from "@/lib/auth";
@@ -93,7 +92,6 @@ import { moneyUnit } from "@ziffr/core/units";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { teamsOffered } from "@ziffr/core/teams-api";
-import { Empty } from "@/components/ui/empty";
 import { PhoneAwareLink } from "@/components/phone-menu";
 import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
 
@@ -123,18 +121,6 @@ function CreatedNote({ derived, total, note, demo, tagsLeftOut }: { derived: boo
   );
 }
 
-/** What a person sees for a Metric that is not shared with them: who owns it, and a way to ask for access. */
-function NotShared({ metric, owner }: { metric: { id: number; name: string }; owner?: { name: string } }) {
-  return (
-    <Empty className="layout-reading border p-8 text-sm">
-      <Lock className="mb-2 size-6 text-muted-foreground" />
-      <p className="font-medium">{metric.name} isn’t shared with you</p>
-      <p className="mt-1 text-muted-foreground">{owner ? `${owner.name} owns it.` : "Its owner can share it with you."}</p>
-      <RequestAccess type="metric" id={metric.id} owner={owner?.name.split(" ")[0] ?? "the owner"} />
-    </Empty>
-  );
-}
-
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -147,14 +133,15 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
-  if (!metric) notFound();
+  // The same reads whether or not the slug exists, then one answer for "missing" and "not shared with you": no name, no hint (rule 3, #3390).
+  const visible = await visibleMetricIds(viewer, metrics);
+  if (!metric || !visible.has(metric.id)) notFound();
   // A Rating's Targets tab holds its one Target, a Step to reach (spec 0122), not targets by period.
   const rating = metric.kind === "rating";
   const tabs = TABS;
   const tab = asked;
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
-  const visible = await visibleMetricIds(viewer, metrics);
   const peopleById = Object.fromEntries(people.map((p) => [p.id, p]));
   const ownerName = peopleById[metric.owner_id]?.name ?? "the owner";
 
@@ -174,7 +161,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Metrics of every period, each on its common period with this one (spec 0019); those kept to their own period say why.
   const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
 
-  if (!visible.has(metric.id)) return <NotShared metric={{ id: metric.id, name: metric.name }} owner={peopleById[metric.owner_id]} />;
   // The Question form offers only people who can see this Metric: asking anyone else is refused by the core, so the list never invites it.
   const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => p.id !== viewer && !p.contact).map((p) => p.id)));
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
