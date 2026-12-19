@@ -20,7 +20,6 @@ declare
   five_key text;
   r record;
   m_id int;
-  obs_id bigint;
   i int;
   v numeric;
   p date;
@@ -48,7 +47,7 @@ begin
       five, 'week', 4, 'sara', 'ben', true, 9, array[4,4,4,3,3,4,3,3,2,3], 0),
     ('customer-satisfaction', 'Customer satisfaction', 'How satisfied customers say they are after support and delivery, rated by the head of customer success every month.',
       five, 'month', 4, 'tom', 'lena', true, 9, array[3,3,4,4,5,4,4,5,4], 1),
-    ('project-confidence', 'Project confidence', 'How sure the project lead is that the new warehouse system goes live on time, every week.',
+    ('project-confidence', 'Project confidence', 'How sure the project lead is that the new warehouse system goes live on time, rated every week from Off track to Done.',
       '[{"label":"Off track","value":1},{"label":"At risk","value":2},{"label":"On track","value":3},{"label":"Done","value":4}]'::jsonb,
       'week', 3, 'ben', 'anna', true, 9, array[3,3,3,3,3,2,2,2,1], 1),
     ('onboarding-experience', 'Onboarding experience', 'Whether new colleagues say their first month went well. Asked of each new starter, collected once a month; no fixed schedule.',
@@ -70,23 +69,19 @@ begin
       p := case when r.period = 'week' then wk - 7 * (r.lag + array_length(r.steps, 1) - i)
                 else (mo - make_interval(months => r.lag + array_length(r.steps, 1) - i))::date end;
       insert into observations (workspace_id, metric_id, period_start, value, submitter_id, source, created_at)
-      values (demo, m_id, p, r.steps[i], r.asked, 'web_form', least(p + interval '1 day 10 hours', now() - interval '10 minutes'))
-      returning id into obs_id;
-      -- What changed, in the person's words, on the check-ins that moved (and the newest of every Goal).
-      if i = array_length(r.steps, 1) or i = array_length(r.steps, 1) - 1 then
-        insert into value_notes (workspace_id, metric_id, period_start, kind, observation_id, words, author_id, source, created_at)
-        values (demo, m_id, p, 'written', obs_id,
-          case r.slug
-            when 'team-health-check' then case when i = array_length(r.steps, 1) then 'Better again after the release; two people are still covering the night shift.' else 'Two releases in one week and a lot of overtime.' end
-            when 'customer-satisfaction' then case when i = array_length(r.steps, 1) then 'Slightly down: delivery times in the north were long again.' else 'Fast answers from support; the new returns page helps.' end
-            when 'project-confidence' then case when i = array_length(r.steps, 1) then 'The supplier moved the scanner delivery by three weeks; go-live date is not safe.' else 'Still at risk: testing is behind and nobody has time for it.' end
-            when 'onboarding-experience' then case when i = array_length(r.steps, 1) then 'Both new starters had their laptop on the first day and a buddy from week one.' else 'Access to the shop admin took a week to arrive.' end
-            else case when i = array_length(r.steps, 1) then 'Not met: the checkout change was bigger than planned and moved to next sprint.' else 'All stories done, a day early.' end
-          end,
-          r.asked, 'web_form', least(p + interval '1 day 10 hours 5 minutes', now() - interval '9 minutes'));
-      end if;
+      values (demo, m_id, p, r.steps[i], r.asked, 'web_form', least(p + interval '1 day 10 hours', now() - interval '10 minutes'));
     end loop;
   end loop;
+
+  -- Tags like every demo Metric: the Tags the demo already has, never new ones (the demo's Tags are a fixed handful).
+  insert into metric_tags (metric_id, tag_id, workspace_id)
+  select m.id, t.id, demo
+  from (values ('team-health-check', 'weekly review'), ('team-health-check', 'operations'), ('project-confidence', 'weekly review'),
+               ('project-confidence', 'operations'), ('sprint-goal-met', 'weekly review'), ('sprint-goal-met', 'operations'),
+               ('customer-satisfaction', 'customers'), ('customer-satisfaction', 'board'), ('onboarding-experience', 'operations')) as w(slug, tag)
+  join metrics m on m.workspace_id = demo and m.slug = w.slug
+  join tags t on t.workspace_id = demo and t.name = w.tag
+  on conflict do nothing;
 
   -- The dashboard: from the overview down to one Goal at a time, so it reads as a story. All Ratings the viewer may see, read when drawn.
   insert into dashboards (name, owner_id, workspace_id, intro)
