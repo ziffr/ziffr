@@ -2,11 +2,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/ask-ziffr-actions", () => ({ removeAskKey: vi.fn(), replaceAskKey: vi.fn(), saveAskKey: vi.fn(), setAskEnabled: vi.fn(), setAskChatWrites: vi.fn(), setAskLimits: vi.fn() }));
+vi.mock("@/app/ask-ziffr-actions", () => ({ removeAskKey: vi.fn(), replaceAskKey: vi.fn(), saveAskKey: vi.fn(), setAskEnabled: vi.fn(), setAskChatWrites: vi.fn(), setAskLimits: vi.fn(), setAskMemoryChoice: vi.fn(), setAskQualityChoice: vi.fn() }));
 import { AskZiffrSection, keyHint, privacyNotice, type AskZiffrView } from "./ask-ziffr";
 
 const html = (view: AskZiffrView) => renderToStaticMarkup(<AskZiffrSection view={view} />);
-const key = (over: Partial<Extract<AskZiffrView, { kind: "key" }>> = {}): AskZiffrView => ({ kind: "key", providerName: "Anthropic", lastFour: "1234", setAt: "2026-12-10T10:00:00Z", numberStyle: "1,234.5", enabled: true, chatWrites: false, chatCaps: { personProposals: 20, workspaceProposals: 200, personWrites: 30, workspaceWrites: 300 }, capPerson: 30, capWorkspace: 300, usage: [], ...over });
+const key = (over: Partial<Extract<AskZiffrView, { kind: "key" }>> = {}): AskZiffrView => ({ kind: "key", providerName: "Anthropic", lastFour: "1234", setAt: "2026-12-10T10:00:00Z", numberStyle: "1,234.5", enabled: true, memory: "24h", quality: "fast", memoryAcknowledged: true, chatWrites: false, chatCaps: { personProposals: 20, workspaceProposals: 200, personWrites: 30, workspaceWrites: 300 }, capPerson: 30, capWorkspace: 300, usage: [], ...over });
 
 describe("AskZiffrSection", () => {
   it("says the plan does not include it and shows no key field", () => {
@@ -21,8 +21,9 @@ describe("AskZiffrSection", () => {
     expect(h).toContain('type="password"');
     expect(h).toContain('autoComplete="off"');
     expect(h).not.toMatch(/type="password"[^>]*value="[^"]/);
-    expect(h).toContain(privacyNotice("Anthropic").replace(/'/g, "&#x27;"));
-    expect(privacyNotice("Anthropic")).toBe("Your questions, and the numbers and words needed to answer them, are sent to Anthropic under your own account. Ziffr does not see your provider's answer except to show it to the person who asked. Check your provider's terms for how long they keep it.");
+    expect(h).toContain(privacyNotice("Anthropic").replace(/'/g, "&#x27;").replace(/"/g, "&quot;"));
+    expect(privacyNotice("Anthropic")).toContain("the last 10 questions and answers of each person are kept by Ziffr, sealed, for 24 hours");
+    expect(privacyNotice("Anthropic", "off")).not.toContain("kept by Ziffr");
     expect(h).toMatch(/<button[^>]*disabled[^>]*>Save key/);
   });
 
@@ -81,5 +82,14 @@ describe("AskZiffrSection", () => {
     expect(keyHint("sk-ant-aaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbb")).toContain("space or line break");
     expect(keyHint("sk-ant-" + "a".repeat(30) + "!")).toContain("characters a key does not have");
     expect(keyHint("sk-ant-" + "a".repeat(400))).toContain("It has 407 characters");
+  });
+
+  it("shows Memory and Model quality, and says Memory is off until it is saved once for an old key", () => {
+    const old = html(key({ memoryAcknowledged: false }));
+    expect(old).toContain("Memory is <strong>off</strong> for now");
+    expect(old).toContain("not Owners or Admins");
+    expect(old).toContain("Fast and cheap");
+    expect(old).toContain("7 days");
+    expect(html(key())).not.toContain("for now");
   });
 });

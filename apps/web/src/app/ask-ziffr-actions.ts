@@ -9,6 +9,7 @@ import { refuseInDemo } from "@ziffr/core/demo";
 import { isModelProvider } from "@ziffr/core/model-provider";
 import { removeModelKey, replaceModelKey, saveModelKey, setChatWrites, setModelKeyEnabled } from "@ziffr/core/model-key";
 import { setAskCaps } from "@ziffr/core/ask-usage";
+import { ASK_MEMORY_CHOICES, ASK_QUALITY_CHOICES, setAskMemory, setAskQuality, type AskMemory } from "@ziffr/core/ask-dialog";
 
 /** What the form sends to add or replace a key. */
 export type AskKeyInput = { provider: string; key: string; privacyAcknowledged: boolean };
@@ -80,6 +81,28 @@ export async function setAskChatWrites(on: boolean) {
     const actor = await currentActor();
     refuseInDemo(actor, "ask-ziffr-actions:setAskChatWrites");
     await setChatWrites(actor, on === true);
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Memory (spec 0128): how long Ask Ziffr remembers a conversation. Saving it once is the acknowledgement of the new notice; Off deletes what is kept. The choice is checked against the fixed list here and again in the core. */
+export async function setAskMemoryChoice(memory: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "ask-ziffr-actions:setAskMemoryChoice");
+    if (!(ASK_MEMORY_CHOICES as readonly string[]).includes(memory)) throw new Error("Choose Off, 1 hour, 24 hours or 7 days.");
+    await setAskMemory(actor, memory as AskMemory);
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Model quality (spec 0128): Fast and cheap or Better. Only the two fixed words are accepted; the model id is a constant in the core. */
+export async function setAskQualityChoice(quality: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "ask-ziffr-actions:setAskQualityChoice");
+    if (!(ASK_QUALITY_CHOICES as readonly string[]).includes(quality)) throw new Error("Choose Fast and cheap or Better.");
+    await setAskQuality(actor, quality as "fast" | "better");
     revalidatePath("/settings/workspace");
   });
 }
