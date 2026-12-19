@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { heatmapFacts } from "@ziffr/core/goals-heatmap-rollup";
 import { SCALE_PRESETS } from "@ziffr/core/rating-presets";
-import { GoalsHeatmapFactsView } from "./goals-heatmap";
+import { GoalsHeatmapFactsView, shortHeader } from "./goals-heatmap";
 
 const r = (id: number, name: string) => ({ id, slug: `r-${id}`, name, polarity: "higher" as const, period: "week" as const, scale: SCALE_PRESETS["1-5"].steps });
 const opts = { chosen: "week" as const, yearStart: { month: 1, day: 1 } as never, today: "2026-12-16" };
@@ -32,5 +32,21 @@ describe("GoalsHeatmapFactsView", () => {
     expect(html).toContain(`title="${long}"`);
     expect(html).toContain(`>${long}<`);
     expect(html).toContain("min-h-11");
+  });
+  it("writes short column headers with the full words only in the aria-label and title", () => {
+    const facts = heatmapFacts([r(1, "Delivery")], {}, {}, opts);
+    const html = renderToStaticMarkup(<GoalsHeatmapFactsView facts={facts} />);
+    const first = facts.columns[0];
+    expect(first.label.length).toBeGreaterThan(8);
+    expect(html).toContain(`aria-label="${first.label}"`);
+    expect(html).toContain(`title="${first.label}"`);
+    expect(html).toContain(`<span class="whitespace-nowrap">${shortHeader(first.start, first.label, "week").top}</span>`);
+    expect(html).not.toContain(`>${first.label}<`);
+  });
+  it("shows the year only on the first column and where it changes", () => {
+    expect(shortHeader("2026-10-26", "x", "week")).toEqual({ top: "26 Oct", year: "'26" });
+    expect(shortHeader("2026-11-02", "x", "week", "2026-10-26").year).toBe("");
+    expect(shortHeader("2027-01-04", "x", "week", "2026-12-28")).toEqual({ top: "4 Jan", year: "'27" });
+    expect(shortHeader("2026-10-01", "x", "month", "2026-09-01").top).toBe("Oct");
   });
 });
