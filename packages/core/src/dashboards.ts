@@ -389,9 +389,10 @@ async function assertNewMetricsConfirmed(actor: Actor, cur: { dashboard_id: numb
 }
 
 /** Cleans the Rating settings a browser sent (the "all" source, the Scale of a Then and now) and says whether the stored list of Metrics must be empty. */
-async function settleRatingSettings(actor: Actor, template: string, settings: WidgetSettings, metricIds: readonly number[]): Promise<boolean> {
+async function settleRatingSettings(actor: Actor, template: string, settings: WidgetSettings | undefined, metricIds: readonly number[] | undefined, current: readonly number[] | undefined = undefined): Promise<boolean> {
+  if (!settings) return false;
   const all = cleanRatingSource(template, settings);
-  await keepThenNowScale(actor, settings, all, metricIds);
+  await keepThenNowScale(actor, settings, all, metricIds ?? current ?? []);
   return all;
 }
 
@@ -424,7 +425,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings && !tagged && tagSourceId(cur.settings) && !metricIds?.length) throw new Refused("Pick the Metrics to show instead of the Tag.");
   if (patch.template && !newSettings && tagSourceId(cur.settings) && !takesTagSource({ template, settings: cur.settings })) throw new Refused("A widget that shows a Tag changes only to a view of a list of Metrics. Fix its list first.");
   if (tagged || (patch.template && !newSettings && tagSourceId(cur.settings))) metricIdsNow = [];
-  if (newSettings && (await settleRatingSettings(actor, template, newSettings, metricIds ?? cur.metric_ids ?? []))) metricIdsNow = [];
+  if (await settleRatingSettings(actor, template, newSettings, metricIds, cur.metric_ids)) metricIdsNow = [];
   // A Funnel is an ordered list of 2 to 8 different Metrics (spec 0117): checked on the server whatever the browser sent.
   assertFunnelList(template, metricIdsNow, cur.metric_ids, patch.template);
   if (metricIdsNow || newSettings) await assertSeesNewMetrics(actor, cur, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings), opts.keepUnseen);
