@@ -32,8 +32,8 @@ export function FullScreenButton({ label = "Full screen", name, children, classN
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
  showCloseButton={false}
- // The whole viewport on any screen; the page behind does not scroll sideways because this view does not either.
- className="inset-0 top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-2 overflow-hidden rounded-none p-3 sm:max-w-none sm:p-4"
+ // The whole viewport on any screen; one column that may shrink, so a long title truncates instead of widening the view; the page behind does not scroll sideways because this view does not either.
+ className="inset-0 top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] grid-cols-[minmax(0,1fr)] gap-2 overflow-hidden rounded-none p-3 sm:max-w-none sm:p-4"
  onContextMenu={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-2">
