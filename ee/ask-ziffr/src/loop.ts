@@ -178,7 +178,7 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
     }
   } finally {
     // Counted whatever happened once the provider may have been called: a late failure still used the question and its tokens.
-    await deps.record(actor, { provider: opened.provider, app, question, tools: facts.tools, answer: text ?? proposal?.line ?? "", outcome, inputTokens: inTok, outputTokens: outTok });
+    await deps.record(actor, { provider: opened.provider, app, question, tools: facts.tools, answer: text ?? proposal?.line ?? "", outcome, inputTokens: inTok, outputTokens: outTok, startedAt: new Date(started) });
   }
   if (outcome === "answered") await deps.noteKey?.(actor, "ok").catch(() => {});
   return proposal ?? text ?? "";

@@ -35,7 +35,7 @@ export async function countQuestion(actor: Actor, caps: { capPerson: number; cap
 }
 
 /** What one question leaves behind. `answer` and `question` are sealed in the log; the rest are counts and names. */
-export type AskRecord = { provider: ModelProviderId; app: string; question: string; tools: string[]; answer: string; outcome: AskOutcome; inputTokens: number; outputTokens: number };
+export type AskRecord = { provider: ModelProviderId; app: string; question: string; tools: string[]; answer: string; outcome: AskOutcome; inputTokens: number; outputTokens: number; /** When the question arrived: a log row of a question that started before the person's "forget this" is not written. */ startedAt: Date };
 
 /** Adds the tokens of a question to today's counts (the question itself was counted by `countQuestion` before the provider) and writes its sealed log row. Never throws: a failure here must not hide the answer. */
 export async function recordAsk(actor: Actor, r: AskRecord, now = new Date()): Promise<void> {
@@ -46,7 +46,9 @@ export async function recordAsk(actor: Actor, r: AskRecord, now = new Date()): P
     if (error) console.error("recordAsk tokens failed");
     const id = randomUUID();
     const words = JSON.stringify({ app: r.app, question: r.question.slice(0, 300), tools: r.tools.slice(0, 20), answer: r.answer.slice(0, 20_000), outcome: r.outcome });
-    await db().from("ask_log").insert(await sealRow("ask_log", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, words }));
+    const sealed = await sealRow("ask_log", actor.workspaceId, { id, workspace_id: actor.workspaceId, person_id: actor.personId, words });
+    // Written under the person's dialog lock, so a "forget this" that ran meanwhile wins (spec 0128).
+    await db().rpc("ask_log_push", { p_id: id, p_workspace: actor.workspaceId, p_person: actor.personId, p_words: String(sealed.words), p_started: r.startedAt.toISOString() });
   } catch (e) {
     console.error("recordAsk failed", e instanceof Error ? e.message : "unknown");
   }
@@ -58,7 +60,8 @@ export const ASK_CAP_BOUNDS = { person: { min: 1, max: 1000 }, workspace: { min:
 /** One person's day: questions and tokens, no text. `person` is the name now, or null for a person who was erased. */
 export type AskUsageDay = { day: string; person: string | null; questions: number; tokens: number; refusals: number; proposals: number; writes: number };
 
-async function mayManage(actor: Actor): Promise<void> {
+/** The one gate for the Ask Ziffr settings: Owner or Admin, no Access Key, no Showcase, no demo. */
+export async function mayManage(actor: Actor): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.viaKey) throw new Forbidden("An Access Key cannot change Ask Ziffr.");
   assertCan(actor, "manage-members");

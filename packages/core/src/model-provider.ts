@@ -17,8 +17,16 @@ export const MODEL_PROVIDERS = {
     testModel: "claude-haiku-4-5",
     /** The model that answers questions (the Workspace's own account pays for it). */
     chatModel: "claude-haiku-4-5",
+    /** The models a Workspace's Model quality setting picks between (spec 0128): constants, never read from the database or typed by a person. */
+    chatModels: { fast: "claude-haiku-4-5", better: "claude-sonnet-5-5" },
   },
 } as const;
+
+/** The Workspace's Model quality: "Fast and cheap" (Haiku, the default) or "Better" (Sonnet). */
+export type AskQuality = "fast" | "better";
+
+/** The model id of a quality: a constant. Anything that is not a known quality gets the default. */
+export const chatModelFor = (provider: ModelProviderId, quality: unknown): string => MODEL_PROVIDERS[provider].chatModels[quality === "better" ? "better" : "fast"];
 
 /** A provider's id. */
 export type ModelProviderId = keyof typeof MODEL_PROVIDERS;

@@ -114,8 +114,10 @@ describe("downloadMyData", () => {
       { workspace_id: w.id, person_id: me, day: "2027-01-05", provider: "anthropic", questions: 2, input_tokens: 70, output_tokens: 8, refusals: 1 },
       { workspace_id: w.id, person_id: boss, day: "2027-01-05", provider: "anthropic", questions: 9, input_tokens: 5, output_tokens: 5, refusals: 0 },
     ]).throwOnError();
+    await db().from("ask_dialog_forgotten").insert([{ workspace_id: w.id, person_id: me, app: "slack", forgotten_at: "2027-01-06T10:00:00Z" }, { workspace_id: w.id, person_id: boss, app: "slack", forgotten_at: "2027-01-06T11:00:00Z" }]).throwOnError();
     const { json, file } = await get(me);
     const mine = file.workspaces.find((x: { workspace: string }) => x.workspace === "Ask Space");
+    expect(mine.askZiffrForgotten).toEqual([{ app: "slack", date: "2027-01-06T10:00:00+00:00" }]);
     expect(mine.questionsToAskZiffr).toHaveLength(1);
     expect(mine.questionsToAskZiffr[0]).toMatchObject({ app: "slack", question: "My own Ask question", outcome: "answered" });
     expect(mine.questionsToAskZiffr[0]).not.toHaveProperty("answer");
