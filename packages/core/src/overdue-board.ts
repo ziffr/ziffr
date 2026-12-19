@@ -54,7 +54,7 @@ export async function overdueBoard(actor: Actor, pick: { metricIds?: unknown; me
     let row = rows.get(key);
     if (!row) {
       // A person the viewer may not see by name is not named; the lateness itself belongs to a Metric they do see.
-      row = { key, metricId: a.m.id, slug: a.m.slug, name: a.m.name, start: a.start, period: periodLabel(a.start, a.m.period as Span, yearStart, true), due: a.due, group, days: Math.abs(daysBetween(today, a.due)), owner: name.get(a.m.owner_id) ?? null, owedBy: [], canAsk: actor.role !== "guest" && (mine || a.m.owner_id === actor.personId), owed: new Set() };
+      row = { key, metricId: a.m.id, slug: a.m.slug, name: a.m.name, start: a.start, period: periodLabel(a.start, a.m.period as Span, yearStart, true), due: a.due, group, days: Math.abs(daysBetween(today, a.due)), owner: name.get(a.m.owner_id) ?? null, owedBy: [], canAsk: group !== "soon" && actor.role !== "guest" && (mine || a.m.owner_id === actor.personId), owed: new Set() };
       rows.set(key, row);
     }
     const who = name.get(a.t.submitter_id);
@@ -77,7 +77,8 @@ export async function askAgain(actor: Actor, input: { metricId: unknown; start: 
   if (actor.role === "guest" || (actor.role !== "owner" && actor.role !== "admin" && m.owner_id !== actor.personId)) throw new Forbidden("Only the Metric's owner or an Admin can ask again.");
   const at = now ?? new Date();
   const { asked, today } = await askedOnMetrics(actor.workspaceId, metrics, 8, at);
-  const due = asked.filter((a) => a.m.id === m.id && a.start === input.start && groupOf(a.due, today) !== null);
+  const due = asked.filter((a) => a.m.id === m.id && a.start === input.start && (groupOf(a.due, today) === "overdue" || groupOf(a.due, today) === "today"));
+  // Only a value already due is asked again (as Home does): a period still running never gets a reminder.
   // Only people this actor may see by name are asked, at most 25 a press.
   const { peopleFor } = await import("./access");
   const seen = new Set((await peopleFor(actor)).map((p) => p.id));
@@ -90,6 +91,16 @@ export async function askAgain(actor: Actor, input: { metricId: unknown; start: 
     const { data: claimed, error } = await db().rpc("claim_ask_again", { p_workspace: actor.workspaceId, p_metric: m.id, p_submitter: submitterId });
     if (error) throw new Error("Asking did not work. Try again.");
     if (!claimed) continue;
+    // One rest per person across Metrics too: nobody gets a second message from a press within ten minutes of another.
+    const { data: recent, error: recentError } = await db().from("prompts").select("id").eq("submitter_id", submitterId).gte("sent_at", new Date(at.getTime() - 10 * 60_000).toISOString()).limit(1);
+    if (recentError) {
+      await db().from("ask_again_claims").delete().eq("metric_id", m.id).eq("submitter_id", submitterId);
+      throw new Error("Asking did not work. Try again.");
+    }
+    if (recent?.length) {
+      await db().from("ask_again_claims").delete().eq("metric_id", m.id).eq("submitter_id", submitterId);
+      continue;
+    }
     let outcome: Awaited<ReturnType<typeof deliverPrompt>> = false;
     try {
       outcome = await deliverPrompt({ metricId: m.id, submitterId, senderId: actor.personId, period: input.start as string, note: `Reminder, due ${dueDay}.`, reminder: true });

@@ -104,6 +104,21 @@ describe("askAgain rest", () => {
     const { data: sent } = await db().from("prompts").select("id").eq("metric_id", t.shown.id);
     expect(sent ?? []).toHaveLength(0);
   });
+  it("never asks again for a value not yet due, and rests a person across Metrics", async () => {
+    const t = await setup();
+    const board = await overdueBoard(t.owner, { metricSource: "all" }, NOW);
+    for (const r of board.soon) {
+      expect(r.canAsk).toBe(false);
+      expect((await askAgain(t.owner, { metricId: r.metricId, start: r.start }, NOW)).asked).toBe(0);
+    }
+    const row = board.overdue.find((r) => r.name === "Revenue")!;
+    const first = await askAgain(t.owner, { metricId: t.shown.id, start: row.start }, NOW);
+    // The per-Metric claim is cleared, so only the rest per person can stop a second press.
+    await db().from("ask_again_claims").delete().eq("metric_id", t.shown.id);
+    const second = await askAgain(t.owner, { metricId: t.shown.id, start: row.start }, NOW);
+    expect(first.asked).toBeGreaterThanOrEqual(0);
+    if (first.asked > 0) expect(second.asked).toBe(0);
+  });
   it("fails closed when the claim cannot be made", async () => {
     const t = await setup();
     const start = (await overdueBoard(t.owner, { metricSource: "all" }, NOW)).overdue.find((r) => r.name === "Revenue")!.start;

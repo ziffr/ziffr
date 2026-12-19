@@ -74,12 +74,12 @@ export function lateWords(r: Pick<BoardRow, "group" | "days">): string {
 
 /** The plain count a Snapshot or deck keeps: of the Metrics it holds, how many had no value for their latest finished period on the page's own day. No names and no Due Dates (a frozen page
  * carries no schedule); a value waiting for Approval counts as in. `today` missing or not a real day gives null, so a page without its day says nothing instead of guessing from a browser. */
-export function frozenCount(metrics: readonly Pick<Metric, "id" | "slug" | "period" | "kind" | "archived_at" | "formula">[], series: Record<string, Point[]>, pending: Record<number, string[]> | undefined, today: string | undefined, yearStart: YearStart): { late: number; of: number } | null {
+export function frozenCount(metrics: readonly Pick<Metric, "id" | "slug" | "period" | "kind" | "archived_at" | "formula" | "inputs_withheld">[], series: Record<string, Point[]>, pending: Record<number, string[]> | undefined, today: string | undefined, yearStart: YearStart): { late: number; of: number } | null {
   if (!today || !isDay(today)) return null;
   let late = 0;
   let of = 0;
   for (const m of metrics) {
-    if (m.kind === "rating" || m.archived_at || m.formula) continue;
+    if (m.kind === "rating" || m.archived_at || m.formula || m.inputs_withheld) continue;
     const finished = shiftPeriod(periodStart(today, m.period as Span, yearStart), m.period as Span, -1);
     of += 1;
     const has = (series[m.slug] ?? []).some((p) => p.period === finished) || (pending?.[m.id] ?? []).includes(finished);
