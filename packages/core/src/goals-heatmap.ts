@@ -5,7 +5,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { yearStartOf } from "./fiscal-year";
 import { workspaceToday } from "./workspace-clock";
-import { seenRatings } from "./goals-overview";
+import { seenRatingsWithSeries } from "./goals-overview";
 import { HEATMAP_PERIODS, heatmapFacts, type GoalsHeatmapFacts } from "./goals-heatmap-rollup";
 import { PERIODS } from "./periods";
 import { MANY_RATINGS_MAX } from "./rating-widget-kinds";
@@ -15,18 +15,11 @@ import type { Period, WidgetSettings } from "./types";
  * actor may not see is dropped as if it did not exist. `period` is the one cadence drawn (absent: the commonest among the Ratings in view). Input comes from a
  * browser: whole numbers, at most MANY_RATINGS_MAX, and a known cadence word. */
 export async function goalsHeatmap(actor: Actor, pick: { metricIds?: unknown; ratingSource?: WidgetSettings["ratingSource"] | unknown; period?: unknown }): Promise<GoalsHeatmapFacts> {
-  const all = pick.ratingSource === "all";
-  const chosen = Array.isArray(pick.metricIds) ? pick.metricIds : [];
-  if (chosen.length > MANY_RATINGS_MAX || !chosen.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Forbidden(`Ask for at most ${MANY_RATINGS_MAX} Ratings by id.`);
   if (pick.period != null && !(PERIODS as readonly unknown[]).includes(pick.period)) throw new Forbidden("That is not a period.");
-  const { getMetrics, getRecentObservations } = await import("./workspace-data"); // lazy, as goals-overview.ts: keeps this file light for a browser's import of the pure part
-  const { visibleMetricIds, seriesFor } = await import("./access");
+  const { getRecentObservations } = await import("./workspace-data"); // lazy, as goals-overview.ts: keeps this file light for a browser's import of the pure part
   const { isNotApplicable } = await import("./rating-reader");
   const ws = actor.workspaceId;
-  const metrics = await getMetrics(ws);
-  const visible = await visibleMetricIds(ws, actor.personId, metrics);
-  const seen = seenRatings(metrics, visible, all ? null : new Set<number>(chosen));
-  const { series } = await seriesFor(ws, metrics, visible, seen.map((m) => m.id));
+  const { seen, series } = await seenRatingsWithSeries(actor, pick);
   // Only Ratings of `seen` are read; a period waiting for approval or rejected has no answer here either.
   const bySlug = new Map(seen.map((m) => [m.id, m.slug]));
   const na: Record<string, string[]> = {};
