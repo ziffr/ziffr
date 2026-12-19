@@ -193,7 +193,7 @@ async function scanSubset(ws: string, day: string, pick: (all: Metric[]) => Metr
 
 /** The Metrics `mine` (the ones a person may see, in use) as the Heads-ups about one Metric look at them: the 200 most recently updated that have values, each with
  * its final levels on its own Period. Nothing here reads a Metric outside `mine`, except that a Derived Metric's values come from its inputs. */
-async function singleLooks(ws: string, day: string, mine: Metric[]): Promise<SingleLook[]> {
+export async function singleLooks(ws: string, day: string, mine: Metric[]): Promise<SingleLook[]> {
   const seen = new Set(mine.map((m) => m.id));
   const { series, levels, updatedAmong } = await finalValues(ws, day, (id) => seen.has(id));
   const updated = updatedAmong(mine);

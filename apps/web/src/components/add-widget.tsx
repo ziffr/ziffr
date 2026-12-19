@@ -41,6 +41,7 @@ import { WhenVisible } from "./template-browser";
 import { TemplateMenu } from "./template-menu";
 import { TEMPLATE_GROUPS, builtinTemplates } from "./template-groups";
 import { GoalsPicture, type GoalsPictureKind } from "./goals-pictures";
+import { WhatChangedPicture } from "./what-changed-picture";
 import { Fitted, ViewCard, ViewPicture, useViewsWith } from "./view-cards";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
@@ -339,6 +340,16 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
           ))}
         </ul>
       ), "On its own, as Number + sparkline.")}
+      {(!query || "what changed moved history unusual".includes(query.toLowerCase())) && fold("changed", "What changed", 2, 2, (
+        <ul className={CARDS}>
+          {([["week", "this week"], ["month", "this month"]] as const).map(([way, words]) => card({
+            id: `what-changed-${way}`, name: `What changed ${words}`,
+            blurb: `What changed ${words}, all my Metrics. ${TEMPLATES["what-changed"].blurb}`,
+            source: { type: "spec", template: "what-changed", metricIds: [], settings: { metricSource: "all", changeWindow: way } },
+            picture: () => <WhatChangedPicture />,
+          }))}
+        </ul>
+      ), "The Metrics that moved most against their own history.")}
       {goals.length > 0 && fold("goals", "Goals", goals.length, all.goals.length, (
         <div className="space-y-3">
           <ul className={CARDS}>
