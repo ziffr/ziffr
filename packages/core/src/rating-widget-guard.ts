@@ -5,7 +5,7 @@
 // functions), an import and a restore. It looks at the Workspace's own Metrics by id, so an Offered Metric (never a Rating) passes.
 // Only the ids of Metrics in this Workspace are read; nothing of a Metric goes back but the plain words.
 import { widgetMetricIds } from "./widget-metrics";
-import { GOALS_OVERVIEW_KIND, MANY_RATINGS_MAX, RATING_WIDGET_KINDS, holdsManyRatings, holdsRating } from "./rating-widget-kinds";
+import { MANY_RATINGS_MAX, RATING_WIDGET_KINDS, holdsManyRatings, holdsRating } from "./rating-widget-kinds";
 import { Refused } from "./actor";
 import { db } from "./db";
 
