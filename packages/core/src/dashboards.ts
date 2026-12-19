@@ -39,7 +39,7 @@ import { firstFreePlace } from "./free-place";
 import { isDisplayPeriod, SHOWN_BY } from "./display-periods";
 import { checkTagSource } from "./tag-widgets";
 import { cleanRatingSource } from "./goals-overview";
-import { CHANGE_WINDOWS, cleanWhatChanged } from "./what-changed-rank";
+import { CHANGE_WINDOWS, cleanWhatChanged, isSinceDay } from "./what-changed-rank";
 import { keepThenNowScale } from "./goals-then-now";
 import { holdsManyRatings } from "./rating-widget-kinds";
 import { PERIODS } from "./periods";
@@ -99,7 +99,7 @@ function settings(s: unknown): WidgetSettings {
   if (v.heatmapPeriod !== undefined && !(PERIODS as readonly unknown[]).includes(v.heatmapPeriod)) throw new Error("A Goals heatmap draws a day, week, month, quarter or year.");
   // The window of a What changed (spec 0126): a known word and a real day, never other text; cleanWhatChanged keeps them only where they mean something.
   if (v.changeWindow !== undefined && !(CHANGE_WINDOWS as readonly unknown[]).includes(v.changeWindow)) throw new Error("What changed looks at a week, a month or since a day.");
-  if (v.changeSince !== undefined && (typeof v.changeSince !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v.changeSince))) throw new Error("What changed looks since a day written as year-month-day.");
+  if (v.changeSince !== undefined && !isSinceDay(v.changeSince)) throw new Error("What changed looks since a real day from the year 2000 on, written as year-month-day.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
   if (v.compareTarget !== undefined && typeof v.compareTarget !== "boolean") throw new Error("A widget shows its target or hides it.");
   // A pinned analysis (spec 0100 ticket 7b) is only a recipe the one reader rebuilds: a Method, Metric ids, numbers; nothing else is kept.

@@ -63,6 +63,26 @@ describe("whatChanged", () => {
     expect(facts.rows.map((r) => r.name)).toEqual(["Costs"]);
     expect(facts.told).toBe(1);
   });
+  it("does not answer from a kept result once a Share is removed", async () => {
+    const t = await setup();
+    const first = await whatChanged(t.ben, { metricSource: "all", ...SINCE }, NOW);
+    expect(first.rows.map((r) => r.name)).toContain("Costs");
+    await t.w.unshare(t.costs.id, t.benId);
+    const again = await whatChanged(t.ben, { metricSource: "all", ...SINCE }, NOW);
+    expect(JSON.stringify(again)).not.toContain("Costs");
+  });
+  it("asks a few windows in a row, ignores a since day that is not real, and still answers", async () => {
+    const t = await setup();
+    for (const day of ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"]) {
+      const facts = await whatChanged(t.ben, { metricSource: "all", changeWindow: "since", changeSince: day }, NOW);
+      expect(facts.busy).not.toBe(true);
+    }
+    const week = await whatChanged(t.ben, { metricSource: "all", changeWindow: "week" }, NOW);
+    expect(week.busy).not.toBe(true);
+    for (const bad of ["2026-02-31", "1999-12-31", "2027-01-01", "x"]) {
+      expect(await whatChanged(t.ben, { metricSource: "all", changeWindow: "since", changeSince: bad }, NOW)).toEqual(week);
+    }
+  });
   it("refuses ids that are not whole numbers or too many", async () => {
     const t = await setup();
     await expect(whatChanged(t.ben, { metricIds: ["1; drop"] }, NOW)).rejects.toBeInstanceOf(Forbidden);

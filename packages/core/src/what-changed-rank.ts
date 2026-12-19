@@ -22,6 +22,12 @@ export const WHAT_CHANGED_KIND = "what-changed";
 export const readsAllSeen = (template: string | null | undefined, settings: unknown): boolean =>
   template === WHAT_CHANGED_KIND && !!settings && typeof settings === "object" && (settings as { metricSource?: unknown }).metricSource === "all";
 
+/** Whether `s` is a real calendar day from 2000 on (and, when `today` is given, not after it): the only dates a "since" window may start at. */
+export function isSinceDay(s: unknown, today?: string): s is string {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s) || s < "2000-01-01" || (today !== undefined && s > today)) return false;
+  return new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+}
+
 /** Cleans, in place, the settings a browser sent for this widget: only a What changed keeps a source, a window and a date. Returns whether "all" is set (its stored Metric list must then be empty). */
 export function cleanWhatChanged(template: string, settings: WidgetSettings): boolean {
   if (template !== WHAT_CHANGED_KIND) {
@@ -31,7 +37,7 @@ export function cleanWhatChanged(template: string, settings: WidgetSettings): bo
     return false;
   }
   if (!(CHANGE_WINDOWS as readonly unknown[]).includes(settings.changeWindow)) delete settings.changeWindow;
-  if (settings.changeWindow !== "since" || typeof settings.changeSince !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(settings.changeSince)) delete settings.changeSince;
+  if (settings.changeWindow !== "since" || !isSinceDay(settings.changeSince)) delete settings.changeSince;
   if (settings.metricSource === "all") return true;
   delete settings.metricSource;
   return false;
@@ -39,7 +45,7 @@ export function cleanWhatChanged(template: string, settings: WidgetSettings): bo
 
 /** The first day of the window, from the widget's settings and today (a "YYYY-MM-DD"): this week is the last 7 days, this month the last 30, since a date from that date. */
 export function windowStart(settings: Pick<WidgetSettings, "changeWindow" | "changeSince">, today: string): string {
-  if (settings.changeWindow === "since" && settings.changeSince) return settings.changeSince;
+  if (settings.changeWindow === "since" && isSinceDay(settings.changeSince, today)) return settings.changeSince;
   const d = new Date(`${today}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - (settings.changeWindow === "month" ? 30 : 7));
   return d.toISOString().slice(0, 10);

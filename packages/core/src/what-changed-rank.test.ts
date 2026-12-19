@@ -1,6 +1,6 @@
 // The What changed ranking (spec 0126), pure: own history, never raw size; steady and young counted; Polarity both ways; ties; told moves not shown.
 import { describe, expect, it } from "vitest";
-import { moveTone, rankMoves, windowStart, type RankMetric } from "./what-changed-rank";
+import { isSinceDay, moveTone, rankMoves, windowStart, type RankMetric } from "./what-changed-rank";
 
 const m = (id: number, name: string, polarity: "higher" | "lower" | "target" = "higher"): RankMetric =>
   ({ id, slug: `m-${id}`, name, period: "week", polarity, decimals: 0, unit: "", unit_position: "after" }) as RankMetric;
@@ -49,5 +49,12 @@ describe("windowStart", () => {
     expect(windowStart({ changeWindow: "week" }, "2026-12-19")).toBe("2026-12-12");
     expect(windowStart({ changeWindow: "month" }, "2026-12-19")).toBe("2026-11-19");
     expect(windowStart({ changeWindow: "since", changeSince: "2026-10-01" }, "2026-12-19")).toBe("2026-10-01");
+  });
+});
+
+describe("isSinceDay", () => {
+  it("takes real days from 2000 until today and nothing else", () => {
+    expect(isSinceDay("2026-11-01", "2026-12-19")).toBe(true);
+    for (const bad of ["2026-02-31", "1999-12-31", "2027-01-01", "x", 5]) expect(isSinceDay(bad, "2026-12-19")).toBe(false);
   });
 });

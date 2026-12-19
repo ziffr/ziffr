@@ -26,7 +26,7 @@ export async function whatChanged(actor: Actor, pick: { metricIds?: unknown; met
   // "All" leaves out Metrics hidden from lists, as the Goals widgets do; a chosen one does not.
   const seen = (all ? listable(usable) : usable).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id - b.id);
   const today = await workspaceToday(ws, now);
-  const from = windowStart({ changeWindow: ["week", "month", "since"].includes(pick.changeWindow as string) ? (pick.changeWindow as WidgetSettings["changeWindow"]) : "week", changeSince: typeof pick.changeSince === "string" && /^\d{4}-\d{2}-\d{2}$/.test(pick.changeSince) ? pick.changeSince : undefined }, today);
+  const from = windowStart({ changeWindow: ["week", "month", "since"].includes(pick.changeWindow as string) ? (pick.changeWindow as WidgetSettings["changeWindow"]) : "week", changeSince: typeof pick.changeSince === "string" ? pick.changeSince : undefined }, today); // windowStart ignores a day that is not real, before 2000 or after today
   const told = await toldNews(ws, actor.personId, seen.map((m) => m.id));
   // Only the small finished answer is kept by the budget, keyed on the window and on what was told; over the person's own budget with nothing kept, it is said plainly (busy), never a failure.
   const facts = seen.length

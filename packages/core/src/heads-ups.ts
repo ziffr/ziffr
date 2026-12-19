@@ -65,11 +65,15 @@ const budget = new ScanBudget<unknown>();
 const pageLane = limiter();
 const jobLane = limiter(1);
 const underway = new Map<string, { sig: string; heads: Promise<unknown> }>();
+// The windows (slots) a person has a kept What changed result for, oldest first: at most SLOTS_PER_PERSON, so a viewer cannot mint keys by asking for ever new windows.
+const SLOTS_PER_PERSON = 4;
+const slotsOf = new Map<string, string[]>();
 
 /** Forgets what the budget kept (for tests). */
 export function resetHeadsUpBudget(): void {
   budget.clear();
   underway.clear();
+  slotsOf.clear();
 }
 
 const log = (what: string) => console.error(`Heads-ups: ${what}`);
@@ -308,25 +312,34 @@ export async function headsUpJob(opts: { today?: string; budgetMs?: number } = {
 // their turn, a few at most). Over their own budget with nothing kept for exactly this signature, it says so and tells nothing: it
 // never answers from a result worked out over other Metrics. The job reads what is kept but keeps nothing, so it cannot push a
 // page's result out.
-async function ownHeads<T>(ws: string, person: string, sig: string, now: number, lane: "page" | "job", compute: () => Promise<T>): Promise<T> {
+// `slot` (the What changed window) only names where the kept result and the scan under way are held; the count of scans and the lane are the person's, whatever the slot.
+async function ownHeads<T>(ws: string, person: string, sig: string, now: number, lane: "page" | "job", compute: () => Promise<T>, slot = ""): Promise<T> {
   const who = `${ws}:${person}`;
-  const kept = budget.fresh(who, sig, now) as T | undefined;
+  const at = slot ? `${who}#${slot}` : who;
+  const kept = budget.fresh(at, sig, now) as T | undefined;
   if (kept) return kept;
-  const running = underway.get(who);
+  const running = underway.get(at);
   if (running && running.sig === sig) return running.heads as Promise<T>;
   if (!budget.mayScan(who, now)) {
-    const old = budget.stale(who, sig, now) as T | undefined;
+    const old = budget.stale(at, sig, now) as T | undefined;
     if (old) return old;
     throw new Error("Heads-ups could not be read. Try again in a moment.");
   }
   // Counted only when the lane admits it (a refused call used no scan), and by the person across all their Workspaces for the line.
   const heads = (lane === "job" ? jobLane : pageLane)(async () => { budget.scanned(who, now); return compute(); }, person).then((r) => {
-    if (lane === "page") budget.keep(who, sig, r, now);
+    if (lane === "page") {
+      budget.keep(at, sig, r, now);
+      if (slot) {
+        const slots = (slotsOf.get(who) ?? []).filter((k) => k !== at).concat(at);
+        while (slots.length > SLOTS_PER_PERSON) budget.drop(slots.shift()!);
+        slotsOf.set(who, slots);
+      }
+    }
     return r;
   });
-  underway.set(who, { sig, heads });
+  underway.set(at, { sig, heads });
   // Whatever happens, the scan is no longer under way when it is over, so the next call starts its own.
-  const done = () => { if (underway.get(who)?.heads === heads) underway.delete(who); };
+  const done = () => { if (underway.get(at)?.heads === heads) underway.delete(at); };
   heads.then(done, done);
   return heads;
 }
@@ -445,9 +458,9 @@ async function singleHeads(actor: Actor, all: Metric[], mine: Metric[], ctx: { s
 export async function budgetedRank<T>(actor: Actor, all: Metric[], mine: Metric[], visible: ReadonlySet<number>, day: string, extra: string, rank: (looks: SingleLook[]) => T, opts: { now?: number } = {}): Promise<T | null> {
   const ws = actor.workspaceId;
   try {
-    const rests = hashOf([day, extra, mine.map((m) => [m.id, m.slug, m.name, m.formula ?? null, m.total?.open ?? null, m.period, m.polarity, m.unit, m.unit_position, m.decimals, m.aggregation])]);
+    const rests = hashOf([day, extra, [...visible].sort((a, b) => a - b), mine.map((m) => [m.id, m.slug, m.name, m.formula ?? null, m.total?.open ?? null, m.period, m.polarity, m.unit, m.unit_position, m.decimals, m.aggregation])]);
     const sig = signature(mine.map((m) => m.id), `${rests}|${await valuesFingerprint(ws, all, mine)}`);
-    return await ownHeads(ws, `${actor.personId}~changed~${hashOf(extra).slice(0, 12)}`, sig, opts.now ?? Date.now(), "page", async () => rank(await singleLooks(ws, day, mine, visible)));
+    return await ownHeads(ws, `${actor.personId}~changed`, sig, opts.now ?? Date.now(), "page", async () => rank(await singleLooks(ws, day, mine, visible)), hashOf(extra).slice(0, 12));
   } catch {
     return null;
   }

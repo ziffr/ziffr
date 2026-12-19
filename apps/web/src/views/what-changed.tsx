@@ -83,7 +83,7 @@ export function WhatChanged({ widget, data, forPerson }: { widget: Pick<Widget, 
     const points = new Map<number, Point[]>(metrics.map((m) => {
       const waiting = new Set(data.pending?.[m.id] ?? []);
       const running = periodStart(today, m.period as Span, data.yearStart);
-      return [m.id, (data.series[m.slug] ?? []).filter((p) => !waiting.has(p.period) && !p.toDate && p.period < running)];
+      return [m.id, (data.series[m.slug] ?? []).filter((p) => !waiting.has(p.period) && p.period < running)];
     }));
     return rankMoves(metrics, points, { from: windowStart(widget.settings, today) });
   }, [data, all, widget.metric_ids, widget.settings]);
