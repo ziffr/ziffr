@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Roundup } from "./roundup";
-import { roundupBlocks, safe } from "./slack-roundup-blocks";
+import { cut, roundupBlocks, safe } from "./slack-roundup-blocks";
 
 const m = (name: string) => ({ name, slug: "x", path: "/metrics/x" });
 const EVIL = "<!channel> *x* <https://evil|click>";
@@ -36,7 +36,7 @@ describe("roundupBlocks", () => {
     });
     const all = roundupBlocks(r, "en", "https://app.ziffr.net").filter((x) => x.type === "section").map((x) => (x.text as { text: string }).text).join("\n");
     expect(all).not.toMatch(/<!channel>|<https/);
-    expect(all).toContain("&lt;!channel&gt; x &lt;https://evil|click&gt;");
+    expect(all).toContain("&lt;!channel&gt; x &lt;https: //evil|click&gt;");
     expect(all).not.toMatch(/\*x\*/);
     expect(all).toContain("• &gt; &lt;!channel&gt;");
   });
@@ -54,6 +54,30 @@ describe("roundupBlocks", () => {
   });
   it("safe folds line breaks and takes out formatting marks", () => {
     expect(safe("a\n*b*_c_ ~d~ `e`")).toBe("a bc d e");
+  });
+  it("sections are verbatim and names with addresses, mentions or channels come out inert", () => {
+    const names = ["Reset login at https://evil.example/sso", "evil.example/login", "@here", "#general", EVIL];
+    const b = roundupBlocks(base({ missing: { count: names.length, items: names.map((n) => ({ ...m(n), period: "p" })), more: 0 } }), "en", "");
+    const sections = b.filter((x) => x.type === "section") as { text: { text: string; verbatim?: boolean } }[];
+    for (const s of sections) expect(s.text.verbatim).toBe(true);
+    const all = sections.map((s) => s.text.text).join("\n");
+    expect(all).not.toMatch(/https?:\/\//);
+    expect(all).not.toContain("evil.example/");
+    expect(all).not.toContain("<");
+    expect(all).not.toContain("evil.example/login");
+  });
+  it("cuts on whole characters and never inside an escape", () => {
+    expect(cut("a😀b", 2)).toBe("a😀");
+    expect(cut("ab&amp;cd", 4)).toBe("ab");
+    expect(cut("ab&amp;cd", 7)).toBe("ab&amp;");
+    const long = Array.from({ length: 400 }, (_, i) => `• ${"😀".repeat(5)} ${i}`);
+    const b = roundupBlocks(base({ missing: { count: 400, items: long.map((n) => ({ ...m(n), period: "p" })), more: 0 } }), "en", "");
+    for (const x of b) if (x.type === "section") {
+      const t = (x.text as { text: string }).text;
+      expect([...t].length).toBeLessThanOrEqual(3000);
+      expect(t).not.toMatch(/[\ud800-\udbff]$/);
+    }
+    expect(b.length).toBeLessThanOrEqual(50);
   });
   it("the Slack sender passes the structured form only for the Round-up and keeps the plain text as fallback", () => {
     const text = readFileSync(new URL("./slack-capture.ts", import.meta.url), "utf8");
