@@ -872,6 +872,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `copyOrganisationModelKey` (model-key.ts): copies the Organisation's Model Key into the Workspace (spec 0119); only an Owner or Admin signed in on the settings screen does it, an Access Key is refused, so no route reaches it
 - `testStoredModelKey` (model-key.ts): the Test key button of Ask Ziffr (spec 0119); only an Owner or Admin signed in on the settings screen does it, an Access Key is refused, so no route reaches it
+- `modelKeyStatus` (model-key.ts): what the Ask Ziffr settings screen may show of the Workspace's Model Key (last four characters, never the key; spec 0119); an Access Key is never shown it, so no route reaches it
 - `setChatWrites` (model-key.ts): the Chat writes switch of Ask Ziffr (spec 0123, ticket 6); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `chatWritesRefusal` (model-key.ts): the check that stops a Chat Proposal from being confirmed (spec 0123, ticket 6); the chat apps reach it through the confirm step, not an API route
 - `openModelKeyForLoop` (model-key.ts): opens the sealed Model Key for one question of Ask Ziffr in a chat app (spec 0119, ticket 11); the key is never returned to a person, so no route reaches it

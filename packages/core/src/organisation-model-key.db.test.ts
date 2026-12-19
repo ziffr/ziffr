@@ -8,7 +8,7 @@ import { Forbidden } from "./actor";
 import { FeatureUnavailable, setCloudFeatureOrganisation } from "./feature-access";
 import { MODEL_KEY_WORDS, type ModelFetch } from "./model-provider";
 import { modelKeyStatus, removeModelKey, replaceModelKey, saveModelKey, testStoredModelKey, copyOrganisationModelKey } from "./model-key";
-import { organisationModelKeyStatus, removeOrganisationModelKey, saveOrganisationModelKey, testOrganisationModelKey } from "./organisation-model-key";
+import { organisationModelKeyStatus, removeOrganisationModelKey, resealOrganisationModelKeys, saveOrganisationModelKey, testOrganisationModelKey } from "./organisation-model-key";
 import { openRows } from "./sealed-columns";
 import { adminSetup } from "./test/organisation-admin-fixtures";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
@@ -42,6 +42,8 @@ async function setup() {
   return { ...s, admin: { personId: s.owner }, ownerActor: s.w.actor(s.owner) };
 }
 const orgRow = async (organisation: string) => (await db().from("organisation_model_keys").select("*").eq("organisation_id", organisation).maybeSingle()).data;
+/** Lets the next test through the 30-second gap (the limit itself is tried in its own test). */
+const noWait = async (table: "organisation_model_keys" | "workspace_model_keys", column: string, id: string) => { await db().from(table).update({ last_test_at: null }).eq(column, id).throwOnError(); };
 const wsRow = async (workspaceId: string) => (await db().from("workspace_model_keys").select("*").eq("workspace_id", workspaceId).maybeSingle()).data;
 
 describe("the Organisation's Model Key", () => {
@@ -101,6 +103,7 @@ describe("the Organisation's Model Key", () => {
     await db().from("organisation_model_keys").update({ last_ok_at: null }).eq("organisation_id", s.organisation);
     expect(await testOrganisationModelKey(s.admin, s.organisation, fakeProvider().fetchImpl)).toBe("ok");
     expect((await orgRow(s.organisation))!.last_ok_at).not.toBeNull();
+    await noWait("organisation_model_keys", "organisation_id", s.organisation);
     await expect(testOrganisationModelKey(s.admin, s.organisation, fakeProvider(402).fetchImpl)).rejects.toThrow(MODEL_KEY_WORDS.no_credit);
     expect((await orgRow(s.organisation))!.last_error).toBe(MODEL_KEY_WORDS.no_credit);
     await removeOrganisationModelKey(s.admin, s.organisation);
@@ -191,11 +194,78 @@ describe("testing the stored Workspace key", () => {
     expect(await testStoredModelKey(s.ownerActor, p.fetchImpl)).toBe("ok");
     expect(p.calls).toHaveLength(1);
     expect((await wsRow(s.w.id))!.last_ok_at).not.toBeNull();
+    await noWait("workspace_model_keys", "workspace_id", s.w.id);
     const err = await testStoredModelKey(s.ownerActor, fakeProvider(401).fetchImpl).catch((e: Error) => e);
     expect((err as Error).message).toBe(MODEL_KEY_WORDS.refused);
     expect((err as Error).message).not.toContain(BODY);
     expect((await wsRow(s.w.id))!.last_error).toBe(MODEL_KEY_WORDS.refused);
     const member = s.w.actor(await s.w.person("member"), "member");
     await expect(testStoredModelKey(member, fakeProvider().fetchImpl)).rejects.toBeInstanceOf(Forbidden);
+  });
+});
+
+describe("the Organisation's key when the screens or Ask Ziffr are off, after a rotation, and under the test limit", () => {
+  it("is neither offered nor copied once the Organisation screens are off, and says so", async () => {
+    const s = await setup();
+    await saveOrganisationModelKey(s.admin, s.organisation, { provider: "anthropic", key: KEY1 }, fakeProvider().fetchImpl);
+    expect(await modelKeyStatus(s.ownerActor)).toMatchObject({ organisationKey: { lastFour: "wxyz" } });
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_ORGANISATION_ADMIN");
+    expect(await modelKeyStatus(s.ownerActor)).toMatchObject({ organisationKey: null });
+    const p = fakeProvider();
+    await expect(copyOrganisationModelKey(s.ownerActor, { privacyAcknowledged: true }, p.fetchImpl)).rejects.toThrow(/no key to use/);
+    expect(p.calls).toHaveLength(0);
+    expect(await wsRow(s.w.id)).toBeNull();
+  });
+
+  it("is refused to save, test and copy, and the Workspace key to test, while Ask Ziffr is off for the Installation", async () => {
+    const s = await setup();
+    await saveOrganisationModelKey(s.admin, s.organisation, { provider: "anthropic", key: KEY1 }, fakeProvider().fetchImpl);
+    await saveModelKey(s.ownerActor, { provider: "anthropic", key: KEY2, privacyAcknowledged: true }, fakeProvider().fetchImpl);
+    await db().from("installation_settings").upsert({ name: "ZIFFR_ASK_ZIFFR", value: "false" }).throwOnError();
+    cleanups.push(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_ASK_ZIFFR"); });
+    const p = fakeProvider();
+    await expect(saveOrganisationModelKey(s.admin, s.organisation, { provider: "anthropic", key: KEY2 }, p.fetchImpl)).rejects.toThrow("Ask Ziffr is switched off.");
+    await expect(testOrganisationModelKey(s.admin, s.organisation, p.fetchImpl)).rejects.toThrow("Ask Ziffr is switched off.");
+    await expect(copyOrganisationModelKey(s.ownerActor, { privacyAcknowledged: true }, p.fetchImpl)).rejects.toThrow("Ask Ziffr is switched off.");
+    await expect(testStoredModelKey(s.ownerActor, p.fetchImpl)).rejects.toThrow("Ask Ziffr is switched off.");
+    expect(p.calls).toHaveLength(0);
+  });
+
+  it("is sealed again by the rotation job, and a key that does not open is said so", async () => {
+    const s = await setup();
+    const old = process.env.ZIFFR_SECRETS_KEY!;
+    await saveOrganisationModelKey(s.admin, s.organisation, { provider: "anthropic", key: KEY1 }, fakeProvider().fetchImpl);
+    const before = (await orgRow(s.organisation))!.model_key;
+    // Rotation: a new key, the old one as previous.
+    process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 9).toString("base64");
+    process.env.ZIFFR_SECRETS_KEY_PREVIOUS = old;
+    saved.ZIFFR_SECRETS_KEY_PREVIOUS = undefined;
+    expect(await resealOrganisationModelKeys()).toMatchObject({ unopenable: 0 });
+    expect((await orgRow(s.organisation))!.model_key).not.toBe(before);
+    // The previous key is gone: the key still opens, and the Admin sees it did.
+    delete process.env.ZIFFR_SECRETS_KEY_PREVIOUS;
+    expect(await organisationModelKeyStatus(s.admin, s.organisation)).toMatchObject({ set: true, openable: true });
+    // A row that no longer opens is reported, not shown as absent.
+    await db().from("organisation_model_keys").update({ model_key: "v1.not-a-sealed-key-at-all-0000000000" }).eq("organisation_id", s.organisation);
+    expect(await organisationModelKeyStatus(s.admin, s.organisation)).toMatchObject({ set: true, openable: false });
+    await noWait("organisation_model_keys", "organisation_id", s.organisation);
+    await expect(testOrganisationModelKey(s.admin, s.organisation, fakeProvider().fetchImpl)).rejects.toThrow("The key could not be opened. Replace it.");
+  });
+
+  it("allows one test every 30 seconds and 10 an hour for each key", async () => {
+    const s = await setup();
+    await saveOrganisationModelKey(s.admin, s.organisation, { provider: "anthropic", key: KEY1 }, fakeProvider().fetchImpl);
+    await saveModelKey(s.ownerActor, { provider: "anthropic", key: KEY2, privacyAcknowledged: true }, fakeProvider().fetchImpl);
+    const p = fakeProvider();
+    await testOrganisationModelKey(s.admin, s.organisation, p.fetchImpl);
+    await expect(testOrganisationModelKey(s.admin, s.organisation, p.fetchImpl)).rejects.toThrow(/Wait half a minute/);
+    await testStoredModelKey(s.ownerActor, p.fetchImpl);
+    await expect(testStoredModelKey(s.ownerActor, p.fetchImpl)).rejects.toThrow(/Wait half a minute/);
+    expect(p.calls).toHaveLength(2);
+    // Ten in the hour, the gap aside: the eleventh is refused with its own words.
+    await db().from("organisation_model_keys").update({ last_test_at: null, test_count: 10, test_window_from: new Date().toISOString() }).eq("organisation_id", s.organisation);
+    await expect(testOrganisationModelKey(s.admin, s.organisation, p.fetchImpl)).rejects.toThrow(/10 times in the last hour/);
+    await db().from("organisation_model_keys").update({ test_window_from: new Date(Date.now() - 3700_000).toISOString() }).eq("organisation_id", s.organisation);
+    expect(await testOrganisationModelKey(s.admin, s.organisation, p.fetchImpl)).toBe("ok");
   });
 });

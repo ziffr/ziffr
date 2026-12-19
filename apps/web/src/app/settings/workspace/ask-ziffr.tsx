@@ -9,6 +9,7 @@ import { formatDate, formatNumber } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { shown, unwrap } from "@/lib/action-error";
 import { SettingsSection } from "@/components/page-templates";
+import { RemoveKeyConfirm } from "@/components/remove-key-confirm";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -20,16 +21,26 @@ export type AskZiffrView =
   | { kind: "no-key"; providerName: string; organisationKey: OrganisationKeyView | null }
   | { kind: "key"; providerName: string; organisationKey: OrganisationKeyView | null; copiedFromOrganisation: boolean; organisationKeyNewer: boolean; lastFour: string; setAt: string; numberStyle: NumberStyle; enabled: boolean; chatWrites: boolean; chatCaps: ChatCaps; capPerson: number; capWorkspace: number; usage: UsageRow[] };
 /** What a Workspace's Owner or Admin may know of the Organisation's key: its last four characters and when it was set, never the key. */
-export type OrganisationKeyView = { lastFour: string; setAt: string };
+type OrganisationKeyView = { lastFour: string; setAt: string };
 type ChatCaps = { personProposals: number; workspaceProposals: number; personWrites: number; workspaceWrites: number };
 type UsageRow = { day: string; person: string | null; questions: number; tokens: number; proposals: number; writes: number };
 
 const INTRO = "Ask Ziffr answers questions in your chat app. \"How are we doing\" is free and needs no key. For other open questions, add your own key from your model provider: it answers them there, only with what the person asking may see. The provider you choose is your own processor, not a sub-processor of Ziffr: Ziffr passes it only what is needed to answer a question, on your instruction.";
 
 /** The notice a person ticks before a key can be saved; the words are fixed by the spec. */
-export const privacyNotice = (provider: string) => `Your questions, and the numbers and words needed to answer them, are sent to ${provider} under your own account. Ziffr does not see your provider's answer except to show it to the person who asked. Check your provider's terms for how long they keep it.`;
+export const privacyNotice = (provider: string) => `Your questions, and the numbers and words needed to answer them, are sent to ${provider} under your own account. Ziffr does not see your provider's answer except to show it to the person who asked. Whoever holds the key at your provider can see how much it is used and what that costs. Check your provider's terms for how long they keep it.`;
 
 const day = (iso: string) => formatDate(iso);
+
+/** The privacy notice with the box that must be ticked before a key is saved or copied. */
+function PrivacyTick({ providerName, ticked, pending, onChange }: { providerName: string; ticked: boolean; pending: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-2 text-sm">
+      <Checkbox checked={ticked} disabled={pending} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5 size-5 border-muted-foreground/50 dark:border-muted-foreground/60" />
+      <span className="min-w-0">{privacyNotice(providerName)}</span>
+    </label>
+  );
+}
 
 /** The key form: used to add a key and to replace one. Not prefilled; Save stays off until the notice is ticked and a key is typed. */
 function KeyForm({ providerName, replacing, onDone }: { providerName: string; replacing: boolean; onDone: () => void }) {
@@ -50,10 +61,7 @@ function KeyForm({ providerName, replacing, onDone }: { providerName: string; re
         {providerName} key
         <Input type="password" name="model-key" autoComplete="off" autoCapitalize="none" spellCheck={false} value={key} disabled={pending} onChange={(e) => setKey(e.target.value)} className="min-h-11 border-muted-foreground/50 text-base dark:border-muted-foreground/60" />
       </label>
-      <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={ticked} disabled={pending} onCheckedChange={(v) => setTicked(v === true)} className="mt-0.5 size-5 border-muted-foreground/50 dark:border-muted-foreground/60" />
-        <span className="min-w-0">{privacyNotice(providerName)}</span>
-      </label>
+      <PrivacyTick providerName={providerName} ticked={ticked} pending={pending} onChange={setTicked} />
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className="min-h-11" disabled={pending || !ticked || key.trim().length === 0}>{replacing ? "Replace key" : "Save key"}</Button>
@@ -75,10 +83,7 @@ function OrganisationKeyChoice({ providerName, org, again, onDone }: { providerN
   return (
     <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); use(); }}>
       <p className="text-sm">{again ? `The Organisation's key is newer (${providerName} key ending …${org.lastFour}, set on ${day(org.setAt)}). Copy it again to use it here.` : `Your Organisation has a ${providerName} key ending …${org.lastFour}, set on ${day(org.setAt)}. Use it here: it is copied into this Workspace, and later changes to the Organisation's key do not change this Workspace.`}</p>
-      <label className="flex items-start gap-2 text-sm">
-        <Checkbox checked={ticked} disabled={pending} onCheckedChange={(v) => setTicked(v === true)} className="mt-0.5 size-5 border-muted-foreground/50 dark:border-muted-foreground/60" />
-        <span className="min-w-0">{privacyNotice(providerName)}</span>
-      </label>
+      <PrivacyTick providerName={providerName} ticked={ticked} pending={pending} onChange={setTicked} />
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       <div><Button type="submit" variant="outline" className="min-h-11" disabled={pending || !ticked}>{again ? "Copy the Organisation's key again" : "Use my Organisation's key"}</Button></div>
     </form>
@@ -164,15 +169,7 @@ function KeySet({ v }: { v: Extract<AskZiffrView, { kind: "key" }> }) {
         <Button type="button" variant="outline" className="min-h-11" disabled={pending || replacing} onClick={() => setReplacing(true)}>Replace key</Button>
         {!removing && <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={() => setRemoving(true)}>Remove key</Button>}
       </div>
-      {removing && (
-        <div role="alertdialog" aria-label="Remove the key" className="flex flex-col gap-2 rounded-md border p-3 text-sm">
-          <p>Remove the key? It is deleted from Ziffr, and open questions get the free reply until you add a key again.</p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="destructive" className="min-h-11" disabled={pending} onClick={() => act(() => removeAskKey(), "Key removed")}>Yes, remove it</Button>
-            <Button type="button" variant="outline" className="min-h-11" disabled={pending} onClick={() => setRemoving(false)}>Keep it</Button>
-          </div>
-        </div>
-      )}
+      {removing && <RemoveKeyConfirm question="Remove the key? It is deleted from Ziffr, and open questions get the free reply until you add a key again." pending={pending} onYes={() => act(() => removeAskKey(), "Key removed")} onKeep={() => setRemoving(false)} />}
       {replacing && v.organisationKey && <OrganisationKeyChoice providerName={v.providerName} org={v.organisationKey} again={false} onDone={() => setReplacing(false)} />}
       {replacing && <KeyForm providerName={v.providerName} replacing onDone={() => setReplacing(false)} />}
       {!replacing && v.organisationKey && v.organisationKeyNewer && <OrganisationKeyChoice providerName={v.providerName} org={v.organisationKey} again />}

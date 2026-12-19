@@ -13,7 +13,8 @@ import { secretsKey } from "./secrets";
 import { openOne, sealRow } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
 import { writeOrganisationLog } from "./organisation-log";
-import { openOrganisationModelKeyOfWorkspace, organisationModelKeyOffer, type OrganisationKeyOffer } from "./organisation-model-key";
+import { assertAskZiffrOn, openOrganisationModelKeyOfWorkspace, organisationModelKeyOffer, type OrganisationKeyOffer } from "./organisation-model-key";
+import { claimKeyTest, WORKSPACE_KEY_PLACE } from "./model-key-test-limit";
 import { isModelProvider, keyHasShape, MODEL_KEY_WORDS, testModelKey, type ModelFetch, type ModelProviderId } from "./model-provider";
 
 /** The daily questions a person, and the Workspace, may ask until an Owner or Admin changes it (spec 0119, "Caps"). */
@@ -105,6 +106,7 @@ export async function copyOrganisationModelKey(actor: Actor, input: { privacyAck
   await mayManage(actor);
   await assertFeature(actor, "ask_with_own_key");
   await assertMayLeave(actor.workspaceId, "ask_ziffr");
+  await assertAskZiffrOn();
   if (input?.privacyAcknowledged !== true) throw new Error("Tick the box to say you have read where the questions go, then use the key.");
   const org = await openOrganisationModelKeyOfWorkspace(actor.workspaceId);
   if (!org) throw new Error("Your Organisation has no key to use. Ask an Organisation Admin, or paste your own key.");
@@ -120,12 +122,15 @@ export async function copyOrganisationModelKey(actor: Actor, input: { privacyAck
 export async function testStoredModelKey(actor: Actor, fetchImpl?: ModelFetch): Promise<"ok"> {
   await mayManage(actor);
   await assertMayLeave(actor.workspaceId, "ask_ziffr");
+  await assertAskZiffrOn();
   const { data, error } = await db().from("workspace_model_keys").select("workspace_id, provider, model_key").eq("workspace_id", actor.workspaceId).maybeSingle();
   if (error) throw new Error("The key could not be tested. Try again in a moment.");
   if (!data || !isModelProvider(data.provider)) throw new Error("There is no key yet. Add one first.");
   const opened = await openOne("workspace_model_keys", actor.workspaceId, data);
   const key = typeof opened?.model_key === "string" ? opened.model_key : "";
   if (!keyHasShape(data.provider, key)) throw new Error("The stored key could not be opened. Replace it with a new one.");
+  // One test per 30 seconds and 10 an hour: each is a real call on the Workspace's account at the provider.
+  await claimKeyTest(WORKSPACE_KEY_PLACE(actor.workspaceId));
   const test = await testModelKey(data.provider, key, fetchImpl);
   if (test.result !== "ok") {
     // A slow provider says nothing about the key: only a refusal or no credit is remembered.
