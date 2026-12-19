@@ -28,6 +28,8 @@ const PURE = new Set([
   "rating-target",
   // The kinds of widget that hold Ratings, and the roll-up of many Ratings by tone (spec 0124): pure, no database, no Actor.
   "rating-widget-kinds", "goals-rollup", "goals-below-target-rollup", "goals-changes-rollup", "check-in-words",
+  // The Then and now roll-up and the key of one Scale (spec 0124): pure, no database, no Actor.
+  "goals-then-now-rollup",
 ]);
 
 const files = [];

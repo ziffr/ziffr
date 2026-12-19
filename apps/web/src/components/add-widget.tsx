@@ -17,6 +17,8 @@ import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import type { CanvasData, Widget, WidgetTemplate } from "@ziffr/core/types";
 import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
 import { Checkbox } from "@/components/ui/checkbox";
+import { numberedOf } from "@ziffr/core/goal-tile";
+import { thenNowScaleKey } from "@ziffr/core/goals-then-now-rollup";
 import { MANY_RATINGS_MAX } from "@ziffr/core/rating-widget-kinds";
 import { deleteSavedWidget, type DropSource } from "@/app/canvas-actions";
 import { placedAtOnce } from "@/app/gallery/widget-with";
@@ -70,6 +72,12 @@ export function AddWidget({ docked, onClose, onDrag, ...props }: Props & { docke
 }
 
 /** The panel's content, with a store of its own for the series it draws: the Slide-over is read once and gets no later ones. */
+/** A Scale's Steps in words for an offer: every Step for a short Scale, "1 to 10" for a long one. The picker works from the Ratings' own Scales; a key names none. */
+function scaleWords(scale: unknown): string {
+  const steps = numberedOf(scale);
+  return steps.length > 6 ? `${steps[0]!.label} to ${steps.at(-1)!.label}` : steps.map((x) => x.label).join(", ");
+}
+
 function Cards(props: Props) {
   const { data, ensure } = useCanvasSeries(props.data);
   return <SeriesProvider ensure={ensure}><Offered {...props} data={data} ensure={ensure} /></SeriesProvider>;
@@ -125,6 +133,13 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
   const found = find(q);
   const all = find("");
   const { note, styles, metrics, widgets, designs, goals } = found;
+  // The Scales the person's Ratings use, each one offer for Then and now; a Rating of another Scale is never drawn with them.
+  // Only the Ratings "all" would read count (not archived, not hidden from lists), so the offer never names a Scale or a number "all" would not use.
+  const countable = all.goals.filter((r) => !r.hidden_from_lists && !r.archived_at);
+  const scaleGroups = [...countable.reduce((m, r) => { const k = thenNowScaleKey(r.scale, r.polarity); if (k) m.set(k, { count: (m.get(k)?.count ?? 0) + 1, words: m.get(k)?.words ?? scaleWords(r.scale) }); return m; }, new Map<string, { count: number; words: string }>())]
+    .map(([key, g]) => ({ key, ...g }));
+  const tickedKeys = new Set(ticked.map((id) => { const r = all.goals.find((x) => x.id === id); return r ? thenNowScaleKey(r.scale, r.polarity) : null; }));
+  const tickedKey = ticked.length && tickedKeys.size === 1 ? [...tickedKeys][0] : null;
   const { own, packs } = found.templates;
   const nothing = !!query && !note && !styles.length && !metrics.length && !widgets.length && !own.length && !packs.length && !designs.length && !goals.length && !found.offered.some((g) => g.rows.length);
   // A search opens every section with a match; otherwise the person's own folding rules (kept in this panel only).
@@ -303,6 +318,25 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               children: <><span className="break-words">Goals overview: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
+          {/* Then and now (spec 0124): Ratings that share ONE Scale, so each Scale the person's Ratings use is its own offer; the ticked Ratings are offered when they all share one. */}
+          {scaleGroups.map((g) => (
+            <li key={g.key}>
+              {row({
+                name: `Then and now, all Ratings on ${g.words}`,
+                source: { type: "spec", template: "goals-then-now", metricIds: [], settings: { ratingSource: "all", thenNowScale: g.key } },
+                children: <><span className="break-words">Then and now: all Ratings on {g.words}</span><span className="block text-xs text-muted-foreground">{g.count} {g.count === 1 ? "Rating" : "Ratings"}, start of quarter to now</span></>,
+              })}
+            </li>
+          ))}
+          {tickedKey && (
+            <li>
+              {row({
+                name: "Then and now, the ticked Ratings",
+                source: { type: "spec", template: "goals-then-now", metricIds: ticked, settings: { thenNowScale: tickedKey } },
+                children: <><span className="break-words">Then and now: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length} ticked, all on one Scale</span></>,
+              })}
+            </li>
+          )}
           {/* Below target (spec 0124): the Goals that have not reached their Target, worst first; the same two ways to choose Ratings. */}
           <li>
             {row({

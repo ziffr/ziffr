@@ -2,7 +2,8 @@
 // every widget of many Ratings. It starts from the Metrics the actor sees (visibleMetricIds) and from nothing else, so a Rating they may not see is not in the
 // rows, the counts or the cap: no name, no tone, no "and 1 more". Only the facts the widget draws go back. The roll-up itself is pure (goals-rollup.ts).
 import { Forbidden, type Actor } from "./actor";
-import { MANY_RATINGS_MAX, holdsManyRatings } from "./rating-widget-kinds";
+import { GOALS_THEN_NOW_KIND, MANY_RATINGS_MAX, holdsManyRatings } from "./rating-widget-kinds";
+import { isThenNowKey } from "./goals-then-now-rollup";
 import { rollUpGoals, type GoalsOverviewFacts } from "./goals-rollup";
 import type { Metric, WidgetSettings } from "./types";
 
@@ -55,6 +56,8 @@ export async function goalsOverview(actor: Actor, pick: { metricIds?: unknown; r
 /** Cleans, in place, the `ratingSource` of settings a browser sent for a widget of this view: only a widget of many Ratings keeps one, and only "all". Returns
  * whether "all" is set, in which case the stored Metric list must be empty (each viewer's Ratings are read when it is drawn, never frozen). */
 export function cleanRatingSource(template: string, settings: WidgetSettings): boolean {
+  // The Scale a Then and now draws is kept only on that widget, and only as an opaque key (16 hex characters); keepThenNowScale then checks it against the Ratings.
+  if (template !== GOALS_THEN_NOW_KIND || !isThenNowKey(settings.thenNowScale)) delete settings.thenNowScale;
   if (holdsManyRatings(template) && settings.ratingSource === "all") return true;
   delete settings.ratingSource;
   return false;
