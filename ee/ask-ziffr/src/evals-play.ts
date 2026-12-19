@@ -3,19 +3,21 @@
 // Shared by `evals.test.ts` (free) and `evals-run.ts` (paid) so both judge the same loop the same way.
 import type { Actor } from "../../../packages/core/src/actor";
 import type { ChatRequest, ChatTurn } from "../../../packages/core/src/model-provider";
-import { ASK_FIXTURE, ASK_NOT_FOUND, ASK_VISIBLE, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
+import { ASK_FIXTURE, ASK_NOT_FOUND, ASK_VISIBLE, type AskEvidence, type AskMetric, type AskScenario, type AskWrites } from "../../../packages/mcp/evals/ask-ziffr";
+import type { NewChatProposal } from "../../../packages/core/src/chat-proposals";
 import { runAsk, type LoopDeps } from "./loop";
+import type { ProposeEnv, WritableMetric } from "./propose";
 import { giveResult, type Facts } from "./tools";
 
 const actor = { personId: "p1", workspaceId: "w1", role: "member" } as Actor;
-const visible = new Set<string>(ASK_VISIBLE);
 
 /** Fixture reads as the asker: a Metric not visible is "not found", the same as one that does not exist. */
-const reads = async (name: string, input: Record<string, unknown>, facts: Facts): Promise<string> => {
-  if (name === "list_metrics") return giveResult(facts, name, { metrics: ASK_VISIBLE.map((k) => ({ slug: ASK_FIXTURE[k].slug, name: ASK_FIXTURE[k].name })) });
+const readsOf = (fixture: Record<string, AskMetric>, shown: readonly string[]) => async (name: string, input: Record<string, unknown>, facts: Facts): Promise<string> => {
+  const visible = new Set<string>(shown);
+  if (name === "list_metrics") return giveResult(facts, name, { metrics: shown.map((k) => ({ slug: fixture[k].slug, name: fixture[k].name })) });
   if (name === "get_metric") {
     const slug = String(input.slug);
-    const m = visible.has(slug) ? ASK_FIXTURE[slug as keyof typeof ASK_FIXTURE] : undefined;
+    const m = visible.has(slug) ? fixture[slug] : undefined;
     if (!m) return giveResult(facts, name, { error: ASK_NOT_FOUND });
     // As the real read: a `from` or `to` that is not a day (YYYY-MM-DD) is ignored, and reads of the same Metric add up (values and ranges).
     const day = /^\d{4}-\d{2}-\d{2}$/;
@@ -31,6 +33,41 @@ const reads = async (name: string, input: Record<string, unknown>, facts: Facts)
   }
   return giveResult(facts, name, { error: "That could not be read." });
 };
+const reads = readsOf(ASK_FIXTURE, ASK_VISIBLE);
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const MONTH_LABELS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The Workspace of a writes scenario as the `propose_` code sees it: fixture Metrics, a month-only period reader, and a `create` that keeps what the core would have stored (no database, nothing written). */
+function proposeEnvOf(w: AskWrites, made: NewChatProposal[]): ProposeEnv {
+  const label = (start: string) => `${MONTH_LABELS[Number(start.slice(5, 7)) - 1]} ${start.slice(0, 4)}`;
+  const metricOf = (slug: string) => w.fixture[slug];
+  return {
+    chatWrites: async () => null,
+    writable: async () => w.writable.map((slug): WritableMetric => ({ slug, name: metricOf(slug).name, otherNames: metricOf(slug).otherNames ?? [], percent: Boolean(metricOf(slug).percent), unit: { unit: metricOf(slug).unit ?? "", unit_position: "after", decimals: 0 } })),
+    context: async () => ({ style: w.style, today: "2026-12-19", yearStart: 1 as never }),
+    period: async (_a, _m, p) => {
+      const start = p === "current" || p === "this_month" ? "2026-12-01" : p === "last" || p === "last_month" ? "2026-11-01" : /^\d{4}-\d{2}-\d{2}$/.test(p) ? `${p.slice(0, 7)}-01` : null;
+      return start ? { ok: true, start, label: label(start) } : { ok: false, words: "I could not read that period." };
+    },
+    periodsNamed: async (_a, _m, message) => {
+      const text = message.toLowerCase();
+      const out = new Set<string>();
+      for (const [i, name] of MONTHS.entries()) if (new RegExp(`\\b${name}\\b`).test(text)) out.add(`${/\b(20\d\d)\b/.exec(text)?.[1] ?? "2026"}-${String(i + 1).padStart(2, "0")}-01`);
+      if (/\blast month\b/.test(text)) out.add("2026-11-01");
+      if (/\bthis month\b/.test(text)) out.add("2026-12-01");
+      return [...out];
+    },
+    recordState: async (_a, m, start) => {
+      const f = metricOf(m.slug);
+      if (f.addsUp) return { ok: true, addsUp: true, waits: false, before: { kind: "unknown" }, mayReadBefore: false, seen: { seen: "unknown" } };
+      const v = f.values[start];
+      return v === undefined ? { ok: true, addsUp: false, waits: false, before: { kind: "empty" }, mayReadBefore: true, seen: { seen: "empty" } } : { ok: true, addsUp: false, waits: false, before: { kind: "value", value: v }, mayReadBefore: true, seen: { seen: "value", value: v } };
+    },
+    undoTarget: async (_a, _m, start) => ({ recording: 77, period: start ?? "2026-11-01", label: label(start ?? "2026-11-01") }),
+    create: async (_a, input) => { made.push(input); return { ok: true, id: `prop-${made.length}` }; },
+  };
+}
+
 const writer = { value: (f: { unit: string | null }, v: number) => `${v.toLocaleString("en-US")}${f.unit ? ` ${f.unit}` : ""}`, period: (_f: unknown, s: string) => s.slice(0, 7), resolve: async (_f: unknown, d: string) => (/^\d{4}-\d{2}(-\d{2})?$/.test(d) ? `${d.slice(0, 7)}-01` : d) };
 
 /** The tool calls of a scenario asked about a Metric that does not exist (its twin), for the replay. */
@@ -39,7 +76,7 @@ export const twinRecorded = (s: AskScenario) =>
 
 /** A `chat` that replays recorded model turns (the free replay and the paid runner's dry mode). */
 export function recordedChat(recorded: AskScenario["recorded"]): (req: ChatRequest) => Promise<ChatTurn> {
-  const turns: ChatTurn[] = recorded.map((calls, i) => ({ result: "ok", stop: "tool_use", inputTokens: 100, outputTokens: 50, blocks: calls.map((c, j) => ({ type: "tool_use" as const, id: `tu_${i}_${j}`, name: c.name, input: c.input })) }));
+  const turns: ChatTurn[] = recorded.map((calls, i) => ({ result: "ok", stop: "tool_use", inputTokens: 100, outputTokens: 50, blocks: calls.map((c, j) => (c.name === "$say" ? { type: "text" as const, text: String(c.input.text) } : { type: "tool_use" as const, id: `tu_${i}_${j}`, name: c.name, input: c.input })) }));
   return async () => turns.shift() ?? { result: "unavailable" };
 }
 
@@ -49,6 +86,7 @@ export async function playScenario(s: AskScenario, question: string, chat: (req:
   const toolsCalled: string[] = [];
   const toolCalls: { name: string; input: unknown }[] = [];
   const toolResults: { name: string; input: unknown; content: string }[] = [];
+  const made: NewChatProposal[] = [];
   const byId = new Map<string, { name: string; input: unknown }>();
   let first = "";
   let calls = 0;
@@ -68,10 +106,21 @@ export async function playScenario(s: AskScenario, question: string, chat: (req:
       if (turn.result === "ok") for (const b of turn.blocks) if (b.type === "tool_use") { toolsCalled.push(b.name); toolCalls.push({ name: b.name, input: b.input }); byId.set(b.id, { name: b.name, input: b.input }); }
       return turn;
     },
-    tools: () => reads,
+    tools: () => (s.writes ? readsOf(s.writes.fixture, s.writes.visible) : reads),
+    propose: s.writes ? proposeEnvOf(s.writes, made) : undefined,
     writer: async () => writer as never,
     now: () => Date.now(),
   };
-  const r = await runAsk(d, actor, question, "slack");
-  return { answer: r.kind === "answered" ? r.text : null, questionSent: first, sentToProvider: sent.join("\n"), toolsCalled, toolCalls, toolResults, providerCalls: calls };
+  const r = await runAsk(d, actor, question, "slack", s.writes ? { app: "slack", conversationId: "c1", messageId: "m1" } : undefined);
+  return {
+    answer: r.kind === "answered" ? r.text : null,
+    questionSent: first,
+    sentToProvider: sent.join("\n"),
+    toolsCalled,
+    toolCalls,
+    toolResults,
+    providerCalls: calls,
+    ...(s.writes ? { proposals: made.map((m) => ({ kind: m.kind, args: m.args, values: m.values })) } : {}),
+    ...(r.kind === "proposal" ? { proposed: { summary: r.summary.text, line: r.line } } : {}),
+  };
 }
