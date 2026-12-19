@@ -910,7 +910,6 @@ describe("with the setting in effect, a visit", () => {
       const mine = await demoLatestRow("metrics", "id, slug");
       const id = mine.id as number;
       await ok("actions:createMetric", form({ ...base, name: "Private metric" }));
-      const priv = (await demoLatestRow("metrics", "id")).id as number;
       // A Rating of the visitor's own, and a copy of it with another Scale: both write the Step labels as the visitor's words (spec 0122).
       await ok("metrics/new/rating/actions:createRatingAction", { name: "Visitor rating", description: "", period: "month", polarity: "higher", scalePreset: "1-5", steps: [] });
       const rating = (await demoLatestRow("metrics", "id")).id as number;
@@ -949,9 +948,11 @@ describe("with the setting in effect, a visit", () => {
       await ok("canvas-actions:markTaskDone", task, undefined, form({ body: "Checked." }));
       viewAs("sara");
       await ok("actions:setActionStatus", question, "closed");
-      // Ben asks for the Metric nobody has shared with him, and Sara, its owner, grants it.
+      // Ben asks for a dashboard nobody has shared with him (a Metric is never asked for, #3390), and Sara, its owner, grants it.
+      await ok("canvas-actions:createDashboardNamed", "Private dashboard");
+      const priv = (await demoLatestRow("dashboards", "id")).id as number;
       viewAs("ben");
-      await ok("access-actions:requestAccess", "metric", priv);
+      await ok("access-actions:requestAccess", "dashboard", priv);
       viewAs("sara");
       await ok("access-actions:decideAccess", (await demoLatestRow("access_requests", "id")).id, true);
       // A made-up person's preferred channel, and archiving a Metric of one's own and bringing it back.
