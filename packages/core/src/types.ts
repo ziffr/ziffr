@@ -424,7 +424,7 @@ export type CanvasData = {
   /** The Goal tiles' note extracts by Rating Metric id: only the first sentence of the latest standing note, no author (spec 0122, rule 3).
    * `period` is the period the note is of. A Snapshot or frozen View Link keeps the words as they were (with the note's id); only erasing the
    * note for good empties them there (`scrubGoalWords`). A Guest reading a copy gets other people's names in them hidden. */
-  goals?: Record<number, { note: string | null; period?: string; /** The Value Note the words come from, kept beside them so erasing it for good finds every stored copy; never sent to a reader. */ noteId?: number }>;
+  goals?: Record<number, { note: string | null; period?: string; /** True when the latest answer (of `period`) is Not applicable: the series leave that answer out, so this is all a reader gets of it. */ na?: true; /** The Value Note the words come from, kept beside them so erasing it for good finds every stored copy; never sent to a reader. */ noteId?: number }>;
   plan?: { analysesPaid: boolean; recipes: boolean; /** Whether the plan includes Ratings and Goals (the Goal tile; spec 0122). */ goals?: boolean };
 };
 
