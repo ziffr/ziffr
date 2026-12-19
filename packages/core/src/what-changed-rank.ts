@@ -72,7 +72,7 @@ export type MoveRow = {
 };
 
 /** What the widget draws. `steady` is the viewer's own count; `told` are moves a Heads-up already told this person; `young` have too little history to judge. */
-export type WhatChangedFacts = { rows: MoveRow[]; more: number; steady: number; told: number; young: number };
+export type WhatChangedFacts = { rows: MoveRow[]; more: number; steady: number; told: number; young: number; /** True when the reading was refused for now (too many to rank at once). */ busy?: boolean };
 
 /** What the ranking reads of a Metric. */
 export type RankMetric = Pick<Metric, "id" | "slug" | "name" | "period" | "polarity" | "decimals" | "unit" | "unit_position">;
