@@ -209,6 +209,10 @@ One chart holds Ratings of one Scale only, because lines on one axis must mean t
 
 The **What changed** widget for Metrics lists the ones that moved furthest outside their own usual range in a time you choose, this week or this month (change it in the widget's menu): biggest first, each with an arrow and the word **up** or **down**, its value, a short phrase such as "highest in 14 months" and a small trend. Below, "n are steady" counts the others you can see. It never says why a number moved, and it shows only Metrics you may see. A move a Heads-up already told you about is not shown again. Add it from the widget panel under **What changed**: all my Metrics this week or this month, or ticked Metrics.
 
+### Streak
+
+The **Streak** widget shows, for each Metric you choose that has a Target, the last 12 finished periods as marks: a tick for on target, a dash for close, a cross for off target and an empty ring where there is no value or no Target. Above them it says how many periods in a row the Metric has been on target ("5 in a row on target"); below, the longest run and the year it ended in. A period without a value does not end a run and is not counted as a miss; a line says how many there are. Close means off target but still at 100 % of target once rounded, by the Metric's own Attainment method. On a phone the marks sit in two rows of six. Only finished periods with a final value count, and a Snapshot keeps the day it was taken.
+
 ### A Goals heatmap
 
 A **Goals heatmap** shows how many Ratings went over the last 8 periods. Every row is a Goal, every column a period, and each cell has the colour of that period's Step with the Step written in it (the number, or Y, M or N for Yes, Maybe and No), so colour is never the only sign. A dashed empty cell means nobody checked in; a grey "n/a" means Not applicable. Under each Goal's name its Scale is written in small words, and pressing the row opens that Rating's page.
