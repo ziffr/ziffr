@@ -158,6 +158,14 @@ export const STRICT_TYPED = true;
 /** Ziffr object nouns that make a small typed number a count of Ziffr things, not a figure ("3 Metrics are late"); a short fixed list, English and German. */
 // A word that is a valid Roman numeral in lower case ("xii customers"); invalid ones ("did", "mix") are ordinary words.
 const ROMAN_LOWER = /(?<![\p{L}\p{N}])(?=[ivxlcdm]{2,}(?![\p{L}\p{N}]))m{0,4}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![\p{L}\p{N}])/iu;
+/** Whether a lower-case Roman numeral stands as a number: a Ziffr count noun, a unit word, a percent sign or a plural noun follows it directly ("xii Metrics", "xii customers"); "mix", "did", "mild" alone pass. */
+const romanWordCount = (s: string): boolean => {
+  for (const m of s.matchAll(new RegExp(ROMAN_LOWER.source, "giu"))) {
+    const rest = s.slice(m.index! + m[0].length);
+    if (COUNT_NOUN.test(rest) || UNIT_WORDS.test(rest) || /^\s*%/.test(rest) || /^\s+\p{L}{2,}s(?![\p{L}])/u.test(rest)) return true;
+  }
+  return false;
+};
 const COUNT_NOUN = /^\s*(?:metrics?|periods?|goals?|takeaways?|heads-ups?|dashboards?|decks?|findings?|workspaces?|metriken|metrik|perioden?|ziele?|erkenntnisse)(?![\p{L}])/iu;
 
 /** Whether a figure or target marker has a sign, digit, percent or foreign unit sign right next to it (the marker's expansion already carries its own unit). */
@@ -177,7 +185,7 @@ function strictTyped(sentence: string, facts: MarkerFacts): ShownFigure[] | null
   const s = sentence.normalize("NFKC");
   // Two digit runs with up to three other non-letter characters between them are one written number ("5,000", "5·000", "1 0 0 0", "7/10"): refused.
   if (/9[^\p{L}9]{1,3}9/u.test(s.replace(/\p{N}+/gu, "9"))) return null;
-  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || ROMAN_LOWER.test(s) || NUMBER_WORDS.test(s.replace(SMALL_RE, " "))) return null;
+  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || romanWordCount(s) || NUMBER_WORDS.test(s.replace(SMALL_RE, " "))) return null;
   // Every Metric known to the Workspace counts as named, read or not.
   const named = [...facts.metrics.values()].some((f) => namedIn(s, f));
   const tokens: { text: string; start: number; end: number }[] = [];
@@ -236,7 +244,7 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter,
   let rest = s; for (const t of tokens.filter((x) => !x.word)) rest = rest.slice(0, t.start) + " ".repeat(t.end - t.start) + rest.slice(t.end);
   if (/\p{N}/u.test(rest)) return null;
   const withoutSmall = s.replace(SMALL_RE, " ");
-  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || ROMAN_LOWER.test(s) || NUMBER_WORDS.test(withoutSmall)) return null;
+  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || romanWordCount(s) || NUMBER_WORDS.test(withoutSmall)) return null;
   const shown: ShownFigure[] = [];
   const periodCache = new Map<string, Set<string>>();
   for (const t of tokens) {

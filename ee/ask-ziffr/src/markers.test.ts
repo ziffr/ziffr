@@ -428,6 +428,9 @@ describe("ninth review: strict is closed", () => {
   it("Roman numerals in lower case are refused, ordinary words are not", async () => {
     expect((await strict("We have xii customers.")).unchecked).toBe(true);
     expect((await strict("We did it all.")).unchecked).toBe(false);
+    expect((await strict("We have xii Metrics.")).unchecked).toBe(true);
+    expect((await strict("We have xii percent.")).unchecked).toBe(true);
+    for (const x of ["A mix of Metrics is late.", "It was a mild week.", "The mid point is vivid and civil.", "A mill and a dim light."]) expect((await strict(x)).unchecked, x).toBe(false);
   });
 });
 
