@@ -55,3 +55,23 @@ describe("the running total drawn", () => {
     expect(html).toContain("Expected in Jan 27");
   });
 });
+
+describe("At this rate drawn", () => {
+  // Orders in the sample has a target and no Projections, so the line, its range and its sentence are drawn.
+  const orders = data.metrics[1];
+  it("draws the line, its range and one sentence under the chart, in the core's words", () => {
+    const model = againstTarget({ metric: orders, points: data.series[orders.slug], targets: data.targets[orders.id], projections: data.projections[orders.id], yearStart: data.yearStart, today: "2026-06-20", style: data.numberStyle, rate: true });
+    const html = draw(orders);
+    expect(model.rate).toBeDefined();
+    expect(html).toContain('data-line="rate"');
+    expect(html).toContain("data-rate-band");
+    expect(html).toContain(model.rate!.sentence.replace(/&/g, "&amp;"));
+    expect(alt(html)).toContain("At this rate");
+  });
+
+  it("is not drawn for a Metric with Projections, which win", () => {
+    const html = draw(revenue);
+    expect(html).not.toContain('data-line="rate"');
+    expect(html).not.toContain("data-rate-band");
+  });
+});

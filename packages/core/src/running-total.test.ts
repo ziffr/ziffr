@@ -3,6 +3,8 @@
 import { describe, expect, it } from "vitest";
 import { againstTarget, NOT_ADDED, NO_PLAN, runningTotal, TOO_COARSE } from "./running-total";
 import { sampleData } from "./sample-data";
+import { reachChance } from "./methods/reach-chance";
+import { cleanForecast, reachOf } from "./takeaways/forecast";
 import { shiftPeriod, type YearStart } from "./periods";
 import type { Metric, Point } from "./types";
 
@@ -186,5 +188,59 @@ describe("againstTarget", () => {
     expect(see(m, points, { projections: ahead.slice(0, 9) }).expected).toBe("Expected in Nov 26: 5 % below target.");
     expect(see(m, months("2026-01-01", null, 10), { projections: ahead }).expected).toBe("Expected in Dec 26: 5 % below target.");
     expect(see(metric(), points, { projections: ahead }).expected).toBeNull();
+  });
+});
+
+describe("At this rate", () => {
+  // Thirty months of orders with a steady rise and a small, uneven miss; July 2026 is the running month.
+  const history = months("2024-01-01", ...Array.from({ length: 30 }, (_, i) => 100 + i * 2 + [3, -2, 4, -3, 1, -4, 2, 0, -1, 3][i % 10]));
+  const rate = (over: Partial<Parameters<typeof runningTotal>[0]> = {}) => run({ points: history, today: "2026-07-15", rate: true, ...over });
+
+  it("adds the forecast for the rest of the year to the finished values, with a range, in words", () => {
+    const m = ok(rate());
+    const l = m.lines.find((x) => x.key === "rate")!;
+    // It starts at the last finished month (June, place 5) with the total of the finished values, and runs to December.
+    expect(l.points[0]).toEqual({ at: 5, total: history.filter((p) => p.period >= "2026-01-01" && p.period <= "2026-06-01").reduce((t, p) => t + p.value, 0) });
+    expect(l.points.at(-1)!.at).toBe(11);
+    const end = m.rate!.band.at(-1)!;
+    expect(end.lo).toBeLessThan(l.points.at(-1)!.total);
+    expect(end.hi).toBeGreaterThan(l.points.at(-1)!.total);
+    expect(m.rate!.sentence).toMatch(/^At this rate: about [\d,.]+ \([\d,.]+ to [\d,.]+, from past months\)/);
+    expect(m.rate!.sentence).not.toMatch(/forecast/i);
+    expect(m.alt).toContain(m.rate!.sentence);
+  });
+
+  it("reads the same forecast as the Heads-up about a Target: one function, one range, one chance", () => {
+    const m = ok(rate());
+    const finals = history.filter((p) => p.period <= "2026-06-01");
+    const ctx = { style: "1,234.5" as const, yearStart: 1 as YearStart };
+    const fit = cleanForecast(metric(), finals, ctx, { by: "2026-12-01" })!;
+    const last = fit.points.at(-1)!;
+    const held = finals.filter((p) => p.period >= "2026-01-01").reduce((t, p) => t + p.value, 0);
+    expect(m.lines.find((x) => x.key === "rate")!.points.at(-1)!.total).toBeCloseTo(held + fit.points.reduce((t, p) => t + p.value, 0), 6);
+    const reach = reachOf(metric(), finals, ctx, { ends: { min: 50, max: null }, by: "2026-12-01" })!;
+    expect(reach.chance).toBe(reachChance({ value: last.value, sd: last.sd }, { min: 50, max: null }));
+    expect(reach.period).toBe(last.period);
+  });
+
+  it("is off for a Metric with Projections, and says nothing where the year is over", () => {
+    const projections = months("2026-07-01", 150, 152);
+    expect(ok(rate({ projections })).lines.map((l) => l.key)).not.toContain("rate");
+    expect(ok(rate({ projections })).rate).toBeUndefined();
+    expect(ok(run({ points: history.slice(0, 24), today: "2026-02-10", rate: true })).lines.map((l) => l.key)).not.toContain("rate");
+  });
+
+  it("is hidden until six finished periods exist, and says why; a value so far is not final", () => {
+    const m = ok(run({ points: months("2026-01-01", 5, 6, 7, 8, 9), today: "2026-07-15", rate: true }));
+    expect(m.lines.map((l) => l.key)).not.toContain("rate");
+    expect(m.notes).toContain("At this rate needs 6 finished months with a value; 5 so far.");
+    // June held back as "so far" leaves May the latest final value: older than the month before the running one, so nothing is said from it.
+    const so = ok(rate({ soFar: ["2026-06-01"] }));
+    expect(so.lines.map((l) => l.key)).not.toContain("rate");
+    expect(so.notes.join(" ")).toContain("the latest finished value is from");
+  });
+
+  it("is not drawn unless asked for", () => {
+    expect(ok(run({ points: history, today: "2026-07-15" })).lines.map((l) => l.key)).not.toContain("rate");
   });
 });

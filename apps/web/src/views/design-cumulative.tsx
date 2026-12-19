@@ -24,7 +24,7 @@ export function CumulativeMark({ v }: { v: DesignValues }) {
   const { m, data } = v;
   const today = data.today ?? format(new Date(), "yyyy-MM-dd");
   // Projections come with the Widget's data, so whoever gets no data for a Metric gets none of them either.
-  const model = againstTarget({ metric: m, points: data.series[m.slug] ?? [], targets: data.targets[m.id], projections: data.projections?.[m.id], soFar: data.soFar?.[m.id], yearStart: data.yearStart, today, style: data.numberStyle, plan: v.flags.showTarget });
+  const model = againstTarget({ metric: m, points: data.series[m.slug] ?? [], targets: data.targets[m.id], projections: data.projections?.[m.id], soFar: data.soFar?.[m.id], yearStart: data.yearStart, today, style: data.numberStyle, plan: v.flags.showTarget, rate: true });
   const { head } = model;
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col">
@@ -53,7 +53,7 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: ReturnType<type
   const fs = 10 * scale;
   const line = fs * 1.2;
   const detail = W / scale >= 430 ? "full" : "narrow";
-  const all_ = model.lines.flatMap((l) => l.points.map((p) => p.total));
+  const all_ = [...model.lines.flatMap((l) => l.points.map((p) => p.total)), ...(model.rate?.band.flatMap((b) => [b.lo, b.hi]) ?? [])];
   const bottom = Math.min(0, ...all_);
   // A running total starts its scale at 1 at least; a latest value (a rate of 0.4, say) is drawn to its own height.
   const highest = Math.max(...all_, ...(model.head ? [] : [1]));
@@ -75,6 +75,8 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: ReturnType<type
     low: { color: "var(--foreground)", width: 1.4, dash: targetDash },
     expected: { color: "var(--chart-1)", width: 1.8, dash: "8 4" },
     last: { color: "var(--muted-foreground)", width: 1.4, opacity: 0.7 },
+    // "At this rate" is neutral: colour only ever means on or off target, and the sentence says the rest.
+    rate: { color: "var(--chart-1)", width: 1.8, dash: "1 4" },
   };
   // The labels at the line ends, pushed apart so that none is written over another and kept inside the chart.
   const spread = (tags: Tag[]): Tag[] => {
@@ -104,6 +106,9 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: ReturnType<type
             </g>
           ))}
           {model.ticks.filter((t, i, all) => detail !== "narrow" || i % Math.ceil(all.length / 4) === 0).map((t) => <text key={t.at} x={x(t.at)} y={H - fs * 0.7} textAnchor={t.at === 0 ? "start" : "middle"} fontSize={fs * 0.9} fill="var(--muted-foreground)">{t.label}</text>)}
+          {model.rate && (
+            <polygon data-rate-band points={[...model.rate.band.map((b) => `${x(b.at)},${y(b.hi)}`), ...[...model.rate.band].reverse().map((b) => `${x(b.at)},${y(b.lo)}`)].join(" ")} fill="var(--chart-1)" fillOpacity={0.14} stroke="none" />
+          )}
           {[...model.lines].reverse().map((l) => {
             const s = stroke[l.key];
             const last = l.points.at(-1)!;
@@ -121,6 +126,7 @@ function CumulativeChart({ v, model }: { v: DesignValues; model: ReturnType<type
           ))}
         </svg>
       </div>
+      {model.rate && <p className="widget-text-xs mt-0.5" data-rate>{model.rate.sentence}</p>}
       {detail === "narrow" && tall && <p className="widget-text-xs mt-0.5 text-muted-foreground">{said}</p>}
       {tall && model.notes.map((n) => <p key={n} className="widget-text-xs mt-0.5 text-muted-foreground">{n}</p>)}
     </div>
