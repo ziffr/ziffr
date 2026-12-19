@@ -153,8 +153,8 @@ const SIGN_WINDOW = 64;
 const MAX_TOKENS = 40;
 /** Typed numerals are refused (the sentence becomes "I could not check part of this") except a count up to 10 with a known count noun right after it and no unit beside it, and period words. Five reviews in a row found new ways to write a number around the matcher below, so the default is strict; the matcher stays, isolated, and runs only with `strictTyped: false`. */
 export const STRICT_TYPED = true;
-/** Nouns that make a small typed number a count of Ziffr things, not a figure ("3 Metrics are late"); a short fixed list, English and German. */
-const COUNT_NOUN = /^\s*(?:metrics?|periods?|goals?|ratings?|takeaways?|heads-ups?|people|persons?|dashboards?|decks?|findings?|tasks?|questions?|workspaces?|metriken|metrik|perioden?|ziele?|bewertungen?|personen|erkenntnisse|aufgaben?|fragen?)(?![\p{L}])/iu;
+/** Ziffr object nouns that make a small typed number a count of Ziffr things, not a figure ("3 Metrics are late"); a short fixed list, English and German. */
+const COUNT_NOUN = /^\s*(?:metrics?|periods?|goals?|takeaways?|heads-ups?|dashboards?|decks?|findings?|workspaces?|metriken|metrik|perioden?|ziele?|erkenntnisse)(?![\p{L}])/iu;
 
 /** Whether a figure or target marker has a sign, digit, percent or foreign unit sign right next to it (the marker's expansion already carries its own unit). */
 function markerNeighbourBad(before: string, after: string): boolean {
@@ -220,7 +220,7 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter,
     // A small count of the model's own ("two Metrics"): no Metric named, no unit sign next to it.
     const hasUnit = !!unit.sign || unitFollows(s.slice(t.end), extra);
     // Strict: only a small count with a known count noun directly after it, and no unit or sign beside it (the sign look-back above already made a signed number negative).
-    if (strict) { if (small && COUNT_NOUN.test(s.slice(t.end)) && !hasUnit && t.readings.every((n) => n >= 0)) continue; return null; }
+    if (strict) { if (small && !named.length && COUNT_NOUN.test(s.slice(t.end)) && !hasUnit && t.readings.every((n) => n >= 0)) continue; return null; }
     if (small && !named.length && !hasUnit) continue;
     if (t.word && !named.length && !hasUnit) continue;
     const hits: Entry[] = [];

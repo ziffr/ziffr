@@ -392,6 +392,16 @@ describe("seventh review: clause signs and the strict allow-list", () => {
   });
 });
 
+describe("eighth review: a count never sits beside a Metric read", () => {
+  it("strict: a named Metric makes a typed count unchecked", async () => {
+    const hc = facts(metric({ slug: "headcount", name: "Headcount", values: new Map([["2026-11-01", 9]]) }), orders);
+    const strict = (x: string) => checkDialogText(x, hc, writer(), { lang: "en" });
+    expect((await strict("Headcount is 9 people.")).unchecked).toBe(true);
+    expect((await strict("Headcount is up, and 3 Metrics are late.")).unchecked).toBe(true);
+    expect((await strict("3 Metrics are late.")).unchecked).toBe(false);
+  });
+});
+
 describe("numberReadings", () => {
   const rows: [string, number[]][] = [
     ["1234", [1234]], ["1,234", [1234, 1.234]], ["1.234", [1234, 1.234]], ["1.234,50", [1234.5]], ["1,234.50", [1234.5]], ["12,5", [12.5]], ["0.500", [0.5]],
