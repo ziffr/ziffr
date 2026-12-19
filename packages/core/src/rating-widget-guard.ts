@@ -7,6 +7,7 @@
 import { widgetMetricIds } from "./widget-metrics";
 import { MANY_RATINGS_MAX, RATING_WIDGET_KINDS, holdsManyRatings, holdsRating, namesPeople } from "./rating-widget-kinds";
 import { Refused } from "./actor";
+import { readsAllSeen } from "./what-changed-rank";
 import { db } from "./db";
 
 /** What a person is told when a Rating is put into a widget, a slide or a template. */
@@ -164,16 +165,21 @@ function withoutShapes<T>(document: T, drop: (r: Rec | undefined) => boolean, de
  * nested in a widget are cleaned too, a few levels deep. The original is not changed. */
 export const withoutNamerShapes = <T>(document: T, depth = NAMER_DEPTH): T => withoutShapes(document, isNamer, depth);
 
-const isAllRatings = (r: Rec | undefined) => r?.type === "ziffr-widget" && readsAllRatings(typeof r.props?.template === "string" ? r.props.template : null, shapeSettingsOf(r));
+const isAllRatings = (r: Rec | undefined) => {
+  if (r?.type !== "ziffr-widget") return false;
+  const template = typeof r.props?.template === "string" ? r.props.template : null;
+  // "All the Metrics I may see" (What changed, spec 0126) is the same kind of source as "all Ratings": each viewer's own set, never carried.
+  return readsAllRatings(template, shapeSettingsOf(r)) || readsAllSeen(template, shapeSettingsOf(r));
+};
 
 /** A slide document without the shapes that read "all Ratings I may see" (any widget of many Ratings with that source): a View Link
  * carries only the Ratings it was made with, so such a shape would show a partial list under a title that says all. Nested layouts too. */
 export const withoutAllRatingShapes = <T>(document: T, depth = NAMER_DEPTH): T => withoutShapes(document, isAllRatings, depth);
 
-/** A widget's settings with the Check-in status shapes of a free layout it holds taken out (the same rule, for a canvas inside a widget). */
+/** A widget's settings with the Check-in status shapes and the "all I may see" shapes of a free layout it holds taken out (the same rules, for a canvas inside a widget). */
 export function settingsWithoutNamers<T>(settings: T, depth = NAMER_DEPTH): T {
   const canvas = (settings as { canvas?: { document?: unknown } } | null)?.canvas;
   if (!canvas?.document) return settings;
-  const document = withoutNamerShapes(canvas.document, depth);
+  const document = withoutAllRatingShapes(withoutNamerShapes(canvas.document, depth), depth);
   return document === canvas.document ? settings : ({ ...(settings as object), canvas: { ...canvas, document } } as T);
 }

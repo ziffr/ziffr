@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { CanvasData, Point, Widget } from "@ziffr/core/types";
 import { formatValue } from "@ziffr/core/format";
+import { periodStart, type Span } from "@ziffr/core/periods";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { rankMoves, windowStart, type MoveRow, type WhatChangedFacts } from "@ziffr/core/what-changed-rank";
 
@@ -77,8 +78,14 @@ export function WhatChanged({ widget, data, forPerson }: { widget: Pick<Widget, 
   }, [forPerson, key]);
   const local = useMemo(() => {
     const metrics = data.metrics.filter((m) => m.kind !== "rating" && !m.archived_at && !m.inputs_withheld && (all ? !m.hidden_from_lists : widget.metric_ids.includes(m.id)));
-    const points = new Map<number, Point[]>(metrics.map((m) => [m.id, data.series[m.slug] ?? []]));
-    return rankMoves(metrics, points, { from: windowStart(widget.settings, new Date().toISOString().slice(0, 10)) });
+    // Final values of finished periods only, as the server's reading has them: a value awaiting Approval and the period under way are left out (a gap), and "today" is the data's own day (a Snapshot's or frozen View Link's), not the day it is looked at.
+    const today = data.today ?? new Date().toISOString().slice(0, 10);
+    const points = new Map<number, Point[]>(metrics.map((m) => {
+      const waiting = new Set(data.pending?.[m.id] ?? []);
+      const running = periodStart(today, m.period as Span, data.yearStart);
+      return [m.id, (data.series[m.slug] ?? []).filter((p) => !waiting.has(p.period) && !p.toDate && p.period < running)];
+    }));
+    return rankMoves(metrics, points, { from: windowStart(widget.settings, today) });
   }, [data, all, widget.metric_ids, widget.settings]);
   if (!forPerson) return <WhatChangedFactsView facts={local} style={data.numberStyle} />;
   if (failed) return <p className="p-3 widget-text-sm text-muted-foreground">What changed could not be loaded. Try again in a moment.</p>;

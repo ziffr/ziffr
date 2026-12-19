@@ -139,7 +139,8 @@ function ingredients(metrics: readonly Metric[]): Map<number, Set<number>> {
 async function finalValues(ws: string, day: string, sees?: (metricId: number) => boolean, only?: ReadonlySet<number>) {
   const [metrics, yearStart] = await Promise.all([getMetrics(ws), yearStartOf(ws)]);
   // With `only`, just those Metrics and what they are worked out from are read, so a few chosen Metrics do not load the whole Workspace.
-  const wanted = only ? [...new Set([...only].flatMap((id) => [id, ...(ingredients(metrics).get(id) ?? [])]))] : undefined;
+  const inputsOf = only ? ingredients(metrics) : null;
+  const wanted = inputsOf ? [...new Set([...only!].flatMap((id) => [id, ...(inputsOf.get(id) ?? [])]))] : undefined;
   const [all, waiting] = await Promise.all([
     getLatestObservations(ws, { from: shiftPeriod(day, "year", -10), metricIds: wanted }),
     // Page by page: a hosted database answers at most 1,000 rows a request, and a Workspace may have more periods waiting.
@@ -195,9 +196,10 @@ async function scanSubset(ws: string, day: string, pick: (all: Metric[]) => Metr
 
 /** The Metrics `mine` (the ones a person may see, in use) as the Heads-ups about one Metric look at them: the 200 most recently updated that have values, each with
  * its final levels on its own Period. Nothing here reads a Metric outside `mine`, except that a Derived Metric's values come from its inputs. */
-async function singleLooks(ws: string, day: string, mine: Metric[]): Promise<SingleLook[]> {
+async function singleLooks(ws: string, day: string, mine: Metric[], sees?: ReadonlySet<number>): Promise<SingleLook[]> {
   const seen = new Set(mine.map((m) => m.id));
-  const { series, levels, updatedAmong } = await finalValues(ws, day, (id) => seen.has(id), seen);
+  // `sees` is everything the person may see (a Total's parts count though they are not looked at); `seen` only narrows what is read.
+  const { series, levels, updatedAmong } = await finalValues(ws, day, (id) => (sees ?? seen).has(id), seen);
   const updated = updatedAmong(mine);
   const withValues = mine.filter((m) => (series[m.slug]?.length ?? 0) > 0);
   const looked = capMetrics(withValues.map((m) => ({ m, id: m.id, latest: updated(m) })));
@@ -440,12 +442,12 @@ async function singleHeads(actor: Actor, all: Metric[], mine: Metric[], ctx: { s
 /** The What changed widget's reading (spec 0126), through the same budget as the Heads-ups about one Metric: `rank` works the final values of `mine` into the small finished answer, and only that is kept
  * (a few minutes, for exactly the same Metrics, values and `extra`: the window and what was told), never the values themselves. A scan runs only within the person's own budget and lane.
  * Returns null (the widget says "too many to rank now") when the budget is used up with nothing kept. */
-export async function budgetedRank<T>(actor: Actor, all: Metric[], mine: Metric[], day: string, extra: string, rank: (looks: SingleLook[]) => T, opts: { now?: number } = {}): Promise<T | null> {
+export async function budgetedRank<T>(actor: Actor, all: Metric[], mine: Metric[], visible: ReadonlySet<number>, day: string, extra: string, rank: (looks: SingleLook[]) => T, opts: { now?: number } = {}): Promise<T | null> {
   const ws = actor.workspaceId;
   try {
     const rests = hashOf([day, extra, mine.map((m) => [m.id, m.slug, m.name, m.formula ?? null, m.total?.open ?? null, m.period, m.polarity, m.unit, m.unit_position, m.decimals, m.aggregation])]);
     const sig = signature(mine.map((m) => m.id), `${rests}|${await valuesFingerprint(ws, all, mine)}`);
-    return await ownHeads(ws, `${actor.personId}~changed`, sig, opts.now ?? Date.now(), "page", async () => rank(await singleLooks(ws, day, mine)));
+    return await ownHeads(ws, `${actor.personId}~changed~${hashOf(extra).slice(0, 12)}`, sig, opts.now ?? Date.now(), "page", async () => rank(await singleLooks(ws, day, mine, visible)));
   } catch {
     return null;
   }

@@ -30,7 +30,7 @@ export async function whatChanged(actor: Actor, pick: { metricIds?: unknown; met
   const told = await toldNews(ws, actor.personId, seen.map((m) => m.id));
   // Only the small finished answer is kept by the budget, keyed on the window and on what was told; over the person's own budget with nothing kept, it is said plainly (busy), never a failure.
   const facts = seen.length
-    ? await budgetedRank(actor, metrics, seen, today, `${from}|${[...told].sort().join(",")}`, (looks) => rankMoves(seen, new Map<number, Point[]>(looks.map((l) => [l.metric.id, l.points])), { from, told }))
+    ? await budgetedRank(actor, metrics, seen, visible, today, `${from}|${[...told].sort().join(",")}`, (looks) => rankMoves(seen, new Map<number, Point[]>(looks.map((l) => [l.metric.id, l.points])), { from, told }))
     : rankMoves([], new Map(), { from });
   return facts ?? { rows: [], more: 0, steady: 0, told: 0, young: 0, busy: true };
 }
