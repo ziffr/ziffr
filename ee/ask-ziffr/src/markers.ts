@@ -16,7 +16,9 @@ export const MAX_MARKERS = 12;
 /** The most characters of one reply Ziffr lets through (spec 0128: 1,200). */
 const MAX_REPLY_CHARS = 1200;
 /** The most characters of model text looked at; the rest is dropped as unchecked, which bounds the work on hostile input. */
-const MAX_INPUT_CHARS = 20_000;
+const MAX_INPUT_CHARS = 6_000;
+/** A sentence longer than this is refused before any link or markup check runs. */
+const MAX_SENTENCE_CHARS = 1_500;
 
 /** What a tool returned for one Metric in this turn, with the optional extras the checks use: Other Names, Targets and Attainments by period start. */
 export type MarkerMetric = MetricFact & { otherNames?: string[]; targets?: Map<string, number>; attainments?: Map<string, number> };
@@ -154,6 +156,8 @@ const MAX_TOKENS = 40;
 /** Typed numerals are refused (the sentence becomes "I could not check part of this") except a count up to 10 with a known count noun right after it and no unit beside it, and period words. Five reviews in a row found new ways to write a number around the matcher below, so the default is strict; the matcher stays, isolated, and runs only with `strictTyped: false`. */
 export const STRICT_TYPED = true;
 /** Ziffr object nouns that make a small typed number a count of Ziffr things, not a figure ("3 Metrics are late"); a short fixed list, English and German. */
+// A word that is a valid Roman numeral in lower case ("xii customers"); invalid ones ("did", "mix") are ordinary words.
+const ROMAN_LOWER = /(?<![\p{L}\p{N}])(?=[ivxlcdm]{2,}(?![\p{L}\p{N}]))m{0,4}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![\p{L}\p{N}])/iu;
 const COUNT_NOUN = /^\s*(?:metrics?|periods?|goals?|takeaways?|heads-ups?|dashboards?|decks?|findings?|workspaces?|metriken|metrik|perioden?|ziele?|erkenntnisse)(?![\p{L}])/iu;
 
 /** Whether a figure or target marker has a sign, digit, percent or foreign unit sign right next to it (the marker's expansion already carries its own unit). */
@@ -168,8 +172,30 @@ function markerNeighbourBad(before: string, after: string): boolean {
   return !!(a && isSign(a));
 }
 
+/** The strict check, closed and simple: no period or date stripping at all (periods come through markers), so a typed year or day is just a typed number and is refused. Allowed only: a plain ASCII count 0 to 10 (digit or word) with a Ziffr count noun directly after it, no sign, no unit beside it, and no Metric of the Workspace (read or not) named in the sentence. */
+function strictTyped(sentence: string, facts: MarkerFacts): ShownFigure[] | null {
+  const s = sentence.normalize("NFKC");
+  // Two digit runs with up to three other non-letter characters between them are one written number ("5,000", "5·000", "1 0 0 0", "7/10"): refused.
+  if (/9[^\p{L}9]{1,3}9/u.test(s.replace(/\p{N}+/gu, "9"))) return null;
+  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || ROMAN_LOWER.test(s) || NUMBER_WORDS.test(s.replace(SMALL_RE, " "))) return null;
+  // Every Metric known to the Workspace counts as named, read or not.
+  const named = [...facts.metrics.values()].some((f) => namedIn(s, f));
+  const tokens: { text: string; start: number; end: number }[] = [];
+  for (const m of s.matchAll(/\p{N}+/gu)) tokens.push({ text: m[0], start: m.index!, end: m.index! + m[0].length });
+  for (const m of s.matchAll(SMALL_RE)) if (SMALL_WORDS[m[0].toLowerCase()] !== undefined) tokens.push({ text: m[0], start: m.index!, end: m.index! + m[0].length });
+  if (tokens.length > MAX_TOKENS) return null;
+  for (const t of tokens) {
+    const word = /^\p{L}/u.test(t.text);
+    if (!word && !/^(?:\d|10)$/.test(t.text)) return null;
+    if (named || signBefore(s.slice(0, t.start)) !== 0 || adjacentUnit(s, t.start, t.end).sign) return null;
+    if (!COUNT_NOUN.test(s.slice(t.end))) return null;
+  }
+  return [];
+}
+
 /** Checks the numbers a sentence types itself against what was read; returns the figures matched, or null where any number fails (spec 0128, rules 1 to 8). */
 async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter, strict: boolean): Promise<ShownFigure[] | null> {
+  if (strict) return strictTyped(sentence, facts);
   // A period phrase's own numbers are not figures: ISO dates, Q3 and FY26, a year after a month, "in", "of" or a quarter, a day next to a month name.
   // Only unambiguous phrases are stripped, and never a number a unit sign follows (those are figures).
   // The units and names of the Metrics read also count as a unit word after a number.
@@ -210,7 +236,7 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter,
   let rest = s; for (const t of tokens.filter((x) => !x.word)) rest = rest.slice(0, t.start) + " ".repeat(t.end - t.start) + rest.slice(t.end);
   if (/\p{N}/u.test(rest)) return null;
   const withoutSmall = s.replace(SMALL_RE, " ");
-  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || NUMBER_WORDS.test(withoutSmall)) return null;
+  if (MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || ROMAN_LOWER.test(s) || NUMBER_WORDS.test(withoutSmall)) return null;
   const shown: ShownFigure[] = [];
   const periodCache = new Map<string, Set<string>>();
   for (const t of tokens) {
@@ -219,8 +245,6 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter,
     const small = !t.text.includes(".") && !t.text.includes(",") && t.readings.every((n) => Number.isInteger(n) && n >= 0 && n <= 10);
     // A small count of the model's own ("two Metrics"): no Metric named, no unit sign next to it.
     const hasUnit = !!unit.sign || unitFollows(s.slice(t.end), extra);
-    // Strict: only a small count with a known count noun directly after it, and no unit or sign beside it (the sign look-back above already made a signed number negative).
-    if (strict) { if (small && !named.length && COUNT_NOUN.test(s.slice(t.end)) && !hasUnit && t.readings.every((n) => n >= 0)) continue; return null; }
     if (small && !named.length && !hasUnit) continue;
     if (t.word && !named.length && !hasUnit) continue;
     const hits: Entry[] = [];
@@ -299,6 +323,7 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
   let failed = 0, good = 0, markers = 0, chars = 0, lineAt = -1;
   const fail = () => { failed++; if (lineAt < 0) { lineAt = out.length; out.push(line); chars += line.length; } };
   for (const sentence of sentences) {
+    if (sentence.length > MAX_SENTENCE_CHARS) { fail(); continue; }
     const found: { kind: string; slug: string; period: string }[] = [];
     let ok = true;
     let s = ` ${sentence} `.replace(MARKER, (_m, kind?: string, slug?: string, period?: string, ref?: string) => {

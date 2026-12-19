@@ -362,8 +362,8 @@ describe("fifth review: reader-visible neighbours, brackets, bounds, strict defa
     expect((await strict("Revenue in August 2026: 128,400 EUR.")).unchecked).toBe(true);
     expect((await strict("Orders is 390.")).unchecked).toBe(true);
     expect((await checkDialogText("Marketing leads: 3.", facts(metric({ slug: "ml", name: "Marketing leads", values: new Map([["2026-11-01", 3]]) })), writer(), { lang: "en" })).unchecked).toBe(true);
-    expect((await strict("I looked at two Metrics in August 2026, Q3 and FY26.")).unchecked).toBe(false);
-    expect((await strict("Revenue in August 2026 was {{figure:revenue:2026-08-01}}.")).unchecked).toBe(false);
+    expect((await strict("I looked at two Metrics in August.")).unchecked).toBe(false);
+    expect((await strict("Revenue in August was {{figure:revenue:2026-08-01}}.")).unchecked).toBe(false);
   });
 });
 
@@ -399,6 +399,35 @@ describe("eighth review: a count never sits beside a Metric read", () => {
     expect((await strict("Headcount is 9 people.")).unchecked).toBe(true);
     expect((await strict("Headcount is up, and 3 Metrics are late.")).unchecked).toBe(true);
     expect((await strict("3 Metrics are late.")).unchecked).toBe(false);
+  });
+});
+
+describe("ninth review: strict is closed", () => {
+  const unread = facts(orders, metric({ slug: "churn", name: "Churn", fetched: false }), metric({ slug: "inc", name: "Open incidents", fetched: false }));
+  const strict = (x: string, f = base) => checkDialogText(x, f, writer(), { lang: "en" });
+  it("look-alike separators and odd digit forms are refused", async () => {
+    for (const x of ["5\u201a000 Metrics.", "5\u00b7000 Metrics.", "5\u2032000 Metrics.", "5\u066c000 Metrics.", "5\u2e01000 Metrics.", "5\u0326000 Metrics.", "1 0 0 0 Metrics.", "10 00 Metrics.", "05 Metrics.", "\u00bd Metric.", "7/10 Metrics."]) expect((await strict(x)).unchecked, x).toBe(true);
+    expect((await strict("10 Metrics are late.")).unchecked).toBe(false);
+  });
+  it("no period stripping: typed years, days and quarters are typed numbers", async () => {
+    for (const x of ["Of our accounts, 25 may churn next month.", "In Q3 85 customers churned.", "We are present in 2000 stores.", "In June 2025 customers churned."]) expect((await strict(x)).unchecked, x).toBe(true);
+  });
+  it("every Metric in the Workspace counts as named, read or not", async () => {
+    expect((await strict("Churn was 7.", unread)).unchecked).toBe(true);
+    expect((await strict("Open incidents: three.", unread)).unchecked).toBe(true);
+  });
+  it("a count followed by a unit-ish word is refused", async () => {
+    for (const x of ["10B Metrics.", "10x Metrics.", "10 pct.", "10 percentage points.", "10 Prozentpunkte.", "3 bps.", "5 crore.", "2 times."]) expect((await strict(x)).unchecked, x).toBe(true);
+  });
+  it("a long sentence is refused first, and hostile input is fast", async () => {
+    const t0 = performance.now();
+    expect((await strict("a".repeat(20_000))).unchecked).toBe(true);
+    expect((await strict("![".repeat(10_000))).unchecked).toBe(true);
+    expect(performance.now() - t0).toBeLessThan(200);
+  });
+  it("Roman numerals in lower case are refused, ordinary words are not", async () => {
+    expect((await strict("We have xii customers.")).unchecked).toBe(true);
+    expect((await strict("We did it all.")).unchecked).toBe(false);
   });
 });
 
