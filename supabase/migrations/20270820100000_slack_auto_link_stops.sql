@@ -75,7 +75,7 @@ create trigger slack_account_links_refuse_stopped before insert or update on sla
 create or replace function disconnect_my_slack(p_workspace uuid, p_person text) returns integer
 language plpgsql as $$
 declare
-  v_org uuid; v_implicit boolean; v_ids uuid[]; v_ended integer := 0; v_n integer; w uuid; l record;
+  v_org uuid; v_implicit boolean; v_ids uuid[]; v_ended integer := 0; v_teams text[]; v_n integer; w uuid; l record;
 begin
   select o.id, o.implicit into v_org, v_implicit from workspaces x join organisations o on o.id = x.organisation_id where x.id = p_workspace;
   select coalesce(array_agg(distinct id), '{}') into v_ids from (
@@ -86,18 +86,23 @@ begin
         and (exists (select 1 from memberships m where m.workspace_id = x.id and m.user_id = p_person)
              or exists (select 1 from slack_links k where k.workspace_id = x.id and k.person_id = p_person))
   ) s;
+  -- The Slack teams of this Workspace (an implicit Organisation's links are cut by these); read before the links go.
+  select coalesce(array_agg(distinct t), '{}') into v_teams from (
+    select team_id as t from slack_links where workspace_id = p_workspace and person_id = p_person
+    union select team_id from slack_installations where workspace_id = p_workspace) q;
   -- Locks in one order, then the stop is written before anything is deleted.
   -- Rows first, then the lock: the same order as an update of an address match, which locks its row before its trigger takes the lock.
   perform 1 from slack_links where workspace_id = any (v_ids) and person_id = p_person for update;
-  if not v_implicit then perform 1 from slack_account_links where organisation_id = v_org and person_id = p_person for update; end if;
+  if v_org is not null then perform 1 from slack_account_links where organisation_id = v_org and person_id = p_person for update; end if;
   perform slack_stop_lock(p_workspace, p_person);
   -- Practice Workspaces refuse a stop row, and refuse matches by address anyway; their links are still deleted below.
   insert into slack_auto_link_stops (workspace_id, person_id) select i, p_person from unnest(v_ids) i where not is_practice_workspace(i) on conflict do nothing;
   delete from slack_links where workspace_id = any (v_ids) and person_id = p_person;
   get diagnostics v_n = row_count; v_ended := v_n;
-  -- Not for an implicit Organisation: its Slack teams belong to single Workspaces and the stop is written for this one only.
-  if v_org is not null and not coalesce(v_implicit, true) then
-    for l in delete from slack_account_links where organisation_id = v_org and person_id = p_person returning team_id loop
+  -- Hosted: the person's whole Organisation link. Implicit (self-hosted): only the links for this Workspace's Slack teams.
+  if v_org is not null then
+    for l in delete from slack_account_links where organisation_id = v_org and person_id = p_person
+             and (not coalesce(v_implicit, true) or team_id = any (v_teams)) returning team_id loop
       v_ended := v_ended + 1;
       delete from chat_current_workspaces where person_id = p_person and app = 'slack' and team_key = l.team_id;
     end loop;
