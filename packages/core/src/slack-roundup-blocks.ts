@@ -7,6 +7,7 @@
 // 50 blocks, 3000 characters in a section, 150 in a header.
 import type { Roundup } from "./roundup";
 import { slackEscape } from "./connectors/slack";
+import { withoutAddresses } from "./file-text";
 
 type Language = "en" | "de";
 /** One Slack block, as the API takes it. */
@@ -20,9 +21,34 @@ const ARROW = { up: "▲", down: "▼", same: "▬" } as const;
 
 /** A word from outside as mrkdwn text that does nothing: escaped, without formatting marks, on one line. */
 export const safe = (s: string): string =>
-  slackEscape(String(s).replace(/\s+/g, " ").trim()).replace(/[*_~`]/g, "").replace(/:(?=[a-z0-9_+-]+:)/gi, ":\u200b");
+  slackEscape(withoutAddresses(String(s).replace(/\s+/g, " ").trim())).replace(/[*_~`]/g, "").replace(/:(?=[a-z0-9_+-]+:)/gi, ":\u200b");
 
-const section = (lines: string[]): SlackBlock => ({ type: "section", text: { type: "mrkdwn", text: lines.join("\n").slice(0, SECTION_ROOM) } });
+/** At most `room` whole characters (not UTF-16 units), never ending inside an &amp;-style escape. */
+export function cut(s: string, room: number): string {
+  const chars = [...s];
+  if (chars.length <= room) return s;
+  let out = chars.slice(0, room).join("");
+  const amp = out.lastIndexOf("&");
+  if (amp >= 0 && !out.includes(";", amp)) out = out.slice(0, amp);
+  return out;
+}
+
+// verbatim: Slack then links nothing by itself (bare addresses, #channels, @names stay words).
+// Lines are dropped whole when the room runs out; a single line longer than the room is cut on whole characters.
+const section = (lines: string[]): SlackBlock => {
+  const kept: string[] = [];
+  let used = 0;
+  for (const line of lines) {
+    const add = [...line].length + (kept.length ? 1 : 0);
+    if (used + add > SECTION_ROOM) {
+      if (!kept.length) kept.push(cut(line, SECTION_ROOM));
+      break;
+    }
+    kept.push(line);
+    used += add;
+  }
+  return { type: "section", text: { type: "mrkdwn", text: kept.join("\n"), verbatim: true } };
+};
 
 /** The Round-up as blocks, without the Open in Ziffr button (the sender adds the buttons). */
 export function roundupBlocks(r: Roundup, language: Language, site: string): SlackBlock[] {
@@ -58,11 +84,11 @@ export function roundupBlocks(r: Roundup, language: Language, site: string): Sla
 
   const window = r.window === "week" ? say(language, " (this week)", " (diese Woche)") : r.window === "month" ? say(language, " (this month)", " (dieser Monat)") : "";
   const title = `${say(language, "Round-up", "Rückblick")}${r.workspace ? `, ${r.workspace}` : ""}${window}`;
-  const blocks: SlackBlock[] = [{ type: "header", text: { type: "plain_text", text: title.slice(0, HEADER_ROOM), emoji: false } }];
+  const blocks: SlackBlock[] = [{ type: "header", text: { type: "plain_text", text: cut(title, HEADER_ROOM), emoji: false } }];
   groups.forEach((g, i) => {
     if (i) blocks.push({ type: "divider" });
     blocks.push(section(g));
   });
-  blocks.push({ type: "context", elements: [{ type: "plain_text", text: `${say(language, "More in Ziffr", "Mehr in Ziffr")}: ${site}${r.links.front}`.slice(0, 300), emoji: false }] });
+  blocks.push({ type: "context", elements: [{ type: "plain_text", text: cut(`${say(language, "More in Ziffr", "Mehr in Ziffr")}: ${site}${r.links.front}`, 300), emoji: false }] });
   return blocks.slice(0, BLOCKS_ROOM - 1);
 }
