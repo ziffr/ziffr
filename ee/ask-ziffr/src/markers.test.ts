@@ -22,7 +22,7 @@ const writer = (de = false): MarkerWriter => ({
   resolve: async (_f, d) => `${d.slice(0, 7)}-01`,
   previous: async (_f, s) => { const m = Number(s.slice(5, 7)); return m === 1 ? `${Number(s.slice(0, 4)) - 1}-12-01` : `${s.slice(0, 5)}${String(m - 1).padStart(2, "0")}-01`; },
 });
-const run = (text: string, f = base, de = false, w = writer(de)) => checkDialogText(text, f, w, { lang: de ? "de" : "en" });
+const run = (text: string, f = base, de = false, w = writer(de)) => checkDialogText(text, f, w, { lang: de ? "de" : "en", strictTyped: false });
 
 describe("markers: what Ziffr copies in", () => {
   const rows: [string, string, string][] = [
@@ -338,6 +338,31 @@ describe("fourth review: unit words, bare two-digit years, ambiguous dashes", ()
     const cash = facts(metric({ slug: "cash", name: "Cash", unit: "EUR", values: new Map([["2026-11-01", -500]]) }));
     expect((await run("Cash in November 2026 \u2013 was 500 EUR.", cash)).unchecked).toBe(true);
     expect((await run("Cash in November 2026: -500 EUR.", cash)).unchecked).toBe(false);
+  });
+});
+
+describe("fifth review: reader-visible neighbours, brackets, bounds, strict default", () => {
+  it("markers: neighbours are judged after markup is stripped", async () => {
+    for (const x of ["-**{{figure:orders:latest}}**", "{{figure:orders:latest}}**%**", "{{figure:revenue:latest}} **USD**", "minus ({{figure:orders:latest}})", "-({{figure:orders:latest}})"]) {
+      expect((await run(`Orders: ${x}.`)).unchecked, x).toBe(true);
+    }
+    expect((await run("Orders: **{{figure:orders:latest}}**.")).unchecked).toBe(false);
+  });
+  it("signs after brackets, quotes and colons; a dash glued to a currency code is a sign", async () => {
+    const pos = facts(metric({ slug: "cash", name: "Cash", unit: "EUR", values: new Map([["2026-11-01", 500]]) }));
+    for (const x of ["-(500 EUR)", "minus (500 EUR)", "EUR-500", "\u201c-500 EUR\u201d"]) expect((await run(`Cash in November 2026: ${x}.`, pos)).unchecked, x).toBe(true);
+  });
+  it("bounded: a huge run of letters or numbers is refused, not searched", async () => {
+    expect((await run(`Orders: ${"a".repeat(5000)} 390.`)).unchecked).toBe(true);
+    expect((await run(`Orders ${Array.from({ length: 80 }, (_, i) => String(i + 20)).join(" ")}.`)).unchecked).toBe(true);
+  });
+  it("strict by default: typed numerals are refused except small counts and period words", async () => {
+    const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en" });
+    expect((await strict("Revenue in August 2026: 128,400 EUR.")).unchecked).toBe(true);
+    expect((await strict("Orders is 390.")).unchecked).toBe(true);
+    expect((await checkDialogText("Marketing leads: 3.", facts(metric({ slug: "ml", name: "Marketing leads", values: new Map([["2026-11-01", 3]]) })), writer(), { lang: "en" })).unchecked).toBe(true);
+    expect((await strict("I looked at two Metrics in August 2026, Q3 and FY26.")).unchecked).toBe(false);
+    expect((await strict("Revenue in August 2026 was {{figure:revenue:2026-08-01}}.")).unchecked).toBe(false);
   });
 });
 

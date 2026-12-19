@@ -29,7 +29,7 @@ type ShownFigure = { kind: "figure" | "change" | "target" | "typed" | "takeaway"
 /** The checked reply: its text, the figures shown, and whether any sentence was replaced (all=true when every sentence was, so the caller adds the Metric link). */
 export type MarkerResult = { text: string; shown: ShownFigure[]; unchecked: boolean; allUnchecked: boolean; markers: number };
 /** How the reply is checked: the language of Ziffr's fixed words and numbers (the Workspace's Number Style), and the length cap. */
-export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number };
+export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number; strictTyped?: boolean };
 
 const MARKER = /\{\{(?:(figure|change|target):([a-z0-9-]{1,120}):(\d{4}-\d{2}-\d{2}|latest)|takeaway:(t\d{1,3}))\}\}/g;
 // Brace look-alikes that NFKC does not fold to `{` or `}`; the ASCII braces and these are never allowed to stay in a sentence.
@@ -124,24 +124,39 @@ const unitFollows = (rest: string, extra?: RegExp): boolean => {
 };
 const UNIT_WORDS = /^\s*(?:per\s?cents?|percent|prozent|euros?|dollars?|pounds?|cents?|pfund)(?![\p{L}])/iu;
 
-/** What stands before a number or marker: 0 no sign, 1 a sign (any dash, "minus", "negative" or "negativ", with only currency signs or codes between it and the number, after any punctuation; a dash directly after a letter or digit is a separator), 2 ambiguous (a sign with other words between it and the number: "- was 500"), which callers fail closed on. */
+/** What stands before a number or marker: 0 no sign, 1 a sign (any dash, "minus", "negative" or "negativ", after any opening bracket, quote or colon, with only currency signs or codes between it and the number; a dash glued to a currency code is a sign, a dash glued to another word or a digit is a separator), 2 ambiguous (a sign with other words between, or an overlong unbroken run of letters), which callers fail closed on. Looks at a short fixed window only, so the work is bounded. */
 function signBefore(before: string): 0 | 1 | 2 {
-  let p = before.replace(/\s+$/, "");
+  let p = before.slice(-SIGN_WINDOW);
+  if (/\p{L}{41}\s*$/u.test(p)) return 2;
+  const skip = (x: string): string => x.replace(/[\s(\["'\u201c\u201e:]+$/u, "");
+  p = skip(p);
   let words = false;
   for (let i = 0; i < 4; i++) {
-    const d = /(.)?[-\u2010-\u2015\u2212]$/u.exec(p);
-    if (d) return d[1] && /[\p{L}\p{N}]/u.test(d[1]) ? 0 : words ? 2 : 1;
+    const d = /[-\u2010-\u2015\u2212]$/u.exec(p);
+    if (d) {
+      const head = p.slice(0, -1);
+      if (/\p{N}$/u.test(head)) return 0;
+      const w = /(?<!\p{L})\p{L}{1,40}$/u.exec(head)?.[0];
+      if (w) return isSign(w) ? 1 : 0;
+      return words ? 2 : 1;
+    }
     if (/(?<![\p{L}])(?:minus|negative|negativ)$/iu.test(p)) return words ? 2 : 1;
-    const m = /(\p{Sc}+|\p{L}+)\s*$/u.exec(p);
+    const m = /(\p{Sc}+|(?<!\p{L})\p{L}{1,40})$/u.exec(p);
     if (!m) return 0;
     if (!/^\p{Sc}+$/u.test(m[1]) && !isSign(m[1])) words = true;
-    p = p.slice(0, m.index).replace(/\s+$/, "");
+    p = skip(p.slice(0, m.index));
   }
   return 0;
 }
+const SIGN_WINDOW = 64;
+/** The most numeric tokens one sentence may hold before the typed-number check gives up and refuses it. */
+const MAX_TOKENS = 40;
+/** Typed numerals are refused (the sentence becomes "I could not check part of this") except counts up to 10 with no Metric or unit sign beside them and period words. Five reviews in a row found new ways to write a number around the matcher below, so the default is strict; the matcher stays, isolated, and runs only with `strictTyped: false`. */
+export const STRICT_TYPED = true;
 
 /** Whether a figure or target marker has a sign, digit, percent or foreign unit sign right next to it (the marker's expansion already carries its own unit). */
 function markerNeighbourBad(before: string, after: string): boolean {
+  before = before.slice(-SIGN_WINDOW); after = after.slice(0, SIGN_WINDOW);
   if (signBefore(before)) return true;
   if (/(?:[\p{N}%\u2030]|\p{Sc})\s?$/u.test(before)) return true;
   const b = /(?<![A-Za-z])([A-Za-z]{3})\s?$/.exec(before)?.[1];
@@ -152,7 +167,7 @@ function markerNeighbourBad(before: string, after: string): boolean {
 }
 
 /** Checks the numbers a sentence types itself against what was read; returns the figures matched, or null where any number fails (spec 0128, rules 1 to 8). */
-async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter): Promise<ShownFigure[] | null> {
+async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter, strict: boolean): Promise<ShownFigure[] | null> {
   // A period phrase's own numbers are not figures: ISO dates, Q3 and FY26, a year after a month, "in", "of" or a quarter, a day next to a month name.
   // Only unambiguous phrases are stripped, and never a number a unit sign follows (those are figures).
   // The units and names of the Metrics read also count as a unit word after a number.
@@ -181,6 +196,7 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter)
   const tokens: { text: string; readings: number[]; start: number; end: number; word: boolean }[] = [];
   for (const m of s.matchAll(NUM)) tokens.push({ text: m[0], readings: numberReadings(m[0]), start: m.index!, end: m.index! + m[0].length, word: false });
   for (const m of s.matchAll(SMALL_RE)) { const n = SMALL_WORDS[m[0].toLowerCase()]; if (n !== undefined) tokens.push({ text: m[0], readings: [n], start: m.index!, end: m.index! + m[0].length, word: true }); }
+  if (tokens.length > MAX_TOKENS) return null;
   // Any dash or sign word before the number (also before its currency sign or code) negates it, unless a dash follows a digit or letter directly (a range, a compound).
   for (const t of tokens) {
     if (t.word || /^[-\u2010-\u2015\u2212]/.test(t.text)) continue;
@@ -202,6 +218,7 @@ async function checkTyped(sentence: string, facts: MarkerFacts, w: MarkerWriter)
     // A small count of the model's own ("two Metrics"): no Metric named, no unit sign next to it.
     if (small && !named.length && !unit.sign) continue;
     if (t.word && !named.length && !unit.sign) continue;
+    if (strict) return null;
     const hits: Entry[] = [];
     for (const f of named) {
       let periods = periodCache.get(f.slug);
@@ -280,8 +297,7 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
   for (const sentence of sentences) {
     const found: { kind: string; slug: string; period: string }[] = [];
     let ok = true;
-    let s = ` ${sentence} `.replace(MARKER, (_m, kind: string | undefined, slug: string | undefined, period: string | undefined, ref: string | undefined, off: number, str: string) => {
-      if (kind && markerNeighbourBad(str.slice(0, off), str.slice(off + _m.length))) { ok = false; return " "; }
+    let s = ` ${sentence} `.replace(MARKER, (_m, kind?: string, slug?: string, period?: string, ref?: string) => {
       if (markers >= MAX_MARKERS || found.length >= MAX_MARKERS) { ok = false; return " "; }
       markers++;
       found.push(kind ? { kind, slug: slug!, period: period! } : { kind: "takeaway", slug: ref!, period: "" });
@@ -296,12 +312,19 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
     if (ok) for (const m of found) { const e = await expand(m.kind, m.slug, m.period, facts, w, lang, mine); if (e === null) { ok = false; break; } expanded.push(neutraliseBraces(e)); }
     // The checks run on the text the reader will see: markup stripped and spacing settled once, before anything is judged (spans like <Orders> and images fail outright).
     const model = ok ? stripMarkup(s.replace(BRACES_G, " ")).replace(/\s+([.,;:!?)])(?=\s|$)/g, "$1").replace(/\(\s+/g, "(").replace(/\s+/g, " ").trim() : "";
+    // Neighbours are judged on the text the reader will see (markup stripped), for each figure, target or change marker.
+    if (ok) for (let i = 0; i < model.length; i++) {
+      const code = model.charCodeAt(i) - SENTINEL_BASE;
+      if (code < 0 || code >= found.length || found[code].kind === "takeaway") continue;
+      const near = (x: string): string => x.replace(SENTINELS, "_");
+      if (markerNeighbourBad(near(model.slice(Math.max(0, i - SIGN_WINDOW), i)), near(model.slice(i + 1, i + 1 + SIGN_WINDOW)))) { ok = false; break; }
+    }
     if (ok && (/<[^>]*>|!\[|<\//.test(s) || hasLink(s) || hasLink(despaced(s)) || hasLink(model) || hasLink(despaced(model)))) ok = false;
     if (ok) {
       const bare = model.replace(SENTINELS, " ");
       const roman = /[Ⅰ-ⅿ]/.test(sentence);
       if (roman || CAUSE.test(bare) || CHANGE_WORDS.test(bare)) ok = false;
-      else { const typed = await checkTyped(bare, facts, w); if (typed === null) ok = false; else mine.push(...typed); }
+      else { const typed = await checkTyped(bare, facts, w, opts.strictTyped ?? STRICT_TYPED); if (typed === null) ok = false; else mine.push(...typed); }
     }
     let final = "";
     if (ok) {
