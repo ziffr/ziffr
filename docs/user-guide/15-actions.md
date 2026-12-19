@@ -157,6 +157,8 @@ People answer by replying to that email, Slack or Telegram message. In Telegram,
 
 #### Replying from outside Ziffr
 
+If an email reply comes from another address than the one Ziffr wrote to, it is not recorded. The question or task then says so on the Metric's **History** tab and on its own page, to the person asked (with their own address) and to the person who asked (without any address). Ziffr also emails the address it wrote to, once a day at most for each message, subject "Your reply was not recorded", with a link to answer in Ziffr. It never writes to the address the reply came from.
+
 Replies to a request for a number are described under [Answering by reply](10-metrics.md#answering-by-reply). When the Installation has no email provider that vouches for senders, a reply by email is **held** first: Ziffr emails you a link, a page shows your reply (up to 5,000 characters) and what it would do, and pressing **Confirm** records it. For each value that comes without a note the page has an optional note field above **Confirm**, with the question [Anything behind it?](10-metrics.md#asking-for-a-note) where the Metric asks. When your reply is a note that offers a change of the value, a second button saves the note and makes the change. The link works once and for 48 hours. If you did not send the reply, ignore the email and nothing happens.
 
 #### Answering or approving from a link
