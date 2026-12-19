@@ -67,6 +67,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   goal: { id: "goal", label: "Goal tile", blurb: "A Rating with its latest Step, the latest note and a small trend.", kind: "goal", slots: [{ label: "Rating", multiple: false }], size: { w: 4, h: 5 }, settings: {} },
   // The Goals overview (spec 0124): many Ratings, or all the viewer may see (settings.ratingSource). Offered by the Goals group of the picker, never in the Metric styles.
   "goals-overview": { id: "goals-overview", label: "Goals overview", blurb: "How all your Goals are doing: a count by colour, then every Goal with its Step, worst first.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
+  // The Goals heatmap (spec 0124): Goals by periods of ONE cadence (settings.heatmapPeriod), a tone with the Step written in each cell.
+  "goals-heatmap": { id: "goals-heatmap", label: "Goals heatmap", blurb: "Every Goal by period, each cell in the colour of its Step: for a quarterly review.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 8, h: 11 }, settings: {} },
   // A Slide Element (spec 0057): what it draws is in its settings. For slides only, and never offered as a Widget.
   slide: { id: "slide", label: "Slide Element", blurb: "A part of a slide drawn in the deck's Theme.", kind: "slide", slots: [], size: { w: 6, h: 6 }, settings: {} },
   "story-line": { id: "story-line", label: "Finding: annotated line", blurb: "The trend with callouts at moments that matter.", kind: "story", slots: one, size: { w: 8, h: 9 }, settings: { window: 12, callouts: [] } },

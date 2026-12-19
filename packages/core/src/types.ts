@@ -235,7 +235,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview";
+export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-heatmap";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -328,6 +328,8 @@ export type WidgetSettings = {
   tagSource?: { id: string } | null;
   /** "All Ratings I may see" instead of a fixed list (Goals overview, spec 0124): the widget's own `metric_ids` stay empty and each viewer's Ratings are read when it is drawn. */
   ratingSource?: "all" | null;
+  /** The one cadence a Goals heatmap draws (spec 0124): its columns are the last 8 periods of it, and Ratings of another cadence are not drawn. Absent means the cadence most Ratings in view use. */
+  heatmapPeriod?: "day" | "week" | "month" | "quarter" | "year";
   /** Set when a Tag widget is drawn, never stored: the Tag's name, how many more Metrics than drawn the viewer sees, and
    * whether the Tag was removed. Counts only what this viewer sees. */
   tagView?: { name: string | null; more: number; removed: boolean } | null;

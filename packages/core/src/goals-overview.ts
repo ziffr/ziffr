@@ -2,12 +2,13 @@
 // every widget of many Ratings. It starts from the Metrics the actor sees (visibleMetricIds) and from nothing else, so a Rating they may not see is not in the
 // rows, the counts or the cap: no name, no tone, no "and 1 more". Only the facts the widget draws go back. The roll-up itself is pure (goals-rollup.ts).
 import { Forbidden, type Actor } from "./actor";
-import { MANY_RATINGS_MAX } from "./rating-widget-kinds";
+import { PERIODS } from "./periods";
+import { MANY_RATINGS_MAX, holdsManyRatings } from "./rating-widget-kinds";
 import { rollUpGoals, type GoalsOverviewFacts } from "./goals-rollup";
 import type { Metric, WidgetSettings } from "./types";
 
 /** The Ratings of a Workspace's Metrics that this actor may see, in use, by name. "All" leaves out Metrics hidden from lists; a chosen one does not. */
-function seenRatings(metrics: Metric[], visible: Set<number>, only: ReadonlySet<number> | null): Metric[] {
+export function seenRatings(metrics: Metric[], visible: Set<number>, only: ReadonlySet<number> | null): Metric[] {
   return metrics
     .filter((m) => m.kind === "rating" && !m.archived_at && visible.has(m.id) && (only ? only.has(m.id) : !m.hidden_from_lists))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id - b.id);
@@ -45,10 +46,13 @@ export async function goalsOverview(actor: Actor, pick: { metricIds?: unknown; r
   return rollUpGoals(seen, withAnswers, 0, MANY_RATINGS_MAX);
 }
 
-/** Cleans, in place, the `ratingSource` of settings a browser sent for a widget of this view: only a Goals overview keeps one, and only "all". Returns
+/** Cleans, in place, the `ratingSource` of settings a browser sent for a widget of this view: only a widget of many Ratings keeps one, and only "all"; a Goals heatmap also keeps its cadence. Returns
  * whether "all" is set, in which case the stored Metric list must be empty (each viewer's Ratings are read when it is drawn, never frozen). */
 export function cleanRatingSource(template: string, settings: WidgetSettings): boolean {
-  if (template === "goals-overview" && settings.ratingSource === "all") return true;
+  if (!holdsManyRatings(template)) { delete settings.ratingSource; delete settings.heatmapPeriod; return false; }
+  // The heatmap's cadence is one of the known words, kept only on a heatmap; any other text is dropped, never stored.
+  if (template !== "goals-heatmap" || !(PERIODS as readonly unknown[]).includes(settings.heatmapPeriod)) delete settings.heatmapPeriod;
+  if (settings.ratingSource === "all") return true;
   delete settings.ratingSource;
   return false;
 }

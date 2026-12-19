@@ -38,6 +38,8 @@ import { firstFreePlace } from "./free-place";
 import { isDisplayPeriod, SHOWN_BY } from "./display-periods";
 import { checkTagSource } from "./tag-widgets";
 import { cleanRatingSource } from "./goals-overview";
+import { holdsManyRatings } from "./rating-widget-kinds";
+import { PERIODS } from "./periods";
 import { tagSourceId, takesTagSource, withoutNestedTagSources } from "./tag-source";
 import { SLOPE_CHOICES } from "./view-design";
 import type { TeamTemplate, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
@@ -88,6 +90,8 @@ function settings(s: unknown): WidgetSettings {
   if (v.slope !== undefined && !(SLOPE_CHOICES as readonly unknown[]).includes(v.slope)) throw new Error("A slope chart compares rows against the period before or a year earlier, or several Metrics.");
   // How a Goal tile draws its Scale (spec 0124): one of two words, never other text.
   if (v.scaleAs !== undefined && v.scaleAs !== "bar" && v.scaleAs !== "gauge") throw new Error("A Goal tile shows its Scale as a bar or a gauge.");
+  // The one cadence a Goals heatmap draws (spec 0124): a known period word, never other text.
+  if (v.heatmapPeriod !== undefined && !(PERIODS as readonly unknown[]).includes(v.heatmapPeriod)) throw new Error("A Goals heatmap draws a day, week, month, quarter or year.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
   if (v.compareTarget !== undefined && typeof v.compareTarget !== "boolean") throw new Error("A widget shows its target or hides it.");
   // A pinned analysis (spec 0100 ticket 7b) is only a recipe the one reader rebuilds: a Method, Metric ids, numbers; nothing else is kept.
@@ -268,7 +272,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
   // A new Goals overview is called by its own name unless a person typed one: it has no single Metric whose name could stand for it.
-  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (source.template === "goals-overview" ? TEMPLATES["goals-overview"].label : null);
+  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (holdsManyRatings(source.template) ? TEMPLATES[source.template as "goals-overview"].label : null);
   return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, typed), w: t.size.w, h: t.size.h };
 }
 

@@ -1,5 +1,10 @@
 [
   {
+    "path": "apps/web/src/views/goals-heatmap.tsx",
+    "allow": ["text-white", "text-neutral-950"],
+    "reason": "Ink on a Step cell is paired with the tone it is filled in: white on green and red, dark on amber, readable in every look."
+  },
+  {
     "path": "apps/web/src/views/",
     "allow": ["controls"],
     "reason": "Charts and the figures in Widgets draw data, with sizes of their own that grow with the Widget."

@@ -1,0 +1,28 @@
+// The Goals heatmap view (spec 0124 section 3): Steps written in cells, a row that opens the Metric page, dashed and n/a cells, and every name as text only.
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { heatmapFacts } from "@ziffr/core/goals-heatmap-rollup";
+import { SCALE_PRESETS } from "@ziffr/core/rating-presets";
+import { GoalsHeatmapFactsView } from "./goals-heatmap";
+
+const r = (id: number, name: string) => ({ id, slug: `r-${id}`, name, polarity: "higher" as const, period: "week" as const, scale: SCALE_PRESETS["1-5"].steps });
+const opts = { chosen: "week" as const, yearStart: { month: 1, day: 1 } as never, today: "2026-12-16" };
+
+describe("GoalsHeatmapFactsView", () => {
+  it("writes the Step in the cell, links the row to the Metric page and marks empty and n/a cells", () => {
+    const facts = heatmapFacts([r(1, "Delivery")], { "r-1": [{ period: "2026-12-14", value: 5 }] }, { "r-1": ["2026-12-07"] }, opts);
+    const html = renderToStaticMarkup(<GoalsHeatmapFactsView facts={facts} />);
+    expect(html).toContain('href="/metrics/r-1"');
+    expect(html).toContain('data-cell="step"');
+    expect(html).toContain('data-cell="na"');
+    expect(html).toContain('data-cell="empty"');
+    expect(html).toContain("min-h-11");
+  });
+  it("draws a name as text, never as markup, and says when there is nothing to show", () => {
+    const facts = heatmapFacts([r(1, "<img src=x onerror=alert(1)>")], {}, {}, opts);
+    const html = renderToStaticMarkup(<GoalsHeatmapFactsView facts={facts} />);
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;img");
+    expect(renderToStaticMarkup(<GoalsHeatmapFactsView facts={heatmapFacts([], {}, {}, opts)} />)).toContain("No Goals to show yet.");
+  });
+});

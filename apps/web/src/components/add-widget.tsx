@@ -303,10 +303,28 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               children: <><span className="break-words">Goals overview: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
+          {/* The Goals heatmap (spec 0124): one rhythm per grid, so weekly and monthly Goals never share one; "all my Ratings" is offered per rhythm. */}
+          {([["week", "all my weekly Ratings"], ["month", "all my monthly Ratings"]] as const).map(([way, words]) => (
+            <li key={way}>
+              {row({
+                name: `Goals heatmap, ${words}`,
+                source: { type: "spec", template: "goals-heatmap", metricIds: [], settings: { ratingSource: "all", heatmapPeriod: way } },
+                children: <><span className="break-words">Goals heatmap: {words}</span><span className="block text-xs text-muted-foreground">Every Goal by {way}, the last 8</span></>,
+              })}
+            </li>
+          ))}
+          <li>
+            {row({
+              name: "Goals heatmap, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-heatmap", metricIds: ticked },
+              children: <><span className="break-words">Goals heatmap: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked, one rhythm` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
           {goals.map((m) => (
             <li key={m.id} className="flex items-center gap-1">
-              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview`}>
-                <Checkbox aria-label={`Tick ${m.name} for a Goals overview`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
+              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview or heatmap`}>
+                <Checkbox aria-label={`Tick ${m.name} for a Goals overview or heatmap`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
                   onCheckedChange={() => setTicked((t) => (t.includes(m.id) ? t.filter((x) => x !== m.id) : [...t, m.id]))} />
               </label>
               <div className="min-w-0 flex-1">
