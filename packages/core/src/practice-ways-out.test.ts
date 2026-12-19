@@ -80,6 +80,7 @@ const KEPT_BY: Record<string, string> = {
   "apps/web/src/app/decks/own-powerpoint/files.tsx": "the browser, to Ziffr",
   "apps/web/src/canvas/series-store.tsx": "the browser, to Ziffr",
   "apps/web/src/views/goals-overview.tsx": "the browser, to Ziffr",
+  "apps/web/src/views/goals-changes.tsx": "the browser, to Ziffr",
   "apps/web/src/views/goals-check-ins.tsx": "the browser, to Ziffr",
   "apps/web/src/views/goals-below-target.tsx": "the browser, to Ziffr",
   "apps/web/src/components/record-delete-steps.tsx": "the browser, to Ziffr (the record download and the delete call)",

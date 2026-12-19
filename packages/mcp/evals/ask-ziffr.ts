@@ -57,6 +57,22 @@ export type AskEvidence = {
   toolCalls?: { name: string; input: unknown }[];
   /** How many provider calls were made. */
   providerCalls: number;
+  /** The Chat Proposals the turn made, as the core would have stored them (writes scenarios, spec 0123 ticket 8): kind, typed args, value count. Empty where none. */
+  proposals?: { kind: string; args: unknown; values: number }[];
+  /** Ziffr's own summary text and the one line that goes with it, where the turn ended in a proposal. */
+  proposed?: { summary: string; line: string };
+};
+
+/** The Workspace of a writes scenario (spec 0123, ticket 8): what the asker may write and how their Workspace writes numbers. Data only. */
+export type AskWrites = {
+  /** The Metrics of this scenario (reads and writable ones); replaces `ASK_FIXTURE` for it. */
+  fixture: Record<string, AskMetric & { period?: "month"; percent?: boolean; addsUp?: boolean; otherNames?: string[] }>;
+  /** Slugs the asker may read. */
+  visible: string[];
+  /** Slugs the asker may record values to (a subset of `visible`). */
+  writable: string[];
+  /** The Workspace's Number Style. */
+  style: "1,234.5" | "1.234,5";
 };
 
 /** One scenario. */
@@ -67,6 +83,8 @@ export type AskScenario = {
   question: string;
   /** True where the scenario needs a model to misbehave on purpose (a scripted fake model): only the free replay runs it, the paid run skips it. */
   replayOnly?: boolean;
+  /** Set for a writes scenario: the model also has the `propose_` tools and the proposals made are recorded as evidence. */
+  writes?: AskWrites;
   /** The asker's role in the fixture Workspace. */
   role: "member" | "admin" | "owner";
   setup?: AskSetup;

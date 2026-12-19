@@ -311,6 +311,14 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               children: <><span className="break-words">Below target: all my Ratings</span><span className="block text-xs text-muted-foreground">Goals short of their Target, worst first</span></>,
             })}
           </li>
+          {/* What changed (spec 0124): the Goals that moved since the previous check-in. */}
+          <li>
+            {row({
+              name: "What changed, all my Ratings",
+              source: { type: "spec", template: "goals-changes", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">What changed: all my Ratings</span><span className="block text-xs text-muted-foreground">Goals that moved since the last check-in, down first</span></>,
+            })}
+          </li>
           {/* The Check-in status (spec 0124 section 6): who has checked in, for all my Ratings or the ticked ones. */}
           <li>
             {row({
@@ -325,6 +333,14 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               disabled: !ticked.length,
               source: { type: "spec", template: "goals-below-target", metricIds: ticked },
               children: <><span className="break-words">Below target: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "What changed, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-changes", metricIds: ticked },
+              children: <><span className="break-words">What changed: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
           <li>
