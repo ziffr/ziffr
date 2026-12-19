@@ -1,0 +1,12 @@
+{
+  "format": "ziffr.view/1",
+  "name": "Number",
+  "description": "Only the latest value, in the Metric's own format, with its period. No trend.",
+  "kind": "metric",
+  "slots": [{ "label": "Metric", "metrics": "one" }],
+  "size": { "w": 3, "h": 3 },
+  "parts": [
+    { "mark": "text", "style": "headline", "content": [{ "show": "latest.value" }] },
+    { "mark": "text", "style": "caption", "content": [{ "show": "latest.period" }, { "show": "latest.status" }, { "show": "latest.approval" }] }
+  ]
+}

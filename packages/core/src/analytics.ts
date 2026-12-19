@@ -19,7 +19,7 @@ const ROLES = ["owner", "admin", "member", "guest"] as const;
 /** How a value or an answer arrived: the Source's own word (mail is "email", the web form "web"), a Feed or a program. */
 const CHANNELS = ["web", "email", "slack", "telegram", "teams", "api", "feed"] as const;
 /** The kinds of widget, by the View's own id (a public word of the product). */
-const WIDGET_VIEWS = ["number", "line", "bars", "gauge", "table", "forecast", "correlation", "matrix", "drivers", "scoreboard", "progress", "stacked", "pareto", "slope", "running-total", "bump", "heatmap", "histogram", "control", "funnel", "cohort", "ranked", "share", "pictogram", "story-line", "story", "canvas", "note", "design", "slide"] as const satisfies readonly TemplateId[];
+const WIDGET_VIEWS = ["number", "big-number", "line", "bars", "gauge", "table", "forecast", "correlation", "matrix", "drivers", "scoreboard", "progress", "stacked", "pareto", "slope", "running-total", "bump", "heatmap", "histogram", "control", "funnel", "cohort", "ranked", "share", "pictogram", "story-line", "story", "canvas", "note", "design", "slide"] as const satisfies readonly TemplateId[];
 /** What a Share was made on. */
 const SHARED = ["metric", "dashboard", "deck"] as const;
 /** The MCP Server's tools, as `registerTool` names them in packages/mcp/src/server.ts (a test keeps the two equal); any other word is sent as "other". */

@@ -165,7 +165,7 @@ To add something, **drag** its card onto the place on the dashboard where you wa
 
 - **A style for one Metric** (such as **Line chart** or **Gauge**) asks nothing: it lands with the picked Metric.
 - **A style that needs more** (such as **Correlation** or **Scoreboard**), a team template and a View Design ask for their Slots first (see below), starting from the picked Metric.
-- **A Metric** on its own lands as **Number + sparkline**. The sparkline keeps a small, fixed height, also in a tall card on a phone, so small dips do not look dramatic. You can change that afterwards with **Change view**.
+- **A Metric** on its own lands as a plain **Number** when it has fewer than two values, and as **Number + sparkline** once it has a trend. The sparkline keeps a small, fixed height, also in a tall card on a phone, so small dips do not look dramatic. You can change that afterwards with **Change view**.
 - **A saved Widget** lands as a copy. Changing the copy does not change your saved Widget, nor the other way round.
 
 A widget that shows an **Archived Metric** keeps drawing its history and is marked **Archived** next to its title; the panel, a deck's Pool, a template's Slots and a panel's list of Metrics no longer offer it (a panel keeps one it already shows, so you can take it out).
@@ -324,7 +324,7 @@ Press **Send question** or **Assign task**. A note says "Question put to …" or
 
 **Change view** lists the ways this Widget can be drawn. A tick marks the current one. Pointing at a choice shows a Preview of this Widget drawn that way, with its own Metric.
 
-- The **Views** (Number + sparkline, Line chart, Bars per period, Gauge vs. target, History table).
+- The **Views** (Number, Number + sparkline, Line chart, Bars per period, Gauge vs. target, History table).
 - The **Findings**. Ranked bars, Part of the whole and 7 in 10 are offered only when the Metric has a **Breakdown**.
 - The team's Widget Templates, each with "…". Choosing one asks for its Slots, starting with this Widget's Metrics, and then turns the Widget into that template. Its Preview uses Sample Data.
 - For **Line chart** and **Bars per period**: **Show target band**, on by default, draws the Metric's **Target Range** behind the values. For **Line chart** only: **Show forecast** adds Ziffr's projection of the next few periods, with a band of how far it may be off. It is the same forecast the Metric page shows.

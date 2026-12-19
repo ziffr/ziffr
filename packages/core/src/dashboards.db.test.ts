@@ -33,6 +33,27 @@ describe("dashboards and widgets", () => {
     await placeWidget(w.actor(ben, "member"), d, { type: "metric", id: secret.id }, undefined, { confirmReveal: true });
     expect((await widgetsOf(d)).length).toBe(2);
   });
+  it("drops a Metric as the plain Number until it has two values, then as Number + sparkline", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara);
+    const d = await createDashboard(w.actor(sara), "Board");
+    const templates = async () => (await widgetsOf(d)).map((x) => x.template);
+    await placeWidget(w.actor(sara), d, { type: "metric", id: m.id });
+    await w.value(m.id, "2026-01-01", 10);
+    await placeWidget(w.actor(sara), d, { type: "metric", id: m.id });
+    await w.value(m.id, "2026-02-01", 12);
+    await placeWidget(w.actor(sara), d, { type: "metric", id: m.id });
+    expect(await templates()).toEqual(["big-number", "big-number", "number"]);
+  });
+  it("does not count a period held back for Approval towards the trend", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara);
+    const d = await createDashboard(w.actor(sara), "Board");
+    await w.value(m.id, "2026-01-01", 10); await w.value(m.id, "2026-02-01", 12);
+    await db().from("period_states").insert({ metric_id: m.id, period_start: "2026-02-01", state: "approval", workspace_id: w.id });
+    await placeWidget(w.actor(sara), d, { type: "metric", id: m.id });
+    expect((await widgetsOf(d)).map((x) => x.template)).toEqual(["big-number"]);
+  });
   it("refuses Sample Data's negative Metric ids, also next to a real one (spec 0011)", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const m = await w.metric(sara);

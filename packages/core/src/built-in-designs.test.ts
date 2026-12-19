@@ -24,6 +24,9 @@ describe("the built-in View Designs", () => {
   it("keep their Widget Templates' names, sizes, Slots and settings", () => {
     const view = (id: (typeof DESIGNED_VIEWS)[number]) => ({ label: TEMPLATES[id].label, size: TEMPLATES[id].size, slots: TEMPLATES[id].slots.length, settings: TEMPLATES[id].settings });
     expect(view("number")).toEqual({ label: "Number + sparkline", size: { w: 3, h: 4 }, slots: 1, settings: { window: 12 } });
+    // The plain Number: the same words as the number view, with no trend; ids of saved widgets stay as they were.
+    expect(view("big-number")).toEqual({ label: "Number", size: { w: 3, h: 3 }, slots: 1, settings: {} });
+    expect(BUILT_IN_DESIGNS["big-number"].parts.map((p) => p.mark)).toEqual(["text", "text"]);
     expect(view("line")).toEqual({ label: "Line chart", size: { w: 6, h: 6 }, slots: 1, settings: { window: 12, showTarget: true, showForecast: false } });
     expect(view("bars")).toEqual({ label: "Bars per period", size: { w: 6, h: 6 }, slots: 1, settings: { window: 12, showTarget: true } });
     expect(view("table")).toEqual({ label: "History table", size: { w: 3, h: 6 }, slots: 1, settings: { rows: 6 } });
@@ -54,7 +57,7 @@ describe("the built-in View Designs", () => {
 
   it("go into PowerPoint as before: lines, bars, numbers and tables natively, the rest as pictures", () => {
     const form = Object.fromEntries(DESIGNED_VIEWS.map((id) => [id, nativeForm(BUILT_IN_DESIGNS[id], TEMPLATES[id].settings)]));
-    expect(form).toEqual({ number: "number", line: "line", bars: "bar", gauge: "picture", table: "table", forecast: "picture", correlation: "picture", matrix: "picture", drivers: "picture", scoreboard: "picture", progress: "picture", bullet: "picture", stacked: "picture", pareto: "picture", slope: "picture", "running-total": "picture", bump: "picture", heatmap: "picture", histogram: "picture", control: "picture", funnel: "picture", cohort: "picture" });
+    expect(form).toEqual({ number: "number", "big-number": "number", line: "line", bars: "bar", gauge: "picture", table: "table", forecast: "picture", correlation: "picture", matrix: "picture", drivers: "picture", scoreboard: "picture", progress: "picture", bullet: "picture", stacked: "picture", pareto: "picture", slope: "picture", "running-total": "picture", bump: "picture", heatmap: "picture", histogram: "picture", control: "picture", funnel: "picture", cohort: "picture" });
     // A line with its forecast or target switched on is still a native line, the forecast and band left out as before.
     expect(nativeForm(BUILT_IN_DESIGNS.line, { showForecast: true, showTarget: true })).toBe("line");
     expect(nativeForm(BUILT_IN_DESIGNS.bars, { showTarget: false })).toBe("bar");

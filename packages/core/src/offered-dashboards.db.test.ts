@@ -49,6 +49,16 @@ describe("placing an Offered Metric", () => {
     await updateWidget(s.mine, other, { metricIds: [s.metric.id] });
   });
 
+  it("starts an Offered Metric as the plain Number unless the Offer carries two final values", async () => {
+    const s = await withOffer();
+    const first = await placeWidget(s.mine, s.board, { type: "metric", id: s.metric.id });
+    // A period of the source waiting for Approval is not carried, so it does not count towards a trend either.
+    await must(db().from("period_states").insert({ metric_id: s.metric.id, period_start: "2026-02-01", state: "approval", workspace_id: s.src.id }));
+    const second = await placeWidget(s.mine, s.board, { type: "metric", id: s.metric.id });
+    const kinds = ((await must(db().from("widgets").select("id, template").in("id", [first, second]).order("id"))) ?? []).map((r) => r.template);
+    expect(kinds).toEqual(["number", "big-number"]);
+  });
+
   it("refuses a viewer without edit rights, a Guest, a non-member, a key, a withdrawn, never-made and cross-Organisation Offer", async () => {
     const s = await withOffer();
     const viewer = await s.person("member");

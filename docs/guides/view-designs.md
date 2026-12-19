@@ -28,6 +28,7 @@ Every built-in View below is itself a View Design, so you can export it from **W
 
 | View | Made of | Needs |
 | --- | --- | --- |
+| Number (`big-number`) | `text`, `text` | One Metric. |
 | Number + sparkline (`number`) | `text`, `text`, `plot` with a `line` of `values` | One Metric. |
 | Line chart (`line`) | `plot` with `band`, `area`, `line` marks (target, forecast, values), `text` | One Metric. |
 | Bars per period (`bars`) | `plot` with a `band` of the target and `bar` of `values`, `text` | One Metric. |
