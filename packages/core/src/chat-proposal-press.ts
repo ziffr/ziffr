@@ -8,7 +8,6 @@
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { confirmChatProposal, declineChatProposal, markChatProposalNotShown, openChatProposal, type ChatPress, type ChatPressAnswer } from "./chat-proposals";
-import { chatProposalExecutor } from "./chat-proposal-run";
 import type { SummaryLanguage } from "./chat-proposal-summary";
 import { packId, unpackId, type CaptureButton } from "./capture-chat";
 
@@ -40,6 +39,9 @@ export function readProposalPress(data: string): ProposalPress | null {
  * Workspace they are linked in, always the same person); the claim finds the one whose person and Workspace the proposal
  * belongs to. Null where none does: the press is ignored and tells the presser nothing about the proposal. */
 export async function pressProposal(senders: Actor[], press: ProposalPress, binding: ChatPress): Promise<(ChatPressAnswer & { actor: Actor }) | null> {
+  // Loaded here, not at the top: chat-proposal-run reaches ./api, which needs ./workflows, and ./workflows reaches the capture
+  // adapters that import this file, so a top-level import is a cycle ("Class extends value undefined").
+  const { chatProposalExecutor } = await import("./chat-proposal-run");
   for (const actor of senders) {
     const answer = press.choice === "no"
       ? await declineChatProposal(actor, press.id, binding)
