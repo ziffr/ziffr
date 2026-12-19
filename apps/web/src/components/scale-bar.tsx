@@ -14,7 +14,7 @@ export function ScaleBar({ view, current = null, now, ends = true, target = null
   if (view.steps.length === 0) return null;
   const at = current === null ? undefined : view.steps.find((s) => s.value === current);
   const marked = target !== null && view.steps.some((s) => s.value === target.step);
-  const label = `Scale, worst to best: ${view.many ? `${view.steps.length} Steps from ${view.ends.worst} to ${view.ends.best}` : view.steps.map((s) => s.label).join(", ")}. ${at ? `Now: ${now ?? at.label}.` : "No check-in yet."}${marked ? ` Target: ${target?.words}.` : ""}`;
+  const label = `Scale, worst to best: ${view.many ? `${view.steps.length} Steps from ${view.ends.worst} to ${view.ends.best}` : view.steps.map((s) => s.label).join(", ")}. ${at ? `Now: ${now ?? at.label}.` : now ? `Now: ${now}.` : "No check-in yet."}${marked ? ` Target: ${target?.words}.` : ""}`;
   return (
     <div className={cn("min-w-0", className)}>
       {marked && (

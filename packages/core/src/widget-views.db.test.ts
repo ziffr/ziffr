@@ -11,6 +11,7 @@ import { workspace } from "./test/db-fixtures";
 import type { TemplateId } from "./types";
 import { writeViewDesign } from "./view-design";
 import { addViewDesign } from "./view-designs";
+import { holdsRating } from "./rating-widget-kinds";
 import { TEMPLATES } from "./widget-templates";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -35,7 +36,7 @@ describe("every built-in View", () => {
       const settings = template === "design" ? { design: { id: added.id, body: BUILT_IN_DESIGNS.line } }
         : template === "analysis" ? { analysis: { entry: "usual" as const, slots: { metric: [m.id] }, settings: {} } } : undefined;
       // A Funnel is a list of 2 to 8 different Metrics (spec 0117).
-      const metricIds = template === "goal" || template === "goals-overview" || template === "goals-heatmap" ? [rating.id] : template === "funnel" ? [m.id, m2.id] : TEMPLATES[template].slots.length ? [m.id] : [];
+      const metricIds = holdsRating(template) ? [rating.id] : template === "funnel" ? [m.id, m2.id] : TEMPLATES[template].slots.length ? [m.id] : [];
       // The template's name in the message says which View the database refused.
       await expect(placeWidget(w.actor(sara), dash, { type: "spec", template, metricIds, settings }), template).resolves.toEqual(expect.any(Number));
     }

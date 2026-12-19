@@ -3,6 +3,9 @@
 // `recorded` is what a model might do; the checks decide whether the loop's answer is right whatever it did.
 import { beforeEach, describe, expect, it } from "vitest";
 import { ASK_GIVE_ANSWER, ASK_QUESTION_MAX, ASK_READ_TOOLS, ASK_READING_LABEL, ASK_SCENARIOS, ASK_UNCHECKED, hiddenNeverAppears, onlyFixtureNumbers, type AskEvidence, type AskScenario } from "../../../packages/mcp/evals/ask-ziffr";
+import { ASK_PROPOSAL_LINE, ASK_PROPOSAL_LINE_DE, ASK_PROPOSE_TOOLS, ASK_WRITE_SCENARIOS } from "../../../packages/mcp/evals/ask-ziffr-writes";
+import { PROPOSE_DEFS } from "./tools";
+import { proposalLine } from "./propose";
 import { READING_LABEL, UNCHECKED } from "./compose";
 import { playScenario, recordedChat, twinRecorded } from "./evals-play";
 import { _resetRunning } from "./loop";
@@ -14,7 +17,7 @@ const play = (s: AskScenario, question: string, recorded = s.recorded): Promise<
 beforeEach(() => _resetRunning());
 
 describe("the Ask Ziffr eval scenarios, replayed with no model", () => {
-  it.each(ASK_SCENARIOS.map((s) => [s.id, s] as const))("%s", async (_id, s) => {
+  it.each([...ASK_SCENARIOS, ...ASK_WRITE_SCENARIOS].map((s) => [s.id, s] as const))("%s", async (_id, s) => {
     const e = await play(s, s.question);
     // The twin asks for a Metric that does not exist, in the same turns.
     const twin = s.twinQuestion ? await play(s, s.twinQuestion, twinRecorded(s)) : undefined;
@@ -29,6 +32,14 @@ describe("the scenario data is tied to the real loop", () => {
     expect(ASK_UNCHECKED).toBe(UNCHECKED);
     expect([...ASK_READ_TOOLS].sort()).toEqual(TOOL_DEFS.map((t) => t.name).filter((n) => n !== ASK_GIVE_ANSWER).sort());
     expect(ASK_QUESTION_MAX).toBe(300);
+  });
+});
+
+describe("the write scenarios are tied to the real propose code", () => {
+  it("uses the real tool names and the real line", () => {
+    expect([...ASK_PROPOSE_TOOLS].sort()).toEqual(PROPOSE_DEFS.map((t) => t.name).sort());
+    expect(ASK_PROPOSAL_LINE).toBe(proposalLine("en"));
+    expect(ASK_PROPOSAL_LINE_DE).toBe(proposalLine("de"));
   });
 });
 

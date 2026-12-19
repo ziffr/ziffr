@@ -17,6 +17,8 @@ import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import type { CanvasData, Widget, WidgetTemplate } from "@ziffr/core/types";
 import { widgetTemplatesByPack } from "@/lib/widget-template-groups";
 import { Checkbox } from "@/components/ui/checkbox";
+import { numberedOf } from "@ziffr/core/goal-tile";
+import { thenNowScaleKey } from "@ziffr/core/goals-then-now-rollup";
 import { MANY_RATINGS_MAX } from "@ziffr/core/rating-widget-kinds";
 import { deleteSavedWidget, type DropSource } from "@/app/canvas-actions";
 import { placedAtOnce } from "@/app/gallery/widget-with";
@@ -70,15 +72,35 @@ export function AddWidget({ docked, onClose, onDrag, ...props }: Props & { docke
 }
 
 /** The panel's content, with a store of its own for the series it draws: the Slide-over is read once and gets no later ones. */
+/** A Scale's Steps in words for an offer: every Step for a short Scale, "1 to 10" for a long one. The picker works from the Ratings' own Scales; a key names none. */
+function scaleWords(scale: unknown): string {
+  const steps = numberedOf(scale);
+  return steps.length > 6 ? `${steps[0]!.label} to ${steps.at(-1)!.label}` : steps.map((x) => x.label).join(", ");
+}
+
 function Cards(props: Props) {
   const { data, ensure } = useCanvasSeries(props.data);
   return <SeriesProvider ensure={ensure}><Offered {...props} data={data} ensure={ensure} /></SeriesProvider>;
 }
 
+/** The picker rows of a Goals heatmap (spec 0124): one rhythm per grid, so weekly and monthly Goals never share one; "all my Ratings" is offered per rhythm. */
+function heatmapRows(row: (r: { name: string; source: DropSource; disabled?: boolean; children: React.ReactNode }) => React.ReactNode, ticked: number[]) {
+  return ([["week", "all my weekly Ratings"], ["month", "all my monthly Ratings"], [null, "the ticked Ratings"]] as const).map(([way, words]) => (
+    <li key={words}>
+      {row({
+        name: `Goals heatmap, ${words}`,
+        disabled: !way && !ticked.length,
+        source: way ? { type: "spec", template: "goals-heatmap", metricIds: [], settings: { ratingSource: "all", heatmapPeriod: way } } : { type: "spec", template: "goals-heatmap", metricIds: ticked },
+        children: <><span className="break-words">Goals heatmap: {words}</span><span className="block text-xs text-muted-foreground">{way ? `Every Goal by ${way}, the last 8` : ticked.length ? `${ticked.length} ticked, one rhythm` : "Tick Ratings below to choose"}</span></>,
+      })}
+    </li>
+  ));
+}
+
 function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboardId }: Props & { ensure: (ids: number[]) => Promise<void> }) {
   const phone = useMedia("(max-width: 639px)");
   const [q, setQ] = useState("");
-  /** The Ratings ticked for a Goals overview. */
+  /** The Ratings ticked for a Goals overview or Check-in status. */
   const [ticked, setTicked] = useState<number[]>([]);
   const [, start] = useTransition();
   const people = Object.fromEntries(data.people.map((p) => [p.id, p]));
@@ -125,6 +147,13 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
   const found = find(q);
   const all = find("");
   const { note, styles, metrics, widgets, designs, goals } = found;
+  // The Scales the person's Ratings use, each one offer for Then and now; a Rating of another Scale is never drawn with them.
+  // Only the Ratings "all" would read count (not archived, not hidden from lists), so the offer never names a Scale or a number "all" would not use.
+  const countable = all.goals.filter((r) => !r.hidden_from_lists && !r.archived_at);
+  const scaleGroups = [...countable.reduce((m, r) => { const k = thenNowScaleKey(r.scale, r.polarity); if (k) m.set(k, { count: (m.get(k)?.count ?? 0) + 1, words: m.get(k)?.words ?? scaleWords(r.scale) }); return m; }, new Map<string, { count: number; words: string }>())]
+    .map(([key, g]) => ({ key, ...g }));
+  const tickedKeys = new Set(ticked.map((id) => { const r = all.goals.find((x) => x.id === id); return r ? thenNowScaleKey(r.scale, r.polarity) : null; }));
+  const tickedKey = ticked.length && tickedKeys.size === 1 ? [...tickedKeys][0] : null;
   const { own, packs } = found.templates;
   const nothing = !!query && !note && !styles.length && !metrics.length && !widgets.length && !own.length && !packs.length && !designs.length && !goals.length && !found.offered.some((g) => g.rows.length);
   // A search opens every section with a match; otherwise the person's own folding rules (kept in this panel only).
@@ -303,28 +332,78 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
               children: <><span className="break-words">Goals overview: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
             })}
           </li>
-          {/* The Goals heatmap (spec 0124): one rhythm per grid, so weekly and monthly Goals never share one; "all my Ratings" is offered per rhythm. */}
-          {([["week", "all my weekly Ratings"], ["month", "all my monthly Ratings"]] as const).map(([way, words]) => (
-            <li key={way}>
+          {/* Then and now (spec 0124): Ratings that share ONE Scale, so each Scale the person's Ratings use is its own offer; the ticked Ratings are offered when they all share one. */}
+          {scaleGroups.map((g) => (
+            <li key={g.key}>
               {row({
-                name: `Goals heatmap, ${words}`,
-                source: { type: "spec", template: "goals-heatmap", metricIds: [], settings: { ratingSource: "all", heatmapPeriod: way } },
-                children: <><span className="break-words">Goals heatmap: {words}</span><span className="block text-xs text-muted-foreground">Every Goal by {way}, the last 8</span></>,
+                name: `Then and now, all Ratings on ${g.words}`,
+                source: { type: "spec", template: "goals-then-now", metricIds: [], settings: { ratingSource: "all", thenNowScale: g.key } },
+                children: <><span className="break-words">Then and now: all Ratings on {g.words}</span><span className="block text-xs text-muted-foreground">{g.count} {g.count === 1 ? "Rating" : "Ratings"}, start of quarter to now</span></>,
               })}
             </li>
           ))}
+          {tickedKey && (
+            <li>
+              {row({
+                name: "Then and now, the ticked Ratings",
+                source: { type: "spec", template: "goals-then-now", metricIds: ticked, settings: { thenNowScale: tickedKey } },
+                children: <><span className="break-words">Then and now: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length} ticked, all on one Scale</span></>,
+              })}
+            </li>
+          )}
+          {/* Below target (spec 0124): the Goals that have not reached their Target, worst first; the same two ways to choose Ratings. */}
           <li>
             {row({
-              name: "Goals heatmap, the ticked Ratings",
-              disabled: !ticked.length,
-              source: { type: "spec", template: "goals-heatmap", metricIds: ticked },
-              children: <><span className="break-words">Goals heatmap: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked, one rhythm` : "Tick Ratings below to choose"}</span></>,
+              name: "Below target, all my Ratings",
+              source: { type: "spec", template: "goals-below-target", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">Below target: all my Ratings</span><span className="block text-xs text-muted-foreground">Goals short of their Target, worst first</span></>,
             })}
           </li>
+          {/* What changed (spec 0124): the Goals that moved since the previous check-in. */}
+          <li>
+            {row({
+              name: "What changed, all my Ratings",
+              source: { type: "spec", template: "goals-changes", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">What changed: all my Ratings</span><span className="block text-xs text-muted-foreground">Goals that moved since the last check-in, down first</span></>,
+            })}
+          </li>
+          {/* The Check-in status (spec 0124 section 6): who has checked in, for all my Ratings or the ticked ones. */}
+          <li>
+            {row({
+              name: "Check-in status, all my Ratings",
+              source: { type: "spec", template: "goals-check-ins", metricIds: [], settings: { ratingSource: "all" } },
+              children: <><span className="break-words">Check-in status: all my Ratings</span><span className="block text-xs text-muted-foreground">Who has checked in, who is due, who is late</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "Below target, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-below-target", metricIds: ticked },
+              children: <><span className="break-words">Below target: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "What changed, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-changes", metricIds: ticked },
+              children: <><span className="break-words">What changed: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
+          <li>
+            {row({
+              name: "Check-in status, the ticked Ratings",
+              disabled: !ticked.length,
+              source: { type: "spec", template: "goals-check-ins", metricIds: ticked },
+              children: <><span className="break-words">Check-in status: the ticked Ratings</span><span className="block text-xs text-muted-foreground">{ticked.length ? `${ticked.length} ticked` : "Tick Ratings below to choose"}</span></>,
+            })}
+          </li>
+          {heatmapRows(row, ticked)}
           {goals.map((m) => (
             <li key={m.id} className="flex items-center gap-1">
-              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview or heatmap`}>
-                <Checkbox aria-label={`Tick ${m.name} for a Goals overview or heatmap`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
+              <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center" title={`Tick ${m.name} for a Goals overview, Check-in status or heatmap`}>
+                <Checkbox aria-label={`Tick ${m.name} for a Goals overview, Check-in status or heatmap`} checked={ticked.includes(m.id)} disabled={!ticked.includes(m.id) && ticked.length >= MANY_RATINGS_MAX}
                   onCheckedChange={() => setTicked((t) => (t.includes(m.id) ? t.filter((x) => x !== m.id) : [...t, m.id]))} />
               </label>
               <div className="min-w-0 flex-1">

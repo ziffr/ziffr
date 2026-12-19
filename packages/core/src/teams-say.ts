@@ -18,6 +18,12 @@ export async function sendTeams(request: TeamsRequest, conversationId: string, a
   if (app) await sendTeamsActivity(app, { serviceUrl: request.serviceUrl, conversationId }, activity);
 }
 
+/** The same, and the id Teams gave the activity (null where it gave none or nothing was sent): a Chat Proposal is tied to the card that holds its buttons. */
+export async function sendTeamsWithId(request: TeamsRequest, conversationId: string, activity: Record<string, unknown>): Promise<string | null> {
+  const app = await teamsAppNow();
+  return app ? (await sendTeamsActivity(app, { serviceUrl: request.serviceUrl, conversationId }, activity)).id : null;
+}
+
 /** A message of plain words, never read as formatting. */
 export const teamsWords = (text: string) => ({ type: "message", textFormat: "plain", text });
 

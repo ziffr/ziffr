@@ -11,6 +11,7 @@
 // anything; Undo still takes a value back.
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "./actor";
+import type { AskProposal } from "./ask-chat";
 import { answerUnasked } from "./chat-route";
 import { captureValue, capturedWords, type CapturedPart } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
@@ -42,8 +43,10 @@ const CREATE = /^n:([A-Za-z0-9_-]{22}):(\d{1,2}):([0-9a-f]{8})$/;
 /** A no to "Did you mean to record 42 for Revenue?": the Kept Message, which is let go, and nothing is recorded. */
 const DISMISS = /^x:([A-Za-z0-9_-]{22})$/;
 
-const packId = (uuid: string) => Buffer.from(uuid.replaceAll("-", ""), "hex").toString("base64url");
-const unpackId = (packed: string) => {
+/** A uuid as 22 URL-safe characters, so a button's data stays short. */
+export const packId = (uuid: string) => Buffer.from(uuid.replaceAll("-", ""), "hex").toString("base64url");
+/** The uuid a packed id stands for, or null when it is not one. */
+export const unpackId = (packed: string) => {
   const hex = Buffer.from(packed, "base64url").toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
@@ -233,7 +236,7 @@ export type CaptureTaken = { outcome: "captured" | "asked" | "limited" | "hint" 
  * through `say`. Null where none does. Where several do, nothing is recorded and `several` says so: which one is meant
  * would be a guess. `quiet` holds back notices about refusals. */
 export async function takeAmong(
-  senders: Actor[], from: CaptureFrom & { text: string; several: string; say: (actor: Actor, replies: CaptureReply[]) => Promise<void>; quiet: () => Promise<boolean> }, effects: SubmissionEffects,
+  senders: Actor[], from: CaptureFrom & { /** How a Chat Proposal is shown here, for the person it is for (spec 0123); none where the app cannot confirm. */ proposal?: (actor: Actor) => AskProposal; text: string; several: string; say: (actor: Actor, replies: CaptureReply[]) => Promise<void>; quiet: () => Promise<boolean> }, effects: SubmissionEffects,
 ): Promise<CaptureTaken | null> {
   const { chat, destination, sender, text, say, quiet } = from;
   const on = await Promise.all(senders.map((a) => quickAddOf(a.workspaceId)));
@@ -256,7 +259,7 @@ export async function takeAmong(
   }
   try {
     // The router decides first (spec 0119): a question is never recorded as a value.
-    const routed = await answerUnasked(actor, chat, text, (later) => say(actor, later));
+    const routed = await answerUnasked(actor, chat, text, (later) => say(actor, later), from.proposal?.(actor));
     if (routed) {
       await say(actor, routed);
       return at("asked");

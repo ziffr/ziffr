@@ -23,8 +23,9 @@ export function GoalTile({ metric, data, scaleAs = "bar" }: { metric: Metric; da
   const view = scaleView(metric.scale, metric.polarity);
   const owner = data.people.find((p) => p.id === metric.owner_id)?.name;
   const note = data.goals?.[metric.id]?.note ?? null;
-  // The latest period's answer: Not applicable (no Step to ring) or the latest Step.
-  const naNow = isNotApplicable(points.at(-1)?.value);
+  // The latest period's answer: Not applicable (no Step to ring) or the latest Step. The series leave that answer out, so the page says it in `goals[id].na`
+  // (only for a Rating the viewer sees; a View Link or Snapshot holds just that flag).
+  const naNow = data.goals?.[metric.id]?.na === true || isNotApplicable(points.at(-1)?.value);
   const current = naNow ? null : (ratedValues(points).at(-1)?.value ?? null);
   const step = current === null ? undefined : view.steps.find((s) => s.value === current);
   const words = naNow ? (view.notApplicable?.label ?? "Not applicable") : step ? stepWords(view, step) : facts.label;
@@ -34,7 +35,7 @@ export function GoalTile({ metric, data, scaleAs = "bar" }: { metric: Metric; da
   const targetStep = ratingTargetStep(metric);
   const targetWords = ratingTargetWords(metric);
   const target = targetStep !== null && targetWords !== null && view.steps.some((s) => s.value === targetStep) ? { step: targetStep, words: targetWords } : null;
-  const verdict = target ? judgeRatingTarget(metric, points.at(-1)?.value) : null;
+  const verdict = target && !naNow ? judgeRatingTarget(metric, points.at(-1)?.value) : null;
   // The gauge replaces only the Scale bar, and only for a Scale of three Steps or more (a Yes/No Rating keeps the bar). Its words stand under the needle:
   // the Step in words, "4 of 5" where the Scale has no words of its own, "No check-in yet" or "Not applicable" without a Step.
   const gauge = scaleAs === "gauge" && view.steps.length >= 3;

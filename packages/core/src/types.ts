@@ -235,7 +235,7 @@ export type Dashboard = {
 };
 
 /** The built-in Widget Templates. */
-export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-heatmap";
+export type TemplateId = "number" | "line" | "bars" | "gauge" | "table" | "forecast" | "correlation" | "matrix" | "drivers" | "scoreboard" | "progress" | "bullet" | "stacked" | "pareto" | "slope" | "running-total" | "bump" | "heatmap" | "histogram" | "control" | "funnel" | "cohort" | "ranked" | "share" | "pictogram" | "story-line" | "story" | "canvas" | "note" | "design" | "slide" | "analysis" | "goal" | "goals-overview" | "goals-below-target" | "goals-changes" | "goals-check-ins" | "goals-then-now" | "goals-heatmap";
 
 /** A callout sits at one period, or (in templates) at whatever period a rule picks. */
 export type Callout = { period: string; text: string; rule?: AnchorRule };
@@ -328,6 +328,8 @@ export type WidgetSettings = {
   tagSource?: { id: string } | null;
   /** "All Ratings I may see" instead of a fixed list (Goals overview, spec 0124): the widget's own `metric_ids` stay empty and each viewer's Ratings are read when it is drawn. */
   ratingSource?: "all" | null;
+  /** The one Scale a Then and now draws (spec 0124): the key of its Steps and Polarity (goals-then-now-rollup.ts); only Ratings with exactly this Scale are read. */
+  thenNowScale?: string;
   /** The one cadence a Goals heatmap draws (spec 0124): its columns are the last 8 periods of it, and Ratings of another cadence are not drawn. Absent means the cadence most Ratings in view use. */
   heatmapPeriod?: "day" | "week" | "month" | "quarter" | "year";
   /** Set when a Tag widget is drawn, never stored: the Tag's name, how many more Metrics than drawn the viewer sees, and
@@ -426,7 +428,7 @@ export type CanvasData = {
   /** The Goal tiles' note extracts by Rating Metric id: only the first sentence of the latest standing note, no author (spec 0122, rule 3).
    * `period` is the period the note is of. A Snapshot or frozen View Link keeps the words as they were (with the note's id); only erasing the
    * note for good empties them there (`scrubGoalWords`). A Guest reading a copy gets other people's names in them hidden. */
-  goals?: Record<number, { note: string | null; period?: string; /** The Value Note the words come from, kept beside them so erasing it for good finds every stored copy; never sent to a reader. */ noteId?: number }>;
+  goals?: Record<number, { note: string | null; period?: string; /** True when the latest answer (of `period`) is Not applicable: the series leave that answer out, so this is all a reader gets of it. */ na?: true; /** The Value Note the words come from, kept beside them so erasing it for good finds every stored copy; never sent to a reader. */ noteId?: number }>;
   plan?: { analysesPaid: boolean; recipes: boolean; /** Whether the plan includes Ratings and Goals (the Goal tile; spec 0122). */ goals?: boolean };
 };
 

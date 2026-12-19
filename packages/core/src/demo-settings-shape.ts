@@ -84,6 +84,7 @@ const SETTINGS: Record<Exclude<keyof WidgetSettings, "tagView">, Check> = {
   analysis: (v) => readRecipe(v) ?? BAD,
   tagSource: shape({ id: text(64) }),
   ratingSource: oneOf(["all"]),
+  thenNowScale: (v) => (typeof v === "string" && /^[0-9a-f]{16}$/.test(v) ? v : BAD),
   heatmapPeriod: oneOf(["day", "week", "month", "quarter", "year"]),
 };
 

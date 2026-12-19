@@ -38,6 +38,7 @@ import { firstFreePlace } from "./free-place";
 import { isDisplayPeriod, SHOWN_BY } from "./display-periods";
 import { checkTagSource } from "./tag-widgets";
 import { cleanRatingSource } from "./goals-overview";
+import { keepThenNowScale } from "./goals-then-now";
 import { holdsManyRatings } from "./rating-widget-kinds";
 import { PERIODS } from "./periods";
 import { tagSourceId, takesTagSource, withoutNestedTagSources } from "./tag-source";
@@ -90,6 +91,8 @@ function settings(s: unknown): WidgetSettings {
   if (v.slope !== undefined && !(SLOPE_CHOICES as readonly unknown[]).includes(v.slope)) throw new Error("A slope chart compares rows against the period before or a year earlier, or several Metrics.");
   // How a Goal tile draws its Scale (spec 0124): one of two words, never other text.
   if (v.scaleAs !== undefined && v.scaleAs !== "bar" && v.scaleAs !== "gauge") throw new Error("A Goal tile shows its Scale as a bar or a gauge.");
+  // The Scale a Then and now draws (spec 0124): an opaque key of 16 hex characters; cleanRatingSource keeps it only where it means something, keepThenNowScale only when a Rating the person chose or sees is on that Scale.
+  if (v.thenNowScale !== undefined && (typeof v.thenNowScale !== "string" || !/^[0-9a-f]{16}$/.test(v.thenNowScale))) throw new Error("A Then and now draws one Scale.");
   // The one cadence a Goals heatmap draws (spec 0124): a known period word, never other text.
   if (v.heatmapPeriod !== undefined && !(PERIODS as readonly unknown[]).includes(v.heatmapPeriod)) throw new Error("A Goals heatmap draws a day, week, month, quarter or year.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
@@ -253,7 +256,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   // "All Metrics tagged X" (spec 0038) replaces the list: nothing is stored of the Metrics the person sees now.
   if (await checkTagSource(actor, source.template, s)) metricIds = [];
   // "All Ratings I may see" (Goals overview, spec 0124) is kept as a setting and no list, like a Tag.
-  if (cleanRatingSource(source.template, s)) metricIds = [];
+  if (await settleRatingSettings(actor, source.template, s, metricIds)) metricIds = [];
   // A widget of a Workspace's View Design draws the design as the Workspace keeps it, never one the browser made up.
   if (source.template === "design") s.design = await allowedDesign(actor, s.design);
   else delete s.design;
@@ -272,7 +275,7 @@ async function droppedSpec(actor: Actor, source: DropSource) {
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
   const t = templateOf({ template: source.template, settings: s });
   // A new Goals overview is called by its own name unless a person typed one: it has no single Metric whose name could stand for it.
-  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (holdsManyRatings(source.template) ? TEMPLATES[source.template as "goals-overview"].label : null);
+  const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (holdsManyRatings(source.template) ? TEMPLATES[source.template].label : null);
   return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, typed), w: t.size.w, h: t.size.h };
 }
 
@@ -388,6 +391,14 @@ async function assertNewMetricsConfirmed(actor: Actor, cur: { dashboard_id: numb
   await assertRevealConfirmed(actor, { type: "dashboard", id: cur.dashboard_id }, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings).filter((m) => !had.has(m)), confirmReveal, expectedCount);
 }
 
+/** Cleans the Rating settings a browser sent (the "all" source, the Scale of a Then and now) and says whether the stored list of Metrics must be empty. */
+async function settleRatingSettings(actor: Actor, template: string, settings: WidgetSettings | undefined, metricIds: readonly number[] | undefined, current: readonly number[] | undefined = undefined): Promise<boolean> {
+  if (!settings) return false;
+  const all = cleanRatingSource(template, settings);
+  await keepThenNowScale(actor, settings, all, metricIds ?? current ?? []);
+  return all;
+}
+
 /** Changes a widget's template, settings, title or Metrics (including Free Layouts and composed stories). */
 export async function updateWidget(actor: Actor, id: number, patch: { template?: TemplateId; settings?: WidgetSettings; title?: string | null; metricIds?: number[] }, opts: { confirmReveal?: boolean; expectedCount?: number;
   /** Set only by the core (`setWidgetMetrics`), never from a browser: Metrics already on the widget need no sight of the actor's to stay. */ keepUnseen?: boolean } = {}) {
@@ -417,7 +428,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings && !tagged && tagSourceId(cur.settings) && !metricIds?.length) throw new Refused("Pick the Metrics to show instead of the Tag.");
   if (patch.template && !newSettings && tagSourceId(cur.settings) && !takesTagSource({ template, settings: cur.settings })) throw new Refused("A widget that shows a Tag changes only to a view of a list of Metrics. Fix its list first.");
   if (tagged || (patch.template && !newSettings && tagSourceId(cur.settings))) metricIdsNow = [];
-  if (newSettings && cleanRatingSource(template, newSettings)) metricIdsNow = [];
+  if (await settleRatingSettings(actor, template, newSettings, metricIds, cur.metric_ids)) metricIdsNow = [];
   // A Funnel is an ordered list of 2 to 8 different Metrics (spec 0117): checked on the server whatever the browser sent.
   assertFunnelList(template, metricIdsNow, cur.metric_ids, patch.template);
   if (metricIdsNow || newSettings) await assertSeesNewMetrics(actor, cur, widgetMetricIds(metricIdsNow ?? cur.metric_ids ?? [], newSettings), opts.keepUnseen);

@@ -316,12 +316,27 @@ async function underPackNames(ws: string, rows: (TeamTemplate & { pack_install_i
 /** The note extract of each visible Rating's latest period, by Metric id; none when no Rating is visible. Each entry keeps its period and the
  * note's id (a Snapshot keeps the words with both, so erasing the note for good can find them). The reading is `liveGoalNotes`'. */
 async function goalNotes(actor: Actor, visible: Metric[], series: CanvasData["series"]): Promise<CanvasData["goals"] | undefined> {
-  const { ratedValues } = await import("./rating-reader");
-  const rated = visible
-    .filter((m) => m.kind === "rating")
-    .flatMap((m) => { const period = ratedValues(series[m.slug] ?? []).at(-1)?.period; return period ? [{ id: m.id, period }] : []; });
-  if (!rated.length) return undefined;
-  return liveGoalNotes(actor, Object.fromEntries(rated.map((r) => [r.id, { note: null, period: r.period }])));
+  const { ratedValues, isNotApplicable } = await import("./rating-reader");
+  const ratings = visible.filter((m) => m.kind === "rating");
+  if (!ratings.length) return undefined;
+  // The series leave Not applicable out (rating-reader.ts), so a Rating whose latest answer is one would read as "no check-in" or show an earlier Step. The latest
+  // observation is read for the Ratings the viewer sees only (the list is already sight-checked; a period waiting for approval or rejected is not read either)
+  // and, when it is Not applicable and not older than the series, the entry says so (`na`) and takes that period, so its note is the note of that period.
+  const { getRecentObservations } = await import("./workspace-data");
+  const latest = new Map<number, { period: string; value: number }>();
+  for (const o of await getRecentObservations(actor.workspaceId, 1, ratings.map((m) => m.id))) {
+    const had = latest.get(o.metric_id);
+    if (!had || o.period_start > had.period) latest.set(o.metric_id, { period: o.period_start, value: o.value });
+  }
+  const entries: NonNullable<CanvasData["goals"]> = {};
+  for (const m of ratings) {
+    const step = ratedValues(series[m.slug] ?? []).at(-1)?.period;
+    const a = latest.get(m.id);
+    if (a && isNotApplicable(a.value) && a.period >= (series[m.slug]?.at(-1)?.period ?? "")) entries[m.id] = { note: null, period: a.period, na: true };
+    else if (step) entries[m.id] = { note: null, period: step };
+  }
+  if (!Object.keys(entries).length) return undefined;
+  return liveGoalNotes(actor, entries);
 }
 
 /** How many Goal entries are looked up for a note at one time; the rest keep their Step and period and show no note. */
@@ -338,7 +353,7 @@ export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData[
   const withPeriod: [number, string][] = [];
   for (const [key, g] of Object.entries(goals)) {
     const id = Number(key);
-    out[id] = { note: null, ...(g.period ? { period: g.period } : {}) };
+    out[id] = { note: null, ...(g.period ? { period: g.period } : {}), ...(g.na ? { na: true as const } : {}) };
     if (g.period && withPeriod.length < GOAL_NOTE_LOOKUPS) withPeriod.push([id, g.period]);
   }
   if (!withPeriod.length) return out;
@@ -349,7 +364,7 @@ export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData[
   await Promise.all(withPeriod.filter(([id, p]) => has.has(`${id}:${p}`)).map(async ([id, p]) => {
     const notes = (await currentValueNotes(actor, id, [p]))[p] ?? [];
     const note = firstSentence(notes[0]?.words);
-    out[id] = { note, period: p, ...(note ? { noteId: notes[0].id } : {}) };
+    out[id] = { note, period: p, ...(goals[id]?.na ? { na: true as const } : {}), ...(note ? { noteId: notes[0].id } : {}) };
   }));
   return out;
 }

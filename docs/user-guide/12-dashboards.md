@@ -182,6 +182,29 @@ A **Goals overview** shows many Ratings in one glance. At the top a bar is split
 
 Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all my Ratings** shows every Rating you can see, and is worked out again each time it is drawn, so a Rating shared with you later appears and one you lose sight of is gone, with no trace of it in the names or counts. Or tick up to 24 Ratings and add **the ticked Ratings**; one you may not see is left out for you. A Goals overview is left out when a Dashboard is saved as a template or a Starter Kit, and the window lists it. A Goals overview of **all my Ratings** is not shown in a View Link or a Snapshot, because they carry only the Ratings they were made with; one with ticked Ratings is shown as usual.
 
+### A Check-in status
+
+A **Check-in status** shows who has checked in on your Ratings. At the top a line says how many are done ("5 of 7 checked in this period"). Below, every Goal is listed with the people expected to answer and where it stands, in words: "Done Tue", "Due today", "Due tomorrow", "3 days late". A Goal with no schedule says "no schedule". Press a row to open that Rating's page. On a phone the words sit under the name.
+
+Add it from the widget panel under **Goals** (paid plans, like the Goals overview): **all my Ratings** or **the ticked Ratings** (up to 24). It uses the schedule the Rating already has (its Workflow and its Submitters); nothing new to set up. A Rating you may not see is not in the list or the count. A person is named only if you may see them, and a Guest sees nothing in it at all. A value that is waiting for approval does not count as checked in yet. A Check-in status is never shown in a View Link, a deck slide or a free layout, and a Snapshot keeps only the count, not who is late. It is left out when a Dashboard is saved as a template or a Starter Kit.
+
+### A Below target widget
+
+A **Below target** widget lists only the Goals that have a Target and have not reached it, the furthest away first. Each row shows the Goal's name (press it to open its page), how many Steps short it is ("2 Steps short"; Steps on its Scale, never a percentage), the Target and where it is now ("Target: On track or better · now Off track"), and a small bar of the Scale with a short tick above the Target's Step and a ring around today's Step. A line under the list says how many Goals have no Target ("3 Goals have no target") and how many with a Target have met it; Goals marked Not applicable or with no check-in yet are left out and counted. On a phone the "Steps short" words move under the name. Add it from the widget panel under **Goals** (paid plans): **all my Ratings** or the ticked Ratings, as for the Goals overview; it shows only Ratings you can see, and is left out of templates, Starter Kits and (for **all my Ratings**) View Links and Snapshots, as the overview is.
+
+### What changed
+
+**What changed** lists the Goals whose latest Step moved since the previous check-in on the same Scale: first the ones that went down, then those that went up. Each row has the Goal's name (press it to open the Rating's page), the move in words ("On track to At risk"), the word **down** or **up** next to an arrow, so it reads without colour, and the first sentence of the note left with the latest check-in, if you may see that note. A Goal that has just had its first Step is marked **new**, and one that answered Not applicable after a Step is marked **now not applicable**; neither counts as down or up. Below the list a line says how many Goals stayed the same (**4 unchanged**), as a number only. On a phone it is one column; long names and notes wrap.
+
+Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all my Ratings** takes every Rating you can see, worked out again each time it is drawn, so a Rating you may not see leaves no trace in the list or the count. Or tick up to 24 Ratings and add **the ticked Ratings**. It is left out of a template or a Starter Kit like the Goals overview, and **all my Ratings** is not shown in a View Link or a Snapshot.
+
+### Then and now
+
+**Then and now** shows how your Goals moved this quarter. A slope chart has the start of the quarter on the left and now on the right, with the Steps of the Scale in words down the side. Each Goal is one line, in the colour of where it ended (good, middling or bad), with a dot at both ends. Under the chart a list says the same in words ("Delivery: At risk to On track"); press a row to open that Rating's page. On a phone the chart fits the width, and on the narrowest phones the Step words beside it are dropped because the list carries the meaning.
+
+The start of the quarter is the latest check-in on or before the day the quarter began, in your Workspace's own quarters. A Goal that had none then starts from its first check-in after it, and the list says so. A Goal with only one check-in, with nothing new since the quarter began, or with Not applicable at either end is not drawn; it is listed in words with the reason.
+
+One chart holds Ratings of one Scale only, because lines on one axis must mean the same thing. Ratings with other Steps, other words or the other direction (Polarity) are never drawn on it; add one Then and now for each Scale. Add it from the widget panel under **Goals** (paid plans, like the Goal tile): **all Ratings on** a Scale shows every Rating you can see with that Scale, worked out again each time it is drawn, so one you lose sight of is gone with no trace in the names; or tick up to 24 Ratings of one Scale and add **the ticked Ratings**. Then and now is left out when a Dashboard is saved as a template or a Starter Kit. One of **all Ratings** is not shown in a View Link or a Snapshot, because they carry only the Ratings they were made with.
 ### A Goals heatmap
 
 A **Goals heatmap** shows how many Ratings went over the last 8 periods. Every row is a Goal, every column a period, and each cell has the colour of that period's Step with the Step written in it (the number, or Y, M or N for Yes, Maybe and No), so colour is never the only sign. A dashed empty cell means nobody checked in; a grey "n/a" means Not applicable. Under each Goal's name its Scale is written in small words, and pressing the row opens that Rating's page.
@@ -516,7 +539,7 @@ To step through Widgets, use the arrow keys, the space bar, Page Up and Page Dow
 | **What it is for** | One line, such as "The monthly numbers for one region". |
 | **Places to fill** | One Slot for each Metric, however many Widgets show it; a Widget of all Metrics tagged X becomes one "one or more" Slot called "Tagged Metrics" (rename it if you like, but everyone in the Workspace reads the name), since a template names no Tag. "Now:" says which Metric it holds. Give each a name, such as "Revenue metric"; an empty one is called "Metric 1", "Metric 2" and so on. The whole Workspace reads these names, also people who cannot see the Metrics, so the fields start empty. |
 
-A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles, Goals overviews, Goals heatmaps and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
+A Widget whose Tag you cannot see is left out as well. Note widgets, Goal tiles, Goals overviews, Below target widgets, What changed widgets, Check-in statuses, Then and now charts, Goals heatmaps and Free layouts are left out, and the window lists them. Press **Save template**. Anyone in the Workspace can then pick it under **A template** in the New dashboard window.
 
 ## Sharing
 
