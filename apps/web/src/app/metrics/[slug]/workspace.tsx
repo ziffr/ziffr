@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { MessageSquarePlus, MousePointerClick, X } from "lucide-react";
 import { LazyMetricChart } from "@/components/lazy-metric-chart";
 import { JudgementLine } from "@/components/judgement-line";
@@ -58,6 +58,19 @@ export function MetricWorkspace({
   const [pending, start] = useTransition();
   const point = points.find((p) => p.period === selected);
 
+  // The box opens under the chart, often below the window: bring it fully on screen (clear of the bottom tab bar, see scroll-mb below), and move focus into it.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!selected || !el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const field = el.querySelector<HTMLElement>("textarea") ?? el;
+    field.focus({ preventScroll: true });
+    // After layout, so the measured box is the final one.
+    const frame = requestAnimationFrame(() => el.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" }));
+    return () => cancelAnimationFrame(frame);
+  }, [selected]);
+
   const pick = (period: string) => {
     setSelected(period);
     const v = points.find((p) => p.period === period)?.value;
@@ -83,7 +96,15 @@ export function MetricWorkspace({
       {/* On a phone only, under the chart, where the thumb is: the wide-screen hint sits above it. Space is kept so nothing moves. */}
       {points.length > 0 && <p className="mt-2 min-h-5 text-sm text-muted-foreground sm:hidden">Tap a point on the chart to ask someone about it</p>}
       {selected && point && (
-        <div className="mt-3 rounded-[var(--radius-control)] border border-border bg-muted p-3">
+        <div
+          ref={box}
+          tabIndex={-1}
+          role="group"
+          aria-label="New Action about this point"
+          onKeyDown={(e) => { if (e.key === "Escape") setSelected(null); }}
+          // scroll-mb keeps it above the fixed bottom tab bar (3.25rem + safe area) on a phone.
+          className="mt-3 scroll-mb-4 rounded-[var(--radius-control)] border border-border bg-muted p-3 outline-none max-md:scroll-mb-[calc(4.5rem+env(safe-area-inset-bottom))]"
+        >
           <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
             <MessageSquarePlus className="size-4 text-primary" />
             <span className="font-medium">New Action about {periodLabel(selected, metric.period, yearStart)}</span>

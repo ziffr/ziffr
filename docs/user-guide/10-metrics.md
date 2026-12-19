@@ -377,7 +377,7 @@ The chart draws the Metric's values over time. It opens on the **last 12 months*
 
 Where the Metric has [Planned values](#the-targets-tab) for periods after its last value, the chart draws them as a dashed line that continues from the last value, with the legend entry "Planned values" (the Forecast, which Ziffr works out itself, is a separate dashed line in grey). They are not judged against the target.
 
-**Click (on a phone, tap) a point to ask someone about it.** On a phone the same words sit under the chart: "Tap a point on the chart to ask someone about it". A small box opens, "New Action about" that period, with the value:
+**Click (on a phone, tap) a point to ask someone about it.** On a phone the same words sit under the chart: "Tap a point on the chart to ask someone about it". A small box opens, "New Action about" that period, with the value. It always scrolls fully into view, above the tab bar on a phone, and the cursor is already in the question; **Esc** closes it:
 
 | Option | What it does |
 | --- | --- |
