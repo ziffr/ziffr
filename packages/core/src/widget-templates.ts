@@ -10,7 +10,7 @@ export type TemplateDef = {
   id: TemplateId;
   label: string;
   blurb: string;
-  kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide" | "goal" | "goals" | "changes" | "streak" | "variance";
+  kind: "metric" | "analysis" | "story" | "layout" | "note" | "slide" | "goal" | "goals" | "changes" | "streak" | "variance" | "overdue";
   /** Templates that draw a Breakdown (a Finding of one period's, or a View of every period's): offered only for a Metric that has one. */
   needsBreakdown?: boolean;
   /** The metrics it asks for when it is added (GLOSSARY: Slot); none for a free layout or a note, which start empty. */
@@ -79,6 +79,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   // The Goals heatmap (spec 0124): Goals by periods of ONE cadence (settings.heatmapPeriod), a tone with the Step written in each cell.
   "goals-heatmap": { id: "goals-heatmap", label: "Goals heatmap", blurb: "Every Goal by period, each cell in the colour of its Step: for a quarterly review.", kind: "goals", slots: [{ label: "Ratings", multiple: true }], size: { w: 8, h: 11 }, settings: {} },
   // What changed for Metrics (spec 0126): the Metrics that moved furthest outside their own usual range in a window the viewer chooses. Many Metrics, or all the viewer may see (settings.metricSource). Offered by its own group of the picker, never in the Metric styles.
+  // Overdue board (spec 0126): values late or due soon on Metrics with a Workflow, by the Workspace's day. Names people, so never in a View Link. Offered by its own card, never in the Metric styles.
+  "overdue-board": { id: "overdue-board", label: "Overdue board", blurb: "Which values are late, due today or due soon, with who is asked and how many days late. Only Metrics with a Workflow.", kind: "overdue", slots: [{ label: "Metrics", multiple: true }], size: { w: 6, h: 11 }, settings: {} },
   "what-changed": { id: "what-changed", label: "What changed", blurb: "The Metrics that moved most against their own history this week or this month, with how unusual each move is. Never why.", kind: "changes", slots: [{ label: "Metrics", multiple: true }], size: { w: 6, h: 11 }, settings: { changeWindow: "week" } },
   // Streak (spec 0126): per Metric with a Target the last 12 finished periods as marks and the run of periods on target. Chosen Metrics only (never "all I may see"). Offered by its own card in the Metrics group of the picker, never in the Metric styles.
   streak: { id: "streak", label: "Streak", blurb: "How many periods in a row a Metric has been on target: the last 12 as marks, with the longest run.", kind: "streak", slots: [{ label: "Metrics with a Target", multiple: true }], size: { w: 6, h: 9 }, settings: {} },
@@ -103,7 +105,7 @@ export const templatesFor = (hasBreakdown: boolean) => [...METRIC_TEMPLATES, ...
  * Design, which is offered by its own name (GLOSSARY: View Design), and the Note Widget, which draws none and is
  * offered by itself. */
 // A pinned analysis is not offered here either: it is made from a result ("Save as widget" on the Analysis Canvas), with its recipe filled.
-export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout" && t.kind !== "goal" && t.kind !== "goals" && t.kind !== "changes" && t.kind !== "streak" && t.kind !== "variance");
+export const OFFERED_TEMPLATES = Object.values(TEMPLATES).filter((t) => t.id !== "design" && t.id !== "analysis" && t.kind !== "slide" && t.kind !== "note" && t.kind !== "layout" && t.kind !== "goal" && t.kind !== "goals" && t.kind !== "changes" && t.kind !== "streak" && t.kind !== "variance" && t.kind !== "overdue");
 
 /** Whether a view of this name exists. Only the list's own entries count: the name may come from a browser, and
  * "constructor" is `in` every object. */

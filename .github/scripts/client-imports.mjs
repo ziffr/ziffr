@@ -36,6 +36,8 @@ const PURE = new Set([
   "streak",
   // Variance table (spec 0126): pure rules, no database, no Actor.
   "variance-table",
+  // The Overdue board rules (spec 0126): pure days and ordering, no database.
+  "overdue-board-rules",
 ]);
 
 const files = [];
