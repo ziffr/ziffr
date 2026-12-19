@@ -74,7 +74,7 @@ export type LoopDeps = {
 };
 
 /** Said, before the answer, where the earlier messages could not be read. */
-export const NO_HISTORY_WORDS = "I could not look at our earlier messages, so I answer this one on its own.";
+const NO_HISTORY_WORDS = "I could not look at our earlier messages, so I answer this one on its own.";
 /** The words of the one turn that is stored for a proposal: no value, no Metric (spec 0128). */
 const PROPOSAL_REMEMBERED = "I prepared a change for you to confirm.";
 /** The most the earlier turns may take of the model's reading allowance (about 3 characters a token). */
