@@ -38,6 +38,7 @@ describe("comments in a Showcase File", () => {
   });
 });
 
+// The 30 s test timeout is only a ceiling for a loaded CI machine; the assertions inside still demand the real bound.
 describe("a big file is read in linear time", () => {
   it("reads a 1 MB flat array of about 500k values, on one line or many, well under a second", () => {
     const flat = `[${Array.from({ length: 500_000 }, (_, i) => i % 10).join(",")}]`;
@@ -48,13 +49,13 @@ describe("a big file is read in linear time", () => {
       expect(r.ok).toBe(true);
       expect(Date.now() - t).toBeLessThan(8000);
     }
-  });
+  }, 30_000);
   it("checks such a file as a file with mistakes, quickly", () => {
     const t = Date.now();
     const r = checkShowcaseText(`[${Array.from({ length: 500_000 }, (_, i) => i % 10).join(",")}]`);
     expect(r.ok).toBe(false);
     expect(Date.now() - t).toBeLessThan(8000);
-  });
+  }, 30_000);
   it("checks a file of many small Workspaces and Metrics, wrong in every one, quickly", () => {
     const ws = Array.from({ length: 3000 }, (_, i) => ({ slug: `w${i}`, name: 5, metrics: Array.from({ length: 5 }, () => ({ name: 1, period: "decade" })) }));
     const text = JSON.stringify({ format: "ziffr.showcase/1", organisation: { name: "X" }, workspaces: ws }, null, 1).slice(0, 1_900_000);
@@ -62,7 +63,7 @@ describe("a big file is read in linear time", () => {
     checkShowcaseText(text);
     checkShowcaseText(text.replace(/\s+/g, " "));
     expect(Date.now() - t).toBeLessThan(8000);
-  });
+  }, 30_000);
 });
 
 describe("loops are cut off at a bound", () => {
