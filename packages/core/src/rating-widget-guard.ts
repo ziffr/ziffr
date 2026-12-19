@@ -137,25 +137,38 @@ export function holdsNamerShape(document: unknown, depth = NAMER_DEPTH): boolean
   return Object.values(store).some((r) => isNamer(r) || (r?.type === "ziffr-widget" && holdsNamerShape((shapeSettingsOf(r) as { canvas?: { document?: unknown } } | undefined)?.canvas?.document, depth - 1)));
 }
 
-/** A slide document without its Check-in status shapes: they name people, so no View Link carries one (spec 0124). Free layouts
- * nested in a widget are cleaned too, a few levels deep. The original is not changed. */
-export function withoutNamerShapes<T>(document: T, depth = NAMER_DEPTH): T {
+/** A slide document without the shapes `drop` picks, also in free layouts nested in a widget (a few levels deep). The original is not changed. */
+function withoutShapes<T>(document: T, drop: (r: Rec | undefined) => boolean, depth = NAMER_DEPTH): T {
   const doc = document as { store?: Record<string, Rec> } | null;
   if (!doc?.store || typeof doc.store !== "object") return document;
   let changed = false;
   const store: Record<string, Rec> = {};
   for (const [k, r] of Object.entries(doc.store)) {
-    if (isNamer(r)) { changed = true; continue; }
+    if (drop(r)) { changed = true; continue; }
     if (r?.type === "ziffr-widget" && depth > 0) {
       const raw = r.props?.settings;
       const inner = shapeSettingsOf(r);
-      const cleaned = settingsWithoutNamers(inner, depth - 1);
-      if (cleaned !== inner) { changed = true; store[k] = { ...r, props: { ...r.props, settings: typeof raw === "string" ? JSON.stringify(cleaned) : cleaned } }; continue; }
+      const canvas = (inner as { canvas?: { document?: unknown } } | null | undefined)?.canvas;
+      const cleanedDoc = canvas?.document ? withoutShapes(canvas.document, drop, depth - 1) : undefined;
+      if (canvas && cleanedDoc !== canvas.document) {
+        const cleaned = { ...(inner as object), canvas: { ...canvas, document: cleanedDoc } };
+        changed = true; store[k] = { ...r, props: { ...r.props, settings: typeof raw === "string" ? JSON.stringify(cleaned) : cleaned } }; continue;
+      }
     }
     store[k] = r;
   }
   return changed ? ({ ...doc, store } as T) : document;
 }
+
+/** A slide document without its Check-in status shapes: they name people, so no View Link carries one (spec 0124). Free layouts
+ * nested in a widget are cleaned too, a few levels deep. The original is not changed. */
+export const withoutNamerShapes = <T>(document: T, depth = NAMER_DEPTH): T => withoutShapes(document, isNamer, depth);
+
+const isAllRatings = (r: Rec | undefined) => r?.type === "ziffr-widget" && readsAllRatings(typeof r.props?.template === "string" ? r.props.template : null, shapeSettingsOf(r));
+
+/** A slide document without the shapes that read "all Ratings I may see" (any widget of many Ratings with that source): a View Link
+ * carries only the Ratings it was made with, so such a shape would show a partial list under a title that says all. Nested layouts too. */
+export const withoutAllRatingShapes = <T>(document: T, depth = NAMER_DEPTH): T => withoutShapes(document, isAllRatings, depth);
 
 /** A widget's settings with the Check-in status shapes of a free layout it holds taken out (the same rule, for a canvas inside a widget). */
 export function settingsWithoutNamers<T>(settings: T, depth = NAMER_DEPTH): T {
