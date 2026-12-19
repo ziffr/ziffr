@@ -89,8 +89,8 @@ describe("a What changed widget", () => {
     expect(row.settings).toMatchObject({ ratingSource: "all" });
     expect(row.title).toBeTruthy();
     const wid = (await openOne("widgets", t.w.id, row)) as never;
-    expect(wid).toMatchObject({ title: "What changed" });
-    expect(toDashboardTemplate([wid], []).leftOut).toEqual(["What changed"]);
+    expect(wid).toMatchObject({ title: "Goals: what changed" });
+    expect(toDashboardTemplate([wid], []).leftOut).toEqual(["Goals: what changed"]);
     expect((await buildView("dashboard", dash))?.widgets?.map((w) => w.id)).toEqual([]);
     process.env.ZIFFR_CLOUD_KEY = KEY;
     await setCloudFeatureSize({ cloud: true }, { size, values: { goals_ratings: false } });

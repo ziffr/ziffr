@@ -16,9 +16,9 @@ export async function whatChanged(actor: Actor, pick: { metricIds?: unknown; met
   const all = pick.metricSource === "all";
   const chosen = Array.isArray(pick.metricIds) ? pick.metricIds : [];
   if (chosen.length > WHAT_CHANGED_PICK_MAX || !chosen.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Forbidden(`Ask for at most ${WHAT_CHANGED_PICK_MAX} Metrics by id.`);
-  const { getMetrics } = await import("./workspace-data"); // lazy, as the Goals readers do
-  const { visibleMetricIds } = await import("./access");
   const ws = actor.workspaceId;
+  // Lazy imports, as the Goals readers do: access.ts imports the loaders, which import much.
+  const [{ getMetrics }, { visibleMetricIds }] = await Promise.all([import("./workspace-data"), import("./access")]);
   const metrics = await getMetrics(ws);
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   const only = new Set<number>(chosen as number[]);
