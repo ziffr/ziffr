@@ -147,7 +147,7 @@ describe("markers: abuse", () => {
 
   it("length: text over the cap stops at a sentence and says so; huge input is bounded", async () => {
     const long = Array.from({ length: 40 }, (_, i) => `Orders is a fine Metric number ${i % 2 ? "alpha" : "beta"} indeed.`).join(" ");
-    const r = await checkDialogText(long, base, writer(), { maxChars: 200 });
+    const r = await checkDialogText(long, base, writer(), { knownNames: [], maxChars: 200 });
     expect(r.text.length).toBeLessThanOrEqual(200 + UNCHECKED.length + 2);
     expect(r.text.endsWith(`${UNCHECKED}.`)).toBe(true);
     const huge = await run(`Orders are {{figure:orders:latest}}. ${"x ".repeat(50_000)}`);
@@ -442,9 +442,32 @@ describe("tenth review: one, Han numerals, known names", () => {
     expect((await strict("This is one of the Metrics.")).unchecked).toBe(false);
   });
   it("without knownNames a typed count is refused; with them it is allowed", async () => {
-    expect((await checkDialogText("3 Metrics are late.", base, writer(), { lang: "en" })).unchecked).toBe(true);
+    expect((await checkDialogText("3 Metrics are late.", base, writer(), { lang: "en" } as never)).unchecked).toBe(true);
     expect((await strict("3 Metrics are late.")).unchecked).toBe(false);
     expect((await strict("Churn has 3 Metrics.")).unchecked).toBe(true);
+  });
+});
+
+describe("eleventh review: lower-case Roman words fail closed", () => {
+  const strict = (x: string) => checkDialogText(x, base, writer(), { lang: "en", knownNames: [] });
+  it("every lower-case Roman match is refused unless an ordinary word with nothing unit-like after it", async () => {
+    for (const x of ["Orders is xii.", "Revenue is xii EUR.", "Revenue is xii \u20ac.", "We lost xii people.", "Wir haben xii Kunden.", "A mix EUR.", "A mix Metrics."]) expect((await strict(x)).unchecked, x).toBe(true);
+    for (const x of ["We did it all.", "A mix of ideas.", "A mild week."]) expect((await strict(x)).unchecked, x).toBe(false);
+  });
+});
+
+describe("twelfth review: required names, settled like the sentence", () => {
+  const withNames = (x: string, names: string[], f: MarkerFacts = base) => checkDialogText(x, f, writer(), { lang: "en", knownNames: names });
+  it("without knownNames every typed count is refused, article forms too", async () => {
+    for (const x of ["Churn rose to one.", "Churn is now one.", "3 Metrics are late."]) expect((await checkDialogText(x, base, writer(), { lang: "en" } as never)).unchecked, x).toBe(true);
+  });
+  it("names with markup characters and double spaces are matched like the sentence", async () => {
+    for (const [name, x] of [["Net_Revenue", "Net Revenue rose by 3 Metrics."], ["Open|Deals", "Open Deals: 3 Metrics."], ["Sales #", "Sales has 3 Metrics."], ["[Leads] A", "Leads A has 3 Metrics."], ["Late  Orders", "Late Orders has 3 Metrics."]]) expect((await withNames(x, [name])).unchecked, x).toBe(true);
+    expect((await withNames("Two Metrics are late.", ["Net_Revenue"])).unchecked).toBe(false);
+  });
+  it("a name that loses content or is too short fails closed for typed counts", async () => {
+    for (const name of ["evil.example", "@@", "x", "_#_"]) expect((await withNames("3 Metrics are late.", [name])).unchecked, name).toBe(true);
+    expect((await withNames("Metrics are late.", ["evil.example"])).unchecked).toBe(false);
   });
 });
 

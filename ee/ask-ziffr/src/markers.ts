@@ -31,7 +31,8 @@ type ShownFigure = { kind: "figure" | "change" | "target" | "typed" | "takeaway"
 /** The checked reply: its text, the figures shown, and whether any sentence was replaced (all=true when every sentence was, so the caller adds the Metric link). */
 export type MarkerResult = { text: string; shown: ShownFigure[]; unchecked: boolean; allUnchecked: boolean; markers: number };
 /** How the reply is checked: the language of Ziffr's fixed words and numbers (the Workspace's Number Style), and the length cap. */
-export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number; strictTyped?: boolean; knownNames?: string[] };
+/** Options of the figure check. In strict mode (the default) `knownNames` is required: the complete list of Metric names and Other Names the asker may see (an empty list says the Workspace has none); without it typed counts are refused. */
+export type MarkerOptions = { lang?: "en" | "de"; maxChars?: number } & ({ strictTyped?: true; knownNames: string[] } | { strictTyped: false; knownNames?: string[] });
 
 const MARKER = /\{\{(?:(figure|change|target):([a-z0-9-]{1,120}):(\d{4}-\d{2}-\d{2}|latest)|takeaway:(t\d{1,3}))\}\}/g;
 // Brace look-alikes that NFKC does not fold to `{` or `}`; the ASCII braces and these are never allowed to stay in a sentence.
@@ -158,11 +159,15 @@ export const STRICT_TYPED = true;
 /** Ziffr object nouns that make a small typed number a count of Ziffr things, not a figure ("3 Metrics are late"); a short fixed list, English and German. */
 // A word that is a valid Roman numeral in lower case ("xii customers"); invalid ones ("did", "mix") are ordinary words.
 const ROMAN_LOWER = /(?<![\p{L}\p{N}])(?=[ivxlcdm]{2,}(?![\p{L}\p{N}]))m{0,4}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})(?![\p{L}\p{N}])/iu;
-/** Whether a lower-case Roman numeral stands as a number: a Ziffr count noun, a unit word, a percent sign or a plural noun follows it directly ("xii Metrics", "xii customers"); "mix", "did", "mild" alone pass. */
+/** Ordinary English and German words that are also valid lower-case Roman numerals; any other lower-case Roman word is refused. */
+const ROMAN_WORDS = new Set(["mix", "mild", "mill", "mid", "did", "dim", "civil", "vivid", "livid", "mimic", "vim", "lid", "dill"]);
+/** Whether a lower-case Roman numeral stands as a number: fail closed, every match is refused unless it is an ordinary word from the short list above and no count noun, unit word, ISO code, currency sign or %/\u2030 follows it. */
 const romanWordCount = (s: string): boolean => {
   for (const m of s.matchAll(new RegExp(ROMAN_LOWER.source, "giu"))) {
+    if (!ROMAN_WORDS.has(m[0].toLowerCase())) return true;
     const rest = s.slice(m.index! + m[0].length);
-    if (COUNT_NOUN.test(rest) || UNIT_WORDS.test(rest) || /^\s*%/.test(rest) || /^\s+\p{L}{2,}s(?![\p{L}])/u.test(rest)) return true;
+    const code = /^\s*([A-Za-z]{3})(?![A-Za-z])/.exec(rest)?.[1];
+    if (COUNT_NOUN.test(rest) || UNIT_WORDS.test(rest) || /^\s*(?:\p{Sc}|[%\u2030])/u.test(rest) || (code && isSign(code))) return true;
   }
   return false;
 };
@@ -182,13 +187,24 @@ function markerNeighbourBad(before: string, after: string): boolean {
 }
 
 /** The strict check, closed and simple: no period or date stripping at all (periods come through markers), so a typed year or day is just a typed number and is refused. Allowed only: a plain ASCII count 0 to 10 (digit or word) with a Ziffr count noun directly after it, no sign, no unit beside it, and no Metric of the Workspace (read or not) named in the sentence. */
+/** Text settled the way the reader sees it: markup stripped, NFKC, punctuation spacing and whitespace collapsed; used for the sentence and for every Metric name alike. */
+const settle = (x: string): string => stripMarkup(x).normalize("NFKC").replace(/\s+/g, " ").replace(/\s+([.,;:!?)])(?=\s|$)/g, "$1").replace(/\(\s+/g, "(").trim();
+const letters = (x: string): number => (x.match(/[\p{L}\p{N}]/gu) ?? []).length;
+
 function strictTyped(sentence: string, facts: MarkerFacts, known?: string[]): ShownFigure[] | null {
-  const s = plain(sentence).normalize("NFKC");
+  const s = settle(sentence);
   // Two digit runs with up to three other non-letter characters between them are one written number ("5,000", "5·000", "1 0 0 0", "7/10"): refused.
   if (/9[^\p{L}9]{1,3}9/u.test(s.replace(/\p{N}+/gu, "9"))) return null;
   if (HAN_NUMERAL.test(s) || MAGNITUDE.test(s) || MULTIPLES.test(s) || ROMAN.test(s) || romanWordCount(s) || NUMBER_WORDS.test(s.replace(SMALL_RE, " "))) return null;
-  // Names: every Metric in this turn's facts (read or not) plus `knownNames`, the complete list the asker may see, matched after the same plain() step as the sentence.
-  const names = [...[...facts.metrics.values()].flatMap((f) => [f.name, ...(f.otherNames ?? [])]), ...(known ?? [])].map((n) => plain(n).normalize("NFKC").trim()).filter((n) => n.length >= 2);
+  // Names: every Metric in this turn's facts (read or not) plus `knownNames`, settled exactly like the sentence. A name that loses letters or digits in that step, or ends up shorter than 2 characters, cannot be matched: typed counts then fail closed.
+  let nameLoss = false;
+  const names: string[] = [];
+  for (const raw of [...[...facts.metrics.values()].flatMap((f) => [f.name, ...(f.otherNames ?? [])]), ...(known ?? [])]) {
+    const n = settle(raw);
+    if (!raw.trim()) continue;
+    if (n.length < 2 || letters(n) < letters(plain(raw))) { nameLoss = true; continue; }
+    names.push(n);
+  }
   const named = names.some((n) => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(n)}(?![\\p{L}\\p{N}])`, "iu").test(s));
   const tokens: { text: string; start: number; end: number; article: boolean }[] = [];
   for (const m of s.matchAll(/\p{N}+/gu)) tokens.push({ text: m[0], start: m.index!, end: m.index! + m[0].length, article: false });
@@ -197,6 +213,8 @@ function strictTyped(sentence: string, facts: MarkerFacts, known?: string[]): Sh
     tokens.push({ text: m[0], start: m.index!, end: m.index! + m[0].length, article: low !== "eins" && SMALL_WORDS[low] === undefined });
   }
   if (tokens.length > MAX_TOKENS) return null;
+  // Without the complete list of names the asker may see, or with a name that cannot be matched, a typed count cannot be told from a figure of an unlisted Metric: fail closed, article forms included.
+  if (tokens.length && (!known || nameLoss)) return null;
   for (const t of tokens) {
     const rest = s.slice(t.end), before = s.slice(0, t.start);
     if (t.article) {
@@ -207,8 +225,7 @@ function strictTyped(sentence: string, facts: MarkerFacts, known?: string[]): Sh
     }
     const word = /^\p{L}/u.test(t.text);
     if (!word && !/^(?:\d|10)$/.test(t.text)) return null;
-    // Without the complete list of names the asker may see, a typed count cannot be told from a figure of an unlisted Metric: fail closed.
-    if (!known || named || signBefore(before) !== 0 || adjacentUnit(s, t.start, t.end).sign) return null;
+    if (named || signBefore(before) !== 0 || adjacentUnit(s, t.start, t.end).sign) return null;
     if (!COUNT_NOUN.test(rest)) return null;
   }
   return [];
@@ -330,7 +347,7 @@ async function expand(kind: string, slug: string, period: string, facts: MarkerF
 }
 
 /** Checks the model's final reply: expands exact markers from this turn's reads, checks every typed number, replaces any sentence that fails by one "I could not check part of this", and says which figures were shown. */
-export async function checkDialogText(raw: string, facts: MarkerFacts, w: MarkerWriter, opts: MarkerOptions = {}): Promise<MarkerResult> {
+export async function checkDialogText(raw: string, facts: MarkerFacts, w: MarkerWriter, opts: MarkerOptions): Promise<MarkerResult> {
   const lang = opts.lang ?? "en";
   const maxChars = opts.maxChars ?? MAX_REPLY_CHARS;
   const line = `${lang === "de" ? UNCHECKED_DE : UNCHECKED}.`;
