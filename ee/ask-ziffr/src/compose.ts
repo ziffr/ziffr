@@ -6,10 +6,18 @@ import type { Facts, MetricFact } from "./tools";
 
 /** Said in place of anything that could not be checked. */
 export const UNCHECKED = "I could not check part of this";
+/** Said in place of anything that could not be checked, in German. */
+export const UNCHECKED_DE = "Einen Teil davon konnte ich nicht prüfen";
+/** The language of Ziffr's own fixed words: the asker's (`languageOf` of the QUESTION, never of the model's text). */
+export type Lang = "en" | "de";
+/** The fixed could-not-check sentence in a language. */
+export const uncheckedLine = (lang: Lang): string => `${lang === "de" ? UNCHECKED_DE : UNCHECKED}.`;
 /** The fixed label over the model's own words. */
 export const READING_LABEL = "My reading (the assistant's words, not Ziffr's):";
 /** Said when nothing could be shown. */
 const NOTHING_FOUND = "I could not find that in the numbers you may see.";
+const NOTHING_FOUND_DE = "Das konnte ich in den Zahlen, die Sie sehen dürfen, nicht finden.";
+const READING_LABEL_DE = "Meine Einschätzung (Worte des Assistenten, nicht von Ziffr):";
 
 /** What the model asked to show: figures of Metrics (by slug, a period start or none for the latest) and Takeaways (by the reference a tool gave). */
 export type Plan = { items: ({ type: "figure"; metric: string; period: string | null } | { type: "takeaway"; ref: string })[]; reading: string | null };
@@ -33,24 +41,25 @@ export function parsePlan(input: unknown): Plan | null {
 }
 
 /** How figures are written: the Workspace's Number Style and period names (the loop hands these in from the core). */
-export type Writer = { value(f: MetricFact, v: number): string; period(f: MetricFact, start: string): string; resolve(f: MetricFact, day: string): Promise<string | null> };
+export type Writer = { value(f: MetricFact, v: number): string; period(f: MetricFact, start: string): string; resolve(f: MetricFact, day: string): Promise<string | null>; /** The Workspace's own label for a date a period marker names without a Metric ("November 2026" for the first of a month); without it the date is written as given. */ dateLabel?(day: string): string };
 
 /** One line for a figure, copied from the values the tools returned, or the words for a value that is missing. */
-async function figureLine(w: Writer, facts: Facts, metric: string, period: string | null): Promise<string | null> {
+async function figureLine(w: Writer, facts: Facts, metric: string, period: string | null, lang: Lang = "en"): Promise<string | null> {
+  const none = lang === "de" ? "kein Wert erfasst" : "no value recorded";
   const f = facts.metrics.get(metric);
   if (!f?.fetched) return null;
   const keys = [...f.values.keys()].sort();
   // "No value recorded" is said only for a period inside a range that was actually read (the union of all reads of this Metric).
   const read = (p: string): boolean => f.ranges.some(([lo, hi]) => p >= lo && p <= hi);
   // With no value read at all and no period named, it is missing; a named period is judged below against the ranges read.
-  if (!keys.length && period === null) return f.ranges.length ? `${f.name}: no value recorded.` : null;
+  if (!keys.length && period === null) return f.ranges.length ? `${f.name}: ${none}.` : null;
   if (period === null) { const last = keys[keys.length - 1]; return `${f.name}, ${w.period(f, last)}: ${w.value(f, f.values.get(last)!)}`; }
   const p = await w.resolve(f, period);
   if (!p) return null;
   const v = f.values.get(p);
   if (v !== undefined) return `${f.name}, ${w.period(f, p)}: ${w.value(f, v)}`;
   // A period inside a range that was read and without a value is missing; one never read, so nothing is said of it.
-  return read(p) ? `${f.name}, ${w.period(f, p)}: no value recorded.` : null;
+  return read(p) ? `${f.name}, ${w.period(f, p)}: ${none}.` : null;
 }
 
 const INVISIBLE = /(?![\n\t])[\p{Cf}\p{Default_Ignorable_Code_Point}\p{Cc}]/gu;
@@ -121,7 +130,7 @@ const READING_MAX_SENTENCES = 2;
 const READING_MAX_CHARS = 300;
 
 /** Checks the model's reading: a sentence with a link, any numeral, currency or percent sign, a number, multiple or fraction in words, or a verb of cause or change is replaced by one "I could not check part of this". At most 2 sentences and 300 characters. Cause detection stays best-effort. Null where nothing is left. */
-export function checkReading(raw: string | null): string | null {
+export function checkReading(raw: string | null, lang: Lang = "en"): string | null {
   if (!raw) return null;
   // Unicode Roman numerals (Ⅰ-Ⅻ) become letters in NFKC, so they are looked for first.
   const roman = /[Ⅰ-ⅿ]/.test(raw);
@@ -129,24 +138,25 @@ export function checkReading(raw: string | null): string | null {
   const sentences = all.slice(0, READING_MAX_SENTENCES);
   const out: string[] = [];
   let chars = 0;
-  const push = (line: string) => { if (!(line === `${UNCHECKED}.` && out[out.length - 1] === line)) out.push(line); };
+  const bad_ = uncheckedLine(lang);
+  const push = (line: string) => { if (!(line === bad_ && out[out.length - 1] === line)) out.push(line); };
   for (const sentence of sentences) {
     const s = stripMarkup(sentence);
     chars += s.length;
     const bad = roman || !s || chars > READING_MAX_CHARS || hasLink(sentence) || CAUSE.test(s) || CHANGE_WORDS.test(s) || unchecked(s);
-    push(bad ? `${UNCHECKED}.` : s);
+    push(bad ? bad_ : s);
   }
-  if (all.length > sentences.length) push(`${UNCHECKED}.`);
+  if (all.length > sentences.length) push(bad_);
   return out.length ? out.join(" ") : null;
 }
 
 /** Composes the answer: Ziffr's own lines for every figure and Takeaway the plan names, then the checked reading under its label. */
-export async function composeAnswer(plan: Plan, facts: Facts, w: Writer): Promise<string> {
+export async function composeAnswer(plan: Plan, facts: Facts, w: Writer, lang: Lang = "en"): Promise<string> {
   const lines: string[] = [];
   let unchecked = false;
   for (const it of plan.items) {
     if (it.type === "figure") {
-      const l = await figureLine(w, facts, it.metric, it.period);
+      const l = await figureLine(w, facts, it.metric, it.period, lang);
       if (l) lines.push(l); else unchecked = true;
     } else {
       const t = facts.takeaways.get(it.ref);
@@ -154,10 +164,10 @@ export async function composeAnswer(plan: Plan, facts: Facts, w: Writer): Promis
       lines.push(`Takeaway: ${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`);
     }
   }
-  if (unchecked) lines.push(`${UNCHECKED}.`);
-  const reading = checkReading(plan.reading);
-  if (!lines.length && !reading) return NOTHING_FOUND;
-  return [...lines, ...(reading ? [`${READING_LABEL}\n${reading}`] : [])].join("\n");
+  if (unchecked) lines.push(uncheckedLine(lang));
+  const reading = checkReading(plan.reading, lang);
+  if (!lines.length && !reading) return lang === "de" ? NOTHING_FOUND_DE : NOTHING_FOUND;
+  return [...lines, ...(reading ? [`${lang === "de" ? READING_LABEL_DE : READING_LABEL}\n${reading}`] : [])].join("\n");
 }
 
 /** What was found so far, for a question that stopped on a cap: the latest value of each Metric read and each Takeaway noted, as Ziffr writes them. */

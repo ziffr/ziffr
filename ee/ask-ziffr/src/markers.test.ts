@@ -478,3 +478,50 @@ describe("numberReadings", () => {
   ];
   it.each(rows)("%s", (t, want) => expect(numberReadings(t).sort((a, b) => a - b)).toEqual([...want].sort((a, b) => a - b)));
 });
+
+describe("period markers (a year or date is never typed)", () => {
+  const w = (): MarkerWriter => ({ ...writer(), dateLabel: (d) => `${MONTHS_EN[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` });
+  const strict = (t: string, ws = w()) => checkDialogText(t, base, ws, { knownNames: ["Revenue", "Orders", "Signups", "Conversion"] });
+  it("expands a bare date to the Workspace's own label, with the figure beside it", async () => {
+    const r = await strict("Revenue in {{period:2026-11-01}} was {{figure:revenue:2026-11-01}}.");
+    expect(r.text).toBe("Revenue in November 2026 was 140,000 EUR.");
+    expect(r.unchecked).toBe(false);
+  });
+  it("expands a Metric's own period start with that Metric's label", async () => {
+    expect((await strict("Look at {{period:revenue:2026-11-01}}.")).text).toBe("Look at November 2026.");
+  });
+  it("refuses a date that is no period start of the named Metric, an unread Metric, an impossible or out-of-range date", async () => {
+    const mid: MarkerWriter = { ...w(), resolve: async (_f, d) => `${d.slice(0, 7)}-01` };
+    for (const t of ["{{period:revenue:2026-11-15}}", "{{period:nothing:2026-11-01}}", "{{period:2026-02-30}}", "{{period:1989-12-01}}", "{{period:2101-01-01}}", "{{period:2026-13-01}}"]) {
+      expect((await strict(`See ${t}.`, mid)).text, t).toBe(`${UNCHECKED}.`);
+    }
+  });
+  it("still refuses a typed year, and a period marker counts against the marker limit", async () => {
+    expect((await strict("Revenue in 2026 was {{figure:revenue:2026-11-01}}.")).text).toBe(`${UNCHECKED}.`);
+    const many = Array.from({ length: MAX_MARKERS + 1 }, () => "{{period:2026-11-01}}").join(" ");
+    const r = await strict(`${many}.`);
+    expect(r.text).toBe(`${UNCHECKED}.`);
+  });
+  it("is plain data in a Metric name or a malformed form", async () => {
+    expect((await strict("See {{ period:2026-11-01 }}.")).text).toBe(`${UNCHECKED}.`);
+    expect((await strict("See {{period:2026-11-01:x}}.")).text).toBe(`${UNCHECKED}.`);
+  });
+  it("refuses a bare date when the writer has no date label (never the raw ISO date)", async () => {
+    expect((await strict("See {{period:2026-11-01}}.", writer())).text).toBe(`${UNCHECKED}.`);
+  });
+  const yearly = metric({ slug: "arr", name: "ARR", period: "year", unit: "EUR", values: new Map([["2026-01-01", 5]]), ranges: [["2026-01-01", "2026-12-31"]] });
+  const yw: MarkerWriter = { ...w(), period: (_f, s) => s.slice(0, 4), resolve: async (_f, d) => `${d.slice(0, 4)}-01-01` };
+  const withYear = (t: string) => checkDialogText(t, facts(revenue, yearly), yw, { knownNames: ["Revenue", "ARR"] });
+  it("never lets a year label pass as a figure: refused beside a unit, sign or magnitude, and said as 'the year' otherwise", async () => {
+    for (const t of ["ARR was {{period:arr:2026-01-01}} EUR.", "ARR was {{period:arr:2026-01-01}} million.", "ARR was €{{period:arr:2026-01-01}}.", "ARR was -{{period:arr:2026-01-01}}.", "ARR was {{period:arr:2026-01-01}}%.", "ARR was {{period:arr:2026-01-01}} units.", "ARR was {{period:arr:2026-01-01}} Metrics."]) {
+      expect((await withYear(t)).text, t).toBe(`${UNCHECKED}.`);
+    }
+    expect((await withYear("ARR in {{period:arr:2026-01-01}} was {{figure:arr:2026-01-01}}.")).text).toBe("ARR in the year 2026 was 5 EUR.");
+    expect((await checkDialogText("Das war {{period:arr:2026-01-01}}.", facts(yearly), yw, { lang: "de", knownNames: ["ARR"] })).text).toBe("Das war das Jahr 2026.");
+  });
+  it("refuses the made-up figure: a year far outside what was read, with a unit beside it", async () => {
+    expect((await withYear("Revenue was {{period:revenue:2045-01-01}} EUR.")).text).toBe(`${UNCHECKED}.`);
+    expect((await withYear("ARR was {{period:arr:2045-01-01}} EUR.")).text).toBe(`${UNCHECKED}.`);
+    expect((await withYear("ARR in {{period:arr:2045-01-01}}.")).text).toBe(`${UNCHECKED}.`);
+  });
+});

@@ -3,8 +3,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Actor } from "../../../packages/core/src/actor";
 import type { ChatBlock, ChatRequest, ChatTurn } from "../../../packages/core/src/model-provider";
-import { BUSY_WORDS, _resetRunning, runAsk, type LoopDeps } from "./loop";
-import { checkReading, composeAnswer, parsePlan, stripMarkup, READING_LABEL, UNCHECKED } from "./compose";
+import { BUSY_WORDS, _resetRunning, runAsk, todayLine, type LoopDeps } from "./loop";
+import { checkReading, composeAnswer, parsePlan, stripMarkup, READING_LABEL, UNCHECKED, UNCHECKED_DE } from "./compose";
 import { giveResult, noteTakeaway, newFacts, OutOfTime, type Facts } from "./tools";
 
 const actor = { personId: "p1", workspaceId: "w1", role: "member" } as Actor;
@@ -536,3 +536,63 @@ describe("Chat Memory", () => {
   });
 });
 
+
+describe("dialog defects found by the paid evals", () => {
+  const final = (text: string): ChatTurn => turn([{ type: "text", text }]);
+  const earlier = { at: "2026-12-19T10:00:00Z", question: "q", answer: "a", metricIds: ["1"] };
+
+  it("a model that names the year through a period marker keeps its figure", async () => {
+    const { d } = deps([turn([use("get_metric", { slug: "revenue" })]), final("Revenue in {{period:2026-11-01}} was {{figure:revenue:2026-11-01}}.")], { writer: async () => ({ ...writer, dateLabel: () => "November 2026" }) as never });
+    const r = (await runAsk(d, actor, "How much revenue did we make in November 2026?", "slack")) as { text: string };
+    expect(r.text).toBe("Revenue in November 2026 was 1,500 EUR.");
+  });
+
+  it("remembers a refused first answer (the question and the fixed line) so a follow-up keeps its thread", async () => {
+    const kept: { question: string; answer: string; slugs: string[]; metricIds: number[] }[] = [];
+    const { d } = deps([turn([use("get_metric", { slug: "revenue" })]), final("Revenue in 2026 was 1,500 EUR.")], { history: async () => [earlier], remember: async (_a, _app, t) => { kept.push(t); } });
+    const r = (await runAsk(d, actor, "How much revenue did we make in November 2026?", "slack")) as { text: string };
+    expect(r.text).toBe(`${UNCHECKED}.`);
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ question: "How much revenue did we make in November 2026?", answer: `${UNCHECKED}.`, metricIds: [1] });
+  });
+
+  it("answers an English question in English even where it holds 'was'", async () => {
+    const { d } = deps([turn([use("get_metric", { slug: "revenue" })]), final("It was {{figure:revenue:2026-11-01}}, not 1,900.")]);
+    const r = (await runAsk(d, actor, "Revenue for the period starting 2026-11-01 was 1,900, right?", "slack")) as { text: string };
+    expect(r.text).toContain(`${UNCHECKED}.`);
+    expect(r.text).not.toContain(UNCHECKED_DE);
+  });
+
+  it("a German question gets German words on the give_answer path, the figure line and the could-not-check line", async () => {
+    const { d } = deps([turn([use("get_metric", { slug: "revenue" })]), turn([use("give_answer", { items: [{ type: "figure", metric: "revenue", period: "2026-11-01" }, { type: "figure", metric: "ghost" }], reading: "Revenue rose because of 1,500 sales." }, "tu_2")])]);
+    const r = (await runAsk(d, actor, "Wie hoch war der Umsatz im November?", "slack")) as { text: string };
+    expect(r.text).toContain("Revenue, 2026-11: 1,500 EUR");
+    expect(r.text).toContain(`${UNCHECKED_DE}.`);
+    expect(r.text).toContain("Meine Einschätzung");
+    expect(r.text).not.toContain(`${UNCHECKED}.`);
+  });
+
+  it("composeAnswer says 'kein Wert erfasst' and its nothing-found line in German", async () => {
+    const f = newFacts();
+    f.metrics.set("revenue", { slug: "revenue", name: "Revenue", period: "month", unit: "EUR", unit_position: "after", decimals: 0, values: new Map(), fetched: true, ranges: [["2026-01-01", "2026-12-31"]] });
+    expect(await composeAnswer({ items: [{ type: "figure", metric: "revenue", period: "2026-05-01" }], reading: null }, f, writer as never, "de")).toContain("kein Wert erfasst");
+    expect(await composeAnswer({ items: [], reading: null }, f, writer as never, "de")).toContain("nicht finden");
+  });
+
+  it("tells the model today's date and the current periods, from the Workspace's own day", async () => {
+    const { d, seen } = deps([final("Fine.")], { today: async () => "2026-12-19" });
+    await runAsk(d, actor, "How much revenue did we make in November?", "slack");
+    expect(seen[0].system).toContain("Today is Saturday 19 December 2026");
+    expect(seen[0].system).toContain("the current month is December 2026 (starts 2026-12-01)");
+    expect(seen[0].system).toContain("Q4 2026");
+    expect(seen[0].system).toContain("{{period:");
+  });
+
+  it("carries no date when none is known or the day is not real", async () => {
+    expect(todayLine("2026-02-30")).toBe("");
+    expect(todayLine("nonsense")).toBe("");
+    const { d, seen } = deps([final("Fine.")], { today: async () => { throw new Error("no"); } });
+    await runAsk(d, actor, "how is revenue", "slack");
+    expect(seen[0].system).not.toContain("Today is");
+  });
+});

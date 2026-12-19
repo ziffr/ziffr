@@ -120,9 +120,15 @@ export function readsAsQuestion(text: string, figures: readonly CaptureFigure[])
   return QUESTION_WORDS.has(first) || /^(?:how|what)'s$/.test(first);
 }
 
-/** The language a fixed reply is written in: German where the message holds German words, else English. */
+// Words that are German and not English: one is enough to read a message as German.
+const GERMAN_ONLY = /[äöüß]|\b(?:wie|warum|wieso|wann|welche[rsmn]?|ist|sind|haben|kann|soll|wird|hilfe|danke|bitte|meine|woche|monat|nicht|ich|wir|und|umsatz|viel|hoch|bedeutet|zeige|zeig|gibt|letzten?|vorher|davor|rückgängig|vergiss|anfangen|gespr(?:ä|ae)ch)\b/i;
+// German function words that are also ordinary English words ("was", "die", "an", "in", "hat", "wo"): only several of them together, with no English function word beside them, read as German.
+const GERMAN_SHARED = /\b(?:was|wer|wo|die|der|das|den|dem|des|ein|eine|im|von|zu|mit|für|auf|es|sie|hat|war)\b/gi;
+const ENGLISH_WORDS = /\b(?:the|a|is|are|of|to|and|for|what|how|did|do|does|we|you|our|it|this|that|with|right|not|than|then|last|month|week|he|she|they|i|his|her|my|be|by|at|on|up|as|or|if|so|but|had|has|have|been|were|will|can|would)\b/i;
+/** The language a fixed reply is written in: German where the message holds a German-only word (or umlaut), or at least two shared German function words and no English one; else English. "Revenue ... was 1,900, right?" is English. */
 export function languageOf(text: string): "en" | "de" {
-  return /[äöüß]|\b(?:wie|was|warum|wieso|wer|wann|wo|welche|ist|sind|hat|haben|kann|soll|wird|hilfe|danke|meine|woche|monat|nicht|ich|wir|und|der|die|das|umsatz|rückgängig|vergiss|anfangen|gespr(?:ä|ae)ch)\b/i.test(text) ? "de" : "en";
+  if (GERMAN_ONLY.test(text)) return "de";
+  return (text.match(GERMAN_SHARED)?.length ?? 0) >= 2 && !ENGLISH_WORDS.test(text) ? "de" : "en";
 }
 
 /** Whether a message is only a greeting or a call for help (spec 0076: the Teams app answers it with what it does). */
