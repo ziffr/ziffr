@@ -103,7 +103,7 @@ To say which Workspace a number goes to, use the same word in every app:
 
 | App | What you send | What happens |
 | --- | --- | --- |
-| **Slack** | `/ziffr`, `/ziffr week`, `/ziffr my week` in your direct message with Ziffr | Sends you the Round-up of your numbers, or what is due from you, as a message with an **Open in Ziffr** button. Slack must be added again once for the command to appear. |
+| **Slack** | `/ziffr`, `/ziffr week`, `/ziffr my week` in your direct message with Ziffr | Sends you the Round-up of your numbers (a heading and a short list for each group, one line for each Metric), or what is due from you, as a message with an **Open in Ziffr** button. Slack must be added again once for the command to appear. |
 | **Slack** | `/workspace` in your direct message with Ziffr | Shows your **Current Workspace** and lists the others; `/workspace 2` or `/workspace` and a name switches it. |
 | **Telegram** | `/workspace` | The same. |
 | **Microsoft Teams** | `/workspace` or `workspace` | The same. |
