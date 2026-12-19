@@ -26,7 +26,7 @@ const index: HelpIndex = {
 };
 vi.mock("@/lib/help-index.generated.json", () => ({ default: index }));
 import { SlideOverProvider } from "./slide-over-host";
-import { HelpButton, useOpenHelp } from "./help-panel";
+import { HelpButton, HelpTopicLink, useOpenHelp } from "./help-panel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -41,6 +41,8 @@ const fetchMock = vi.fn(async (url: string) => {
 });
 /** A harness for the sidebar's Help entry: it opens the panel at the contents. */
 function SidebarEntry() { const open = useOpenHelp("/guide"); return <button type="button" onClick={() => open("contents")}>Help entry</button>; }
+
+function TopicLink() { return <HelpTopicLink slug="starter-kits" hash="install-a-pack">Topic</HelpTopicLink>; }
 
 let host: HTMLElement; let root: Root;
 const inPanel = (text: string) => [...dialog()!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent!.includes(text))!;
@@ -157,6 +159,11 @@ describe("Help panel", () => {
     expect(dialog()!.className).toContain("max-w-[min(var(--overlay-sheet),100vw)]");
   });
 
+  it("opens straight at one chapter from a topic link", async () => {
+    await act(async () => { root.render(<SlideOverProvider><TopicLink /></SlideOverProvider>); });
+    await act(async () => host.querySelector<HTMLButtonElement>("button")!.click()); await tick();
+    expect(dialog()!.textContent).toContain("Packs page text.");
+  });
   it("opens at the list of chapters from the sidebar's Help entry, the chapter for this screen first", async () => {
     await act(async () => { root.render(<SlideOverProvider><SidebarEntry /></SlideOverProvider>); });
     await act(async () => host.querySelector<HTMLButtonElement>("button")!.click()); await tick();

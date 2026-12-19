@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { SlideOverProvider, useSlideOver } from "@/components/slide-over-host";
 import { FeedbackPanel } from "@/components/feedback-panel";
 import { useOpenPanel, writePanel } from "@/lib/panel-param";
-import { HelpButton, useOpenHelp } from "@/components/help-panel";
+import { GuideProvider, HelpButton, useOpenHelp } from "@/components/help-panel";
 import { SetupOpener, SetupProvider, type SetupState } from "@/components/setup-panel";
 import { Wordmark } from "@/components/wordmark";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarInset, SidebarItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
@@ -117,6 +117,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
     <TooltipProvider delay={300}>
       <SetupProvider value={setup}>
       <SlideOverProvider>
+      <GuideProvider value={guide}>
       <SetupOpener />
       <SidebarProvider defaultCollapsed={collapsed}>
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm">Skip to the page</a>
@@ -182,6 +183,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
         </SidebarInset>
         <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} upgrade={upgrade} />
       </SidebarProvider>
+      </GuideProvider>
       </SlideOverProvider>
       </SetupProvider>
     </TooltipProvider>

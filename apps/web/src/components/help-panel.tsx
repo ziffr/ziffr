@@ -6,7 +6,7 @@
 // (help-index.generated.json) and searched in the browser, so nothing typed leaves it; a page is fetched, already rendered,
 // from /api/guide/<chapter> when it is opened. No model is involved. The guides of the installed Packs are offered here too
 // (pack-guide-help.tsx): the Pack creators' words, listed and read through the core, apart from the user guide.
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, CircleHelp, ExternalLink } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -27,7 +27,8 @@ type Page = { slug: string; hash: string };
 type Loaded = { title: string; html: string };
 type Cache = Map<string, Loaded>;
 /** Where the panel starts: the chapter for this screen, or the list of chapters (the sidebar's Help entry). */
-type Start = "screen" | "contents";
+/** Where Help opens: the screen's chapter, the list of chapters, or one chapter at a heading. */
+type Start = "screen" | "contents" | { slug: string; hash: string };
 
 // Pages kept for "Back"; a person never needs more.
 const MAX_PAGES = 12;
@@ -124,7 +125,7 @@ function HelpContent({ path, guide, start, load = loadIndex }: { path: string; g
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
   const [contents, setContents] = useState(start === "contents");
-  const [pages, setPages] = useState<Page[]>([]);
+  const [pages, setPages] = useState<Page[]>(typeof start === "object" ? [start] : []);
   const cache = useRef<Cache>(new Map());
   const inputId = useId();
   const setup = useSetupState();
@@ -232,4 +233,16 @@ export function HelpButton({ guide, className }: { guide: string; className?: st
       <CircleHelp aria-hidden />
     </Button>
   );
+}
+
+/** The guide's address for this app (set by the shell), so a link in a panel can open Help without being handed it. */
+const GuideContext = createContext("/guide");
+export const GuideProvider = GuideContext.Provider;
+
+/** A link that opens one guide chapter at a heading in the Help side panel (or the team's own guide, where it keeps one). */
+export function HelpTopicLink({ slug, hash, children, className }: { slug: string; hash: string; children: React.ReactNode; className?: string }) {
+  const guide = useContext(GuideContext);
+  const openHelp = useOpenHelp(guide);
+  if (!guide.startsWith("/")) return <a href={guide} target="_blank" rel="noopener noreferrer" className={cn(anchorCls, className)}>{children}</a>;
+  return <Button type="button" variant="link" size="text" className={cn("max-sm:min-h-11", className)} aria-haspopup="dialog" onClick={() => openHelp({ slug, hash })}>{children}</Button>;
 }
