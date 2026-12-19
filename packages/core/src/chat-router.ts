@@ -16,7 +16,7 @@ export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
 export const CHAT_QUESTION_CHARS = 300;
 
 /** What a message is about, from the first fixed word. */
-export type ChatCommand = "workspace" | "stop" | "help" | "greeting" | "thanks" | "undo" | "round_up" | "my_week";
+export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week";
 
 /** The shapes step 4 knows (spec 0119): each is answered by a rule, no model. */
 export type ChatShape = "round_up" | "one_metric" | "my_week" | "who_not_answered" | "why";
@@ -73,7 +73,11 @@ const PERIOD_WORDS = new Set([
 
 const GREETING = /^\/?(?:(?:hi|hello|hey|hallo|moin|good (?:morning|afternoon|evening)|guten (?:morgen|tag|abend))(?:[\s,]+(?:there|ziffr))?[\s,!.]*)?(?:(?:help(?: me)?|hilfe|start|\?|(?:how can you|can you) help(?: me)?|what can you do|what do you do|who are you|how does (?:this|it) work)[\s!.?]*)?$/i;
 const THANKS = /^(?:thanks|thank you|thx|ty|danke|danke schön|danke sehr|vielen dank|dankeschön)(?:[\s,]+(?:ziffr|so much|a lot))?[\s!.]*$/i;
-const HELP = /^\/?(?:help|hilfe|\?)[\s!.?]*$/i;
+// Calls for help in either language: the fixed help text answers them, with or without a model key (a model would only say less).
+const HELP_WORDS = "help(?: me)?|hilfe|\\?|(?:how can you|can you|could you) help(?: me)?|what can you do(?: for me)?|what do you do|who are you|how does (?:this|it) work|was kannst du(?: (?:alles|f(?:ü|ue)r mich tun))?|wie kannst du mir helfen|kannst du mir helfen|wer bist du|wie funktioniert (?:das|es)";
+const HELP = new RegExp(`^\\/?(?:${HELP_WORDS})[\\s!.?]*$`, "i");
+// "My Metrics" in either language: answered from the Metrics the person may see, no model.
+const MY_METRICS = /^(?:(?:which|what) metrics (?:do i have|can i see|are there)|(?:list|show)(?: me)?(?: all)?(?: of)?(?: my)? metrics|my metrics|welche (?:metriken|kennzahlen) (?:habe ich|gibt es|kann ich sehen)|meine (?:metriken|kennzahlen)|(?:zeig|zeige)(?: mir)?(?: meine| alle)? (?:metriken|kennzahlen)|liste (?:meine|alle) (?:metriken|kennzahlen))[\s!.?]*$/i;
 const UNDO = /^\/?(?:undo|rückgängig|rueckgaengig)[\s!.]*$/i;
 const ROUND_UP = /^(?:round-?up|round up)[\s!.]*$/i;
 const MY_WEEK = /^(?:my week|meine woche|my schedule|mein plan)[\s!.]*$/i;
@@ -123,7 +127,7 @@ export function languageOf(text: string): "en" | "de" {
 export const isGreeting = (text: string): boolean => text !== "" && text.length <= 80 && GREETING.test(text);
 
 /** Looks for a fixed word or command. */
-function fixedWord(text: string): Extract<Routed, { step: 2 }> | null {
+function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Routed, { step: 2 }> | null {
   const t = clean(text);
   const at = (command: ChatCommand, argument = "", period: "week" | "month" | null = null): Extract<Routed, { step: 2 }> => ({ step: 2, command, argument, period });
   const ws = WORKSPACE.exec(t.slice(0, 600));
@@ -131,6 +135,8 @@ function fixedWord(text: string): Extract<Routed, { step: 2 }> | null {
   if (STOP.test(t)) return at("stop");
   if (UNDO.test(t)) return at("undo");
   if (HELP.test(t)) return at("help");
+  // A Metric literally named like the phrase is looked up by its name, as readsAsQuestion does for question words.
+  if (MY_METRICS.test(t) && !startsWithName(t, figures)) return at("my_metrics");
   const ask = /^\/ziffr(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i.exec(t);
   if (ask) {
     const arg = (ask[1] ?? "").trim().toLowerCase().replace(/[\s!.]+$/, "");
@@ -190,7 +196,7 @@ export function routeMessage(input: RouteInput): Routed {
   if (reply) return { step: 1 };
   const t = clean(text);
   const hasNumber = DIGIT.test(t);
-  const word = fixedWord(t);
+  const word = fixedWord(t, figures);
   if (word) return word;
   const question = readsAsQuestion(t, figures);
   if (!question) {

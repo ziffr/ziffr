@@ -11,7 +11,7 @@ import type { Actor } from "./actor";
 import { candidatesOf, capturedWords, contextOf, figuresOf } from "./capture";
 import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./capture-chat";
 import { askInChat, type AskProposal } from "./ask-chat";
-import { helpText, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
+import { helpText, myMetricsAnswer, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, languageOf, routeMessage, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
 import { getMetrics } from "./workspace-data";
@@ -55,7 +55,9 @@ export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp"
   }
   if (routed.step === 2 && routed.command === "thanks") return plain(thanksReply(language));
   if (routed.step === 2) {
-    if (routed.command === "help") return plain(helpText(language));
+    // A greeting or a call for help ("how can you help me") gets what works, with or without a model key.
+    if (routed.command === "help" || routed.command === "greeting") return plain(helpText(language));
+    if (routed.command === "my_metrics") return myMetricsAnswer(actor, language);
     if (routed.command === "undo") return whatsapp ? plain(language === "de" ? "Ich finde keinen Wert von dir von hier, der sich jetzt zurücknehmen lässt." : "I find no value of yours from here that can be taken back now.") : undoAnswer(actor, app, language);
     if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
     if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));

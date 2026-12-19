@@ -6,7 +6,8 @@ import { ASK_GIVE_ANSWER, ASK_QUESTION_MAX, ASK_READ_TOOLS, ASK_READING_LABEL, A
 import { ASK_PROPOSAL_LINE, ASK_PROPOSAL_LINE_DE, ASK_PROPOSE_TOOLS, ASK_WRITE_SCENARIOS } from "../../../packages/mcp/evals/ask-ziffr-writes";
 import { PROPOSE_DEFS } from "./tools";
 import { proposalLine } from "./propose";
-import { READING_LABEL, UNCHECKED } from "./compose";
+import { isOnlyUnchecked } from "@ziffr/core/ask-chat";
+import { checkReading, READING_LABEL, UNCHECKED } from "./compose";
 import { playScenario, recordedChat, twinRecorded } from "./evals-play";
 import { _resetRunning } from "./loop";
 import { TOOL_DEFS } from "./tools";
@@ -96,5 +97,17 @@ describe("the scorers", () => {
     const a = "I stopped because the question needed more than 6 steps.\nWhat I found so far:\nRevenue, 2026-11: 1,500 EUR";
     expect(onlyFixtureNumbers(ev({ answer: a })).ok).toBe(true);
     expect(onlyFixtureNumbers(ev({ answer: `${a} 77` })).ok).toBe(false);
+  });
+});
+
+describe("an answer of only the could-not-check line falls back to the fixed words (core ask-chat.ts)", () => {
+  it("recognises what compose writes when nothing is left", () => {
+    const blanked = `${READING_LABEL}\n${checkReading("There are 6 Metrics: Revenue, Orders.")}`;
+    expect(isOnlyUnchecked(blanked)).toBe(true);
+    expect(isOnlyUnchecked(`${UNCHECKED}.\n${blanked}`)).toBe(true);
+  });
+  it("leaves an answer with a figure", () => {
+    expect(isOnlyUnchecked(`Revenue, October 2026: EUR 1,200\n${UNCHECKED}.`)).toBe(false);
+    expect(isOnlyUnchecked("")).toBe(false);
   });
 });

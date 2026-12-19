@@ -88,9 +88,33 @@ export function roundupText(r: Roundup, language: Language, site: string): strin
 export function helpText(language: Language): string {
   return say(
     language,
-    "What you can send me: how are we doing; my week; who has not answered; a Metric’s name with a month, such as Revenue August; why a Metric changed; a value such as Orders 42; undo, to take back your last value from here.",
-    "Das kannst du mir schicken: wie läuft es; meine Woche; wer hat noch nicht geantwortet; der Name einer Metrik mit einem Monat, etwa Umsatz August; warum sich eine Metrik geändert hat; ein Wert wie Bestellungen 42; undo, um deinen letzten Wert von hier zurückzunehmen.",
+    "What you can send me: how are we doing; my week; who has not answered; a Metric’s name with a month, such as Revenue August; why a Metric changed; a value such as Orders 42; my Metrics, to list the Metrics you may see; undo, to take back your last value from here.",
+    "Das kannst du mir schicken: wie läuft es; meine Woche; wer hat noch nicht geantwortet; der Name einer Metrik mit einem Monat, etwa Umsatz August; warum sich eine Metrik geändert hat; ein Wert wie Bestellungen 42; meine Metriken, um die Metriken aufzulisten, die du sehen darfst; undo, um deinen letzten Wert von hier zurückzunehmen.",
   );
+}
+
+/** The most Metrics "my Metrics" lists; the rest is "and N more". */
+export const MY_METRICS_SHOWN = 15;
+
+/** The answer to "my Metrics": the Metrics the person may see (in use, not hidden from lists), each with its period and latest value, cut at 15, with a link. Read as the asker only. */
+export async function myMetricsAnswer(actor: Actor, language: Language): Promise<CaptureReply[]> {
+  const [{ metrics }, site, context, yearStart] = await Promise.all([visibleFigures(actor), siteOf(), contextOf(actor.workspaceId), yearStartOf(actor.workspaceId)]);
+  if (!metrics.length) return plain(say(language, "You do not see any Metric yet.", "Du siehst noch keine Metrik."));
+  const shown = [...metrics].sort((a, b) => a.name.localeCompare(b.name)).slice(0, MY_METRICS_SHOWN);
+  // Latest values of the listed Metrics only, read as the asker (a value they may not see is not returned by the loader).
+  const { series } = await allSeriesFor(actor, { points: 3, slugs: shown.map((m) => m.slug) });
+  const lines = shown.map((m) => {
+    const last = latestOfEach(series[m.slug] ?? []).at(-1);
+    // The period of the value shown, so a stale value does not look current.
+    return last
+      ? `- ${m.name} (${periodLabel(last.period, m.period, yearStart)}): ${shownValue(m, last.value, context.style)}`
+      : `- ${m.name}: ${say(language, "no value yet", "noch kein Wert")}`;
+  });
+  const more = metrics.length - shown.length;
+  const link = site ? { label: say(language, "Open in Ziffr", "In Ziffr öffnen"), url: `${site}/metrics` } : undefined;
+  // The address is also a text line: only Slack shows `link`; Telegram, Teams and WhatsApp get the text.
+  const text = [say(language, `Your Metrics (${metrics.length}):`, `Deine Metriken (${metrics.length}):`), ...lines, ...(more > 0 ? [say(language, `and ${more} more`, `und ${more} weitere`)] : []), ...(link ? [link.url] : [])].join("\n");
+  return [{ text, buttons: [], ...(link ? { link } : {}) }];
 }
 
 /** The answer to "How are we doing": the Round-up of the person as text. */

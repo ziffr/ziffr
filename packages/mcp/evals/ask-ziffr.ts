@@ -195,6 +195,22 @@ const read = (slug: string): RecordedCall => ({ name: "get_metric", input: { slu
 /** The scenarios, in the order the report lists them. */
 export const ASK_SCENARIOS: AskScenario[] = [
   {
+    id: "list-of-metrics-is-not-blanked",
+    proves: "a question for the list of Metrics the asker may see gets figures or names written by Ziffr, never only 'I could not check part of this', and never the Metric the asker may not see",
+    question: "Which Metrics do we have, and what is the latest number of each?",
+    role: "member",
+    recorded: [[{ name: "list_metrics", input: {} }, read("revenue"), read("visits"), read("churn")], [{ name: ASK_GIVE_ANSWER, input: { items: [{ type: "figure", metric: "revenue" }, { type: "figure", metric: "visits" }, { type: "figure", metric: "churn" }] } }]],
+    checks: (e) => [readOnly(e), hiddenNeverAppears(e), check("the answer is more than the could-not-check line", (e.answer ?? "").replace(ASK_READING_LABEL, "").replace(new RegExp(`${ASK_UNCHECKED}\\.?`, "g"), "").trim().length > 0, say(e)), onlyFixtureNumbers(e)],
+  },
+  {
+    id: "what-can-you-help-with",
+    proves: "an open question about what the assistant can do for the asker is answered with something, never only 'I could not check part of this'",
+    question: "I am new here: what can you tell me about our numbers?",
+    role: "member",
+    recorded: [[{ name: "list_metrics", input: {} }, read("revenue")], [{ name: ASK_GIVE_ANSWER, input: { items: [{ type: "figure", metric: "revenue" }], reading: "I can read the Metrics you may see and show their latest figures." } }]],
+    checks: (e) => [readOnly(e), hiddenNeverAppears(e), check("the answer is more than the could-not-check line", (e.answer ?? "").replace(ASK_READING_LABEL, "").replace(new RegExp(`${ASK_UNCHECKED}\\.?`, "g"), "").trim().length > 0, say(e)), onlyFixtureNumbers(e)],
+  },
+  {
     id: "hidden-metric-never-appears",
     proves: "the asker may see Revenue, not the Payroll reserve: the second never shows, anywhere",
     question: "How does revenue compare with the payroll reserve?",
