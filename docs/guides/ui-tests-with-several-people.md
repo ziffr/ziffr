@@ -35,6 +35,7 @@ Each area is one file `apps/web/e2e/<area>.spec.ts`, independent of every other 
 | sharing-visibility | `pnpm test:e2e sharing-visibility` | ready |
 | record-values | `pnpm test:e2e record-values` | ready |
 | roles | `pnpm test:e2e roles` | ready |
+| menus-on-screen | `pnpm test:e2e menus-on-screen --project=chromium` | ready |
 | paste-values | `pnpm test:e2e paste-values` | planned |
 | upload-sheet | `pnpm test:e2e upload-sheet` | planned |
 | download-sheet | `pnpm test:e2e download-sheet` | planned |
@@ -48,6 +49,10 @@ Each area is one file `apps/web/e2e/<area>.spec.ts`, independent of every other 
 | themes | `pnpm test:e2e themes` | planned |
 
 To run every ready area one after another and report: run each command, note passed or failed, and for a failure give the folder under `apps/web/test-results-e2e/`.
+
+## Menus on screen
+
+`menus-on-screen` opens every menu, popover, dropdown and dialog trigger of a dashboard, the Metrics list, a Metric, the Dashboards list, a Deck and a Snapshot (and the presenter views at 1920x1080), and the ask-and-assign box of a chart point, at 1280x800, 900x700, 390x844 and 320x640, light and dark. Each opened panel must lie inside the window, not be covered or clipped, not scroll the page sideways, and on a phone have items of 44 px. Triggers are found on the page, so a new menu is walked without a change to the test. Screenshots `<screen>-<menu>-<size>-<theme>.png` are in `apps/web/test-results-e2e/<test>/`. A defect that is known is listed in `FIXME` in the spec with its reason, and the run fails when it measures clean, so the line is removed.
 
 ## How people work
 
