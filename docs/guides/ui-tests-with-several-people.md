@@ -25,6 +25,12 @@ Without the three variables the tests read `supabase status` (set `ZIFFR_STACK_W
 - List the areas and tests: `pnpm test:e2e:list`.
 - For a program to read the result: `--reporter=json` (or `list`). On a failure the screenshot of each person and, after a retry (`--retries=1`), the trace are in `apps/web/test-results-e2e/<test>/` (`trace-<person>.zip`, open with `npx playwright show-trace`).
 
+## Screenshots and results
+
+- Every test, passing or failing, saves one PNG per person at the end (and after steps that call `people.shot("<step>")`): `apps/web/test-results-e2e/screens/<project>/<test title>/<person>/<nn>-<step>.png`. The folder is gitignored.
+- A program reads the run from `apps/web/e2e-report/results.json` (the json reporter); a person opens `apps/web/e2e-report/html/index.html`. The console shows the list reporter.
+- Traces are kept on the first retry (`apps/web/test-results-e2e/<test>/trace-*.zip`).
+
 ## Areas
 
 Each area is one file `apps/web/e2e/<area>.spec.ts`, independent of every other and runnable alone.
@@ -36,17 +42,12 @@ Each area is one file `apps/web/e2e/<area>.spec.ts`, independent of every other 
 | record-values | `pnpm test:e2e record-values` | ready |
 | roles | `pnpm test:e2e roles` | ready |
 | menus-on-screen | `pnpm test:e2e menus-on-screen --project=chromium` | ready |
-| paste-values | `pnpm test:e2e paste-values` | planned |
-| upload-sheet | `pnpm test:e2e upload-sheet` | planned |
-| download-sheet | `pnpm test:e2e download-sheet` | planned |
-| comms-preferences | `pnpm test:e2e comms-preferences` | planned |
-| messages | `pnpm test:e2e messages` | planned |
-| add-metric-to-dashboards | `pnpm test:e2e add-metric-to-dashboards` | planned |
-| create-several-metrics | `pnpm test:e2e create-several-metrics` | planned |
-| widgets-add-remove-metrics | `pnpm test:e2e widgets-add-remove-metrics` | planned |
-| freeze-dashboard | `pnpm test:e2e freeze-dashboard` | planned |
-| view-links | `pnpm test:e2e view-links` | planned |
-| themes | `pnpm test:e2e themes` | planned |
+| messages | `pnpm test:e2e --grep @messages` | ready (2 tests) |
+| comms | `pnpm test:e2e --grep @comms` | ready (2 tests) |
+| metrics | `pnpm test:e2e --grep @metrics` | ready (2 tests) |
+| values | `pnpm test:e2e --grep @values` | ready (3 tests: paste, upload, download) |
+| dashboards | `pnpm test:e2e --grep @dashboards` | ready (3 tests: widgets, Snapshot dialog, View Link) |
+| themes | `pnpm test:e2e --grep @themes` | ready (2 tests, 1 `test.fixme`: App Content colours and save as theme) |
 
 To run every ready area one after another and report: run each command, note passed or failed, and for a failure give the folder under `apps/web/test-results-e2e/`.
 
@@ -79,4 +80,4 @@ The `browsers` option puts a person in an engine: `test.use({ browsers: { member
 1. Make `apps/web/e2e/<area>.spec.ts` with a header comment naming the glossary terms, and `test.describe("…", { tag: "@<area>" }, …)`.
 2. Use only the `people` fixture and unique names (`people.world.run`).
 3. Run it alone on `chromium`, `webkit` and `mixed`.
-4. Add the area to the table above. A known product bug is written as `test.fail(…)` with a comment, so the run turns red the day it is fixed.
+4. Add the area to the table above. Tag the title with `@area`. A known product bug, or a test not yet stable, is written as `test.fixme("…", …)` with a one-line reason. Each test has a Workspace of its own, so any area runs alone or beside the others.

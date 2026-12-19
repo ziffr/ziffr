@@ -18,7 +18,7 @@ test.describe("Sharing and visibility", { tag: "@sharing-visibility" }, () => {
     const inSearch = await link.count();
     await guest.goto(`/metrics/${slug}`);
     const heading = guest.getByRole("heading", { level: 1, name });
-    await expect(heading.or(guest.getByText(/isn’t shared with you/))).toBeVisible();
+    await expect(heading.or(guest.getByRole("heading", { level: 1, name: "404" }))).toBeVisible();
     const onPage = await heading.count();
     return { inList, inSearch, onPage };
   }
@@ -50,12 +50,11 @@ test.describe("Sharing and visibility", { tag: "@sharing-visibility" }, () => {
     await expect(async () => { expect(await guestSees(guest, secret.name, secret.slug)).toEqual({ inList: 0, inSearch: 0, onPage: 0 }); }).toPass();
   });
 
-  // KNOWN BUG (found by this harness): the page at an unshared Metric's address says "<name> isn't shared with you", which hands the
-  // guest the name of a Metric they may not see. `test.fail` keeps the run green and turns red the day it is fixed: then drop it.
-  test.fail("the address of a Metric not shared with the guest does not name it", async ({ people }) => {
+  // The address of an unshared Metric answers "404, page not found" and never hands the guest the Metric's name (found by this harness, fixed in #3391).
+  test("the address of a Metric not shared with the guest does not name it", async ({ people }) => {
     const secret = await people.metric(`Payroll ${people.world.run}`);
     await people.guest.goto(`/metrics/${secret.slug}`);
-    await expect(people.guest.getByText(/isn’t shared with you|not found|does not exist/i)).toBeVisible();
+    await expect(people.guest.getByRole("heading", { level: 1, name: "404" })).toBeVisible();
     expect(await people.guest.locator("body").innerText()).not.toContain(secret.name);
   });
 });
