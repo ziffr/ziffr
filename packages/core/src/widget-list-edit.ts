@@ -92,7 +92,7 @@ export async function setWidgetMetrics(actor: Actor, widgetId: number, metricIds
   if (o.recipe?.entry === STANDING_ENTRY && !rankable(next.map((id) => o.seen.get(id)!), added, [...o.seen.values()])) {
     throw new Refused("A ranking takes Metrics of one unit that are not totals of each other.");
   }
-  const { ratingSource: _all, ...rest } = o.widget.settings ?? {};
+  const rest = { ...o.widget.settings }; delete rest.ratingSource;
   const patch = o.allRatings
     ? { settings: rest, metricIds: next }
     : o.recipe
