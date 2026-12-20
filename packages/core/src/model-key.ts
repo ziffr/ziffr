@@ -12,6 +12,9 @@ import { assertMayLeave } from "./practice";
 import { secretsKey } from "./secrets";
 import { openOne, sealRow } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
+import { writeOrganisationLog } from "./organisation-log";
+import { assertAskZiffrOn, openOrganisationModelKeyOfWorkspace, organisationModelKeyOffer, type OrganisationKeyOffer } from "./organisation-model-key";
+import { claimKeyTest, ORGANISATION_KEY_PLACE, WORKSPACE_KEY_PLACE } from "./model-key-test-limit";
 import { isModelProvider, keyHasShape, MODEL_KEY_WORDS, testModelKey, type ModelFetch, type ModelProviderId } from "./model-provider";
 
 /** The daily questions a person, and the Workspace, may ask until an Owner or Admin changes it (spec 0119, "Caps"). */
@@ -24,11 +27,14 @@ export type ModelKeyInput = { provider: string; key: string; privacyAcknowledged
 export type ModelKeyStatus =
   | { canManage: false; active: boolean }
   | {
-      canManage: true; set: false; active: false;
+      canManage: true; set: false; active: false; organisationKey: OrganisationKeyOffer | null;
     }
   | {
       canManage: true; set: true; active: boolean; provider: ModelProviderId; lastFour: string; enabled: boolean; chatWrites: boolean;
       capPerson: number; capWorkspace: number; setAt: string; setBy: string | null; lastOkAt: string | null; lastError: string | null; privacyAcknowledgedAt: string;
+      /** The Organisation's key, if it has one (provider, last four and when set only), and whether this Workspace's key was copied from it
+       * and the Organisation's has been set again since ("The Organisation's key is newer"). */
+      organisationKey: OrganisationKeyOffer | null; copiedFromOrganisation: boolean; organisationKeyNewer: boolean;
     };
 
 /** Only an Owner or Admin, and never in the demo or as a made-up person. */
@@ -41,7 +47,7 @@ async function mayManage(actor: Actor): Promise<void> {
 }
 
 /** The columns a status may read: the sealed key is not among them. */
-const STATUS_COLUMNS = "provider, last_four, enabled, chat_writes, daily_cap_person, daily_cap_workspace, set_at, set_by, last_ok_at, last_error, privacy_ack_at";
+const STATUS_COLUMNS = "copied_from_organisation_at, provider, last_four, enabled, chat_writes, daily_cap_person, daily_cap_workspace, set_at, set_by, last_ok_at, last_error, privacy_ack_at";
 
 async function store(actor: Actor, input: ModelKeyInput, replacing: boolean, fetchImpl?: ModelFetch): Promise<void> {
   await mayManage(actor);
@@ -52,19 +58,25 @@ async function store(actor: Actor, input: ModelKeyInput, replacing: boolean, fet
   if (input.privacyAcknowledged !== true) throw new Error("Tick the box to say you have read where the questions go, then save the key.");
   const key = typeof input.key === "string" ? input.key.trim() : "";
   if (!keyHasShape(input.provider, key)) throw new Error(MODEL_KEY_WORDS.shape);
+  await keep(actor, input.provider, key, replacing, null, fetchImpl);
+}
+
+/** Tests a key once, then keeps it sealed with the Workspace Key in the Workspace's own row, whatever its source (typed, or copied from the
+ * Organisation: `copiedFrom` is then the Organisation key's `set_at`, null for a typed key so a Workspace's own key clears the mark). */
+async function keep(actor: Actor, provider: ModelProviderId, key: string, replacing: boolean, copiedFrom: string | null, fetchImpl?: ModelFetch): Promise<void> {
   if (!secretsKey(await settingsInEffect())) throw new Error("Ask Ziffr is not set up on this Installation yet. Ask whoever runs it.");
   const { data: before, error: readError } = await db().from("workspace_model_keys").select("workspace_id").eq("workspace_id", actor.workspaceId).maybeSingle();
   if (readError) throw new Error("The key could not be saved. Try again in a moment.");
   if (replacing && !before) throw new Error("There is no key to replace. Add one instead.");
   if (!replacing && before) throw new Error("A key is already set. Replace it instead.");
   // One minimal call, before anything is kept: a key that is refused, or has no credit, is not saved.
-  const test = await testModelKey(input.provider, key, fetchImpl);
+  const test = await testModelKey(provider, key, fetchImpl);
   if (test.result !== "ok") throw new Error(MODEL_KEY_WORDS[test.result]);
   const now = new Date().toISOString();
-  const stamp = { set_by: actor.personId, set_at: now, last_ok_at: now, last_error: null, privacy_ack_by: actor.personId, privacy_ack_at: now };
+  const stamp = { set_by: actor.personId, set_at: now, last_ok_at: now, last_error: null, privacy_ack_by: actor.personId, privacy_ack_at: now, copied_from_organisation_at: copiedFrom };
   if (replacing) {
     // An update that leaves `enabled` and the caps alone: replacing never switches Ask Ziffr back on, and a key removed meanwhile is not brought back.
-    const sealed = await sealRow("workspace_model_keys", actor.workspaceId, { workspace_id: actor.workspaceId, model_key: key, last_four: key.slice(-4), provider: input.provider, ...stamp });
+    const sealed = await sealRow("workspace_model_keys", actor.workspaceId, { workspace_id: actor.workspaceId, model_key: key, last_four: key.slice(-4), provider, ...stamp });
     const update = { ...sealed } as Record<string, unknown>;
     delete update.workspace_id;
     const { data, error } = await db().from("workspace_model_keys").update(update).eq("workspace_id", actor.workspaceId).select("workspace_id");
@@ -73,14 +85,65 @@ async function store(actor: Actor, input: ModelKeyInput, replacing: boolean, fet
   } else {
     // A plain insert: a key that appeared meanwhile makes it fail instead of being overwritten.
     const sealed = await sealRow("workspace_model_keys", actor.workspaceId, {
-      workspace_id: actor.workspaceId, provider: input.provider, model_key: key, last_four: key.slice(-4), enabled: true,
+      workspace_id: actor.workspaceId, provider, model_key: key, last_four: key.slice(-4), enabled: true,
       daily_cap_person: ASK_DEFAULT_CAPS.person, daily_cap_workspace: ASK_DEFAULT_CAPS.workspace, ...stamp,
     });
     const { error } = await db().from("workspace_model_keys").insert(sealed);
     if (error) throw new Error(error.code === "23505" ? "A key is already set. Replace it instead." : "The key could not be saved. Try again in a moment.");
   }
-  // Who accepted the privacy notice, and when, with the provider: never the key.
-  await audit(actor, { kind: replacing ? "ask_ziffr.key_replaced" : "ask_ziffr.key_set", object: { type: "workspace", id: actor.workspaceId }, details: { provider: input.provider, privacy_acknowledged: true } });
+  // Who accepted the privacy notice, and when, with the provider and where the key came from: never the key.
+  await audit(actor, {
+    kind: copiedFrom ? "ask_ziffr.key_copied" : replacing ? "ask_ziffr.key_replaced" : "ask_ziffr.key_set",
+    object: { type: "workspace", id: actor.workspaceId }, details: { provider, privacy_acknowledged: true },
+  });
+}
+
+/** Copies the Organisation's Model Key into this Workspace's own row (an Owner or Admin of this Workspace, on a plan with `ask_with_own_key`,
+ * after ticking the privacy notice here). The key is opened inside the core, tested with the same one call and sealed again with the Workspace
+ * Key, so caps, usage, the switches and removal work as for a key typed here; it replaces a key already there (caps and on/off stay). Later
+ * changes of the Organisation key change nothing here. An unchanged key is not copied again, and each copy takes one test from the Organisation key's allowance. No function returns the key. Throws plain words. */
+export async function copyOrganisationModelKey(actor: Actor, input: { privacyAcknowledged: boolean }, fetchImpl?: ModelFetch): Promise<void> {
+  await mayManage(actor);
+  await assertFeature(actor, "ask_with_own_key");
+  await assertMayLeave(actor.workspaceId, "ask_ziffr");
+  await assertAskZiffrOn();
+  if (input?.privacyAcknowledged !== true) throw new Error("Tick the box to say you have read where the questions go, then use the key.");
+  const org = await openOrganisationModelKeyOfWorkspace(actor.workspaceId);
+  if (!org) throw new Error("Your Organisation has no key to use. Ask an Organisation Admin, or paste your own key.");
+  const { data: have, error } = await db().from("workspace_model_keys").select("workspace_id, copied_from_organisation_at").eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error("The key could not be saved. Try again in a moment.");
+  // Nothing changed since the last copy: no provider call. Compared as instants, as the database may format the same time differently.
+  const copiedAt = have?.copied_from_organisation_at ? new Date(String(have.copied_from_organisation_at)).getTime() : NaN;
+  if (Number.isFinite(copiedAt) && copiedAt === new Date(String(org.setAt)).getTime()) return;
+  // The test call is made on the Organisation's account at the provider, so it takes one test from that key's allowance (30 s gap, 10 an hour).
+  await claimKeyTest(ORGANISATION_KEY_PLACE(org.organisationId));
+  await keep(actor, org.provider, org.key, !!have, org.setAt, fetchImpl);
+  const { organisationId } = org;
+  await writeOrganisationLog({ organisationId, kind: "Model Key copied", actorId: actor.personId, workspaceId: actor.workspaceId, details: { provider: org.provider } });
+}
+
+/** Makes the one small test call on the key stored for this Workspace (an Owner or Admin) and keeps the date of the last good test. Returns
+ * "ok", or throws our own plain words (never the provider's text). Does not need the plan: a lapsed plan can still see whether the key works. */
+export async function testStoredModelKey(actor: Actor, fetchImpl?: ModelFetch): Promise<"ok"> {
+  await mayManage(actor);
+  await assertMayLeave(actor.workspaceId, "ask_ziffr");
+  await assertAskZiffrOn();
+  const { data, error } = await db().from("workspace_model_keys").select("workspace_id, provider, model_key").eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error("The key could not be tested. Try again in a moment.");
+  if (!data || !isModelProvider(data.provider)) throw new Error("There is no key yet. Add one first.");
+  const opened = await openOne("workspace_model_keys", actor.workspaceId, data);
+  const key = typeof opened?.model_key === "string" ? opened.model_key : "";
+  if (!keyHasShape(data.provider, key)) throw new Error("The stored key could not be opened. Replace it with a new one.");
+  // One test per 30 seconds and 10 an hour: each is a real call on the Workspace's account at the provider.
+  await claimKeyTest(WORKSPACE_KEY_PLACE(actor.workspaceId));
+  const test = await testModelKey(data.provider, key, fetchImpl);
+  if (test.result !== "ok") {
+    // A slow provider says nothing about the key: only a refusal or no credit is remembered.
+    if (test.result !== "unavailable") await noteModelKeyOutcome(actor, test.result);
+    throw new Error(MODEL_KEY_WORDS[test.result]);
+  }
+  await noteModelKeyOutcome(actor, "ok");
+  return "ok";
 }
 
 /** Adds the Workspace's Model Key: an Owner or Admin, on a plan with `ask_with_own_key`, after ticking the privacy notice. The key is
@@ -148,8 +211,11 @@ export async function modelKeyStatus(actor: Actor): Promise<ModelKeyStatus> {
   const { data, error } = await db().from("workspace_model_keys").select(STATUS_COLUMNS).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (error) throw new Error("The key could not be read. Try again in a moment.");
   if (!manage) return { canManage: false, active: !!data?.enabled };
-  if (!data) return { canManage: true, set: false, active: false };
+  const organisationKey = await organisationModelKeyOffer(actor.workspaceId);
+  if (!data) return { canManage: true, set: false, active: false, organisationKey };
+  const copiedAt = (data.copied_from_organisation_at as string | null) ?? null;
   return {
+    organisationKey, copiedFromOrganisation: copiedAt !== null, organisationKeyNewer: copiedAt !== null && organisationKey !== null && new Date(organisationKey.setAt).getTime() > new Date(copiedAt).getTime(),
     canManage: true, set: true, active: !!data.enabled, provider: data.provider as ModelProviderId, lastFour: String(data.last_four), enabled: !!data.enabled, chatWrites: data.chat_writes === true,
     capPerson: Number(data.daily_cap_person), capWorkspace: Number(data.daily_cap_workspace), setAt: String(data.set_at), setBy: (data.set_by as string | null) ?? null,
     lastOkAt: (data.last_ok_at as string | null) ?? null, lastError: (data.last_error as string | null) ?? null, privacyAcknowledgedAt: String(data.privacy_ack_at),
