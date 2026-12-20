@@ -179,7 +179,7 @@ function OrganisationKeyChoice({ providerName, org, again, onDone }: { providerN
   });
   return (
     <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); use(); }}>
-      <p className="text-sm">{again ? `The Organisation's key is newer (${providerName} key ending …${org.lastFour}, set on ${day(org.setAt)}). Copy it again to use it here.` : `Your Organisation has a ${providerName} key ending …${org.lastFour}, set on ${day(org.setAt)}. Use it here: it is copied into this Workspace, and later changes to the Organisation's key do not change this Workspace.`}</p>
+      <p className="text-sm">{again ? `The Organisation's key is newer (${providerName} key ending …${org.lastFour}, set on ${day(org.setAt)}). Copy it again to use it here.` : `Your Organisation has set the ${providerName} key ending …${org.lastFour}, set on ${day(org.setAt)}. Use it here: it is copied into this Workspace, and later changes to the Organisation's key do not change this Workspace.`}</p>
       <PrivacyTick providerName={providerName} ticked={ticked} pending={pending} onChange={setTicked} />
       {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
       <div><Button type="submit" variant="outline" className="min-h-11" disabled={pending || !ticked}>{again ? "Copy the Organisation's key again" : "Use my Organisation's key"}</Button></div>
