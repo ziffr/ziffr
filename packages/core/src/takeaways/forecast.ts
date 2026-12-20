@@ -131,14 +131,25 @@ function fitForecastWithin(metric: ForecastMetric, points: Point[], ctx: Takeawa
   return { rows, season, ahead, best, method, target, cautions, notes };
 }
 
+/** The forecast a Heads-up or a chart may draw from, with none of its words: each period from the one after the last value up to `by` (default: the usual horizon), with its
+ * value, the spread of its range and the 80 % range itself (the one the Takeaway shows). Null where the forecast is refused or comes with a caution: only a forecast that passes
+ * cleanly is used. The one place the Heads-up about a Target (reachOf) and "At this rate" in Against target (running-total.ts) both read, so the two never say different things. */
+export function cleanForecast(metric: ForecastMetric, points: Point[], ctx: TakeawayContext, ask: { ends?: TargetEnds; by?: string; allowance?: number }): { points: (SeasonalPoint & { lo: number; hi: number })[]; period: string; ahead: number } | null {
+  const fit = fitForecast(metric, points, ctx, ask);
+  if ("refuse" in fit || fit.cautions.length > 0) return null;
+  const drawn = fit.best.points.slice(0, fit.ahead).map((p) => ({ ...p, lo: p.value - Z80 * p.sd, hi: p.value + Z80 * p.sd }));
+  return { points: drawn, period: fit.target.period, ahead: fit.ahead };
+}
+
 /** How likely a Metric is to reach its Target `by` a period, as the forecast says it and with none of its words: the chance (0 to 1), the
  * period it is for and how many periods after the last value that is. Null where the forecast is refused, comes with a caution (a Heads-up
  * is only made from a forecast that passes cleanly), or the Target cannot be read. */
 export function reachOf(metric: ForecastMetric, points: Point[], ctx: TakeawayContext, ask: { ends: TargetEnds; by?: string; allowance?: number }): { chance: number; period: string; ahead: number } | null {
-  const fit = fitForecast(metric, points, ctx, ask);
-  if ("refuse" in fit || fit.cautions.length > 0) return null;
-  const chance = reachChance({ value: fit.target.value, sd: fit.target.sd }, ask.ends);
-  return chance === null ? null : { chance, period: fit.target.period, ahead: fit.ahead };
+  const fit = cleanForecast(metric, points, ctx, ask);
+  if (!fit) return null;
+  const at = fit.points[fit.ahead - 1];
+  const chance = reachChance({ value: at.value, sd: at.sd }, ask.ends);
+  return chance === null ? null : { chance, period: fit.period, ahead: fit.ahead };
 }
 
 /** The Takeaway of a Metric's forecast: the expected value and range, or with `ask.ends` the chance of reaching the Target, the Method used and why, its track

@@ -20,20 +20,25 @@ import { latestOfEach } from "./display-periods";
 import { formatPercent, formatValue } from "./format";
 import type { NumberStyle } from "./number-style";
 import { periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
+import { Z80 } from "./methods/normal-curve";
+import { cleanForecast } from "./takeaways/forecast";
 import type { Metric, Point } from "./types";
 
 /** One point of a line: `at` is the place of its period in the year (0 the first), `total` the sum so far. */
 export type RunningPoint = { at: number; total: number };
 
 /** One line, with the label at its end: the value there, and for the running total how it stands against the target. */
-export type RunningLine = { key: "now" | "plan" | "low" | "last" | "expected"; name: string; points: RunningPoint[]; end: string; words: string | null };
+export type RunningLine = { key: "now" | "plan" | "low" | "last" | "expected" | "rate"; name: string; points: RunningPoint[]; end: string; words: string | null };
+
+/** "At this rate": where the year ends if the past values go on, drawn from the last finished period to the year's end, with the 80 % range as a band. Never stored, never a Projection. */
+export type RateModel = { band: { at: number; lo: number; hi: number }[]; sentence: string };
 
 /** The latest value in words, above the chart of a Metric that is not added up. */
 export type LatestHead = { value: string; period: string | null; when: string | null; target: string | null; standing: string | null };
 
 /** What the mark draws, or why it draws nothing. `status` is the value (or running total) against the target: "on" or "off", null without one. `expected` says how the Projections stand against the target. */
 export type RunningModel =
-  | { ok: true; slots: number; lines: RunningLine[]; ticks: { at: number; label: string }[]; status: "on" | "off" | null; notes: string[]; alt: string; expected: string | null; head?: LatestHead }
+  | { ok: true; slots: number; lines: RunningLine[]; ticks: { at: number; label: string }[]; status: "on" | "off" | null; notes: string[]; alt: string; expected: string | null; head?: LatestHead; rate?: RateModel }
   | { ok: false; reason: string };
 
 /** What a Metric that does not add up is told. */
@@ -179,8 +184,53 @@ function latestAgainstTarget(input: Parameters<typeof runningTotal>[0]): Extract
   return { ok: true, slots: starts.length, lines, ticks, status: stand ? (stand.on ? "on" : "off") : null, notes, alt, expected, head };
 }
 
+/** How many finished periods "At this rate" needs before it says anything. */
+export const RATE_PERIODS = 6;
+
+const PLURAL: Record<Span, string> = { day: "days", week: "weeks", month: "months", quarter: "quarters", half: "half years", year: "years" };
+
+/** "At this rate" for the rest of the year (GLOSSARY: Against target): the finished values so far plus the forecast (takeaways/forecast.ts cleanForecast, the one the Heads-up about a Target reads) for each period left, as a line and its 80 % range. Final values only: a period that is still running or a value so far is not read. The range adds the periods' spreads, so it is wide on purpose (the misses of the periods are taken to move together). Not drawn where a Projection exists for the year, where the year is over, or until RATE_PERIODS finished periods exist, and then it says why. Nothing is stored. */
+function atThisRate(a: { metric: Metric; own: Point[]; soFar: readonly string[]; starts: string[]; slotOf: Map<string, number>; ahead: boolean; plan: ReturnType<typeof cumulate> | null; planEnd: { total: number } | undefined; yearStart: YearStart; today: string; style: NumberStyle }): { ok: true; line: RunningLine; rate: RateModel } | { ok: false; reason: string | null } {
+  const { metric, starts, style } = a;
+  const span = metric.period as Span;
+  const no = (reason: string | null) => ({ ok: false as const, reason });
+  // A Projection for the rest of the year wins and is drawn as Expected, so the two never compete; a year that is over has nothing left to say.
+  if (a.ahead) return no(null);
+  if (periodStart(a.today, "year", a.yearStart) !== periodStart(starts[0], "year", a.yearStart)) return no(null);
+  const running = periodStart(a.today, span, a.yearStart);
+  const finals = a.own.filter((p) => p.period !== running && !a.soFar.includes(p.period));
+  const unit = PLURAL[span];
+  if (finals.length < RATE_PERIODS) return no(`At this rate needs ${RATE_PERIODS} finished ${unit} with a value; ${finals.length === 0 ? "none yet" : `${finals.length} so far`}.`);
+  const last = finals.at(-1)!.period;
+  const from = a.slotOf.get(last);
+  if (from === undefined) return no(`At this rate starts once this year has a finished ${span} with a value.`);
+  if (from >= starts.length - 1) return no(null);
+  // A latest finished period older than the one before the running period is stale: nothing is said from it.
+  if (last < shiftPeriod(running, span, -1)) return no(`At this rate is not shown: the latest finished value is from ${periodLabel(last, span, a.yearStart, true)}.`);
+  const fit = cleanForecast(metric, finals, { style, yearStart: a.yearStart }, { by: starts.at(-1) });
+  if (!fit) return no("At this rate is not shown: the past values do not allow a forecast to the end of the year.");
+  const held = finals.filter((p) => a.slotOf.has(p.period)).reduce((t, p) => t + Number(p.value), 0);
+  let [value, spread] = [held, 0];
+  const points = [{ at: from, total: held }];
+  const band = [{ at: from, lo: held, hi: held }];
+  for (const p of fit.points) {
+    const at = a.slotOf.get(p.period);
+    if (at === undefined) continue;
+    value += p.value;
+    spread += Z80 * p.sd;
+    points.push({ at, total: value });
+    band.push({ at, lo: value - spread, hi: value + spread });
+  }
+  const end = band.at(-1)!;
+  const write = (n: number) => formatValue(metric, n, style);
+  // Against the year's target where it covers the whole year: the words compare this end with it, as they do for Expected.
+  const stand = a.plan && a.planEnd && a.plan.points.length === starts.length ? against(metric, value, oneBound(metric, a.planEnd.total), style) : null;
+  const sentence = `At this rate: about ${write(value)} (${write(end.lo)} to ${write(end.hi)}, from past ${unit})${stand ? `, ${stand.words}` : ""}.`;
+  return { ok: true, line: { key: "rate", name: "At this rate", points, end: write(value), words: null }, rate: { band, sentence } };
+}
+
 /** The running total of a Metric through its current year, against its target (unless `target` is false) and last year's, or why there is none. */
-export function runningTotal(input: { metric: Metric; points: readonly Point[]; targets?: readonly Point[]; projections?: readonly Point[]; soFar?: readonly string[]; yearStart: YearStart; today: string; style: NumberStyle; plan?: boolean }): RunningModel {
+export function runningTotal(input: { metric: Metric; points: readonly Point[]; targets?: readonly Point[]; projections?: readonly Point[]; soFar?: readonly string[]; yearStart: YearStart; today: string; style: NumberStyle; plan?: boolean; /** Draw "At this rate" where the Metric has no Projections for the rest of the year. */ rate?: boolean }): RunningModel {
   const { metric, yearStart, style } = input;
   if (metric.aggregation !== "sum") return { ok: false, reason: NOT_ADDED };
   const span = metric.period as Span;
@@ -252,6 +302,16 @@ export function runningTotal(input: { metric: Metric; points: readonly Point[]; 
   }
   if (ahead.length > 1) lines.push({ key: "expected", name: "Expected", points: ahead, end: write(ahead.at(-1)!.total), words: null });
 
+  // "At this rate": the same forecast as the Heads-up about a Target (cleanForecast), added up over the rest of the year.
+  let rate: RateModel | undefined;
+  if (input.rate) {
+    const made = atThisRate({ metric, own, soFar: input.soFar ?? [], starts, slotOf, ahead: ahead.length > 1, plan, planEnd, yearStart, today: input.today, style });
+    if (made.ok) {
+      lines.push(made.line);
+      rate = made.rate;
+    } else if (made.reason) notes.push(made.reason);
+  }
+
   // The year's expected end against the year's target, only where nothing is missing; else one period's Projection
   // against that period's own target.
   let expected: string | null = null;
@@ -263,6 +323,6 @@ export function runningTotal(input: { metric: Metric; points: readonly Point[]; 
   }
 
   const said = lines.map((l) => `${l.name}: ${l.end}${l.words ? ` (${l.words})` : ""}`).join("; ");
-  const alt = `Running total of ${metric.name} since the start of ${periodLabel(year, "year", yearStart)}, through ${label(lastNow.start)}, with ${plan && planEnd ? "the target" : "no target"} and last year's. ${said}. ${[expected, ...notes].filter(Boolean).join(" ")}`;
-  return { ok: true, slots, lines, ticks, status: stand ? (stand.on ? "on" : "off") : null, notes, alt, expected };
+  const alt = `Running total of ${metric.name} since the start of ${periodLabel(year, "year", yearStart)}, through ${label(lastNow.start)}, with ${plan && planEnd ? "the target" : "no target"} and last year's. ${said}. ${[expected, rate?.sentence, ...notes].filter(Boolean).join(" ")}`;
+  return { ok: true, slots, lines, ticks, status: stand ? (stand.on ? "on" : "off") : null, notes, alt, expected, ...(rate ? { rate } : {}) };
 }

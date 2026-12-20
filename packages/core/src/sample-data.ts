@@ -87,7 +87,8 @@ export function sampleData(period: Period = "month"): SampleData {
     if (s.target) out.targets[id] = periods.map((p, k): Point => ({ period: p, value: round(s.start * s.target! ** k * (1 + s.growth / 2) ** k) }));
     // Three periods ahead, continuing the trend: what a Projection looks like.
     const ahead = Array.from({ length: 3 }, (_, k) => shiftPeriod(LAST, period, k + 1));
-    out.projections[id] = ahead.map((p, k): Point => ({ period: p, value: round(values[values.length - 1] * (1 + s.growth) ** (k + 1)) }));
+    // Orders carries none, so a Preview of Against target (which draws "At this rate" only where there are no Projections) shows it.
+    out.projections[id] = s.slug === "orders" ? [] : ahead.map((p, k): Point => ({ period: p, value: round(values[values.length - 1] * (1 + s.growth) ** (k + 1)) }));
     if (s.breakdown) {
       const weights = [0.34, 0.24, 0.18, 0.14, 0.1, 0.06, 0.04, 0.02];
       out.breakdowns[id] = Object.fromEntries(periods.map((p, k) => {
@@ -165,7 +166,7 @@ export function sampleWidget(id: TemplateId, period: Period = "month"): SampleWi
   const t = TEMPLATES[id];
   // A scoreboard's three rows are Revenue, Churn rate and Active customers: the middle one has a Target Range, so its Preview shows the status chip too.
   const bySlug = (slug: string) => sampleData(period).metrics.find((m) => m.slug === `sample-${slug}`)!.id;
-  const fills = id === "scoreboard" ? [[bySlug("revenue"), bySlug("churn"), bySlug("customers")]] : sampleFills(t.slots, period);
+  const fills = id === "scoreboard" ? [[bySlug("revenue"), bySlug("churn"), bySlug("customers")]] : id === "running-total" ? [[bySlug("orders")]] : sampleFills(t.slots, period);
   return { template: id, metric_ids: fills.flat(), settings: { ...t.settings, ...sampleSettings(id, fills, period) }, title: null };
 }
 

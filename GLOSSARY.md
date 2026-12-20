@@ -107,6 +107,10 @@ _Avoid_: Forecast value, estimate, prediction
 Which direction is good for a metric: higher is better, lower is better, or closer to target is better.
 _Avoid_: Direction, trend preference
 
+**At this rate**:
+A line of the View "Against target" for a Metric that adds up over the year, drawn only where the Metric has no Projections for the rest of it: the finished values so far plus the forecast of each period left, as a line to the year's end with its 80 % range, worded "At this rate: about 93 k (85 k to 101 k, from past months)". It is the same forecast the Heads-up about a Target out of reach reads, so the chart and the Heads-up never give two methods for one question. It is drawn, never stored, never a Projection and never called a forecast in the widget; it reads final values only, needs six finished periods and says why when it is hidden. Colour on the card still means only on or off target.
+_Avoid_: Forecast value, Estimate, Prediction
+
 **Bullet chart**:
 The View "Against the Target": one row per Metric (at most 12) with its latest value as a bar from 0, its Target Range as a lighter band behind it (a short line for a one-sided target) and the end of its forecast as a diamond with its period and value written. Added beside the Progress against target View, which stays the usual choice. Without a Target Range it draws the bar alone and says "No Target Range"; without enough values it says why there is no forecast. Colour says only on or off target and the words say it too.
 _Avoid_: Gauge row, thermometer
