@@ -66,7 +66,7 @@ describe("AskZiffrSection", () => {
   });
 
   it("has a Show button for the key field, with a name, and no counter before anything is typed", () => {
-    const h = html({ kind: "no-key", providerName: "Anthropic" });
+    const h = html({ kind: "no-key", providerName: "Anthropic", organisationKey: null });
     expect(h).toContain('aria-label="Show the key"');
     expect(h).toContain('aria-pressed="false"');
     expect(h).not.toContain("characters</span>");
@@ -102,7 +102,7 @@ describe("AskZiffrSection", () => {
     const h = html({ kind: "no-key", providerName: "Anthropic", organisationKey: org });
     expect(h).toContain("Use my Organisation&#x27;s key");
     expect(h).toContain("ending …9876, set on 12 Dec 2026");
-    expect(h).toContain(privacyNotice("Anthropic").replace(/'/g, "&#x27;"));
+    expect(h).toContain(privacyNotice("Anthropic").replace(/'/g, "&#x27;").replace(/"/g, "&quot;"));
     expect(h).toMatch(/<button[^>]*disabled[^>]*>Use my Organisation&#x27;s key/);
     expect(h).toContain("Save key");
   });
