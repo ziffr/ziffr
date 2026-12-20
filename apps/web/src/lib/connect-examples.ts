@@ -14,7 +14,7 @@ const PLACEHOLDER_SLUG = "your-metric-slug";
 export const KEY_PLACEHOLDER: Record<ExampleRoute, string> = { feed: "zk_YOUR_FEED_KEY", person: "YOUR_ACCESS_KEY" };
 
 /** The placeholder for a key by the name it was given: words only, so a name from the Workspace cannot end a quote or become part of a command. Never a secret: the key's value is not known here. */
-export function keyPlaceholder(route: ExampleRoute, keyName?: string): string {
+function keyPlaceholder(route: ExampleRoute, keyName?: string): string {
   const clean = (keyName ?? "").replace(/[^\p{L}\p{N} _.()-]+/gu, "").trim().slice(0, 40);
   if (!clean) return KEY_PLACEHOLDER[route];
   return route === "feed" ? `zk_<key name: ${clean}>` : `<key name: ${clean}>`;

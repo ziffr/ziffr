@@ -38,7 +38,7 @@ function useOpenedHere(path: string) {
 }
 
 /** The shared Back button: the page the person came from; one step up the trail when this page was the first they opened. */
-export function BackButton({ className, nav }: { className?: string; nav?: Nav }) {
+function BackButton({ className, nav }: { className?: string; nav?: Nav }) {
   const path = usePathname();
   const router = useRouter();
   const moved = useOpenedHere(path);

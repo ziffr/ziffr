@@ -48,7 +48,7 @@ export function panelPath(page: PanelPageId, anchor?: string): string {
 }
 
 /** The address of a page or field as a link from anywhere in Ziffr: the path alone, or at the Admin Address. */
-export function panelHref(page: PanelPageId, anchor?: string): string {
+function panelHref(page: PanelPageId, anchor?: string): string {
   return installationHref(panelPath(page, anchor));
 }
 

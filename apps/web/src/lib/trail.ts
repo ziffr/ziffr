@@ -33,7 +33,7 @@ const PATTERNS = Object.keys(ROUTE_TIERS).map(split);
 const REDIRECTS = Object.entries(ROUTE_LAYOUTS).filter(([, l]) => l === "redirect").map(([r]) => split(r));
 
 /** Whether a page lives at exactly these segments (a `[param]` in the route table matches any one segment) and shows something itself. Pure. */
-export function isPage(segments: string[]): boolean {
+function isPage(segments: string[]): boolean {
   return PATTERNS.some((p) => fits(p, segments)) && !REDIRECTS.some((p) => fits(p, segments));
 }
 
