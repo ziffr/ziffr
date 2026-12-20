@@ -139,6 +139,26 @@ describe("using the Organisation's key in a Workspace", () => {
     expect(log!.find((l) => l.kind === "Model Key copied")?.workspace_id).toBe(s.w.id);
   });
 
+  it("does not copy an unchanged key again, and limits copies of a changed key by the Organisation's allowance", async () => {
+    const s = await setup();
+    await saveOrganisationModelKey(s.admin, s.organisation, { provider: "anthropic", key: KEY1 }, fakeProvider().fetchImpl);
+    await noWait("organisation_model_keys", "organisation_id", s.organisation);
+    const p = fakeProvider();
+    await copyOrganisationModelKey(s.ownerActor, { privacyAcknowledged: true }, p.fetchImpl);
+    expect(p.calls).toHaveLength(1);
+    // Nothing changed: no provider call, no test taken.
+    await copyOrganisationModelKey(s.ownerActor, { privacyAcknowledged: true }, p.fetchImpl);
+    expect(p.calls).toHaveLength(1);
+    // A changed key is copied, but only within 30 seconds of the last test on the Organisation key.
+    await saveOrganisationModelKey(s.admin, s.organisation, { provider: "anthropic", key: KEY2 }, fakeProvider().fetchImpl);
+    await noWait("organisation_model_keys", "organisation_id", s.organisation);
+    await copyOrganisationModelKey(s.ownerActor, { privacyAcknowledged: true }, p.fetchImpl);
+    expect(p.calls).toHaveLength(2);
+    await db().from("organisation_model_keys").update({ set_at: new Date(Date.now() + 1000).toISOString() }).eq("organisation_id", s.organisation).throwOnError();
+    await expect(copyOrganisationModelKey(s.ownerActor, { privacyAcknowledged: true }, p.fetchImpl)).rejects.toThrow(/only just tested/);
+    expect(p.calls).toHaveLength(2);
+  });
+
   it("keeps the copy when the Organisation key changes or goes, says it is newer, and a Workspace's own key overrides it", async () => {
     const s = await setup();
     await saveOrganisationModelKey(s.admin, s.organisation, { provider: "anthropic", key: KEY1 }, fakeProvider().fetchImpl);
@@ -149,6 +169,7 @@ describe("using the Organisation's key in a Workspace", () => {
     expect(await modelKeyStatus(s.ownerActor)).toMatchObject({ set: true, copiedFromOrganisation: true, organisationKeyNewer: true, lastFour: "wxyz" });
     expect((await openRows("workspace_model_keys", s.w.id, [(await wsRow(s.w.id))!]))[0].model_key).toBe(KEY1);
     // Copy again: caps and switch stay, the key is the new one.
+    await noWait("organisation_model_keys", "organisation_id", s.organisation);
     await db().from("workspace_model_keys").update({ daily_cap_person: 7 }).eq("workspace_id", s.w.id);
     await copyOrganisationModelKey(s.ownerActor, { privacyAcknowledged: true }, fakeProvider().fetchImpl);
     const again = await wsRow(s.w.id);

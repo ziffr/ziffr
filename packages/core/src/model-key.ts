@@ -14,7 +14,7 @@ import { openOne, sealRow } from "./sealed-columns";
 import { settingsInEffect } from "./settings-in-effect";
 import { writeOrganisationLog } from "./organisation-log";
 import { assertAskZiffrOn, openOrganisationModelKeyOfWorkspace, organisationModelKeyOffer, type OrganisationKeyOffer } from "./organisation-model-key";
-import { claimKeyTest, WORKSPACE_KEY_PLACE } from "./model-key-test-limit";
+import { claimKeyTest, ORGANISATION_KEY_PLACE, WORKSPACE_KEY_PLACE } from "./model-key-test-limit";
 import { isModelProvider, keyHasShape, MODEL_KEY_WORDS, testModelKey, type ModelFetch, type ModelProviderId } from "./model-provider";
 
 /** The daily questions a person, and the Workspace, may ask until an Owner or Admin changes it (spec 0119, "Caps"). */
@@ -101,7 +101,7 @@ async function keep(actor: Actor, provider: ModelProviderId, key: string, replac
 /** Copies the Organisation's Model Key into this Workspace's own row (an Owner or Admin of this Workspace, on a plan with `ask_with_own_key`,
  * after ticking the privacy notice here). The key is opened inside the core, tested with the same one call and sealed again with the Workspace
  * Key, so caps, usage, the switches and removal work as for a key typed here; it replaces a key already there (caps and on/off stay). Later
- * changes of the Organisation key change nothing here. No function returns the key. Throws plain words. */
+ * changes of the Organisation key change nothing here. An unchanged key is not copied again, and each copy takes one test from the Organisation key's allowance. No function returns the key. Throws plain words. */
 export async function copyOrganisationModelKey(actor: Actor, input: { privacyAcknowledged: boolean }, fetchImpl?: ModelFetch): Promise<void> {
   await mayManage(actor);
   await assertFeature(actor, "ask_with_own_key");
@@ -110,8 +110,13 @@ export async function copyOrganisationModelKey(actor: Actor, input: { privacyAck
   if (input?.privacyAcknowledged !== true) throw new Error("Tick the box to say you have read where the questions go, then use the key.");
   const org = await openOrganisationModelKeyOfWorkspace(actor.workspaceId);
   if (!org) throw new Error("Your Organisation has no key to use. Ask an Organisation Admin, or paste your own key.");
-  const { data: have, error } = await db().from("workspace_model_keys").select("workspace_id").eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: have, error } = await db().from("workspace_model_keys").select("workspace_id, copied_from_organisation_at").eq("workspace_id", actor.workspaceId).maybeSingle();
   if (error) throw new Error("The key could not be saved. Try again in a moment.");
+  // Nothing changed since the last copy: no provider call. Compared as instants, as the database may format the same time differently.
+  const copiedAt = have?.copied_from_organisation_at ? new Date(String(have.copied_from_organisation_at)).getTime() : NaN;
+  if (Number.isFinite(copiedAt) && copiedAt === new Date(String(org.setAt)).getTime()) return;
+  // The test call is made on the Organisation's account at the provider, so it takes one test from that key's allowance (30 s gap, 10 an hour).
+  await claimKeyTest(ORGANISATION_KEY_PLACE(org.organisationId));
   await keep(actor, org.provider, org.key, !!have, org.setAt, fetchImpl);
   const { organisationId } = org;
   await writeOrganisationLog({ organisationId, kind: "Model Key copied", actorId: actor.personId, workspaceId: actor.workspaceId, details: { provider: org.provider } });
