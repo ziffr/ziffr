@@ -100,7 +100,7 @@ export function SendValues({ address, metrics, keys, feeds, templates, canFeed, 
         </dl>
         <p className="mt-2 text-xs text-muted-foreground">Every code and what to do about it: the Feeds guide, &ldquo;When something goes wrong&rdquo;.</p>
       </details>
-      {canFeed && <TemplatesPanel open={panel} onOpenChange={setPanel} metrics={metrics.feed} feeds={feeds} templates={templates} currentMetricId={current?.id ?? null} defaultFeedId={key?.feedId ?? null} />}
+      {canFeed && <TemplatesPanel open={panel} onOpenChange={setPanel} metrics={[...metrics.feed, ...metrics.person]} feeds={feeds} templates={templates} currentMetricId={current?.id ?? null} defaultFeedId={key?.feedId ?? null} />}
     </section>
   );
 }

@@ -2277,7 +2277,7 @@ Runs a Workflow now instead of at its next scheduled time: it sends today's Prom
 
 `GET /workflows/{id}/period-status` · scope `metrics:read`
 
-A Workflow's period as the key's creator may see it (GLOSSARY: Period Timeline): how many of the values it asks for are in (`in` of `of`), how many are published and locked, and what happened, oldest first: who was asked and reminded and by which Connectors, which values came in, Approvals and Actions about them, what published and locked, and the Snapshots made. Events of one kind close together are one line. A Metric the key's creator does not see appears only as a count ("1 value"), never by name, value or sender; a Thread's words appear only as their first words and only for a Thread the creator may read. `period` is a period's first day; the newest period that has anything when left out. Every call is in the Access Log.
+A Workflow's period as the key's creator may see it (GLOSSARY: Period Timeline): how many of the values it asks for are in (`in` of `of`), how many are published and locked, and what happened, oldest first: who was asked and reminded and by which Connections, which values came in, Approvals and Actions about them, what published and locked, and the Snapshots made. Events of one kind close together are one line. A Metric the key's creator does not see appears only as a count ("1 value"), never by name, value or sender; a Thread's words appear only as their first words and only for a Thread the creator may read. `period` is a period's first day; the newest period that has anything when left out. Every call is in the Access Log.
 
 **Parameters**
 

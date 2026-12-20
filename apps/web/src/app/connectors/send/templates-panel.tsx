@@ -48,15 +48,11 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
           <SheetTitle>Templates</SheetTitle>
           <SheetDescription>Ready n8n workflows with this Ziffr&rsquo;s address in them. Pick the Metrics and the Feed, then download.</SheetDescription>
         </SheetHeader>
-        {metrics.length === 0 ? (
-          <div className="space-y-2 text-sm">
-            <p className="text-muted-foreground">No Metric takes values from a Feed yet.</p>
-            <Link href="/metrics/new" className={buttonVariants({ variant: "outline", size: "sm" })}>Make a Metric take a Feed</Link>
-          </div>
-        ) : (
+        {(
           <>
             <fieldset className="space-y-1 text-sm">
               <legend className="mb-1 text-xs font-medium">Metrics</legend>
+              {metrics.length === 0 && <p className="text-muted-foreground">You have no Metric yet to send values to. <Link href="/metrics/new" className={buttonVariants({ variant: "link", size: "sm" })}>Create one</Link>, then download.</p>}
               <ul className="max-h-48 space-y-1 overflow-y-auto">
                 {metrics.map((m) => (
                   <li key={m.id}><label className="flex min-h-11 items-center gap-2"><Checkbox checked={ids.includes(m.id)} onCheckedChange={(v) => toggle(m.id, v === true)} /> <span className="min-w-0 break-words">{m.name}</span></label></li>
