@@ -23,6 +23,7 @@ import { GoalsPicture, type GoalsPictureKind } from "@/components/goals-pictures
 import { WhatChangedPicture } from "@/components/what-changed-picture";
 import { StreakPicture } from "@/components/streak-picture";
 import { VarianceTablePicture } from "@/components/variance-table-picture";
+import { OverdueBoardPicture } from "@/components/overdue-board-picture";
 import { thenNowScaleKey } from "@ziffr/core/goals-then-now-rollup";
 import { TEMPLATES } from "@/views/templates";
 import { Target } from "lucide-react";
@@ -110,6 +111,8 @@ export function GalleryScreen({ data: sent, metricId, dashboards, canCreate, dem
       <section aria-labelledby="g-changed">
         <h2 id="g-changed" className="mb-3 font-medium">What changed</h2>
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ViewCard name={TEMPLATES["overdue-board"].label} blurb={TEMPLATES["overdue-board"].blurb} picture={<OverdueBoardPicture />}
+            action={<Button size="sm" variant="outline" className="shrink-0" onClick={() => void use("overdue-board")}>Use this…</Button>} />
           <ViewCard name={TEMPLATES["what-changed"].label} blurb={TEMPLATES["what-changed"].blurb} picture={<WhatChangedPicture />}
             action={<Button size="sm" variant="outline" className="shrink-0" onClick={() => void use("what-changed")}>Use this…</Button>} />
           <ViewCard name={TEMPLATES.streak.label} blurb={TEMPLATES.streak.blurb} picture={<StreakPicture />}

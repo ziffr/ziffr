@@ -570,6 +570,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:setEmailReminders": { blocked: () => [false] },
   "worth-a-look-actions:dismissWorthALook": { blocked: () => ["t:1:2026-01-01"] },
   "home-stuck-actions:askAgain": { blocked: () => [1, "t-nobody"] },
+  "overdue-board-actions:askAgainOnBoard": { blocked: () => [1, "2026-10-01"] },
   "heads-up-actions:markHeadsUpNotUseful": { blocked: () => ["moving-together:1:2"] },
   "heads-up-actions:muteHeadsUpMetric": { blocked: () => [1] },
   "heads-up-actions:unmuteHeadsUpMetric": { blocked: () => [1] },

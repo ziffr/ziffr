@@ -181,7 +181,7 @@ function askedOn(t: TokenFact, day: string, away: Map<string, { starts: string; 
 }
 
 /** A value asked for and not yet in: the Token it came through, the Metric and its Workflow, the period and its Due Date. */
-type AskedValue = { t: TokenFact; m: Metric; cfg: WorkflowConfig | undefined; start: string; due: string };
+export type AskedValue = { t: TokenFact; m: Metric; cfg: WorkflowConfig | undefined; start: string; due: string };
 
 /** Of the Tokens given, the values still due in the window, for those `wanted` says is asked on the Due Date (the
  * Submitter, or their Stand-in while they are Away). Shared by one person's Schedule and the Metrics list's chip for
@@ -295,6 +295,17 @@ async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "l
   const mine = (m: Metric) => (scope === "list" && (actor.role === "owner" || actor.role === "admin")) || m.owner_id === actor.personId;
   const metrics = new Map(all.filter((m) => !isArchived(m) && seen.has(m.id) && mine(m)).map((m) => [m.id, m]));
   if (!metrics.size) return none;
+  const { asked } = await askedOnMetrics(ws, metrics, daysAhead, now, (who) => who !== actor.personId, base);
+  return { asked, today: base.today };
+}
+
+/** The values asked for and not yet in on these Metrics, within the 90 days back and `daysAhead` ahead (1 to 60), by who owes them and the Due Date. It checks no Actor: the
+ * caller fixes which Metrics may be read and whom they may be told about. People who left owe nothing, and a Feed, a calculated or an Archived Metric asks for nothing. `wanted`
+ * narrows whose values count. Internal to the core. */
+export async function askedOnMetrics(ws: string, metrics: Map<number, Metric>, daysAhead: number, now: Date, wanted: (who: string) => boolean = () => true, loaded?: Awaited<ReturnType<typeof loadContext>>): Promise<{ asked: AskedValue[]; today: string }> {
+  daysAhead = Number.isFinite(daysAhead) ? Math.min(60, Math.max(1, Math.trunc(daysAhead))) : 1;
+  const base = loaded ?? (await loadContext(ws, now));
+  if (!metrics.size) return { asked: [], today: base.today };
   const ctx: Ctx = { ...base, lo: plusDays(base.today, -OVERDUE_DAYS_BACK), hi: plusDays(base.today, daysAhead - 1) };
   const ids = [...metrics.keys()];
   const idChunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
@@ -302,7 +313,7 @@ async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "l
   // Paged: past about 1000 members an unpaged read would drop people, and their values would be missing from the chip.
   const members = await allRows<{ user_id: string }>((from, to) => db().from("memberships").select("user_id").eq("workspace_id", ws).order("user_id").range(from, to));
   const current = new Set(members.map((r) => r.user_id));
-  const asked = await askedValues(ws, tokens.filter((t) => current.has(t.submitter_id)), metrics, ctx, (who) => who !== actor.personId && current.has(who));
+  const asked = await askedValues(ws, tokens.filter((t) => current.has(t.submitter_id)), metrics, ctx, (who) => wanted(who) && current.has(who));
   return { asked, today: ctx.today };
 }
 

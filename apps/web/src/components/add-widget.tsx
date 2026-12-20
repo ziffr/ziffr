@@ -44,6 +44,7 @@ import { GoalsPicture, type GoalsPictureKind } from "./goals-pictures";
 import { WhatChangedPicture } from "./what-changed-picture";
 import { StreakPicture } from "./streak-picture";
 import { VarianceTablePicture } from "./variance-table-picture";
+import { OverdueBoardPicture } from "./overdue-board-picture";
 import { Fitted, ViewCard, ViewPicture, useViewsWith } from "./view-cards";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
@@ -366,6 +367,14 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
                   source: { type: "spec", template: "what-changed", metricIds: [], settings: { metricSource: "all", changeWindow: way } },
                   picture: () => <WhatChangedPicture />,
                 }))}
+              </ul>
+            </li>
+          )}
+          {(!query || "overdue board late due reminder ask again workflow".includes(query.toLowerCase())) && (
+            // The Overdue board (spec 0126): late and due-soon values of my Metrics with a Workflow; never in a View Link.
+            <li>
+              <ul className={CARDS}>
+                {card({ id: "overdue-board", name: TEMPLATES["overdue-board"].label, blurb: `All my Metrics. ${TEMPLATES["overdue-board"].blurb}`, source: { type: "spec", template: "overdue-board", metricIds: [], settings: { metricSource: "all" } }, picture: () => <OverdueBoardPicture /> })}
               </ul>
             </li>
           )}

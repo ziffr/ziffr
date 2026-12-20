@@ -32,7 +32,7 @@ export const holdsRating = (template: string | null | undefined): boolean => typ
 export const holdsManyRatings = (template: string | null | undefined): boolean => typeof template === "string" && MANY_RATINGS_KINDS.includes(template);
 
 /** Whether a widget of this kind names people, so it never goes into a View Link, and shows only counts in a Snapshot. */
-export const namesPeople = (template: string | null | undefined): boolean => template === CHECK_INS_KIND;
+export const namesPeople = (template: string | null | undefined): boolean => template === CHECK_INS_KIND || template === "overdue-board"; // the Overdue board names owners and submitters (spec 0126, owner decision 2)
 
 /** Most Ratings one widget of many draws (spec 0124 "Questions left": between 12 and 30). */
 export const MANY_RATINGS_MAX = 24;

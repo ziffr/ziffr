@@ -5,6 +5,7 @@
 // window (the 10th to the 90th percentile, as the Heads-up "unusual value" reads it), in widths of that range. A Metric that moved within its usual range is "steady" and only
 // counted. The widget says WHAT moved and never why. A Metric with too little history is not ranked and not called steady: it is counted apart.
 import { periodsBetween, type Span } from "./periods";
+import { OVERDUE_BOARD_KIND } from "./overdue-board-rules";
 import type { Metric, Point, Polarity, WidgetSettings } from "./types";
 
 /** The windows a widget may read. */
@@ -20,7 +21,7 @@ export const WHAT_CHANGED_KIND = "what-changed";
 
 /** Whether this widget reads "all the Metrics I may see" (each viewer's own set, read when it is drawn): such a widget is never copied into a Snapshot or a View Link, which would carry a partial list. */
 export const readsAllSeen = (template: string | null | undefined, settings: unknown): boolean =>
-  template === WHAT_CHANGED_KIND && !!settings && typeof settings === "object" && (settings as { metricSource?: unknown }).metricSource === "all";
+  (template === WHAT_CHANGED_KIND || template === OVERDUE_BOARD_KIND) && !!settings && typeof settings === "object" && (settings as { metricSource?: unknown }).metricSource === "all";
 
 /** Whether `s` is a real calendar day from 2000 on (and, when `today` is given, not after it): the only dates a "since" window may start at. */
 export function isSinceDay(s: unknown, today?: string): s is string {
@@ -30,6 +31,14 @@ export function isSinceDay(s: unknown, today?: string): s is string {
 
 /** Cleans, in place, the settings a browser sent for this widget: only a What changed keeps a source, a window and a date. Returns whether "all" is set (its stored Metric list must then be empty). */
 export function cleanWhatChanged(template: string, settings: WidgetSettings): boolean {
+  if (template === OVERDUE_BOARD_KIND) {
+    // The Overdue board keeps only the source; it has no window.
+    delete settings.changeWindow;
+    delete settings.changeSince;
+    if (settings.metricSource === "all") return true;
+    delete settings.metricSource;
+    return false;
+  }
   if (template !== WHAT_CHANGED_KIND) {
     delete settings.metricSource;
     delete settings.changeWindow;
