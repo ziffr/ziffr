@@ -1,4 +1,4 @@
-// Whose name and picture a Slack message carries (GLOSSARY: Workspace, Theme, Connector; ticket #650). With the bot
+// Whose name and picture a Slack message carries (GLOSSARY: Workspace, Theme, Connection; ticket #650). With the bot
 // scope chat:write.customize Slack lets each message bring its own name and icon: Ziffr sends the Workspace's name
 // and its Theme logo, as emails and the form link already do (#542). Nothing here reads the database itself.
 import { publicLook } from "./brand-logo";

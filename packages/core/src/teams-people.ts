@@ -1,4 +1,4 @@
-// Who people are in Microsoft Teams (spec 0076, ticket #1509; GLOSSARY: Connector, Contact, Workspace). A person is
+// Who people are in Microsoft Teams (spec 0076, ticket #1509; GLOSSARY: Connection, Contact, Workspace). A person is
 // reached only as an account of the organisation their Workspace is connected to. A link they made with a code counts
 // first; otherwise a member is found by their proven sign-in address and a Contact by the address the Workspace keeps,
 // compared with the sign-in name Teams gives for the people who have the app, and the email address on that name's
@@ -8,7 +8,7 @@
 // Security: the Bot Connector token does not sign a request's body, so neither an activity's ids nor a kept install is
 // proof of who a person is. Microsoft is asked about every account before anything is made of it, only at the fixed
 // Bot Connector host, and its answer must name the same account and the connected organisation. No page is told an
-// organisation's id or a Teams id; only the Connectors page names a Teams account, and only the viewer's own.
+// organisation's id or a Teams id; only the Connections page names a Teams account, and only the viewer's own.
 import { assertNotMadeUp } from "./made-up-person";
 import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
@@ -223,7 +223,7 @@ export async function startTeamsLink(actor: Actor): Promise<{ code: string; minu
 /** The viewer's own Teams link: how and when it was made, and the account Microsoft names for it. */
 export type MyTeamsLink = { linked: "email" | "code" | null; linkedAt: string | null; account: { name: string; address: string | null } | null };
 
-/** The actor's own Teams link, as the Connectors page may show it; null where there is nothing to link (Teams off or
+/** The actor's own Teams link, as the Connections page may show it; null where there is nothing to link (Teams off or
  * not connected, the demo, a Practice Workspace). The account's name and sign-in name are asked of Microsoft, not
  * kept, so that the person can see which account is theirs here. Nobody else's is ever returned. */
 export async function myTeamsLink(actor: Actor): Promise<MyTeamsLink | null> {
@@ -265,7 +265,7 @@ async function formContact(formCode: string): Promise<{ workspaceId: string; per
  * connects nothing by itself: the Contact confirms by email. */
 export async function startTeamsLinkByForm(formCode: string): Promise<{ code: string; minutes: number }> {
   const owner = await formContact(formCode);
-  if (!owner) throw new Forbidden("Link Teams signed in, on the Connectors page.");
+  if (!owner) throw new Forbidden("Link Teams signed in, on the Connections page.");
   refuseInDemo(owner);
   if (!(await teamsTenantOf(owner.workspaceId))) throw new Error("Teams is not connected in this workspace.");
   const { data: linked, error } = await db().from("teams_links").select("person_id").eq("workspace_id", owner.workspaceId).eq("person_id", owner.personId).maybeSingle();
@@ -398,7 +398,7 @@ export async function linkTeamsConnector(workspaceId: string, personId: string, 
 }
 
 /** What the bot answers to a code that links nothing: the same whatever the reason. */
-export const TEAMS_LINK_REFUSED = "That code did not work. A code works once, for ten minutes. Make a new one in Ziffr, under Connectors or on your personal form.";
+export const TEAMS_LINK_REFUSED = "That code did not work. A code works once, for ten minutes. Make a new one in Ziffr, under Connections or on your personal form.";
 
 /** What the bot answers once an account is linked. The second line names the Workspace and person, so that whoever sent
  * someone else's code sees it. Plain text. */

@@ -50,7 +50,7 @@ The form has these options:
 | The text | What you want to know or want done. Ziffr writes a first draft, such as "Why is cost so high in March 2026?" when the value is outside its Target Range. Change it as you like. |
 | **Due** | For a Task only: the day it should be done. Leave it empty for no Due Date. |
 | **Who can read** | **Everyone**, or one Group, such as "Management only". See [Who can read an Action](#who-can-read-an-action). |
-| **Send via** | How the Assignee hears about it. The first choice, named after the Assignee (such as "Ben's choice"), follows the Assignee's own Delivery Preference. Or pick one Connector, such as email or Slack, for this one message. |
+| **Send via** | How the Assignee hears about it. The first choice, named after the Assignee (such as "Ben's choice"), follows the Assignee's own Delivery Preference. Or pick one Connection, such as email or Slack, for this one message. |
 
 Choose **Send question** or **Assign task**. Ziffr says who it was sent to and offers **Open thread**.
 
@@ -92,7 +92,7 @@ What is yours to do now is also on **Home**, under **Waiting for you**. The Sche
 
 At the top you see the status, whether it is a Question or Task, the Due Date, the Metric (a link to its page), the period, the Breakdown row if there is one, and the value, written in the Workspace's Number Style with the Metric's unit. If the value was corrected, the old value is shown crossed out next to it. Below that is who asked whom and when, the question or task itself, and a small chart around the period with the period marked (on a phone it stays hidden until you tap **Show chart**). If you are on the Action but do not see its Metric, for example as an Approver it was never shared with, you see the Action and its value, but the Metric's name is not a link and there is no chart.
 
-**Sent 1 time** (the count follows how often) lists each time Ziffr sent this Action or a reply to someone: what kind of message, to whom, through which Connector and when. The **Outbox** link there opens the **Outbox** (**Connectors → Going out → Messages to people**), which shows all of them (see [Workspace settings](16-workspace-settings.md)).
+**Sent 1 time** (the count follows how often) lists each time Ziffr sent this Action or a reply to someone: what kind of message, to whom, through which Connection and when. The **Outbox** link there opens the **Outbox** (**Connections → Going out → Messages to people**), which shows all of them (see [Workspace settings](16-workspace-settings.md)).
 
 If a Workspace Owner has connected a Webhook to another system, such as a task list, the Action can also be a task there. A line under the Action then says **Also in** that system, with a link when the system gave one. A task you tick off in that system is marked done here, as you, and the Thread shows a message "Marked done in" the Webhook's name; a reply or answer that comes from there shows "via" the Webhook's name. Un-ticking a task there reopens it here, unless it was closed in Ziffr by the asker or by Ziffr itself. The same goes for a Personal Webhook of your own: what its tool sends back is done as you, and only for Actions that were sent to it and that you can still see; it can never approve, send back, share or change a setting.
 
@@ -108,7 +108,7 @@ Only the asker, the Assignee and the Metric Owner can reply. Everyone else who m
 |---|---|
 | The text box | Your reply. For the Assignee it starts as "Explain what happened…". |
 | **Propose a correction** | A new value for the period, if the value is wrong. Shown when the period has a value, and on an Action about a late value that is added to a total or kept beside other values. See [Corrections](#corrections). |
-| **Reply** | Sends your reply. The other person hears about it through their Connector. |
+| **Reply** | Sends your reply. The other person hears about it through their Connection. |
 | **Mark done** | For the Assignee of an open Task: says the Task is carried out, with the words in the box as a note when there are any. Its status becomes **Done** (**Closed** for a Checklist Task). Programs and assistants can do the same with `POST /api/v1/actions/{id}/done` and `mark_task_done`, with an optional `note` of at most 2,000 characters. If the Task is no longer open or no longer yours, the reason shows next to the button. Not on a Task that asks for Approval or for checking your own value. |
 | **Close Action** | For the asker: ends the Action. The Assignee hears that it was closed. Not offered on an open Approval: that ends when the Approver approves it or sends it back. |
 
@@ -151,7 +151,7 @@ Whoever proposed the Correction hears what the owner decided. Each decision is n
 
 ## Answering by email or Slack
 
-Each new Action, reply, proposed Correction and closed Task reaches the person as a **Delivery**: by email, on Slack, by Telegram or through another Connector, as they chose under **Your channels** (see [Your settings](17-your-settings.md)).
+Each new Action, reply, proposed Correction and closed Task reaches the person as a **Delivery**: by email, on Slack, by Telegram or through another Connection, as they chose under **Your channels** (see [Your settings](17-your-settings.md)).
 
 People answer by replying to that email, Slack or Telegram message. In Telegram, they reply to the message itself (swipe it to the left, or press and hold it and choose Reply); a message that replies to nothing answers no question; it is read as a [value sent unasked](10-metrics.md#sending-a-value-unasked) or gets a hint. On Slack, they reply in the message's thread; a direct message outside a thread is read the same way. Their answer goes into the Thread, as if they had written it in Ziffr. A line starting with "Correction:" and a number proposes a Correction. The number stands after the colon or alone on the line under it; without a number the words are an ordinary reply and no value changes. On a Task that asks for Approval, the Approver can reply "approve", or "send back:" followed by what to check. On a Task that asks you to check your own value, reply "confirm", or "Correction:" and the right number. On Slack and Telegram, the message also has an **Approve** button, which only the Approver it went to can use.
 

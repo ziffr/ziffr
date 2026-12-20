@@ -1,7 +1,6 @@
-import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, PencilLine, X } from "lucide-react";
+import { Check, PencilLine, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { getNumberStyle, getProfileMap, getYearStart } from "@/lib/data";
 import { currentActor, viewerId } from "@/lib/viewer";
@@ -92,7 +91,6 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
 
   return (
     <div className="layout-reading">
-      <BackLink back={back} fallback={{ href: "/", label: "Home" }} />
       <div className="stock rounded-[var(--radius-card)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <StatusBadge status={a.status} kind={a.kind} />

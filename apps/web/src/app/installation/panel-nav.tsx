@@ -53,11 +53,6 @@ export async function PanelShell({ current, title, sub, keepOnPhone, children }:
         <div className="hidden md:sticky md:top-20 md:block"><Links pages={pages} current={current} /></div>
       </nav>
       <div className="min-w-0">
-        <p className="mb-2 text-xs text-muted-foreground">
-          <Link href="/installation" className="underline underline-offset-2">Installation</Link>
-          {page.group && <> / {page.group}</>}
-          {current !== "overview" && <> / <span className="text-foreground">{page.label}</span></>}
-        </p>
         <PageHeader title={title} sub={sub} keepOnPhone={keepOnPhone} />
         {children}
       </div>

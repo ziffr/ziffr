@@ -1,4 +1,4 @@
-// Slack held by the Organisation (spec 0112, ticket 2; GLOSSARY: Chat Connection, Organisation, Connector). The install
+// Slack held by the Organisation (spec 0112, ticket 2; GLOSSARY: Chat Connection, Organisation, Connection). The install
 // of the Slack app (one Slack team, its bot token) belongs to the Organisation, the person's link (this Slack user is
 // this Ziffr person) to the account, one per Slack team. The token is sealed under the Organisation with
 // ZIFFR_SECRETS_KEY, so it does not die with the Workspace that happened to install it. An Organisation is a roster and

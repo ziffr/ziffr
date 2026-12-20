@@ -291,7 +291,7 @@ describe("a change applies to a running trial at once, and lowering deletes noth
     expect(count).toBe(5);
   });
 
-  it("messages a day, over all Connectors, also when claimed at once", async () => {
+  it("messages a day, over all Connections, also when claimed at once", async () => {
     const t = await trial();
     await setCloudTrialLimits(caller, { messagesPerDay: 10 });
     const ids: number[] = [];

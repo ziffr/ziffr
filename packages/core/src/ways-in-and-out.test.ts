@@ -1,4 +1,4 @@
-// The cards of the Ways in and out step (spec 0052, ticket 8; GLOSSARY: Setup Guide, Connector): the whole matrix of what
+// The cards of the Ways in and out step (spec 0052, ticket 8; GLOSSARY: Setup Guide, Connection): the whole matrix of what
 // a self-hosted Installation can have (mail server, inbound mail, Slack app, Slack connected, Telegram bot, Telegram
 // on) against who is looking (Owner or Member, Installation Admin or not, linked or not), checked cell by cell against
 // what each way must say. No database: the facts are the states `whatWorksHere` returns.

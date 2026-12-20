@@ -34,17 +34,18 @@ function SheetContent({
   showCloseButton = true,
   short = false,
   size = "default",
+  backdrop = true,
   ...props
-}: SheetPrimitive.Popup.Props & { side?: "right" | "left" | "bottom"; showCloseButton?: boolean; short?: boolean; size?: "default" | "wide" }) {
+}: SheetPrimitive.Popup.Props & { side?: "right" | "left" | "bottom"; showCloseButton?: boolean; short?: boolean; size?: "default" | "wide"; /** Off for a panel that stands beside the page without dimming it (the Sheet is then opened with `modal={false}`). */ backdrop?: boolean }) {
   // Decided by CSS alone, so a window that is resized or turned changes shape without losing what is typed in it.
   const rises = short && side === "right"
   const themed = useThemedPortal()
   return (
     <SheetPrimitive.Portal {...themed}>
-      <SheetPrimitive.Backdrop
+      {backdrop && <SheetPrimitive.Backdrop
         data-slot="sheet-overlay"
         className="fixed inset-0 isolate z-[var(--z-popup)] backdrop-brightness-75 dark:backdrop-brightness-50 duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0"
-      />
+      />}
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}

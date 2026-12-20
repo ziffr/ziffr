@@ -1,4 +1,4 @@
-// Connectors → Going out → Release Lists, the Owner's screen (specs 0081, 0095; GLOSSARY: Release List, Release, Publisher Domain, Feature Access): claim a
+// Connections → Going out → Release Lists, the Owner's screen (specs 0081, 0095; GLOSSARY: Release List, Release, Publisher Domain, Feature Access): claim a
 // domain, make lists, add Metrics, publish a Release and see who was told. Owners only; where the feature is off, or in the
 // demo, the page says so in one sentence. The core checks again on every read and write, and answers only for this Owner's
 // own lists; the Metrics offered for adding are only those this person sees now.

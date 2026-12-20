@@ -1,6 +1,6 @@
 # Ways in and out
 
-Every way numbers come into Ziffr and go out of it, on one page, in the order the app shows them under **Workspace → Connectors**: **Apps**, **Coming in**, **Going out**. Each way has its own guide; this page says what it is, who it is for and where to start. The same list is the Setup Guide step "Ways in and out".
+Every way numbers come into Ziffr and go out of it, on one page, in the order the app shows them under **Workspace → Connections**: **Apps**, **Coming in**, **Going out**. Each way has its own guide; this page says what it is, who it is for and where to start. The same list is the Setup Guide step "Ways in and out".
 
 You see only what you may use. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
 
@@ -23,7 +23,7 @@ Every value goes through the same checks, whichever way it came: the In-period A
 
 ## Apps
 
-One row each under **Connectors → Apps**. A chat app both asks and takes the answer: Ziffr sends Prompts, reminders and questions, and a reply records the number. Until an app is set up, its messages only land in the Outbox. The overview is [Connect Slack, Teams, Telegram and WhatsApp](chat-apps.md).
+One row each under **Connections → Channels**. A chat app both asks and takes the answer: Ziffr sends Prompts, reminders and questions, and a reply records the number. Until an app is set up, its messages only land in the Outbox. The overview is [Connect Slack, Teams, Telegram and WhatsApp](chat-apps.md).
 
 | Entry | What it is | For whom | What you do | Guide |
 | --- | --- | --- | --- | --- |
@@ -34,11 +34,11 @@ One row each under **Connectors → Apps**. A chat app both asks and takes the a
 | WhatsApp (preview) | Messages by WhatsApp | People who live in WhatsApp | An Owner or Admin connects the Workspace's own Meta account ([Meta's start page](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started)); Meta charges your account; offered only where whoever runs Ziffr switched it on | [WhatsApp](whatsapp.md); not yet confirmed, see the guide |
 | AI assistants | An assistant such as Claude looks up numbers and sends them in, with your rights and no more | People who already work with an assistant | Connect it by your Ziffr's address and approve it, or make an Access Key for one on your own computer | [The MCP Server](mcp.md) |
 
-Each person sets where they want to receive messages under **Your settings → Channels**. Whatever Ziffr sends is listed under **Connectors → Going out → Messages to people**.
+Each person sets where they want to receive messages under **Your settings → Channels**. Whatever Ziffr sends is listed under **Connections → Going out → Messages to people**.
 
 ## Coming in
 
-Under **Connectors → Coming in**. Each Metric says which Sources it accepts; you can turn on several.
+Under **Connections → Coming in**. Each Metric says which Sources it accepts; you can turn on several.
 
 | Entry | What it is | For whom | What you do | Guide |
 | --- | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ The guides for these templates say "not yet tried against a real account" where 
 
 ## Going out
 
-Under **Connectors → Going out**.
+Under **Connections → Going out**.
 
 | Entry | What it is | For whom | What you do | Guide |
 | --- | --- | --- | --- | --- |
@@ -77,7 +77,7 @@ Under **Connectors → Going out**.
 | Access Keys | A secret that lets a program or assistant read and send in your Workspace | A developer, a technical colleague | Make a key with only what it needs | [Access Keys](access-keys.md), [The API](api.md) |
 | Links that show data | A link that shows one dashboard or deck to someone without a login | Owners of dashboards and decks | **View links…** on the dashboard | [View Links](view-links.md) |
 
-Also going out, and not on the Connectors page: dashboards and decks shared with people in the team (Shares), decks as PowerPoint or PDF, Alerts to one person when a Metric crosses a level they chose, and a Calendar Link that shows a person's Schedule in their calendar app. They are in the user guide chapter [Connecting Ziffr](../user-guide/04-connecting.md#how-numbers-go-out).
+Also going out, and not on the Connections page: dashboards and decks shared with people in the team (Shares), decks as PowerPoint or PDF, Alerts to one person when a Metric crosses a level they chose, and a Calendar Link that shows a person's Schedule in their calendar app. They are in the user guide chapter [Connecting Ziffr](../user-guide/04-connecting.md#how-numbers-go-out).
 
 ## Where else to look
 

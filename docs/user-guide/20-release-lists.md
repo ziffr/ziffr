@@ -7,7 +7,7 @@ A **Release List** is a list of Metrics that an Owner tells named people outside
 
 ## For Owners: setting up Release Lists
 
-Only an Owner has this page, and only where your plan includes Release Lists; otherwise the page says so in one sentence. It is under [Connectors → Going out → Release Lists](app:/connectors/going-out/release-lists).
+Only an Owner has this page, and only where your plan includes Release Lists; otherwise the page says so in one sentence. It is under [Connections → Going out → Release Lists](app:/connectors/going-out/release-lists).
 
 **In a free trial** you have Release Lists with a small number of Recipients: 5 unless the service sets another number, counted over all Owners, lists and Workspaces of the trial. Invitations and notices count towards the trial's daily limits for messages, and invitations also towards its invitation emails; one that is held is not sent. When the trial ends and you have not upgraded, nothing more is sent and nothing is deleted.
 

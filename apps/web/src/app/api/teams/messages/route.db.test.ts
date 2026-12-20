@@ -1,4 +1,4 @@
-// POST /api/teams/messages over HTTP (spec 0076, ticket #1507): the Bot Connector token (missing, expired, wrongly
+// POST /api/teams/messages over HTTP (spec 0076, ticket #1507): the Bot Connection token (missing, expired, wrongly
 // signed, for another bot), the service address it names, the size limit, an activity that arrives twice, and nothing
 // at all without the settings. Microsoft is the fake of `test/fake-teams`.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

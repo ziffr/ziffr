@@ -13,9 +13,7 @@ import { can } from "@ziffr/core/actor";
 import { offeredItems } from "@ziffr/core/pack-updates";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { getProfileMap } from "@/lib/data";
-import Link from "next/link";
 import { ListPage } from "@/components/page-templates";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { listIncludedPacks } from "@ziffr/core/included-packs";
 import { PacksScreen } from "./screen";
 import { ImportFromFile } from "./import-file";
@@ -55,9 +53,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const publishing = !!drafts?.length && (await packPublishing(actor)) === "on";
   return (
     <ListPage title="Starter Kits" sub="Ready-made dashboards, decks and Workflows for your kind of work."
-      actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined} trail={
-      <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/settings/workspace" />}>Workspace</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>Starter Kits</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>
-    }>
+      actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}>
       <DesktopOnly path="/settings/starter-kits" />
       <PacksScreen
         // Only the installer's name goes to the browser, never the rest of a profile.

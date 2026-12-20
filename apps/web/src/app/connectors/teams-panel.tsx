@@ -1,5 +1,5 @@
 "use client";
-// Microsoft Teams on the Connectors page (spec 0076, tickets #1508, #1509, #2170; GLOSSARY: Connector). Owners and
+// Microsoft Teams on the Connections page (spec 0076, tickets #1508, #1509, #2170; GLOSSARY: Connection). Owners and
 // Admins set Teams up for the Workspace: download the app file, then one button opens Teams with the one-time `connect`
 // message typed; they can also disconnect. Every member links or forgets their own account only. The page asks again by
 // itself while a code waits. It gets who connected and when and the viewer's own linked account, never anyone else's,

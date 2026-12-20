@@ -1,4 +1,4 @@
-// Thread replies (GLOSSARY: Thread, Correction), wherever they are written: in Ziffr or answered through a Connector.
+// Thread replies (GLOSSARY: Thread, Correction), wherever they are written: in Ziffr or answered through a Connection.
 // Every function looks the Action up in one Workspace only.
 import { db } from "./db";
 import { track } from "./analytics";

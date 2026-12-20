@@ -8,6 +8,7 @@ import { Forbidden, type Actor } from "./actor";
 import { validateAppLook, type AppLook, type AppLookRefusal } from "./app-look";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { profileSettingsOf, settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { assertNotMadeUp } from "./made-up-person";
 import { HIDDEN_CHARACTERS } from "./profile";
 
@@ -37,13 +38,13 @@ function readLook(stored: unknown): AppLook | null {
 
 /** The Workspace's own App Look (null where it has none), for any member of the Workspace. */
 export async function workspaceAppLook(actor: Actor): Promise<AppLook | null> {
-  const { data } = await db().from("workspaces").select("app_look").eq("id", actor.workspaceId).maybeSingle();
+  const data = await workspaceSettingsOf(actor.workspaceId);
   return readLook(data?.app_look);
 }
 
 /** The actor's own choice of look; the Workspace's until they pick Ziffr's. Nobody else's can be read. */
 export async function myAppLookChoice(actor: Pick<Actor, "personId">): Promise<AppLookChoice> {
-  const { data } = await db().from("profiles").select("app_look_choice").eq("id", actor.personId).maybeSingle();
+  const data = await profileSettingsOf(actor.personId);
   return parseChoice(data?.app_look_choice);
 }
 
@@ -81,6 +82,7 @@ export async function setWorkspaceAppLook(actor: Actor, input: unknown): Promise
   const look = input === null ? null : checkAppLook(input);
   const empty = look && Object.keys(look.light).length === 0 && Object.keys(look.dark).length === 0;
   const { error } = await db().from("workspaces").update({ app_look: empty ? null : look }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The App Look could not be saved.");
   await audit(actor, { kind: "workspace.app_look_changed", object: { type: "workspace", id: actor.workspaceId }, details: { reset: !look || !!empty } });
   return empty ? null : look;
@@ -94,6 +96,7 @@ export async function setMyAppLookChoice(actor: Actor, choice: unknown): Promise
   await assertNotMadeUp(actor, "change a profile");
   if (!(APP_LOOK_CHOICES as readonly unknown[]).includes(choice)) throw new Error("Pick one of the choices.");
   const { error } = await db().from("profiles").update({ app_look_choice: choice as AppLookChoice }).eq("id", actor.personId);
+  settingsChanged();
   if (error) throw new Error("Your choice could not be saved.");
   return choice as AppLookChoice;
 }

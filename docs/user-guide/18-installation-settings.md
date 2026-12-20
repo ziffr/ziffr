@@ -133,7 +133,7 @@ It holds a copy of the demo's company: its Metrics with their history, dashboard
 
 Everything works as in any Workspace, with these differences:
 
-- **Nothing reaches anyone but you, or an address you enter yourself.** Every message to somebody else stays in the Outbox, where you can read it. Messages to you arrive only by the ways you switch on under [Send to yourself](16-workspace-settings.md#send-to-yourself-in-a-practice-workspace). View Links, Calendar Links and Webhooks work as anywhere. Invitations, Contacts, feedback and [publishing a Starter Kit](19-starter-kits.md#publish) are refused.
+- **Nothing reaches anyone but you, or an address you enter yourself.** Every message to somebody else stays in the Outbox, where you can read it. Messages to you arrive only by the ways you switch on under [Send my messages here](16-workspace-settings.md#send-your-messages-to-yourself-in-a-practice-workspace). View Links, Calendar Links and Webhooks work as anywhere. Invitations, Contacts, feedback and [publishing a Starter Kit](19-starter-kits.md#publish) are refused.
 - **Values still come in:** you can record them, and Feeds, Access Keys and form links work. Anyone you give a form link can send a value there, and sees what the form shows.
 - Only you see it. It does not count towards any limit, is never deleted for being unused, and Retention does not run in it.
 - You can take its Workspace Export; the file holds only made-up people and you.
@@ -212,7 +212,7 @@ While a mailbox is set up, the page does not offer this test; **Receive a test e
 
 ## Telegram
 
-Ziffr asks for values and takes the answers by Telegram once it has a bot. One bot serves the whole Installation; each Workspace then turns Telegram on for itself on its Connectors page.
+Ziffr asks for values and takes the answers by Telegram once it has a bot. One bot serves the whole Installation; each Workspace then turns Telegram on for itself on its Connections page.
 
 1. In Telegram, open **@BotFather**, send `/newbot`, and give the bot a name and a username ending in `bot`.
 2. Copy the **token** BotFather sends, such as `7000000001:AAF…`. Whoever has it can send and read as the bot, so keep it to yourself.
@@ -229,7 +229,7 @@ If Telegram could not be told where to send answers, the token is saved anyway a
 
 ## Slack
 
-Ziffr sends requests for values to people's Slack and takes their answers once the Installation has a Slack app. One app serves the whole Installation; each Workspace then connects its own Slack workspace on its Connectors page.
+Ziffr sends requests for values to people's Slack and takes their answers once the Installation has a Slack app. One app serves the whole Installation; each Workspace then connects its own Slack workspace on its Connections page.
 
 1. Choose **Create the Slack app**. Slack opens with Ziffr's manifest already filled in for this Ziffr's address. Pick the Slack workspace that owns the app and choose **Create**. If the page says Slack only talks to an https address, whoever runs the server sets this Ziffr's https address there first. **Download the Slack app icon**, below the steps, gives the picture to upload on the app's **Basic Information** page, under **Display Information**. The manifest includes the `chat:write.customize` scope, so a Workspace's messages can carry its own name and logo.
 2. On the app's **Basic Information** page in Slack, under **App Credentials**, copy the **Client ID**, the **Client Secret** and the **Signing Secret** into the three fields and choose **Save**. "Working" next to the title means Ziffr has all three.
@@ -237,13 +237,13 @@ Ziffr sends requests for values to people's Slack and takes their answers once t
 
 Without an https address the page shows neither step 1 nor step 2, so the line about the events address carries no number.
 
-Slack cannot check the Client ID and Client Secret until a Slack workspace is connected. The next step is in a Workspace: an Owner or Admin opens **Connectors** and chooses **Add to Slack**. If the Client ID or Client Secret is wrong, that is where it shows.
+Slack cannot check the Client ID and Client Secret until a Slack workspace is connected. The next step is in a Workspace: an Owner or Admin opens **Connections** and chooses **Add to Slack**. If the Client ID or Client Secret is wrong, that is where it shows.
 
 To connect Slack workspaces other than the one that owns the app, turn on **Manage Distribution** for the app in Slack. The Client Secret and the Signing Secret are secrets: once saved, the page shows only that they are saved and their last four characters. Saving a new Signing Secret means asking Slack to verify the events address again.
 
 ## Microsoft Teams
 
-With a bot set up here and a public `https` address, Ziffr connects organisations, sends its messages there and takes the answers. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connectors page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
+With a bot set up here and a public `https` address, Ziffr connects organisations, sends its messages there and takes the answers. One bot serves the whole Installation; each Workspace then connects its own Teams organisation on its Connections page (see [Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
 
 Make an Azure Bot with an app registration (steps and costs: the [Microsoft Teams guide](../guides/teams.md)), then copy three things into the fields and choose **Save**:
 
@@ -268,7 +268,7 @@ Over its limit a Workspace keeps everything working: its Metrics, values, Prompt
 
 **Days from warning to deletion** (7 to 90, default 14) is the wait between the warning an unused Workspace gets and its deletion. A warning keeps the days it promised: lowering the setting never deletes a Workspace sooner than its warning said.
 
-**Delete unused Workspaces after** (empty: never) deletes Workspaces nobody uses, only those on the default limit and never one of a paying Organisation, only while a default limit is set and only where this Ziffr sends email, by which the warning must reach the Owners. A Workspace counts as used when anyone of it signs in or opens a page while signed in, or a value arrives for one of its Metrics by any Source. After the days you set (30 to 3650; hosted Ziffr uses 90) without use, every Owner gets one email (always by email, whatever Connector they prefer): what will be deleted and on which day, 14 days later, that one sign-in or one value keeps it, and a link to download its values. Still unused on that day, the Workspace is deleted: its key is destroyed first, so nothing of it can be read again, and a person whose only Workspace it was goes with their sign-in, unless they are an Installation Admin. A warning older than three weeks no longer counts, and one whose email was not sent never deletes: the Workspace is warned again first. Reading a Workspace only through View Links, the API or an assistant does not count as use. **Changes** keeps one line by the Workspace's id that it was deleted as unused. Trials, the demo and Workspaces with a limit of their own (such as a paid Plan) are never deleted this way.
+**Delete unused Workspaces after** (empty: never) deletes Workspaces nobody uses, only those on the default limit and never one of a paying Organisation, only while a default limit is set and only where this Ziffr sends email, by which the warning must reach the Owners. A Workspace counts as used when anyone of it signs in or opens a page while signed in, or a value arrives for one of its Metrics by any Source. After the days you set (30 to 3650; hosted Ziffr uses 90) without use, every Owner gets one email (always by email, whatever Connection they prefer): what will be deleted and on which day, 14 days later, that one sign-in or one value keeps it, and a link to download its values. Still unused on that day, the Workspace is deleted: its key is destroyed first, so nothing of it can be read again, and a person whose only Workspace it was goes with their sign-in, unless they are an Installation Admin. A warning older than three weeks no longer counts, and one whose email was not sent never deletes: the Workspace is warned again first. Reading a Workspace only through View Links, the API or an assistant does not count as use. **Changes** keeps one line by the Workspace's id that it was deleted as unused. Trials, the demo and Workspaces with a limit of their own (such as a paid Plan) are never deleted this way.
 
 ## Sending limits
 

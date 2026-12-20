@@ -6,12 +6,12 @@ Ziffr can send Prompts, reminders, questions, tasks and replies by WhatsApp and 
 
 ## For a Workspace Owner or Admin
 
-If your Connectors page has no WhatsApp box, the preview is not switched on for this Ziffr ([see below](#for-whoever-runs-the-installation)).
+If your Connections page has no WhatsApp box, the preview is not switched on for this Ziffr ([see below](#for-whoever-runs-the-installation)).
 
 ### Who pays
 
 - **Ziffr provides the connection only.** Each Workspace brings its own Meta business account, its own WhatsApp Business account and its own phone number. **Meta charges your WhatsApp Business account** for the messages. Ziffr resells nothing, adds nothing and holds no number or credential of its own, hosted or self-hosted, so nobody running an Installation pays for a Workspace's messages.
-- **Ziffr states no prices**, because Meta changes them. See [Meta's pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing). The Connectors page says: "Meta charges your WhatsApp Business account for these messages. Ziffr adds nothing."
+- **Ziffr states no prices**, because Meta changes them. See [Meta's pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing). The Connections page says: "Meta charges your WhatsApp Business account for these messages. Ziffr adds nothing."
 - **A monthly cap per Workspace** keeps a mistake from becoming a bill. The default is 500 messages a calendar month; an Owner or Admin changes it. Every message Ziffr sends counts, hints and confirmations too. At the cap messages wait in the Outbox, and the Owners and Admins are emailed once a month.
 - **WhatsApp is never a fallback.** A Prompt goes by WhatsApp only where the person chose it, or the team default did. When another way fails, Ziffr does not turn to WhatsApp.
 
@@ -35,7 +35,7 @@ Keep the token and the app secret secret: whoever has them can send as your numb
 
 ### 2. Connect it in Ziffr
 
-An Owner or Admin opens **Connectors** and finds the **WhatsApp** box.
+An Owner or Admin opens **Connections** and finds the **WhatsApp** box.
 
 1. Paste the **App ID**, the **App secret** and the **System user access token**.
 2. If Meta does not say which WhatsApp Business account the token belongs to, Ziffr asks for the **WhatsApp Business Account ID**. It is the number shown in WhatsApp Manager and under **WhatsApp**, **API Setup** in the App Dashboard.
@@ -61,7 +61,7 @@ After connecting, the box lists what is done and what is left. Each open item sa
 
 #### What the messages say when something is wrong
 
-Ziffr keeps Meta's reason in plain words, on the Connectors page and in the Outbox. Meta's own wording is not kept, as it can name people or settings.
+Ziffr keeps Meta's reason in plain words, on the Connections page and in the Outbox. Meta's own wording is not kept, as it can name people or settings.
 
 - **"The App ID, the app secret and the token do not belong together."** One of the three was copied from another app. Check each against the App Dashboard.
 - **"The token is missing ... Make a new token for the system user with all three permissions."** Redo step 9 with `business_management`, `whatsapp_business_messaging` and `whatsapp_business_management`.
@@ -89,7 +89,7 @@ Errors about the token or the payment method are not retried until fixed; the bo
 
 WhatsApp only lets a business write first with a **message template** that Meta approved. Ziffr submits three, in English, as the **utility** category: one for a Prompt (the question, Metric, period and form link), one for a reminder, and one for news about a question, task or reply (kind, Metric and link). Prompts and reminders carry a quick reply **Stop these**. Only Ziffr's own form link is put into a template, never a link someone typed.
 
-- Ziffr reads each template's state back from Meta when the Connectors page is opened and in the delivery job, so it does not depend on webhooks. A message that needs a template waits until it is approved; the page says "waiting for Meta".
+- Ziffr reads each template's state back from Meta when the Connections page is opened and in the delivery job, so it does not depend on webhooks. A message that needs a template waits until it is approved; the page says "waiting for Meta".
 - **Submit again** sends them again, for instance after Meta stopped one.
 - **Allow templates Meta classes as marketing.** Meta may classify a template as marketing, which costs more. Ziffr does not use such a template until an Owner or Admin ticks this. Off by default.
 
@@ -97,7 +97,7 @@ WhatsApp only lets a business write first with a **message template** that Meta 
 
 Everyone links their own number, once per Workspace. Nobody can link someone else, and a phone number a Workspace typed in never sends anything by itself.
 
-- **Members** open **Connectors**, choose **Connect WhatsApp** in the WhatsApp box and then **Open WhatsApp**, which opens a chat with the Workspace's number with a one-time code already typed. They press send within ten minutes and reload the page. The code is 32 random bytes, kept only as a hash, tied to the person and the Workspace. This proves the number, records their agreement to be messaged and opens the 24-hour window, so the confirmation costs no template.
+- **Members** open **Connections**, choose **Connect WhatsApp** in the WhatsApp box and then **Open WhatsApp**, which opens a chat with the Workspace's number with a one-time code already typed. They press send within ten minutes and reload the page. The code is 32 random bytes, kept only as a hash, tied to the person and the Workspace. This proves the number, records their agreement to be messaged and opens the 24-hour window, so the confirmation costs no template.
 - **Contacts** (no login) connect from their personal form page and confirm by an email to the address the Workspace keeps for them, with the same rules and limits as on [Telegram](telegram.md). That needs mail set up ([email guide](email.md)); a trial sends nothing to Contacts.
 - **Stopping.** A member chooses **Disconnect** in the WhatsApp box, or sends `STOP ALL` in the chat.
 - **Stop these.** The quick reply under a Prompt or a reminder (or the words "Stop these") stops Prompts and reminders on WhatsApp for that person in that Workspace and WhatsApp only. The Metric owners are told. Questions, tasks and replies still come.

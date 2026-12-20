@@ -1,4 +1,4 @@
-// The WhatsApp Cloud API through Meta's Graph API (spec 0075; GLOSSARY: Connector). Every call Ziffr makes to Meta goes
+// The WhatsApp Cloud API through Meta's Graph API (spec 0075; GLOSSARY: Connection). Every call Ziffr makes to Meta goes
 // through here, to https://graph.facebook.com at a pinned version, or to ZIFFR_WHATSAPP_API_URL for tests, never to an
 // address taken from data: the path is made of segments that are checked one by one. Meta's own words in an error are
 // not kept: they may name people, numbers or settings. Ziffr says in plain words what to fix instead.

@@ -13,7 +13,7 @@ import {
 } from "./feeds";
 import { accessLog } from "./access-log";
 import { deliverPrompt } from "./deliveries";
-import { metricDraftFrom } from "./metrics";
+import { createMetric, metricDraftFrom } from "./metrics";
 import { submissionForm } from "./page-data";
 import { dueDate } from "./workflow-rules";
 import { runWorkspaceIfDue } from "./scheduled-runs";
@@ -134,6 +134,17 @@ describe("a Feed as a Metric's Submitter", () => {
     await removeFeedFromMetric(w.actor(ben, "member"), m.id, feedId);
     const { count } = await db().from("tokens").select("id", { count: "exact", head: true }).eq("metric_id", m.id).eq("submitter_id", feedId);
     expect(count).toBe(0);
+  });
+  it("can be named when the Metric is made, which turns its API Source on, for a signed-in person and the Workspace's own Feeds only", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const other = await ws(); const otherOwner = await other.person("owner");
+    const { id: feedId } = await createFeed(w.actor(sara), "CRM");
+    const { id: foreign } = await createFeed(other.actor(otherOwner), "Elsewhere");
+    const made = await createMetric(w.actor(sara), { name: "Pipeline", sources: ["slack"], submitters: [sara], feeds: [feedId] });
+    const { data: metric } = await db().from("metrics").select("sources").eq("id", made.id).single();
+    expect(metric!.sources).toEqual(["slack", "api"]);
+    const { data: tokens } = await db().from("tokens").select("submitter_id").eq("metric_id", made.id);
+    expect((tokens ?? []).map((t) => t.submitter_id).sort()).toEqual([feedId, sara].sort());
+    await expect(createMetric(w.actor(sara), { name: "Nope", feeds: [foreign] })).rejects.toThrow(Forbidden);
   });
   it("gets no Prompt, no form for its Token, and is not copied with the Metric", async () => {
     const { w, sara, m, feedId } = await withFeed();

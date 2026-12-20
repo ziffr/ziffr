@@ -1,4 +1,4 @@
-// Connectors → Going out → Access Keys (specs 0020, 0095; GLOSSARY: Access Key, Access Log): every key of the Workspace.
+// Connections → Going out → Access Keys (specs 0020, 0095; GLOSSARY: Access Key, Access Log): every key of the Workspace.
 // Security: Owners and Admins only, as before; everyone else is sent back. Keys are made on the person's own page.
 import { redirect } from "next/navigation";
 import { getProfiles } from "@/lib/data";

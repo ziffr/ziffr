@@ -10,13 +10,13 @@ export function workspaceLinks(role: WorkspaceRoleName): { href: string; label: 
   // Groups, no Workflows of their own to set up, no Packs, no Access Keys. The pages refuse or filter again in the core.
   const member = role !== "guest";
   return [
-    // General shows Workspace-level facts (name, profile): the page sends a Guest away. Connectors stays: it is where a Guest links their own Slack, Telegram or Teams account (the core strips the Workspace's facts).
+    // General shows Workspace-level facts (name, profile): the page sends a Guest away. Connections stays: it is where a Guest links their own Slack, Telegram or Teams account (the core strips the Workspace's facts).
     ...(member ? [{ href: "/settings/workspace", label: "General" }] : []),
     // The plan and its usage: Owners and Admins; the page refuses everyone else. In the menus it sits under the person's
     // name (app-shell), not in the Workspace's trees; it is listed here so search finds it.
     ...(admin ? [{ href: "/settings/plan", label: "Plan and billing" }] : []),
     ...(member ? [{ href: "/team", label: "Members and Groups" }] : []),
-    { href: "/connectors", label: "Connectors" },
+    { href: "/connectors", label: "Connections" },
     ...(member ? [{ href: "/workflows", label: "Workflows" }] : []),
     // Packs add to the Workspace; Guests see none of it (spec 0030).
     ...(member ? [{ href: "/settings/starter-kits", label: "Starter Kits" }] : []),
@@ -25,7 +25,7 @@ export function workspaceLinks(role: WorkspaceRoleName): { href: string; label: 
     // Tags are listed from what a person sees; only Owners and Admins change them (spec 0038). Guests have no page.
     ...(member ? [{ href: "/settings/tags", label: "Tags" }] : []),
     ...(member ? [{ href: "/settings/keys", label: "Access Keys" }] : []),
-    // Under Connectors (spec 0095), listed so search finds them. Feeds write into the workspace without a person and
+    // Under Connections (spec 0095), listed so search finds them. Feeds write into the workspace without a person and
     // Webhooks send its data outside Ziffr, so only Owners and Admins (specs 0012, 0034); the pages and the core check again.
     ...(admin ? [{ href: "/connectors/coming-in/feeds", label: "Feeds" }] : []),
     ...(admin ? [{ href: "/connectors/going-out/webhooks", label: "Webhooks" }] : []),
@@ -51,8 +51,8 @@ export function workspaceTree(role: WorkspaceRoleName, packs = false): TreeLink[
     // Content (spec 0084 part C): everything people made, for Owners and Admins; a Member's row is their own, "My content".
     { href: "/content", label: role === "member" ? "My content" : "Content" },
     { href: "/workflows", label: "Workflows" },
-    // Sources, the Outbox and Who gets what are tabs of Connectors (#532).
-    { href: "/connectors", label: "Connectors" },
+    // Sources, the Outbox and Who gets what are tabs of Connections (#532).
+    { href: "/connectors", label: "Connections" },
     // Packs (spec 0080): for those `packsInSidebar` names; everyone else reaches it through Settings.
     ...(packs ? [{ href: "/settings/starter-kits", label: "Starter Kits" }] : []),
     { href: "/settings/workspace", label: "Settings" },
@@ -67,7 +67,7 @@ export function packsInSidebar(role: WorkspaceRoleName, { demo, packDrafts }: { 
 }
 
 /** The one Settings page's grouped list (#529, spec 0095): what the Workspace itself is, in three groups. What connects it to
- * other systems is under Connectors. Rows only for roles that can use them: Usage and the Audit log are for Owners and
+ * other systems is under Connections. Rows only for roles that can use them: Usage and the Audit log are for Owners and
  * Admins (specs 0031, 0033); Guests have none of it. Retention is a section of General. Organisation Requests is for Owners and Admins where the Organisation screens are on (`organisationRequests`, spec 0114). Packs is left out for whoever has it in the sidebar. The Import (a Workspace Export becomes a new Workspace) sits beside the Export for Owners where an Installation offers it (`importOffered`; hosted Ziffr does not). */
 export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, organisationRequests = false, importOffered = false): { label: string; links: TreeLink[] }[] {
   if (role === "guest") return [];

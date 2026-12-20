@@ -241,7 +241,7 @@ function Bridge({ m, data, panel }: { m: Metric; data: CanvasData; panel: Panel 
   const lo = Math.min(...levels), hi = Math.max(...levels);
   const pad = (hi - lo) * 0.35 || Math.abs(hi) * 0.05;
   const domain: [number, number] | undefined = variance && steps.length ? [Math.max(0, lo - pad), hi + pad * 0.6] : undefined;
-  // Connectors: a dotted tick at each step's starting level, inside its own band.
+  // Connections: a dotted tick at each step's starting level, inside its own band.
   const connectors = steps.filter((x) => x.kind !== "total" || x.key === "e").map((x) => ({ label: x.label, y: x.kind === "total" ? x.end : x.start }));
   const rotate = steps.length > 5;
   const box = usePlot(

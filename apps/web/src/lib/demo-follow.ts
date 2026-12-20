@@ -13,6 +13,7 @@ const BASE: Record<SuccessorKind, string> = { dashboard: "/dashboards", deck: "/
 
 /** Redirects to the successor of an id that is not found, with the rest of the address (`rest`: "/present", "?view=read"), and
  * returns when there is none (not the demo, the setting off, nothing kept, nothing the person may open by that name). */
+// uncached: changes data, per call
 export async function followDemoSuccessor(kind: SuccessorKind, oldId: number, rest = ""): Promise<void> {
   if (!(await isDemo()) || !demoChangesInEffect(await settingsInEffect())) return;
   const to = await demoSuccessor(await currentActor(), kind, oldId).catch(() => null);

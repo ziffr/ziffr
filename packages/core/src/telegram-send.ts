@@ -1,4 +1,4 @@
-// Sending by Telegram (spec 0016, ticket #26; GLOSSARY: Delivery, Connector, Prompt). The Telegram Connector words each
+// Sending by Telegram (spec 0016, ticket #26; GLOSSARY: Delivery, Connection, Prompt). The Telegram Connection words each
 // Delivery (connectors/telegram.ts); this sends it from the Installation's bot to the private chat the person
 // connected themselves, through the queue every real Connector uses: queued, claimed in the database within limits,
 // retried by the job. Never in the demo, never where the workspace has Telegram off, never to someone not connected.

@@ -1,4 +1,4 @@
-// The Try it page of a Trial Workspace (spec 0021, ticket 6; GLOSSARY: Trial Workspace, Connector, Source): one card
+// The Try it page of a Trial Workspace (spec 0021, ticket 6; GLOSSARY: Trial Workspace, Connection, Source): one card
 // per way in or out of Ziffr with whether it is real, simulated or off here, why, its limit and how to try it, ticked
 // once a value really came by it. What a trial never does closes the page. States come from the core's
 // whatWorksHere, so this page says what the queue does; ticks are counts only (waysTried).
@@ -22,8 +22,8 @@ const FEEDS_GUIDE = "https://github.com/ziffr/ziffr/blob/main/docs/guides/feeds.
 const STEPS: Partial<Record<Way, { how: string; link?: { href: string; label: string } }>> = {
   email: { how: "Open a Metric you submit, such as Sign-ups, and press Ask me now. The request arrives at the address you signed in with; answer by its form link.", link: { href: "/metrics", label: "Metrics" } },
   "email-replies": { how: "Reply to that email with just a number. It is recorded for the period the email asked about." },
-  slack: { how: "Connect your Slack workspace with Add to Slack, choose Slack for Reminders under Who gets what, where, and press Ask me now. Answer in the message's thread.", link: { href: "/connectors", label: "Connectors" } },
-  telegram: { how: "Turn Telegram on and press Connect Telegram, choose Telegram for Reminders, and press Ask me now. Answer by replying to the message.", link: { href: "/connectors", label: "Connectors" } },
+  slack: { how: "Connect your Slack workspace with Add to Slack, choose Slack for Reminders under Who gets what, where, and press Ask me now. Answer in the message's thread.", link: { href: "/connectors", label: "Connections" } },
+  telegram: { how: "Turn Telegram on and press Connect Telegram, choose Telegram for Reminders, and press Ask me now. Answer by replying to the message.", link: { href: "/connectors", label: "Connections" } },
   "web-form": { how: "Every request has a form link that works without signing in. Open one from an email, or from the Outbox.", link: { href: "/connectors/outbox", label: "Outbox" } },
   api: { how: "Make an Access Key with Submit values and send a value: POST /api/v1/metrics/{slug}/observations with {\"value\": 42}.", link: { href: "/settings/keys", label: "Access Keys" } },
   mcp: { how: "Make an Access Key, add the MCP Server to Claude Code or Claude Desktop with the line on the Connected assistants page, and ask it to record a value.", link: { href: "/settings/assistants", label: "Connected assistants" } },

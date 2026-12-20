@@ -34,13 +34,13 @@ afterEach(async () => { await act(async () => root.unmount()); host.remove(); do
 const sidebar = () => document.querySelector('nav[aria-label="Main"]')!;
 const rows = (box: ParentNode) => [...box.querySelectorAll("a")].map((a) => a.textContent);
 const marked = () => [...sidebar().querySelectorAll('[aria-current="page"], [data-active="true"]')].map((e) => e.textContent);
-const settingsList = () => document.querySelector("main nav");
+const settingsList = () => document.querySelector('main nav:not([aria-label="breadcrumb"])');
 
 describe("Packs in the sidebar", () => {
   it("is a row of the Workspace group before Settings, the one row marked, and shows no Settings list beside the page", async () => {
     await show(true);
     const r = rows(sidebar());
-    expect(r.indexOf("Starter Kits")).toBe(r.indexOf("Connectors") + 1);
+    expect(r.indexOf("Starter Kits")).toBe(r.indexOf("Connections") + 1);
     expect(r.slice(r.indexOf("Starter Kits") + 1, r.indexOf("Settings") + 1)).toEqual(["Settings"]);
     expect(sidebar().querySelector('a[href="/settings/starter-kits"]')).not.toBeNull();
     expect(marked()).toEqual(["Starter Kits"]);
@@ -54,7 +54,7 @@ describe("Packs in the sidebar", () => {
     expect(rows(dialog)).not.toContain("Starter Kits");
     await act(async () => [...dialog.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Workspace settings")!.click());
     const more = rows(dialog);
-    expect(more.indexOf("Starter Kits")).toBe(more.indexOf("Connectors") + 1);
+    expect(more.indexOf("Starter Kits")).toBe(more.indexOf("Connections") + 1);
   });
 
   it("stays in the Settings list for everyone else", async () => {

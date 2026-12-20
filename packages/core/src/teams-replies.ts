@@ -47,7 +47,7 @@ export const TEAMS_TYPED_HINT = "I take a plain number only while exactly one re
 export const TEAMS_NOT_UNDERSTOOD = "I didn’t understand that. Type help to see what I can do.";
 
 /** What the bot says once someone stopped these messages. */
-export const TEAMS_STOPPED = "Stopped: no more requests for numbers or reminders in Teams from this workspace. Turn them on again on the Connectors page in Ziffr.";
+export const TEAMS_STOPPED = "Stopped: no more requests for numbers or reminders in Teams from this workspace. Turn them on again on the Connections page in Ziffr.";
 
 /** What the bot says to an approval that is no longer open. */
 export const TEAMS_APPROVAL_DONE = "This approval is done already.";

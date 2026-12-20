@@ -1,11 +1,11 @@
 // The order of the Metrics list (GLOSSARY: Metric). The choice lives in the address (`?sort=due&order=reverse`), so a link keeps it.
-// The address is untrusted input: only the words of SORTS are taken, any other word is the default (creation order). Sorting only
+// The address is untrusted input: only the words of SORTS are taken, any other word is the default (newest first). Sorting only
 // reorders Metrics the person already sees; it adds nothing to what is sent to the browser.
 
-/** The orders offered, with the words people see; the first is the default. */
+/** The orders offered, with the words people see; the first is the default (the Metric made last is on top). */
 export const SORTS = [
+  { key: "newest", label: "Newest first" },
   { key: "created", label: "Oldest first" },
-  { key: "newest", label: "Newest created" },
   { key: "name", label: "Name" },
   { key: "updated", label: "Last updated" },
   { key: "due", label: "Due date" },
@@ -15,10 +15,13 @@ export const SORTS = [
 /** One order of the list. */
 export type SortKey = (typeof SORTS)[number]["key"];
 
+/** The order until a person chooses one; addresses leave it out. */
+export const DEFAULT_SORT: SortKey = "newest";
+
 /** The `sort` parameter of an address; any word that is not an order is the default. */
 export function sortFromParam(param: string | string[] | undefined): SortKey {
   const v = Array.isArray(param) ? param[0] : param;
-  return SORTS.find((s) => s.key === v)?.key ?? "created";
+  return SORTS.find((s) => s.key === v)?.key ?? DEFAULT_SORT;
 }
 
 /** The `order` parameter: true only for the word "reverse". */

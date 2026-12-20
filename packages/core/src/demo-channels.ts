@@ -1,11 +1,11 @@
-// The demo's simulated outside channels (GLOSSARY: Demo Mode, Connector, Delivery): in the demo anyone may play the
+// The demo's simulated outside channels (GLOSSARY: Demo Mode, Connection, Delivery): in the demo anyone may play the
 // recipient answering in Slack, email or WhatsApp, or closing a ticket, the way the Sources page lets anyone play a
 // submitter. Each of these says what would happen, after the same checks as the real thing, and changes nothing (the
 // `simulate…` functions: a preview, as the read-only demo always had). Where visitors may change the demo (spec 0051, ticket 8)
 // the `record…` functions do the same as the real Connector does when the answer arrives, through the same core functions
 // (submitValue, postReply, finishTask): the answer lands in the demo's Thread, values and Outbox, and nothing is sent, because
 // the senders skip the demo (mail.ts, slack-send.ts, telegram-send.ts). Only ever in the demo workspace: real answers come in
-// through the Connectors themselves.
+// through the Connections themselves.
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { CONNECTORS, parseReply, type ConnectorId } from "./connectors/index";

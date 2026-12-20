@@ -1,5 +1,5 @@
 // Your channels (spec 0006, ticket #95; GLOSSARY: Channel, Delivery Preference, Away, Quiet Hours, Prompt): where Ziffr
-// reaches you, when and how you send it numbers; what is sent by email is chosen on the Emails page. Only your own; the Connectors page keeps the
+// reaches you, when and how you send it numbers; what is sent by email is chosen on the Emails page. Only your own; the Connections page keeps the
 // team default and does the linking.
 import Link from "next/link";
 import { currentActor } from "@/lib/viewer";

@@ -1,6 +1,5 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
-import { BackLink } from "@/components/back-link";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense, type ComponentProps } from "react";
@@ -16,7 +15,7 @@ import { CALCULATION_NOTE_LABEL } from "@ziffr/core/calculation-note";
 import { CalculationWords } from "@/components/calculation-note";
 import { TargetsEditor } from "./series-form";
 import { MetricTabs } from "./metric-tabs";
-import { LatestNote, metricNotes } from "./metric-notes";
+import { addNoteLink, LatestNote, metricNotes } from "./metric-notes";
 import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
 import { StoppedCalculation } from "./stopped-calculation";
@@ -45,6 +44,7 @@ import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
 import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 import { EditDetails } from "./edit-details";
+import { MetricDescription } from "./metric-intro";
 import { MetricTagChips, MetricTagsRow } from "./metric-tags";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { metricExtras } from "@ziffr/core/page-data";
@@ -257,7 +257,6 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         {metric.formula && <Badge variant="secondary"><Sigma /> {kind.badge}</Badge>}
       </span>
     ),
-    sub: metric.description,
     besideTitle: !isOwner && !canEdit,
     // Record a value is the one main button, for someone who submits the Metric; Edit is for who may change it; Share is the owner's; the rest is in the ⋯ menu.
     actions: (
@@ -271,10 +270,11 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     phoneAction: recordOffer ? <RecordValue offer={recordOffer} wide /> : undefined,
     above: (
       <>
+        {metric.description && <MetricDescription text={metric.description} />}
+        <MetricTagChips actor={actor} metricId={metric.id} />
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
         {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
-        <MetricTagChips actor={actor} metricId={metric.id} />
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
         <MetricTabs tabs={tabs.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
       </>
@@ -283,15 +283,14 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <BackLink back={sp.back} />
       {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
       <DetailPage {...header}>
 
       {tab === "overview" && (
         <div className="flat-cards flex min-w-0 flex-col gap-3">
-          {ratingParts ? ratingParts.latest : <LatestFigures canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
+          {ratingParts ? ratingParts.latest : <LatestFigures addNote={notes ? addNoteLink(notes, shown, yearStart) : null} canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
-          {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
+          {notes && <LatestNote addNoteBelow={!ratingParts} notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || nothingToDraw(checkIns, points) ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={recordOffer} />
           ) : ratingParts ? (

@@ -8,7 +8,6 @@ import { mayAddPack } from "@ziffr/core/packs";
 import { packMetricChoices, PICK_METRICS_MAX } from "@ziffr/core/pack-pick";
 import { PACKS_PAGE } from "@/app/use-pack/paths";
 import { FormPage } from "@/components/page-templates";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { buttonVariants } from "@/components/ui/button";
 import { currentActor } from "@/lib/viewer";
 import { PackPicker } from "./picker";
@@ -20,7 +19,6 @@ export default async function FromPackPage({ searchParams }: { searchParams: Pro
   const packs = await packMetricChoices(actor);
   return (
     <FormPage
-      trail={<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink render={<Link href="/metrics/new" />}>New metric</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>From a Starter Kit</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>}
       title="Metrics from a Starter Kit"
       keepOnPhone sub="Tick what you want. Only those Metrics are made: no dashboard, deck, Workflow or message. You are asked before one is made a second time."
     >

@@ -1,4 +1,4 @@
-// Confirming a Contact's Telegram connection (spec 0016; GLOSSARY: Contact, Connector, Delivery). A Contact has no
+// Confirming a Contact's Telegram connection (spec 0016; GLOSSARY: Contact, Connection, Delivery). A Contact has no
 // sign-in, so what is started on their personal form page takes effect only once they confirm it from their mailbox:
 // when the Telegram account taps Start, nothing is connected yet, and Ziffr emails the address the Workspace keeps for
 // the Contact a link for that Contact and that chat, and the bot tells the chat four digits that are nowhere else.

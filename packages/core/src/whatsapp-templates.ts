@@ -1,7 +1,7 @@
-// The WhatsApp message templates of a Workspace (spec 0075, ticket 4; GLOSSARY: Connector, Workspace, Prompt). Outside the
+// The WhatsApp message templates of a Workspace (spec 0075, ticket 4; GLOSSARY: Connection, Workspace, Prompt). Outside the
 // 24-hour chat window WhatsApp carries only templates Meta approved. Ziffr submits three, in English, as category utility:
 // a Prompt, a reminder (both with the quick reply "Stop these") and news about a question, task or reply. Their status and
-// category are read from Meta (`GET /{waba}/message_templates`) when the Connectors page is opened and by the delivery job,
+// category are read from Meta (`GET /{waba}/message_templates`) when the Connections page is opened and by the delivery job,
 // so nothing depends on a webhook. A template Meta classes as marketing costs more and is used only once an Owner or Admin
 // allows it. Nothing here is personal data or secret: the names and states of Ziffr's own templates.
 import { assertNotMadeUp } from "./made-up-person";

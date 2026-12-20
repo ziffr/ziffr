@@ -1,4 +1,4 @@
-// Sending by WhatsApp (spec 0075, ticket 5; GLOSSARY: Connector, Delivery, Workspace). The WhatsApp Connector words each
+// Sending by WhatsApp (spec 0075, ticket 5; GLOSSARY: Connection, Delivery, Workspace). The WhatsApp Connection words each
 // Delivery (connectors/whatsapp.ts); this sends it from the Workspace's own WhatsApp number to the account the person
 // linked themselves, through the queue every real Connector uses: queued, claimed in the database within limits, retried
 // by the job. Inside the 24-hour window after the person last wrote, the same words Telegram gets go as free text; outside
@@ -114,7 +114,7 @@ async function tellCapReached(workspaceId: string, cap: number): Promise<void> {
     try {
       await deliverNotice(workspaceId, {
         recipientId: m.user_id as string, senderId: null, via: "email", subject: "WhatsApp messages are waiting: this month's limit is reached",
-        text: `Ziffr has sent ${cap} WhatsApp messages this month, the limit set for this Workspace, so further ones wait until next month. Nothing is lost: they stay in the Outbox. An Owner or Admin can raise the limit on the Connectors page. Meta charges your WhatsApp Business account for these messages; Ziffr adds nothing.`,
+        text: `Ziffr has sent ${cap} WhatsApp messages this month, the limit set for this Workspace, so further ones wait until next month. Nothing is lost: they stay in the Outbox. An Owner or Admin can raise the limit on the Connections page. Meta charges your WhatsApp Business account for these messages; Ziffr adds nothing.`,
         link: "/connectors",
       });
     } catch {
@@ -258,7 +258,7 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
     return "waiting";
   };
   // What Meta refused is not tried again until an hour has passed, then by one message.
-  if (leftAlone(c)) return wait(c.lastError ?? "Meta refused the connection. Fix it on the Connectors page.", 30);
+  if (leftAlone(c)) return wait(c.lastError ?? "Meta refused the connection. Fix it on the Connections page.", 30);
   // The address is read as the connection reads it (an Installation Setting counts too); without a public https one the
   // links in the words would be broken, so the message waits instead of going out.
   const site = siteOf((await settingsInEffect()).ZIFFR_SITE_URL);

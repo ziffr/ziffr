@@ -1,5 +1,5 @@
 // Values sent to the Teams app without being asked (spec 0077, "Capture" and "Ways in", ticket #1553; spec 0076;
-// GLOSSARY: Quick add, Connector, Kept Message): a person's own message in their private chat with the app that answers
+// GLOSSARY: Quick add, Connection, Kept Message): a person's own message in their private chat with the app that answers
 // no request goes to the capture operation, and the app answers each value with what became of it, with Undo, choices
 // or the offer of a new Metric as buttons on a card. Which activities come here is settled in teams-inbound.ts, after
 // the Bot Connector's token and the once-only claim, and in teams-replies.ts, which takes an answer to a request first.

@@ -1,4 +1,4 @@
-// First Steps, the finished state (spec 0067, 0093; GLOSSARY: First Steps, Value, Dashboard, Invitation, Connector): the
+// First Steps, the finished state (spec 0067, 0093; GLOSSARY: First Steps, Value, Dashboard, Invitation, Connection): the
 // first number, who is asked from now on, and where to go. Without a first value of one's own there is nothing to close: the value form opens instead
 // (spec 0080); Home's next-step card carries what is still open. Invitations that wait for the value show locked.
 import { useEffect } from "react";

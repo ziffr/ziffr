@@ -1,4 +1,4 @@
-// GET /connectors/teams/app (spec 0076, ticket #1508; GLOSSARY: Connector): the Teams app file, for a signed-in Owner
+// GET /connectors/teams/app (spec 0076, ticket #1508; GLOSSARY: Connection): the Teams app file, for a signed-in Owner
 // or Admin to give their Teams administrator. The core decides who gets it and writes it; the file names the
 // Installation and its bot only, nothing of the Workspace or the person.
 import { readFile } from "node:fs/promises";

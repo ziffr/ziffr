@@ -1,4 +1,4 @@
-// Which addresses of a Teams account count as the person's (spec 0076; GLOSSARY: Connector). Pure.
+// Which addresses of a Teams account count as the person's (spec 0076; GLOSSARY: Connection). Pure.
 import { describe, expect, it } from "vitest";
 import { offeredWays, teamsAddresses, teamsApp } from "./teams-api";
 

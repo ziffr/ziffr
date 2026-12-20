@@ -1,18 +1,18 @@
 <!-- part: Understanding Ziffr -->
-<!-- covers: packages/core/src/connectors/**, packages/core/src/feeds.ts, packages/core/src/deliveries.ts, packages/core/src/prompt-*.ts, packages/core/src/view-links.ts; terms: Connector, Feed, Source, Prompt, Delivery, View Link -->
+<!-- covers: packages/core/src/connectors/**, packages/core/src/feeds.ts, packages/core/src/deliveries.ts, packages/core/src/prompt-*.ts, packages/core/src/view-links.ts; terms: Connection, Feed, Source, Prompt, Delivery, View Link -->
 # Connecting Ziffr to people and systems
 
 Ziffr is only as good as the numbers that reach it. This chapter shows the ways numbers come in, the ways Ziffr reaches people, and the ways numbers go back out.
 
 ## Where to start in the app
 
-**Workspace → Connectors** has three tabs. Under the list on each is a **How to** link to the written steps:
+**Workspace → Connections** has three tabs. Under the list on each is a **How to** link to the written steps:
 
-- **Apps**: email, the chat apps and AI assistants.
+- **Channels**: email and the chat apps.
 - **Coming in**: replies from people, form links, [Feeds](#feeds-numbers-from-other-systems) and sending from a program.
 - **Going out**: messages to people, [Webhooks](#how-numbers-go-out), Access Keys and links that show data. Release Lists are for Owners; Webhooks, Access Keys and links for Owners and Admins.
 
-You see only what you may use. [Ways in and out](../guides/ways-in-and-out.md) lists every way on one page, each with its own guide. A Guest has **Apps** and **Going out**, for their own chat accounts and what Ziffr sent them.
+You see only what you may use. [Ways in and out](../guides/ways-in-and-out.md) lists every way on one page, each with its own guide. A Guest has **Channels** and **Going out**, for their own chat accounts and what Ziffr sent them.
 
 ## How numbers come in
 
@@ -26,7 +26,7 @@ Each Metric says which **Sources** it accepts. You can turn on several for the s
 | **Telegram** | People who live on their phone, such as shop owners, field teams and freelancers | Replies to the message from Ziffr's bot with the number, after connecting their Telegram once |
 | **Quick add** | Anyone who submits to the Metric, without being asked | Writes the Metric's name and a value in a private chat, an email to their own Quick add address or the **Send a value** page. Ziffr records it, or asks where it is unsure. An Owner or Admin can turn it off in [Workspace settings](16-workspace-settings.md#quick-add) |
 | **A Feed** | Numbers that already sit in another system, such as a CRM, a shop or a data warehouse | Nothing: the Feed sends the numbers on a schedule |
-| **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. [Connectors → Coming in → Send from a program](app:/connectors/coming-in/send) has the call to copy for each of your Metrics |
+| **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. [Connections → Coming in → Send values with a Feed](app:/connectors/coming-in/send) has the call to copy for each of your Metrics |
 | **An AI assistant** | People who already work with an assistant such as Claude | Asks the assistant to look up or send in a number |
 
 Every value goes through the same checks, whichever way it came: how the Metric makes a period's value (its **In-period Aggregation**), Approval of Unusual Values and Locks.
@@ -86,10 +86,10 @@ The **MCP Server** lets an AI assistant read the Metrics you may see, send in va
 
 ## How Ziffr reaches people
 
-A **Connector** links Ziffr to an outside service people already use. Through it, Ziffr sends Prompts, reminders, questions, tasks and replies, and brings the answers back.
+A **Connection** links Ziffr to an outside service people already use. Through it, Ziffr sends Prompts, reminders, questions, tasks and replies, and brings the answers back.
 
 - **Email** sends real messages in the look of your team default Theme: its logo (a PNG or JPEG; otherwise the Workspace's name), accent colour and footer, readable in light and dark mode, with the same words as plain text beside it. Links are buttons or a few words, not long addresses. Replies record the number, answer in a Thread or propose a Correction. See [Decks and Themes](14-decks-and-themes.md#outside-the-app).
-- **Slack** is connected once for your Organisation, by an Organisation Admin (on a self-hosted Ziffr, by an Owner or Admin of the Workspace). Each Workspace then switches Slack on for itself: an Owner or Admin taps **Use Slack in this Workspace** under **Connectors**, and if another Workspace of the Organisation connected the same Slack workspace, "Add to Slack" does the same and says Slack is switched on here. Your channels names the Slack workspace, the Organisation that connected it and how many of its Workspaces use it. Ziffr then sends direct messages with a side bar in the Theme's accent colour; people answer in the message's thread or press a button: to approve an Unusual Value, to enter all the numbers of one message (**Enter all**), or to answer a [question for a note](10-metrics.md#asking-for-a-note) (**Add a note**, **No note**). Slack's bot name and icon are set with the Slack app. One Slack workspace belongs to one Organisation: if "Add to Slack" says it is already connected to another Ziffr organisation, ask an Organisation Admin there, or your Slack admin. Disconnecting is for an Organisation Admin and ends Slack in every Workspace of the Organisation. You can switch Workspace at the top of the menu. The Organisation's Slack connection and each person's Slack link belong to the Organisation and the person, so neither is in a Workspace Export, and erasing a person removes both. If you use Slack in more than one Workspace, send the word `workspace` in your direct message with Ziffr: it tells you which Workspace the next number you send goes to and lists your others; `workspace 2` or `workspace` and a Workspace's name switches, and Ziffr confirms it. The slash form `/workspace` does the same, but only after the Slack app was added again. The choice stays until you change it, and only Workspaces you are a member of are ever named. Slack must be added to Slack again once for the command to appear; the Slack panel says so. Telegram messages keep the same words and buttons; the bot's name and picture are set in BotFather.
+- **Slack** is connected once for your Organisation, by an Organisation Admin (on a self-hosted Ziffr, by an Owner or Admin of the Workspace). Each Workspace then switches Slack on for itself: an Owner or Admin taps **Use Slack in this Workspace** under **Connections**, and if another Workspace of the Organisation connected the same Slack workspace, "Add to Slack" does the same and says Slack is switched on here. Your channels names the Slack workspace, the Organisation that connected it and how many of its Workspaces use it. Ziffr then sends direct messages with a side bar in the Theme's accent colour; people answer in the message's thread or press a button: to approve an Unusual Value, to enter all the numbers of one message (**Enter all**), or to answer a [question for a note](10-metrics.md#asking-for-a-note) (**Add a note**, **No note**). Slack's bot name and icon are set with the Slack app. One Slack workspace belongs to one Organisation: if "Add to Slack" says it is already connected to another Ziffr organisation, ask an Organisation Admin there, or your Slack admin. Disconnecting is for an Organisation Admin and ends Slack in every Workspace of the Organisation. You can switch Workspace at the top of the menu. The Organisation's Slack connection and each person's Slack link belong to the Organisation and the person, so neither is in a Workspace Export, and erasing a person removes both. If you use Slack in more than one Workspace, send the word `workspace` in your direct message with Ziffr: it tells you which Workspace the next number you send goes to and lists your others; `workspace 2` or `workspace` and a Workspace's name switches, and Ziffr confirms it. The slash form `/workspace` does the same, but only after the Slack app was added again. The choice stays until you change it, and only Workspaces you are a member of are ever named. Slack must be added to Slack again once for the command to appear; the Slack panel says so. Telegram messages keep the same words and buttons; the bot's name and picture are set in BotFather.
 - **Telegram** reaches only people who linked their own account. It is turned on per Workspace.
 - **Several Workspaces in Telegram or Teams.** If you linked the same account in more than one Workspace, a number you send without replying to a message needs to know where it goes. Send `/workspace` (in Teams `/workspace` or just `workspace`): Ziffr says which Workspace you are sending to, lists your others by number, and tells you how to switch. `/workspace 2` or `/workspace` and the Workspace's name switches and confirms; the choice holds until you change it, and every answer to a number sent this way starts with the Workspace's name. Until you choose, Ziffr records nothing and tells you to send `/workspace`. A reply to a message from Ziffr always goes to the Workspace that sent it, whatever you chose. Only your own Workspaces that use the app are ever named; a name or number that is none of them gets the same answer whatever the reason. In Telegram the command also shows in the bot's command menu.
 - **Microsoft Teams** is offered only where whoever runs this Ziffr set up a Teams bot, and an Owner or Admin connects it to a Workspace once ([Microsoft Teams](16-workspace-settings.md#microsoft-teams)).
@@ -121,7 +121,7 @@ The rules are the same everywhere:
 
 Each person sets a **Delivery Preference** under **Your channels**: where they want to receive questions, tasks, reminders and replies. The team sets a default, and whoever sends a question can choose another channel for that one message.
 
-Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent. Find it under [Connectors → Going out → Messages to people](app:/connectors/going-out/messages). It shows the newest 20 and a **Show older** button for the rest.
+Everything Ziffr sends shows up in the **Outbox**, newest first, with what it said, where it went and, for email and Slack, whether it was really sent. Find it under [Connections → Going out → Messages to people](app:/connectors/going-out/messages). It shows the newest 20 and a **Show older** button for the rest.
 
 ### Ask Ziffr in chat
 

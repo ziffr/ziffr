@@ -4,6 +4,7 @@ import { authClient, DEMO_COOKIE, demoOnly, personFor } from "@/lib/auth";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { adminAddress, requestSide } from "@ziffr/core/admin-address";
 import { beginAdminSession } from "@ziffr/core/admin-session";
+import { makePracticeWorkspace } from "@ziffr/core/practice-workspace"; // SCRATCH: owner's dev environment, not for main
 import { recordSignIn } from "@ziffr/core/audit-log";
 import { safeNext, SITE_URL } from "@/lib/sign-in";
 import { signInBase } from "@/lib/sign-in-base";
@@ -26,6 +27,8 @@ export async function GET(req: NextRequest) {
       }
       // The sign-in goes into the Audit Log of each workspace the person is in. Best effort: it never stops a sign-in.
       if (data.user) await personFor(data.user).then(recordSignIn).catch(() => {});
+      // SCRATCH: owner's dev environment, not for main. First sign-in: make the person's Practice Workspace in the background if they have none.
+      if (data.user) void personFor(data.user).then((personId) => makePracticeWorkspace({ personId }, null)).catch(() => {});
       // Signing in ends a demo visit: from here on the person works in their own workspaces.
       const res = NextResponse.redirect(`${base}${next}`);
       res.cookies.delete(DEMO_COOKIE);

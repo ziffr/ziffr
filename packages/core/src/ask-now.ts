@@ -63,7 +63,7 @@ export async function askMeNow(actor: Actor, metricId: number): Promise<AskNowRe
   return r;
 }
 
-/** Ask me now by the given Connectors, one Prompt each (the Trial Guide's picked ways), or by the actor's own
+/** Ask me now by the given Connections, one Prompt each (the Trial Guide's picked ways), or by the actor's own
  * Connector when none is given. The same checks and the same ten-minute claim as askMeNow. One result per way: a way
  * that fails says so with a short reason and does not stop the others. */
 export async function askMeNowBy(actor: Actor, metricId: number, via: ConnectorId[]): Promise<AskNowResult[]> {

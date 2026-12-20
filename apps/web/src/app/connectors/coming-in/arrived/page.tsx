@@ -1,4 +1,4 @@
-// Connectors → Coming in → What arrived (spec 0095; GLOSSARY: Source): the latest messages that came in, by any way.
+// Connections → Coming in → What arrived (spec 0095; GLOSSARY: Source): the latest messages that came in, by any way.
 // Security: the log is the one the former Sources screen read (see ../data.ts): outside the demo only the person's own.
 import { format } from "date-fns";
 import type { IntakeEntry } from "@ziffr/core/types";

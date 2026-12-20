@@ -3,6 +3,7 @@
 // works only inside the actor's workspace.
 import { assertNotMadeUp } from "./made-up-person";
 import { db } from "./db";
+import { settingsChanged } from "./workspace-row";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { fontSet } from "./font-sets";
@@ -93,6 +94,7 @@ export async function setDefaultFontSet(actor: Actor, key: string | null) {
   refuseInDemo(actor);
   if (key !== null && !fontSet(key)) throw new Refused("There is no such Font Set.");
   const { error } = await db().from("workspaces").update({ font_set: key }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The fonts could not be changed.");
 }
 

@@ -1,4 +1,4 @@
-// What works here (spec 0021; GLOSSARY: Connector, Source, Trial Workspace, Demo Mode): for each way in and out of
+// What works here (spec 0021; GLOSSARY: Connection, Source, Trial Workspace, Demo Mode): for each way in and out of
 // Ziffr, whether it is real, simulated or off where the person is, why, and the limit that applies. Built from the
 // settings in effect and the checks the delivery queue and the API use (mailEnabled, slackSends, teamsSends, telegramOnIn, the
 // demo and trial rules), so the explanation can never say "real" while the queue keeps a message back. Every page that sets
@@ -67,18 +67,18 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
       : way("email-replies", "off", mailEnabled(env) ? "Replies do not come back on this Ziffr: answer by the form link in the email." : "This Ziffr has no mail server."),
     !slackEnabled(env) ? way("slack", "simulated", "This Ziffr has no Slack app, so Slack messages stay in the Outbox. Whoever runs it can set one up on its Installation settings page.")
       : slackOn ? way("slack", "real", trial ? "Direct messages to you and your colleagues in your Slack workspace." : "Direct messages in your Slack workspace.", toTeam)
-        : way("slack", "off", "Not connected yet: an Owner or Admin connects a Slack workspace on the Connectors page."),
+        : way("slack", "off", "Not connected yet: an Owner or Admin connects a Slack workspace on the Connections page."),
     teamsConnected ? way("teams", "real", "Private messages from Ziffr's bot to people of your organisation who have its app.", toTeam)
-        : way("teams", "off", "Not connected yet: an Owner or Admin connects Teams on the Connectors page."),
+        : way("teams", "off", "Not connected yet: an Owner or Admin connects Teams on the Connections page."),
     !telegramEnabled(env) ? way("telegram", "simulated", "This Ziffr has no Telegram bot, so Telegram messages stay in the Outbox. Whoever runs it can add one on its Installation settings page.")
-      : telegramOn ? way("telegram", "real", "Messages from the bot once each person connects their Telegram on the Connectors page.", toTeam)
-        : way("telegram", "off", "Turned off: an Owner or Admin turns Telegram on on the Connectors page."),
+      : telegramOn ? way("telegram", "real", "Messages from the bot once each person connects their Telegram on the Connections page.", toTeam)
+        : way("telegram", "off", "Turned off: an Owner or Admin turns Telegram on on the Connections page."),
     way("web-form", "real", "Every request for a value has a personal form link that works without signing in."),
     way("api", "real", "Programs send and read values with an Access Key.", trial ? `At most ${limits.keys} Access Keys, none past the trial's last day.` : null),
     way("mcp", "real", "Claude and other assistants work through the MCP Server with an Access Key.", trial ? `At most ${limits.assistants} ${limits.assistants === 1 ? "assistant" : "assistants"} at a time, none past the trial's last day.` : null),
     way("feeds", "real", "Programs such as an n8n automation send values with a Feed Key.", trial ? `At most ${limits.feeds} Feeds with ${limits.feeds} keys each.` : null),
     whatsappOn ? way("whatsapp", "real", "Messages from your own WhatsApp number to people who connected their WhatsApp.", toTeam)
-      : way("whatsapp", "simulated", "Not connected: WhatsApp messages stay in the Outbox. An Owner or Admin connects the Workspace's own WhatsApp on the Connectors page."),
+      : way("whatsapp", "simulated", "Not connected: WhatsApp messages stay in the Outbox. An Owner or Admin connects the Workspace's own WhatsApp on the Connections page."),
   ]);
 }
 

@@ -4,17 +4,17 @@ Ziffr can send real Slack messages and take the answers ([spec 0007](../specs/00
 
 ## For a Workspace Owner or Admin
 
-You need nothing from Slack beyond being allowed to add an app to your Slack workspace. If your Connectors page has no Slack box, this Ziffr has no Slack app yet: whoever runs it sets one up once (below; on hosted Ziffr that is its operator).
+You need nothing from Slack beyond being allowed to add an app to your Slack workspace. If your Connections page has no Slack box, this Ziffr has no Slack app yet: whoever runs it sets one up once (below; on hosted Ziffr that is its operator).
 
 ### Connect a workspace
 
-An Owner or Admin opens **Connectors** in Ziffr and presses **Add to Slack**, then allows the app in Slack. One Ziffr workspace connects one Slack workspace, and a Slack workspace can be connected to one Ziffr workspace only. **Disconnect Slack** on the same page ends it. Removing the app in Slack ends it too.
+An Owner or Admin opens **Connections** in Ziffr and presses **Add to Slack**, then allows the app in Slack. One Ziffr workspace connects one Slack workspace, and a Slack workspace can be connected to one Ziffr workspace only. **Disconnect Slack** on the same page ends it. Removing the app in Slack ends it too.
 
 ### Who gets messages
 
 A Slack message goes only to a member or Contact of the Ziffr workspace, and only once Ziffr knows who they are on the connected Slack workspace:
 
-- **Members** are found by the email address they sign in to Ziffr with, if a Slack user of that workspace has the same address. A member whose Slack address is another one presses **Link my Slack account** on the Connectors page and sends the app the message it shows (`link ZIF-…`) within ten minutes.
+- **Members** are found by the email address they sign in to Ziffr with, if a Slack user of that workspace has the same address. A member whose Slack address is another one presses **Link my Slack account** on the Connections page and sends the app the message it shows (`link ZIF-…`) within ten minutes.
 - **Contacts** are found by the email address the workspace keeps for them.
 - A Slack handle stored for a Contact is never used: Slack display names are neither unique nor proven.
 
@@ -65,7 +65,7 @@ More on what Ziffr can read, such as decimals, currency words and several values
 
 ### Stopping Prompts and reminders
 
-Every Prompt and reminder on Slack has a **Stop these on Slack** button. It stops Prompts and reminders on Slack for that person in that workspace, and the owners of the Metrics they submit to are told. Questions, tasks and replies in their Threads keep coming. The person can turn them on again on the Connectors page.
+Every Prompt and reminder on Slack has a **Stop these on Slack** button. It stops Prompts and reminders on Slack for that person in that workspace, and the owners of the Metrics they submit to are told. Questions, tasks and replies in their Threads keep coming. The person can turn them on again on the Connections page.
 
 ### Trust
 
@@ -75,7 +75,7 @@ Connecting a Slack workspace trusts its admins: someone who can change a Slack u
 
 With the bot scope `chat:write.customize`, Ziffr sends each message with the Workspace's name and its Theme logo as the icon, the way emails, the form link and View Link pages already look. Slack fetches the icon from the Workspace's public logo address (`/api/brand/logo/…`, under `ZIFFR_SITE_URL`), which serves only that picture. Slack draws PNG and JPEG icons, so a Workspace whose logo is an SVG sends its name only.
 
-A Slack connection made before this scope existed has no such permission: its messages keep the Ziffr app's name and icon, and nothing breaks. To change that, add `chat:write.customize` to the Slack app (App Manifest page, under `oauth_config`, `scopes`, `bot`), then an Owner or Admin of the Workspace chooses **Reconnect Slack** on its Connectors page. Connectors says so while the scope is missing.
+A Slack connection made before this scope existed has no such permission: its messages keep the Ziffr app's name and icon, and nothing breaks. To change that, add `chat:write.customize` to the Slack app (App Manifest page, under `oauth_config`, `scopes`, `bot`), then an Owner or Admin of the Workspace chooses **Reconnect Slack** on its Connections page. Connections says so while the scope is missing.
 
 ## For whoever runs the Installation
 

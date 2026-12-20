@@ -11,7 +11,7 @@ You need to be an Owner or Admin in Ziffr, and a Zapier plan with **Webhooks by 
 ## 1. Make the Feed and its key
 
 1. Make the Metric, or pick one you have. Note its **slug**, the last part of its address, such as `pipeline-value`.
-2. In Ziffr, open **Connectors → Coming in → Feeds**. Make a Feed named after your system, such as "CRM".
+2. In Ziffr, open **Connections → Coming in → Feeds**. Make a Feed named after your system, such as "CRM".
 3. Make a **Feed Key** for it, with an end date within a year. Copy it: it is shown once.
 4. On each Metric, open **Who submits**, pick the Feed and add it.
 
@@ -150,8 +150,8 @@ More on each answer: [When Ziffr cannot be reached](connect-any-system.md#when-z
 - The key sits in the header of the Custom Request step. Treat everyone who can open or copy that Zap, or read its run history, as able to read it.
 - Do not share such a Zap, and do not put the key in a template, a guided template, a screenshot or a support request.
 - Give each system its own Feed with only the Metrics it needs. A Feed Key can record values for those and see which periods have one. It cannot read a value or see a person.
-- If the key may have been seen, revoke it under **Connectors → Coming in → Feeds**, make a new one and put it in the Zap. Ziffr remembers delivery keys for each Feed Key on its own, so do not replay old runs with the new key: they would be recorded again.
+- If the key may have been seen, revoke it under **Connections → Coming in → Feeds**, make a new one and put it in the Zap. Ziffr remembers delivery keys for each Feed Key on its own, so do not replay old runs with the new key: they would be recorded again.
 
 ## Check that it works
 
-**Connectors → Coming in → Feeds** shows the Feed's recent calls and how many values were recorded and refused in the last 24 hours. The Metric's history shows the value under the Feed's name. Nobody asks a Feed for a value, so give the Metric's Workflow an **Escalation** step: that is how the owner hears that the Zap stopped sending.
+**Connections → Coming in → Feeds** shows the Feed's recent calls and how many values were recorded and refused in the last 24 hours. The Metric's history shows the value under the Feed's name. Nobody asks a Feed for a value, so give the Metric's Workflow an **Escalation** step: that is how the owner hears that the Zap stopped sending.

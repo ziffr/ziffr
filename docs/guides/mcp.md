@@ -7,7 +7,7 @@ Ziffr's MCP Server lets an AI assistant read the Metrics a person may see, submi
 
 ## Connecting Claude.ai
 
-1. Your Ziffr must be reached over https, with `ZIFFR_REMOTE_MCP` not set to `0`. The Connectors page then shows the address, such as `https://ziffr.example.com/mcp`.
+1. Your Ziffr must be reached over https, with `ZIFFR_REMOTE_MCP` not set to `0`. The Connections page then shows the address, such as `https://ziffr.example.com/mcp`.
 2. In Claude.ai: **Settings → Connectors → Add custom connector**. Give it a name (`Ziffr`) and the address. Leave the advanced OAuth fields (client id and secret) empty: Claude registers itself.
 3. Press **Connect**. A window with Ziffr opens. Sign in if asked, then on **Connect an assistant to Ziffr?** check that it returns you to `claude.ai`, tick the Workspaces Claude may use (one is enough), choose what it may do in each and until when, mark the default if you ticked several, and press **Connect**.
 4. Claude shows Ziffr as connected. In a chat, turn the connector on and ask, for example, "What were orders last month in Ziffr?".

@@ -4,11 +4,12 @@
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { isPeriodStart, isYearStart, JANUARY, periodLabel, toYearStart, type Span, type YearStart } from "./periods";
 
 /** The year start of a workspace, for code that has already checked who may see it. */
 export async function yearStartOf(workspaceId: string): Promise<YearStart> {
-  const { data } = await db().from("workspaces").select("year_start_month").eq("id", workspaceId).maybeSingle();
+  const data = await workspaceSettingsOf(workspaceId);
   return toYearStart(data?.year_start_month);
 }
 
@@ -87,6 +88,7 @@ export async function setYearStart(actor: Actor, month: unknown): Promise<YearSt
   if (month === choices.yearStart) return month;
   if (!choices.allowed.includes(month)) throw new Error(choices.why ?? "The year cannot start in that month.");
   const { error } = await db().from("workspaces").update({ year_start_month: month }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The year start could not be saved.");
   for (const s of choices.stored) {
     if (s.snapshot) await db().from("dashboard_snapshots").update({ label: periodLabel(s.start, s.span, month) }).eq("id", s.snapshot).eq("workspace_id", actor.workspaceId);

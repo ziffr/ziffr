@@ -1,5 +1,5 @@
 // The page of the link a Contact confirms a Teams or Telegram connection with (specs 0076 and 0016; GLOSSARY: Contact,
-// Connector), shared by /api/confirm-teams/{token} and /api/confirm-telegram/{token}. A GET only says what confirming
+// Connection), shared by /api/confirm-teams/{token} and /api/confirm-telegram/{token}. A GET only says what confirming
 // would do, so a mail scanner opening the link connects nothing; the page asks for the four digits the chat was sent,
 // and the Confirm button POSTs them. A link that is unknown, expired, used or out of tries answers the same 404 page.
 // The page names the Workspace and the chat account (as the core cleaned it), all of it escaped: what the email that
@@ -12,9 +12,9 @@ type Ctx = { params: Promise<{ token: string }> };
 /** Far more than the form's one short field needs. */
 const MAX_FORM_BYTES = 1024;
 
-/** One chat Connector's own words and its two core operations. The words go into the page as they are. */
+/** One chat Connection's own words and its two core operations. The words go into the page as they are. */
 type ConfirmedConnector = {
-  /** The Connector's name. */
+  /** The Connection's name. */
   name: "Teams" | "Telegram" | "WhatsApp";
   /** What the account is called where the page says what it connects. */
   account: string;
@@ -28,7 +28,7 @@ type ConfirmedConnector = {
   confirm: (token: string, number: unknown) => Promise<{ connected: true; workspace: string } | { connected: false; triesLeft: number } | null>;
 };
 
-/** The GET and POST of a Connector's confirmation link. */
+/** The GET and POST of a Connection's confirmation link. */
 export function connectConfirmPage({ name, account, sender, stop, view, confirm }: ConfirmedConnector) {
   const unknown = () => page("Link not known", `<p>This link does not work. It may have expired or been used already. To connect ${name}, start again on your personal form.</p>`, 404);
 

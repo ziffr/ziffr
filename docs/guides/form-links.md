@@ -2,7 +2,7 @@
 
 The simplest way in: a person opens a link, types one number and presses a button. No account, no password, no app. It is the way to reach people who are not in your Workspace, such as an outside bookkeeper, a shop manager or a freelancer (a Contact in Ziffr's words).
 
-In the app it is **Connectors → Coming in → Your form links**, and the link itself comes with every Prompt.
+In the app it is **Connections → Coming in → Your form links**, and the link itself comes with every Prompt.
 
 ## What it does
 
@@ -16,7 +16,7 @@ In the app it is **Connectors → Coming in → Your form links**, and the link 
 1. Open the Metric and, under **Who submits**, add the person. Tick the **Web form** Source if the Metric does not have it yet.
 2. Ziffr sends the person a first request with their link. Nothing more to do.
 3. To send the link yourself, use **Copy a link to send …** under the person on the Metric. Owners, Admins and the Metric's owner can do this.
-4. Each person finds their own links under **Connectors → Coming in → Your form links**.
+4. Each person finds their own links under **Connections → Coming in → Your form links**.
 
 ## Limits and care
 

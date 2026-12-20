@@ -1,4 +1,4 @@
-// Who people are on Telegram (spec 0016, ticket #25; GLOSSARY: Connector, Contact, Workspace). A bot can neither write
+// Who people are on Telegram (spec 0016, ticket #25; GLOSSARY: Connection, Contact, Workspace). A bot can neither write
 // to anyone first nor look anyone up, so every member or Contact links themselves: Ziffr makes a one-time code, the
 // person opens the bot with it (https://t.me/<bot>?start=<code>) and taps Start, and Telegram's update, which only
 // Telegram can send to the webhook, names their account and private chat. A member makes the code signed in, so the two
@@ -53,7 +53,7 @@ export async function startTelegramLink(actor: Actor): Promise<{ url: string; mi
  * connected, and a form cannot disconnect one: only /stop from that Telegram account does. */
 export async function startTelegramLinkByForm(formCode: string): Promise<{ url: string; minutes: number }> {
   const owner = await formContact(formCode);
-  if (!owner) throw new Forbidden("Connect Telegram signed in, on the Connectors page.");
+  if (!owner) throw new Forbidden("Connect Telegram signed in, on the Connections page.");
   const { data: linked } = await db().from("telegram_links").select("person_id").eq("workspace_id", owner.workspaceId).eq("person_id", owner.personId).maybeSingle();
   if (linked) throw new Error("Your Telegram is connected already. To use another one, disconnect first.");
   const to = await confirmationAddress(owner.workspaceId, owner.personId);

@@ -1,5 +1,5 @@
 // What a Trial Workspace really sends, against the real database and the local Mailpit (spec 0021, ticket 3, ADR
-// 0010): only to people who accepted (never a Contact), nothing once it has ended, at most 100 a day over all Connectors, and at most 25 Metrics.
+// 0010): only to people who accepted (never a Contact), nothing once it has ended, at most 100 a day over all Connections, and at most 25 Metrics.
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -142,7 +142,7 @@ describe("a Trial Workspace sends only to people who accepted", () => {
 });
 
 describe("a Trial Workspace's limits", () => {
-  it(`takes at most ${TRIAL_DELIVERIES_PER_DAY} real sends a day over all Connectors, also when they race`, async () => {
+  it(`takes at most ${TRIAL_DELIVERIES_PER_DAY} real sends a day over all Connections, also when they race`, async () => {
     const t = await trial();
     const ids: number[] = [];
     for (let i = 0; i < TRIAL_DELIVERIES_PER_DAY + 5; i++) ids.push(await queued(t.id, t.owner, ["email", "slack", "telegram"][i % 3]));

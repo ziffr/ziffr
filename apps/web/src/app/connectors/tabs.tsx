@@ -1,5 +1,5 @@
 "use client";
-// The tabs of Workspace → Connectors (spec 0095): Apps, Coming in and Going out, each a card of rows with a page behind each row.
+// The tabs of Workspace → Connections (spec 0095): Channels, Coming in and Going out, each a card of rows with a page behind each row.
 // A Guest has no Coming in tab; which rows a tab holds is decided by its page. On a phone they scroll sideways inside their own row, with a fade at the edge.
 // The line under the row is an inset shadow: a border with tabs pulled over it by a pixel gave the row a vertical scrollbar.
 import Link from "next/link";
@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const TABS = [
-  { href: "/connectors", label: "Apps", under: ["/connectors/apps"] },
+  { href: "/connectors", label: "Channels", under: ["/connectors/apps"] },
   { href: "/connectors/coming-in", label: "Coming in", under: [] },
   { href: "/connectors/going-out", label: "Going out", under: ["/connectors/outbox", "/connectors/who-gets-what"] },
 ];
@@ -23,7 +23,7 @@ export function ConnectorsTabs({ guest = false }: { guest?: boolean }) {
     if (el && row.current) row.current.scrollLeft = el.offsetLeft - (row.current.clientWidth - el.offsetWidth) / 2;
   }, [path]);
   return (
-    <nav aria-label="Connectors" className="relative -mx-4 mb-6 md:mx-0">
+    <nav aria-label="Connections" className="relative -mx-4 mb-6 md:mx-0">
       <ul ref={row} className="flex gap-1 overflow-x-auto px-4 shadow-[inset_0_-1px_0_var(--border)] md:px-0">
         {TABS.filter((t) => !guest || t.href !== "/connectors/coming-in").map((t) => {
           // Every page is below /connectors, so the first tab matches itself only, plus its own pages.

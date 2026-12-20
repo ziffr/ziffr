@@ -1,4 +1,4 @@
-// The WhatsApp Connector (GLOSSARY: Connector): short messages from a Workspace's own WhatsApp number; answers come back. Sent for
+// The WhatsApp Connection (GLOSSARY: Connection): short messages from a Workspace's own WhatsApp number; answers come back. Sent for
 // real (../whatsapp-send.ts) where the Workspace connected its Meta account, else played in the Outbox. This module only words
 // the messages, with the wording Telegram gets: plain text, nothing in a Workspace's words becomes formatting.
 import { approvalQuestionForWeb } from "../approval-question";

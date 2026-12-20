@@ -1,4 +1,4 @@
-// Connecting Microsoft Teams (spec 0076, ticket #1508; GLOSSARY: Connector, Workspace, Workspace Role). An Owner or
+// Connecting Microsoft Teams (spec 0076, ticket #1508; GLOSSARY: Connection, Workspace, Workspace Role). An Owner or
 // Admin downloads the Teams app file for their Teams administrator, makes a one-time code and sends `connect <code>`
 // to the bot; the organisation the message names is then stored for the Workspace. One organisation may be connected
 // to several Workspaces. The pages learn who connected and when, never the organisation's id.
@@ -24,13 +24,13 @@ import { zipFile } from "./zip";
 export const TEAMS_CODE_MINUTES = 10;
 
 /** The version of the app file. Raise it with every change to the manifest or the icons: Teams takes an upload as new
- * only then, and the Connectors page tells administrators which version is current. */
+ * only then, and the Connections page tells administrators which version is current. */
 export const TEAMS_APP_VERSION = "1.0.0";
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const hashOf = (code: string) => createHash("sha256").update(code).digest("hex");
 
-/** Teams as the Connectors page may show it to this person. `enabled` is false for everyone but an Owner or Admin of a
+/** Teams as the Connections page may show it to this person. `enabled` is false for everyone but an Owner or Admin of a
  * Workspace that may connect, and then nothing else is said. */
 export type TeamsConnectionView = { enabled: boolean; appVersion: string; connection: { connectedBy: string | null; connectedAt: string } | null };
 
@@ -39,7 +39,7 @@ function mayManage(actor: Actor): void {
   refuseInDemo(actor);
 }
 
-/** Whether Teams is set up here and connected, for the Connectors page. Nothing for a Guest or Member: only who may connect it. */
+/** Whether Teams is set up here and connected, for the Connections page. Nothing for a Guest or Member: only who may connect it. */
 export async function teamsConnection(actor: Actor): Promise<TeamsConnectionView> {
   const hidden: TeamsConnectionView = { enabled: false, appVersion: TEAMS_APP_VERSION, connection: null };
   if ((actor.role !== "owner" && actor.role !== "admin") || actor.workspaceId === DEMO_WORKSPACE_ID) return hidden;

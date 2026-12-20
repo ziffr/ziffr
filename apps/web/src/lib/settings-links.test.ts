@@ -10,7 +10,7 @@ describe("the sidebar's Workspace tree and Settings list", () => {
   });
   it("shows Owners and Admins everything, Members only what they can use", () => {
     for (const role of ["owner", "admin"] as const) expect(hrefs(role)).toEqual(expect.arrayContaining(["/settings/usage", "/audit"]));
-    // What connects the Workspace to other systems is under Connectors (spec 0095); search still finds it, for these roles only.
+    // What connects the Workspace to other systems is under Connections (spec 0095); search still finds it, for these roles only.
     const connecting = ["/connectors/coming-in/feeds", "/connectors/going-out/webhooks", "/connectors/going-out/keys"];
     for (const role of ["owner", "admin"] as const) expect(workspaceLinks(role).map((l) => l.href)).toEqual(expect.arrayContaining(connecting));
     for (const role of ["member", "guest"] as const) for (const href of connecting) expect(workspaceLinks(role).map((l) => l.href)).not.toContain(href);
@@ -24,7 +24,7 @@ describe("the sidebar's Workspace tree and Settings list", () => {
     }
     for (const href of ["/settings/usage", "/audit", "/settings/plan"]) expect(hrefs("member")).not.toContain(href);
     expect(hrefs("member")).toEqual(expect.arrayContaining(["/settings/workspace", "/settings/appearance#app-content", "/settings/starter-kits", "/changes"]));
-    expect(workspaceTree("member").map((l) => l.label)).toEqual(["Members and Groups", "My content", "Workflows", "Connectors", "Settings"]);
+    expect(workspaceTree("member").map((l) => l.label)).toEqual(["Members and Groups", "My content", "Workflows", "Connections", "Settings"]);
   });
   it("lists the Library, next to Packs, for everyone but Guests", () => {
     for (const role of ["owner", "admin", "member"] as const) {

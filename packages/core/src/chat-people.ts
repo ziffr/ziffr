@@ -1,5 +1,5 @@
-// What a person is in a Workspace, and whose personal form link opens (GLOSSARY: Contact, Workspace, Connector). The
-// chat Connectors (Telegram, Teams, WhatsApp) all ask the same two questions before they link anyone, so they are asked
+// What a person is in a Workspace, and whose personal form link opens (GLOSSARY: Contact, Workspace, Connection). The
+// chat Connections (Telegram, Teams, WhatsApp) all ask the same two questions before they link anyone, so they are asked
 // in one place.
 import { db } from "./db";
 import { submissionForm } from "./page-data";
@@ -15,7 +15,7 @@ export async function belongs(workspaceId: string, personId: string): Promise<"c
 
 /** The Contact whose personal form link this is, while it works (stand-ins only while they are one), and their
  * workspace; null for anyone else. A form link opens without signing in and travels in emails, so it may do no more
- * for a chat than for values: a member connects signed in, on the Connectors page, where their Approvals and
+ * for a chat than for values: a member connects signed in, on the Connections page, where their Approvals and
  * questions are theirs to receive. */
 export async function formContact(formCode: string): Promise<{ workspaceId: string; personId: string } | null> {
   if (!(await submissionForm(formCode))) return null;

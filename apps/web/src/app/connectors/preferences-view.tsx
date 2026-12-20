@@ -1,5 +1,5 @@
 "use client";
-// Workspace → Connectors → Who gets what (GLOSSARY: Delivery Preference): which Connector each person gets each kind of
+// Workspace → Connections → Who gets what (GLOSSARY: Delivery Preference): which Connection each person gets each kind of
 // message on, and the team default. Everyone chooses for themselves; Owners and Admins set the team default.
 import { isActionError } from "@/lib/action-error";
 import { useTransition } from "react";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindFromParam, metricMatchesSearch, searchFromParam, offeredChoices, originFromParam, tagFilterHref, tagsFromParam } from "./tag-filter";
+import { kindFromParam, metricMatchesSearch, searchFromParam, offeredChoices, originFromParam, recencyFromParam, recencyMatches, tagFilterHref, tagsFromParam } from "./tag-filter";
 
 describe("the Tag filter's address", () => {
   it("reads one or several words, normalised and without repeats", () => {
@@ -59,5 +59,25 @@ describe("the Metrics search", () => {
   });
   it("keeps the search in the address", () => {
     expect(tagFilterHref(["a"], false, { q: "net rev" })).toBe("/metrics?tag=a&q=net+rev");
+  });
+});
+
+describe("recency", () => {
+  it("takes only the five words", () => {
+    expect(recencyFromParam("week")).toBe("week");
+    expect(recencyFromParam(["none"])).toBe("none");
+    for (const bad of [undefined, "", "year", "week; drop", "WEEK"]) expect(recencyFromParam(bad)).toBeNull();
+  });
+  it("counts days from the start of the latest period", () => {
+    const t = "2026-12-20";
+    expect(recencyMatches("week", "2026-12-14", t)).toBe(true);
+    expect(recencyMatches("week", "2026-12-12", t)).toBe(false);
+    expect(recencyMatches("month", "2026-11-26", t)).toBe(true);
+    expect(recencyMatches("quarter", "2026-09-30", t)).toBe(true);
+    expect(recencyMatches("older", "2026-09-20", t)).toBe(true);
+    expect(recencyMatches("older", "2026-12-01", t)).toBe(false);
+    expect(recencyMatches("none", null, t)).toBe(true);
+    expect(recencyMatches("none", "2026-12-01", t)).toBe(false);
+    expect(recencyMatches("week", null, t)).toBe(false);
   });
 });

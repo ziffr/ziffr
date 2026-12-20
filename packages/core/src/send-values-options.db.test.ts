@@ -1,4 +1,4 @@
-// The Metrics offered on Connectors → Send values: only what the person sees, only what takes values from a program, and
+// The Metrics offered on Connections → Send values: only what the person sees, only what takes values from a program, and
 // nothing for a Guest (spec 0043, ticket 8).
 import { afterEach, describe, expect, it } from "vitest";
 import { sendableMetrics } from "./send-values-options";
@@ -17,7 +17,7 @@ describe("sendableMetrics", () => {
     await import("./db").then(({ db }) => db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", old.id));
     await w.metric(sara, { name: "Form only", sources: ["web_form"] });
     const got = await sendableMetrics(w.actor(sara));
-    expect(got.feed).toEqual([{ slug: plain.slug, name: "Plain" }]);
+    expect(got.feed).toEqual([expect.objectContaining({ slug: plain.slug, name: "Plain" })]);
     expect(got.person).toEqual([]);
   });
 
@@ -31,7 +31,7 @@ describe("sendableMetrics", () => {
     await w.token(mine.id, ben);
     const got = await sendableMetrics(w.actor(ben, "member"));
     expect(got.feed).toEqual([]);                                        // a Feed Key is for Owners and Admins
-    expect(got.person).toEqual([{ slug: mine.slug, name: "Ben's visits" }]);
+    expect(got.person).toEqual([expect.objectContaining({ slug: mine.slug, name: "Ben's visits" })]);
     expect(JSON.stringify(got)).not.toMatch(new RegExp(`${hidden.slug}|Salaries|${seenNotSubmitted.slug}`));
   });
 

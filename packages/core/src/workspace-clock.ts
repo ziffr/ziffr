@@ -2,6 +2,7 @@
 // Workflows run. Days in Ziffr (periods, Due Dates, Away) are calendar days; this says which one "today" is for a team.
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
+import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { audit } from "./audit-log";
 import type { WeekStart } from "./schedule-calendar";
 
@@ -29,7 +30,7 @@ export function localTime(instant: Date, timeZone: string): { day: string; hour:
 /** The calendar day (YYYY-MM-DD) it is in a Workspace, by its time zone. A period is chosen, refused as in the future
  * and read from words such as "yesterday" by this day, never by the server's (#1518; workspace-day.test.ts checks). */
 export async function workspaceToday(ws: string, now = new Date()): Promise<string> {
-  const { data } = await db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle();
+  const data = await workspaceSettingsOf(ws);
   return localTime(now, (data?.time_zone as string | undefined) ?? "UTC").day;
 }
 
@@ -40,7 +41,7 @@ export async function withWorkspaceDay<T extends { today?: string }>(ws: string,
 
 /** The actor's workspace's clock. */
 export async function workspaceClock(actor: Actor): Promise<WorkspaceClock> {
-  const { data } = await db().from("workspaces").select("time_zone, run_hour, week_start").eq("id", actor.workspaceId).single();
+  const data = await workspaceSettingsOf(actor.workspaceId);
   return { timeZone: (data?.time_zone as string) ?? "UTC", runHour: Number(data?.run_hour ?? 8), weekStart: data?.week_start === 0 ? 0 : 1 };
 }
 
@@ -55,6 +56,7 @@ export async function setWorkspaceClock(actor: Actor, clock: Omit<WorkspaceClock
   const weekStart: WeekStart = clock.weekStart ?? before.weekStart;
   // clock_set_at says the clock was saved on purpose, so a Workspace really in UTC can tick the Setup Guide's About you step.
   const { error } = await db().from("workspaces").update({ time_zone: clock.timeZone, run_hour: hour, week_start: weekStart, clock_set_at: new Date().toISOString() }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The time could not be saved.");
   if (before.timeZone !== clock.timeZone || before.runHour !== hour || before.weekStart !== weekStart) {
     await audit(actor, { kind: "workspace.clock_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from_time_zone: before.timeZone, to_time_zone: clock.timeZone, from_run_hour: before.runHour, to_run_hour: hour, from_week_start: before.weekStart, to_week_start: weekStart } });

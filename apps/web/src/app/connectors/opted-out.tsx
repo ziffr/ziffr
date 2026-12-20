@@ -1,6 +1,6 @@
 "use client";
 // The note for a person who stopped requests and reminders by email (spec 0004; GLOSSARY: Prompt), with the way
-// back: on Connectors → Channels, and on a Metric they send values for.
+// back: on Connections → Channels, and on a Metric they send values for.
 import { isActionError } from "@/lib/action-error";
 import { useTransition } from "react";
 import { toast } from "sonner";

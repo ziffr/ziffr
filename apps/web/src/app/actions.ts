@@ -46,7 +46,7 @@ export async function createMetric(form: FormData) {
     submissionRule: String(form.get("submission_rule") ?? ""), polarity: String(form.get("polarity") ?? ""), aggregation: String(form.get("aggregation") ?? ""),
     targetMin: num("target_min"), targetMax: num("target_max"), attainmentMethod: String(form.get("attainment_method") ?? ""), askNote: String(form.get("ask_note") ?? ""), fromCatalogId: num("from_catalog_id"),
     workflowId: num("workflow_id"), duplicateOf: num("duplicate_of"), hidden: form.get("hidden") === "1",
-    sources: form.getAll("sources").map(String), submitters: form.getAll("submitters").map(String),
+    sources: form.getAll("sources").map(String), submitters: form.getAll("submitters").map(String).slice(0, 1000), feeds: form.getAll("feeds").map(String).slice(0, 21),
   }).catch((e) => {
     // The Workspace Limit: back to the same form, which says why (the words are read there, never sent in the URL).
     if (e instanceof LimitReached) return null;

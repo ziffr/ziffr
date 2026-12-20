@@ -46,7 +46,7 @@ const labelOf = (k: unknown) => (isBusinessFunction(k) ? BUSINESS_FUNCTION_LABEL
  * from before this was recorded say the country. */
 const followed = (d: Record<string, unknown>) => (d.followed === "default" ? "from the default" : "from the country");
 
-/** A screen link sent through a Connector: the screen, and what became of it. */
+/** A screen link sent through a Connection: the screen, and what became of it. */
 const screenLink = (d: Record<string, unknown>) => `${String(d.screen ?? "")}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
 
 /** Offers (spec 0088): the other Workspace's name and, in the target's log, the Metric's name: what an Offered Metric shows its members anyway. */

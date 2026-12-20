@@ -1,4 +1,4 @@
-// /api/confirm-whatsapp/{token} (spec 0075; GLOSSARY: Contact, Connector): the link in the email Ziffr sends to the address it
+// /api/confirm-whatsapp/{token} (spec 0075; GLOSSARY: Contact, Connection): the link in the email Ziffr sends to the address it
 // keeps for a Contact who started connecting WhatsApp on their personal form. The page asks for the four digits the Ziffr
 // WhatsApp number sent to the Contact's chat; what it does and shows is in connect-confirm-page.
 import { confirmWhatsApp, whatsAppConfirmView } from "@ziffr/core/whatsapp-people";

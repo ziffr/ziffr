@@ -1,5 +1,5 @@
 "use client";
-// Ways in and out, the Setup Guide's third step (spec 0052, ticket 8; GLOSSARY: Setup Guide, Connector, Source, Delivery
+// Ways in and out, the Setup Guide's third step (spec 0052, ticket 8; GLOSSARY: Setup Guide, Connection, Source, Delivery
 // Preference, Test Message). Two questions on one screen: how numbers come in, and how the person is asked. Each way is
 // a card whose state is in words (never colour alone), with the one press that makes it work for this viewer, a "Send me
 // a test" where it reaches them, and, where this Ziffr lacks it, whom to ask and how. The cards come from the core's

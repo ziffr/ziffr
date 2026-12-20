@@ -1,4 +1,4 @@
-// The Slack Web API (spec 0007; GLOSSARY: Connector). Every call Ziffr makes to Slack goes through here, to
+// The Slack Web API (spec 0007; GLOSSARY: Connection). Every call Ziffr makes to Slack goes through here, to
 // https://slack.com/api or the self-hoster's ZIFFR_SLACK_API_URL (GovSlack), never to an address taken from data.
 // Slack's own words in an error are not kept beyond its error code: they may name people or settings. The app's
 // client id, client secret and signing secret are the ones in effect (spec 0025): the environment's, else the ones an

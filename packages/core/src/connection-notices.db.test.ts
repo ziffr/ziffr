@@ -185,7 +185,7 @@ describe("telling a member an account became theirs", () => {
     expect(await notices(w.id, cleo)).toEqual([]);
   });
 
-  it("points to Connectors, with no link that disconnects, where there is no secrets key", async () => {
+  it("points to Connections, with no link that disconnects, where there is no secrets key", async () => {
     // A Workspace nothing sealed has been written to yet, so it works in clear without the key.
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("member", { email: address("sara") });

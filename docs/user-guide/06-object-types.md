@@ -34,7 +34,7 @@ This chapter lists the kinds of things you meet in Ziffr, what each one is for, 
 | --- | --- | --- |
 | **Workflow** | The path a value takes each period: ask, remind, escalate, check, approve, lock. Several Metrics can share one | Owners, Admins and Members |
 | **Prompt** | The scheduled message asking for a value: "How many deals today?" | Ziffr, from the Workflow |
-| **Connector** | A link to an outside service, such as email, Slack, Telegram or Teams, through which Ziffr reaches people | Owners and Admins connect it |
+| **Connection** | A link to an outside service, such as email, Slack, Telegram or Teams, through which Ziffr reaches people | Owners and Admins connect it |
 | **Source** | A way a Metric accepts values: form link, email, Slack, Telegram, Teams, the API | The Metric's Owner and Editors turn it on |
 | **Feed** | A program that brings in values from another system, such as a CRM | Owners and Admins |
 | **Approval** | Confirming, correcting or sending back an Unusual Value | The Approvers in the Workflow |
@@ -71,7 +71,7 @@ This chapter lists the kinds of things you meet in Ziffr, what each one is for, 
 | --- | --- | --- |
 | **Version** | A saved state of something people build, with its author and time, which you can restore | Whoever may see the thing |
 | **Superseded Value** | An earlier value, kept when it was replaced or corrected | Whoever may see the Metric |
-| **Outbox** | Every message Ziffr sent, with where it went and whether it arrived | On the Connectors page |
+| **Outbox** | Every message Ziffr sent, with where it went and whether it arrived | On the Connections page |
 | **Changes** | What happened recently in the Workspace | Everyone in the Workspace |
 | **Audit Log** | Who changed who may see or do what, and the decisions taken on numbers. Nobody can change it; it is kept for two years unless this Installation sets otherwise | Owners and Admins |
 | **Access Log** | Every call a program made with an Access Key | Owners and Admins, and each person for their own keys |

@@ -100,7 +100,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
       {(canEdit || tokens.some((t) => t.feed)) && (
         <div className="mt-5 border-t border-border pt-4">
           <h3 className="mb-1 text-sm font-medium">Feeds</h3>
-          <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. An Owner or Admin makes Feeds on Connectors.</p>
+          <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. An Owner or Admin makes Feeds on Connections.</p>
           <ul className="space-y-2">
             {tokens.filter((t) => t.feed).map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-2">

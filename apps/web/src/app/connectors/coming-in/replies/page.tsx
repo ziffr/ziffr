@@ -1,4 +1,4 @@
-// Connectors → Coming in → Replies from people (spec 0095; GLOSSARY: Source): the Metrics the person sees that take a reply,
+// Connections → Coming in → Replies from people (spec 0095; GLOSSARY: Source): the Metrics the person sees that take a reply,
 // and in the demo the simulators that play the sender, as on the former Sources screen.
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -18,7 +18,7 @@ export default async function RepliesPage() {
   // Only the Metrics the person's view above holds are listed; this only finds their addresses.
   const slugs = new Map((await getMetrics()).map((m) => [m.id, m.slug]));
   return (
-    <SubPage tab="coming-in" also={{ href: "/connectors", label: "Apps" }}>
+    <SubPage tab="coming-in" also={{ href: "/connectors", label: "Channels" }}>
       {demo && (
         <DemoControls hint={changes ? "Slack and Mail are played here: send a message as anyone. It is recorded and shared with every visitor until the demo starts fresh. Nothing is sent." : "Slack and Mail are played here: send a message as anyone to see whether a value would be accepted. Nothing is saved."}>
           <div className="grid gap-6 lg:grid-cols-2">

@@ -2,7 +2,7 @@
 
 An Access Key is a secret that lets a program or an AI assistant work in one Workspace for you. It sees no more than you see, and only what you tick when you make it. Use one for your own script, for the [API](api.md) or for an assistant on your own computer through the [MCP Server](mcp.md).
 
-In the app: your own keys are under **Your settings → Access Keys**. Owners and Admins see every key of the Workspace under **Connectors → Going out → Access Keys**.
+In the app: your own keys are under **Your settings → Access Keys**. Owners and Admins see every key of the Workspace under **Connections → Going out → Access Keys**.
 
 ## Make a key
 

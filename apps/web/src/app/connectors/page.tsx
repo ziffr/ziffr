@@ -1,13 +1,16 @@
-// Connectors → Apps (specs 0021, 0095; GLOSSARY: Connector): one row per app with its status; the Workspace's setup and
-// the person's own link are on the page behind the row. Which rows exist is decided in apps-data.ts.
+// Connections → Channels (specs 0021, 0095; GLOSSARY: Connection, Practice Workspace): one row per channel (Email, Slack,
+// Telegram, WhatsApp) with its status; the Workspace's setup and the person's own link are on the page behind the row.
+// In a Practice Workspace a set-up channel also carries the switch for "send my messages here"; one that is not set up
+// has none. Which rows exist is decided in apps-data.ts.
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { emailOptedOut } from "@ziffr/core/email-opt-out";
 import { practiceWays } from "@ziffr/core/practice-ways";
 import { isDemo } from "@/lib/auth";
 import { appsView } from "./apps-data";
-import { APP_LABEL, type ChannelId } from "./channel-row";
+import { APP_LABEL, TAP, type ChannelId } from "./channel-row";
 import { OptedOutNote } from "./opted-out";
-import { PracticePanel } from "./practice-panel";
+import { PracticeSwitch } from "./practice-panel";
 import { Row, Rows } from "./rows";
 
 export default async function ConnectorsPage({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
@@ -22,16 +25,21 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
   const assistant = !demo && !guest;
   return (
     <div className="layout-reading space-y-3">
-      {toYourself && <PracticePanel ways={toYourself} />}
+      <p className="text-sm text-muted-foreground">Where Ziffr reaches you and your team.</p>
+      {toYourself && <p className="max-w-prose text-sm text-muted-foreground">Nothing from a Practice Workspace reaches anyone but you; each way is off until you switch it on.</p>}
       {optedOut && <OptedOutNote />}
-      {apps.length === 0 && <p className="text-sm text-muted-foreground">No chat app is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
-      {/* The assistant row stands without any app too: it is the way to the instructions. */}
-      {(apps.length > 0 || assistant) && (
+      {apps.length === 0 && <p className="text-sm text-muted-foreground">No chat channel is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
+      {apps.length > 0 && (
         <Rows>
-          {apps.map((id) => <Row key={id} id={`${id}-h`} href={`/connectors/apps/${id}`} title={APP_LABEL[id]} status={connected(id) ? "Connected" : "Not set up"} action={connected(id) ? "Manage" : "Set up"} />)}
-          {assistant && <Row href="/settings/assistants" title="AI assistants" status="Claude and others" />}
+          {apps.map((id) => {
+            const isSetUp = connected(id);
+            const way = toYourself?.find((w) => w.way === id);
+            return <Row key={id} id={`${id}-h`} href={`/connectors/apps/${id}`} title={APP_LABEL[id]} status={isSetUp ? "Connected" : "Not set up"} action={isSetUp ? "Manage" : "Set up"} below={isSetUp && way ? <PracticeSwitch way={way} /> : undefined} />;
+          })}
         </Rows>
       )}
+      {/* An assistant is not a channel: it stands apart, and without any channel too, as the way to the instructions. */}
+      {assistant && <p className="text-sm text-muted-foreground">Ask an AI assistant to record numbers: <Link href="/settings/assistants" className={`inline-flex items-center font-medium text-foreground underline underline-offset-4 ${TAP}`}>Connected assistants →</Link></p>}
     </div>
   );
 }

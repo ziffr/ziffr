@@ -1,4 +1,4 @@
-// Microsoft's services for the Teams bot (spec 0076, ticket #1507; GLOSSARY: Connector). Every call Ziffr makes to
+// Microsoft's services for the Teams bot (spec 0076, ticket #1507; GLOSSARY: Connection). Every call Ziffr makes to
 // Microsoft for Teams goes through here: the token of the bot's organisation, the Bot Connector's published signing
 // keys and the messages the bot sends. The addresses are fixed in this file; none is ever taken from data. Only
 // ZIFFR_TEAMS_API_URL, a server on this machine for tests (ignored in production), takes their place. The bot's App ID, secret and tenant ID

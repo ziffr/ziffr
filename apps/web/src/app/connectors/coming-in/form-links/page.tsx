@@ -1,4 +1,4 @@
-// Connectors → Coming in → Your form links (spec 0095; GLOSSARY: Token). Security: only the person's own links; a code opens a form.
+// Connections → Coming in → Your form links (spec 0095; GLOSSARY: Token). Security: only the person's own links; a code opens a form.
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { SettingsSection } from "@/components/page-templates";

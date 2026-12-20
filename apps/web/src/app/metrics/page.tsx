@@ -3,8 +3,9 @@ import Link from "next/link";
 import { LinkPressed } from "@/components/link-pressed";
 import { Suspense } from "react";
 import { FromAPack } from "@/components/from-a-pack";
-import { FileSpreadsheet, Plus, Sigma } from "lucide-react";
+import { Check, CircleDot, FileUp, Search, Sigma, X } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ButtonGroup, buttonGroupItem } from "@/components/ui/button-group";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -35,8 +36,9 @@ import { QuickLookButton } from "@/components/metric-quick-look";
 import { TagChips } from "@/components/tag-chips";
 import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
 import { MetricSortSelect } from "@/components/metric-sort-select";
-import { reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
-import { kindFromParam, MADE_HERE, metricMatchesSearch, offeredChoices, originFromParam, SEARCH_MAX, searchFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters } from "@/lib/tag-filter";
+import { DEFAULT_SORT, reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
+import { FilterMenu, FiltersSheet, Hint } from "@/components/metric-list-controls";
+import { kindFromParam, MADE_HERE, metricMatchesSearch, offeredChoices, originFromParam, RECENCY_LABEL, recencyFromParam, recencyMatches, SEARCH_MAX, searchFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters, type Recency } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 import { metricListMarksOnce } from "@/lib/request-reads";
@@ -63,21 +65,24 @@ function SortHead({ href, on, reverse, right, children }: { href: string; on: bo
   );
 }
 
-function FilterRow({ label, name = label, choices }: { label: string; name?: string; choices: { key: string; label: string; n: number; on: boolean; href: string }[] }) {
+/** One filter as a label column and, beside it, its choices; `n` is left out for a choice that has no count (the sort orders). */
+function FilterRow({ label, name = label, choices }: { label: string; name?: string; choices: { key: string; label: string; n?: number; on: boolean; href: string }[] }) {
   if (!choices.length) return null;
   return (
-    <nav aria-label={name} className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-      <span className="mr-1 text-xs text-muted-foreground">{label}</span>
-      {choices.map((c) => (
-        <Link key={c.key} href={c.href} aria-current={c.on ? "true" : undefined} className={chip(c.on)}>
-          {c.label} <span className="fig">{c.n}</span>
-        </Link>
-      ))}
+    <nav aria-label={name} className="grid min-w-0 max-w-full grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-2">
+      <span className="flex items-center text-xs text-muted-foreground max-md:min-h-11">{label}</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {choices.map((c) => (
+          <Link key={c.key} href={c.href} aria-current={c.on ? "true" : undefined} className={cn(chip(c.on), c.n === 0 && !c.on && "opacity-60")}>
+            {c.label}{c.n !== undefined && <> <span className="fig">{c.n}</span></>}
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }
 
-export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string }> }) {
+export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; updated?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string }> }) {
   const sp = await searchParams;
   const showHidden = sp.hidden === "1";
   // The Tag filter (GLOSSARY: Tag): Metrics that carry all the picked Tags; the Tags offered and their counts are only those of
@@ -87,15 +92,17 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // line of 30 periods: only those are read. One read gives the Due or Late chip and the open actions of every row (core:
   // metricListMarks); only what the person may see.
   const [{ metrics: all, series, targets: aimed }, people, viewer, yearStart, numberStyle, actor, demo, today] = await Promise.all([getAllSeries({ points: 30 }), getProfileMap(), viewerId(), getYearStart(), getNumberStyle(), currentActor(), isDemo(), getToday()]);
-  const teams = await teamsOffered(actor.workspaceId);
-  // Numbers other Workspaces offer this one (spec 0100 ticket 12): the core answers null unless this is a member for themselves, Offers are on and there is a live Offer.
-  // The archived view lists only this Workspace's own Metrics.
-  const offeredToMe = demo || sp.show === "archived" ? null : await listOfferedForPicker(actor).catch(() => null);
-  // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
-  const spreadsheet = !demo && (await spreadsheetLinksOn(actor));
   // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
   const marks = metricListMarksOnce(actor).catch(() => new Map<number, MetricListMark>());
-  const [sight, origins, tagged, visible] = await Promise.all([tagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all)]);
+  // One round for everything that needs only the person or the Metrics already read: they do not wait for each other.
+  const [teams, offeredToMe, spreadsheet, sight, origins, tagged, visible] = await Promise.all([
+    teamsOffered(actor.workspaceId),
+    // Numbers other Workspaces offer this one (spec 0100 ticket 12): the core answers null unless this is a member for themselves, Offers are on and there is a live Offer. The archived view lists only this Workspace's own Metrics.
+    demo || sp.show === "archived" ? null : listOfferedForPicker(actor).catch(() => null),
+    // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
+    demo ? false : spreadsheetLinksOn(actor),
+    tagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all),
+  ]);
   // One source for who may start things: the core's `can`. A Guest sees no button that would be refused.
   const creates = can(actor, "create");
   // Creating many Metrics from a file is for an Owner or Admin; the page and its core decide again (spec 0115). Not offered in the shared demo.
@@ -111,12 +118,22 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // no Origin (a Guest) gets no Origin choice, and an Origin in their address matches nothing.
   const origin = originFromParam(sp.origin);
   const kind = kindFromParam(sp.kind);
+  const updated = recencyFromParam(sp.updated);
   const originOf = (id: number) => (origins ? (origins.get(id)?.packId ?? MADE_HERE) : null);
   const kindOf = (m: (typeof byView)[number]): MetricKind => (m.formula || m.total ? "calculated" : "values");
   // The search (`?q=`) narrows what this person already sees: name, description, other names and Tag names; the same list, so nothing more is shown.
   const q = searchFromParam(sp.q);
-  const passes = (m: (typeof byView)[number]) => metricMatchesSearch(q, m, [...(sight.namesByMetric.get(m.id) ?? [])]) && (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind);
+  const passes = (m: (typeof byView)[number]) => metricMatchesSearch(q, m, [...(sight.namesByMetric.get(m.id) ?? [])]) && (!tagged || tagged.has(m.id)) && (!origin || originOf(m.id) === origin) && (!kind || kindOf(m) === kind) && (!updated || recencyMatches(updated, (series[m.slug] ?? []).at(-1)?.period ?? null, today));
   const filteredMetrics = byView.filter(passes);
+  // The number beside a choice is what the list holds with it: for one that is on, the list as it is; for the others, what it
+  // would hold after choosing it, every other filter and the search kept. So it changes with each filter added. `over` swaps one filter.
+  const matches = (m: (typeof byView)[number], over: { tags?: string[]; origin?: string | null; kind?: MetricKind | null; updated?: Recency | null } = {}) => {
+    const names = new Set([...(sight.namesByMetric.get(m.id) ?? [])].map((n) => n.toLowerCase()));
+    const o = over.origin === undefined ? origin : over.origin;
+    const k = over.kind === undefined ? kind : over.kind;
+    const u = over.updated === undefined ? updated : over.updated;
+    return metricMatchesSearch(q, m, [...names]) && (over.tags ?? picked).every((t) => names.has(t.toLowerCase())) && (!o || originOf(m.id) === o) && (!k || kindOf(m) === k) && (!u || recencyMatches(u, (series[m.slug] ?? []).at(-1)?.period ?? null, today));
+  };
   // Only for who may switch it (the Metric Owner, a Workspace Owner), among the Metrics they see, under the same filters; not in the demo.
   const hiddenMetrics = demo ? [] : viewAll.filter((m) => isHidden(m) && mayHideMetric(actor, m.owner_id) && passes(m));
   // The Target Series of the listed Metrics only, all of which this person sees.
@@ -142,41 +159,91 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   const listedHere = new Set(listable(viewAll).map((m) => m.id));
   const tagCount = new Map<string, number>();
   for (const [id, names] of sight.namesByMetric) if (listedHere.has(id)) for (const n of names) tagCount.set(n, (tagCount.get(n) ?? 0) + 1);
-  const offered = sight.tags.map((t) => ({ name: t.name, n: tagCount.get(t.name) ?? 0 })).filter((t) => t.n > 0 || pickedKeys.has(t.name.toLowerCase()));
   const toggled = (name: string) => (pickedKeys.has(name.toLowerCase()) ? picked.filter((p) => p.toLowerCase() !== name.toLowerCase()) : [...picked, name]);
+  const offered = sight.tags.map((t) => ({ name: t.name, base: tagCount.get(t.name) ?? 0, n: byView.filter((m) => matches(m, pickedKeys.has(t.name.toLowerCase()) ? {} : { tags: toggled(t.name) })).length })).filter((t) => t.base > 0 || pickedKeys.has(t.name.toLowerCase()));
   // The address with one filter changed and the others kept.
   const href = (change: { tags?: string[]; archived?: boolean } & MoreFilters = {}) =>
-    tagFilterHref(change.tags ?? picked, change.archived ?? showArchived, { origin: change.origin === undefined ? origin : change.origin, kind: change.kind === undefined ? kind : change.kind, sort, reverse, q });
+    tagFilterHref(change.tags ?? picked, change.archived ?? showArchived, { origin: change.origin === undefined ? origin : change.origin, kind: change.kind === undefined ? kind : change.kind, updated: change.updated === undefined ? updated : change.updated, sort, reverse, q });
   // The address for an order: the same filters, this order; picking the current one again turns it round.
-  const sortHref = (key: SortKey, rev = false) => tagFilterHref(picked, showArchived, { origin, kind, sort: key, reverse: rev, q });
+  const sortHref = (key: SortKey, rev = false) => tagFilterHref(picked, showArchived, { origin, kind, updated, sort: key, reverse: rev, q });
   const headHref = (key: SortKey) => sortHref(key, sort === key && !reverse);
   const none = tagFilterHref([], showArchived, { sort, reverse });
-  const noSearch = tagFilterHref(picked, showArchived, { origin, kind, sort, reverse });
+  const noSearch = tagFilterHref(picked, showArchived, { origin, kind, updated, sort, reverse });
   // The Packs named are those of Metrics this person sees; a choice's count, like a Tag's, is what this view lists.
   const packs = [...new Map([...(origins?.values() ?? [])].map((o) => [o.packId, o.name]))].sort((a, b) => a[1].localeCompare(b[1]));
-  const originChoices = origins ? offeredChoices([[MADE_HERE, "Made here"], ...packs].map(([value, label]) => ({ value, label, n: byView.filter((m) => originOf(m.id) === value).length })), origin) : [];
-  const kindChoices = offeredChoices(([["values", "Takes values"], ["calculated", "Calculated"]] as const).map(([value, label]) => ({ value, label, n: byView.filter((m) => kindOf(m) === value).length })), kind);
+  const originChoices = origins ? offeredChoices([[MADE_HERE, "Made here"], ...packs].map(([value, label]) => ({ value, label, n: byView.filter((m) => originOf(m.id) === value).length })), origin).map((c) => ({ ...c, n: byView.filter((m) => matches(m, c.value === origin ? {} : { origin: c.value })).length })) : [];
+  const kindChoices = offeredChoices(([["values", "Takes values"], ["calculated", "Calculated"]] as const).map(([value, label]) => ({ value, label, n: byView.filter((m) => kindOf(m) === value).length })), kind).map((c) => ({ ...c, n: byView.filter((m) => matches(m, c.value === kind ? {} : { kind: c.value })).length }));
+  // The Updated ranges (how long ago the latest value starts): only those with a Metric in this view, and the picked one.
+  const updatedChoices = offeredChoices((Object.keys(RECENCY_LABEL) as Recency[]).map((value) => ({ value, label: RECENCY_LABEL[value], n: byView.filter((m) => recencyMatches(value, (series[m.slug] ?? []).at(-1)?.period ?? null, today)).length })), updated).map((c) => ({ ...c, n: byView.filter((m) => matches(m, c.value === updated ? {} : { updated: c.value })).length }));
   // A person who is not told the owners (a Guest) gets no empty Owner column.
   const showOwner = metrics.some((m) => people[m.owner_id]);
-  const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind) || Boolean(q);
+  const filtered = picked.length > 0 || Boolean(origin) || Boolean(kind) || Boolean(updated) || Boolean(q);
   // Which rows are shown, so the ticks are counted again when a filter changes them (spec 0056).
   const listed = metrics.map((m) => m.slug).join(" ");
   const filter = (archived: boolean) => cn("inline-flex min-h-11 items-center rounded-[var(--radius-control)] px-3 no-underline sm:min-h-0 sm:px-2.5 sm:py-1", archived === showArchived ? "stock font-medium" : "text-muted-foreground hover:bg-muted");
+  // Said once, and only when some listed Metric has a target for the colours to speak of.
+  const hasTargets = metrics.some((m) => { const t = targetInEffect(m, { latest: (series[m.slug] ?? []).at(-1)?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle); return t.min !== null || t.max !== null; });
+  // The filter links, drawn inline from 768 px and inside the Filters sheet below it; the sort is a select beside the search from 768 px and links in the sheet.
+  const activeChips = [
+    ...picked.map((t) => ({ key: `tag-${t}`, label: t, href: href({ tags: toggled(t) }) })),
+    ...originChoices.filter((c) => c.value === origin).map((c) => ({ key: "origin", label: c.label, href: href({ origin: null }) })),
+    ...kindChoices.filter((c) => c.value === kind).map((c) => ({ key: "kind", label: c.label, href: href({ kind: null }) })),
+    ...updatedChoices.filter((c) => c.value === updated).map((c) => ({ key: "updated", label: c.label, href: href({ updated: null }) })),
+    ...(q ? [{ key: "q", label: `“${q}”`, href: noSearch }] : []),
+  ];
+  const filterRows = (
+    <>
+      <FilterRow label="Tag" name="Tags" choices={[
+        ...offered.map((t) => ({ key: t.name, label: t.name, n: t.n, on: pickedKeys.has(t.name.toLowerCase()), href: href({ tags: toggled(t.name) }) })),
+        // Only for who may set the switch (hiddenMetrics is empty for everyone else): it opens the Hidden block below, not a second list.
+        ...(hiddenMetrics.length ? [{ key: "hidden-block", label: "Hidden", n: hiddenMetrics.length, on: showHidden, href: `${href()}${href().includes("?") ? "&" : "?"}hidden=1#hidden-metrics` }] : []),
+      ]} />
+      <FilterRow label="Origin" choices={originChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === origin, href: href({ origin: c.value === origin ? null : c.value }) }))} />
+      <FilterRow label="Kind" choices={kindChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === kind, href: href({ kind: c.value === kind ? null : c.value }) }))} />
+      <FilterRow label="Updated" choices={updatedChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === updated, href: href({ updated: c.value === updated ? null : c.value }) }))} />
+    </>
+  );
+  // The same choices as a pill each, from 768 px: the list opens under the pill.
+  const pill = (label: string, on: number, choices: { key: string; label: string; n: number; on: boolean; href: string }[]) => choices.length === 0 ? null : (
+    <FilterMenu label={label} on={on}>
+      <nav aria-label={label} className="flex flex-col">
+        {choices.map((c) => (
+          <Link key={c.key} href={c.href} aria-current={c.on ? "true" : undefined} className={cn("flex min-h-9 items-center gap-2 rounded-md px-2 text-sm no-underline hover:bg-muted", c.n === 0 && !c.on && "opacity-60")}>
+            <Check aria-hidden className={cn("size-4", !c.on && "invisible")} />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.label}</span>
+            <span className="fig text-xs text-muted-foreground">{c.n}</span>
+          </Link>
+        ))}
+      </nav>
+    </FilterMenu>
+  );
+  const tagChoices = [
+    ...offered.map((t) => ({ key: t.name, label: t.name, n: t.n, on: pickedKeys.has(t.name.toLowerCase()), href: href({ tags: toggled(t.name) }) })),
+    ...(hiddenMetrics.length ? [{ key: "hidden-block", label: "Hidden", n: hiddenMetrics.length, on: showHidden, href: `${href()}${href().includes("?") ? "&" : "?"}hidden=1#hidden-metrics` }] : []),
+  ];
+  const hasFilters = offered.length > 0 || hiddenMetrics.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || updatedChoices.length > 0;
   return (
       <ListPage
       wide
       title="Metrics"
       actions={creates ? (
-        <>
-          {fromFile && (
-            <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "outline" })}>
-              <FileSpreadsheet aria-hidden /> Create from a file
+        // Three ways to make a Metric, each its own page; under 640 px only the icons show.
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Create metric</span>
+          <ButtonGroup aria-label="Create metric">
+            <PhoneAwareLink href="/metrics/new" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
+              <CircleDot aria-hidden /> <span className="max-sm:sr-only">Singular</span>
             </PhoneAwareLink>
-          )}
-          <PhoneAwareLink href="/metrics/new" className={buttonVariants()}>
-            <Plus aria-hidden /> New metric
-          </PhoneAwareLink>
-        </>
+            <PhoneAwareLink href="/metrics/new?derived=1" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
+              <Sigma aria-hidden /> <span className="max-sm:sr-only">Calculated</span>
+            </PhoneAwareLink>
+            {fromFile && (
+              <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
+                <FileUp aria-hidden /> <span className="max-sm:sr-only">Import</span>
+              </PhoneAwareLink>
+            )}
+          </ButtonGroup>
+        </div>
       ) : undefined}
     >
       {/* The company's own look at an anonymous view its fund published to it (spec 0097 Part B); nothing for anyone without one. */}
@@ -190,30 +257,45 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       )}
 
       {(byView.length > 0 || q) && (
-        // A plain form that goes to the address with the filters kept, so it works without script and a search can be shared.
-        <form role="search" action="/metrics" method="get" className="flex w-full items-center gap-2">
-          {picked.map((t) => <input key={t} type="hidden" name="tag" value={t} />)}
-          {origin && <input type="hidden" name="origin" value={origin} />}
-          {kind && <input type="hidden" name="kind" value={kind} />}
-          {sort !== "created" && <input type="hidden" name="sort" value={sort} />}
-          {sort !== "created" && reverse && <input type="hidden" name="order" value="reverse" />}
-          {showArchived && <input type="hidden" name="show" value="archived" />}
-          <Input type="search" name="q" defaultValue={q} maxLength={SEARCH_MAX} aria-label="Search Metrics" placeholder="Search Metrics" className="min-w-0 flex-1 max-md:h-11 max-md:text-base" />
-          <Button type="submit" variant="outline" className="max-md:min-h-11">Search</Button>
-          {q && <Link href={noSearch} className="inline-flex items-center text-sm text-muted-foreground underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11">Clear search</Link>}
-        </form>
+        <>
+          <div className="flex items-center gap-2">
+            {/* A plain form that goes to the address with the filters kept, so it works without script and a search can be shared. Enter searches. */}
+            <form role="search" action="/metrics" method="get" className="relative flex min-w-0 flex-1 items-center">
+              {picked.map((t) => <input key={t} type="hidden" name="tag" value={t} />)}
+              {origin && <input type="hidden" name="origin" value={origin} />}
+              {kind && <input type="hidden" name="kind" value={kind} />}
+              {updated && <input type="hidden" name="updated" value={updated} />}
+              {sort !== DEFAULT_SORT && <input type="hidden" name="sort" value={sort} />}
+              {sort !== DEFAULT_SORT && reverse && <input type="hidden" name="order" value="reverse" />}
+              {showArchived && <input type="hidden" name="show" value="archived" />}
+              <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
+              <Input type="search" name="q" defaultValue={q} maxLength={SEARCH_MAX} aria-label="Search Metrics" placeholder="Search Metrics" className="min-w-0 flex-1 pl-9 max-md:h-11 max-md:text-base" />
+              <Button type="submit" className="sr-only">Search</Button>
+            </form>
+            {/* From 768 px a pill for each filter sits in this line, with the order; below that they are in the Filters sheet. */}
+            <div className="flex items-center gap-2 max-md:hidden">
+              {pill("Tags", picked.length, tagChoices)}
+              {pill("Kind", kind ? 1 : 0, kindChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === kind, href: href({ kind: c.value === kind ? null : c.value }) })))}
+              {pill("Updated", updated ? 1 : 0, updatedChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === updated, href: href({ updated: c.value === updated ? null : c.value }) })))}
+              {pill("Origin", origin ? 1 : 0, originChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === origin, href: href({ origin: c.value === origin ? null : c.value }) })))}
+            </div>
+            {(hasFilters || filtered) && (
+              <FiltersSheet count={activeChips.length} shown={metrics.length}>
+                {filterRows}
+                <FilterRow label="Sort" name="Order" choices={SORTS.map((o) => ({ key: o.key, label: o.label, on: sort === o.key, href: sortHref(o.key) }))} />
+              </FiltersSheet>
+            )}
+            {metrics.length > 0 && <div className="max-md:hidden"><MetricSortSelect value={sort} options={SORTS.map((o) => ({ key: o.key, label: o.label, href: sortHref(o.key) }))} /></div>}
+            {hasTargets && <Hint label="What the colours mean">{COLOUR_LEGEND}</Hint>}
+          </div>
+        </>
       )}
 
-      {(offered.length > 0 || hiddenMetrics.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || filtered) && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <FilterRow label="Tag" name="Tags" choices={[
-            ...offered.map((t) => ({ key: t.name, label: t.name, n: t.n, on: pickedKeys.has(t.name.toLowerCase()), href: href({ tags: toggled(t.name) }) })),
-            // Only for who may set the switch (hiddenMetrics is empty for everyone else): it opens the Hidden block below, not a second list.
-            ...(hiddenMetrics.length ? [{ key: "hidden-block", label: "Hidden", n: hiddenMetrics.length, on: showHidden, href: `${href()}${href().includes("?") ? "&" : "?"}hidden=1#hidden-metrics` }] : []),
-          ]} />
-          <FilterRow label="Origin" choices={originChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === origin, href: href({ origin: c.value === origin ? null : c.value }) }))} />
-          <FilterRow label="Kind" choices={kindChoices.map((c) => ({ key: c.value, label: c.label, n: c.n, on: c.value === kind, href: href({ kind: c.value === kind ? null : c.value }) }))} />
-          {filtered && <Link href={none} className="inline-flex items-center text-xs text-muted-foreground underline max-md:min-h-11 max-md:min-w-11 max-md:text-sm pointer-coarse:min-h-11">Clear</Link>}
+      {/* What is switched on, each criterion a way to take it off, and one clear button that takes them all. */}
+      {activeChips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filters that are on">
+          {activeChips.map((c) => <Link key={c.key} href={c.href} aria-label={`Remove ${c.label}`} className={chip(true)}>{c.label} <X aria-hidden className="size-3.5" /></Link>)}
+          <Link href={none} className={buttonVariants({ variant: "outline", size: "sm", className: "ml-1 border-destructive/60 bg-destructive/10 font-medium text-destructive hover:bg-destructive/20 max-md:min-h-11" })}><X aria-hidden /> Clear all</Link>
         </div>
       )}
 
@@ -237,11 +319,6 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
         </Card>
       ) : (
         <>
-        {/* Said once, and only when some listed Metric has a target for the colours to speak of. */}
-        {metrics.some((m) => { const t = targetInEffect(m, { latest: (series[m.slug] ?? []).at(-1)?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle); return t.min !== null || t.max !== null; }) && <p className="-mb-1 text-xs text-muted-foreground">{COLOUR_LEGEND}</p>}
-        <div className="flex justify-end">
-          <MetricSortSelect value={sort} options={SORTS.map((o) => ({ key: o.key, label: o.label, href: sortHref(o.key) }))} />
-        </div>
         <div className="stock overflow-x-auto rounded-[var(--radius-card)]">
           <Table className="w-full text-sm max-sm:block">
             <TableCaption className="sr-only">Metrics with their latest value, change, trend, target and owner</TableCaption>

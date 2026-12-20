@@ -52,6 +52,9 @@ import { ratingChangeRefusal, ratingTargetRefusal, RATING_SUBMISSION_RULES, read
 
 const ALL_SOURCES: string[] = SOURCES;
 
+/** How many Feeds one new Metric may name. */
+export const FEEDS_PER_NEW_METRIC = 20;
+
 /** A new Metric as described in the form, before it is checked. */
 export type MetricInput = {
   name: string; description?: string; calculationNote?: string | null;
@@ -59,6 +62,8 @@ export type MetricInput = {
   otherNames?: string[];
   unit?: string; unitPosition?: string; format?: string; decimals?: number; period?: string; submissionRule?: string;
   polarity?: string; aggregation?: string; targetMin?: number | null; targetMax?: number | null; sources?: string[]; submitters?: string[];
+  /** Feeds of the Workspace that submit to it (GLOSSARY: Feed), at most FEEDS_PER_NEW_METRIC; the same checks as adding one to a Metric: signed-in person, the Workspace's own live Feed. */
+  feeds?: string[];
   fromCatalogId?: number | null;
   /** "ratio" or "distance" for an Attainment method of its own; anything else follows the Workspace. */
   attainmentMethod?: string | null;
@@ -170,6 +175,14 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   const unitText = input.unit === undefined ? undefined : String(visitorOptionalText(actor, String(input.unit ?? ""), "name"));
   if (inDemoVisit(actor) && numOrNull(input.workflowId) !== null) throw new DemoTextRefused(DEMO_METRIC_WORDS.workflow);
   await assertSubmittersIn(actor, submitters);
+  // Feeds (same rule as addFeedToMetric: the Workspace's own, not deleted). The creator owns the new Metric, so may name its Submitters; a key never does.
+  const feedIds = [...new Set((input.feeds ?? []).map(String))];
+  if (feedIds.length > FEEDS_PER_NEW_METRIC) throw new Refused(`Choose at most ${FEEDS_PER_NEW_METRIC} Feeds.`);
+  if (feedIds.length) {
+    if (actor.key || isRating || inDemoVisit(actor)) throw new Forbidden();
+    const { data: live } = await db().from("feeds").select("person_id").eq("workspace_id", actor.workspaceId).in("person_id", feedIds).is("deleted_at", null);
+    if ((live ?? []).length !== feedIds.length) throw new Forbidden();
+  }
   const workflowId = numOrNull(input.workflowId);
   if (workflowId !== null && !(await db().from("workflows").select("id").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data) throw new Forbidden();
   // A duplicate names its original in the first Version, so only someone who sees the original may claim it.
@@ -225,7 +238,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     attainment_method: methodOrNull(input.attainmentMethod),
     ask_note: pick(input.askNote, ASK_NOTE, ASK_NOTE_DEFAULT),
     // Left out, every Source, as the new-Metric form offers: a Metric no way is open for would never be asked or answered.
-    sources: [...new Set((input.sources ?? ALL_SOURCES).filter((s): s is SourceId => SOURCES.includes(s as SourceId)))],
+    // A Feed sends through the API only, so naming one turns that Source on.
+    sources: [...new Set([...(input.sources ?? ALL_SOURCES).filter((s): s is SourceId => SOURCES.includes(s as SourceId)), ...(feedIds.length ? ["api" as SourceId] : [])])],
     from_catalog_id: fromCatalogId,
     workflow_id: workflowId,
     access_key_id: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null,
@@ -242,6 +256,8 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   await effects.recordCreated(metric.id, actor.personId, original ? `Duplicated from “${original.name}”` : metric.from_catalog_id ? "Created from the Metric Catalog" : "Created");
   await audit(actor, { kind: "metric.created", object: { type: "metric", id: metric.id, name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null, details: { submitters: submitters.length, ...(isRating ? { kind: "rating" } : {}), from_catalog: Boolean(metric.from_catalog_id), duplicated: Boolean(original), ...(origin.fromFile ? { from_file: true } : {}) } });
   const outcomes: ({ personId: string } & PromptOutcome)[] = [];
+  // A Token code is never shown for a Feed: its key is what it presents (as in addFeedToMetric).
+  if (feedIds.length) await db().from("tokens").insert(feedIds.map((f) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metric.id, submitter_id: f })));
   if (submitters.length) {
     // A Token code opens the submission form without signing in: random, never derived from names.
     await db().from("tokens").insert(submitters.map((s) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metric.id, submitter_id: s })));

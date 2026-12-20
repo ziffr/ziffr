@@ -1,4 +1,4 @@
-// What installing the Teams app told Ziffr (spec 0076, ticket #1508; GLOSSARY: Connector): the organisation, the
+// What installing the Teams app told Ziffr (spec 0076, ticket #1508; GLOSSARY: Connection): the organisation, the
 // person's Teams id, their private conversation with the bot and the service address the request's token named.
 // Nothing else, of no Workspace, and no loader returns it. Removing the app deletes it (and the links made over it),
 // once Microsoft confirms the app is gone; while no Workspace is connected to the organisation it is kept at most 90

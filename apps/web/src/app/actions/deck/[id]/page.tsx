@@ -2,7 +2,6 @@
 // declines it. Only the person it was prepared for; anyone else, and anything missing, is the same "not found".
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { formatDate } from "@ziffr/core/format";
 import { getDeckMail, type DeckMail } from "@ziffr/core/deck-mails";
 import { safeBack } from "@/components/back-link";
@@ -29,7 +28,6 @@ export default async function DeckMailPage({ params, searchParams }: { params: P
   const { back } = await searchParams;
   return (
     <div className="layout-reading">
-      <Link href={safeBack(back) ?? "/schedule"} className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Schedule</Link>
       <PageHeader title="Send this deck?" keepOnPhone sub="An assistant or program prepared this. Nothing is sent until you press Send." />
       <div className="stock space-y-4 rounded-[var(--radius-card)] p-5">
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr] max-sm:[&>dd]:mb-2">

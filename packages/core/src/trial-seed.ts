@@ -40,7 +40,7 @@ const quiet: MetricEffects = {
 /** Prepares a new Trial Workspace for its Owner: the ways messages go and the Setup Guide, with no step done. It makes
  * no Metric, Workflow or dashboard and chooses nothing for the Owner. */
 export async function startTrialWorkspace(actor: Actor): Promise<void> {
-  // Email is the team default for everything but Prompts, stored so the Connectors page shows it. Prompts have none: they
+  // Email is the team default for everything but Prompts, stored so the Connections page shows it. Prompts have none: they
   // go by every way that reaches the person, so connecting Slack or Telegram adds it by itself (#614).
   for (const kind of ["question", "task", "update"] as PreferenceKind[]) await setPreference(actor, null, kind, "email");
   // The guide's row opens it at the first sign-in. The Starting point is the Owner's to choose, as everywhere (#1320).

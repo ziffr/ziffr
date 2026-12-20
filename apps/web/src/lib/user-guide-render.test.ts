@@ -49,7 +49,7 @@ describe("the user guide", () => {
   });
 
   it("takes in the glossary with its terms as headings and its avoided words as words seen elsewhere", () => {
-    const glossary = "# Ziffr\n\nIntro.\n\n## Language\n\n### Input\n\n**Feed**:\nA program outside Ziffr.\n_Avoid_: Integration, sync, workflow, connector (a Connector is how Ziffr reaches people)\n\n**Workflow**:\nA path.\n_Avoid_: Feed\n";
+    const glossary = "# Ziffr\n\nIntro.\n\n## Language\n\n### Input\n\n**Feed**:\nA program outside Ziffr.\n_Avoid_: Integration, sync, workflow, connector (a Connection is how Ziffr reaches people)\n\n**Workflow**:\nA path.\n_Avoid_: Feed\n";
     const out = glossaryForGuide(glossary);
     expect(out).not.toContain("Intro.");
     expect(out).toContain("## Input");

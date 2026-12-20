@@ -1,10 +1,9 @@
 // A Period Record (GLOSSARY: Period Record): one Metric's value for one period, every step it went through, and its
 // Threads. The core decides what this person may see; this page only shows it.
-import { BackLink, safeBack } from "@/components/back-link";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { format } from "date-fns";
 import { currentActor } from "@/lib/viewer";
 import { getNumberStyle, getYearStart } from "@/lib/data";
@@ -77,7 +76,6 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
   } : null;
   return (
     <div className="layout-reading">
-      {safeBack(back) ? <BackLink back={back} /> : <Link href={`/metrics/${m.slug}?tab=history`} className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:min-h-11"><ArrowLeft className="size-4" /> {m.name}</Link>}
       <section className="stock rounded-[var(--radius-card)] p-5">
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center">{m.name}</Link>

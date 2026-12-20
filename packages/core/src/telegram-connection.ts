@@ -1,4 +1,4 @@
-// Telegram per workspace (spec 0016, ticket #24; GLOSSARY: Connector, Workspace, Workspace Role). One bot serves the
+// Telegram per workspace (spec 0016, ticket #24; GLOSSARY: Connection, Workspace, Workspace Role). One bot serves the
 // Installation; each workspace's Owners and Admins turn Telegram on or off for it. Turning it on registers the
 // Installation's webhook (or leaves it to polling on a laptop). Pages get the bot's username and the switch, never
 // the token: it stays in the settings in effect and in telegram-api.ts.
@@ -16,7 +16,7 @@ import { assertWayOpen, wayOpen } from "./practice";
 /** The updates Ziffr asks Telegram for: messages, button presses, and being blocked or unblocked. */
 export const TELEGRAM_UPDATES = ["message", "callback_query", "my_chat_member"];
 
-/** Telegram as the Connectors page shows it: whether this Ziffr has a bot and which, whether this workspace has it
+/** Telegram as the Connections page shows it: whether this Ziffr has a bot and which, whether this workspace has it
  * on, and whether the viewer may switch it. */
 export type TelegramConnectionView = { configured: boolean; bot: { username: string } | null; enabled: boolean; canManage: boolean; polling: boolean };
 
@@ -58,7 +58,7 @@ export async function telegramOnIn(workspaceId: string): Promise<boolean> {
   return data?.enabled === true;
 }
 
-/** Telegram for the Connectors page. */
+/** Telegram for the Connections page. */
 export async function telegramConnection(actor: Actor): Promise<TelegramConnectionView> {
   const settings = await settingsInEffect();
   const configured = telegramEnabled(settings);

@@ -1,4 +1,4 @@
-// What Meta's webhook says to Ziffr (spec 0075, ticket 3; GLOSSARY: Connector, Workspace). Meta calls one address per
+// What Meta's webhook says to Ziffr (spec 0075, ticket 3; GLOSSARY: Connection, Workspace). Meta calls one address per
 // connection, `/api/whatsapp/updates/<key>`: a GET with a verify token when the address is set, and signed POSTs after.
 // Security: the key in the address finds the connection by equality; the body is trusted only when its
 // X-Hub-Signature-256 is the HMAC-SHA256 of the raw bytes with that connection's app secret, compared in constant time,

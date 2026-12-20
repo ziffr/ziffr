@@ -1,4 +1,4 @@
-// GLOSSARY: Connector. What the Apps tab and each app's page read, and who sees which app (spec 0095).
+// GLOSSARY: Connection. What the Apps tab and each app's page read, and who sees which app (spec 0095).
 // Security: the same core reads as the former Channels screen. A Guest gets only the chat apps they can link their own
 // account to; the core hands them no Slack workspace name, no Teams connection and nobody's name. The Slack connection
 // comes as its name only, Telegram's bot as its username only; tokens never leave the core (specs 0007, 0016).

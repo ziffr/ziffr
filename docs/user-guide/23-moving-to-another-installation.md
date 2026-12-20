@@ -51,7 +51,7 @@ A **Move** copies your Workspace, or your whole Organisation, from one **Install
 | --- | --- |
 | Passwords, passkeys, sign-in links | They belong to the Installation. People sign in again on the new one. |
 | Access Keys and Feed Keys | A key is a secret. Make new ones. |
-| Connector links (Slack, Telegram, WhatsApp, Teams) | They were issued to the old Installation. Connect again. |
+| Connection links (Slack, Telegram, WhatsApp, Teams) | They were issued to the old Installation. Connect again. |
 | Feeds and Webhooks | Nothing about them is in the file, not even their names. Write them down before you export. |
 | View Links | A View Link is a secret in an address. Make them again. |
 | Plan, Billing, Allowances, Limits | They belong to the Installation that sells them. |
@@ -77,7 +77,7 @@ A **Move** copies your Workspace, or your whole Organisation, from one **Install
 
 **Write down what has to be made again**
 
-- [ ] Connectors in use (Slack, Telegram, WhatsApp, Teams, Google Calendar).
+- [ ] Connections in use (Slack, Telegram, WhatsApp, Teams, Google Calendar).
 - [ ] Feeds, with the systems that send into them, and their Feed Keys.
 - [ ] Webhooks, with their events and where they send.
 - [ ] View Links and who got them.

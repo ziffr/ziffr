@@ -9,6 +9,7 @@ import { currentActor } from "@/lib/viewer";
 const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
 
 /** Answers a canvas GET: same-origin only, `ids` as at most `max` whole numbers (`tooMany` is the sentence when not), then `answer` with the person and the checked ids. */
+// uncached: one read per canvas id, which differs per call
 export async function canvasRead(
   req: Request,
   max: number,

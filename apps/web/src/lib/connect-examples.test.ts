@@ -1,4 +1,4 @@
-// The examples on Connectors → Send values: written from the Installation's address and a Metric's slug, never with a key,
+// The examples on Connections → Send values: written from the Installation's address and a Metric's slug, never with a key,
 // and a name from the Workspace cannot become part of a command.
 import { describe, expect, it } from "vitest";
 import { examplesFor, endpointOf, bodyOf, KEY_PLACEHOLDER } from "./connect-examples";

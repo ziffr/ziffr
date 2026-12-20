@@ -10,6 +10,7 @@ import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { textCell, valueCell } from "./csv-cells";
 import { db } from "./db";
+import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { assertNotMadeUp } from "./made-up-person";
 import { refuseInDemo } from "./demo";
 import { isSecret, newSecret, secretHash } from "./link-secret";
@@ -131,8 +132,8 @@ export async function revokeSpreadsheetLink(actor: Actor, id: unknown): Promise<
 /** Whether this Workspace allows Spreadsheet Links. */
 export async function spreadsheetLinksOn(actor: Actor): Promise<boolean> {
   assertSignedIn(actor);
-  const { data, error } = await db().from("workspaces").select("spreadsheet_links_off").eq("id", actor.workspaceId).single();
-  if (error) throw new Error(UNREAD);
+  const data = await workspaceSettingsOf(actor.workspaceId);
+  if (!data) throw new Error(UNREAD);
   return !data.spreadsheet_links_off;
 }
 
@@ -144,6 +145,7 @@ export async function setSpreadsheetLinks(actor: Actor, on: boolean): Promise<vo
   const { count, error: unread } = await db().from("spreadsheet_links").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
   if (unread) throw new Error(SAVE_FAILED);
   const { data, error } = await db().from("workspaces").update({ spreadsheet_links_off: !on }).eq("id", actor.workspaceId).eq("spreadsheet_links_off", Boolean(on)).select("id");
+  settingsChanged();
   if (error) throw new Error(SAVE_FAILED);
   if (data.length) await audit(actor, { kind: "spreadsheet_link.switched", object: { type: "workspace", id: actor.workspaceId }, details: { on: Boolean(on), ended: on ? 0 : (count ?? 0) } });
 }

@@ -21,7 +21,7 @@ export type UnitPosition = "before" | "after";
  * takes its personal form link, since both use the Submitter's own Token. */
 export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams" | "whatsapp";
 
-/** A person in the workspace, with where Connectors reach them. */
+/** A person in the workspace, with where Connections reach them. */
 export type Profile = {
   id: string;
   name: string;

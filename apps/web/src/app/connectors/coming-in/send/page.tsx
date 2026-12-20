@@ -1,34 +1,35 @@
-// Connectors → Coming in → Send from a program (specs 0043, 0095; GLOSSARY: Feed Key, Access Key, MCP Server): a command to
-// copy for a Metric of theirs, and the other ways to connect. Security: only Metrics this person sees that take values from a
-// program (decided by the core). Nothing here holds a key; the page says where one is made.
-import { mcpAddress } from "@/lib/remote-mcp";
+// Connections → Coming in → Send values with a Feed (specs 0043, 0095; GLOSSARY: Feed Key, Access Key, MCP Server): the third
+// step of setting up a Feed, a command to copy for a Metric, and the other ways to connect. Security: only Metrics this
+// person sees that take values from a program (decided by the core); keys are listed by name only, never a value (it is
+// shown once, when made); the Feeds and their keys are listed for Owners and Admins only.
 import Link from "next/link";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { sendableMetrics } from "@ziffr/core/send-values-options";
+import { listFeeds } from "@ziffr/core/feeds";
+import { listAccessKeys } from "@ziffr/core/access-keys";
+import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { SITE_URL } from "@/lib/sign-in";
-import { SendValues } from "../../send/send-values";
+import { SendValues, type PickKey } from "../../send/send-values";
 import { SubPage } from "../../rows";
 
-export default async function SendPage() {
+export default async function SendPage({ searchParams }: { searchParams: Promise<{ feed?: string }> }) {
   const actor = await currentActor();
-  const [metrics, demo] = await Promise.all([sendableMetrics(actor), isDemo()]);
+  const [metrics, demo, { feed: feedParam }] = await Promise.all([sendableMetrics(actor), isDemo(), searchParams]);
   // A Guest cannot make Access Keys, so they are not told to.
   const canKey = actor.role !== "guest";
   const canFeed = actor.role === "owner" || actor.role === "admin";
-  const mcp = mcpAddress();
+  const feeds = canFeed && !demo ? await listFeeds(actor) : [];
+  // Names only: a key's value is never available after it was made.
+  const mine = canKey && !demo ? (await listAccessKeys(actor)).filter((k) => k.created_by === actor.personId && k.kind === "program" && !k.revoked && k.scopes.includes("values:submit")) : [];
+  const keys: PickKey[] = [
+    ...feeds.flatMap((f) => [...f.keys].filter((k) => !k.revoked).sort((a, b) => b.id - a.id).map((k) => ({ value: `feed:${k.id}`, name: k.name, route: "feed" as const, feedId: f.id, feedName: f.name }))),
+    ...mine.map((k) => ({ value: `person:${k.id}`, name: k.name, route: "person" as const, feedId: null, feedName: null })),
+  ];
   return (
     <SubPage tab="coming-in" also={canKey ? { href: "/settings/keys", label: "Your Access Keys" } : undefined}>
-      <SendValues address={SITE_URL} metrics={metrics} canFeed={canFeed} demo={demo} />
-      <section className="stock rounded-[var(--radius-card)] p-5 text-sm">
-        <h2 className="mb-2 font-medium">Other ways to connect</h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
-          <li><strong>n8n, ready made.</strong> {canFeed ? <>Choose <em>Fill from n8n</em> on the page that <em>Set up</em> ends with: you get a ready workflow for one of the systems Ziffr has a template for, with this Ziffr&rsquo;s address already in it.</> : <>Ask an Owner or Admin: <em>Fill from n8n</em>, on the page <em>Set up</em> ends with, gives a ready workflow for one of the systems Ziffr has a template for, with this Ziffr&rsquo;s address in it.</>}</li>
-          {canKey && <li><strong>An AI assistant.</strong> {mcp ? <>Add Ziffr&rsquo;s MCP Server at <code className="fig break-all">{mcp}</code>, or</> : <>Connect it, and</>} ask it to record a number. <Link href="/settings/assistants" className="underline">Connected assistants</Link> shows how.</li>}
-          {canKey && <li><strong>{canFeed ? "Keys." : "Your key."}</strong> {canFeed ? <>A system sends with a Feed Key (<Link href="/connectors/coming-in/feeds" className="underline">Feeds</Link>), a person&rsquo;s script with an Access Key (<Link href="/settings/keys" className="underline">Your Access Keys</Link>, scope &ldquo;Submit values&rdquo;).</> : <>Make an Access Key with the scope &ldquo;Submit values&rdquo; under <Link href="/settings/keys" className="underline">Your Access Keys</Link>. It sends as you, for the Metrics you submit to.</>}</li>}
-          <li><strong>Check what happened.</strong> {canFeed ? <><Link href="/connectors/coming-in/feeds" className="underline">Feeds</Link> lists each key&rsquo;s recent calls and what was refused.</> : <>A Metric&rsquo;s History says who sent each value and through which Source.</>}</li>
-        </ul>
-      </section>
+      <SendValues address={SITE_URL} metrics={metrics} keys={keys} feeds={feeds.map((f) => ({ id: f.id, name: f.name }))} templates={canFeed ? feedTemplates() : []} canFeed={canFeed} demo={demo} initialFeedId={typeof feedParam === "string" ? feedParam : undefined} />
+      {canKey && <p className="text-sm text-muted-foreground">Rather ask an AI assistant to record a number? <Link href="/settings/assistants" className="underline underline-offset-4">Connected assistants</Link> shows how.</p>}
     </SubPage>
   );
 }

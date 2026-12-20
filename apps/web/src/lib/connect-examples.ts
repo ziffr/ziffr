@@ -1,4 +1,4 @@
-// The examples on Connectors → Send values (GLOSSARY: Feed, Feed Key, Access Key, Metric): what a program or an automation
+// The examples on Connections → Send values (GLOSSARY: Feed, Feed Key, Access Key, Metric): what a program or an automation
 // sends to put a value on a Metric, written from this Installation's address and a Metric's slug. Pure text: no key is ever
 // in it (a placeholder stands where the key goes), nothing is sent from here, and the slug is checked as one before it is
 // written, so a name from the Workspace cannot become part of a command.
@@ -12,6 +12,13 @@ const PLACEHOLDER_SLUG = "your-metric-slug";
 
 /** The key's placeholder, said in the example. */
 export const KEY_PLACEHOLDER: Record<ExampleRoute, string> = { feed: "zk_YOUR_FEED_KEY", person: "YOUR_ACCESS_KEY" };
+
+/** The placeholder for a key by the name it was given: words only, so a name from the Workspace cannot end a quote or become part of a command. Never a secret: the key's value is not known here. */
+export function keyPlaceholder(route: ExampleRoute, keyName?: string): string {
+  const clean = (keyName ?? "").replace(/[^\p{L}\p{N} _.()-]+/gu, "").trim().slice(0, 40);
+  if (!clean) return KEY_PLACEHOLDER[route];
+  return route === "feed" ? `zk_<key name: ${clean}>` : `<key name: ${clean}>`;
+}
 
 /** The endpoint for a route and Metric. */
 export function endpointOf(address: string, route: ExampleRoute, slug: string): string {
@@ -27,10 +34,10 @@ export function bodyOf(route: ExampleRoute, slug: string, value = 42): unknown {
 }
 
 /** The ways to send it, each as text to copy. `period` is left out on purpose: the current period is the common case. */
-export function examplesFor(input: { address: string; route: ExampleRoute; slug: string }): { id: "curl" | "javascript" | "python" | "n8n"; label: string; text: string }[] {
+export function examplesFor(input: { address: string; route: ExampleRoute; slug: string; keyName?: string }): { id: "curl" | "javascript" | "python" | "n8n"; label: string; text: string }[] {
   const url = endpointOf(input.address, input.route, input.slug);
   const body = JSON.stringify(bodyOf(input.route, input.slug));
-  const key = KEY_PLACEHOLDER[input.route];
+  const key = keyPlaceholder(input.route, input.keyName);
   return [
     { id: "curl", label: "curl", text: `curl -X POST '${url}' \\\n  -H 'Authorization: Bearer ${key}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Idempotency-Key: my-system-2026-10-01' \\\n  -d '${body}'` },
     { id: "javascript", label: "JavaScript", text: `const res = await fetch("${url}", {\n  method: "POST",\n  headers: {\n    Authorization: "Bearer ${key}",\n    "Content-Type": "application/json",\n    "Idempotency-Key": "my-system-2026-10-01", // a retry with the same key records nothing twice\n  },\n  body: JSON.stringify(${body}),\n});\nconst answer = await res.json();\nif (!res.ok) throw new Error(answer.error.message); // the request was wrong: nothing was recorded${input.route === "feed" ? "\nfor (const r of answer.results) if (r.status === \"refused\") console.error(r.metric, r.code, r.detail); // one item refused: the others ran" : ""}` },

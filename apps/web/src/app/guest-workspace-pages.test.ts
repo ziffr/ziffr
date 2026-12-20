@@ -62,7 +62,7 @@ describe("Workspace pages for people who may open them", () => {
 });
 
 describe("the Workspace links of a Guest", () => {
-  it("omit General and keep Connectors, where they link their own Slack, Telegram or Teams account", () => {
+  it("omit General and keep Connections, where they link their own Slack, Telegram or Teams account", () => {
     const hrefs = workspaceLinks("guest").map((l) => l.href);
     expect(hrefs).not.toContain("/settings/workspace");
     expect(hrefs).toContain("/connectors");

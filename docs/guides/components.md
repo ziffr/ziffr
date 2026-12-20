@@ -18,6 +18,7 @@ This is the aim of [spec 0079](../specs/0079-redesign-on-shadcn.md). Many screen
 | You need | Take | Note |
 | --- | --- | --- |
 | To do something | `ui/button` `Button` | One `default` button per screen, dialog or [Settings section](#a-settings-form) for the main action; `outline` for the others, `ghost` in toolbars and rows, `destructive` to delete. A button that reads as a link among words: `variant="link" size="text"` |
+| Two to four related actions that read as one control | `ui/button-group` `ButtonGroup`, with `buttonVariants({ variant: "ghost" })` and `buttonGroupItem` on each | A light tray with a hairline; the Create metric group of the Metrics list. Not for choosing between views: that is `Tabs` |
 | To go somewhere | `Link` with `buttonVariants()`, or a plain link | A link goes to an address, a button acts |
 | One line of words or a number | `ui/input` `Input` | `type` says which: `email`, `number`, `search`, `date`. A phone then shows the right keyboard or picker |
 | Several lines | `ui/textarea` `Textarea` | |

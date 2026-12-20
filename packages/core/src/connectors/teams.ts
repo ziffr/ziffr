@@ -1,4 +1,4 @@
-// The Microsoft Teams Connector (GLOSSARY: Connector; spec 0076): private messages from the Installation's Ziffr bot, as
+// The Microsoft Teams Connection (GLOSSARY: Connection; spec 0076): private messages from the Installation's Ziffr bot, as
 // cards. Sent for real once a Workspace is connected to its organisation and the person's account is found
 // (../teams-send.ts); this module only words the messages. The words are plain text: the card shows them without any
 // formatting (../teams-card.ts), so nothing in a Workspace's words can become formatting or a hidden link.

@@ -124,7 +124,7 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
       const quiet = await keepsQuiet(bot);
       // A code still links when the bot keeps quiet: a flood by others must not stop someone linking.
       const name = await linkSlackByCode(bot, user, text);
-      if (!quiet) await slackSay(bot, channel, null, user, name ? `Linked: you get Ziffr messages for ${name} here.` : "That code is not known or has run out. Make a new one on the Connectors page in Ziffr.");
+      if (!quiet) await slackSay(bot, channel, null, user, name ? `Linked: you get Ziffr messages for ${name} here.` : "That code is not known or has run out. Make a new one on the Connections page in Ziffr.");
       return none(name ? "linked" : "refused");
     }
     if (ownWords(e, text)) {
@@ -241,7 +241,7 @@ async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects, pr
   if (action.action_id === SLACK_BUTTONS.stop && OPT_OUT_KINDS.includes(d.kind)) {
     const { data: added } = await db().from("slack_opt_outs").upsert({ workspace_id: d.workspace_id, person_id: d.recipient_id }, { onConflict: "workspace_id,person_id", ignoreDuplicates: true }).select("person_id");
     if (added?.length) await tellOwnersOfStop(d.workspace_id, d.recipient_id, "slack");
-    await slackSay(bot, channel, ts, presser, "Stopped: no more requests for numbers or reminders on Slack from this workspace. Turn them on again on the Connectors page in Ziffr.");
+    await slackSay(bot, channel, ts, presser, "Stopped: no more requests for numbers or reminders on Slack from this workspace. Turn them on again on the Connections page in Ziffr.");
     return "stopped";
   }
   return "ignored";

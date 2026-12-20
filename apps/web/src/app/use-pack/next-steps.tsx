@@ -97,10 +97,10 @@ export function NextSteps({ actions }: { actions: StepActions }) {
               <p className="text-sm font-medium">Your Feed Key, shown once (works until {made.expiresOn})</p>
               <pre className="fig overflow-x-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] bg-muted p-2.5 text-sm">{made.secret}</pre>
               <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => copyText(made.secret)}><Copy aria-hidden /> Copy</Button>
-              <p className={NOTE}>Ziffr does not keep it for you. If you lose it, make a new one under Connectors → Coming in → Feeds.</p>
+              <p className={NOTE}>Ziffr does not keep it for you. If you lose it, make a new one under Connections → Coming in → Feeds.</p>
             </div>
           ) : state.feed !== null ? (
-            <p className="break-words text-sm">The Feed &ldquo;{state.feed}&rdquo; was already made for this Starter Kit. A Feed Key is shown only once: if you no longer have it, make a new one under Connectors → Coming in → Feeds.</p>
+            <p className="break-words text-sm">The Feed &ldquo;{state.feed}&rdquo; was already made for this Starter Kit. A Feed Key is shown only once: if you no longer have it, make a new one under Connections → Coming in → Feeds.</p>
           ) : (
             <Button type="button" variant="outline" className="h-11 w-full sm:h-9 sm:w-auto" disabled={busy} onClick={() => void make()}>Create my Feed Key</Button>
           )}

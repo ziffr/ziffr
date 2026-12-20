@@ -45,7 +45,7 @@ async function installFeed(workspaceId: string, installId: number): Promise<{ id
   return { id, name: (feed?.name as string | undefined) ?? null };
 }
 
-const made = (name: string) => `The Feed “${name}” was already made for this Starter Kit. Make a new key under Connectors → Coming in → Feeds.`;
+const made = (name: string) => `The Feed “${name}” was already made for this Starter Kit. Make a new key under Connections → Coming in → Feeds.`;
 
 /** The steps of a set-up Pack as the last screen shows them, filled. Nothing is made. */
 export async function packNextState(actor: Actor, installId: number, siteUrl: string): Promise<PackNextState | null> {
@@ -75,7 +75,7 @@ export async function makePackFeedKey(actor: Actor, installId: number): Promise<
     const record = db().from("pack_installs").update({ feed_id: feed.id }).eq("id", a.installId).eq("workspace_id", actor.workspaceId);
     const { data: kept, error } = await (before.id === null ? record.is("feed_id", null) : record.eq("feed_id", before.id)).select("id");
     if (error) throw new Error("The Feed could not be recorded.");
-    if (!kept?.length) throw new Refused("A Feed is being made for this Starter Kit already. Look under Connectors → Coming in → Feeds.");
+    if (!kept?.length) throw new Refused("A Feed is being made for this Starter Kit already. Look under Connections → Coming in → Feeds.");
     for (const m of a.metrics) if (m.edits && fed.has(m.key)) await addFeedToMetric(actor, m.id, feed.id);
     // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
     const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);

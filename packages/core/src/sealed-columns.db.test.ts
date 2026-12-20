@@ -208,7 +208,7 @@ describe("Contacts", () => {
 });
 
 describe("the Outbox, the intake log and the Audit Log", () => {
-  it("keep a Delivery's subject and text sealed, shown opened on the Connectors page, and never send one that does not open", async () => {
+  it("keep a Delivery's subject and text sealed, shown opened on the Connections page, and never send one that does not open", async () => {
     const w = await setup();
     const id = await ask(w.actor(w.owner), { metricId: w.m.id, period: "2026-10-01", assigneeId: w.ana, text: "Outbox words here" });
     const { data: raw } = await db().from("deliveries").select("id, subject, body").eq("action_id", id);
