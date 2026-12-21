@@ -13,7 +13,7 @@ import { trialWelcome } from "@ziffr/core/trial-welcome";
 import { importOffered } from "@ziffr/core/workspace-import";
 import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
-import { currentActor, myRealWorkspaces } from "@/lib/viewer";
+import { currentActor, myPracticeStatus, myRealWorkspaces } from "@/lib/viewer";
 import { cleanSlate } from "./clean";
 import { FirstStepsFlow } from "./flow";
 import type { FirstStepsContext } from "./screens/types";
@@ -59,6 +59,8 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
     placement: workspace ? null : await newWorkspacePlacement(personId),
     hasWorkspace: workspace !== null || (await myRealWorkspaces(personId)).length > 0,
     importOffered: !workspace && importOffered(),
+    // Their own Practice Workspace, to try Ziffr in first; its id is theirs and nothing of another person's is read.
+    practice: workspace ? null : await myPracticeStatus(personId).then((p) => (p ? { id: p.id, ready: p.ready } : null)).catch(() => null),
     unsaved: query.unsaved === "1",
   };
   // The page says that Tips come by email, so the Installation notes since when it has (spec 0091).

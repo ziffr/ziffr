@@ -4,6 +4,8 @@
 // Installation page. The core checks who may and deletes only the person's own.
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { PracticeSettingUp, useRefreshWhile } from "@/components/practice-setting-up";
 import { useConfirm } from "@/components/confirm-dialog";
 import { switchWorkspace } from "@/app/auth-actions";
 import { deletePracticeWorkspace, makePracticeWorkspace, startOverPracticeWorkspace } from "@/app/installation-actions";
@@ -16,6 +18,11 @@ export function PracticeWorkspaceSection({ state, app }: { state: PracticeWorksp
   const [error, setError] = useState<string | null>(null);
   const { confirm, dialog } = useConfirm();
   const { workspace, refused, demoEndsOn } = state;
+  // Being made: the page asks again every few seconds until it is ready, then the buttons appear by themselves.
+  const making = !refused && workspace !== null && !workspace.ready;
+  useRefreshWhile(making);
+  // A half-made one may be started over or deleted only once it is stale (the core refuses sooner).
+  const mayChange = workspace !== null && (workspace.ready || workspace.stale);
   const run = (action: () => Promise<{ error?: string } | void>) => start(async () => {
     setError(null);
     const r = await action();
@@ -39,12 +46,12 @@ export function PracticeWorkspaceSection({ state, app }: { state: PracticeWorksp
           {demoEndsOn && <p className="text-sm">The demo is not being refreshed here: its numbers end on {demoEndsOn}, and so do those of a fresh copy.</p>}
           <div className="flex flex-wrap items-center gap-3">
             {!workspace && <Button disabled={pending} onClick={() => run(makePracticeWorkspace)} className="min-h-11 sm:min-h-0">Make a Practice Workspace</Button>}
-            {workspace?.ready && !app && <Button disabled={pending} onClick={() => run(() => switchWorkspace(workspace.id))} className="min-h-11 sm:min-h-0">Open it</Button>}
-            {workspace && <Button variant="outline" disabled={pending} onClick={() => startOver(workspace.id)} className="min-h-11 sm:min-h-0">Start over</Button>}
-            {workspace && <Button variant="outline" disabled={pending} onClick={() => remove(workspace.id)} className="min-h-11 sm:min-h-0">Delete</Button>}
+            {workspace?.ready && !app && <Button disabled={pending} onClick={() => run(() => switchWorkspace(workspace.id))} className="min-h-11 sm:min-h-0">{pending ? <><Spinner />Opening…</> : "Open it"}</Button>}
+            {workspace && mayChange && <Button variant="outline" disabled={pending} onClick={() => startOver(workspace.id)} className="min-h-11 sm:min-h-0">Start over</Button>}
+            {workspace && mayChange && <Button variant="outline" disabled={pending} onClick={() => remove(workspace.id)} className="min-h-11 sm:min-h-0">Delete</Button>}
           </div>
           {app && <p className="text-sm">Open it in <a href={app} className="underline underline-offset-2">Ziffr</a>: choose it in the Workspace switcher.</p>}
-          {workspace && !workspace.ready && !pending && <p className="text-sm">It is being made. Reload the page in a minute. If it stays like this, Start over works after 15 minutes.</p>}
+          {making && <PracticeSettingUp stale={workspace.stale} />}
         </>
       )}
       <p role="status" className="text-sm">{pending ? "Working. Making a copy of the demo can take a minute; keep this page open." : ""}</p>

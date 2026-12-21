@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { getPeopleIn, getProfiles } from "@/lib/data";
 import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce, chosenHomeIdOnce } from "@/lib/request-reads";
-import { currentActor, currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
+import { currentActor, currentWorkspaceId, myWorkspaces, practiceBeingMade, viewerId } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser, SHOWCASE_COOKIE, showcaseVisit } from "@/lib/auth";
 import { showcaseLine, showcaseName, showcasePeople } from "@ziffr/core/showcase-visit";
 import { ShowcaseBar } from "@/components/showcase-bar";
@@ -215,10 +215,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
   const organisationNames = demo ? null : await organisationNamesOfWorkspaces(workspaces).catch(() => null);
+  // The person's own Practice Workspace while it is still being made: left out of the list above, so the switcher says so (their own only).
+  const practiceMaking = await practiceBeingMade(person, demo, visit);
   const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
   // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
   const showcase = await showcaseShell(visit);
-  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
+  const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
   // On a phone the demo bar is this one control; "Leave the demo" and the guided tour are in More.
   const demoControls = demo && roles ? <ViewAs profiles={profiles.filter((p) => !p.contact)} current={viewer} roles={roles} /> : undefined;
   // And pins and Home are the visit's own, kept in its browser: it is told the dashboards the person viewed as may open (id and name only).

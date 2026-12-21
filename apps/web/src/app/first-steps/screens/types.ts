@@ -29,6 +29,8 @@ export type FirstStepsContext = {
   /** Whether the person belongs to a Workspace, so there is a Home to go back to. */
   hasWorkspace: boolean;
   importOffered: boolean;
+  /** The person's own Practice Workspace (its id, whether it is ready), or null; only where they have no Workspace of their own yet. */
+  practice?: { id: string; ready: boolean } | null;
   /** The Workspace was made, but not every answer was saved. */
   unsaved: boolean;
 };

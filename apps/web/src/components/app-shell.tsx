@@ -20,6 +20,8 @@ import { FeedbackPanel } from "@/components/feedback-panel";
 import { useOpenPanel, writePanel } from "@/lib/panel-param";
 import { GuideProvider, HelpButton, useOpenHelp } from "@/components/help-panel";
 import { SetupOpener, SetupProvider, type SetupState } from "@/components/setup-panel";
+import { Spinner } from "@/components/ui/spinner";
+import { useRefreshWhile } from "@/components/practice-setting-up";
 import { Wordmark } from "@/components/wordmark";
 import { PageTrail, TrailProvider } from "@/components/page-trail";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarInset, SidebarItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
@@ -259,6 +261,9 @@ function WorkspaceLogo({ src, name, className }: { src: string; name: string; cl
 function WorkspaceSwitcher({ account, logo }: { account: Account | null; logo: string | null }) {
   const { collapsed } = useSidebar();
   const [pending, start] = useTransition();
+  const [opening, setOpening] = useState("");
+  // A Practice Workspace still being made shows in the list: ask again until it is ready.
+  useRefreshWhile(Boolean(account?.practiceMaking));
   const current = account?.workspaces.find((w) => w.id === account.current);
   const name = account ? (current?.name ?? "Workspace") : "Northwind Goods";
   // The Workspace's own logo, where its default Theme has one, in place of the initial (spec 0098 decision 18).
@@ -266,7 +271,9 @@ function WorkspaceSwitcher({ account, logo }: { account: Account | null; logo: s
   const label = (
     <span className={cn("min-w-0 flex-1 text-left leading-tight", collapsed && "sr-only")}>
       <span className="block truncate text-[13px] font-medium">{name}</span>
-      <span className="block truncate text-xs text-muted-foreground">{account ? "Ziffr" : "Shared demo"}</span>
+      {pending && opening
+        ? <span role="status" className="flex items-center gap-1 truncate text-xs text-muted-foreground"><Spinner className="size-3" />Opening {opening}…</span>
+        : <span className="block truncate text-xs text-muted-foreground">{account ? "Ziffr" : "Shared demo"}</span>}
     </span>
   );
   const frame = "flex h-10 w-full items-center gap-2 rounded-md px-1.5 outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring";
@@ -278,7 +285,7 @@ function WorkspaceSwitcher({ account, logo }: { account: Account | null; logo: s
         {!collapsed && <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"} className="w-60">
-        <WorkspaceChoices account={account} start={start} />
+        <WorkspaceChoices account={account} start={start} onOpening={setOpening} />
         <DropdownMenuGroup>
           {!account.showcase && <DropdownMenuItem render={<a href="/first-steps?another=1" />}><Plus aria-hidden /> New workspace</DropdownMenuItem>}
         </DropdownMenuGroup>

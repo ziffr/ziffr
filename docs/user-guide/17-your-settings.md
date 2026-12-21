@@ -193,7 +193,7 @@ Anyone who has the address sees what it shows, like a View Link. A link ends whe
 
 Open **Your settings** and choose **Profile**. Your profile is how others see you in every Workspace you belong to: a change shows in all of them.
 
-Your own [Practice Workspace](18-installation-settings.md#practice-workspace) has a card here too: open it, start over or delete it. The page has one card for each matter, each with its own **Save** where something can be saved: **Name and colour**, **Email**, **Sign out**, then [In this Workspace](#in-this-workspace) and [Your limits](#your-limits).
+Your own [Practice Workspace](18-installation-settings.md#practice-workspace) has a card here too: open it, start over or delete it. While it is still being made, the card and the Workspace list say "being set up" with a spinner, and the card shows the buttons by itself once it is ready; if it stays like this for 15 minutes, you can start it over. Someone whose only Workspace is the Practice one also finds "Try Ziffr first in your Practice Workspace" on First Steps. The page has one card for each matter, each with its own **Save** where something can be saved: **Name and colour**, **Email**, **Sign out**, then [In this Workspace](#in-this-workspace) and [Your limits](#your-limits).
 
 | Option | What it does |
 | --- | --- |
