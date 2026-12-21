@@ -11,6 +11,7 @@ import { allSeriesFor, getCanvasData, visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
+import { formulaInputs } from "./formula";
 import { heatmapFacts, type GoalsHeatmapFacts } from "./goals-heatmap-rollup";
 import { controlFigures } from "./methods/control-chart";
 import { isArchived } from "./metric-row";
@@ -74,16 +75,18 @@ async function weeksOf(ws: string, pinned: Metric, goals: Metric[], series: Reco
 }
 
 /** The Dashboard's data for these Metrics only: definitions (with the inputs a formula names, which the Widgets check),
- * their series and targets, and the names of their Owners. Everything a Dashboard also sends but no card draws is dropped. */
+ * their series and targets, and the names (only the names, never an address) of their Owners. Everything a Dashboard also sends but no card draws is dropped. */
 function only(data: CanvasData, ids: ReadonlySet<number>): CanvasData {
   const chosen = data.metrics.filter((m) => ids.has(m.id));
-  const metrics = data.metrics.filter((m) => ids.has(m.id) || chosen.some((c) => c.formula?.includes(m.slug)));
+  // Whole references only: "cost" is not an input of a formula that reads {cost-per-order}.
+  const read = new Set(chosen.flatMap((c) => (c.formula ? formulaInputs(c.formula) : [])));
+  const metrics = data.metrics.filter((m) => ids.has(m.id) || read.has(m.slug));
   const pick = <T,>(of: Record<number, T> | undefined) => Object.fromEntries(Object.entries(of ?? {}).filter(([id]) => ids.has(Number(id)))) as Record<number, T>;
   const owners = new Set(chosen.map((m) => m.owner_id));
   return {
     ...data,
     metrics,
-    people: data.people.filter((p) => p.id === data.viewer || owners.has(p.id)),
+    people: data.people.filter((p) => owners.has(p.id)).map((p) => ({ id: p.id, name: p.name, role: "", color: "", slack_handle: "", email: "" })),
     breakdowns: pick(data.breakdowns), targets: pick(data.targets), projections: pick(data.projections), condensed: pick(data.condensed),
     ...(data.pending ? { pending: pick(data.pending) } : {}), ...(data.soFar ? { soFar: pick(data.soFar) } : {}), ...(data.locked ? { locked: pick(data.locked) } : {}),
     ...(data.goals ? { goals: pick(data.goals) } : {}),

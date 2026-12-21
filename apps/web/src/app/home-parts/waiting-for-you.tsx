@@ -79,7 +79,7 @@ export function WaitingSection({ waiting, codes, most, className }: { waiting: W
       <h2 id="waiting-heading" className="text-base font-semibold">Waiting for you <span className="fig font-normal text-muted-foreground">{waiting.count}</span></h2>
       <Card className="gap-0 py-0">
         <ul>{rows.map((r) => <Row key={`${r.kind}|${r.path}|${r.numbers.map((n) => `${n.slug}@${n.period}`).join(",")}|${r.title}`} r={r} today={waiting.today} codes={codes} />)}</ul>
-        {most && <Link href="/schedule" className="flex min-h-11 items-center justify-center border-t text-sm font-medium underline underline-offset-4">All in Schedule</Link>}
+        {most && <Link href="/schedule" className="flex min-h-11 items-center justify-center border-t text-sm font-medium underline underline-offset-4">See all</Link>}
       </Card>
     </section>
   );

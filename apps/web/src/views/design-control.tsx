@@ -6,7 +6,7 @@
 // shaded and named in words. Nothing is drawn that the figures do not say, nothing is written only in a tooltip, and a Metric with too
 // few values gets the Method's own words and what the chart needs, not a picture. It reaches no Metric but the widget's own.
 // In a narrow box (a phone, a Home card) the labels beside the rings, the list of them and what the chart needs are left out:
-// they would overlap or squeeze the picture, and the picture's name still says them.
+// they would overlap or squeeze the picture, and the picture's name still says them. A compact card (Home) writes one short line only.
 import { controlWords } from "@ziffr/core/control-words";
 import { formatValue } from "@ziffr/core/format";
 import { controlFigures } from "@ziffr/core/methods/control-chart";
@@ -21,12 +21,14 @@ export function ControlMark({ v }: { v: DesignValues }) {
   const figures = controlFigures(m.name, rows.map((p) => ({ period: p.period, value: p.value })), by, { style: data.numberStyle, yearStart: data.yearStart });
   const byPeriod = new Map(v.all.map((p) => [p.period, p]));
   const label = (period: string) => { const p = byPeriod.get(period); return p ? v.name(p, true) : period; };
-  const words = controlWords(m.name, by, figures, (x) => formatValue(m, x, data.numberStyle), label);
+  // The short line drops the decimals of figures large enough to be read without them.
+  const round = (x: number) => formatValue(Math.abs(x) >= 10 ? { ...m, decimals: 0 } : m, x, data.numberStyle);
+  const words = controlWords(m.name, by, figures, (x) => formatValue(m, x, data.numberStyle), label, round);
   if (!words.ok || !figures.ok) {
     return (
       <div className="widget-text-xs mt-0.5 flex flex-col gap-0.5 text-muted-foreground">
         {(words.ok ? [] : words.lines).map((l) => <p key={l}>{l}</p>)}
-        <p>{words.needs}</p>
+        <p className="in-data-compact:hidden">{words.needs}</p>
       </div>
     );
   }
@@ -63,7 +65,9 @@ function ControlPicture({ words, figures }: { words: Drawn; figures: Figs }) {
       whole={whole}
       box={box}
       below={
-        <div className="widget-text-xs mt-1 flex flex-col gap-0.5">
+        <>
+        <p className="widget-text-xs mt-1 hidden truncate in-data-compact:block">{words.short}</p>
+        <div className="widget-text-xs mt-1 flex flex-col gap-0.5 in-data-compact:hidden">
           <p>{words.range}</p>
           {!inline && (
             <ul className="m-0 list-none p-0 @max-[24rem]:hidden" aria-label="Values outside the usual range">
@@ -77,6 +81,7 @@ function ControlPicture({ words, figures }: { words: Drawn; figures: Figs }) {
           {words.cautions.map((c) => <p key={c} className="text-muted-foreground">{c}</p>)}
           <p className="text-muted-foreground">▲ above the usual range, ▼ below it.<span className="@max-[24rem]:hidden"> {words.needs}</span></p>
         </div>
+        </>
       }
     >
       <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" role="img" aria-label={words.alt}>
