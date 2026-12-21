@@ -397,6 +397,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "setup/actions:skipStep",
     "setup/actions:hideSetup",
     "setup/actions:reopenSetup",
+    "setup/reminder-actions:setupReminderShown",
+    "setup/reminder-actions:stopSetupReminders",
     "total-actions:addTotalPart",
     "total-actions:closeTotal",
     "total-actions:createTotal",
