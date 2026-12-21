@@ -17,7 +17,7 @@ const STANDARD = "standard:";
 
 /** `onChange` saves the pick; a refusal it answers is shown in a toast. A Theme that shows a Pack's logo asks whose it is
  * first, as "Make team default" does (spec 0039), through the same core call. */
-export function ThemePicker({ themes, value, onChange, disabled, canAdd = false }: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown>; disabled?: boolean; canAdd?: boolean }) {
+export function ThemePicker({ themes, value, onChange, disabled, canAdd = false, stacked = false, linkLabel = "App Content" }: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown>; disabled?: boolean; canAdd?: boolean; /** The select fills its row, under a label the page draws, with the link below it. */ stacked?: boolean; /** The words of the link to where App Content is edited. */ linkLabel?: string }) {
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
   const id = useId();
@@ -35,10 +35,10 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
     unwrap(await onChange(v));
   };
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-      <span className="flex min-w-0 items-center gap-1.5">
+    <span className={stacked ? "grid min-w-0 gap-2 text-sm" : "flex min-w-0 flex-wrap items-center gap-2 text-sm"}>
+      <span className={stacked ? "flex min-w-0 items-center" : "flex min-w-0 items-center gap-1.5"}>
         <Label htmlFor={id}>
-          <Palette aria-hidden className="size-4 text-muted-foreground" />
+          {!stacked && <Palette aria-hidden className="size-4 text-muted-foreground" />}
           <span className="sr-only">App Content</span>
         </Label>
         <NativeSelect
@@ -46,7 +46,7 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
           value={value ?? ""}
           disabled={disabled || pending}
           onChange={(e) => { const picked = e.target.value; start(async () => { try { await pick(picked); } catch (err) { toast.error("App Content not changed", { description: shown(err) }); } }); }}
-          className="min-w-0"
+          className={stacked ? "w-full" : "min-w-0"}
         >
           <NativeSelectOption value="">{def ? `${def.name} (team default)` : "Team default"}</NativeSelectOption>
           {themes.filter((t) => !t.is_default).map((t) => <NativeSelectOption key={t.id} value={t.id}>{t.name}</NativeSelectOption>)}
@@ -58,7 +58,7 @@ export function ThemePicker({ themes, value, onChange, disabled, canAdd = false 
         </NativeSelect>
       </span>
       {dialog}
-      <Link href="/settings/appearance#app-content" className="inline-flex items-center text-sm underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">App Content</Link>
+      <Link href="/settings/appearance#app-content" className="inline-flex items-center text-sm underline max-md:min-h-11 max-md:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">{linkLabel}</Link>
     </span>
   );
 }
