@@ -104,6 +104,8 @@ export async function resetDemoWorkspace(opts: { onlyWhenNeeded?: boolean; openT
   await ok("no dashboard introductions", () => db().rpc("prototype_seed_dashboard_intros"));
   // A Thread on every Metric and a Task on about half of them, once all Metrics exist.
   await ok("no Threads or Tasks on the Metrics", () => db().rpc("prototype_seed_metric_threads"));
+  // A few Value Notes where the charts move, after every seed that writes the values they sit on.
+  await ok("no Value Notes", () => db().rpc("prototype_seed_value_notes"));
   // Each role's Pack, Dashboard and Deck (#2162), after the history, whose Metrics some Packs use, and after the Heads-ups.
   await ok("no Packs for the roles", () => seedDemoRolePacks());
   await ok("no Outbox", () => seedDemoOutbox());
