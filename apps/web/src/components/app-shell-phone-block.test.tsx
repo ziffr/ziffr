@@ -45,11 +45,11 @@ describe("phone sees only phone pages", () => {
     expect(all).not.toContain("/analyze");
     expect(all).not.toContain("/workflows");
   });
-  it("keeps the bottom bar to its five jobs and Schedule first in More", async () => {
+  it("keeps the bottom bar to its five jobs", async () => {
     await show({ on: true, phone: true });
-    expect([...tabs().querySelectorAll("a, button")].map((e) => e.textContent)).toEqual(["Home", "Dashboards", "Metrics", "Search", "More"]);
+    expect([...tabs().querySelectorAll("a, button")].map((e) => e.textContent)).toEqual(["Home", "Dashboards", "Metrics", "Schedule", "More"]);
     for (const h of hrefs(tabs())) expect(["phone-first", "phone-ok"]).toContain(tierOfPath(h));
-    expect(hrefs(await openMore())[0]).toBe("/schedule");
+    expect(hrefs(await openMore())[0]).toBe("/decks");
   });
   it("on a computer, or with the block off, Analyze is still listed", async () => {
     await show({ on: true, phone: false });

@@ -44,6 +44,8 @@ function drawing(root: Element): string {
     const el = n as Element;
     const tag = el.tagName.toLowerCase();
     // A tooltip shows only on hover, and a path without a shape draws nothing.
+    // A line that only a compact card (Home) shows is hidden everywhere else, so it is not part of the drawing.
+    if (el.classList.contains("in-data-compact:block") && el.classList.contains("hidden")) return;
     if (el.classList.contains("recharts-tooltip-wrapper") || (tag === "path" && !el.getAttribute("d"))) return;
     const attrs = [...el.attributes]
       .filter((a) => !LEFT_OUT.has(a.name) && (DRAWN.has(tag) || a.name === "title" || a.name.startsWith("data-") || (a.name === "style" && /background|width/.test(a.value) && !/position|cursor/.test(a.value))))

@@ -59,6 +59,7 @@ describe("resetDemoWorkspace", () => {
     expect(h.rpc).toHaveBeenCalledWith("prototype_seed_calculation_notes");
     expect(h.rpc).toHaveBeenCalledWith("prototype_seed_metric_words");
     expect(h.rpc).toHaveBeenCalledWith("prototype_seed_goals");
+    expect(h.rpc).toHaveBeenCalledWith("prototype_seed_home_pins");
     expect(h.rpc).toHaveBeenCalledWith("prototype_seed_dashboard_intros");
     expect(h.rpc).toHaveBeenCalledWith("prototype_seed_metric_threads");
     expect(h.rpc).toHaveBeenCalledWith("prototype_seed_showcase");

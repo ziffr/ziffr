@@ -308,6 +308,8 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `pinDashboard` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `unpinDashboard` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `setPinnedOrder` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
+- `pinMetric` (pinned-metrics.ts): one's own Key numbers on Home, a screen of the app
+- `unpinMetric` (pinned-metrics.ts): one's own Key numbers on Home, a screen of the app
 - `metricSet` (dashboard-metric-set.ts): the Metric Set is edited on the dashboard's screen; no API route for it yet
 - `saveMetricSet` (dashboard-metric-set.ts): the Metric Set is edited on the dashboard's screen; no API route for it yet
 - `widgetMetricChoice` (widget-list-edit.ts): the tick list of a Widget's menu on the dashboard's screen; a program changes a Widget through the API's widget endpoints

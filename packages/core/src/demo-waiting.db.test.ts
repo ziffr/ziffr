@@ -15,7 +15,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeAll(async () => {
   process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
   // As supabase/seed.sql runs them.
-  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_showcase"]) {
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_home_pins", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_showcase"]) {
     expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
   }
   await markDemoSeedDone(Number((await readDemoState())?.generation));

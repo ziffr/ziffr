@@ -57,6 +57,8 @@ if (env.ZIFFR_DEMO !== "0" && demoNeedsFilling(marker, seed)) {
   const words = res.ok ? await seedFunction("prototype_seed_metric_words") : null;
   // The demo's Ratings and its dashboard "Goals" (#3386), after the people the history seeds.
   const goals = res.ok ? await seedFunction("prototype_seed_goals") : null;
+  // The demo Owner's pins on Home, after the Metrics and Ratings they name.
+  if (res.ok) await seedFunction("prototype_seed_home_pins");
   // An introduction on every demo dashboard, after the dashboards exist.
   const intros = res.ok ? await seedFunction("prototype_seed_dashboard_intros") : null;
   // A Thread on every Metric and a Task on about half of them, after the Metrics exist.

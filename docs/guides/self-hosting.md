@@ -82,6 +82,7 @@ Ziffr keeps everything in Postgres. The server makes outgoing connections only t
    select prototype_seed_calculation_notes();
    select prototype_seed_metric_words();
    select prototype_seed_goals();
+   select prototype_seed_home_pins();
    select prototype_seed_dashboard_intros();
    select prototype_seed_metric_threads();
    select prototype_seed_showcase();

@@ -1,12 +1,16 @@
-// Home (spec 0080, ticket #1670; GLOSSARY: Home, Schedule): the page Ziffr opens on, for every role. It answers "what
-// needs me now": Waiting for you, the person's own open items with a button each (the Schedule's To do view through one
-// core read), and above it the one next step while getting started: an Owner's open First Steps step, or in the demo the
-// guided tour. The main dashboard opens from Dashboards. An Owner with unfinished First Steps is led there once (spec
-// 0067); an invited Member lands here and is not sent to the Setup Guide (spec 0080 ticket 14). Once, after a person's first
-// value, a card under Waiting for you asks whether they want Tips (spec 0091), where Tips are switched on.
+// Home (spec 0080; GLOSSARY: Home, Pinned Metric, Schedule): the page Ziffr opens on, for every Member. Key numbers come
+// first: six large cards, the person's pins or else the Metrics they own. One line above them says how much waits and is
+// late and links to the Schedule; a wide screen also shows the three most urgent items with their actions in place. Below:
+// Stuck with others and Worth a look. An Owner with unfinished First Steps is led there once (spec 0067); an invited Member
+// lands here and is not sent to the Setup Guide (spec 0080 ticket 14). Once, after a person's first value, a card asks
+// whether they want Tips (spec 0091), where Tips are switched on.
 import { Suspense } from "react";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { Pin } from "lucide-react";
+import { worthALook } from "@ziffr/core/home-worth-a-look";
+import { buttonVariants } from "@/components/ui/button";
 import { leadToFirstSteps } from "@ziffr/core/first-steps";
 import { waitingForYouOnce } from "@/lib/request-reads";
 import { isDemo } from "@/lib/auth";
@@ -14,7 +18,7 @@ import { homeRedirect } from "@/lib/home-redirect";
 import { currentActor } from "@/lib/viewer";
 import { PageHeader } from "@/components/page-header";
 import { Bone } from "@/components/skeleton";
-import { BillingOfferBlock, DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StuckBlock, TipsBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
+import { BillingOfferBlock, DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StatusLine, StuckBlock, TipsBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
 
 /** Home: the next step while getting started, then what waits for the person; leads to First Steps when they are waiting. */
 export default async function Home() {
@@ -29,18 +33,26 @@ export default async function Home() {
   // The day and Waiting for you share one read, started here once.
   const waiting = waitingForYouOnce(actor);
   waiting.catch(() => undefined);
+  const worth = worthALook(actor).catch(() => null);
+  // The demo keeps no pins; a Guest is redirected above.
+  const choose = !demo;
   return (
     <>
-      <PageHeader title="Home" keepOnPhone sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>} />
-      <div className="flex min-w-0 flex-col gap-6">
+      <PageHeader title="Home" keepOnPhone besideTitle={choose} sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>}>
+        {choose && (
+          <Link href="/metrics" className={buttonVariants({ variant: "outline", className: "max-sm:h-11 max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:underline max-sm:shadow-none" })}><Pin aria-hidden className="max-sm:hidden" /> Choose numbers</Link>
+        )}
+      </PageHeader>
+      <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
+        <Suspense fallback={<Bone className="h-6 w-56" />}><StatusLine waiting={waiting} worth={worth} /></Suspense>
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><BillingOfferBlock actor={actor} /></Suspense>}
-        <Suspense fallback={<SectionBones rows={3} />}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
+        <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} /></Suspense>
+        <Suspense fallback={null}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
         {!demo && <Suspense fallback={null}><TipsBlock actor={actor} /></Suspense>}
         <Suspense fallback={null}><StuckBlock actor={actor} readOnly={demo} /></Suspense>
-        <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} /></Suspense>
-        <Suspense fallback={<SectionBones rows={2} />}><WorthALookBlock actor={actor} readOnly={demo} /></Suspense>
+        <Suspense fallback={<SectionBones rows={2} />}><WorthALookBlock worth={worth} readOnly={demo} /></Suspense>
       </div>
     </>
   );

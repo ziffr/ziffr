@@ -437,8 +437,12 @@ The Metrics a Dashboard holds as the starting list for its new Widgets of many M
 _Avoid_: canvas, base set, Slot
 
 **Home**:
-The screen Ziffr will open on: what waits for the person (the one thing Ziffr counts), their key numbers, things worth a look and, while getting started, the next step. Since release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)) it shows the next step and "Waiting for you" (the Schedule's open items, counted as items, not rows), where values due together are given in one form under their row and an Approval is approved in place after it says what is approved (no Undo from Home); Key numbers and things worth a look follow.
+The screen Ziffr opens on: first the person's Key numbers, then what waits for them, things worth a look and, while getting started, the next step. Key numbers are the person's Pinned Metrics, at most six; with no pin, the Metrics they own, else those updated last (numbers only, no Rating). Each card is the Widget a dashboard shows, a bit smaller and without its menus: "Is it unusual?" (a line over its usual range) once there is enough history, else a line; bars for values that add up; a gauge with its comparisons for a percentage with a Target; a Rating's Goal tile; the first pinned Rating checked in weekly draws **Goals by week** instead, its weeks and those of up to two other weekly Goals the person may see. Nothing is stored about which view a Metric gets. What waits for them (the Schedule's open items, counted as items, not rows) is one line on a phone, and on a wide screen at most three rows with their actions and a link to the Schedule. The count in the menu sits on Schedule.
 _Avoid_: Inbox, start page
+
+**Pinned Metric**:
+A Metric, a Rating among them, a person chose as one of the Key numbers on their Home ("Pin to Home" on the Metric's page; a Rating where the plan includes Goals). Pins are the person's own, per Workspace, at most six, in the order pinned. A pin never gives sight: a Metric the person may no longer see drops out without a word. In the demo nothing can be pinned, and a Guest has no Home.
+_Avoid_: Favorite, bookmark, starred, watched
 
 **Main dashboard**:
 The dashboard a person chooses to open when they enter Dashboards: set with "Set as main dashboard" in a dashboard's More menu. It was called the Home dashboard; since release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)) Home is a screen of its own.

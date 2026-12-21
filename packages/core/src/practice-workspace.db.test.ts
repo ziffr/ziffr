@@ -17,6 +17,7 @@ import { getMetrics } from "./workspace-data";
 import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceAtSignIn, practiceWorkspaceState, practiceWorkspaceStatus, startOverPracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { keyNumbers } from "./home-key-numbers";
 import { openRows } from "./sealed-columns";
 import { DemoReadOnly } from "./demo";
 import { assertFeature, FeatureUnavailable } from "./feature-access";
@@ -28,7 +29,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeAll(async () => {
   process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
   // The demo as supabase/seed.sql leaves it, whatever an earlier file in the shard did to it (the order changes with the shards): the copy is checked against it.
-  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_alerts", "prototype_seed_showcase"]) {
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_home_pins", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_alerts", "prototype_seed_showcase"]) {
     expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
   }
   await markDemoSeedDone(Number((await readDemoState())?.generation));
@@ -374,6 +375,21 @@ describe("the demo's Alerts", () => {
     expect((await worthALook({ personId: actor.personId, workspaceId: made, role: "owner" })).items.filter((i) => i.kind === "alert")).toHaveLength(1);
     expect((await db().from("deliveries").select("id").eq("workspace_id", made).eq("kind", "alert").throwOnError()).data).toEqual([]);
     expect((await db().from("webhook_sends").select("id").eq("workspace_id", made).throwOnError()).data).toEqual([]);
+  });
+});
+
+describe("the demo's Pinned Metrics", () => {
+  it("are six, seeded once, two of them Ratings, and become the new person's own in a Practice Workspace", async () => {
+    expect((await db().rpc("prototype_seed_home_pins")).error).toBeNull();
+    const sara = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
+    const demo = await keyNumbers(sara);
+    expect(demo.heading).toBe("pinned");
+    expect(demo.rows.map((r) => r.widget.template)).toEqual(["bars", "goals-heatmap", "gauge", "goal", "control", "control"]);
+    const { actor } = await person();
+    const made = await makePracticeWorkspace(actor);
+    const mine = await keyNumbers({ personId: actor.personId, workspaceId: made, role: "owner" });
+    expect(mine.heading).toBe("pinned");
+    expect(mine.rows.map((r) => [r.name, r.widget.template])).toEqual(demo.rows.map((r) => [r.name, r.widget.template]));
   });
 });
 

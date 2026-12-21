@@ -40,7 +40,7 @@ describe("GoalsHeatmapFactsView", () => {
     expect(first.label.length).toBeGreaterThan(8);
     expect(html).toContain(`aria-label="${first.label}"`);
     expect(html).toContain(`title="${first.label}"`);
-    expect(html).toContain(`<span class="whitespace-nowrap">${shortHeader(first.start, first.label, "week").top}</span>`);
+    expect(html).toContain(`in-data-compact:whitespace-normal">${shortHeader(first.start, first.label, "week").top}</span>`);
     expect(html).not.toContain(`>${first.label}<`);
   });
   it("shows the year only on the first column and where it changes", () => {

@@ -36,6 +36,8 @@ import { HandOver } from "./hand-over";
 import { OffersSection } from "./offers-section";
 import { offersOfMetricPage, settingsReads } from "./offers-read";
 import { canEditMetric } from "@ziffr/core/metrics";
+import { isMetricPinned } from "@ziffr/core/pinned-metrics";
+import { featureAccess } from "@ziffr/core/feature-access";
 import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
@@ -129,6 +131,14 @@ async function notesOnChart(actor: Actor, tab: string, metricId: number, points:
   return (await chartNotes(actor, [{ metricId, periods: points.map((p) => p.period) }]))[metricId];
 }
 
+/** Whether the person pinned the Metric (GLOSSARY: Pinned Metric), or null where no pin is offered: a Guest has no Home,
+ * the demo keeps no pins and an archived Metric is not offered. A Rating not yet pinned is offered only where the plan
+ * includes Goals (pinMetric asks again). */
+function pinState(actor: Actor, metric: { id: number; archived_at?: unknown }, demo: boolean, rating: unknown): Promise<boolean | null> {
+  if (demo || actor.role === "guest" || metric.archived_at) return Promise.resolve(null);
+  return isMetricPinned(actor, metric.id).then(async (pinned) => (pinned || !rating || (await featureAccess(actor, "goals_ratings")).value ? pinned : null)).catch(() => null);
+}
+
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -176,6 +186,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const seriesValuesP = getSeriesValues([metric.id]);
   const canEditP = metric.owner_id === viewer ? Promise.resolve(true) : canEditMetric(actor, metric.id);
   const createdNoteP = canEditP.then((ok) => createdNoteFor(sp.created, ok, actor, metric.id));
+  const pinnedP = pinState(actor, metric, demo, rating);
   const tagsLeftOffP = sp.created ? canEditP.then((ok) => (ok ? tagsLeftOffEntry(actor, metric.id) : [])) : Promise.resolve([] as Awaited<ReturnType<typeof tagsLeftOffEntry>>);
   const otherNamesP = tab === "settings" ? otherNamesOfMetrics(actor, [metric.id]).then((m) => m.get(metric.id) ?? []) : Promise.resolve([] as string[]);
   // Only a Metric this person sees is counted (the refusal above returns first); a number, never a person.
@@ -234,6 +245,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
+  const pinned = await pinnedP;
   const range = await rangeFacts(metric, actor.workspaceId, actor.role, all, isOwner);
   // A calculation whose Offer ended (spec 0104 decision 2): read on its own, only for a Metric that reads offered numbers.
   const calculationStopWordsShown = metric.uses_offered_inputs && actor.role !== "guest" ? await calculationStopWords(actor.workspaceId, metric.id) : null;
@@ -271,7 +283,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     // Record a value is the one main button, for someone who submits the Metric; Edit is for who may change it; Share is the owner's; the rest is in the ⋯ menu.
     actions: (
       <MetricToolbar
-        id={metric.id} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={recordOffer} askable={askable} canEdit={canEdit}
+        id={metric.id} pinned={pinned} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={recordOffer} askable={askable} canEdit={canEdit}
         share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
         canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
         archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at), totals: kind.asked }} canDelete={isOwner && !demo}
