@@ -6,7 +6,7 @@ import type { Span } from "@ziffr/core/periods";
 
 /** An axis' name: the Metric's, "Change in …" where the chart plots changes, and its long unit (the ticks leave that out). */
 export function axisName(m: { name: string; unit: string | null }, changes: boolean): string {
-  const unit = longUnit(m);
+  const unit = longUnit({ unit: m.unit ?? "" });
   return `${changes ? "Change in " : ""}${m.name}${unit ? ` (${unit})` : ""}`;
 }
 
