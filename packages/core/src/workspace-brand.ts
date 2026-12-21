@@ -5,6 +5,7 @@
 // 4.5 : 1 on the frame's own ground, light and dark, so a brand colour that is too pale to read is shown as a readable
 // shade of itself. Server only.
 import { db } from "./db";
+import { workspaceSettingsOf } from "./workspace-row";
 import type { Actor } from "./actor";
 import { publicLook } from "./brand-logo";
 import { withFontSet } from "./font-sets";
@@ -54,8 +55,8 @@ export function frameBrandOf(theme: Pick<Theme, "tokens" | "slides">, name: stri
 export async function frameBrand(actor: Actor): Promise<FrameBrand | null> {
   // Read for the actor's own Workspace only, whatever the role: nothing here is more than the Workspace already shows the public.
   try {
-    const [{ data: ws }, { data: themes }] = await Promise.all([
-      db().from("workspaces").select("name, font_set").eq("id", actor.workspaceId).maybeSingle(),
+    const [ws, { data: themes }] = await Promise.all([
+      workspaceSettingsOf(actor.workspaceId),
       db().from("themes").select("id, tokens, slides, is_default").eq("workspace_id", actor.workspaceId).eq("is_default", true).limit(1),
     ]);
     const row = themes?.[0];
@@ -67,7 +68,7 @@ export async function frameBrand(actor: Actor): Promise<FrameBrand | null> {
     // The person's choice between the Workspace's App Look and Ziffr's own (GLOSSARY: App Look); read validated.
     const choice = actor.key ? "workspace" : await myAppLookChoice(actor);
     const appLook = await appLookFor(actor, choice);
-    return frameBrandOf({ tokens: withFontSet(tokens, null, ws?.font_set), slides }, look.name, look.logo, appLook, choice === "ziffr");
+    return frameBrandOf({ tokens: withFontSet(tokens, null, ws?.font_set as string | null | undefined), slides }, look.name, look.logo, appLook, choice === "ziffr");
   } catch {
     return null;
   }

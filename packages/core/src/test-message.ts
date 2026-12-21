@@ -1,4 +1,4 @@
-// Test Messages (spec 0052, ticket 7; GLOSSARY: Test Message, Delivery, Connector). A person sends themselves one
+// Test Messages (spec 0052, ticket 7; GLOSSARY: Test Message, Delivery, Connection). A person sends themselves one
 // message by email, Slack or Telegram to see that it reaches them: the "Send me a test" of the Setup Guide and the
 // ways in and out. It asks for nothing and cannot be answered.
 // Security: this is the one operation that makes Ziffr message a person on a person's press, so it is built to reach

@@ -1,4 +1,4 @@
-// What a linked person's WhatsApp message does (spec 0075, ticket 6; GLOSSARY: Prompt, Delivery, Reply, Connector). A
+// What a linked person's WhatsApp message does (spec 0075, ticket 6; GLOSSARY: Prompt, Delivery, Reply, Connection). A
 // quoted reply or a button press names the Delivery it answers by the id Meta gave it; the reply is taken only for a
 // sent Delivery of this Workspace that went to this very person, within 30 days and at most twenty times, and goes
 // through the shared `routeReply` as a Telegram reply does. A plain number without a quote is taken only where exactly

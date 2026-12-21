@@ -1,4 +1,4 @@
-// The Telegram Connector (GLOSSARY: Connector; spec 0016): messages from the Installation's Ziffr bot in a private chat;
+// The Telegram Connection (GLOSSARY: Connection; spec 0016): messages from the Installation's Ziffr bot in a private chat;
 // replying to one answers in Ziffr. Sent for real once a workspace turns Telegram on and the person connected their
 // Telegram (../telegram-send.ts); this module only words the messages. Plain text, sent without a parse mode: nothing
 // in a workspace's words can become formatting or a hidden link, and Telegram still makes a plain address clickable.

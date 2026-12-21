@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Ways in and out, the step as a person sees it (spec 0052, ticket 8; GLOSSARY: Setup Guide, Connector, Test Message):
+// Ways in and out, the step as a person sees it (spec 0052, ticket 8; GLOSSARY: Setup Guide, Connection, Test Message):
 // each state of a self-hosted Installation shows the right card, the right button and the right words, and a Member is
 // never offered something that sets up the Workspace. The cards come from the core's `wayCards`, tried on its own.
 import { describe, expect, it, vi } from "vitest";

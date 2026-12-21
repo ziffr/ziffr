@@ -4,6 +4,7 @@ import { choosable } from "./connectors/index";
 import { Forbidden, type Actor } from "./actor";
 import { APPEARANCES, parseAppearance, type Appearance } from "./appearance";
 import { db } from "./db";
+import { profileSettingsOf, settingsChanged } from "./workspace-row";
 import { ownRows } from "./own-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { assertNotMadeUp } from "./made-up-person";
@@ -68,13 +69,14 @@ export async function updateMyProfile(actor: Actor, input: { name?: unknown; col
   }
   if (!Object.keys(change).length) return;
   const { error } = await db().from("profiles").update(change).eq("id", actor.personId);
+  settingsChanged();
   if (error) throw new Error("Your profile could not be saved.");
 }
 
 /** The actor's own Appearance (GLOSSARY: Appearance); System when none was chosen. Nobody else's can be read. It needs only the
  * person, so the page of someone signed in who has no Workspace yet is drawn in their choice too. */
 export async function myAppearance(actor: Pick<Actor, "personId">): Promise<Appearance> {
-  const { data } = await db().from("profiles").select("appearance").eq("id", actor.personId).maybeSingle();
+  const data = await profileSettingsOf(actor.personId);
   return parseAppearance(data?.appearance);
 }
 
@@ -85,6 +87,7 @@ export async function setMyAppearance(actor: Actor, choice: unknown): Promise<Ap
   await assertNotMadeUp(actor, "change a profile");
   if (!(APPEARANCES as readonly unknown[]).includes(choice)) throw new Error("Pick one of the choices.");
   const { error } = await db().from("profiles").update({ appearance: choice as Appearance }).eq("id", actor.personId);
+  settingsChanged();
   if (error) throw new Error("Your appearance could not be saved.");
   return choice as Appearance;
 }

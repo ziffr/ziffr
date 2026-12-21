@@ -1,4 +1,4 @@
-// Ways in and out against the database (spec 0052, ticket 8; GLOSSARY: Setup Guide, Delivery Preference, Connector): the
+// Ways in and out against the database (spec 0052, ticket 8; GLOSSARY: Setup Guide, Delivery Preference, Connection): the
 // person's own Delivery Preference is written only with ways that really work here, never another person's or the team's,
 // a Member's step carries no Workspace-level action, a Guest, an Access Key and the demo get nothing, and a saved
 // preference is what ticks the step (from state, not from a flag).

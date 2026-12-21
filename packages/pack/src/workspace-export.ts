@@ -6,7 +6,7 @@
 // docs/reference/workspace-export.schema.json is generated from.
 // Security: a Workspace Export is an untrusted file whoever made it (AGENTS rule 4). Line length, nesting, the number
 // of records of each kind and of all are capped before a record is walked; every record is held to a closed schema
-// (an unknown field is refused, so no secret, key, ciphertext or Connector link can ride along); ids are labels that
+// (an unknown field is refused, so no secret, key, ciphertext or Connection link can ride along); ids are labels that
 // stand for rows of the file only, never database ids, and every reference must name a record already read; numbers
 // are finite and bounded, dates real and in range; text follows the Pack's plain-text rules; "__proto__" and its kin
 // are data (ids are held in Maps, keys are refused by pattern). Nothing here runs or queries what it reads.
@@ -294,7 +294,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   $id: "https://ziffr.net/schemas/ziffr.workspace-export-1.json",
   title: "Ziffr Workspace Export, one line (ziffr.workspace-export/1)",
-  description: "One record of a Workspace Export: a file of JSON Lines that holds a whole Workspace for another Installation to import, with no secret, key, Connector link or sealed data. The first line is a header, the last an end record, and a record names only records before it.",
+  description: "One record of a Workspace Export: a file of JSON Lines that holds a whole Workspace for another Installation to import, with no secret, key, Connection link or sealed data. The first line is a header, the last an end record, and a record names only records before it.",
   oneOf: [
     record("header", "The first line: what the file is and the Workspace's own settings.", {
       format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },

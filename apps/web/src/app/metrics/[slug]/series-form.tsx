@@ -2,6 +2,7 @@
 // Target Series and Projections on a metric's page (GLOSSARY: Target Series, Projection), as two separate sections, "Targets for
 // single periods" and "Planned values": each a table its owner edits row by row or fills by pasting two spreadsheet
 // columns, with a preview before anything changes. Others read them.
+import { FoldGroup } from "@/components/fold-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -43,7 +44,7 @@ const WORDS: Record<Kind, { title: string; use: string; empty: string; one: stri
 export function TargetsEditor(props: { metric: M; targets: Point[]; projections: Point[]; canEdit: boolean; yearStart: YearStart; today: string; numberStyle: NumberStyle }) {
   const { targets, projections, ...rest } = props;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <SeriesSection kind="target" points={targets} {...rest} />
       <SeriesSection kind="projection" points={projections} {...rest} />
     </div>
@@ -54,7 +55,6 @@ function SeriesSection({ kind, metric, points, canEdit, yearStart, today, number
   const w = WORDS[kind];
   const read = (s: string) => readNumber(s, numberStyle);
   const [list, setRows] = useState<Row[]>(toRows(points, numberStyle));
-  const [note, setNote] = useState("");
   const [paste, setPaste] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -82,7 +82,7 @@ function SeriesSection({ kind, metric, points, canEdit, yearStart, today, number
   });
   const save = () => start(async () => {
     try {
-      const r = await saveSeriesRows(metric.id, kind, changed.map((x) => ({ period: x.period, value: read(x.value)! })), note);
+      const r = await saveSeriesRows(metric.id, kind, changed.map((x) => ({ period: x.period, value: read(x.value)! })), "");
       if (isActionError(r)) { toast.error("Not saved", { description: r.error }); return; }
       toast.success(`${r.saved} ${r.saved === 1 ? w.one : w.many} saved`);
       setList((all) => all.map((x) => (read(x.value) !== null && x.period ? { ...x, saved: read(x.value)! } : x)));
@@ -109,15 +109,14 @@ function SeriesSection({ kind, metric, points, canEdit, yearStart, today, number
     });
   };
 
-  const heading = (
-    <div>
-      <h3 className="text-sm font-medium">{w.title}</h3>
-      <p className="text-xs text-muted-foreground">{w.use}</p>
-    </div>
-  );
+  // Folded by default only when there is nothing to show; the content stays mounted so unsaved edits survive folding.
+  const summary = points.length === 0 ? "None yet" : `${points.length} ${points.length === 1 ? "period" : "periods"}`;
+  const isOpen = points.length > 0 || (kind === "target" && canEdit);
+  const heading = <p className="text-sm text-muted-foreground">{w.use}</p>;
   if (!canEdit) {
     return (
-      <section className="space-y-2" aria-label={w.title}>
+      <FoldGroup title={w.title} summary={summary} open={isOpen}>
+       <section className="space-y-2" aria-label={w.title}>
         {heading}
         {points.length === 0 ? <p className="text-sm text-muted-foreground">{w.empty}</p> : (
           <Table className="w-full text-sm">
@@ -132,14 +131,40 @@ function SeriesSection({ kind, metric, points, canEdit, yearStart, today, number
             </TableBody>
           </Table>
         )}
-      </section>
+       </section>
+      </FoldGroup>
     );
   }
 
   return (
+    <FoldGroup title={w.title} summary={summary} open={isOpen}>
     <section className="space-y-3" aria-label={w.title}>
       {dialog}
       {heading}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => setList((r) => [...r, { key: `n${Date.now()}`, period: nextPeriod(), value: "" }])} className="max-md:min-h-11"><Plus aria-hidden /> Add row</Button>
+        <Button type="button" variant="outline" size="sm" aria-expanded={paste !== null} onClick={() => setPaste(paste === null ? "" : null)} className="max-md:min-h-11"><ClipboardPaste aria-hidden /> Paste from a spreadsheet</Button>
+        <Button type="button" size="sm" disabled={pending || changed.length === 0} onClick={save} className="ml-auto max-md:min-h-11">{changed.length ? `Save ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Saved"}</Button>
+      </div>
+      {invalid.length > 0 && <p className="text-xs text-destructive">{invalid.length} row{invalid.length === 1 ? " needs" : "s need"} a period and a number; {invalid.length === 1 ? "it is" : "they are"} not saved.</p>}
+      {paste !== null && (
+        <div className="space-y-2 rounded-[var(--radius-card)] border border-border p-3">
+          <label className="block text-xs font-medium" htmlFor={`series-paste-${kind}`}>Copy two columns, period and value, and paste them here</label>
+          <Textarea id={`series-paste-${kind}`} rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={month ? "2026-12\t140000\n2027-01\t112000" : long ? [current, shiftPeriod(current, metric.period, 1)].map((p, i) => `${p.slice(0, 7)}\t${140000 + 12000 * i}`).join("\n") : "2026-12-07\t140000"} className="fig" />
+          {preview && (preview.rows.length > 0 || preview.skipped.length > 0) && (
+            <div className="text-sm">
+              <p className="text-xs text-muted-foreground">{preview.rows.length} row{preview.rows.length === 1 ? "" : "s"} read{preview.skipped.length ? `, ${preview.skipped.length} line${preview.skipped.length === 1 ? "" : "s"} skipped` : ""}. Rows for a period already in the table replace it there.</p>
+              {preview.rows.length > 0 && (
+                <ul className="mt-1 max-h-40 overflow-y-auto text-xs">
+                  {preview.rows.map((p) => <li key={p.period} className="flex justify-between border-t border-border py-1"><span>{periodLabel(p.period, metric.period, yearStart)}</span><span className="fig">{formatValue(metric, p.value, numberStyle)}</span></li>)}
+                </ul>
+              )}
+              {preview.skipped.length > 0 && <p className="mt-1 text-xs text-destructive">Skipped: {preview.skipped.slice(0, 3).map((s) => `“${s}”`).join(", ")}{preview.skipped.length > 3 ? " …" : ""}</p>}
+              <Button type="button" size="sm" className="mt-2" disabled={!preview.rows.length} onClick={() => { merge(preview.rows); setPaste(null); }}>Add {preview.rows.length} to the table</Button>
+            </div>
+          )}
+        </div>
+      )}
       <Table className="w-full text-sm">
         <TableHeader className="text-left text-xs text-muted-foreground">
           <TableRow><TableHead className="pb-1.5 font-normal">Period</TableHead><TableHead className="pb-1.5 font-normal">{w.column}</TableHead><TableHead className="w-9"><span className="sr-only">Remove</span></TableHead></TableRow>
@@ -187,33 +212,7 @@ function SeriesSection({ kind, metric, points, canEdit, yearStart, today, number
           })}
         </TableBody>
       </Table>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={() => setList((r) => [...r, { key: `n${Date.now()}`, period: nextPeriod(), value: "" }])}><Plus aria-hidden /> Add row</Button>
-        <Button type="button" variant="outline" size="sm" aria-expanded={paste !== null} onClick={() => setPaste(paste === null ? "" : null)}><ClipboardPaste aria-hidden /> Paste from a spreadsheet</Button>
-      </div>
-      {paste !== null && (
-        <div className="space-y-2 rounded-[var(--radius-card)] border border-border p-3">
-          <label className="block text-xs font-medium" htmlFor={`series-paste-${kind}`}>Copy two columns, period and value, and paste them here</label>
-          <Textarea id={`series-paste-${kind}`} rows={4} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={month ? "2026-12\t140000\n2027-01\t112000" : long ? [current, shiftPeriod(current, metric.period, 1)].map((p, i) => `${p.slice(0, 7)}\t${140000 + 12000 * i}`).join("\n") : "2026-12-07\t140000"} className="fig" />
-          {preview && (preview.rows.length > 0 || preview.skipped.length > 0) && (
-            <div className="text-sm">
-              <p className="text-xs text-muted-foreground">{preview.rows.length} row{preview.rows.length === 1 ? "" : "s"} read{preview.skipped.length ? `, ${preview.skipped.length} line${preview.skipped.length === 1 ? "" : "s"} skipped` : ""}. Rows for a period already in the table replace it there.</p>
-              {preview.rows.length > 0 && (
-                <ul className="mt-1 max-h-40 overflow-y-auto text-xs">
-                  {preview.rows.map((p) => <li key={p.period} className="flex justify-between border-t border-border py-1"><span>{periodLabel(p.period, metric.period, yearStart)}</span><span className="fig">{formatValue(metric, p.value, numberStyle)}</span></li>)}
-                </ul>
-              )}
-              {preview.skipped.length > 0 && <p className="mt-1 text-xs text-destructive">Skipped: {preview.skipped.slice(0, 3).map((s) => `“${s}”`).join(", ")}{preview.skipped.length > 3 ? " …" : ""}</p>}
-              <Button type="button" size="sm" className="mt-2" disabled={!preview.rows.length} onClick={() => { merge(preview.rows); setPaste(null); }}>Add {preview.rows.length} to the table</Button>
-            </div>
-          )}
-        </div>
-      )}
-      <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
-        <label className="text-xs text-muted-foreground">Note, for everyone who reads it<Input placeholder={kind === "target" ? "e.g. Budget 2027" : "e.g. Plan 2027"} value={note} onChange={(e) => setNote(e.target.value)} className="mt-1 w-56" /></label>
-        <Button type="button" disabled={pending || changed.length === 0} onClick={save}>{changed.length ? `Save ${changed.length} change${changed.length === 1 ? "" : "s"}` : "Saved"}</Button>
-        {invalid.length > 0 && <span className="text-xs text-destructive">{invalid.length} row{invalid.length === 1 ? " needs" : "s need"} a period and a number; {invalid.length === 1 ? "it is" : "they are"} not saved.</span>}
-      </div>
     </section>
+    </FoldGroup>
   );
 }

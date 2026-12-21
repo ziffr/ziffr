@@ -7,7 +7,7 @@ const bought = vi.hoisted(() => ({ plan: null as unknown }));
 const billing = vi.hoisted(() => ({ owner: "me" }));
 const atOrg = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock("@ziffr/core/organisation-plan", () => ({ workspacePlanAtOrganisation: async () => atOrg.value }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn(), usePathname: () => "/settings/plan", useRouter: () => ({ back: () => {}, push: () => {} }) }));
 vi.mock("@/lib/viewer", () => ({ currentActor: async () => ({ personId: "me", role: "owner", workspaceId: "w" }) }));
 vi.mock("@/lib/auth", () => ({ isDemo: async () => false }));
 vi.mock("@ziffr/core/workspace-usage", () => ({ sizeAndUsage: async () => null, trialMetricNumbers: vi.fn(), dayWords: (d: string) => d }));

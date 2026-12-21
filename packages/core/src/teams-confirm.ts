@@ -1,5 +1,5 @@
 // Confirming a Contact's Teams connection (spec 0076, ticket #1509, with the rules and limits of Telegram, spec 0016;
-// GLOSSARY: Contact, Connector, Delivery). A form link travels in emails, so a code made on a personal form page
+// GLOSSARY: Contact, Connection, Delivery). A form link travels in emails, so a code made on a personal form page
 // connects nothing: when a Teams account sends it to the bot, Ziffr emails the address the Workspace keeps for the
 // Contact a link, and the bot tells that chat four digits that are nowhere else. Opening the link only shows what
 // confirming would do; typing the digits and pressing the page's button confirms, once, within

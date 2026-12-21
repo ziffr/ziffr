@@ -1,4 +1,4 @@
-// The Slack Connector (GLOSSARY: Connector): direct messages from the Ziffr app; answers in the thread come back.
+// The Slack Connection (GLOSSARY: Connection): direct messages from the Ziffr app; answers in the thread come back.
 // Sent for real once a workspace connects Slack (spec 0007, ../slack-send.ts); this module only words the messages.
 import { headline, type Connector } from "./types";
 

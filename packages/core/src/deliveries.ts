@@ -1,4 +1,4 @@
-// Deliveries (GLOSSARY: Delivery, Delivery Preference, Prompt): which Connector a message goes through, and what it
+// Deliveries (GLOSSARY: Delivery, Delivery Preference, Prompt): which Connection a message goes through, and what it
 // says. Every Delivery belongs to the Workspace of what it is about, and is recorded in the Outbox. Email ones are
 // also sent once mail is set up (spec 0004, mail.ts), Slack ones once the workspace connects Slack (spec 0007,
 // slack-send.ts); WhatsApp ones once it connects its own number (whatsapp-send.ts); tickets are still simulated.
@@ -188,7 +188,7 @@ export async function currentNumberIsIn(metricId: number): Promise<boolean> {
   return numberIsIn(m.workspace_id, metricId, periodStart(await workspaceToday(m.workspace_id), m.period as Period, ys));
 }
 
-/** Asks a submitter for a value through their reminder Connector (GLOSSARY: Prompt). Returns false if nobody was asked
+/** Asks a submitter for a value through their reminder Connection (GLOSSARY: Prompt). Returns false if nobody was asked
  * (no Token, a Feed, a Derived or Archived Metric), else what became of the Prompt, read back after sending.
  * With `queue`, an email is only queued, for the deliveries job to send. */
 export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean }): Promise<false | PromptOutcome> {
@@ -326,7 +326,7 @@ export async function deliverEmailNotice(ws: string, input: { recipientId: strin
   return deliverPlain(ws, "notice", { ...input, senderId: null, via: "email" });
 }
 
-/** An Alert's message (GLOSSARY: Alert) through the person's Connector: the same path as a notice, with its own kind so
+/** An Alert's message (GLOSSARY: Alert) through the person's Connection: the same path as a notice, with its own kind so
  * that nothing can answer it. It has no Action, no Prompt and no reference, and the email carries no reply address
  * (mail.ts), so a reply to it records nothing (reply-routing.ts). Returns the Delivery's id. The caller has checked, a
  * moment before, that the person may still see the Metric; `text` holds nothing of any other Metric. */
@@ -334,7 +334,7 @@ export async function deliverAlert(ws: string, input: { recipientId: string; sub
   return deliverPlain(ws, "alert", { ...input, senderId: null, alertMetricId: input.metricId, alertId: input.alertId, tellWorkflowId: input.tellWorkflowId, queue: true });
 }
 
-/** A Heads-up's message (GLOSSARY: Heads-up) through the person's Connector, by their Delivery Preference for updates: the same
+/** A Heads-up's message (GLOSSARY: Heads-up) through the person's Connection, by their Delivery Preference for updates: the same
  * path as an Alert, with its own kind, so nothing can answer it. It is about one or two Metrics, named here so that it is checked
  * again at the moment it leaves: the person must still see ALL of them (internal/delivery-send.ts). The caller has checked, a
  * moment before, that they do, and `text` holds nothing of any Metric the person may not see. Returns the Delivery's id. */
@@ -358,7 +358,7 @@ export async function deliverFilledIn(ws: string, input: { recipientId: string; 
   return deliverPlain(ws, "filled_in", { recipientId: input.recipientId, senderId: input.senderId, filledInObservationId: input.observationId, subject: input.subject, text: input.text, link: input.link, alertMetricId: input.metricId, formTokenId: input.formTokenId, queue: true });
 }
 
-/** A Test Message (GLOSSARY: Test Message; spec 0052) to the person themself, by the one Connector they test: its own kind, sent at
+/** A Test Message (GLOSSARY: Test Message; spec 0052) to the person themself, by the one Connection they test: its own kind, sent at
  * once, held by no Quiet Hours, never answerable (no reply address, no buttons). The recipient is the caller's own person id;
  * `text` is fixed words (test-message.ts), `keep` the reason it cannot go out when Ziffr knows that already. Returns the Delivery's id. */
 export async function deliverTest(ws: string, input: { recipientId: string; subject: string; text: string; via: ConnectorId; keep?: string }): Promise<number | null> {

@@ -68,8 +68,8 @@ export function didntArrive(i: CheckInput): Check[] {
       out.push({ text: i.mailReal ? `Look in the spam folder${i.email ? ` of ${i.email}` : ""}, and check it is the address you want Ziffr to use.` : "This Ziffr keeps email in the Outbox instead of sending it. Open the message there, or use the form link or paste the number.", href: null, label: null });
       if (i.mailReal && !i.repliesByEmail) out.push({ text: "Replies by email are not recorded on this Ziffr: use the link in the email.", href: null, label: null });
     }
-    if (way === "slack") out.push({ text: "Open the Ziffr app’s Messages tab in Slack. If it is not there, Slack may not know you by this address: link your Slack account.", href: "/connectors", label: "Check Slack on Connectors" });
-    if (way === "telegram") out.push({ text: "Check that Telegram is connected for you, and that you did not block the bot.", href: "/connectors", label: "Check Telegram on Connectors" });
+    if (way === "slack") out.push({ text: "Open the Ziffr app’s Messages tab in Slack. If it is not there, Slack may not know you by this address: link your Slack account.", href: "/connectors", label: "Check Slack on Connections" });
+    if (way === "telegram") out.push({ text: "Check that Telegram is connected for you, and that you did not block the bot.", href: "/connectors", label: "Check Telegram on Connections" });
   }
   out.push({ text: "Check which ways Ziffr asks you by, and that the first one works for you.", href: "/settings/deliveries", label: "Your channels" });
   if (i.quietUntil) out.push({ text: `Your Quiet Hours until ${i.quietUntil} hold it: it goes out when they end.`, href: "/settings/deliveries", label: "Quiet Hours" });

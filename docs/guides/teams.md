@@ -6,11 +6,11 @@ Ziffr can send Prompts, reminders, questions, tasks and replies as private messa
 
 ## For a Workspace Owner or Admin
 
-If your Connectors page has no Microsoft Teams box, this Ziffr has no Teams bot yet: whoever runs it sets one up once ([see below](#for-whoever-runs-the-installation); on hosted Ziffr that is its operator). The demo and a Practice Workspace never have the box. You also need your organisation's **Teams administrator**.
+If your Connections page has no Microsoft Teams box, this Ziffr has no Teams bot yet: whoever runs it sets one up once ([see below](#for-whoever-runs-the-installation); on hosted Ziffr that is its operator). The demo and a Practice Workspace never have the box. You also need your organisation's **Teams administrator**.
 
-1. Open **Connectors** and, in the **Microsoft Teams** box, choose **Download the app file**.
+1. Open **Connections** and, in the **Microsoft Teams** box, choose **Download the app file**.
 2. Your Teams administrator uploads it in the Teams admin center (**Teams apps**, then **Manage apps**) and installs it for the people concerned. It can take some minutes to appear in Teams. The file holds no secret and nothing about your Workspace.
-3. Choose **Open Teams and send**: Teams opens the chat with the Ziffr app with a `connect` message typed. Press send within ten minutes (or copy the message from **Teams didn't open?**). The app answers and the page updates by itself. Your own account is linked too only if Teams knows the sending account by the address you sign in with; otherwise you link it like everyone else, under **Connectors**. A code works once.
+3. Choose **Open Teams and send**: Teams opens the chat with the Ziffr app with a `connect` message typed. Press send within ten minutes (or copy the message from **Teams didn't open?**). The app answers and the page updates by itself. Your own account is linked too only if Teams knows the sending account by the address you sign in with; otherwise you link it like everyone else, under **Connections**. A code works once.
 
 The box then says who connected and when. **Disconnect Teams** ends it; the app stays installed in Teams until your administrator removes it. The administrator uploads the app file again only when the box shows a new app file version.
 

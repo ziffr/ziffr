@@ -25,7 +25,7 @@ export type SlackCommandOutcome = "queued" | "listed" | "switched" | "refused" |
 /** What the person is told, as plain text. */
 export type SlackCommandAnswer = { outcome: SlackCommandOutcome; text: string };
 
-const CONNECT_FIRST = "Ziffr does not know you on Slack yet. Make a code on the Connectors page in Ziffr and send it to me here in a direct message, then try again.";
+const CONNECT_FIRST = "Ziffr does not know you on Slack yet. Make a code on the Connections page in Ziffr and send it to me here in a direct message, then try again.";
 const NOT_HERE = "Ziffr is not connected to this Slack here.";
 const PRIVATE_ONLY = "Use /workspace in your direct message with Ziffr.";
 // Fixed, with no figure and no name: all a /ziffr typed in a channel is told (spec 0119).

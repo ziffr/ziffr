@@ -2,7 +2,7 @@
 
 A View Link shows one dashboard or deck to someone outside your team, such as an investor, a board member or a customer, without a login. They see that one page and cannot change or ask anything.
 
-In the app: **Connectors → Going out → Links that show data** lists the links of the Workspace. You make a link from the dashboard or deck itself.
+In the app: **Connections → Going out → Links that show data** lists the links of the Workspace. You make a link from the dashboard or deck itself.
 
 ## Make a link
 

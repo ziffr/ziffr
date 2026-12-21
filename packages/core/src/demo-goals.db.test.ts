@@ -58,7 +58,8 @@ describe("the demo's dashboard Goals", () => {
     expect(changes.rows.length).toBeGreaterThanOrEqual(2);
     const status = await checkInStatus(sara, all);
     const states = new Set(status.rows.map((r) => r.state));
-    expect(states.has("late")).toBe(true);
+    // The seeded check-in is "late" on most days but reads "due today" on the day it falls due (a Monday), so both count.
+    expect(states.has("late") || states.has("due")).toBe(true);
     expect(states.has("none")).toBe(true);
     expect(states.size).toBeGreaterThanOrEqual(3);
   });

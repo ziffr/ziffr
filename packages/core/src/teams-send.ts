@@ -1,5 +1,5 @@
-// Sending by Microsoft Teams (spec 0076, ticket #1510; GLOSSARY: Delivery, Connector, Prompt). Each Delivery goes as a
-// card in a private message from the Installation's bot, through the queue the other Connectors use: queued, claimed in
+// Sending by Microsoft Teams (spec 0076, ticket #1510; GLOSSARY: Delivery, Connection, Prompt). Each Delivery goes as a
+// card in a private message from the Installation's bot, through the queue the other Connections use: queued, claimed in
 // the database within limits, retried by the job.
 // Security: only to the account a member or Contact of the Delivery's Workspace is matched to now, in the organisation
 // that Workspace is connected to (teams-people.ts), and only to a service address on Microsoft's Bot Connector host

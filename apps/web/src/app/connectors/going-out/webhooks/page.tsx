@@ -1,4 +1,4 @@
-// Connectors → Going out → Webhooks (specs 0034, 0037, 0095; GLOSSARY: Webhook): addresses that get signed messages about
+// Connections → Going out → Webhooks (specs 0034, 0037, 0095; GLOSSARY: Webhook): addresses that get signed messages about
 // what happens in the Workspace. Security: Owners and Admins only; the demo has none, and a Trial Workspace has fewer. The
 // core checks again and returns the address masked and never a secret.
 import { listWebhooks } from "@ziffr/core/webhooks";

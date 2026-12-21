@@ -1,4 +1,4 @@
-// The words of a connection notice (GLOSSARY: Connector, Delivery; spec 0016, spec 0007): what a person is emailed when a
+// The words of a connection notice (GLOSSARY: Connection, Delivery; spec 0016, spec 0007): what a person is emailed when a
 // Telegram, Slack or Teams account is connected to them, or stops being theirs. Pure: no database. Security: whoever holds a chat account chose its name, so a name stands in these words only cleaned of
 // everything that could be an address or a link; nothing here names another person.
 
@@ -6,7 +6,7 @@
 export type ChatService = "telegram" | "slack" | "teams" | "whatsapp";
 
 const SERVICE: Record<ChatService, string> = { telegram: "Telegram", slack: "Slack", teams: "Teams", whatsapp: "WhatsApp" };
-/** What the button that disconnects one's own account is called on the Connectors page. */
+/** What the button that disconnects one's own account is called on the Connections page. */
 const OWN_DISCONNECT: Record<ChatService, string> = { telegram: "Disconnect", slack: "Disconnect my Slack account", teams: "Not me", whatsapp: "Disconnect" };
 
 /** Where the page that disconnects an account from an email's link lives, before the link's token. */
@@ -58,8 +58,8 @@ export function connectedWords(n: { service: ChatService; workspace: string; whe
   const service = SERVICE[n.service];
   const found = n.by === "email";
   const action = found
-    ? `If this is your account, there is nothing to do. If it is not, open Connectors with the workspace “${n.workspace}” chosen, choose Link another account under ${service === "Teams" ? "Microsoft Teams" : service} and send the code from your own ${service} account: it replaces this one. Tell an Owner or Admin of the workspace too; they can disconnect ${service}.`
-    : `If this was you, there is nothing to do. If it was not, ${n.disconnect ? "open the link below and press Disconnect" : `open Connectors with the workspace “${n.workspace}” chosen and choose ${OWN_DISCONNECT[n.service]} there`}, then tell an Owner or Admin of the workspace.`;
+    ? `If this is your account, there is nothing to do. If it is not, open Connections with the workspace “${n.workspace}” chosen, choose Link another account under ${service === "Teams" ? "Microsoft Teams" : service} and send the code from your own ${service} account: it replaces this one. Tell an Owner or Admin of the workspace too; they can disconnect ${service}.`
+    : `If this was you, there is nothing to do. If it was not, ${n.disconnect ? "open the link below and press Disconnect" : `open Connections with the workspace “${n.workspace}” chosen and choose ${OWN_DISCONNECT[n.service]} there`}, then tell an Owner or Admin of the workspace.`;
   return {
     subject: `${service} was connected to you in Ziffr`,
     text: [
@@ -78,7 +78,7 @@ export function summaryWords(n: { workspace: string; when: string; member: boole
     text: [
       `Telegram, Slack, Teams or WhatsApp accounts were connected to you, or moved away from you, in the workspace “${n.workspace}” more often than Ziffr emails you about one by one. The latest was on ${n.when}. For now Ziffr holds back further emails about single connections there.`,
       n.member
-        ? `Open Connectors with the workspace “${n.workspace}” chosen and check what is connected to you under Telegram, Slack, Microsoft Teams and WhatsApp. Disconnect what you did not connect, and tell an Owner or Admin of the workspace.`
+        ? `Open Connections with the workspace “${n.workspace}” chosen and check what is connected to you under Telegram, Slack, Microsoft Teams and WhatsApp. Disconnect what you did not connect, and tell an Owner or Admin of the workspace.`
         : "If you did not expect this, tell an Owner or Admin of the workspace, or the person who asks you for numbers.",
     ].join("\n\n"),
   };
@@ -92,7 +92,7 @@ export function disconnectedWords(n: { service: ChatService; workspace: string; 
     text: [
       `On ${n.when}, the ${service} account connected to you in the workspace “${n.workspace}” was connected to someone else there. Ziffr no longer sends it your messages or takes your answers from it.`,
       n.member
-        ? `If you did not expect this, tell an Owner or Admin of the workspace. To connect an account again, open Connectors with the workspace “${n.workspace}” chosen.`
+        ? `If you did not expect this, tell an Owner or Admin of the workspace. To connect an account again, open Connections with the workspace “${n.workspace}” chosen.`
         : "If you did not expect this, tell an Owner or Admin of the workspace, or the person who asks you for numbers. To connect an account again, use your personal form.",
     ].join("\n\n"),
   };

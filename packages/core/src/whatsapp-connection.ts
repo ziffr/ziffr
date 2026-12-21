@@ -1,4 +1,4 @@
-// Connecting WhatsApp (spec 0075, ticket 2; GLOSSARY: Connector, Workspace, Workspace Role). Each Workspace brings its
+// Connecting WhatsApp (spec 0075, ticket 2; GLOSSARY: Connection, Workspace, Workspace Role). Each Workspace brings its
 // own Meta account: an Owner or Admin enters the app's ID and secret and a system user's token, Ziffr checks them with
 // Meta, picks the number, subscribes the app to the WhatsApp account and points the account's webhook at Ziffr. Nobody
 // else pays and nothing is shared between Workspaces. The app secret and the token are sealed with the Workspace Key, as
@@ -43,7 +43,7 @@ export type WhatsAppConnectResult =
   | { result: "connected"; /** Set where the number changed: people's earlier links were removed and they must link again. */ linksRemoved?: true; say?: string }
   | { result: "needs"; needs: "waba" | "number" | "pin"; say: string; numbers?: { id: string; display: string }[] };
 
-/** One line of the checklist on the Connectors page. */
+/** One line of the checklist on the Connections page. */
 export type ChecklistItem = { key: "credentials" | "number" | "webhook" | "templates" | "last_send"; label: string; state: "done" | "todo" | "waiting"; fix: string | null };
 
 /** What a hosted Organisation's WhatsApp comes to for one person here: whether the Organisation holds a connection, whether
@@ -354,7 +354,7 @@ export async function setWhatsAppCap(actor: Actor, cap: number): Promise<void> {
   await audit(actor, { kind: "whatsapp.cap_changed", object: { type: "workspace", id: actor.workspaceId }, details: { cap } });
 }
 
-/** The connection's checklist for the Connectors page: credentials, number, webhook, templates and last send, each done or
+/** The connection's checklist for the Connections page: credentials, number, webhook, templates and last send, each done or
  * with what to fix. Never a secret. Everyone learns whether it is connected; only Owners and Admins learn the rest. */
 export async function getWhatsAppStatus(actor: Actor): Promise<WhatsAppStatus> {
   const canManage = needsOwnerOrAdmin(actor);

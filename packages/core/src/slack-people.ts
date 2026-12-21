@@ -1,4 +1,4 @@
-// Who people are on Slack (spec 0007, ticket #102; GLOSSARY: Connector, Contact, Workspace). A Delivery by Slack goes
+// Who people are on Slack (spec 0007, ticket #102; GLOSSARY: Connection, Contact, Workspace). A Delivery by Slack goes
 // only to a member or Contact of its workspace, to a Slack user of the connected Slack workspace who is neither
 // deleted nor a bot. A member is found by their proven address, or by a code they send the bot themselves; a Contact
 // by the address the workspace keeps for them. A stored Slack handle is never used: display names in Slack are
@@ -197,7 +197,7 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
   return w?.name ?? "Ziffr";
 }
 
-/** How the actor is known on the connected Slack workspace, for their Connectors page: linked by a code, found by
+/** How the actor is known on the connected Slack workspace, for their Connections page: linked by a code, found by
  * address, or not yet. */
 export async function mySlackLink(actor: Actor): Promise<"code" | "email" | null> {
   const { data } = await db().from("slack_links").select("matched_by").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();

@@ -1,4 +1,4 @@
-// /api/confirm-teams/{token} (spec 0076, with the rules of spec 0016; GLOSSARY: Contact, Connector): the link in the
+// /api/confirm-teams/{token} (spec 0076, with the rules of spec 0016; GLOSSARY: Contact, Connection): the link in the
 // email Ziffr sends to the address it keeps for a Contact whose code from their personal form reached the bot. The page
 // asks for the four digits the Ziffr app sent to that Teams chat; what it does and shows is in connect-confirm-page.
 import { confirmTeams, teamsConfirmView } from "@ziffr/core/teams-confirm";

@@ -1,4 +1,4 @@
-// "Send to yourself" in a Practice Workspace (spec 0063, #1271; GLOSSARY: Practice Workspace, Connector): its person
+// "Send to yourself" in a Practice Workspace (spec 0063, #1271; GLOSSARY: Practice Workspace, Connection): its person
 // switches email, Slack and Telegram on for themself, each by itself and off by default. Switching one on records the one
 // place it may reach (the sign-in address verified then; the chat account linked first afterwards), and everything that
 // sends compares where a message would really go with it (practice.ts).

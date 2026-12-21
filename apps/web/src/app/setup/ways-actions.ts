@@ -1,7 +1,7 @@
 "use server";
-// The Ways in and out step's actions (spec 0052, ticket 8; GLOSSARY: Setup Guide, Delivery Preference, Connector): each
+// The Ways in and out step's actions (spec 0052, ticket 8; GLOSSARY: Setup Guide, Delivery Preference, Connection): each
 // calls the core with the current person. The other presses of the step (Turn on Telegram, Connect my Telegram, Link my
-// Slack, Send me a test) are the Connectors page's own actions; only what is new for the guide is here.
+// Slack, Send me a test) are the Connections page's own actions; only what is new for the guide is here.
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { refuseInDemo } from "@ziffr/core/demo";

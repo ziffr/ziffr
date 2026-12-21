@@ -2,7 +2,6 @@
 // signing in. The code in the address is the credential; no words from the address are ever shown (ticket 183). While
 // a request for an earlier period waits, the form starts at that period. On a phone it is the short Record a value flow
 // (spec 0055): the same page, narrowed by CSS.
-import { BackLink } from "@/components/back-link";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -69,8 +68,6 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   return (
     <LookScope look={look} className="layout-public rounded-2xl p-2 sm:p-6">
     <div>
-      {/* Opened from the Schedule: a way back to it, only for an address inside the Schedule. */}
-      <BackLink back={(await searchParams)?.back} />
       <div className="rounded-2xl border bg-background p-4 shadow-sm sm:p-6">
         <BrandBar look={look} plain className="mb-4" />
         <SubmitForm

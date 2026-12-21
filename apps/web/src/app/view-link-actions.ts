@@ -1,6 +1,6 @@
 "use server";
 // View Links (GLOSSARY: View Link): made, listed and revoked by the owner of the dashboard or deck, through the core;
-// Owners and Admins may also revoke any of the Workspace from Connectors → Going out.
+// Owners and Admins may also revoke any of the Workspace from Connections → Going out.
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";

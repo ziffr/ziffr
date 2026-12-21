@@ -69,7 +69,7 @@ describe("buttons on Telegram", () => {
     expect(tg.of("answerCallbackQuery").length).toBeGreaterThanOrEqual(4);
   });
 
-  it("stops Prompts on Telegram with the button, tells the owner, and starts them again on the Connectors page", async () => {
+  it("stops Prompts on Telegram with the button, tells the owner, and starts them again on the Connections page", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner");
     await setTelegramEnabled(w.actor(sara), true);

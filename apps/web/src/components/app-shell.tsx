@@ -21,6 +21,7 @@ import { useOpenPanel, writePanel } from "@/lib/panel-param";
 import { GuideProvider, HelpButton, useOpenHelp } from "@/components/help-panel";
 import { SetupOpener, SetupProvider, type SetupState } from "@/components/setup-panel";
 import { Wordmark } from "@/components/wordmark";
+import { PageTrail, TrailProvider } from "@/components/page-trail";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarInset, SidebarItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { signOut } from "@/app/auth-actions";
@@ -117,6 +118,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
     <TooltipProvider delay={300}>
       <SetupProvider value={setup}>
       <SlideOverProvider>
+      <TrailProvider>
       <GuideProvider value={guide}>
       <SetupOpener />
       <SidebarProvider defaultCollapsed={collapsed}>
@@ -167,6 +169,8 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           </header>
           {banners}
           <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 sm:px-6 md:pt-2 md:pb-10">
+            {/* The one trail and Back button of every page (nothing on Home); pages draw none of their own. */}
+            <PageTrail nav={{ workspace, settings }} />
             {/* The Settings page's own grouped list, or the list of Your settings; the pages of the Workspace group carry none. */}
             {inSettings(path, settings) ? (
               <div className="grid gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
@@ -184,6 +188,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
         <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} upgrade={upgrade} />
       </SidebarProvider>
       </GuideProvider>
+      </TrailProvider>
       </SlideOverProvider>
       </SetupProvider>
     </TooltipProvider>

@@ -132,7 +132,7 @@ Nothing on this screen asks anyone for a value at once. The list of steps then g
 | Someone who makes a Workspace, the first or one more (**New workspace**) | First Steps, one for each Workspace. |
 | Someone who becomes an Owner of that Workspace while a step is still open | The same line, and Home leads them to First Steps once. |
 | An **Admin** | Nothing: no guide and no line. |
-| Owners and Admins of a Workspace made before First Steps, or imported from a Workspace Export | Nothing. The old address `/setup` leads to **Connectors** or **Members and Groups** where it asked for one of them, and otherwise Home. |
+| Owners and Admins of a Workspace made before First Steps, or imported from a Workspace Export | Nothing. The old address `/setup` leads to **Connections** or **Members and Groups** where it asked for one of them, and otherwise Home. |
 | An invited **Member** | Home, with the short [Setup Guide](#the-setup-guide) one tap away in the Next step card. |
 | A **Guest** | Nothing. |
 | The demo and a Practice Workspace | Never. |
@@ -169,7 +169,7 @@ On a phone the fields and buttons are 44 px tall with 16 px text (so Safari does
 
 **How should you be asked?** is your own choice: **Ask me by** takes up to three ways in order, from the ones that work here, saved only for you. The step ticks once you have saved a way that works here, or a Test Message to you was sent.
 
-Owners and Admins connect Slack, Telegram and the other ways for the Workspace under **Workspace → Connectors** (see [Connectors](16-workspace-settings.md#connectors)).
+Owners and Admins connect Slack, Telegram and the other ways for the Workspace under **Workspace → Connections** (see [Connections](16-workspace-settings.md#connections)).
 
 ### The Setup line and opening by itself
 
@@ -259,7 +259,7 @@ After you sign in on a phone, a short hint titled **Add Ziffr to your home scree
 
 ## Screens made for a larger screen
 
-A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, **Who gets what** under Connectors, Starter Kits, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it.
+A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, **Who gets what** under Connections, Starter Kits, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it.
 
 The note offers up to two things:
 
@@ -277,7 +277,7 @@ From 640 pixels wide, such as on a laptop, the note is not shown.
 ## What to do next
 
 - **Bring in numbers from other systems.** Ask whoever looks after your systems to set up a Feed for numbers that already live in your CRM, shop or data warehouse. See [Connecting Ziffr](04-connecting.md).
-- **Connect Slack.** If your team works in Slack, an Owner or Admin connects it under [Connectors → Apps](app:/connectors).
+- **Connect Slack.** If your team works in Slack, an Owner or Admin connects it under [Connections → Channels](app:/connectors).
 - **Show the numbers outside.** Send investors or advisors a View Link to a dashboard.
 - **Set up your look.** Owners and Admins add your logo, colours and fonts as a Theme.
 
@@ -291,10 +291,10 @@ From 640 pixels wide, such as on a laptop, the note is not shown.
 | Make slides | **Decks** |
 | Find out what drives a number | **Analyze** |
 | Invite someone | [Workspace → Members and Groups](app:/team) |
-| Connect a chat app | [Connectors → Apps](app:/connectors) |
-| Bring numbers in from a program | [Connectors → Coming in](app:/connectors/coming-in) |
+| Connect a chat app | [Connections → Channels](app:/connectors) |
+| Bring numbers in from a program | [Connections → Coming in](app:/connectors/coming-in) |
 | Make a key for a program of mine | Your own menu → [Your settings → Access Keys](app:/settings/keys) (not for Guests) |
-| See what Ziffr sent | [Connectors → Going out](app:/connectors/going-out) |
+| See what Ziffr sent | [Connections → Going out](app:/connectors/going-out) |
 | Choose how Ziffr reaches me, or say I am away | Your own menu in the sidebar → **Your channels** |
 | Change my name | Your own menu in the sidebar → **Your profile** |
 | See who changed access | **Workspace → Audit log** (Owners and Admins) |

@@ -1,4 +1,4 @@
-// The apps of Connectors → Apps that need no panel of their own (GLOSSARY: Connector): email, and a chat app that
+// The apps of Connections → Channels that need no panel of their own (GLOSSARY: Connection): email, and a chat app that
 // cannot be set up from this page. Whether a way is real comes from the core's whatWorksHere (spec 0021), so the page
 // says what the queue does. Installation Admins get a link to where a missing one is set up (#532).
 import Link from "next/link";
@@ -8,7 +8,7 @@ import type { WayState } from "@ziffr/core/what-works-here";
 import { ChannelRow, TAP, type ChannelId } from "./channel-row";
 import { OptedOutNote } from "./opted-out";
 
-/** Each Connector's icon, also for the Outbox. */
+/** Each Connection's icon, also for the Outbox. */
 export const ICON: Record<ConnectorId, typeof Mail> = { slack: MessageSquare, email: Mail, teams: MessagesSquare, telegram: Send, whatsapp: MessageCircle, tickets: Ticket };
 
 /** The setup page of each chat app on the docs site: fixed public addresses, the same for everyone who sees it. */

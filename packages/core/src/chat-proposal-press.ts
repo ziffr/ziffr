@@ -1,4 +1,4 @@
-// The press of Yes or No on a Chat Proposal in a chat app (spec 0123, "Confirm"; GLOSSARY: Chat Proposal, Actor, Connector).
+// The press of Yes or No on a Chat Proposal in a chat app (spec 0123, "Confirm"; GLOSSARY: Chat Proposal, Actor, Connection).
 // Slack, Telegram and Teams show a proposal with two buttons; WhatsApp has none and takes a typed yes that quotes the proposal.
 // This module is what the four adapters share: the button's data, how a press is read, how a proposal is shown (and ended as "not
 // shown" where the send fails) and how a press is answered. It decides nothing about who may confirm: the Actor is always the

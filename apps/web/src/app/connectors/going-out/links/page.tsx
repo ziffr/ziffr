@@ -1,4 +1,4 @@
-// Connectors → Going out → Links that show data (specs 0027, 0095; GLOSSARY: View Link, Calendar Link,
+// Connections → Going out → Links that show data (specs 0027, 0095; GLOSSARY: View Link, Calendar Link,
 // Spreadsheet Link): who has one, and revoking it. Security: Owners and Admins only; the addresses themselves are never
 // returned, and a View Link names only what the person may see (the core decides).
 import { redirect } from "next/navigation";

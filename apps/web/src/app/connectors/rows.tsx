@@ -1,4 +1,4 @@
-// GLOSSARY: Connector. The one card of plain rows on a Connectors tab, and the way back from a row's own page (spec 0095).
+// GLOSSARY: Connection. The one card of plain rows on a Connections tab, and the way back from a row's own page (spec 0095).
 // Security: a row only draws what its page hands it. Each page decides by the person's role which rows exist and what a
 // status says, from the same core reads as before, so a row never tells anyone more than they could see.
 import Link from "next/link";
@@ -9,8 +9,8 @@ export function Rows({ children }: { children: React.ReactNode }) {
   return <ul className="stock max-w-3xl divide-y divide-border overflow-hidden rounded-[var(--radius-card)]">{children}</ul>;
 }
 
-/** One row: name, short status, chevron; `action` is a word before the chevron, `id` an anchor old links land on. */
-export function Row({ href, title, status, action, id }: { href: string; title: string; status: string; action?: string; id?: string }) {
+/** One row: name, short status, chevron; `action` is a word before the chevron, `id` an anchor old links land on, `below` what sits under the row (not inside its link). */
+export function Row({ href, title, status, action, id, below }: { href: string; title: string; status: string; action?: string; id?: string; below?: React.ReactNode }) {
   return (
     <li id={id}>
       <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-3 text-sm hover:bg-muted/40">
@@ -18,12 +18,13 @@ export function Row({ href, title, status, action, id }: { href: string; title: 
         {action && <span className="shrink-0 font-medium">{action}</span>}
         <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </Link>
+      {below}
     </li>
   );
 }
 
 const BACK = {
-  apps: { href: "/connectors", label: "Apps" },
+  apps: { href: "/connectors", label: "Channels" },
   "coming-in": { href: "/connectors/coming-in", label: "Coming in" },
   "going-out": { href: "/connectors/going-out", label: "Going out" },
   messages: { href: "/connectors/going-out/messages", label: "Messages to people" },

@@ -1,4 +1,4 @@
-// POST /api/teams/messages (spec 0076, ticket #1507; GLOSSARY: Connector): where Microsoft's Bot Connector sends the
+// POST /api/teams/messages (spec 0076, ticket #1507; GLOSSARY: Connection): where Microsoft's Bot Connection sends the
 // Teams bot's activities. While Teams is off there is nothing here (404). The token is checked before the body is
 // read (403), the body is read up to 256 KB (413), and each activity is claimed once in the core: a repeat is
 // answered like the first and does nothing. Nothing of any Workspace is ever in an answer: a card's button gets the

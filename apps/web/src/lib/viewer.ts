@@ -8,6 +8,8 @@ import { redirect } from "next/navigation";
 import type { Actor, WorkspaceRoleName } from "@ziffr/core/actor";
 import { touchWorkspace } from "@ziffr/core/unused-workspaces";
 import { closedWorkspacesOf } from "@ziffr/core/workspace-closed";
+import { membershipOf } from "@ziffr/core/workspace-row";
+import "./request-memo";
 import { db } from "./db";
 import { isDemo, personFor, sessionUser, showcaseVisit } from "./auth";
 
@@ -81,6 +83,7 @@ export async function actorIn(workspaceId: string): Promise<Actor> {
 
 /** The person looking when there is one with a Workspace, else null: for a page that opens without signing in (the form
  * link), so it never sends anyone to sign in. */
+// uncached: a thin wrapper over the cached currentActor
 export async function optionalActor(): Promise<Actor | null> {
   if (!(await isDemo())) {
     if (await showcaseVisit()) return currentActor();
@@ -94,7 +97,7 @@ export async function optionalActor(): Promise<Actor | null> {
  * request: the shell and the page both ask, and each ask was a read of the membership (React cache, one render only). */
 export const currentActor = cache(async (): Promise<Actor> => {
   const [personId, workspaceId] = await Promise.all([viewerId(), currentWorkspaceId()]);
-  const { data } = await db.from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
+  const data = await membershipOf(workspaceId, personId);
   if (!data) throw new Error("Not a member of this workspace.");
   // A signed-in person's page or action is use of the Workspace (spec 0029); the demo's visitors are nobody.
   if (!(await isDemo())) await touchWorkspace(workspaceId);

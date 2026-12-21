@@ -1,5 +1,5 @@
 "use server";
-// Connectors (GLOSSARY: Connector, Delivery, Delivery Preference): thin calls into the core. In the demo anyone may
+// Connections (GLOSSARY: Connection, Delivery, Delivery Preference): thin calls into the core. In the demo anyone may
 // play the recipient on Slack, email, WhatsApp or a ticket system (@ziffr/core/demo-channels); elsewhere those refuse.
 import * as optOut from "@ziffr/core/email-opt-out";
 import * as slackConnection from "@ziffr/core/slack-connection";
@@ -271,7 +271,7 @@ export async function simulateReply(deliveryId: number, text: string) {
 }
 
 /** Records the recipient's answer where the Delivery reached them (demo only, where visitors may change it, spec 0051): in the
- * Thread, as the real Connector does. Nothing is sent. The text goes through the text rules first. */
+ * Thread, as the real Connection does. Nothing is sent. The text goes through the text rules first. */
 export async function recordSimulatedReply(deliveryId: number, text: string) {
   return attempt(() => inDemoVisit("connector-actions:recordSimulatedReply", async (visiting) => {
     const r = await demo.recordSimulatedReply(await currentActor(), Number(deliveryId), demoTextForVisit(visiting, String(text ?? ""), "message"));
@@ -314,7 +314,7 @@ export async function askForMissingValues() {
 }
 
 /** Records the submitter's answer to a Prompt where it reached them (demo only, where visitors may change it, spec 0051): through
- * intake, as the real Connector does. Nothing is sent. The text goes through the text rules first. */
+ * intake, as the real Connection does. Nothing is sent. The text goes through the text rules first. */
 export async function recordSimulatedPromptAnswer(deliveryId: number, text: string) {
   return attempt(() => inDemoVisit("connector-actions:recordSimulatedPromptAnswer", async (visiting) => {
     const r = await demo.recordSimulatedPromptAnswer(await currentActor(), Number(deliveryId), demoTextForVisit(visiting, String(text ?? ""), "message"));

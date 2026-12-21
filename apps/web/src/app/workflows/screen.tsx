@@ -158,7 +158,7 @@ export function WorkflowsScreen({ viewer, people, feeds = [], metrics, workflows
               onChange={(a) => { const next = { ...cfg, asking: a }; if (!a) delete next.asking; setCfg(next); }} />
 
             <ol id="workflow-steps" className="relative mt-6 scroll-mt-4 space-y-3 before:absolute before:top-4 before:bottom-4 before:left-[19px] before:w-px before:bg-[var(--border)]">
-              <Node icon={Send} title="Ask" text="When the period ends, ask each submitter through their connector. While someone is away, their stand-in is asked.">
+              <Node icon={Send} title="Ask" text="When the period ends, ask each submitter in the way each one chose. While someone is away, their stand-in is asked.">
                 {cfg.asking && <p className="mt-1 text-xs text-muted-foreground"><AskingSentence asking={cfg.asking} clock={clock} /></p>}
               </Node>
               {steps.map((s, i) => (

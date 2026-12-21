@@ -1,4 +1,4 @@
-// Connectors → Who gets what (GLOSSARY: Delivery Preference): the table of choices; the core decides whose rows are visible.
+// Connections → Who gets what (GLOSSARY: Delivery Preference): the table of choices; the core decides whose rows are visible.
 import { currentActor } from "@/lib/viewer";
 import { getProfiles } from "@/lib/data";
 import { connectorsView } from "@ziffr/core/page-data";

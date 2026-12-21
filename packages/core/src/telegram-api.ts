@@ -1,4 +1,4 @@
-// The Telegram Bot API (spec 0016; GLOSSARY: Connector). Every call Ziffr makes to Telegram goes through here, to
+// The Telegram Bot API (spec 0016; GLOSSARY: Connection). Every call Ziffr makes to Telegram goes through here, to
 // https://api.telegram.org or the self-hoster's ZIFFR_TELEGRAM_API_URL (a Bot API server of their own), never to an
 // address taken from data. The bot token is part of every request's path, so no address and no error text that
 // could carry it is ever logged or kept: an error keeps only Telegram's numeric code. The token is the one in effect

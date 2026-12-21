@@ -1,4 +1,4 @@
-// When a connection notice is sent (GLOSSARY: Connector, Delivery; spec 0016, spec 0007). Pure: no database.
+// When a connection notice is sent (GLOSSARY: Connection, Delivery; spec 0016, spec 0007). Pure: no database.
 // An account a person has not been emailed about in the last day is announced. Emails about one they were told about
 // already are held to a few an hour and a day. Above a higher number of notices of any kind, one summary email says that
 // single ones are held back, at most once an hour, so the number of emails stays bounded and the person still hears.

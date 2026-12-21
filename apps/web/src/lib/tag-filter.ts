@@ -1,6 +1,7 @@
 // The filters of the Metrics list (Tag, Origin, Kind) live in the address. The Tag filter (GLOSSARY: Tag; spec 0038): `?tag=finance&tag=monthly` shows the
 // Metrics that carry all of them, so a filtered list can be bookmarked and shared. The address is untrusted input: it is
 // cut to a few short words here and compared by the core against the Tags the person sees, never built into a query.
+import { DEFAULT_SORT } from "@/lib/metric-sort";
 import { TAG_NAME_MAX, TAGS_PER_METRIC, normaliseTagName } from "@ziffr/pack/tag-names";
 
 /** The Tag words of an address's `tag` parameter: normalised, without repeats (ignoring case), at most as many as a Metric carries. */
@@ -21,7 +22,7 @@ export const MADE_HERE = "here";
 export type MetricKind = "values" | "calculated";
 
 /** The filters beside the Tag filter, each one choice or none. */
-export type MoreFilters = { origin?: string | null; kind?: MetricKind | null; sort?: string | null; reverse?: boolean; q?: string };
+export type MoreFilters = { origin?: string | null; kind?: MetricKind | null; updated?: Recency | null; sort?: string | null; reverse?: boolean; q?: string };
 
 const first = (param: string | string[] | undefined) => (Array.isArray(param) ? param[0] : param);
 
@@ -34,6 +35,28 @@ export function originFromParam(param: string | string[] | undefined): string | 
 export function kindFromParam(param: string | string[] | undefined): MetricKind | null {
   const kind = first(param);
   return kind === "values" || kind === "calculated" ? kind : null;
+}
+
+/** The Updated filter's values: how long ago a Metric's latest value is. */
+export type Recency = "week" | "month" | "quarter" | "older" | "none";
+
+/** The words of each range. */
+export const RECENCY_LABEL: Record<Recency, string> = { week: "Last 7 days", month: "Last 30 days", quarter: "Last 90 days", older: "Older than 90 days", none: "No value yet" };
+
+/** The `updated` parameter of an address; any other word is no filter. */
+export function recencyFromParam(param: string | string[] | undefined): Recency | null {
+  const v = first(param);
+  return v === "week" || v === "month" || v === "quarter" || v === "older" || v === "none" ? v : null;
+}
+
+const DAY = 86_400_000;
+/** How long ago the start of a Metric's latest period is, as a range: `latest` and `today` are yyyy-mm-dd, null for no value. A range holds the shorter ones too (the last 90 days include the last 7), except the two that stand alone. Pure. */
+export function recencyMatches(range: Recency, latest: string | null, today: string): boolean {
+  if (range === "none") return latest === null;
+  if (latest === null) return false;
+  const days = Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${latest}T00:00:00Z`)) / DAY);
+  if (Number.isNaN(days)) return false;
+  return range === "week" ? days <= 7 : range === "month" ? days <= 30 : range === "quarter" ? days <= 90 : days > 90;
 }
 
 /** One choice of the Origin or Kind filter, with how many Metrics of this view it has. */
@@ -52,8 +75,9 @@ export function tagFilterHref(tags: readonly string[], archived = false, more: M
   for (const t of tags) q.append("tag", t);
   if (more.origin) q.set("origin", more.origin);
   if (more.kind) q.set("kind", more.kind);
-  // The default order (creation order) stays out of the address.
-  if (more.sort && more.sort !== "created") {
+  if (more.updated) q.set("updated", more.updated);
+  // The default order (newest first) stays out of the address.
+  if (more.sort && more.sort !== DEFAULT_SORT) {
     q.set("sort", more.sort);
     if (more.reverse) q.set("order", "reverse");
   }

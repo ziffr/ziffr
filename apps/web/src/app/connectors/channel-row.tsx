@@ -1,4 +1,4 @@
-// One app on its page under Connectors → Apps (GLOSSARY: Connector): every channel is built the same way, so it is read at a
+// One app on its page under Connections → Channels (GLOSSARY: Connection): every channel is built the same way, so it is read at a
 // glance: name, one status, one sentence, then what is set for the Workspace and what is the person's own. It only lays
 // out what it is given; who sees which part is decided by the page and the core.
 import { Mail, MessageCircle, MessageSquare, MessagesSquare, Send } from "lucide-react";

@@ -174,7 +174,7 @@ export async function assertMayLeave(workspaceId: string, way: WayOut, reaches: 
 /** Refuses to set up a way to oneself that is not switched on, saying where it is switched on. */
 export async function assertWayOpen(workspaceId: string, way: SelfWay): Promise<void> {
   if (await isShowcaseWorkspace(workspaceId)) throw new PracticeRefused(SHOWCASE_REFUSED);
-  if (!(await wayOpen(workspaceId, way))) throw new PracticeRefused("This is a Practice Workspace: switch this way on under Connectors, Send to yourself, first.");
+  if (!(await wayOpen(workspaceId, way))) throw new PracticeRefused("This is a Practice Workspace: switch this way on under Connections, Send to yourself, first.");
 }
 
 /** Whether an address is under the reserved name .invalid, which can never be routed: a made-up person's address. The

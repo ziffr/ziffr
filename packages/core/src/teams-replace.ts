@@ -1,4 +1,4 @@
-// Changing a card Ziffr sent to Microsoft Teams (spec 0076, ticket #1511; GLOSSARY: Delivery, Connector): once it was
+// Changing a card Ziffr sent to Microsoft Teams (spec 0076, ticket #1511; GLOSSARY: Delivery, Connection): once it was
 // answered, here or on another way, it shows what was recorded and holds no field or button any more.
 import { db } from "./db";
 import { heldBack } from "./practice";

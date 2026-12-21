@@ -1,5 +1,5 @@
 "use client";
-// Ask me now (spec 0021): the Metric's current Prompt to its owner at once, on their own Connector. An entry of the
+// Ask me now (spec 0021): the Metric's current Prompt to its owner at once, on their own Connection. An entry of the
 // Metric page's ⋯ menu; this is what pressing it does.
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { toast } from "sonner";
@@ -12,7 +12,7 @@ export async function askNow(metricId: number): Promise<void> {
     if (isActionError(r)) { toast.error(r.error); return; }
     // Nothing leaves by a way they stopped: say so, with the way to switch it on.
     if (r.stopped) {
-      const [place, href] = r.connector === "email" ? ["Emails", "/settings/emails"] : ["Connectors", "/connectors"];
+      const [place, href] = r.connector === "email" ? ["Emails", "/settings/emails"] : ["Connections", "/connectors"];
       toast.error(`Not sent. ${r.note}`, { description: `Switch them on under ${place}, then ask again.`, action: { label: place, onClick: () => window.location.assign(href) } });
       return;
     }

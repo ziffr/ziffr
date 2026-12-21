@@ -2,6 +2,9 @@
 // "Add up Metrics" (GLOSSARY: Total; spec 0058, "Team totals"): the form for a Total over Metrics the person owns or
 // edits. Only the choices the core listed come here (id, name, period, unit, format, Aggregation). Once one is picked,
 // only those that go with it can be added; the core checks all of it again and its refusal is shown in its own words.
+import { otherNamesFromLines } from "@ziffr/core/other-names";
+import { DescriptionFields } from "./description-fields";
+import { WayChoice } from "./calculated-tabs";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -17,13 +20,12 @@ import type { TotalChoice } from "@ziffr/core/total-page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { periodChoices } from "../period-choices";
 
 const number = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /** The form: a name, the Metrics to add up, from when they count and what the Total aims at. */
-export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[]; yearStart: YearStart; today: string }) {
+export function TotalForm({ choices, yearStart, today  }: { choices: TotalChoice[]; yearStart: YearStart; today: string  }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[
   const full = picked.length >= TOTAL_MAX_PARTS;
   return (
     <form
-      className="grid gap-6 lg:grid-cols-[1fr_20rem]"
+      className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
@@ -43,7 +45,7 @@ export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[
         start(async () => {
           setError(null);
           try {
-            const made = await createTotal({ name: text("name"), description: text("description"), parts: picked, from: text("from") || null, targets, targetMin: number(text("target_min")), targetMax: number(text("target_max")) });
+            const made = await createTotal({ name: text("name"), description: text("description"), calculationNote: text("calculation_note") || null, otherNames: otherNamesFromLines(text("other_names")), parts: picked, from: text("from") || null, targets, targetMin: number(text("target_min")), targetMax: number(text("target_max")) });
             if (isActionError(made)) { setError(made.error); return; }
             router.push(`/metrics/${made.slug}?created=1`);
           } catch {
@@ -52,6 +54,13 @@ export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[
         });
       }}
     >
+      <div className="flex flex-wrap items-center gap-2">
+        <WayChoice />
+        <Button type="submit" className="max-sm:min-h-11" disabled={pending || picked.length === 0}>Create metric</Button>
+        <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>
+      </div>
+      <p className="-mt-3 text-sm text-muted-foreground">Adds up a list of Metrics you can add to or end later, such as every salesperson&rsquo;s Commit. Past totals stay.</p>
+      {error && <p role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
       <div className="space-y-6">
         <section className="stock rounded-[var(--radius-card)] p-5">
           <h2 className="mb-4 font-medium">What is it?</h2>
@@ -60,16 +69,13 @@ export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[
               <Label htmlFor="total-name" className="mb-1.5 block">Name</Label>
               <Input id="total-name" name="name" required maxLength={120} placeholder="e.g. Commit, whole team" className="max-sm:min-h-11 max-sm:text-base" />
             </div>
-            <div>
-              <Label htmlFor="total-description" className="mb-1.5 block">Description</Label>
-              <Textarea id="total-description" name="description" rows={2} placeholder="What is it, and why does it matter?" className="max-sm:text-base" />
-            </div>
+            <DescriptionFields id="total" />
           </div>
         </section>
 
         <section className="stock rounded-[var(--radius-card)] p-5">
           <h2 className="mb-1 font-medium">Which Metrics does it add up?</h2>
-          <p className="mb-4 text-xs text-muted-foreground">Metrics you own or edit that share a period, unit, number format and Aggregation. You can add and end them later.</p>
+          <p className="mb-4 text-xs text-muted-foreground">Metrics you own or edit that share a period, unit, number format and Aggregation. You can add and end them later. Whoever you share the total with sees a period&rsquo;s sum only if they may see every Metric counted in it.</p>
           {choices.length === 0 ? (
             <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-4 text-sm">
               You have no Metric to add up yet. <Link href="/metrics/new?scratch=1" className="underline">Make one first</Link>.
@@ -114,15 +120,6 @@ export function TotalForm({ choices, yearStart, today }: { choices: TotalChoice[
           )}
         </section>
       </div>
-      <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-        <div className="stock rounded-[var(--radius-card)] p-4 text-sm">
-          <div className="font-medium">Who sees its numbers</div>
-          <p className="mt-1 text-muted-foreground">You own it. Whoever you share it with sees a period’s sum only if they may see every Metric counted in it, unless you decide otherwise on its page.</p>
-        </div>
-        {error && <p role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-        <Button type="submit" size="lg" className="w-full max-sm:min-h-11" disabled={pending || picked.length === 0}>Create metric</Button>
-        <Link href="/metrics/new" className={buttonVariants({ variant: "ghost", className: "w-full max-sm:min-h-11" })}>Cancel</Link>
-      </aside>
     </form>
   );
 }

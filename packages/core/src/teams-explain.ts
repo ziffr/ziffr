@@ -1,5 +1,5 @@
 // What the Teams app says about itself, so a private chat is not met with silence (tickets #2169, #2170, spec 0076;
-// GLOSSARY: Connector, Quick add): when it is added, where it does not know the account, and to a greeting or a call for
+// GLOSSARY: Connection, Quick add): when it is added, where it does not know the account, and to a greeting or a call for
 // help.
 // Security: the body of a request is not signed, so these words name no Workspace, person or number. They go only to
 // the private chat the activity came from, at the service address the token names (sendTeams), and at most
@@ -20,7 +20,7 @@ export const TEAMS_EXPLAINS_PER_HOUR = 3;
 
 /** What the app says to an account it does not know, also where no Workspace is connected to the organisation: one text,
  * so nobody can tell from it whether an organisation uses Ziffr. */
-export const TEAMS_EXPLAIN_UNKNOWN = "Hello! I don’t know yet who you are in Ziffr. In Ziffr, open Connectors and, under Microsoft Teams, choose “Open Teams and send”. If you only have a personal form link, choose “Link my Teams account” on that form. If you find no Microsoft Teams there, ask an Owner or Admin.";
+export const TEAMS_EXPLAIN_UNKNOWN = "Hello! I don’t know yet who you are in Ziffr. In Ziffr, open Connections and, under Microsoft Teams, choose “Open Teams and send”. If you only have a personal form link, choose “Link my Teams account” on that form. If you find no Microsoft Teams there, ask an Owner or Admin.";
 
 /** The greeting: what the app can and cannot do. `takes` says a value may be sent unasked. */
 export const teamsGreeting = (takes: boolean): string => [

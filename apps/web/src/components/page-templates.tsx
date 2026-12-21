@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-/** What every page template takes: the title, a line under it, the page's actions and, two levels down or more, the trail. */
+/** What every page template takes: the title, a line under it, the page's actions. The trail and Back come from the shell. */
 export type PageTemplateProps = {
   title: React.ReactNode;
   sub?: React.ReactNode;
@@ -17,15 +17,12 @@ export type PageTemplateProps = {
   besideTitle?: boolean;
   /** Buttons and links of the whole page; one `default` button at most. */
   actions?: React.ReactNode;
-  /** A `Breadcrumb` above the title. */
-  trail?: React.ReactNode;
   children: React.ReactNode;
 };
 
-function Head({ title, sub, keepOnPhone, actions, trail, besideTitle }: Omit<PageTemplateProps, "children">) {
+function Head({ title, sub, keepOnPhone, actions, besideTitle }: Omit<PageTemplateProps, "children">) {
   return (
     <>
-      {trail && <div className="mb-2">{trail}</div>}
       <PageHeader title={title} sub={sub} keepOnPhone={keepOnPhone} besideTitle={besideTitle}>{actions}</PageHeader>
     </>
   );

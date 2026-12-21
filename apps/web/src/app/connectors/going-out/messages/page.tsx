@@ -1,4 +1,4 @@
-// Connectors → Going out → Messages to people (spec 0095; GLOSSARY: Outbox, Delivery Preference): a Guest has the Outbox only.
+// Connections → Going out → Messages to people (spec 0095; GLOSSARY: Outbox, Delivery Preference): a Guest has the Outbox only.
 import { currentActor } from "@/lib/viewer";
 import { Row, Rows, SubPage } from "../../rows";
 

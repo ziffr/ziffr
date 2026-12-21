@@ -73,7 +73,7 @@ const BUTTONS: [RegExp, string][] = [
   [/^\/api\/confirm-teams\//, "Check the request"],
   [/^\/api\/disconnect-chat\//, "Not you? Disconnect it"],
   [/^\/api\/unsubscribe\/again\//, "Get them again"],
-  [/^\/connectors/, "Open Connectors"],
+  [/^\/connectors/, "Open Connections"],
   [/^\/v\//, "Open the dashboard"],
   [/^\/dashboards\/\d+\/snapshots\//, "Open the Snapshot"],
   [/^\/dashboards\//, "Open the dashboard"],

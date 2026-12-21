@@ -1,4 +1,4 @@
-// Every live View Link of a Workspace, for Connectors → Going out (spec 0095, ticket 3; GLOSSARY: View Link, Workspace
+// Every live View Link of a Workspace, for Connections → Going out (spec 0095, ticket 3; GLOSSARY: View Link, Workspace
 // Role): Owners and Admins see that a link exists and can revoke it. Their Role shows them nothing more of what it shows:
 // the dashboard's or deck's name only where they may see that object (Shares, Groups), the link's own name only where
 // they made it or own the object, as on the Content page. Never the address, its hash, an object id or a number.

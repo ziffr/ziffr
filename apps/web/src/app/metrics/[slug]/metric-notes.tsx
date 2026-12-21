@@ -49,18 +49,24 @@ type Of = NoteNumbers & { metric: Pick<Metric, "slug" | "period"> };
 
 /** The newest note under the latest value, with the way to the others and the history; for who may write one and finds
  * none, the way to add it. Nothing for anyone else. */
-export function LatestNote({ notes: { latest, last }, yearStart, metric, numberStyle }: Of & { notes: MetricNotes; yearStart: YearStart }) {
+export function LatestNote({ notes: { latest, last }, yearStart, metric, numberStyle, addNoteBelow }: Of & { notes: MetricNotes; yearStart: YearStart; /** The Overview's figures carry the "Add note" link themselves (`addNoteLink`), so it is not drawn twice. */ addNoteBelow?: boolean }) {
   if (!latest || !last) return null;
   const label = periodLabel(last, metric.period, yearStart);
   const [newest, ...others] = latest.current;
   const href = notesUrl(metric.slug, last);
-  if (!newest) return latest.mayWrite ? <div><Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}><StickyNote aria-hidden /> Add note on {label}</Link></div> : null;
+  if (!newest) return latest.mayWrite && !addNoteBelow ? <div><Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}><StickyNote aria-hidden /> Add note on {label}</Link></div> : null;
   return (
     <PageCard title={`Note on ${label}`}>
       <ValueNoteText note={newest} metric={metric} numberStyle={numberStyle} />
       <Link href={href} className={`${link} mt-1`}>{others.length ? `${others.length} more, and the history` : latest.mayWrite ? "Add or change notes" : "Open this period"}</Link>
     </PageCard>
   );
+}
+
+/** The way to add a note on the latest period, for who may write one where there is none yet; null otherwise. */
+export function addNoteLink({ latest, last }: MetricNotes, metric: Pick<Metric, "slug" | "period">, yearStart: YearStart): { href: string; label: string } | null {
+  if (!latest || !last || latest.current[0] || !latest.mayWrite) return null;
+  return { href: notesUrl(metric.slug, last), label: periodLabel(last, metric.period, yearStart) };
 }
 
 // A period's note in a list: the newest, cut to a few lines, and the way to the rest.

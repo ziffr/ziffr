@@ -1,4 +1,4 @@
-// Updates from Telegram (spec 0016, tickets #25 and #27; GLOSSARY: Connector, Delivery). Telegram sends every update
+// Updates from Telegram (spec 0016, tickets #25 and #27; GLOSSARY: Connection, Delivery). Telegram sends every update
 // to the webhook with the secret only it and Ziffr know (or polling fetches them on a laptop). Each update is claimed
 // by its update_id before anything else, so a retry changes nothing. Here: linking with /start, /stop, the bot being
 // blocked, and replies: a reply to a sent Delivery, from the Telegram account that Delivery's recipient connected,
@@ -129,7 +129,7 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
   if (start) {
     const silent = await quiet(userId);
     if (!start[1]) {
-      if (!silent) await telegramSay(chatId, "Hello! To get Ziffr messages here, choose “Connect Telegram” in Ziffr: on the Connectors page, or on your personal form.");
+      if (!silent) await telegramSay(chatId, "Hello! To get Ziffr messages here, choose “Connect Telegram” in Ziffr: on the Connections page, or on your personal form.");
       return none("hint");
     }
     // The Installation Settings page's round trip test: a code of its own shape, never a Workspace link. It is
@@ -166,7 +166,7 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
     if (await quiet(userId)) return none("too_many");
     // An account nobody linked gets the one plain line, naming no Workspace and no Metric (spec 0119).
     if (ziffr && !(await telegramKnows(userId, chatId))) {
-      await telegramSay(chatId, "I do not know you yet. Link your account first: choose “Connect Telegram” in Ziffr, on the Connectors page or on your personal form.", Number(msg.message_id) || undefined);
+      await telegramSay(chatId, "I do not know you yet. Link your account first: choose “Connect Telegram” in Ziffr, on the Connections page or on your personal form.", Number(msg.message_id) || undefined);
       return none("hint");
     }
     await telegramSay(chatId, "To answer, reply to the message you are answering: swipe it to the left, or press and hold it and choose Reply.", Number(msg.message_id) || undefined);
@@ -310,7 +310,7 @@ async function pressed(cq: Obj, userId: number, effects: { submission?: Submissi
   if (m[1] === TELEGRAM_BUTTONS.stop && OPT_OUT_KINDS.includes(d.kind)) {
     const { data: added } = await db().from("telegram_opt_outs").upsert({ workspace_id: d.workspace_id, person_id: d.recipient_id }, { onConflict: "workspace_id,person_id", ignoreDuplicates: true }).select("person_id");
     if (added?.length) await tellOwnersOfStop(d.workspace_id, d.recipient_id, "telegram");
-    await answerIn(d.workspace_id as string, chatId, "Stopped: no more requests for numbers or reminders on Telegram from this workspace. Turn them on again on the Connectors page in Ziffr.", messageId);
+    await answerIn(d.workspace_id as string, chatId, "Stopped: no more requests for numbers or reminders on Telegram from this workspace. Turn them on again on the Connections page in Ziffr.", messageId);
     return at("stopped", "Stopped.");
   }
   return at("ignored");

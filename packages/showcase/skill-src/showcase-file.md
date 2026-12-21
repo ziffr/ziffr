@@ -104,7 +104,7 @@ Rules of the interview: never invent a real person, company, address or figure (
 - Allowed range rule: ask once, in the numbers topic, whether a Metric has a hard lowest or highest value (a share is 0 to 100, a count never below 0). Write it as `allowedMin` and `allowedMax` on that Metric, and leave both out when they are not sure. Never on a Total or a calculated Metric, and never outside its `targets`: the build leaves such a range out and says so.
 - Comments (`//`, `/* */`) are allowed; trailing commas are not. Fill the `meta` block (name, version, author, licence). The file belongs to its author: it stays in their own private git repository; only the format and tools are MIT.
 - Made-up everything: no real people, companies, figures or addresses. Every address ends in `.invalid`.
-- Never write a secret, key, token or password. Feeds and Connectors are intent only; the file holds no key.
+- Never write a secret, key, token or password. Feeds and Connections are intent only; the file holds no key.
 - A Derived Metric's formula names Metrics by `id`: `{gross-profit}`.
 - Metrics owned and shared: say nothing and everyone sees their Workspace; write `shares` only for exceptions.
 - Offers between Workspaces are built. An offered Metric on a widget (`"<workspace>/<metric>"`) is built by the Runner on a Dashboard widget (spec 0100): the Offer must exist and the receiving Workspace must be a member; see the Fund example. Decks and analyses are not built yet. An Offer may carry `"allowCalculations": true`; then a Metric of the receiving Workspace may have a `formula` with `{<workspace>/<metric>}` (for example ARR per head). It needs the switch, may not be offered on or carry an Alert, and cannot yet sit on a Dashboard, Deck or Share.

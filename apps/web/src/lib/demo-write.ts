@@ -19,6 +19,7 @@ import { currentActor } from "./viewer";
 
 /** Runs a server action's work as the demo's rules ask: see the module's comment. `operation` is the action's key in
  * demo-changes.ts ("canvas-actions:placeWidget"); an action that is not open there gets no visit's scope. */
+// uncached: runs a write for the visitor, per call
 export async function asVisitor<T>(operation: string, work: (who: DemoRequester | null) => Promise<T>): Promise<T> {
   const actor = await currentActor();
   if (actor.workspaceId !== DEMO_WORKSPACE_ID || !demoAllows(operation)) return work(null);

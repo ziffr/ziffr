@@ -1,4 +1,4 @@
-// Where a Prompt can reach a person (GLOSSARY: Prompt, Connector): reads what the pure decision (prompt-route.ts)
+// Where a Prompt can reach a person (GLOSSARY: Prompt, Connection): reads what the pure decision (prompt-route.ts)
 // needs, for the one place a Prompt's Delivery is made (deliveries.ts) and for the Metric page's preview.
 import { db } from "./db";
 import { addressIn, inboundEnabled, initialMailState } from "./mail";

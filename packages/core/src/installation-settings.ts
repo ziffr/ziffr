@@ -508,7 +508,7 @@ async function slackSaved(newSigningSecret: boolean): Promise<SaveOutcome> {
   const settings = await settingsInEffect();
   if (!slackEnabled(settings)) return { notice: "Saved. Slack works once all three values are set.", warning: null };
   const verify = newSigningSecret ? " In Slack, open the app's App Manifest page and choose Verify next to the events address; this page then says Slack reached it." : "";
-  return { notice: `Saved.${verify} Then an Owner or Admin of a Workspace chooses Add to Slack on its Connectors page.`, warning: null };
+  return { notice: `Saved.${verify} Then an Owner or Admin of a Workspace chooses Add to Slack on its Connections page.`, warning: null };
 }
 
 /** Asks Telegram about the bot in effect, registers the webhook again, and says how it stands, for an Installation

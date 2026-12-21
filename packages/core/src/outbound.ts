@@ -1,4 +1,4 @@
-// The sending queue of every real Connector (spec 0004, spec 0007; GLOSSARY: Delivery, Connector). A Delivery is
+// The sending queue of every real Connection (spec 0004, spec 0007; GLOSSARY: Delivery, Connection). A Delivery is
 // queued when its Connector really sends it (email once mail is set up, Slack once the workspace is connected,
 // Telegram once the workspace turned it on, Teams once it is connected to its organisation) and
 // stays in the Outbox otherwise. Each Connector sends its own; this only says which one sends which Delivery.

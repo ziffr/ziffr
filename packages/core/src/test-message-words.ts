@@ -3,7 +3,7 @@
 // parts are the Workspace's name and the way, and a reason names no address, account, token or other person.
 import type { ConnectorId } from "./connectors/types";
 
-/** The ways a Test Message can go: the Connectors that reach a person. */
+/** The ways a Test Message can go: the Connections that reach a person. */
 export const TEST_WAYS = ["email", "slack", "telegram"] as const;
 /** One way a Test Message goes. */
 export type TestWay = (typeof TEST_WAYS)[number];
@@ -16,11 +16,11 @@ export const NO_WAY_HERE = {
   mail: "This Ziffr has no mail server yet. Whoever runs it adds one on the Installation settings page.",
   address: "There is no usable email address for you here.",
   slackApp: "This Ziffr has no Slack app yet. Whoever runs it adds one on the Installation settings page.",
-  slackWorkspace: "This Workspace is not connected to Slack yet. An Owner or Admin adds it on the Connectors page.",
-  slackPerson: "Slack does not know you yet. Link your Slack account on the Connectors page.",
+  slackWorkspace: "This Workspace is not connected to Slack yet. An Owner or Admin adds it on the Connections page.",
+  slackPerson: "Slack does not know you yet. Link your Slack account on the Connections page.",
   telegramBot: "This Ziffr has no Telegram bot yet. Whoever runs it adds one on the Installation settings page.",
-  telegramWorkspace: "Telegram is not turned on in this Workspace. An Owner or Admin turns it on on the Connectors page.",
-  telegramPerson: "You have not connected Telegram yet. Connect it on the Connectors page.",
+  telegramWorkspace: "Telegram is not turned on in this Workspace. An Owner or Admin turns it on on the Connections page.",
+  telegramPerson: "You have not connected Telegram yet. Connect it on the Connections page.",
 } as const;
 
 /** The most Test Messages one person sends by one way in a window. */

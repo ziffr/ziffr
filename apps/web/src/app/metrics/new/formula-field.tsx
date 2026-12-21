@@ -9,6 +9,8 @@ import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ListTree } from "lucide-react";
+import { MetricsSidePanel } from "@/components/metrics-side-panel";
 import { cn } from "@/lib/utils";
 
 const PICK = "rounded-full max-md:min-h-11 pointer-coarse:min-h-11";
@@ -33,6 +35,8 @@ export function FormulaField({ choices, value, onChange, describedBy }: { choice
   // A function chosen: the next Metric picked goes inside it, as change({slug}).
   const [wrap, setWrap] = useState<Wrap | null>(null);
   const [large, setLarge] = useState(false);
+  // The list of Metrics beside the form; on a phone it covers half the screen, so it closes after each pick.
+  const [listing, setListing] = useState(false);
   // Grows with the text where the browser cannot size a field to its content by itself.
   useLayoutEffect(() => {
     const el = box.current;
@@ -53,6 +57,7 @@ export function FormulaField({ choices, value, onChange, describedBy }: { choice
   const pick = (slug: string) => {
     insert(wrap ? `${wrap}({${slug}})` : `{${slug}}`);
     setWrap(null);
+    if (window.matchMedia?.("(max-width: 639px)").matches) setListing(false);
   };
   const line = formulaLine(value, choices);
   // A press on a pick leaves the cursor, and a phone's keyboard, where they are.
@@ -62,9 +67,14 @@ export function FormulaField({ choices, value, onChange, describedBy }: { choice
       <div className={cn(large && "sticky top-0 z-10 bg-card py-2 lg:top-4 lg:self-start")}>
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <Label htmlFor="derived-formula">Formula</Label>
-          <Button type="button" variant="ghost" size="sm" className="max-md:min-h-11 pointer-coarse:min-h-11" aria-controls="derived-formula" aria-expanded={large} onClick={() => setLarge(!large)}>
-            {large ? "Make smaller" : "Enlarge"}
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button type="button" variant="outline" size="sm" className="max-md:min-h-11 pointer-coarse:min-h-11" aria-pressed={listing} onClick={() => setListing(!listing)}>
+              <ListTree aria-hidden /> Metrics
+            </Button>
+            <Button type="button" variant="ghost" size="sm" className="max-md:min-h-11 pointer-coarse:min-h-11" aria-controls="derived-formula" aria-expanded={large} onClick={() => setLarge(!large)}>
+              {large ? "Make smaller" : "Enlarge"}
+            </Button>
+          </div>
         </div>
         <Textarea
           id="derived-formula" name="formula" required maxLength={500} rows={2} ref={box} value={value} onChange={(e) => onChange(e.target.value)}
@@ -91,16 +101,7 @@ export function FormulaField({ choices, value, onChange, describedBy }: { choice
         </div>
       </div>
       <div className={cn("mt-3 space-y-3", large && "lg:mt-0 lg:py-2")}>
-        <div>
-          <div className="mb-1.5 text-xs font-medium text-muted-foreground">Metrics</div>
-          <div className="flex flex-wrap gap-1.5">
-            {choices.map((c) => (
-              <Button key={c.slug} type="button" variant="outline" size="sm" onMouseDown={keepCursor} onClick={() => pick(c.slug)} className={cn(PICK, "h-auto min-h-7 max-w-full py-1 text-left whitespace-normal")}>
-                <span className="min-w-0 break-words">{c.name} <span className="text-muted-foreground">· {PERIOD_LABEL[c.period].toLowerCase()}</span></span>
-              </Button>
-            ))}
-          </div>
-        </div>
+        <MetricsSidePanel open={listing} onOpenChange={setListing} hint={wrap ? `Pick a Metric to put inside ${wrap}( ).` : "Pick a Metric to put it into the formula where the cursor is."} items={choices.map((c) => ({ key: c.slug, name: c.name, detail: PERIOD_LABEL[c.period] }))} onPick={pick} />
         <p className="text-xs text-muted-foreground">
           To compare with the period before, press <code>change( )</code> or <code>prev( )</code> and then a Metric. <code>change({"{odometer}"})</code> is this period&rsquo;s value minus the previous period&rsquo;s, <code>prev({"{odometer}"})</code> the previous period&rsquo;s value. For example <code>change({"{odometer}"}) / 7</code> gives the kilometres a day from a weekly reading. A Metric like this is shown by its own period only.
         </p>

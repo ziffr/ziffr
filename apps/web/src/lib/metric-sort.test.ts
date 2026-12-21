@@ -8,8 +8,8 @@ describe("the Metrics list's order", () => {
   it("takes only known words from the address", () => {
     expect(sortFromParam("due")).toBe("due");
     expect(sortFromParam(["name", "due"])).toBe("name");
-    expect(sortFromParam("; drop table")).toBe("created");
-    expect(sortFromParam(undefined)).toBe("created");
+    expect(sortFromParam("; drop table")).toBe("newest");
+    expect(sortFromParam(undefined)).toBe("newest");
     expect(reverseFromParam("reverse")).toBe(true);
     expect(reverseFromParam("x")).toBe(false);
   });

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "@ziffr/core/actor";
 
 const view = vi.hoisted(() => ({ value: null as unknown, error: null as unknown, screens: true }));
-vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); } }));
+vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, usePathname: () => "/organisation/plan", useRouter: () => ({ back: () => {}, push: () => {} }) }));
 vi.mock("@/lib/viewer", () => ({ currentActor: async () => ({ personId: "me", workspaceId: "w", role: "owner" }) }));
 vi.mock("@ziffr/core/organisations", () => ({ organisationOfWorkspaceId: async () => ({ id: "o", name: "Acme" }) }));
 vi.mock("@ziffr/core/organisation-gate", () => ({ organisationAdminScreensOn: async () => view.screens }));

@@ -1,9 +1,9 @@
-// Connectors (GLOSSARY: Connector): the plug-in point between Ziffr and outside systems, both ways.
+// Connections (GLOSSARY: Connection): the plug-in point between Ziffr and outside systems, both ways.
 // A connector says what it can do and how a Delivery looks there. Adding Teams, Jira or SMS means
 // adding one module like these and registering it in ./index.ts. Pure: no server or React code.
 import type { Profile } from "../types";
 
-/** The Connectors Ziffr knows. */
+/** The Connections Ziffr knows. */
 export type ConnectorId = "slack" | "email" | "whatsapp" | "tickets" | "telegram" | "teams";
 /** values: receives observations (a Source); reminders, actions: sends them; replies: answers come back; status: a task's state stays in step. */
 export type Capability = "values" | "reminders" | "actions" | "replies" | "status";
@@ -52,7 +52,7 @@ export type Connector = {
   sourceId?: "slack" | "mail" | "web_form" | "telegram" | "teams" | "whatsapp";
 };
 
-/** Each capability in words for the Connectors page. */
+/** Each capability in words for the Connections page. */
 export const CAPABILITY_LABEL: Record<Capability, string> = {
   values: "Receives values",
   reminders: "Sends reminders",

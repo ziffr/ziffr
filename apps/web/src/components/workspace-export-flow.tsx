@@ -166,7 +166,7 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
           <div className="space-y-2 rounded-[var(--radius-card)] border border-border bg-card p-4">
             <h3 className="text-base font-semibold">Afterwards, make these again</h3>
             <p className="text-muted-foreground">They cannot be in a file, so nothing stops working by surprise later.</p>
-            <ul className="list-disc space-y-1 pl-5"><li>Feed Keys: open each Feed and make a new key where you use it.</li><li>Connector links, such as Slack or Teams: connect them again in Settings.</li><li>Webhooks and Access Keys: make new ones where you need them.</li></ul>
+            <ul className="list-disc space-y-1 pl-5"><li>Feed Keys: open each Feed and make a new key where you use it.</li><li>Connection links, such as Slack or Teams: connect them again in Settings.</li><li>Webhooks and Access Keys: make new ones where you need them.</li></ul>
           </div>
           <Button type="button" variant="outline" className="min-h-11" onClick={() => { setChecked(null); setStep(1); }}>Export another selection</Button>
         </div>

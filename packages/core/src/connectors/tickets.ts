@@ -1,4 +1,4 @@
-// The ticket-system Connector (GLOSSARY: Connector): a task becomes a ticket, replies become comments, closing the
+// The ticket-system Connection (GLOSSARY: Connection): a task becomes a ticket, replies become comments, closing the
 // ticket marks the task done. PROTOTYPE: simulated, a generic ticket system.
 import { headline, type Connector } from "./types";
 

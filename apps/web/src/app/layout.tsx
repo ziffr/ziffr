@@ -76,11 +76,9 @@ import { Wordmark } from "@/components/wordmark";
 import { HomeScreenHint } from "@/components/home-screen-hint";
 import { appearanceFor, appearanceForPerson } from "@/lib/appearance";
 import type { Appearance } from "@ziffr/core/appearance";
-import { PracticeBar } from "@/components/practice-bar";
 import { SlideOverProvider } from "@/components/slide-over-host";
 import { atAdminAddress, signedInActor } from "@/lib/installation";
 import { installationHref } from "@ziffr/core/admin-address";
-import { panelHref } from "@/lib/panel-routes";
 import { SITE_URL } from "@/lib/sign-in";
 import { signOut } from "@/app/auth-actions";
 import { isPracticeWorkspace } from "@ziffr/core/practice";
@@ -239,7 +237,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const banners = (
     <>
       {showcase && <ShowcaseBar showcase={showcase.name} person={profiles.find((p) => p.id === viewer)?.name ?? ""} partner={showcase.partner} talkTo={showcase.talkTo} />}
-      {practice && <PracticeBar startOver={installationAdmin ? panelHref("practice") : null} />}
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
         ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} boxed={upgrade?.kind === "trial"} />

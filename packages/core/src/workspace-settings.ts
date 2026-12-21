@@ -6,6 +6,7 @@ import { Forbidden, type Actor } from "./actor";
 import { DEFAULT_ATTAINMENT_METHOD, isAttainmentMethod, type AttainmentMethod } from "./attainment-method";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { assertNotMadeUp } from "./made-up-person";
 import { isNumberStyle, numberStyleForCountry, type NumberStyle } from "./number-style";
 import { ANSWER_LANGUAGES, answerLanguagesForCountry, checkAnswerLanguages, monthFirstIn } from "./numbers/languages";
@@ -23,7 +24,7 @@ async function assertManages(actor: Actor, what: string): Promise<void> {
 
 /** The workspace's name. */
 export async function workspaceName(actor: Actor): Promise<string> {
-  const { data } = await db().from("workspaces").select("name").eq("id", actor.workspaceId).single();
+  const data = await workspaceSettingsOf(actor.workspaceId);
   return String(data?.name ?? "");
 }
 
@@ -36,6 +37,7 @@ export async function renameWorkspace(actor: Actor, name: unknown): Promise<void
   if ([...clean].length > MAX_WORKSPACE_NAME) throw new Error(`Keep the name to ${MAX_WORKSPACE_NAME} characters.`);
   const before = await workspaceName(actor);
   const { error } = await db().from("workspaces").update({ name: clean }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The name could not be saved.");
   if (before !== clean) await audit(actor, { kind: "workspace.renamed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before, to: clean } });
 }
@@ -58,6 +60,7 @@ export async function setWorkspaceProfile(actor: Actor, input: unknown): Promise
   const p = r.profile;
   const before = await workspaceProfile(actor);
   const { error } = await db().from("workspaces").update({ industry: p.industry, segment: p.segment, country: p.country, currency: p.currency, employee_band: p.employeeBand, revenue_band: p.revenueBand }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The profile could not be saved.");
   // Only values from the fixed lists, so the details hold nothing a person typed.
   const changed = (Object.keys(p) as (keyof WorkspaceProfile)[]).filter((k) => before[k] !== p[k]);
@@ -70,7 +73,7 @@ export async function setWorkspaceProfile(actor: Actor, input: unknown): Promise
 export type WorkspaceNumberStyle = { style: NumberStyle; chosen: boolean; fromCountry: string | null };
 
 async function numberStyleIn(workspaceId: string): Promise<WorkspaceNumberStyle> {
-  const { data } = await db().from("workspaces").select("number_style, country").eq("id", workspaceId).maybeSingle();
+  const data = await workspaceSettingsOf(workspaceId);
   if (isNumberStyle(data?.number_style)) return { style: data.number_style, chosen: true, fromCountry: null };
   // Only a country from the list counts, the same check the Workspace Profile is read back through.
   const country = typeof data?.country === "string" && (COUNTRIES as readonly string[]).includes(data.country) ? data.country : null;
@@ -95,6 +98,7 @@ export async function setNumberStyle(actor: Actor, style: unknown): Promise<Numb
   const before = await numberStyleIn(actor.workspaceId);
   if (before.chosen && before.style === style) return style;
   const { error } = await db().from("workspaces").update({ number_style: style }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The Number Style could not be saved.");
   // One of the four keys, or null for a style that followed the country (or the default, without one): nothing a
   // person typed.
@@ -108,7 +112,7 @@ export async function setNumberStyle(actor: Actor, style: unknown): Promise<Numb
 export type WorkspaceAnswerLanguages = { languages: string[]; chosen: boolean; fromCountry: string | null };
 
 async function answerLanguagesIn(workspaceId: string): Promise<WorkspaceAnswerLanguages & { country: string | null }> {
-  const { data } = await db().from("workspaces").select("answer_languages, country").eq("id", workspaceId).maybeSingle();
+  const data = await workspaceSettingsOf(workspaceId);
   const country = typeof data?.country === "string" && (COUNTRIES as readonly string[]).includes(data.country) ? data.country : null;
   // A stored code Ziffr no longer has words for is left out; with none left, the country decides again.
   const stored = Array.isArray(data?.answer_languages) ? (data.answer_languages as unknown[]).filter((c): c is string => typeof c === "string" && Object.hasOwn(ANSWER_LANGUAGES, c)) : [];
@@ -138,6 +142,7 @@ export async function setAnswerLanguages(actor: Actor, input: unknown): Promise<
   const before = await answerLanguagesIn(actor.workspaceId);
   if (before.chosen && before.languages.join() === languages.join()) return languages;
   const { error } = await db().from("workspaces").update({ answer_languages: languages }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The Answer Languages could not be saved.");
   // Codes from the list only, or null for languages that followed the country (or the default, without one):
   // nothing a person typed.
@@ -148,7 +153,7 @@ export async function setAnswerLanguages(actor: Actor, input: unknown): Promise<
 /** The Attainment method of a workspace (GLOSSARY: Attainment), for code that has already checked who may see it:
  * what Metrics without one of their own are computed with. */
 export async function attainmentMethodOf(workspaceId: string): Promise<AttainmentMethod> {
-  const { data } = await db().from("workspaces").select("attainment_method").eq("id", workspaceId).maybeSingle();
+  const data = await workspaceSettingsOf(workspaceId);
   return isAttainmentMethod(data?.attainment_method) ? data.attainment_method : DEFAULT_ATTAINMENT_METHOD;
 }
 
@@ -165,6 +170,7 @@ export async function setAttainmentMethod(actor: Actor, method: unknown): Promis
   const before = await attainmentMethodOf(actor.workspaceId);
   if (before === method) return method;
   const { error } = await db().from("workspaces").update({ attainment_method: method }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The Attainment method could not be saved.");
   // Two keys, nothing a person typed.
   await audit(actor, { kind: "workspace.attainment_method_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before, to: method } });
@@ -175,8 +181,7 @@ export async function setAttainmentMethod(actor: Actor, method: unknown): Promis
  * Quick add), for code that has already checked who is asking. On unless switched off; a read that fails is an error,
  * never "on". */
 export async function quickAddOf(workspaceId: string): Promise<boolean> {
-  const { data, error } = await db().from("workspaces").select("quick_add").eq("id", workspaceId).maybeSingle();
-  if (error) throw new Error("The Quick add setting could not be read.");
+  const data = await workspaceSettingsOf(workspaceId);
   return data?.quick_add === true;
 }
 
@@ -193,6 +198,7 @@ export async function setQuickAdd(actor: Actor, on: unknown): Promise<boolean> {
   const before = await quickAddOf(actor.workspaceId);
   if (before === on) return on;
   const { error } = await db().from("workspaces").update({ quick_add: on }).eq("id", actor.workspaceId);
+  settingsChanged();
   if (error) throw new Error("The Quick add setting could not be saved.");
   // Two words, nothing a person typed.
   await audit(actor, { kind: "workspace.quick_add_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before ? "on" : "off", to: on ? "on" : "off" } });

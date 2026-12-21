@@ -22,9 +22,8 @@ describe("page templates", () => {
   });
 
   it("names the aside of a detail page and draws none when there is nothing for it", () => {
-    const out = html(<DetailPage title="Revenue" trail={<nav aria-label="breadcrumb">Metrics</nav>} aside="notes" asideLabel="About this metric">chart</DetailPage>);
+    const out = html(<DetailPage title="Revenue" aside="notes" asideLabel="About this metric">chart</DetailPage>);
     expect(out).toContain('<aside aria-label="About this metric"');
-    expect(out.indexOf("breadcrumb")).toBeLessThan(out.indexOf("<h1"));
     expect(html(<DetailPage title="Revenue">chart</DetailPage>)).not.toContain("<aside");
   });
 

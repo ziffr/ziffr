@@ -4,7 +4,7 @@ The **GitHub Feed** (`packages/feed-github`, MIT like the other packages for pro
 
 ## Set it up in four steps
 
-1. **Add the GitHub Starter Kit** in Ziffr. Create a Feed in it and a Feed Key for that Feed (Connectors, Coming in, Feeds). Copy the key; it is shown once. Make that Feed the **Submitter** of the Metrics, so nobody is asked for them.
+1. **Add the GitHub Starter Kit** in Ziffr. Create a Feed in it and a Feed Key for that Feed (Connections, Coming in, Feeds). Copy the key; it is shown once. Make that Feed the **Submitter** of the Metrics, so nobody is asked for them.
 2. **Copy the workflow file into your repository.** It is one file, [`ziffr-github-feed.yml`](../../packages/feed-github/templates/ziffr-github-feed.yml); save it as `.github/workflows/ziffr-github-feed.yml`. Then, in the repository under Settings, Secrets and variables, Actions: add the secret `ZIFFR_FEED_KEY` (the key you copied) and the variable `ZIFFR_URL` (the address of your Ziffr, such as `https://app.ziffr.net`; an address is not a secret). The file asks for the version `0.34.0` of the Feed, the first release that has it; change that number when you want a newer one.
 3. **Only for visitors, clones and security: a token of your own.** GitHub shows visits and clones only to people who can push, and the token every Action gets cannot read them. Make a fine-grained token (GitHub, Settings, Developer settings) for this one repository only, with read access to Administration and nothing else, and store it as the secret `ZIFFR_TRAFFIC_TOKEN`. Without it everything else still arrives.
 4. **Run it once with history.** In the repository open Actions, choose "Ziffr GitHub Feed", Run workflow and enter 52 as the history. Your dashboard fills the same day. After that it runs by itself every day and when you publish a release.
@@ -95,7 +95,7 @@ Pulls of the image `ghcr.io/ziffr/ziffr` are not here. GitHub's API shows a pack
 
 ## Set it up, once (the owner)
 
-1. In the Workspace that should hold the numbers, open Connectors → Coming in → Feeds, create a Feed named "GitHub" and a Feed Key for it. Copy the key; it is shown once.
+1. In the Workspace that should hold the numbers, open Connections → Coming in → Feeds, create a Feed named "GitHub" and a Feed Key for it. Copy the key; it is shown once.
 2. Create the Metrics above (the first five are enough to start) with the period day, the slugs as listed, and the Feed as Submitter, with its API Source on. Do not set a Due Date for the Feed's Submission.
 3. Add the Feed Key to this repository as the Actions secret `ZIFFR_DOGFOOD_FEED_KEY` (Settings, Secrets and variables, Actions).
 

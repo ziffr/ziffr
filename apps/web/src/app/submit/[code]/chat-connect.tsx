@@ -1,5 +1,5 @@
 "use client";
-// The block a Contact's personal form page shows for a chat Connector (GLOSSARY: Contact, Connector): connected, why it
+// The block a Contact's personal form page shows for a chat Connection (GLOSSARY: Contact, Connection): connected, why it
 // cannot be started from here, the one-time link to open, or the button that makes it. Telegram and WhatsApp differ only
 // in their words and in the action that makes the link; the confirmation by email is the same.
 import { shown, unwrap } from "@/lib/action-error";

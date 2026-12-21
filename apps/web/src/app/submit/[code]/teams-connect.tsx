@@ -1,5 +1,5 @@
 "use client";
-// Microsoft Teams on a personal form page (spec 0076, ticket #1509; GLOSSARY: Contact, Connector): the Contact whose
+// Microsoft Teams on a personal form page (spec 0076, ticket #1509; GLOSSARY: Contact, Connection): the Contact whose
 // form it is makes a one-time code, sends it to the Ziffr app from their own account, and confirms by an email Ziffr
 // sends to the address it keeps for them. Where no such email can go, the page says why and who can help instead. A
 // form cannot disconnect: removing the app in Teams does.

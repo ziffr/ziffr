@@ -1,4 +1,4 @@
-// Connecting Slack (spec 0007, ticket #101; GLOSSARY: Connector, Workspace, Workspace Role). An Owner or Admin connects
+// Connecting Slack (spec 0007, ticket #101; GLOSSARY: Connection, Workspace, Workspace Role). An Owner or Admin connects
 // one Slack workspace with "Add to Slack" (OAuth v2) and can disconnect it. The bot token is sealed before it is
 // stored (secrets.ts) and only the core's Slack sending opens it: no loader returns it, no page sees it.
 import { assertNotMadeUp } from "./made-up-person";
@@ -367,7 +367,7 @@ export async function useSlackHere(actor: Actor, on: boolean): Promise<void> {
   }
 }
 
-/** Whether Slack is set up, and the connected Slack workspace's name, for the Connectors page. Never the token or the install row; a Guest gets no name. */
+/** Whether Slack is set up, and the connected Slack workspace's name, for the Connections page. Never the token or the install row; a Guest gets no name. */
 export async function slackConnection(actor: Actor): Promise<SlackConnectionView> {
   const org = await organisationOfSlackWorkspace(actor.workspaceId);
   const hosted = org && !org.implicit ? org : null;

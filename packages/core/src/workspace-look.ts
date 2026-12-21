@@ -3,6 +3,7 @@
 // something already proved (a queued Delivery, a Token, a View Link), and what comes back is the small ThemeLook, never
 // the Theme row. A Workspace with no Theme, or one that cannot be read, gets Ziffr's neutral look, never an error.
 import { db } from "./db";
+import { workspaceSettingsOf } from "./workspace-row";
 import { withFontSet } from "./font-sets";
 import { themeLook, type ThemeLook } from "./theme-look";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
@@ -13,8 +14,8 @@ import type { Theme } from "./types";
  * set (spec 0078). `themeId` picks another Theme of that Workspace (a dashboard's own), falling back to the default.
  * Only the headline and text fonts that are drawn leave, never the key of the Font Set. */
 export async function workspaceLook(workspaceId: string, themeId?: number | null): Promise<ThemeLook> {
-  const [{ data: ws }, { data: themes }] = await Promise.all([
-    db().from("workspaces").select("name, font_set").eq("id", workspaceId).maybeSingle(),
+  const [ws, { data: themes }] = await Promise.all([
+    workspaceSettingsOf(workspaceId),
     db().from("themes").select("id, tokens, slides, is_default").eq("workspace_id", workspaceId),
   ]);
   const rows = (themes ?? []) as Pick<Theme, "id" | "tokens" | "slides" | "is_default">[];
@@ -23,5 +24,5 @@ export async function workspaceLook(workspaceId: string, themeId?: number | null
   const tokens = row ? cleanTokens(row.tokens) : null;
   const theme = row && tokens ? { tokens, slides: cleanSlides(row.slides) } : STARTER_THEME;
   // None set, or a key Ziffr does not know, leaves the Theme's tokens as they are.
-  return themeLook({ ...theme, tokens: withFontSet(theme.tokens, null, ws?.font_set) }, String(ws?.name ?? ""));
+  return themeLook({ ...theme, tokens: withFontSet(theme.tokens, null, (ws?.font_set as string | null | undefined)) }, String(ws?.name ?? ""));
 }

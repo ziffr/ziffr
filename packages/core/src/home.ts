@@ -3,6 +3,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { visibleDashboards, type DashboardAccess } from "./access";
 import { db } from "./db";
+import { membershipOf, settingsChanged } from "./workspace-row";
 
 /** The dashboards the person may open, theirs first (by name), then those shared with them (by name). */
 export async function switchableDashboards(actor: Actor): Promise<DashboardAccess[]> {
@@ -26,7 +27,7 @@ export async function homeDashboard(actor: Actor, dashboards?: DashboardAccess[]
 
 /** The id of the dashboard the person chose as Home, or null (whether or not they may still open it). */
 export async function chosenHomeId(actor: Actor): Promise<number | null> {
-  const { data } = await db().from("memberships").select("home_dashboard_id").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
+  const data = await membershipOf(actor.workspaceId, actor.personId);
   return (data?.home_dashboard_id as number | null) ?? null;
 }
 
@@ -39,5 +40,6 @@ export async function setHomeDashboard(actor: Actor, dashboardId: number | null)
     if (!(await switchableDashboards(actor)).some((d) => d.id === dashboardId)) throw new Forbidden();
   }
   const { error } = await db().from("memberships").update({ home_dashboard_id: dashboardId }).eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId);
+  settingsChanged();
   if (error) throw new Error("Home could not be set.");
 }

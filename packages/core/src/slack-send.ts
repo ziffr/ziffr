@@ -1,4 +1,4 @@
-// Sending by Slack (spec 0007, ticket #103; GLOSSARY: Delivery, Connector, Prompt). The Slack Connector has always
+// Sending by Slack (spec 0007, ticket #103; GLOSSARY: Delivery, Connection, Prompt). The Slack Connection has always
 // worded each Delivery; this sends it as a direct message from the workspace's bot, through the queue email uses:
 // queued, claimed in the database within limits, retried by the job. Only to the Slack user a member or Contact of
 // the Delivery's workspace was found as (slack-people.ts), never in the demo, and nothing without a connection.

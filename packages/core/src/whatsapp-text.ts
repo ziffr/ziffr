@@ -1,4 +1,4 @@
-// Words that go out by WhatsApp (GLOSSARY: Metric, Connector). Names are typed by people: in a WhatsApp message `*urgent*`
+// Words that go out by WhatsApp (GLOSSARY: Metric, Connection). Names are typed by people: in a WhatsApp message `*urgent*`
 // is bold and any address is a link, so a name must never be able to dress up or steer a message under Ziffr's name.
 // One place for it: every answer of Ask Ziffr passes sendWhatsAppAnswer, which passes its words through here.
 

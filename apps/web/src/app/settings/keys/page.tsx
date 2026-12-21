@@ -1,6 +1,6 @@
 // Your Access Keys (specs 0006, 0095; GLOSSARY: Access Key, Access Log). Security: only the person's own keys and their
 // log are handed to the browser, whatever the role. Every key of the Workspace, for Owners and Admins, is on
-// Connectors → Going out; Calendar Links and Spreadsheet Links are under "Links that show data" there.
+// Connections → Going out; Calendar Links and Spreadsheet Links are under "Links that show data" there.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
@@ -25,7 +25,7 @@ export default async function KeysPage() {
     );
   }
   const admin = actor.role === "owner" || actor.role === "admin";
-  // Only your own keys here; every key of the Workspace is on Connectors → Going out.
+  // Only your own keys here; every key of the Workspace is on Connections → Going out.
   const [all, people] = await Promise.all([listAccessKeys(actor), getProfiles()]);
   const keys = all.filter((k) => k.created_by === actor.personId);
   const logs = Object.fromEntries(await Promise.all(keys.map(async (k) => [k.id, await accessLog(actor, k.id, 20)] as const)));

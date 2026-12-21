@@ -40,6 +40,7 @@ export const getAttainmentMethod = cache(async () => attainmentMethodOf(await cu
 export const getMetrics = cache(async () => data.getMetrics(await currentWorkspaceId()));
 /** The last values of one Metric of the current workspace, oldest first. */
 // A Guest is not shown the values of a period waiting for approval or rejected (AGENTS.md rule 3).
+// uncached: arguments differ per call
 export const getLastValues = async (metricId: number, n: number) => data.getLastValues(await currentWorkspaceId(), metricId, n, { forGuest: (await currentActor()).role === "guest" });
 /** The current workspace's Metrics and series as this person reads them (a Total is worked out for what they see);
  * with `points`, only each series' last periods. */
@@ -48,9 +49,11 @@ const allSeries = cache(async (points: number) => allSeriesFor(await currentActo
 /** The current workspace's Metrics, with series only for this one and what it is computed from (the core's metricSeriesFor). */
 export const getMetricSeries = cache(async (slug: string) => metricSeriesFor(await currentActor(), slug));
 /** Target Series and Projections of the current workspace. */
+// uncached: arguments differ per call
 export const getSeriesValues = async (metricIds: number[]) => data.getSeriesValues(await currentWorkspaceId(), metricIds);
 /** Today's date in the current workspace's time zone. */
-export const getToday = async () => workspaceToday(await currentWorkspaceId());
+export const getToday = cache(async () => workspaceToday(await currentWorkspaceId()));
 /** Breakdowns of the current workspace. */
+// uncached: arguments differ per call
 export const getBreakdowns = async (metricIds: number[]) => data.getBreakdowns(await currentWorkspaceId(), metricIds);
 

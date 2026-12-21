@@ -84,8 +84,8 @@ describe("linking Telegram", () => {
     const sara = await w.person("member");
     const form = await w.token((await w.metric(owner)).id, sara);
     expect(await formTelegramLink(form)).toBeNull();
-    await expect(startTelegramLinkByForm(form)).rejects.toThrow(/Connectors page/);
-    await expect(startTelegramLinkByForm("tk-test-unknown-code")).rejects.toThrow(/Connectors page/);
+    await expect(startTelegramLinkByForm(form)).rejects.toThrow(/Connections page/);
+    await expect(startTelegramLinkByForm("tk-test-unknown-code")).rejects.toThrow(/Connections page/);
   });
 
   it("tells the chat a person had before when they connect another Telegram account", async () => {

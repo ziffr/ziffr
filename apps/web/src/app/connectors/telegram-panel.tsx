@@ -1,5 +1,5 @@
 "use client";
-// Telegram on the Connectors page (spec 0016, tickets #24 and #25; GLOSSARY: Connector). Owners and Admins turn it on
+// Telegram on the Connections page (spec 0016, tickets #24 and #25; GLOSSARY: Connection). Owners and Admins turn it on
 // or off for the workspace; everyone sees which bot it is and that Telegram can read what goes through it, and
 // connects their own Telegram with a one-time link. It gets the bot's username only, never its token.
 import { shown, unwrap } from "@/lib/action-error";

@@ -1,5 +1,5 @@
 "use client";
-// The WhatsApp connection on the Connectors page (spec 0075; GLOSSARY: Connector). Owners and Admins bring their own Meta
+// The WhatsApp connection on the Connections page (spec 0075; GLOSSARY: Connection). Owners and Admins bring their own Meta
 // account: three values, a number where there are several, a PIN where the number needs one. The page says who pays, shows
 // the checklist and the monthly cap, and disconnects. It gets the checklist only, never a secret; the three values typed
 // here go to the server once and are not kept in the browser after it answers.

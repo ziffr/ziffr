@@ -1,4 +1,4 @@
-// Connectors → Apps → one app (specs 0021, 0095; GLOSSARY: Connector): the Workspace's setup of the app and the person's own link.
+// Connections → Channels → one app (specs 0021, 0095; GLOSSARY: Connection): the Workspace's setup of the app and the person's own link.
 // AI assistants have their own place, Connected assistants. Security: only an app that apps-data.ts gives this person a
 // row for opens here; anything else, also a made-up name, goes back to the tab.
 import { cookies } from "next/headers";

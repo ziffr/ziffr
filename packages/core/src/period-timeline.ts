@@ -475,7 +475,7 @@ function line(chunk: Raw[], total: number, seenIn: Set<number>, countable: Reado
   const unseen = hidden ? [values(hidden)] : [];
   if (kind === "asked" || kind === "reminded") {
     const people = new Set(chunk.map((r) => r.person));
-    // The Connectors of Prompts for Metrics the viewer sees only.
+    // The Connections of Prompts for Metrics the viewer sees only.
     const channels = [...new Set(shown.map((r) => r.channel).filter((c): c is ConnectorId => Boolean(c)))].map((c) => CONNECTORS[c]?.label ?? c);
     return {
       kind, count: people.size,

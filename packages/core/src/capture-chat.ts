@@ -1,4 +1,4 @@
-// What the chats that take values unasked share (spec 0077, "Capture" and "Ways in"; GLOSSARY: Quick add, Connector,
+// What the chats that take values unasked share (spec 0077, "Capture" and "Ways in"; GLOSSARY: Quick add, Connection,
 // Kept Message): the answer to each value with its Undo, its choices or the offer of a new Metric (metric-offer.ts) as
 // buttons, and what a press of one does. A Connector proves who wrote or pressed, then sends what is made here
 // (telegram-capture.ts, slack-capture.ts, teams-capture.ts). An account that may stand for people in several

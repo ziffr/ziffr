@@ -1,4 +1,4 @@
-// Ways in and out (spec 0052, ticket 8; GLOSSARY: Setup Guide, Connector, Source, Delivery Preference, Test Message): the
+// Ways in and out (spec 0052, ticket 8; GLOSSARY: Setup Guide, Connection, Source, Delivery Preference, Test Message): the
 // step of the Setup Guide that says, for each way a number can come in or a person can be asked, whether it works on
 // this Ziffr, what to press to make it work and who may press it. `wayCards` is pure: it turns what `whatWorksHere`
 // says (the same facts the sending queue obeys, so the guide cannot say "ready" while a message is kept back) and what

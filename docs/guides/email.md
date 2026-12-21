@@ -28,7 +28,7 @@ ZIFFR_JOB_SECRET=$(openssl rand -hex 32)
 curl -fsS -X POST -H "Authorization: Bearer $ZIFFR_JOB_SECRET" https://ziffr.example.com/api/jobs/deliveries
 ```
 
-The Outbox on the Connectors page shows each email as **Emailed**, **Waiting to send** or **Not sent**, with the reason.
+The Outbox on the Connections page shows each email as **Emailed**, **Waiting to send** or **Not sent**, with the reason.
 
 **Limits.** A workspace sends at most 500 emails a day. One inbox gets at most 20 an hour from all workspaces together, however its address is written (a `+tag` or Gmail's dots make no other inbox). One person causes at most 300 a day from all their workspaces. Emails over a limit wait in the queue and go out with a later run of the job; they hold up nobody else's. Invitations have limits of their own: 50 a day per workspace and per person, and three a day to one inbox.
 
@@ -168,7 +168,7 @@ Every email Ziffr sends has an HTML part and a plain-text part. In the HTML part
 
 Every Prompt and reminder email has a one-click link, worded at the foot of the email and also in the `List-Unsubscribe` header that mail clients show. Using it stops Prompts and reminders by email for that person in that workspace, and the owners of the Metrics they are asked for are told which of their numbers it concerns. Questions, tasks and replies in their Threads keep coming. Only the person turns them on again, one of three ways:
 
-- Signed in: **Your channels**, the Connectors page, or a Metric they send values for.
+- Signed in: **Your channels**, the Connections page, or a Metric they send values for.
 - **Undo** on the page that has just stopped them (`undoEmailStop`): a secret made by that stop alone, valid 30 minutes and once. A link used again gets none.
 - The email the Metric's owner may have sent to them (`email-resume.ts`, `/api/unsubscribe/again/{token}`): a notice Delivery under the usual sending limits and trial, Practice, demo and Blocked rules, at most once in 30 days per person and Workspace, only to the mailbox they unsubscribed from. Its link is made as it is sent (only its hash is kept), has no reply address, works once for seven days and only on the page's button.
 

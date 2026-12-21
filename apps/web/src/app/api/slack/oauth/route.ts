@@ -1,7 +1,7 @@
 // GET /api/slack/oauth (spec 0007, ticket #101): Slack sends the Owner or Admin back here after "Add to Slack". It
 // needs their session, like any page; the core takes the code only with the one-time state it made for that very
 // person and workspace.
-// The person lands on the Connectors page with the outcome's name, never Slack's own words.
+// The person lands on the Connections page with the outcome's name, never Slack's own words.
 import { finishSlackInstallNamed } from "@ziffr/core/slack-connection";
 import { SLACK_HOLDER_COOKIE } from "@/lib/slack-holder-cookie";
 import { currentActor } from "@/lib/viewer";

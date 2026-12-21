@@ -1,4 +1,4 @@
-// Sending email (spec 0004, ticket #71; GLOSSARY: Delivery, Connector). The Email Connector has always worded each
+// Sending email (spec 0004, ticket #71; GLOSSARY: Delivery, Connection). The Email Connection has always worded each
 // Delivery; this sends it, as plain text and as HTML with buttons for its links (composed), through SMTP
 // (ZIFFR_SMTP_URL, from ZIFFR_MAIL_FROM, as the settings in effect have them: the environment, else the Installation
 // Settings page). Only to a member or Contact of the
@@ -483,7 +483,7 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
     return "sent";
   } catch (e) {
     // The server's own words may hold addresses or settings: only its kind of failure is kept.
-    // Workspace members read this on the Connectors page: the Installation's own checks of its mail host are none of
+    // Workspace members read this on the Connections page: the Installation's own checks of its mail host are none of
     // their business, so those codes become a plain "error".
     const code = (e as { code?: string }).code;
     return fail(`The mail server refused it (${code && !["EPRIVATEHOST", "EDNS", "EBADADDRESS"].includes(code) ? code : "error"}).`);

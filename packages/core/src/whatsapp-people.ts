@@ -1,4 +1,4 @@
-// Who people are on WhatsApp (spec 0075, ticket 3; GLOSSARY: Connector, Contact, Workspace). WhatsApp cannot be written
+// Who people are on WhatsApp (spec 0075, ticket 3; GLOSSARY: Connection, Contact, Workspace). WhatsApp cannot be written
 // to first by a code or looked up by number, so every member or Contact links themselves: Ziffr makes a one-time code,
 // the person opens a chat with the Workspace's number holding it (https://wa.me/<number>?text=<code>) and sends it, and
 // Meta's webhook, signed with the Workspace's app secret, names their account. A member makes the code signed in, so
@@ -107,7 +107,7 @@ async function isLinked(workspaceId: string, personId: string): Promise<boolean>
  * confirmation, and connects nothing by itself. It never replaces a WhatsApp the Contact already connected. */
 export async function startWhatsAppLinkByForm(formCode: string): Promise<{ url: string; minutes: number }> {
   const owner = await formContact(formCode);
-  if (!owner) throw new Forbidden("Connect WhatsApp signed in, on the Connectors page.");
+  if (!owner) throw new Forbidden("Connect WhatsApp signed in, on the Connections page.");
   if (await isLinked(owner.workspaceId, owner.personId)) throw new Error("Your WhatsApp is connected already. To use another one, disconnect first.");
   const to = await whatsAppConfirmationAddress(owner.workspaceId, owner.personId);
   if ("help" in to) throw new Error(to.help);

@@ -1,4 +1,4 @@
-// Connectors → Outbox (GLOSSARY: Delivery, Outbox): what Ziffr sent, as it looks on the other side. What a person may see
+// Connections → Outbox (GLOSSARY: Delivery, Outbox): what Ziffr sent, as it looks on the other side. What a person may see
 // is decided in the core: readable Deliveries, and only their own Token codes.
 import { currentActor } from "@/lib/viewer";
 import { getProfiles } from "@/lib/data";

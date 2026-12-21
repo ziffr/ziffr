@@ -16,11 +16,10 @@ import type { Polarity } from "@ziffr/core/types";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CalculationNoteField } from "../calculation-note-field";
-import { OtherNamesField } from "../other-names-field";
+import { DescriptionFields } from "./description-fields";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
-import { Textarea } from "@/components/ui/textarea";
 import { FormulaField } from "./formula-field";
+import { WayChoice } from "./calculated-tabs";
 
 /** The form: a name, the formula written with the Metrics' names picked from a list, and what is optional. */
 export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
@@ -35,7 +34,14 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
   const problem = own && used.length ? derivedPeriodProblem(own, used, /\b(?:prev|change)\s*\(/.test(formula)) : null;
   const longerPeriod = !!inputsPeriod && !!period && period !== inputsPeriod && !problem;
   return (
-    <form action={action} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:has-[[data-enlarged]]:grid-cols-1">
+    <form action={action} className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <WayChoice />
+        <Button type="submit" className="max-sm:min-h-11" disabled={pending || choices.length === 0}>Create metric</Button>
+        <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>
+      </div>
+      <p className="-mt-3 text-sm text-muted-foreground">Worked out with a formula, such as revenue minus cost or the change since last week.</p>
+      {result && <p id="derived-error" role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{result.error}</p>}
       <div className="space-y-6">
         <section className="stock rounded-[var(--radius-card)] p-5">
           <h2 className="mb-4 font-medium">What is it?</h2>
@@ -44,10 +50,7 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
               <Label htmlFor="derived-name" className="mb-1.5 block">Name</Label>
               <Input id="derived-name" name="name" required maxLength={120} placeholder="e.g. Gross margin" />
             </div>
-            <div className="sm:col-span-2">
-              <Label htmlFor="derived-description" className="mb-1.5 block">Description</Label>
-              <Textarea id="derived-description" name="description" rows={2} placeholder="What is it, and why does it matter?" />
-            </div>
+            <DescriptionFields id="derived" className="grid gap-4 sm:col-span-2" />
           </div>
         </section>
 
@@ -61,8 +64,6 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
           ) : (
             <FormulaField choices={choices} value={formula} onChange={setFormula} describedBy={result ? "derived-error" : "derived-help"} />
           )}
-          <CalculationNoteField id="derived-calc" label="In words (optional)" className="mt-4" />
-          <OtherNamesField id="derived-other-names" className="mt-4" />
         </section>
 
         <section className="stock rounded-[var(--radius-card)] p-5">
@@ -123,15 +124,6 @@ export function DerivedForm({ choices }: { choices: FormulaChoice[] }) {
           <p id="derived-hidden-help" className="mt-1 max-w-prose text-xs text-muted-foreground">It stays out of lists and pickers and can still be used in calculated Metrics. You can change it on its page.</p>
         </section>
       </div>
-      <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-        <div className="stock rounded-[var(--radius-card)] p-4 text-sm">
-          <div className="font-medium">Owner</div>
-          <p className="mt-1 text-muted-foreground">You. Nobody is asked for its values: it has a value in each period its Metrics have.</p>
-        </div>
-        {result && <p id="derived-error" role="alert" className="rounded-[var(--radius-card)] border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{result.error}</p>}
-        <Button type="submit" size="lg" className="w-full" disabled={pending || choices.length === 0}>Create metric</Button>
-        <Link href="/metrics/new" className={buttonVariants({ variant: "ghost", className: "w-full" })}>Cancel</Link>
-      </aside>
     </form>
   );
 }

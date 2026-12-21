@@ -1,5 +1,5 @@
 "use client";
-// The Slack connection on the Connectors page (spec 0007; GLOSSARY: Connector). Owners and Admins connect or
+// The Slack connection on the Connections page (spec 0007; GLOSSARY: Connection). Owners and Admins connect or
 // disconnect the workspace's Slack; everyone sees how Slack knows them, and can link their Slack account with a code.
 // It gets the Slack workspace's name only, never its token.
 import { shown, unwrap } from "@/lib/action-error";

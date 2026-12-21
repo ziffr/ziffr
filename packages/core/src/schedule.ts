@@ -7,6 +7,7 @@ import { addDays, differenceInCalendarDays, format, isValid, isWeekend, parseISO
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { getGroups, threadReader, visibleMetricIds } from "./access";
 import { db } from "./db";
+import { workspaceSettingsOf } from "./workspace-row";
 import { audit } from "./audit-log";
 import { openNames, openRows } from "./sealed-columns";
 import { feedIdsAmong } from "./feed-people";
@@ -140,8 +141,8 @@ type Ctx = { today: string; lo: string; hi: string; timeZone: string; yearStart:
 
 /** The Workspace's today and the facts every entry is worked out from. */
 async function loadContext(ws: string, now: Date) {
-  const [{ data: wsRow }, yearStart, { data: flows }] = await Promise.all([
-    db().from("workspaces").select("time_zone, week_start").eq("id", ws).single(),
+  const [wsRow, yearStart, { data: flows }] = await Promise.all([
+    workspaceSettingsOf(ws),
     yearStartOf(ws),
     db().from("workflows").select("id, config").eq("workspace_id", ws),
   ]).then(async ([a, b, c]) => [a, b, { data: await openWorkflowRows(ws, c.data) }] as const);

@@ -287,7 +287,7 @@ describe("the Font Sets a team picked", () => {
 });
 
 describe("what is in the file and what is not", () => {
-  it("holds no secret, key, Connector link, database id or sign-in id", async () => {
+  it("holds no secret, key, Connection link, database id or sign-in id", async () => {
     const s = await seed();
     const key = await createAccessKey(s.as, { name: "k", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10) });
     const feed = await createFeed(s.as, "ERP");

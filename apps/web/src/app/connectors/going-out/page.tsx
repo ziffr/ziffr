@@ -1,4 +1,4 @@
-// Connectors → Going out (spec 0095; GLOSSARY: Outbox, Release List, Webhook, Access Key): one card of rows, each with its own page.
+// Connections → Going out (spec 0095; GLOSSARY: Outbox, Release List, Webhook, Access Key): one card of rows, each with its own page.
 // Security: no list of the Workspace's keys, links, Webhooks or Release Lists is read for Members and Guests, so no
 // count reaches them. Guests get the Messages row only; a Member also gets the way to their own Personal Webhooks, where
 // the core allows them. Release Lists are for an Owner, the rest for Owners and Admins,

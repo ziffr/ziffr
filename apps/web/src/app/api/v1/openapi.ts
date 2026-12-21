@@ -358,7 +358,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "get", path: "/workflows/{id}/period-status", scope: "metrics:read", query: S.periodStatusQuery, ok: { status: 200, name: "PeriodStatus", schema: S.PeriodStatus },
     summary: "How a Workflow's period is going",
-    description: "A Workflow's period as the key's creator may see it (GLOSSARY: Period Timeline): how many of the values it asks for are in (`in` of `of`), how many are published and locked, and what happened, oldest first: who was asked and reminded and by which Connectors, which values came in, Approvals and Actions about them, what published and locked, and the Snapshots made. Events of one kind close together are one line. A Metric the key's creator does not see appears only as a count (\"1 value\"), never by name, value or sender; a Thread's words appear only as their first words and only for a Thread the creator may read. `period` is a period's first day; the newest period that has anything when left out. Every call is in the Access Log.",
+    description: "A Workflow's period as the key's creator may see it (GLOSSARY: Period Timeline): how many of the values it asks for are in (`in` of `of`), how many are published and locked, and what happened, oldest first: who was asked and reminded and by which Connections, which values came in, Approvals and Actions about them, what published and locked, and the Snapshots made. Events of one kind close together are one line. A Metric the key's creator does not see appears only as a count (\"1 value\"), never by name, value or sender; a Thread's words appear only as their first words and only for a Thread the creator may read. `period` is a period's first day; the newest period that has anything when left out. Every call is in the Access Log.",
     errors: [
       { status: 400, description: "Or `period` is not a day." },
       { status: 404, description: "Or the Workflow is missing or in another workspace, or it has no period yet." },
@@ -815,7 +815,7 @@ export function openApiDocument() {
     },
     servers: [{ url: "/api/v1" }],
     paths,
-    components: { schemas, securitySchemes: { accessKey: { type: "http", scheme: "bearer", description: "An Access Key, made in Settings, or a Feed Key, made for a Feed under Connectors → Coming in → Feeds." }, usageKey: { type: "http", scheme: "bearer", description: "A Usage Key, made by an Installation Admin on the Installation Settings page. It opens GET /installation/usage and nothing else." } } },
+    components: { schemas, securitySchemes: { accessKey: { type: "http", scheme: "bearer", description: "An Access Key, made in Settings, or a Feed Key, made for a Feed under Connections → Coming in → Feeds." }, usageKey: { type: "http", scheme: "bearer", description: "A Usage Key, made by an Installation Admin on the Installation Settings page. It opens GET /installation/usage and nothing else." } } },
   };
 }
 

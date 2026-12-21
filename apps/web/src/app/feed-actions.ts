@@ -8,8 +8,10 @@ import * as feeds from "@ziffr/core/feeds";
 /** Creates a Feed (Owners and Admins). */
 export async function createFeed(name: string) {
   return attempt(async () => {
-    await feeds.createFeed(await currentActor(), String(name ?? ""), "state");
+    const r = await feeds.createFeed(await currentActor(), String(name ?? ""), "state");
     revalidatePath("/connectors/coming-in/feeds");
+    // The id lets the screen go straight on to making this Feed's key.
+    return r.id;
   });
 }
 

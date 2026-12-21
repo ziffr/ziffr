@@ -1,4 +1,4 @@
-// /api/confirm-telegram/{token} (spec 0016; GLOSSARY: Contact, Connector): the link in the email Ziffr sends to the address it
+// /api/confirm-telegram/{token} (spec 0016; GLOSSARY: Contact, Connection): the link in the email Ziffr sends to the address it
 // keeps for a Contact who started connecting Telegram on their personal form. The page asks for the four digits the Ziffr
 // bot sent to the Contact's chat; what it does and shows is in connect-confirm-page.
 import { confirmTelegram, telegramConfirmView } from "@ziffr/core/telegram-confirm";

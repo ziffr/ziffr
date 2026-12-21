@@ -36,7 +36,7 @@ function FeedPicker({ metricId, choices }: { metricId: number; choices: { id: st
   );
 }
 
-/** Under Who submits, for the Metric's owner and Editors: the Feed picker. The n8n and Zapier set-up is not here: a Feed is made on Connectors or by Set up. */
+/** Under Who submits, for the Metric's owner and Editors: the Feed picker. The n8n and Zapier set-up is not here: a Feed is made on Connections or by Set up. */
 export function FeedControls({ metric, choices, taken }: { metric: { id: number; name: string }; choices: { id: string; name: string }[]; taken: string[] }) {
   return <FeedPicker metricId={metric.id} choices={choices.filter((c) => !taken.includes(c.id))} />;
 }

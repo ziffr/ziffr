@@ -1,4 +1,4 @@
-// Receiving from Microsoft Teams (spec 0076, ticket #1507; GLOSSARY: Connector). The Bot Connector signs every
+// Receiving from Microsoft Teams (spec 0076, ticket #1507; GLOSSARY: Connection). The Bot Connection signs every
 // request with a token; it is checked as Microsoft documents it before anything of the request is read. Each activity
 // is then claimed once, before anything else, so a repeated one changes nothing; only a hash of its ids is kept for
 // that, for 31 days. Acted on: installing and removing the app, `connect <code>`, `link <code>`, answers to a request
@@ -83,11 +83,11 @@ export type TeamsOutcome = "refused" | "invalid" | "duplicate" | "handled" | "ig
 const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 500;
 
 /** What the bot says to a code that connects nothing, whatever the reason: it tells nothing about any code. */
-export const TEAMS_CODE_REFUSED = "That code did not work. A code works once, for ten minutes. An Owner or Admin makes a new one in Ziffr, under Connectors.";
+export const TEAMS_CODE_REFUSED = "That code did not work. A code works once, for ten minutes. An Owner or Admin makes a new one in Ziffr, under Connections.";
 
 /** What the bot says once it connected. It names the Workspace, to whoever sent that Workspace's code. */
 export const teamsConnectedWords = (workspaceName: string) =>
-  `Connected. This Teams organisation is now connected to the Ziffr Workspace “${workspaceName.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)}”. Each person links their own account in Ziffr, under Connectors.`;
+  `Connected. This Teams organisation is now connected to the Ziffr Workspace “${workspaceName.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)}”. Each person links their own account in Ziffr, under Connections.`;
 
 /** Answers `connect <code>`: connects, links whoever made the code where the sending account carries their sign-in
  * address, and says what came of it. Nothing is answered where the Workspace the code was made in holds messages back. */
@@ -96,7 +96,7 @@ async function connect(request: TeamsRequest, { conversationId, tenantId, userId
   // Asked before anything is sent about a Workspace: a Practice Workspace and the demo send nothing.
   if (result.workspaceId && (await heldBack(result.workspaceId, "teams"))) return;
   if (result.outcome !== "connected") return say(request, conversationId, TEAMS_CODE_REFUSED);
-  // Connected whatever comes of the link: the person can still link under Connectors.
+  // Connected whatever comes of the link: the person can still link under Connections.
   const set = userId ? await linkTeamsConnector(result.workspaceId, result.personId, { serviceUrl: request.serviceUrl, tenantId, conversationId, userId })
     .catch((e: unknown) => { console.error(`Teams: who connected could not be linked (${e instanceof TeamsError ? e.code : "error"})`); return null; }) : null;
   await say(request, conversationId, set ? teamsSetWords(set) : teamsConnectedWords(result.workspaceName));

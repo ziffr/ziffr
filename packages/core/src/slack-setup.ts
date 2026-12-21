@@ -1,4 +1,4 @@
-// Setting up the Slack app (spec 0025, ticket #200; GLOSSARY: Installation Settings, Connector): the app manifest
+// Setting up the Slack app (spec 0025, ticket #200; GLOSSARY: Installation Settings, Connection): the app manifest
 // filled in for this Ziffr's address, the link that opens Slack's "Create app" with it, and the one test the page can
 // make before any Slack workspace is connected: Slack's signed url_verification request to the events address. The
 // check keeps a fingerprint of the signing secret it proved (a hash, never the secret), so it stops counting once that

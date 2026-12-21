@@ -86,7 +86,7 @@ async function withoutOthersNames<T extends { subject?: unknown; body?: unknown 
   return rows.map((r) => ({ ...r, subject: hidden(r.subject), body: hidden(r.body) }));
 }
 
-/** The Connectors page: preferences, the Deliveries the person may read, and the Token codes that are theirs. */
+/** The Connections page: preferences, the Deliveries the person may read, and the Token codes that are theirs. */
 export async function connectorsView(actor: Actor) {
   const ws = actor.workspaceId;
   const [{ data: prefs }, { data: deliveries }, { data: tokens }, readable] = await Promise.all([
@@ -142,7 +142,7 @@ export async function sourcesView(actor: Actor) {
   const prompts = db().from("prompts").select("id, metric_id, submitter_id, source, text, period_start, sent_at, answered_at").eq("workspace_id", ws);
   const intake = db().from("intake_log").select("id, at, source, sender, sender_id, raw, metric_id, token_code, outcome, detail, marks").eq("workspace_id", ws);
   const [{ data: asked }, { data: log }, { data: own }] = await Promise.all([
-    // Who was asked what, with any note, is the person's own outside the demo, as on the Connectors page.
+    // Who was asked what, with any note, is the person's own outside the demo, as on the Connections page.
     (inDemo(actor) ? prompts : prompts.eq("submitter_id", actor.personId)).order("sent_at", { ascending: false }).order("id", { ascending: false }).limit(SOURCES_SHOWN),
     // Incoming messages hold what a person wrote and the Token code that opens their form: outside the demo, only
     // the messages the person sent themselves (ticket #119).

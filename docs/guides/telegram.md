@@ -4,20 +4,20 @@ Ziffr can send messages by Telegram and take the answers ([spec 0016](../specs/0
 
 ## For a Workspace Owner or Admin
 
-You need no account or key of your own. If your Connectors page has no Telegram box, this Ziffr has no bot yet: whoever runs it makes one once (below; on hosted Ziffr that is its operator).
+You need no account or key of your own. If your Connections page has no Telegram box, this Ziffr has no bot yet: whoever runs it makes one once (below; on hosted Ziffr that is its operator).
 
 ### Turn it on in a workspace
 
-An Owner or Admin opens **Connectors** and chooses **Turn on** in the Telegram box. Ziffr checks the token with Telegram and tells Telegram where to send answers; if either fails, Telegram stays off and the box says why. **Turn off** stops all messages by Telegram in that workspace at once, and keeps who connected.
+An Owner or Admin opens **Connections** and chooses **Turn on** in the Telegram box. Ziffr checks the token with Telegram and tells Telegram where to send answers; if either fails, Telegram stays off and the box says why. **Turn off** stops all messages by Telegram in that workspace at once, and keeps who connected.
 
 ### Who gets messages
 
 A bot cannot write to anyone first, and Telegram cannot look people up by email or phone number. So everyone connects their own Telegram, once per workspace:
 
-- **Members**: **Connect Telegram** in the Telegram box on the Connectors page, then **Open Telegram** and **Start**.
+- **Members**: **Connect Telegram** in the Telegram box on the Connections page, then **Open Telegram** and **Start**.
 - **Contacts** (no login): **Connect Telegram** on their personal form page, **Open Telegram** and **Start**, then the link in the email Ziffr sends them, the number the bot shows and **Confirm**.
 
-The link holds a one-time code, valid ten minutes; Ziffr keeps only its hash. When Telegram reports a member's **Start**, the account and its private chat are linked to them. Then they choose Telegram where they want their messages, under **Who gets what, where** on the Connectors page, or the team default does.
+The link holds a one-time code, valid ten minutes; Ziffr keeps only its hash. When Telegram reports a member's **Start**, the account and its private chat are linked to them. Then they choose Telegram where they want their messages, under **Who gets what, where** on the Connections page, or the team default does.
 
 A Contact has no sign-in, so their **Start** connects nothing yet. Ziffr emails the address the Workspace keeps for them a link bound to that Contact and that chat. The bot answers with a four-digit number that is neither in the email nor on the page. The link opens a page that says what connecting does and asks for that number; only typing it and pressing **Confirm** (a POST, so mail scanners that open links change nothing) connects, once, within 30 minutes. Three wrong numbers end the request. The bot says whether the email has left; one that cannot be sent is tried again like any email, or ends the request, and the bot says so. Until then Ziffr sends that chat nothing for the Contact and takes nothing from it. Then the bot and an email to the Contact both say that it is connected. A newer request ends the one before, and a Contact gets at most three of these emails in an hour and five in a day. This needs email: set up the mail server ([email guide](email.md)) before Contacts can connect. Without one, without an address for the Contact, or in a trial (which sends nothing to Contacts), their form says that it cannot connect Telegram and who can help. Proxies should not log paths under `/api/confirm-telegram/`.
 
@@ -25,7 +25,7 @@ When an account becomes a member's, Ziffr also emails the member's own address, 
 
 On a form only a Contact can connect, never over a Telegram already connected, and a form cannot disconnect: only `/stop` from the connected account does. The bot's confirmation names the person and workspace ("Connected as Cleo in Acme"). Whenever a member's messages move to another Telegram account, the chat they went to is told.
 
-Someone stops everything from the bot with `/stop`, by blocking the bot, or with **Disconnect** on the Connectors page (members). Someone who leaves the workspace gets nothing more, also nothing queued before.
+Someone stops everything from the bot with `/stop`, by blocking the bot, or with **Disconnect** on the Connections page (members). Someone who leaves the workspace gets nothing more, also nothing queued before.
 
 ### What an answer does
 
@@ -52,11 +52,11 @@ More on what Ziffr can read, such as decimals, currency words and several values
 
 ### Stopping Prompts and reminders
 
-**Stop these on Telegram** under a Prompt or reminder stops them for that person in that workspace; the Metric owners are told. Questions, tasks and replies keep coming. **Get them on Telegram again** on the Connectors page undoes it.
+**Stop these on Telegram** under a Prompt or reminder stops them for that person in that workspace; the Metric owners are told. Questions, tasks and replies keep coming. **Get them on Telegram again** on the Connections page undoes it.
 
 ### Trust and privacy
 
-- **Telegram can read what its bots send and receive.** Bot chats are not end-to-end encrypted: numbers, questions and answers sent this way pass through Telegram's servers. Turn Telegram on only for numbers you are willing to share with Telegram; the Connectors page says so next to the switch.
+- **Telegram can read what its bots send and receive.** Bot chats are not end-to-end encrypted: numbers, questions and answers sent this way pass through Telegram's servers. Turn Telegram on only for numbers you are willing to share with Telegram; the Connections page says so next to the switch.
 - **Each person's own Telegram account is trusted.** A link proves the account at the moment it is made. Someone who later takes over that account receives the person's messages and can answer them, approvals included. Recommend Telegram's **two-step verification** (Settings, Privacy and Security) to everyone who connects, Approvers above all.
 - **The token is the bot.** It stays in the environment: Ziffr never stores it, never shows it, and keeps no error text or address that could contain it.
 - **One bot for every workspace.** Any Owner or Admin of any workspace on this installation can turn Telegram on and invite people to the bot. The bot always names the workspace and person a chat is connected for, and people stop it with `/stop`.

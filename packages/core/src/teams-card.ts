@@ -1,4 +1,4 @@
-// The Adaptive Card a Teams Delivery is sent as (spec 0076, ticket #1510; GLOSSARY: Delivery, Connector). Pure.
+// The Adaptive Card a Teams Delivery is sent as (spec 0076, ticket #1510; GLOSSARY: Delivery, Connection). Pure.
 // Security: a Delivery's words are somebody's own. Each line goes into a TextRun of a RichTextBlock, which Teams shows
 // as written: no markdown, so no formatting and no link behind other words. The one link a card offers is the address
 // Ziffr itself appended to the last line, and only when it leads to this Ziffr. A button names the Delivery and the

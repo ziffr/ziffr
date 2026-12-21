@@ -1,4 +1,4 @@
-// /api/disconnect-chat/{token} (spec 0016, spec 0007; GLOSSARY: Connector): the link in the email that tells a member a
+// /api/disconnect-chat/{token} (spec 0016, spec 0007; GLOSSARY: Connection): the link in the email that tells a member a
 // Telegram, Slack, Teams or WhatsApp account was connected to them. A GET only asks, so a mail scanner opening it disconnects nothing; the
 // Disconnect button POSTs. No sign-in: the link is signed for that one connection and can only end it. The page names the
 // service and the Workspace, escaped, as the email that holds the link does. A link Ziffr did not sign answers 404.

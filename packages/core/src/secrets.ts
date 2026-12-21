@@ -1,4 +1,4 @@
-// Secrets at rest (spec 0007, ticket #101; GLOSSARY: Connector). A Connector's credential, such as a Slack bot token,
+// Secrets at rest (spec 0007, ticket #101; GLOSSARY: Connection). A Connection's credential, such as a Slack bot token,
 // is sealed with AES-256-GCM under ZIFFR_SECRETS_KEY before it is stored, with what it belongs to (a workspace id) as
 // additional data: a sealed value copied to another workspace's row does not open. A database dump alone holds no
 // usable token. The key can be changed (spec 0009): ZIFFR_SECRETS_KEY_PREVIOUS still opens what the old key sealed,

@@ -1,8 +1,8 @@
 "use client";
-// Workspace → Connectors → Outbox (GLOSSARY: Delivery, Outbox). Email goes out for real once it is set up (spec 0004);
-// for the simulated Connectors, and in the demo, the buttons under each Delivery play the recipient answering: they say
+// Workspace → Connections → Outbox (GLOSSARY: Delivery, Outbox). Email goes out for real once it is set up (spec 0004);
+// for the simulated Connections, and in the demo, the buttons under each Delivery play the recipient answering: they say
 // what would happen, and save nothing (#271). Where visitors may change the demo (spec 0051) they record the answer, as the
-// real Connector would; nothing is ever sent.
+// real Connection would; nothing is ever sent.
 import { isActionError, shown as refusal, unwrap, type ActionError } from "@/lib/action-error";
 import { RelativeTime } from "@/components/relative-time";
 import Link from "next/link";
@@ -23,7 +23,7 @@ export type DeliveryRow = {
   /** The Prompt it asks for; Deliveries with the same one are one request by several ways (#613). */
   prompt_id: number | null; answer_source: string | null;
   subject: string; body: string; external_ref: string | null; status: "sent" | "answered" | "closed"; created_at: string;
-  /** Whether an email really went out (spec 0004); "outbox" is recorded only, as for the simulated Connectors. */
+  /** Whether an email really went out (spec 0004); "outbox" is recorded only, as for the simulated Connections. */
   mail_state: "outbox" | "queued" | "sending" | "sent" | "failed"; last_error: string | null;
   actions: { kind: "question" | "task"; status: string; question: string } | null;
   prompts: { source: string; answered_at: string | null; answered_source: string | null; submitter_id: string; metric_id: number } | null;

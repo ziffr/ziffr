@@ -1,4 +1,4 @@
-// The Email Connector (GLOSSARY: Connector): plain emails; replying to one answers in Ziffr. Sent for real through
+// The Email Connection (GLOSSARY: Connection): plain emails; replying to one answers in Ziffr. Sent for real through
 // SMTP once mail is set up (spec 0004, ../mail.ts); this module only words the messages.
 import { headline, type Connector } from "./types";
 

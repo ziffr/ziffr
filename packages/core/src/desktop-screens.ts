@@ -15,7 +15,7 @@ const screen = (path: string, name: string, why: string): DesktopScreen => ({ pa
 export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen(`/dashboards/${ID}`, "a dashboard", "Dashboards are laid out with a mouse or a trackpad."),
   screen(`/workflows(\\?id=${ID})?`, "Workflows", "A Workflow has many settings that need room."),
-  screen("/connectors/who-gets-what", "Connectors", "Connecting other tools means copying addresses, keys and settings between them."),
+  screen("/connectors/who-gets-what", "Connections", "Connecting other tools means copying addresses, keys and settings between them."),
   screen("/settings/starter-kits", "Starter Kits", "Installing a Starter Kit starts with a look at everything it adds."),
   screen("/settings/starter-kits/new", "Create a Starter Kit", "A Starter Kit is picked from many dashboards, decks and Metrics, which needs room."),
   screen(`/settings/starter-kits/drafts/${UUID}(/(about|questions|preview|publish(/send)?))?`, "a Starter Kit Draft", "A Starter Kit is put together from many things, which needs room."),
