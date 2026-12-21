@@ -1,6 +1,7 @@
 import { currentActor } from "@/lib/viewer";
 import { chosenHomeIdOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
 import { closedDashboardOwner, dashboardWidgets, savedWidgets } from "@ziffr/core/page-data";
+import { chartNotes } from "@ziffr/core/chart-notes";
 import { getCanvasData, getRawShares, revealedBy } from "@/lib/access";
 import { getToday } from "@/lib/data";
 import { homeDashboard } from "@ziffr/core/home";
@@ -66,7 +67,15 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
     if (frontOffered) front.also = { ...front.also, data: { ...front.also.data, offered: frontOffered } };
   }
   const withTags = tags ? { ...loaded, tags: tags.map((t) => ({ id: t.id, name: t.name })) } : loaded;
-  const data = offered ? { ...withTags, offered } : withTags;
+  const withOffered = offered ? { ...withTags, offered } : withTags;
+  // Notes for the points of line and columns Widgets, as this person may read them (spec 0064). Only this page asks: what
+  // goes out through a View Link or into a Snapshot never carries them.
+  const noted = front ? [] : [...new Set(ws.filter((w) => (w.template === "line" || w.template === "bars") && w.settings.showNotes !== "off").flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
+  const notes = await chartNotes(actor, noted.flatMap((metricId) => {
+    const m = loaded.metrics.find((x) => x.id === metricId);
+    return m ? [{ metricId, periods: (loaded.series[m.slug] ?? []).map((p) => p.period) }] : [];
+  }));
+  const data = { ...withOffered, chartNotes: notes };
   // Where a Widget has nothing to draw yet, someone who submits its Metric may record the first value there. Not in the
   // Read view, which only reads, nor on the Front page, which offers its own; the core answers only for the viewer's own
   // submitting.

@@ -235,6 +235,13 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
     change({ settings: display ? { ...rest, display } : rest });
   };
   const toggle = (key: keyof WidgetSettings) => widget.id && change({ settings: { ...widget.settings, [key]: !widget.settings[key] } });
+  // "On hover" is the default and is stored as no setting at all.
+  const showNotes = (mode: WidgetSettings["showNotes"]) => {
+    if (!widget.id) return;
+    const settings = { ...widget.settings };
+    delete settings.showNotes;
+    change({ settings: mode ? { ...settings, showNotes: mode } : settings });
+  };
   // The list becomes fixed only on a yes: the Metrics shown now are then shown to everyone the dashboard is shared with.
   const stopFollowingTag = async () => {
     if (!(await confirm({ title: "Keep today's Metrics and stop following the Tag?", description: "These Metrics will be shown to everyone this dashboard is shared with.", confirmLabel: "Stop following the Tag", destructive: false }))) return;
@@ -274,6 +281,13 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                   <K.Separator />
                   <K.CheckboxItem onPointerEnter={() => setLook(null)} checked={widget.settings.showTarget !== false} onCheckedChange={() => toggle("showTarget")}>Show target band</K.CheckboxItem>
                   {widget.template === "line" && <K.CheckboxItem onPointerEnter={() => setLook(null)} checked={!!widget.settings.showForecast} onCheckedChange={() => toggle("showForecast")}>Show forecast</K.CheckboxItem>}
+                  <K.Separator />
+                  {/* Plain items, as for Change view: a radio group does not fire inside this nested submenu. */}
+                  {([["On hover", undefined], ["On the chart", "chart"], ["Off", "off"]] as const).map(([text, mode]) => (
+                    <K.Item key={text} onPointerEnter={() => setLook(null)} onClick={() => showNotes(mode)} aria-current={widget.settings.showNotes === mode ? "true" : undefined}>
+                      <Check aria-hidden className={widget.settings.showNotes === mode ? "" : "invisible"} /> Show notes: {text}
+                    </K.Item>
+                  ))}
                 </>
               )}
             </div>

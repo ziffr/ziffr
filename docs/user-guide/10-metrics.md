@@ -503,6 +503,10 @@ On the period's page, under **Notes**:
 - Where the values of several people are added up, the one shared value belongs to whoever sent first: someone who adds to it later cannot write a note here afterwards, unless they are the Metric's owner or an Editor.
 - Nobody writes a note on an Archived Metric or on a value that was condensed by Retention, and the demo takes no notes.
 
+#### Notes on charts
+
+A point on a line or columns chart that has a note carries a small filled square, on the Metric's page and on a dashboard Widget. Point at it, or tap it or reach it with the Tab key, to read the newest note with its author and date; **Open this period** leads to the period's page, where earlier notes and Threads are. The square is not the dashed ring that marks an Action. A Widget's **⋯** menu has **Show notes** under **Change view**: **On hover** (the default), **On the chart** (short labels on the latest notes and the one at the largest change, numbers on the others; numbers only on a narrow screen) or **Off**. Columns that add up several periods, such as quarters of months, mark no notes. View Links, Snapshots and decks carry no marks.
+
 ### Asking for a note
 
 When only a number comes in, Ziffr can ask once whether anything is behind it: "Anything behind it? Reply with a few words, or leave it. Everyone who sees this Metric can read them." The question is part of the confirmation you get anyway, so it never costs a further message, it is never repeated as a reminder, and leaving it is fine. The setting is only about that question: when you record a value yourself, the note field is always there, and always optional.

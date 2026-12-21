@@ -104,6 +104,7 @@ function settings(s: unknown): WidgetSettings {
   // The period and columns of a Variance table (spec 0126): a small whole number and known column words, never other text.
   if (v.varianceBack !== undefined && !isVarianceBack(v.varianceBack)) throw new Error("A Variance table reads the latest finished period or one of the eleven before it.");
   if (v.varianceColumns !== undefined && !isVarianceColumns(v.varianceColumns)) throw new Error("A Variance table shows the Target, the variance and the period before, each once.");
+  if (v.showNotes !== undefined && v.showNotes !== "chart" && v.showNotes !== "off") throw new Error("A widget shows notes on hover, on the chart or not at all.");
   // Whether the Comparison strip shows the target: yes or no, never other text.
   if (v.compareTarget !== undefined && typeof v.compareTarget !== "boolean") throw new Error("A widget shows its target or hides it.");
   // A pinned analysis (spec 0100 ticket 7b) is only a recipe the one reader rebuilds: a Method, Metric ids, numbers; nothing else is kept.

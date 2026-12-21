@@ -347,6 +347,8 @@ Press **Send question** or **Assign task**. A note says "Question put to …" or
 - The team's Widget Templates, each with "…". Choosing one asks for its Slots, starting with this Widget's Metrics, and then turns the Widget into that template. Its Preview uses Sample Data.
 - For **Line chart** and **Bars per period**: **Show target band**, on by default, draws the Metric's **Target Range** behind the values. For **Line chart** only: **Show forecast** adds Ziffr's projection of the next few periods, with a band of how far it may be off. It is the same forecast the Metric page shows.
 
+- For **Line chart** and **Bars per period**: **Show notes** marks the points that have a [Value Note](10-metrics.md#value-notes). **On hover** (the default) shows a small square that opens the note; **On the chart** adds short labels and numbers (numbers only on a narrow screen); **Off** shows none. View Links, Snapshots and decks carry no marks.
+
 How many periods a View shows comes with its Widget Template: the last 12 periods for Number + sparkline, Line chart and Bars per period, and the last 6 values for History table. There is no setting to change it.
 
 **What is usual?** draws a histogram of one Metric's values: how many periods fall in each range, with the latest value marked by a triangle and the words "latest", and the usual range as a bracket. It needs at least 8 periods of values in one unit and one period; with fewer it says so instead of drawing, and the card names what it needs. The number of bars follows the width of the card, and "Every range in words" lists them for a screen reader.

@@ -1,5 +1,8 @@
 "use client";
 // PROTOTYPE: Views are hardcoded. This folder is where the View plugin seam would go.
+import { useState } from "react";
+import { NotePopup, noteDots, useNotePopup } from "@/components/chart-notes";
+import type { ChartNotes } from "@ziffr/core/chart-notes";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { axisLabels, compactValue, formatValue, longUnit, targetAxis, tickUnit } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -29,6 +32,8 @@ export function MetricChart({
   targetLine,
   planned,
   gaps = false,
+  notes,
+  noteSlug = "",
 }: {
   metric: MetricDescription;
   points: Point[];
@@ -57,7 +62,13 @@ export function MetricChart({
   planned?: Point[];
   /** Draw a period that has no value as a gap in the line. */
   gaps?: boolean;
+  /** Value Notes of the drawn periods (GLOSSARY: Value Note): each marks its point. Only for points that are the Metric's own periods. */
+  notes?: ChartNotes;
+  /** The Metric's slug, for the link from a note to its period. */
+  noteSlug?: string;
 }) {
+  const popup = useNotePopup();
+  const [width, setWidth] = useState(0);
   const rows: Row[] = points.map((p) => ({ period: p.period, value: p.value }));
   if (gaps) {
     // A period with no value is a row without one, so the line breaks there (never a 0, never a line across).
@@ -124,9 +135,9 @@ export function MetricChart({
   if (!points.length) return <div style={{ height }}><NoValuesNote metrics={[metric]} template="line" /></div>;
 
   return (
-    <div style={{ height }} role="img" aria-label={`${metric.name}, ${points.length} ${metric.period}s${points.length ? `, latest ${formatValue(metric, points[points.length - 1].value, numberStyle)}` : ""}`}>
+    <div style={{ height }} role={notes ? "group" : "img"} aria-label={`${metric.name}, ${points.length} ${metric.period}s${points.length ? `, latest ${formatValue(metric, points[points.length - 1].value, numberStyle)}` : ""}`}>
       <WithAxisUnit left={longUnit(metric)}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height="100%" onResize={setWidth}>
         <ComposedChart
           accessibilityLayer={false}
           data={rows}
@@ -146,6 +157,7 @@ export function MetricChart({
           <XAxis dataKey="period" tickFormatter={(p) => periodLabel(p, mp, yearStart, true)} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} minTickGap={24} stroke="var(--border)" />
           <YAxis domain={domain} ticks={axis.ticks.length ? axis.ticks : undefined} interval={axis.ticks.length ? "preserveStartEnd" : undefined} tickFormatter={(v) => axisText.get(v) ?? compactValue(tickUnit(metric), v, numberStyle)} tick={{ fontSize: 12, fill: "var(--muted-foreground)", fontFamily: "var(--font-mono)" }} width={68} stroke="var(--border)" />
           <Tooltip
+            active={popup.open ? false : undefined}
             content={({ active, payload }) => {
               const r = payload?.[0]?.payload as Row | undefined;
               if (!active || !r) return null;
@@ -198,12 +210,14 @@ export function MetricChart({
               <ReferenceDot key={p} x={p} y={byPeriod.get(p)!.value!} r={9} fill="none" stroke="var(--foreground)" strokeWidth={1.5} strokeDasharray="3 2" />
             ) : null,
           )}
+          {noteDots({ notes, points, mode: "hover", width, popup, name: label })}
           {selected && byPeriod.get(selected)?.value !== undefined && (
             <ReferenceDot x={selected} y={byPeriod.get(selected)!.value!} r={7} fill="var(--foreground)" stroke="var(--card)" strokeWidth={2} />
           )}
         </ComposedChart>
       </ResponsiveContainer>
       </WithAxisUnit>
+      <NotePopup popup={popup} notes={notes} metric={{ ...metric, slug: noteSlug }} numberStyle={numberStyle} name={label} />
     </div>
   );
 }

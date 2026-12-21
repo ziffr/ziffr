@@ -71,7 +71,7 @@ const panel = shape(PANEL);
 /** Every key of a widget's settings (types.ts) except `tagView`, which is never stored, with its type: the one list the demo
  * checks them by. Typed by the keys of `WidgetSettings` (types.ts), so a setting added there and not here fails the type check. The words (a Finding's, a callout's, a panel's) are `DEMO_SETTING_WORD_KEYS` (demo-words-columns.ts). */
 const SETTINGS: Record<Exclude<keyof WidgetSettings, "tagView">, Check> = {
-  element, window: number, display: (v) => (isDisplayPeriod(v) ? v : BAD), scaleAs: oneOf(["bar", "gauge"]), showTarget: flag, showForecast: flag, rows: number,
+  element, window: number, display: (v) => (isDisplayPeriod(v) ? v : BAD), scaleAs: oneOf(["bar", "gauge"]), showTarget: flag, showForecast: flag, showNotes: oneOf(["chart", "off"]), rows: number,
   slope: oneOf(SLOPE_CHOICES), kicker: text(), footnote: text(), panels: list(panel, 20), headline: text(), subline: text(), source: text(),
   highlight: text(), callouts: list(callout, 50), period: text(40), compare: list(oneOf(Object.keys(COMPARE_LABEL)), 7),
   compareTarget: flag, fullPeriods: flag, note: text(2000), noteHighlight: flag, canvas: (v) => (isObj(v) ? { document: v.document ?? null, stamp: {} } : BAD), asOf: day,
