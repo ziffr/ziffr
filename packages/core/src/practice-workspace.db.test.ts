@@ -148,9 +148,9 @@ describe("making a Practice Workspace", () => {
     for (const [name, intro] of Object.entries(demoIntros)) expect(intro.trim().length, name).toBeGreaterThan(20);
     expect(await introsOf(made)).toEqual(demoIntros);
 
-    // Every Metric shows a Thread and about half a Task, in the demo and in the copy, by made-up people only, and nothing is sent.
+    // Every Metric, Ratings included, shows a Thread and about half a Task, in the demo and in the copy, by made-up people only, and nothing is sent.
     const discussion = async (ws: string) => {
-      const { data: metrics } = await db().from("metrics").select("id").eq("workspace_id", ws).neq("kind", "rating");
+      const { data: metrics } = await db().from("metrics").select("id").eq("workspace_id", ws);
       const { data: acts } = await db().from("actions").select("metric_id, kind, due_date, status, asker_id, assignee_id").eq("workspace_id", ws).is("purpose", null).not("metric_id", "is", null);
       const threads = new Set((acts ?? []).filter((x) => x.kind === "question").map((x) => Number(x.metric_id)));
       const tasks = (acts ?? []).filter((x) => x.kind === "task");
