@@ -618,7 +618,7 @@ One 16:9 page of a deck. In a deck Ziffr makes, each slide has a Slide Type, and
 _Avoid_: Page, frame, board
 
 **Slide Type**:
-What a slide of a deck Ziffr makes shows, such as the cover, a chart, a gap table, questions, or **About these slides**, which Ziffr writes and which is always the last slide. It fixes how many Metrics the slide reads and what a person may set; the slide reads only the Metrics it lists.
+What a slide of a deck Ziffr makes shows, such as the cover, a chart, a gap table, questions, or **About these slides**, which Ziffr writes and which is always the last slide. It fixes how many Metrics the slide reads and what a person may set; the slide reads only the Metrics it lists. On a chart or summary slide a person may choose how the chart is drawn (automatic, columns or a line), over how many periods and whether the target shows; left automatic, Ziffr picks columns for amounts that add up over periods and a line for levels, rates, percentages and long histories.
 _Avoid_: Slide Layout, slide template, slide kind
 
 **Deck Design**:

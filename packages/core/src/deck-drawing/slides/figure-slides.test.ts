@@ -54,7 +54,7 @@ describe.each([summary, chartSlide, table, definitions] as SlideType[])("a $id s
 
 describe("a chart's axis", () => {
   it("keeps each period's name on one line, naming fewer where it is narrow", () => {
-    const months = trendOf(revenue, data([revenue], { 1: [10, 15] }), { count: 12, line: false, target: false });
+    const months = trendOf(revenue, data([revenue], { 1: [10, 15] }), { count: 12, target: false });
     expect(months.spec!.categories.every((name) => !name.includes(" "))).toBe(true);
     const measure = createMeasure({ head: "arial", body: "arial" });
     const drawn = text([drawChart(createPen(), measure, { x: 0, y: 0, w: 200, h: 200 }, months.spec!).object]);
@@ -63,7 +63,7 @@ describe("a chart's axis", () => {
 });
 
 describe("a chart's target, average and change", () => {
-  const spec = (m: Metric, from: CanvasData, more: Record<string, unknown> = {}) => trendOf(m, from, { count: 12, line: false, target: true, ...more }).spec!;
+  const spec = (m: Metric, from: CanvasData, more: Record<string, unknown> = {}) => trendOf(m, from, { count: 12, form: "columns", target: true, ...more }).spec!;
   const named = (s: ReturnType<typeof spec>) => s.series.flatMap((one) => one.endLabel ?? []);
 
   it("names the Metric's target with its figure, and both ends of a range", () => {
@@ -107,7 +107,7 @@ describe("a chart's target, average and change", () => {
     expect(spec(revenue, both, { change: true }).bracket).toMatchObject({ words: expect.stringMatching(/^\+50\.0\s%\son Aug\s26$/) });
     const from = data([revenue]);
     from.series[revenue.slug] = [{ period: "2025-09-01", value: 10 }, { period: "2026-09-01", value: 12 }];
-    const year = trendOf(revenue, from, { count: 13, line: false, target: false, change: true }).spec!.bracket;
+    const year = trendOf(revenue, from, { count: 13, target: false, change: true }).spec!.bracket;
     expect(year!.words).toMatch(/ in a year$/);
   });
 });

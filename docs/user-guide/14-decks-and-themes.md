@@ -74,7 +74,7 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 |---|---|
 | **Cover** | The deck's name, the period and an agenda made from the headlines. |
 | **Summary** | Up to four figures and one chart ([Compact](#compact): up to seven). |
-| **Chart** | One or two Metrics as columns or a line, with the target. |
+| **Chart** | One or two Metrics as [columns or a line](#how-a-chart-is-drawn), with the target. |
 | **Table** | Every figure: the latest period, the one before, the change, the trend, and whether it is on target. |
 | **Gap table** | Two Breakdowns, or a Total and its parts, with the difference. |
 | **Bridge** | The change since the period before, a step for each part. |
@@ -83,6 +83,10 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 | **Questions** | Up to three questions with the answers you type. |
 | **Definitions** | Each Metric and how it is defined. |
 | **About** | **About these slides**: always last, and it cannot be changed, hidden or moved. |
+
+#### How a chart is drawn
+
+Unless you choose, Ziffr picks for each Metric. **Columns** for amounts that add up over periods, such as sales or sign-ups. A **line** for levels, rates and percentages: a Metric in %, a Rating, or one whose periods are combined as an average, as the last value or not at all (satisfaction, uptime, headcount). A line also where the chart shows more than 16 periods. A chart with a filled part, a reference line or figure cards beside it stays columns. This holds for decks you made earlier too, unless the deck says which to draw.
 
 **In the charts**, a Metric with a target shows it: a thin line across the columns, stepping up or down where it changes (a dashed line beside a line chart), named at the end with the newest figure. The newest period is in the deck's colour, earlier ones in a soft shade of it. A slide with one chart says the newest change over it, on the same period a year before where the chart shows that period, else on the period before; a change of nothing is not noted. Without a target, a dashed average appears only where the values go up and down around a level. Bridges, driver trees and tables name the target too; a mosaic shows shares, so it has none.
 
@@ -105,6 +109,9 @@ The deck's page has its name as the title (type in it to rename the deck), one d
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
 | **Enlarge** (on a slide) | Shows the slide larger in a window. Escape or **Close** shuts it. |
 | **Own headline** (on a slide) | Your headline, up to 140 characters, as typed: it has no placeholders. Empty means Ziffr writes it. |
+| **Chart** (on a chart or summary slide) | **Automatic**, **Columns** or **Line**: see [How a chart is drawn](#how-a-chart-is-drawn). Not offered where the chart can only be columns. |
+| **Periods in the chart** (on a chart or summary slide) | How many periods the chart shows, the newest last. Automatic is 8. |
+| **Show target** (on a chart or summary slide) | Draws the target, where the Metric has one. On by default. |
 | A question's box | Your answer, up to 400 characters in at most four lines. The questions come with the template. |
 
 There is no Save button: the page saves a moment after you stop typing, and at once when you pick a design, emphasis, App Content or Fonts. If a save is refused, the line says **Not saved** with **Try again**. **Present** and **Print or PDF** show the saved deck: if something has not saved yet, Ziffr asks before leaving. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.

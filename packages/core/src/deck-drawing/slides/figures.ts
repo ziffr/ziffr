@@ -8,6 +8,7 @@ import { latestOfEach, resolverFrom } from "../../display-periods";
 import { compactValue } from "../../format";
 import { shiftPeriod, periodLabel } from "../../periods";
 import type { CanvasData, Metric } from "../../types";
+import { chartFormFor } from "../chart-form";
 import { chartTitle, drawChart, type ChartSeries, type ChartSpec } from "../chart";
 import type { Box, Obj } from "../objects";
 import type { BigFigure, Region, SlideSource } from "../slide-type";
@@ -127,7 +128,8 @@ export type ChartOptions = {
   /** Say the newest change over the chart: the slide's one main chart. */
   change?: boolean;
   count: number;
-  line: boolean;
+  /** The form the slide asks for; left out, `chartFormFor` picks for the Metric. */
+  form?: unknown;
   target: boolean;
   /** A Metric whose values fill part of each column. */
   part?: Metric;
@@ -195,9 +197,11 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   const { periods, values } = historyOf(metric, data, options.count);
   const title = { title: name, unit: unitWords(metric.unit), empty: `No value of ${name} to chart yet.` };
   if (!periods.length) return { ...title, spec: null };
+  // A filled part needs columns, and a reference line reads best against them.
+  const line = !options.part && chartFormFor(metric, periods.length, options.form ?? (options.reference ? "columns" : undefined)) === "line";
   const bare = (v: number | null) => (v === null ? null : compactValue({ ...metric, unit: "" }, v, data.numberStyle));
   const series: ChartSeries[] = [
-    options.line
+    line
       ? { name, values, color: "accent", words: values.map(bare) }
       : { name, values, color: "past", pointColors: values.map((_, i) => (i === values.length - 1 ? "accent" : "past")), words: values.map(bare) },
   ];
@@ -214,7 +218,7 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
   if (options.reference) series.push(other(options.reference, { color: "ink", as: "line", dash: true }));
   if (options.part) series[0] = { ...series[0]!, color: "neutral2", pointColors: undefined };
   const write = (v: number) => bare(v)!;
-  let targets = options.target ? targetSeries(metric, data, periods, options.line, write) : [];
+  let targets = options.target ? targetSeries(metric, data, periods, line, write) : [];
   // A target that is the line the values are read against (a quota that is the target) is drawn once, under one name.
   const at = series.findIndex((s) => options.reference && s.name === nameOf(options.reference) && s.as === "line");
   const aim = targets.length === 1 ? targets[0]!.values : null;
@@ -223,13 +227,13 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
     targets = [];
   }
   series.push(...targets);
-  if (!targets.length && !options.line && !options.part && !options.reference) series.push(...averageSeries(metric, values, write));
+  if (!targets.length && !line && !options.part && !options.reference) series.push(...averageSeries(metric, values, write));
   const categories = periods.map((p) => periodLabel(p, metric.period, data.yearStart, true).replaceAll(" ", "\u00a0"));
   return {
     ...title,
     spec: {
       bracket: options.change ? changeBracket(metric, data, periods, categories, values) : undefined,
-      kind: options.line ? "line" : "columns",
+      kind: line ? "line" : "columns",
       // A period stays on one line ("May 26"): a narrow chart then names every n-th period instead of wrapping each.
       categories,
       series,

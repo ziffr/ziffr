@@ -14,7 +14,7 @@ const look = {} as DeckLook;
 
 async function show(onChange = vi.fn()) {
   const host = document.createElement("div"); document.body.appendChild(host);
-  await act(async () => { createRoot(host).render(<ul><SlideCard number={2} typeName="Trend" slide={{ id: "s", type: "trend", answers: [] }} edit={{ hidden: false, headline: "", answers: [] }} drawn={drawn} look={look} onChange={onChange} /></ul>); });
+  await act(async () => { createRoot(host).render(<ul><SlideCard number={2} typeName="Trend" slide={{ id: "s", type: "trend", options: {}, answers: [] }} edit={{ hidden: false, headline: "", answers: [], chart: null }} drawn={drawn} look={look} onChange={onChange} /></ul>); });
   return host;
 }
 const enlarge = () => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Enlarge"))!;
