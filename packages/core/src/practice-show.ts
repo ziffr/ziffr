@@ -41,7 +41,7 @@ const FAILED = "That could not be shown. Try again in a moment.";
 const QUESTIONS = ["Is there anything behind this figure that we should know?", "Can you tell me what moved this number?", "Do you want me to change anything before we close the period?"];
 const TASKS = ["Please add a short note to this number before we meet.", "Please check this number against the source and tell me when it is done.", "Please look at this period and say if anything is missing."];
 
-type Candidate = { metricId: number; slug: string; name: string; period: Period; submitterId: string; code: string; workflowId: number | null };
+type Candidate = { metricId: number; slug: string; name: string; period: Period; submitterId: string; code: string; workflowId: number | null; webForm: boolean };
 
 /** Metrics the person sees, held by a made-up person of this Workspace: whom the person can be shown something by. */
 async function candidates(actor: Actor): Promise<Candidate[]> {
@@ -50,7 +50,7 @@ async function candidates(actor: Actor): Promise<Candidate[]> {
   const ids = [...new Set((tokens ?? []).map((t) => t.metric_id as number))];
   if (!ids.length) return [];
   // A Metric's name is sealed in a Workspace: it is opened before it is shown.
-  const metrics = await openRows("metrics", ws, (await db().from("metrics").select("id, slug, name, period, workflow_id").eq("workspace_id", ws).in("id", ids).eq("kind", "number").is("formula", null).is("archived_at", null).order("id").limit(200)).data);
+  const metrics = await openRows("metrics", ws, (await db().from("metrics").select("id, slug, name, period, workflow_id, sources").eq("workspace_id", ws).in("id", ids).eq("kind", "number").is("formula", null).is("archived_at", null).order("id").limit(200)).data);
   const seen = await visibleMetricIds(ws, actor.personId, (await allSeriesFor(actor, { points: 1 })).metrics);
   const byId = new Map((metrics ?? []).map((m) => [m.id as number, m]));
   // Who was made up in this Workspace: one read for all the Token holders.
@@ -60,7 +60,7 @@ async function candidates(actor: Actor): Promise<Candidate[]> {
   for (const t of tokens ?? []) {
     const m = byId.get(t.metric_id as number);
     if (!m || !seen.has(m.id as number) || !madeUp.has(t.submitter_id as string)) continue;
-    found.push({ metricId: m.id as number, slug: m.slug as string, name: m.name as string, period: m.period as Period, submitterId: t.submitter_id as string, code: t.code as string, workflowId: (m.workflow_id as number | null) ?? null });
+    found.push({ metricId: m.id as number, slug: m.slug as string, name: m.name as string, period: m.period as Period, submitterId: t.submitter_id as string, code: t.code as string, workflowId: (m.workflow_id as number | null) ?? null, webForm: ((m.sources as string[] | null) ?? []).includes("web_form") });
   }
   return found;
 }
@@ -126,7 +126,7 @@ async function find(actor: Actor, kind: Exclude<ShowKind, "alert">, via: "slack"
   }
   // A value for approval: the made-up Submitter sends it as people do, so the Workflow asks the person to approve it, by the way chosen here, as for a Task and a Question.
   const mine = await approvedByPerson(actor);
-  const withApproval = list.filter((c) => c.workflowId !== null && mine.has(c.workflowId));
+  const withApproval = list.filter((c) => c.webForm && c.workflowId !== null && mine.has(c.workflowId));
   if (!withApproval.length) throw new PracticeRefused("None of your Metrics has a made-up person who sends numbers for you to approve.");
   return async () => {
     for (const c of withApproval) {

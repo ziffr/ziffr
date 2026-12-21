@@ -133,7 +133,7 @@ describe("Show me", () => {
     const { metricId } = await madeUpHolder(p);
     const wf = await saveWorkflow(p.actor, null, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [p.me], values: "every" }, { type: "publish", lock: false }] });
     await db().from("metrics").update({ workflow_id: null }).eq("workspace_id", p.id).neq("id", metricId).throwOnError();
-    await db().from("metrics").update({ workflow_id: wf }).eq("id", metricId).throwOnError();
+    await db().from("metrics").update({ workflow_id: wf, sources: ["web_form"] }).eq("id", metricId).throwOnError();
     await db().from("telegram_sends").update({ sent_at: new Date(Date.now() - 5000).toISOString() }).eq("workspace_id", p.id).throwOnError();
     const before = tg.calls.length;
     const done = await showPracticeMeInOwn(home, p.id, "approval");
