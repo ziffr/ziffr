@@ -78,7 +78,9 @@ export async function awayAmong(senders: readonly Actor[], chat: CaptureChat, de
     const ask = readAwayMessage(text, await workspaceToday(actor.workspaceId));
     if (!ask) return null;
     if (!(await takeCaptureTurn(actor, chat))) return { actor, replies: null };
-    return { actor, replies: await answer(actor, ask) };
+    const replies = await answer(actor, ask);
+    // Slack keeps "/away" for its own status and never sends it on, so there the answer names the /ziffr forms.
+    return { actor, replies: chat === "slack" ? replies.map((r) => ({ ...r, text: r.text.replace(/\/(away|back)\b/g, "/ziffr $1") })) : replies };
   }
   return { actor: mine[0], replies: null };
 }

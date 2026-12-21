@@ -322,7 +322,7 @@ You can also set your own Away dates from your chat with Ziffr in Slack or Teleg
 | `/away tomorrow`, `/away until Friday`, `/away 24 Dec to 2 Jan`, "away until 2 Jan" | Sets them. |
 | `/back`, "I'm back", "I am back", "back again", "I'm available again", "not away anymore", "I'm in the office again" | Clears them. |
 
-In Slack, `/ziffr away …` and `/ziffr back` do the same. German words work too (`/away bis Freitag`, "bin wieder da"). The answer names the dates, says whether your Stand-ins are asked meanwhile and names the Metrics that have none, and has an **Undo** button. A message that only contains such words, or a reply to one of Ziffr's messages, is read as before. Dates that are unclear or past change nothing.
+In Slack, write `/ziffr away …` and `/ziffr back` instead of `/away` and `/back`: Slack keeps `/away` for your Slack status and does not pass it on. German words work too (`/away bis Freitag`, "bin wieder da"). The answer names the dates, says whether your Stand-ins are asked meanwhile and names the Metrics that have none, and has an **Undo** button. A message that only contains such words, or a reply to one of Ziffr's messages, is read as before. Dates that are unclear or past change nothing.
 
 An assistant connected to Ziffr can read, set and clear your own dates too, if its Access Key may read and change actions.
 
