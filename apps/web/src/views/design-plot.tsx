@@ -322,8 +322,8 @@ function PairsPlot({ marks, v }: { part: Plot; marks: PlotMark[]; v: DesignValue
   const pairs = res.pairs.map((p) => ({ period: p.period, x: p.y, y: p.x }));
   const changes = res.basis === "changes";
   return (
-    <div style={{ height: "100%" }} role="img" aria-label={`${axisName(y, changes)} against ${axisName(x, changes)}, ${pairs.length} points`}>
-      <PairAxes across={axisName(x, changes)} up={axisName(y, changes)} span={commonPeriod(x.period, y.period)}>
+    <div style={{ height: "100%" }} role="img" aria-label={`${axisName(y)} against ${axisName(x)}, ${pairs.length} points`}>
+      <PairAxes across={axisName(x)} up={axisName(y)} span={commonPeriod(x.period, y.period)} changes={changes}>
       <ResponsiveContainer width="100%" height="100%">
         {/* Room on the right for half of the last x label, which is centred on the edge (#16). */}
         <ComposedChart accessibilityLayer={false} margin={{ top: 8 * s, right: 28 * s, bottom: 8 * s, left: 8 * s }}>
