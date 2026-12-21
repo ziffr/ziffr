@@ -5,14 +5,10 @@
 // window can take it later.
 import { THUMB, type ThumbBlock, type ThumbKind } from "@ziffr/core/dashboard-thumbnail-geometry";
 
-// Design tokens only: the chart colours (and the muted one for text) as a wash for the block and a full tone for its mark.
-const LOOK: Record<ThumbKind, { wash: string; tone: string }> = {
-  stat: { wash: "fill-[color-mix(in_oklab,var(--chart-1)_28%,transparent)]", tone: "fill-[var(--chart-1)] stroke-[var(--chart-1)]" },
-  chart: { wash: "fill-[color-mix(in_oklab,var(--chart-2)_26%,transparent)]", tone: "fill-[var(--chart-2)] stroke-[var(--chart-2)]" },
-  list: { wash: "fill-[color-mix(in_oklab,var(--chart-3)_26%,transparent)]", tone: "fill-[var(--chart-3)] stroke-[var(--chart-3)]" },
-  goal: { wash: "fill-[color-mix(in_oklab,var(--chart-4)_28%,transparent)]", tone: "fill-[var(--chart-4)] stroke-[var(--chart-4)]" },
-  text: { wash: "fill-[color-mix(in_oklab,var(--muted-foreground)_16%,transparent)]", tone: "fill-[var(--muted-foreground)] stroke-[var(--muted-foreground)]" },
-};
+// One quiet grey for every kind (design tokens only): the kinds are told apart by the little mark inside, not by colour,
+// so the list reads as a calm overview rather than a palette.
+const GREY = { wash: "fill-[color-mix(in_oklab,var(--muted-foreground)_14%,transparent)]", tone: "fill-[var(--muted-foreground)] stroke-[var(--muted-foreground)]" };
+const LOOK: Record<ThumbKind, { wash: string; tone: string }> = { stat: GREY, chart: GREY, list: GREY, goal: GREY, text: GREY };
 
 /** The little mark inside a block, drawn only when the block is big enough to hold it. */
 function Mark({ b }: { b: ThumbBlock }) {
