@@ -39,6 +39,7 @@ const UNUSUAL_CHECK_GUARDS: { file: string; fn: string; guard: string }[] = [
 /** Files that read observations only to store, keep, count, move, delete, ask, remind or show a value as it was recorded: no average,
  * trend, roll-up or chart is made from what they read. A file that starts to calculate moves to CALCULATES. */
 const KEEPS_AND_ASKS = [
+  "packages/core/src/practice-involve.ts", // only asks whether this period already has a value; calculates nothing
   "ee/release-lists/src/release-lists.ts", "ee/release-lists/src/release-reminders.ts",
   "packages/core/src/access-keys.ts", "packages/core/src/api-submissions.ts", "packages/core/src/api.ts", "packages/core/src/approval-digest.ts", "packages/core/src/asked-periods.ts",
   "packages/core/src/calculated-stop.ts", "packages/core/src/chat-answers.ts", // shows one figure, a Rating as its Step label (shownValue); the rest of its reads are a value_recordings row and an observation's source

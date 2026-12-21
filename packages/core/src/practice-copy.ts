@@ -19,6 +19,7 @@ import { openWorkflowRows } from "./workflow-rows";
 import { demoAsRecords, type ExportLabels } from "./workspace-export";
 import { allRows, mustRead } from "./workspace-data";
 import { fillCopiedNumbers } from "./practice-fill";
+import { involvePerson } from "./practice-involve";
 import { createPlace, writeInto, type Written, type WrittenPerson } from "./workspace-import";
 import { applyImportPlan } from "./workspace-import-people";
 import { setDefaultTheme } from "./workspace-themes";
@@ -301,6 +302,8 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   // What the demo lacks for year on year and annual progress, in the copy only: made up before the Snapshots keep it.
   await extra("made-up numbers", () => fillCopiedNumbers(workspaceId));
   await extra("Snapshots", () => copySnapshots(actor, maps));
+  // Before the day's messages, so that they ask the person too.
+  await extra("work of their own", () => involvePerson(actor));
   // What the day would send, so the Outbox has something to read: held there, as everything of this Workspace is.
   await extra("the day's messages", async () => { await askForMissingValues(actor); await sendDueReminders(actor); });
   await extra("Heads-ups", () => scanWorkspace(workspaceId, new Date().toISOString()));

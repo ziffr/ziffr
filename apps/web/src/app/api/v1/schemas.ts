@@ -1137,6 +1137,23 @@ export const ApiAction = z.object({
 /** POST /actions/{id}/done takes this, when it takes a body at all. */
 export const MarkDone = z.object({ note: z.string().trim().max(2000).optional().describe("A note for the person who asked, kept as the Thread's last reply (at most 2,000 characters).") });
 
+/** One person's Away dates, both days included. */
+const AwayDates = z.object({ start: z.string().describe("The first day, YYYY-MM-DD."), end: z.string().describe("The last day, YYYY-MM-DD.") }).nullable();
+
+/** GET /away answers this. */
+export const AwayAnswer = z.object({ away: AwayDates, today: z.string().describe("Today in the workspace's time zone.") });
+
+/** The body of POST /away. */
+export const SetAway = z.strictObject({ start: z.string().max(10).describe("The first day away, YYYY-MM-DD."), end: z.string().max(10).describe("The last day away, YYYY-MM-DD; the same day for one day.") });
+
+/** POST and DELETE /away answer this. */
+export const AwayChanged = z.object({
+  away: AwayDates,
+  previous: AwayDates.describe("The dates before this call, to put them back with."),
+  with_stand_in: z.number().int().describe("How many of the Metrics the key's creator sends values for have a Stand-in."),
+  without_stand_in: z.array(z.string()).describe("Names of those without one: the key's creator is still asked for them. Empty for a key that may not read metrics."),
+});
+
 /** GET /actions answers this. */
 export const ActionList = pageOf(ApiAction);
 

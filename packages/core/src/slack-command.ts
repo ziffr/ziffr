@@ -30,7 +30,9 @@ const NOT_HERE = "Ziffr is not connected to this Slack here.";
 const PRIVATE_ONLY = "Use /workspace in your direct message with Ziffr.";
 // Fixed, with no figure and no name: all a /ziffr typed in a channel is told (spec 0119).
 const CHANNEL_NO_ZIFFR = "Use /ziffr in your direct message with Ziffr.";
-const COMMAND_HELP = "Send /ziffr for the Round-up, /ziffr week, /ziffr month or /ziffr my week.";
+const COMMAND_HELP = "Send /ziffr for the Round-up, /ziffr week, /ziffr month, /ziffr my week, /ziffr away with your dates or /ziffr back.";
+// /ziffr away and /ziffr back: Slack keeps /away for itself (chat-away-words.ts reads them).
+const ASKS_AWAY = /^(?:away(?: [^]*)?|back)$/;
 const ASKS_ALLOWED = new Set(["", "week", "month", "my week"]);
 const NONE = "You are not in a Workspace that uses Slack here. Ask an Owner or Admin of your Workspace to turn on Slack.";
 
@@ -95,8 +97,8 @@ async function askZiffr(
   form: URLSearchParams, teamId: string, userId: string, channelId: string,
   effects: { later?: (work: () => Promise<void>) => void }, say: (outcome: SlackCommandOutcome, text: string) => SlackCommandAnswer,
 ): Promise<SlackCommandAnswer> {
-  const arg = field(form, "text", 40).trim().toLowerCase().replace(/\s+/g, " ");
-  if (!ASKS_ALLOWED.has(arg)) return say("refused", COMMAND_HELP);
+  const arg = field(form, "text", 80).trim().toLowerCase().replace(/\s+/g, " ");
+  if (!ASKS_ALLOWED.has(arg) && !ASKS_AWAY.test(arg)) return say("refused", COMMAND_HELP);
   const bot = await slackBotOfTeam(teamId);
   if (!bot) return say("unknown_team", NOT_HERE);
   const work = async () => {

@@ -208,6 +208,7 @@ export const AUDIT_KINDS = {
   "workspace.settable_limit_changed": "changed a limit of the workspace",
   "person.settable_limit_changed": "changed a limit of their own",
   "connector.test_sent": "sent themselves a Test Message by",
+  "connector.sample_sent": "sent themselves a sample message by",
   "connector.screen_link_sent": "asked for a Screen Link by email to",
   "whatsapp.connected": "connected the Workspace's WhatsApp",
   "whatsapp.account_disconnected": "disconnected, from the email's link, the WhatsApp account of",
