@@ -8,7 +8,7 @@ import { STANDARD_THEMES } from "./standard-themes";
 import { themeFileText, themeToFile } from "./theme-file";
 import { cleanTokens } from "./theme-tokens";
 import { workspace } from "./test/db-fixtures";
-import { addStandardTheme, duplicateTheme, importTheme, MAX_WORKSPACE_THEMES, saveTheme } from "./workspace-themes";
+import { addStandardTheme, duplicateTheme, importTheme, MAX_WORKSPACE_THEMES, saveTheme, saveThemeLogo } from "./workspace-themes";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -103,6 +103,26 @@ describe("standard Themes and Theme files", () => {
     const after = (await themesOf(w.id)).find((t) => t.id === id)!.tokens;
     expect(after).not.toHaveProperty("dark");
     expect(after).not.toHaveProperty("appearance");
+  });
+
+  it("saves only the logo from the App tab: a change made meanwhile in the Content tab survives, and only Owners and Admins may", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const paris = STANDARD_THEMES.find((t) => t.key === "paris")!;
+    const id = await addStandardTheme(w.actor(sara), "paris");
+    // The Content tab saves a new footer and name while the App tab still shows the page as loaded.
+    await saveTheme(w.actor(sara), id, "Board look", paris.tokens, { ...paris.slides, footer: "Changed meanwhile" });
+    const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+    const png = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...be32(13), 0x49, 0x48, 0x44, 0x52, ...be32(64), ...be32(32), 8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...Buffer.from("tEXt"), 0, 0, 0, 0]).toString("base64")}`;
+    await saveThemeLogo(w.actor(sara), id, png, 2);
+    const after = (await themesOf(w.id)).find((t) => t.id === id)!;
+    expect(after.name).toBe("Board look");
+    expect(after.slides.footer).toBe("Changed meanwhile");
+    expect(after.slides.logo).toBe(png);
+    expect(after.slides.logo_ratio).toBe(2);
+    expect(cleanTokens(after.tokens)).toEqual(paris.tokens);
+    await expect(saveThemeLogo(w.actor(ben, "member"), id, null, null)).rejects.toThrow(Forbidden);
+    await saveThemeLogo(w.actor(sara), id, null, null);
+    expect((await themesOf(w.id)).find((t) => t.id === id)!.slides.logo).toBeNull();
   });
 
   it("keeps a Workspace to a sensible number of Themes", async () => {
