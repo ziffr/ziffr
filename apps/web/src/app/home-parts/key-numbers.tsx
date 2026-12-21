@@ -60,7 +60,7 @@ function KeyCard({ r, numberStyle, length }: { r: KeyNumber; numberStyle: Number
           {r.value === null && !(r.rating && r.valueWords !== "–") ? <p>{r.periodWords}</p> : (
             <>
               <p className={cn("fig", off && "max-sm:text-destructive")}>
-                {off && <span className="sm:hidden">{label}{change && ", "}</span>}
+                {off && <span className="sm:hidden">{label}{change && r.card !== "gauge" && ", "}</span>}
                 {/* On a phone an off-target line keeps to the status and the change, so it stays on one line. */}
                 {change && r.card !== "gauge" ? <>{change.slice(0, change.indexOf(" on "))}<span className={cn(off && "max-sm:hidden")}>{change.slice(change.indexOf(" on "))}</span></> : <span className={cn(off && "max-sm:hidden")}>{r.periodWords}</span>}
               </p>
