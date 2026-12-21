@@ -1,5 +1,5 @@
-// The Goals overview (GLOSSARY: Goals overview, Goal tile, Rating, Step; spec 0124 section 2): many Ratings in one glance. A bar split by tone with the counts,
-// a legend that wraps, then the Goals worst first, each a row of at least 44 px with a tone dot and the Step in words that opens the Rating's Metric page.
+// The Goals overview (GLOSSARY: Goals overview, Goal tile, Rating, Step; spec 0124 section 2): many Ratings in one glance. Three rows (Good 2, Middling 1, Bad 2), each with its own bar on one shared scale,
+// then the Goals worst first, each a row of at least 44 px with a tone dot and the Step in words that opens the Rating's Metric page.
 // Not applicable and "no check-in yet" are left out of the counts and said so in one line. Every word is drawn as text (names are untrusted); colours come
 // from the tone only, through the Design Tokens (scale-bar.tsx). On a live dashboard the roll-up is asked of the server for this person (the core decides
 // which Ratings they may see, even for "all"); a View Link, Snapshot or deck draws the Ratings it was given with the same pure roll-up.
@@ -27,14 +27,17 @@ export function GoalsOverviewFactsView({ facts }: { facts: GoalsOverviewFacts })
   return (
     <div className="flex h-full min-w-0 flex-col gap-2 overflow-y-auto p-3 widget-text-sm" data-testid="goals-overview">
       {counted > 0 && (
-        <div className="space-y-1.5">
-          <div role="img" aria-label={TONES.map((t) => `${facts.counts[t]} ${TONE_WORDS[t]}`).join(", ")} className="flex h-2.5 gap-0.5" data-testid="goals-overview-bar">
-            {TONES.filter((t) => facts.counts[t] > 0).map((t) => <span key={t} data-tone={t} style={{ flexGrow: facts.counts[t] }} className={`min-w-0 basis-0 rounded-[3px] ${TONE_FILL[t]}`} />)}
-          </div>
-          <ul className="flex flex-wrap gap-x-3 gap-y-0.5 widget-text-xs text-muted-foreground" data-testid="goals-overview-legend">
-            {TONES.map((t) => <li key={t} className="flex items-center gap-1"><span aria-hidden className={`size-2 rounded-full ${TONE_FILL[t]}`} />{facts.counts[t]} {TONE_WORDS[t]}</li>)}
-          </ul>
-        </div>
+        // One row and one bar per tone: a count is a length, and the three bars share one scale (the number of counted Goals), so they compare at a glance.
+        <ul className="flex flex-col gap-1.5" role="img" aria-label={TONES.map((t) => `${facts.counts[t]} ${TONE_WORDS[t]}`).join(", ")} data-testid="goals-overview-bars">
+          {TONES.map((t) => (
+            <li key={t} className="flex items-center gap-2" data-tone={t}>
+              <span className="w-[5.5em] shrink-0 text-foreground">{TONE_WORDS[t][0].toUpperCase() + TONE_WORDS[t].slice(1)} {facts.counts[t]}</span>
+              <span aria-hidden className="h-2.5 min-w-0 flex-1 rounded-[3px] bg-muted/50">
+                <span className={`block h-full rounded-[3px] ${TONE_FILL[t]}`} style={{ width: `${(facts.counts[t] / counted) * 100}%` }} />
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
       {note && <p className="widget-text-xs text-muted-foreground" data-testid="goals-overview-left-out">{note}</p>}
       <ul className="flex flex-col">
