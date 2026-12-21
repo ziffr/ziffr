@@ -7,7 +7,7 @@
 // Metric names may be sealed (spec 0028, step 2): this searches the visible list in the app, after the core has opened
 // the names, never in the database, so it works the same sealed or plain.
 import { assertScope, type Actor, type KeyActor } from "./actor";
-import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds, visibleToPrograms } from "./access";
+import { getGroups, visibleMetricIds, visibleSight, visibleToPrograms } from "./access";
 import { yearStartOf } from "./fiscal-year";
 import { periodLabel, periodStart, type Span, type YearStart } from "./periods";
 import { nameScore, parseSearchQuery, recordTerms, type SearchQuery } from "./search-query";
@@ -65,23 +65,29 @@ function matching(metrics: readonly Metric[], terms: readonly string[]): Metric[
   return scored.sort((a, b) => Number(Boolean(a.m.archived_at)) - Number(Boolean(b.m.archived_at)) || a.score - b.score || a.m.name.localeCompare(b.m.name)).map((s) => s.m);
 }
 
+/** The Workspace's Metrics and the parsed query, read together. */
+async function readQuery(ws: string, query: unknown) {
+  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
+  return { metrics, yearStart, today, q: parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst) };
+}
+
 /** Finds Metrics, dashboards, decks, Workflows, people and Groups the person may see by name, "Metric + period" when
  * the words include a period, and the forms of the Metrics they submit; at most MAX_BY_KIND of each, the period
  * results first. A Guest sees only themselves, their own Groups and the Workflows of Metrics shared with them. */
 export async function search(actor: Actor, query: unknown): Promise<SearchResult[]> {
   const ws = actor.workspaceId;
-  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
-  const q = parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst);
+  const { metrics, q, yearStart, today } = await readQuery(ws, query);
   if (!q.all.length) return [];
-  const [visible, dashboards, decks] = await Promise.all([visibleMetricIds(ws, actor.personId, metrics), visibleDashboards(ws, actor.personId), visibleDecks(ws, actor.personId)]);
-  const sight = await tagSight(actor);
-  const [workflows, people, groups, records] = await Promise.all([workflowResults(actor, visible, q.all), peopleResults(actor, q.all), groupResults(actor, q.all), recordResults(actor, listable(metrics), visible, q.all)]);
+  // One read of Shares, Groups, dashboards and decks decides all three; the Tag sight and the people are read beside it, once.
+  const [{ seen: visible, dashboards, decks }, everyone] = await Promise.all([visibleSight(ws, actor.personId, metrics), peopleIn(ws)]);
+  const sight = await tagSight(actor, { metrics, seen: visible });
+  const [workflows, people, groups, records] = await Promise.all([workflowResults(actor, visible, q.all), peopleResults(actor, everyone, q.all), groupResults(actor, q.all), recordResults(actor, listable(metrics), visible, q.all)]);
   // A Hidden Metric is left out of Search (spec 0119): the shared filter, after the sight rule.
   const seen = listable(metrics.filter((m) => visible.has(m.id)));
   const otherNames = await otherNamesOfSeen(ws, visible);
   // Same-named Metrics among those the person sees (never one they may not) get a note that tells them apart. A Guest
   // sees no other people, so their notes name the period and unit only.
-  const owners = actor.role === "guest" ? [] : await peopleIn(ws);
+  const owners = actor.role === "guest" ? [] : everyone;
   const notes = tellApart(seen, (id) => owners.find((p) => p.id === id)?.name.split(" ")[0] ?? "");
   const noteFor = new Map(seen.flatMap((m) => (notes.has(m.id) ? [[m.slug, notes.get(m.id)!] as const] : [])));
   const withNote = (r: SearchResult): SearchResult => ((r.kind === "metric" || r.kind === "period") && noteFor.has(r.slug) ? { ...r, hint: noteFor.get(r.slug) } : r);
@@ -117,8 +123,8 @@ async function workflowResults(actor: Actor, visible: ReadonlySet<number>, terms
 
 /** People and Contacts by name; a Guest finds only themselves (a Guest sees only what is shared with them). Names only,
  * never an email or other detail. */
-async function peopleResults(actor: Actor, terms: readonly string[]): Promise<SearchResult[]> {
-  const people = (await peopleIn(actor.workspaceId)).filter((p) => actor.role !== "guest" || p.id === actor.personId);
+async function peopleResults(actor: Actor, everyone: readonly Awaited<ReturnType<typeof peopleIn>>[number][], terms: readonly string[]): Promise<SearchResult[]> {
+  const people = everyone.filter((p) => actor.role !== "guest" || p.id === actor.personId);
   return ranked(people, terms).map((p) => ({ kind: "person" as const, id: p.id, name: p.name, contact: Boolean(p.contact), you: p.id === actor.personId }));
 }
 
@@ -213,8 +219,7 @@ export type Found = { slug: string; name: string; archived: boolean; period: str
 export async function findMetrics(actor: Actor | KeyActor, query: unknown): Promise<Found[]> {
   assertScope(actor, "metrics:read");
   const ws = actor.workspaceId;
-  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
-  const q = parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst);
+  const { metrics, q, yearStart, today } = await readQuery(ws, query);
   if (!q.all.length) return [];
   // A key is a program, served as outside the members: a closed calculated Metric is not even listed to it.
   const visible = actor.key ? await visibleToPrograms(ws, actor.personId, metrics) : await visibleMetricIds(ws, actor.personId, metrics);

@@ -18,7 +18,7 @@ import { recordedWidgets } from "./tag-widgets";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
-import { getCanvasData, peopleFor, visibleDashboards } from "./access";
+import { getCanvasData, peopleFor, visibleDashboards, type DashboardAccess } from "./access";
 import { fontSet, inFontSet } from "./font-sets";
 import { assertSeesKeptMetrics, DELETED_MARK, seenInSnapshots } from "./deleted-metrics";
 import { audit } from "./audit-log";
@@ -119,8 +119,8 @@ const summary = (r: Row): SnapshotSummary => ({
 });
 
 /** The actor's role on a dashboard of their workspace, or null. */
-async function roleOn(actor: Actor, dashboardId: number) {
-  return (await visibleDashboards(actor.workspaceId, actor.personId)).find((d) => d.id === dashboardId) ?? null;
+async function roleOn(actor: Actor, dashboardId: number, known?: readonly DashboardAccess[]) {
+  return (known ?? (await visibleDashboards(actor.workspaceId, actor.personId))).find((d) => d.id === dashboardId) ?? null;
 }
 
 /** A widget's words as the Snapshot starts with them: what it says now. */
@@ -269,9 +269,10 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
 
 /** A dashboard's Snapshots the actor may open, newest period first: shown ones for everyone who may open the
  * dashboard, drafts too for its owner and Editors. */
-export async function listSnapshots(actor: Actor, dashboardId: number): Promise<SnapshotSummary[]> {
+export async function listSnapshots(actor: Actor, dashboardId: number, known?: readonly DashboardAccess[]): Promise<SnapshotSummary[]> {
   if (!Number.isInteger(dashboardId)) throw new Forbidden();
-  const dash = await roleOn(actor, dashboardId);
+  // `known`: this actor's own switchableDashboards, when the caller has them already.
+  const dash = await roleOn(actor, dashboardId, known);
   if (!dash) throw new Forbidden();
   let q = db().from("dashboard_snapshots").select(SUMMARY).eq("workspace_id", actor.workspaceId).eq("dashboard_id", dashboardId).is("deleted_at", null);
   if (dash.role !== "owner" && dash.role !== "editor") q = q.not("shown_at", "is", null);

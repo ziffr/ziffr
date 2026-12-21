@@ -42,8 +42,8 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   if (current) void countView(actor, { kind: "dashboard", id: current.id });
   const offersFront = frontPageOffered();
   const [ws, snapshots, example, front, sendLink, tags] = await Promise.all([
-    current ? dashboardWidgets(actor, current.id) : [],
-    current ? listSnapshots(actor, current.id) : [],
+    current ? dashboardWidgets(actor, current.id, dashboards) : [],
+    current ? listSnapshots(actor, current.id, dashboards) : [],
     current ? exampleNote(actor, current.id) : null,
     offersFront && view === "front" && current ? frontPage(actor, current.id, { period }) : null,
     // Whether Edit mode on a phone offers the person their own link to this dashboard.

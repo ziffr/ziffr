@@ -9,6 +9,7 @@ import { isArchived } from "./metric-row";
 import { readLinks, readTags } from "./tag-rows";
 import { tagKey } from "./tag-names";
 import { getMetrics } from "./workspace-data";
+import type { Metric } from "./types";
 
 /** A Tag as one person sees it: `metrics` counts the Metrics they may see that carry it (archived ones included), and
  * `archived` how many of those are archived, so the Metrics list counts the rest. */
@@ -22,10 +23,12 @@ export async function visibleTags(actor: Actor): Promise<VisibleTag[]> {
 
 /** The same sight with what callers filter and list by: the Tags, the Tag names of each Metric the actor sees (sorted, ignoring
  * case), and the Metrics that are archived. Loaded once for a caller that needs several of these. */
-export async function tagSight(actor: Actor): Promise<{ tags: VisibleTag[]; namesByMetric: Map<number, string[]>; idsByMetric: Map<number, string[]>; seen: Set<number> }> {
+export async function tagSight(actor: Actor, known?: { metrics: Metric[]; seen: ReadonlySet<number> }): Promise<{ tags: VisibleTag[]; namesByMetric: Map<number, string[]>; idsByMetric: Map<number, string[]>; seen: Set<number> }> {
   const ws = actor.workspaceId;
-  const [metrics, tags, links] = await Promise.all([getMetrics(ws), readTags(ws), readLinks(ws)]);
-  const seen = await visibleMetricIds(ws, actor.personId, metrics);
+  // `known`: a caller that has already read the Workspace's Metrics and worked out, for this same actor, the ones they see
+  // (visibleMetricIds) passes both, so neither is read again; without it both are read here.
+  const [metrics, tags, links] = await Promise.all([known ? Promise.resolve(known.metrics) : getMetrics(ws), readTags(ws), readLinks(ws)]);
+  const seen = known ? new Set(known.seen) : await visibleMetricIds(ws, actor.personId, metrics);
   const archived = new Set(metrics.filter(isArchived).map((m) => m.id));
   const byId = new Map(tags.map((t) => [t.id, t]));
   const count = new Map<string, { metrics: number; archived: number }>();
