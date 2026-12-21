@@ -9,8 +9,19 @@ import { askGoals } from "@/lib/goals-ask";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CanvasData, Metric, Period, Widget } from "@ziffr/core/types";
-import { heatmapFacts, type GoalsHeatmapFacts } from "@ziffr/core/goals-heatmap-rollup";
-import { HeatCellBox } from "./heat-cell";
+import { heatmapFacts, type GoalsHeatmapFacts, type HeatCell } from "@ziffr/core/goals-heatmap-rollup";
+import { TONE_FILL } from "@/components/scale-bar";
+
+/** The text colour that reads on each tone's fill. */
+const TONE_INK = { good: "text-white", bad: "text-white", middling: "text-neutral-950", neutral: "text-foreground" } as const;
+
+const CELL = "flex h-[calc(2rem*var(--widget-scale,1))] w-[calc(2rem*var(--widget-scale,1))] shrink-0 items-center justify-center rounded-md widget-text-xs font-semibold";
+
+function Cell({ cell, column }: { cell: HeatCell; column: string }) {
+  if (cell === null) return <span className={`${CELL} border-[1.5px] border-dashed border-muted-foreground/50`} data-cell="empty"><span className="sr-only">{column}: no check-in</span></span>;
+  if (cell.na) return <span className={`${CELL} bg-muted text-foreground`} data-cell="na"><span className="sr-only">{column}: </span>n/a</span>;
+  return <span className={`${CELL} ${TONE_FILL[cell.tone]} ${TONE_INK[cell.tone]}`} data-cell="step" data-tone={cell.tone} title={`${column}: ${cell.words}`}><span className="sr-only">{column}: {cell.words} </span><span aria-hidden>{cell.text}</span></span>;
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -70,7 +81,7 @@ export function GoalsHeatmapFactsView({ facts }: { facts: GoalsHeatmapFacts }) {
                 <span title={r.name} className="line-clamp-2 break-words widget-text-xs font-semibold leading-4 text-foreground">{r.name}</span>
                 <span className="break-words widget-text-xs leading-4 text-muted-foreground">{r.scale}</span>
               </span>
-              {r.cells.map((cell, i) => <HeatCellBox key={facts.columns[i].start} cell={cell} column={facts.columns[i].label} />)}
+              {r.cells.map((cell, i) => <Cell key={facts.columns[i].start} cell={cell} column={facts.columns[i].label} />)}
             </Link>
           ))}
         </div>

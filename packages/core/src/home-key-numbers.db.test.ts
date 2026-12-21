@@ -28,11 +28,11 @@ describe("Home's Key numbers", () => {
     expect(k.heading).toBe("mine");
     expect(k.rows).toHaveLength(1);
     const r = k.rows[0];
-    expect(r).toMatchObject({ name: "Deals won", slug: m.slug, value: 150, valueWords: "150", change: 0.5 });
-    expect(Number(r.target_min)).toBe(100);
-    expect(r.trend.map((p) => p.value)).toEqual([100, 150]);
-    // Only what the row draws: no id, no owner, no description.
-    expect(Object.keys(r).sort()).toEqual(["card", "change", "decimals", "name", "periodWords", "polarity", "previousWords", "rating", "slug", "targetWords", "target_max", "target_min", "trend", "unit", "unit_position", "usual", "value", "valueWords", "weeks", "yearAgo"]);
+    expect(r).toMatchObject({ name: "Deals won", slug: m.slug, hasValue: true, widget: { metric_ids: [m.id], title: "Deals won" }, goalsByWeek: null });
+    expect(k.data.series[m.slug].map((p) => p.value)).toEqual([100, 150]);
+    // Only what the cards draw: the chosen Metrics, nothing a Dashboard also sends.
+    expect(k.data.metrics.map((x) => x.id)).toEqual([m.id]);
+    expect([k.data.templates, k.data.themes, k.data.designs, k.data.groups, k.data.submitters]).toEqual([[], [], [], [], {}]);
   });
 
   it("shows a person who owns none the Metrics they may see, and never one they may not", async () => {
@@ -89,7 +89,7 @@ describe("Home's Key numbers", () => {
     const w = await ws(); const sara = await w.person("owner");
     await w.metric(sara, { name: "Empty" });
     const k = await keyNumbers(w.actor(sara));
-    expect(k.rows[0]).toMatchObject({ value: null, valueWords: "–", change: null, periodWords: "No values yet" });
+    expect(k.rows[0]).toMatchObject({ hasValue: false });
     await expect(keyNumbers({ ...w.actor(sara), feed: true } as never)).rejects.toBeInstanceOf(Forbidden);
   });
 });
