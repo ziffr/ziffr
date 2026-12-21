@@ -300,6 +300,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `unmuteMetric` (heads-up-state.ts): a person's own mute taken off (spec 0041, ticket 14); the Heads-up list is for the app until the API is built for it
 - `mutedMetrics` (heads-up-state.ts): the Metrics a person muted, for their settings page (spec 0041, ticket 14); the Heads-up list is for the app until the API is built for it
 - `pinnedDashboards` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
+- `dashboardLayouts` (dashboard-layouts.ts): the wireframe and widget count of the Dashboards list cards, a screen-only picture; the API has its own dashboard reads
 - `pinDashboard` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `unpinDashboard` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `setPinnedOrder` (pinned-dashboards.ts): one's own sidebar of pinned dashboards

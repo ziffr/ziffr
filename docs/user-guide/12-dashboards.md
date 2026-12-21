@@ -14,9 +14,11 @@ Choose **Dashboards** in the sidebar to see every dashboard you may open, in two
 - **Mine**: the dashboards you made. Each says "Yours".
 - **Shared with me**: dashboards a colleague shared with you. Each says who it is from and whether you "can edit it" or "can look at it".
 
+Each card shows a small picture of the dashboard's layout: one block for each widget where it sits, coloured by what it shows (big numbers, charts, lists and tables, Goals, text), without any numbers or names. Under the name come the first lines of the dashboard's introduction, if it has one, and how many widgets it holds ("6 widgets"). A long dashboard is shown only as far as its first rows.
+
 Your Main dashboard carries a small **Main dashboard** mark. Each card has a **Pin** button at its right: it pins the dashboard to the sidebar (see [Pinning a dashboard](#pinning-a-dashboard)).
 
-Your dashboards come first. If you may create dashboards, one **New dashboard** button at the top opens a window with the three ways to start: **Empty** (name it, then fill it), **A template** and **From a Starter Kit…** (see [Creating a dashboard](#creating-a-dashboard)). If Ziffr refuses, for example because your role may no longer create, the reason shows in the window. Below the list, **Browse the Gallery** leads to the [Gallery](#gallery) of ideas.
+Your dashboards come first. If you may create dashboards, one **New dashboard** button at the top opens a window with the three ways to start: **Empty** (name it, then fill it), **A template** and **From a Starter Kit…** (see [Creating a dashboard](#creating-a-dashboard)). If Ziffr refuses, for example because your role may no longer create, the reason shows in the window. Below the list (and in the empty list), the button **Browse the Gallery** leads to the [Gallery](#gallery) of ideas.
 
 If there is no dashboard yet, the list says "No dashboards yet" and suggests naming one or asking a colleague to share theirs. A Guest sees no **New dashboard** or **Create dashboard**, and the empty list says "Nothing has been shared with you yet. Ask whoever invited you." Whoever may use a Starter Kit finds **From a Starter Kit…** in the **New dashboard** window, which opens [Starter Kits](19-starter-kits.md).
 
