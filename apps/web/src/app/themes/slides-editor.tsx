@@ -36,7 +36,8 @@ export function SlidePreview({ design }: { design: SlideDesign }) {
   );
 }
 
-function readImage(file: File, max: number, logo = false): Promise<{ url: string; ratio: number }> {
+/** An image file read for a Theme: its data address and width over height; refused when it is of the wrong kind or too large. */
+export function readImage(file: File, max: number, logo = false): Promise<{ url: string; ratio: number }> {
   return new Promise((resolve, reject) => {
     // A logo goes into emails and onto public pages: smaller and without WebP (the server holds it to the same limits).
     if (!(logo ? /^image\/(png|jpeg|svg\+xml)$/ : /^image\/(png|jpeg|webp|svg\+xml)$/).test(file.type)) return reject(new Refused(logo ? "Use a PNG, JPEG or SVG image for the logo." : "Use a PNG, JPEG, WebP or SVG image."));

@@ -1,11 +1,10 @@
-// The pure parts of the live App Look editor (GLOSSARY: App Look; spec 0121, ticket #3239): the variables grouped by what
-// they do with plain labels, the draft turned into the custom properties to put on the page, the plain contrast notes shown
-// beside a swatch, and the lookup from a clicked element's colour to the variable that draws it. Nothing here reads the
-// DOM except `applyToStyle`, which takes the style object it writes to. The draft only ever reaches the page through the
+// The pure parts of the App Look editor (GLOSSARY: App Look; spec 0121, ticket #3239): the variables grouped by what they
+// do with plain labels, the draft turned into the custom properties of the preview, and the plain contrast notes shown
+// beside a swatch. Nothing here reads the DOM. The draft only ever reaches the page through the
 // core's `appLookVars` (validated forms only), never as raw text. It dresses Ziffr's own screens: the deck, slide and
 // PowerPoint code never reads it.
 import { contrastRatio, mixHex } from "@ziffr/pack/theme-dark";
-import { APP_LOOK_NAMES, CONTRAST_PAIRS, DEFAULT_APP_LOOK, appLookVars, parseColour, parseRadius, parseShadow, resolveAppLook, runtimeName, validateAppLook, type AppLook } from "@ziffr/core/app-look";
+import { APP_LOOK_NAMES, CONTRAST_PAIRS, DEFAULT_APP_LOOK, appLookVars, parseColour, parseRadius, parseShadow, resolveAppLook, validateAppLook, type AppLook } from "@ziffr/core/app-look";
 import { fontOf } from "@ziffr/core/themes";
 import type { FontId } from "@ziffr/core/types";
 
@@ -51,21 +50,6 @@ export function draftVars(draft: AppLook): { vars: Record<string, string>; fonts
   const base = appLookVars({ light: DEFAULT_APP_LOOK.light, dark: DEFAULT_APP_LOOK.dark }).vars;
   const own = appLookVars(draft);
   return { vars: { ...base, ...own.vars }, fonts: own.fonts };
-}
-
-/** The runtime property names an App Look may set (what to snapshot and restore). */
-export const LOOK_PROPERTIES: readonly string[] = [...new Set(APP_LOOK_NAMES.map(runtimeName))];
-
-/** The part of a CSS style object the editor writes to. */
-export type StyleLike = { getPropertyValue(name: string): string; setProperty(name: string, value: string): void; removeProperty(name: string): string };
-
-/** Puts the draft's properties on a style, drops the look properties it does not set (a saved font the draft cleared), and
- * returns a function that puts every look property back as it was before: closing the editor restores the saved look at once. */
-export function applyToStyle(style: StyleLike, vars: Record<string, string>): () => void {
-  const before = LOOK_PROPERTIES.map((p) => [p, style.getPropertyValue(p)] as const);
-  for (const p of LOOK_PROPERTIES) if (!(p in vars)) style.removeProperty(p);
-  for (const [p, v] of Object.entries(vars)) if (LOOK_PROPERTIES.includes(p)) style.setProperty(p, v);
-  return () => { for (const [p, v] of before) { if (v === "") style.removeProperty(p); else style.setProperty(p, v); } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -304,90 +288,3 @@ export function checkDraft(input: { light: Record<string, string>; dark: Record<
   const v = validateAppLook(look);
   return v.ok ? { ok: true, look: v.look, notes: [] } : { ok: false, look, reasons: [], notes: contrastNotes(look) };
 }
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Pick mode: from a clicked element to the colour it uses.
-
-/** A colour as red, green, blue and alpha (0 to 1), or null. Reads the forms a browser reports: rgb(), rgba() and color(srgb). */
-export function parseCssColour(s: string): [number, number, number, number] | null {
-  const m = /^(?:rgba?|color)\(\s*(?:srgb\s+)?([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i.exec(s.trim());
-  if (!m) return null;
-  const srgb = /^color\(/i.test(s.trim());
-  const ch = [m[1], m[2], m[3]].map((x) => Math.round(srgb ? Number(x) * 255 : Number(x)));
-  const a = m[4] === undefined ? 1 : m[4].endsWith("%") ? Number(m[4].slice(0, -1)) / 100 : Number(m[4]);
-  return ch.some((x) => Number.isNaN(x)) || Number.isNaN(a) ? null : [ch[0], ch[1], ch[2], a];
-}
-
-/** What a clicked colour is: the text, the background or the border of the element. */
-export type PickRole = "text" | "background" | "border";
-
-const BACKGROUNDS = ["background", "card", "popover", "primary", "secondary", "muted", "accent", "destructive", "sidebar", "sidebar-accent", "sidebar-primary", "good-ground", "bad-ground", "warn-ground", "target-band", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5"];
-const TEXTS = ["foreground", "card-foreground", "popover-foreground", "muted-foreground", "primary-foreground", "secondary-foreground", "accent-foreground", "destructive-foreground", "sidebar-foreground", "sidebar-primary-foreground", "sidebar-accent-foreground", "good", "bad", "primary", "destructive", "sidebar-primary", "chart-1", "chart-2", "chart-3", "chart-4", "chart-5"];
-const BORDERS = ["border", "input", "ring", "sidebar-border", "sidebar-ring", "good", "bad", "primary"];
-/** The text colour that belongs on each ground, tried first when the ground is known (several variables share one colour). */
-const TEXT_FOR_GROUND: Record<string, string> = { background: "foreground", card: "card-foreground", popover: "popover-foreground", primary: "primary-foreground", secondary: "secondary-foreground", muted: "muted-foreground", accent: "accent-foreground", destructive: "destructive-foreground", sidebar: "sidebar-foreground", "sidebar-primary": "sidebar-primary-foreground", "sidebar-accent": "sidebar-accent-foreground" };
-
-/** The variable (full name, `--color-x`) whose resolved colour equals the target, among those that fit the role, trying the one
- * that belongs on `ground` first; null when none matches. `colours` maps a variable name without the prefix to its resolved colour. */
-export function pickVariable(target: [number, number, number, number], role: PickRole, colours: Record<string, [number, number, number, number] | null>, ground?: string | null): string | null {
-  const list = role === "background" ? BACKGROUNDS : role === "text" ? TEXTS : BORDERS;
-  const first = role === "text" && ground && TEXT_FOR_GROUND[ground] ? [TEXT_FOR_GROUND[ground]] : [];
-  for (const n of [...first, ...list]) {
-    const col = colours[n];
-    if (col && col[0] === target[0] && col[1] === target[1] && col[2] === target[2]) return `--color-${n}`;
-  }
-  return null;
-}
-
-/** The resolved colour of every colour variable on a page: the page is asked to draw each as a probe's colour, since a
- * variable's own value is `light-dark(...)` text. The probe is removed again. */
-function resolvedColours(doc: Document): Record<string, [number, number, number, number] | null> {
-  const win = doc.defaultView;
-  const out: Record<string, [number, number, number, number] | null> = {};
-  if (!win) return out;
-  const probe = doc.createElement("span");
-  probe.setAttribute("aria-hidden", "true");
-  probe.style.cssText = "position:fixed;left:-9999px;top:0;pointer-events:none;";
-  doc.body.appendChild(probe);
-  try {
-    for (const full of APP_LOOK_NAMES.filter((n) => n.startsWith("--color-"))) {
-      const short = full.slice("--color-".length);
-      probe.style.color = `var(--${short})`;
-      out[short] = parseCssColour(win.getComputedStyle(probe).color);
-    }
-  } finally { probe.remove(); }
-  return out;
-}
-
-/** The variable behind a clicked element and how it was told, or null with nothing to say. Text wins where the element
- * holds text of its own; otherwise the nearest ground behind it; otherwise its border. */
-export function variableForElement(el: Element): { name: string; role: PickRole } | null {
-  const doc = el.ownerDocument, win = doc.defaultView;
-  if (!win) return null;
-  const colours = resolvedColours(doc);
-  const opaque = (cs: CSSStyleDeclaration) => { const p = parseCssColour(cs.backgroundColor); return p && p[3] > 0.5 ? p : null; };
-  // The ground behind the element: the nearest ancestor (or itself) with an opaque background that is one of the variables.
-  let ground: string | null = null;
-  for (let n: Element | null = el; n; n = n.parentElement) {
-    const p = opaque(win.getComputedStyle(n));
-    if (!p) continue;
-    const hit = pickVariable(p, "background", colours);
-    if (hit) { ground = hit.slice("--color-".length); break; }
-  }
-  const own = win.getComputedStyle(el);
-  const hasText = [...el.childNodes].some((c) => c.nodeType === 3 && (c.textContent ?? "").trim() !== "");
-  if (hasText) {
-    const t = parseCssColour(own.color);
-    const hit = t && pickVariable(t, "text", colours, ground);
-    if (hit) return { name: hit, role: "text" };
-  }
-  const bg = opaque(own);
-  if (bg) { const hit = pickVariable(bg, "background", colours); if (hit) return { name: hit, role: "background" }; }
-  const b = parseCssColour(own.borderTopColor);
-  if (b && b[3] > 0.5 && parseFloat(own.borderTopWidth) > 0) { const hit = pickVariable(b, "border", colours); if (hit) return { name: hit, role: "border" }; }
-  if (ground) return { name: `--color-${ground}`, role: "background" };
-  return null;
-}
-
-/** Whether the live editor is offered at all: Owners and Admins, never a key and never the demo (the core checks again on save). */
-export const mayEditLook = (actor: { role: string; key?: unknown }, demo: boolean): boolean => !demo && !actor.key && (actor.role === "owner" || actor.role === "admin");

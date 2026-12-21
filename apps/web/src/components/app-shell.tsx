@@ -175,10 +175,13 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             <PageTrail nav={{ workspace, settings }} />
             {/* The Settings page's own grouped list, or the list of Your settings; the pages of the Workspace group carry none. */}
             {inSettings(path, settings) ? (
-              <div className="grid gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
-                <SettingsNav groups={settings} />
-                <div className="phone-fields min-w-0">{children}</div>
-              </div>
+              // The Appearance editors take the whole width: the trail and Back still lead to the other settings.
+              path === "/settings/appearance" ? <div className="phone-fields">{children}</div> : (
+                <div className="grid gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
+                  <SettingsNav groups={settings} />
+                  <div className="phone-fields min-w-0">{children}</div>
+                </div>
+              )
             ) : yours.some((l) => onPage(path, l.href)) ? (
               <div className="grid gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
                 <SettingsNav name="Your settings" groups={[{ label: "", links: yours }]} />

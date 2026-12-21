@@ -1,6 +1,6 @@
-// One page for everything about appearance (GLOSSARY: Appearance, App Look, App Content): your own Look, the Workspace's
-// App Look (Ziffr's own screens) and App Content (dashboards, decks, Snapshots, emails, View Links), in that order.
-// Look is yours alone; the other two are the Workspace's, so a Guest sees only the first.
+// One page for everything about appearance (GLOSSARY: Appearance, App Look, App Content), in three tabs: User (your own
+// light or dark and which colours your screens wear), App (the Workspace's App Look and logo) and Content (dashboards, decks,
+// Snapshots, emails, View Links). App and Content are the Workspace's, so a Guest sees only User; the core checks who may save.
 import { currentActor, viewerId } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { appearanceFor } from "@/lib/appearance";
@@ -12,8 +12,10 @@ import { standardTheme } from "@ziffr/core/standard-themes";
 import { AppearanceForm } from "./form";
 import { AppLookChoiceSection } from "./look-choice";
 import { ThemesScreen } from "@/app/themes/screen";
+import { AppEditor } from "./app-editor";
+import { AppearanceTabs } from "./tabs";
 
-export default async function AppearancePage({ searchParams }: { searchParams: Promise<{ id?: string; standard?: string }> }) {
+export default async function AppearancePage({ searchParams }: { searchParams: Promise<{ tab?: string; id?: string; standard?: string; "edit-look"?: string }> }) {
   const sp = await searchParams;
   const demo = await isDemo();
   const actor = await currentActor();
@@ -24,23 +26,37 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
   // App Content is the Workspace's: a Guest sees only what is shared with them, so they get none of it. The preview draws the first three Metrics only.
   const data = guest ? null : await getCanvasData(await viewerId(), (visible) => visible.slice(0, 3).map((m) => m.id));
   // A standard App Content is looked at before it is added: it is drawn from Ziffr's own list, never from a row.
-  const std = standardTheme(sp.standard);
+  // A Workspace with no App Content of its own is shown Ziffr's standard one, ready to be added.
+  const std = standardTheme(sp.standard) ?? (data && !data.themes.length ? standardTheme("ziffr-light") : undefined);
   const shown = data && (std
     ? { id: 0, owner_id: "", name: std.name, tokens: std.tokens, slides: std.slides, is_default: false, updated_at: "" }
     : data.themes.find((t) => t.id === Number(sp.id)) ?? data.themes.find((t) => t.is_default) ?? data.themes[0]);
+  const name = data ? await workspaceName(actor) : "";
+  const asked = sp.tab === "user" || sp.tab === "app" || sp.tab === "content" ? sp.tab : sp["edit-look"] ? "app" : sp.id || sp.standard ? "content" : "user";
   return (
-    <FormPage wide title="Appearance" sub="How Ziffr's own screens look to you, to your Workspace, and how what Ziffr draws for others looks.">
-      <AppearanceForm current={current} demo={demo} />
-      {offers && <AppLookChoiceSection workspace={offers.workspace} choice={offers.choice} mayEdit={offers.mayEditWorkspace} demo={demo} />}
-      {data && (
-        <section id="app-content" aria-labelledby="app-content-title" className="min-w-0 scroll-mt-4 space-y-3">
-          <div>
-            <h2 id="app-content-title" className="text-base leading-snug font-semibold">App Content</h2>
-            <p className="text-sm text-muted-foreground">The look of every dashboard, deck, Snapshot, email and View Link: colours, fonts and cards. The team default applies everywhere a dashboard or deck has not picked another, and dresses the emails, the form link and View Links.</p>
-          </div>
-          {shown ? <ThemesScreen key={std?.key ?? shown.id} data={data} current={shown} standardKey={std?.key ?? null} workspaceName={await workspaceName(actor)} /> : <p className="text-sm text-muted-foreground">No App Content yet.</p>}
-        </section>
-      )}
+    <FormPage wide title="Appearance">
+      <AppearanceTabs
+        initial={asked}
+        panels={{
+          user: {
+            changes: "how Ziffr's screens look to you, for you alone.",
+            body: <>
+              <AppearanceForm current={current} demo={demo} />
+              {offers && <AppLookChoiceSection workspace={offers.workspace} choice={offers.choice} demo={demo} />}
+            </>,
+          },
+          app: offers && data ? {
+            changes: `the menu, colours, fonts, corners and logo of Ziffr's screens, for everyone in ${name}.`,
+            body: <AppEditor workspace={offers.workspace} mayEdit={offers.mayEditWorkspace} demo={demo} theme={data.themes.find((t) => t.is_default) ?? null} mayEditTheme={data.canEditThemes} workspaceName={name} />,
+          } : undefined,
+          content: data ? {
+            changes: "dashboards, decks, Snapshots, mails and View Links, for everyone who sees them.",
+            body: shown
+              ? <div id="app-content"><ThemesScreen key={std?.key ?? shown.id} data={data} current={shown} standardKey={std?.key ?? null} workspaceName={name} /></div>
+              : <p className="text-sm text-muted-foreground">No App Content yet.</p>,
+          } : undefined,
+        }}
+      />
     </FormPage>
   );
 }

@@ -1,8 +1,7 @@
 "use client";
-// Which App Look your screens wear (GLOSSARY: App Look): Ziffr's own or the Workspace's, apart from Light, Dark and High
-// contrast above it and from App Content (dashboards and decks) below it. Owners and Admins edit the Workspace's look in a panel over the screen, which wears the draft as they edit.
+// Which colours your screens wear (GLOSSARY: App Look): Ziffr's own or the Workspace's, apart from Light, Dark and High
+// contrast above it. Owners and Admins change the Workspace's on the App tab.
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { setAppLookChoice } from "@/app/settings-actions";
@@ -10,12 +9,12 @@ import type { AppLook } from "@ziffr/core/app-look";
 import type { AppLookChoice } from "@ziffr/core/app-look-choice";
 import { AppLookPreview } from "@/components/app-look-preview";
 import { SettingsSection } from "@/components/page-templates";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FieldSet, FieldLegend } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
 /** The choice of App Look as a radio group of previews; `workspace` is the Workspace's look, null where it has none. */
-export function AppLookChoiceSection({ workspace, choice, mayEdit, demo }: { workspace: AppLook | null; choice: AppLookChoice; mayEdit: boolean; demo: boolean }) {
+export function AppLookChoiceSection({ workspace, choice, demo }: { workspace: AppLook | null; choice: AppLookChoice; demo: boolean }) {
   const [chosen, setChosen] = useState(choice);
   const [pending, start] = useTransition();
   const pick = (next: AppLookChoice) => {
@@ -34,9 +33,8 @@ export function AppLookChoiceSection({ workspace, choice, mayEdit, demo }: { wor
     <SettingsSection
       id="app-look"
       className="scroll-mt-4"
-      title="App Look"
-      description={`Ziffr's own screens: the colours, fonts and corners of the screens you work in. Light, dark or high contrast above still decide how light it is; high contrast ignores any look. ${mayEdit ? "" : "Only Owners and Admins change the Workspace's look. "}${demo ? "In the demo this is not saved." : ""}`}
-      footer={mayEdit ? <Link href="/settings/appearance?edit-look=1" className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>{workspace ? "Edit the Workspace's look" : "Start the Workspace's look"}</Link> : undefined}
+      title="Colours"
+      description={`Your Workspace's colours and fonts, or Ziffr's. High contrast ignores both.${demo ? " In the demo this is not saved." : ""}`}
     >
       <FieldSet disabled={pending}>
         <FieldLegend variant="label" className="sr-only">App Look</FieldLegend>

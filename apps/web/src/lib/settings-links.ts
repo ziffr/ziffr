@@ -74,7 +74,7 @@ export function settingsGroups(role: WorkspaceRoleName, packsElsewhere = false, 
   const admin = role === "owner" || role === "admin";
   return [
     { label: "Workspace", links: [{ href: "/settings/workspace", label: "General" }, ...(admin && organisationRequests ? [{ href: "/settings/organisation-requests", label: "Organisation Requests" }] : []), ...(role === "owner" ? [{ href: "/settings/export", label: "Workspace Export" }] : []), ...(role === "owner" && importOffered ? [{ href: "/welcome/import", label: "Import a Workspace" }] : [])] },
-    { label: "Design and content", links: [{ href: "/settings/appearance#app-content", label: "Appearance" }, { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(packsElsewhere ? [] : [{ href: "/settings/starter-kits", label: "Starter Kits" }])] },
+    { label: "Design and content", links: [{ href: "/settings/appearance", label: "Appearance" }, { href: "/settings/library", label: "Library" }, { href: "/settings/tags", label: "Tags" }, ...(packsElsewhere ? [] : [{ href: "/settings/starter-kits", label: "Starter Kits" }])] },
     { label: "Records", links: [{ href: "/changes", label: "Changes" }, ...(admin ? [{ href: "/settings/usage", label: "Usage" }, { href: "/audit", label: "Audit log" }] : [])] },
   ];
 }
