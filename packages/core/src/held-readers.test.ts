@@ -70,6 +70,7 @@ const TABLE: Record<string, string> = {
   "packages/core/src/feed-state.ts": "recomputes the Period Figure from the Feed's set inside the core, for the Actor's Workspace; shows no number to the Feed",
   "packages/core/src/demo-role-packs.ts": "writes demo values",
   "packages/core/src/practice-fill.ts": "writes practice values",
+  "packages/core/src/practice-copy.ts": "files each copied demo Value Note under the newest value of its period in the new Practice Workspace, held or not, as a Workspace Import does; who reads the note is decided when it is read",
 };
 
 /** Other files that read observation_history or breakdown_rows (filled below from what the scan finds; each is the record). */

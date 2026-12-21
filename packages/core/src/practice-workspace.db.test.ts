@@ -16,6 +16,8 @@ import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceA
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { openRows } from "./sealed-columns";
+import { DemoReadOnly } from "./demo";
+import { correctValueNote, periodValueNotes, removeValueNote, writeValueNote } from "./value-notes";
 import { workspaceToday } from "./workspace-clock";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -23,7 +25,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeAll(async () => {
   process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
   // The demo as supabase/seed.sql leaves it, whatever an earlier file in the shard did to it (the order changes with the shards): the copy is checked against it.
-  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_showcase"]) {
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_showcase"]) {
     expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
   }
   await markDemoSeedDone(Number((await readDemoState())?.generation));
@@ -265,6 +267,49 @@ describe("what a Practice Workspace copies of the demo's Threads, Tasks and Goal
     expect(questions).not.toContain("Visitor question");
     expect(replies).not.toContain("Visitor reply");
     expect(titles).not.toContain("Visitor widget");
+  });
+});
+
+describe("the demo's Value Notes", () => {
+  const demo = DEMO_WORKSPACE_ID;
+  const notesIn = async (ws: string) => openRows("value_notes", ws, (await db().from("value_notes").select("id, metric_id, period_start, words, author_id").eq("workspace_id", ws).order("id").throwOnError()).data as unknown as Record<string, unknown>[]);
+
+  it("are seeded once, and a visit can neither write, correct nor remove one", async () => {
+    const seeded = await notesIn(demo);
+    expect(seeded.length).toBeGreaterThanOrEqual(12);
+    expect((await db().rpc("prototype_seed_value_notes")).error).toBeNull();
+    expect(await notesIn(demo)).toEqual(seeded);
+    const note = seeded[0]!;
+    const sara = { personId: "sara", workspaceId: demo, role: "owner" as const };
+    // A seeded note stands on its value, so it is read.
+    const owner = (await db().from("metrics").select("owner_id").eq("id", Number(note.metric_id)).single().throwOnError()).data!.owner_id as string;
+    const read = await periodValueNotes({ personId: owner, workspaceId: demo, role: "member" }, Number(note.metric_id), String(note.period_start));
+    expect(read!.current.map((n) => n.words)).toEqual([note.words]);
+    expect([read!.mayWrite, read!.current[0]!.mayCorrect, read!.current[0]!.mayRemove]).toEqual([false, false, false]);
+    await expect(writeValueNote(sara, { metricId: Number(note.metric_id), period: String(note.period_start), words: "Visitor note" })).rejects.toBeInstanceOf(DemoReadOnly);
+    await expect(correctValueNote(sara, Number(note.id), "Visitor words")).rejects.toBeInstanceOf(DemoReadOnly);
+    await expect(removeValueNote(sara, Number(note.id))).rejects.toBeInstanceOf(DemoReadOnly);
+    // The database itself refuses too, whatever the code asks of it.
+    await expect((async () => await db().from("value_notes").update({ words: "Visitor words" }).eq("id", Number(note.id)).throwOnError())()).rejects.toBeInstanceOf(DemoReadOnly);
+    expect(await notesIn(demo)).toEqual(seeded);
+  });
+
+  it("are copied into a Practice Workspace under its own key, on its values, by its made-up people", async () => {
+    const seeded = await notesIn(demo);
+    const { actor } = await person();
+    const made = await makePracticeWorkspace(actor);
+    const copied = await notesIn(made);
+    expect(copied.map((n) => n.words).sort()).toEqual(seeded.map((n) => n.words).sort());
+    expect(copied.filter((n) => seeded.some((d) => d.author_id === n.author_id))).toEqual([]);
+    const raw = (await db().from("value_notes").select("words").eq("workspace_id", made).throwOnError()).data!;
+    expect(raw.filter((r) => seeded.some((d) => d.words === r.words))).toEqual([]);
+    for (const note of copied) {
+      const owner = (await db().from("metrics").select("owner_id").eq("id", Number(note.metric_id)).single().throwOnError()).data!.owner_id as string;
+      const read = await periodValueNotes({ personId: owner, workspaceId: made, role: "member" }, Number(note.metric_id), String(note.period_start));
+      expect(read?.current.map((n) => n.words), String(note.words)).toEqual([note.words]);
+    }
+    const { data: charted } = await db().from("widgets").select("id").eq("workspace_id", made).eq("settings->>showNotes", "chart").throwOnError();
+    expect(charted).toHaveLength(2);
   });
 });
 
