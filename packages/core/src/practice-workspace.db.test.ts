@@ -5,7 +5,7 @@ import { runAccountDeletion } from "./account-deletion";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
-import { db } from "./db";
+import { db, seedingDemo } from "./db";
 import { markDemoSeedDone, readDemoState } from "./demo-reset";
 import { PRACTICE_HELD } from "./practice";
 import { madeUpPeriods } from "./practice-numbers";
@@ -226,6 +226,40 @@ describe("making a Practice Workspace", () => {
     expect(await count("metrics", fresh)).toBe(demo.metrics);
     expect([await count("webhooks", fresh), await count("practice_ways", fresh)]).toEqual([0, 0]);
     expect(await demoCounts()).toEqual(demo);
+  });
+});
+
+describe("what a Practice Workspace copies of the demo's Threads, Tasks and Goals", () => {
+  it("is only what the seed made", async () => {
+    const demo = DEMO_WORKSPACE_ID;
+    const { data: seededThread } = await db().from("thread_messages").select("action_id, author_id").eq("workspace_id", demo).order("id").limit(1).single().throwOnError();
+    const { data: asked } = await db().from("actions").select("metric_id, period_start, asker_id, assignee_id").eq("id", seededThread!.action_id).single().throwOnError();
+    const { data: goals } = await db().from("dashboards").select("id").eq("workspace_id", demo).eq("name", "Goals").single().throwOnError();
+    const { data: widget } = await db().from("widgets").select("template, metric_ids, settings, owner_id").eq("dashboard_id", goals!.id).limit(1).single().throwOnError();
+    const own = { workspace_id: demo, metric_id: asked!.metric_id, period_start: asked!.period_start, asker_id: asked!.asker_id, assignee_id: asked!.assignee_id };
+    // Added after the seed recorded its rows, so not listed, as a visit's own are not.
+    await seedingDemo(async () => {
+      const { data: question } = await db().from("actions").insert({ ...own, question: "Visitor question", kind: "question", status: "open" }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("actions").delete().eq("id", question!.id))));
+      const { data: reply } = await db().from("thread_messages").insert({ workspace_id: demo, action_id: seededThread!.action_id, author_id: seededThread!.author_id, body: "Visitor reply" }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("thread_messages").delete().eq("id", reply!.id))));
+      const { data: added } = await db().from("widgets").insert({ ...widget!, workspace_id: demo, dashboard_id: goals!.id, title: "Visitor widget", saved: false, x: 0, y: 99, w: 4, h: 2 }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("widgets").delete().eq("id", added!.id))));
+    });
+
+    const { actor } = await person();
+    const made = await makePracticeWorkspace(actor);
+    const read = async (table: "actions" | "thread_messages" | "widgets", columns: string) =>
+      openRows(table, made, (await db().from(table).select(columns).eq("workspace_id", made).throwOnError()).data as unknown as Record<string, unknown>[]);
+    const questions = (await read("actions", "id, question")).map((a) => String(a.question));
+    const replies = (await read("thread_messages", "id, body")).map((m) => String(m.body));
+    const titles = (await read("widgets", "id, title")).map((w) => String(w.title));
+    expect(questions.length).toBeGreaterThan(5);
+    expect(replies.length).toBeGreaterThan(5);
+    expect(titles.length).toBeGreaterThan(5);
+    expect(questions).not.toContain("Visitor question");
+    expect(replies).not.toContain("Visitor reply");
+    expect(titles).not.toContain("Visitor widget");
   });
 });
 
