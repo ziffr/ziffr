@@ -18,6 +18,7 @@ import { useWidgetScale } from "./widget-scale";
 import { sparklineContext, type SparklineContext } from "./sparkline-context";
 import { ObservationTip } from "./observation-tip";
 import { WithAxisUnit } from "./axis-unit";
+import { axisName, PairAxes } from "./pair-axes";
 
 type Plot = Extract<Part, { mark: "plot" }>;
 // A recipe output is kept on its row under "recipe:" and the step, never under a name a value could have.
@@ -319,9 +320,10 @@ function PairsPlot({ marks, v }: { part: Plot; marks: PlotMark[]; v: DesignValue
   if (!res || !x) return null;
   // correlate() pairs the first Metric (x) with the second (y); the plot puts the second across.
   const pairs = res.pairs.map((p) => ({ period: p.period, x: p.y, y: p.x }));
+  const changes = res.basis === "changes";
   return (
-    <div style={{ height: "100%" }} role="img" aria-label={`${y.name} against ${x.name}, ${pairs.length} points`}>
-      <WithAxisUnit left={longUnit(y)} below={longUnit(x)}>
+    <div style={{ height: "100%" }} role="img" aria-label={`${axisName(y)} against ${axisName(x)}, ${pairs.length} points`}>
+      <PairAxes across={axisName(x)} up={axisName(y)} span={commonPeriod(x.period, y.period)} changes={changes}>
       <ResponsiveContainer width="100%" height="100%">
         {/* Room on the right for half of the last x label, which is centred on the edge (#16). */}
         <ComposedChart accessibilityLayer={false} margin={{ top: 8 * s, right: 28 * s, bottom: 8 * s, left: 8 * s }}>
@@ -346,7 +348,7 @@ function PairsPlot({ marks, v }: { part: Plot; marks: PlotMark[]; v: DesignValue
           {point && <Scatter data={pairs} fill={point.tone && point.tone !== "status" ? TONE[point.tone] : TONE.data} isAnimationActive={false} />}
         </ComposedChart>
       </ResponsiveContainer>
-      </WithAxisUnit>
+      </PairAxes>
     </div>
   );
 }

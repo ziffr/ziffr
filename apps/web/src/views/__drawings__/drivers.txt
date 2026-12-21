@@ -28,6 +28,8 @@
 "Churn rater 0.75, compared by change, growth removed, over 23 months"
 "Two Metrics that both grow look related even when nothing links them, so by default growth is removed. Compare on the values as they are"
 "Orders moves most with Revenue (strong positive). Compared by change, growth removed."
+<p data-axis-name=up>
+"Revenue"
 <svg style=width: 100%; height: 100%; display: block;>
 <line fill=none height=194 stroke=var(--border) width=376 x1=76 x2=452 x=76 y1=202 y2=202 y=8>
 <line fill=none height=194 stroke=var(--border) width=376 x1=76 x2=452 x=76 y1=153.5 y2=153.5 y=8>
@@ -105,3 +107,7 @@
 <text fill=var(--muted-foreground) font-family=var(--font-mono) font-size=12 height=194 name=Revenue orientation=left stroke=none text-anchor=end width=68 x=68 y=8>
 <tspan dy=0.355em x=68>
 "13.5k €"
+<p data-axis-name=across>
+"Orders"
+<p data-dot-note=true>
+"Each dot is the change in one month."
