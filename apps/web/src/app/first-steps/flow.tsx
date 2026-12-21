@@ -11,6 +11,7 @@ import { browserDefaults } from "./browser";
 import { leaveFirstSteps } from "./actions";
 import { readDone } from "./value-actions";
 import { draftKey, dropDraft, keepDraft, loadDraft } from "./draft";
+import { PracticeLine } from "./practice-line";
 import { Refusal } from "./refusal";
 import { SCREENS } from "./screens/registry";
 import type { FirstStepsContext } from "./screens/types";
@@ -119,6 +120,7 @@ function Flow({ context }: { context: FirstStepsContext }) {
   const inner = screen === "sets" || screen === "set" || screen === "own" || depth() > 0;
   const Screen = SCREENS[screen];
   return (
+    <>
     <Shell
       screen={screen} made={made !== null} home={context.hasWorkspace} lines={stepLines(made, held)}
       onBack={inner ? back : null} onChange={(to) => go(to)} onLeave={away}
@@ -126,5 +128,7 @@ function Flow({ context }: { context: FirstStepsContext }) {
     >
       <Screen key={screen} context={context} answers={answers} update={update} go={go} leave={leave} />
     </Shell>
+    {!made && context.practice && screen === "workspace" && <PracticeLine practice={context.practice} />}
+    </>
   );
 }

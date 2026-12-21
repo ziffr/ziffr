@@ -11,7 +11,7 @@ import { PRACTICE_HELD } from "./practice";
 import { madeUpPeriods } from "./practice-numbers";
 import { JANUARY } from "./periods";
 import { getMetrics } from "./workspace-data";
-import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceAtSignIn, practiceWorkspaceState, startOverPracticeWorkspace } from "./practice-workspace";
+import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceAtSignIn, practiceWorkspaceState, practiceWorkspaceStatus, startOverPracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { workspaceToday } from "./workspace-clock";
@@ -246,5 +246,22 @@ describe("the database step that deletes", () => {
     expect((await db().from("workspaces").select("id").eq("id", p.id)).data).toEqual([]);
     expect((await db().from("profiles").select("id").eq("id", me)).data).toHaveLength(1);
     expect((await db().from("breakdown_rows").select("id").eq("workspace_id", p.id)).data).toEqual([]);
+  });
+});
+
+describe("practiceWorkspaceStatus", () => {
+  it("tells a person whether their own is ready or stale, and nothing of anyone else's", async () => {
+    const { id, actor } = await person();
+    const other = await person();
+    expect(await practiceWorkspaceStatus(id)).toBeNull();
+    const made = await makePracticeWorkspace(actor);
+    expect(await practiceWorkspaceStatus(id)).toEqual({ id: made, ready: true, stale: false });
+    // Being made now, then for longer than the stale limit.
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", made).throwOnError();
+    expect(await practiceWorkspaceStatus(id)).toEqual({ id: made, ready: false, stale: false });
+    await db().from("workspaces").update({ importing_at: new Date(Date.now() - 20 * 60_000).toISOString() }).eq("id", made).throwOnError();
+    expect(await practiceWorkspaceStatus(id)).toEqual({ id: made, ready: false, stale: true });
+    expect(await practiceWorkspaceStatus(other.id)).toBeNull();
+    await db().from("workspaces").update({ importing_at: null }).eq("id", made).throwOnError();
   });
 });

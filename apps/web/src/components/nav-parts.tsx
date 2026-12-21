@@ -6,6 +6,7 @@ import { Fragment, useState, useTransition } from "react";
 import { ArrowLeftRight, Building2, ChevronRight, FlaskConical, LogOut, Plus } from "lucide-react";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { MenuRow } from "@/components/ui/tab-bar";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { signOut, switchWorkspace } from "@/app/auth-actions";
 import { switchShowcaseViewer } from "@/app/showcase/actions";
@@ -36,7 +37,7 @@ export const YOU: NavItem[] = [
 /** The signed-in person; null in the demo, where `demo` holds its controls instead. `installationAdmin` adds the
  * Installation settings to their menu (spec 0025), `plan` adds Plan and billing (Owners and Admins); the pages check again. `demo` is true where this Ziffr offers the
  * demo: it is then listed under their workspaces, set apart by a line, as one more place to switch to. */
-export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string }[]; current: string; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean; plan?: boolean; showcase?: { name: string; people: { id: string; name: string; role: string; workspace: string }[]; current: string } };
+export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string }[]; current: string; practiceMaking?: boolean; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean; plan?: boolean; showcase?: { name: string; people: { id: string; name: string; role: string; workspace: string }[]; current: string } };
 
 /** The shared, read-only demo, as it is named under a person's workspaces. */
 const DEMO_ENTRY = { href: "/demo", label: "The demo", hint: "read-only, shared" };
@@ -52,10 +53,20 @@ export function GuideLink({ href, className, children }: { href: string; classNa
     : <a href={href} target="_blank" rel="noopener noreferrer" className={className} title="User guide">{children}</a>;
 }
 
+/** The Practice Workspace that is still being made, in a Workspace list: named, with what is going on, and not to be chosen. */
+export function PracticeMakingRow() {
+  return (
+    <MenuRow icon={<Spinner />} disabled aria-disabled="true">
+      <span className="min-w-0 text-left leading-tight"><span className="block truncate">Practice Workspace</span><span className="block truncate text-xs text-muted-foreground">Being set up, a few moments</span></span>
+    </MenuRow>
+  );
+}
+
 /** The phone More sheet's Workspace row: shows the current Workspace and opens the list to switch to another, the demo where offered, or start a new one. */
 export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
+  const [opening, setOpening] = useState<string | null>(null);
   const current = account.workspaces.find((w) => w.id === account.current)?.name ?? "Workspace";
   return (
     <li>
@@ -65,8 +76,9 @@ export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
       {open && (
         <ul id="more-switch" className="ml-5 border-l border-border pl-2">
           {account.workspaces.filter((w) => w.id !== account.current).map((w) => (
-            <li key={w.id}><MenuRow icon={<ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => start(async () => { told(await switchWorkspace(w.id)); })}><span className="truncate">{w.name}</span>{w.organisation && <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{w.organisation}</span>}</MenuRow></li>
+            <li key={w.id}><MenuRow icon={pending && opening === w.id ? <Spinner /> : <ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => { setOpening(w.id); start(async () => { told(await switchWorkspace(w.id)); }); }}>{pending && opening === w.id ? <span role="status" className="truncate">Opening {w.name}…</span> : <span className="truncate">{w.name}</span>}{w.organisation && !(pending && opening === w.id) && <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{w.organisation}</span>}</MenuRow></li>
           ))}
+          {account.practiceMaking && <li><PracticeMakingRow /></li>}
           {/* The demo is not one of their workspaces, but it is switched to the same way. */}
           {account.demo && !account.showcase && <li><MenuRow render={<a href={DEMO_ENTRY.href} />} icon={<FlaskConical aria-hidden />}>{DEMO_ENTRY.label}<span className="ml-auto text-xs text-muted-foreground">{DEMO_ENTRY.hint}</span></MenuRow></li>}
           {/* A plain link: one more Workspace gets a frame without this one's names (spec 0093), so the page is loaded anew. */}
@@ -94,13 +106,13 @@ export function PhoneSignOut({ showcase }: { showcase?: Account["showcase"] } = 
 
 /** The Workspace list of a menu: pick one to switch to it, and under a line the demo where this Ziffr offers it; then a
  * line before what follows. Nothing when there is only one Workspace and no demo. */
-export function WorkspaceChoices({ account, start }: { account: Account; start: (action: () => Promise<void>) => void }) {
-  if (account.workspaces.length <= 1 && !account.demo) return null;
+export function WorkspaceChoices({ account, start, onOpening }: { account: Account; start: (action: () => Promise<void>) => void; onOpening?: (name: string) => void }) {
+  if (account.workspaces.length <= 1 && !account.demo && !account.practiceMaking) return null;
   return (
     <>
       <DropdownMenuGroup>
         <DropdownMenuLabel>Workspace</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={account.current} onValueChange={(id) => { if (id !== account.current) start(async () => { told(await switchWorkspace(String(id))); }); }}>
+        <DropdownMenuRadioGroup value={account.current} onValueChange={(id) => { if (id !== account.current) { onOpening?.(account.workspaces.find((w) => w.id === id)?.name ?? ""); start(async () => { told(await switchWorkspace(String(id))); }); } }}>
           {account.workspaces.map((w, i) => (
             <Fragment key={w.id}>
               {/* The Organisation's name above its Workspaces, only for a person in more than one Organisation. */}
@@ -109,6 +121,7 @@ export function WorkspaceChoices({ account, start }: { account: Account; start: 
             </Fragment>
           ))}
         </DropdownMenuRadioGroup>
+        {account.practiceMaking && <DropdownMenuItem disabled className="min-h-11"><Spinner /><span className="min-w-0 leading-tight"><span className="block truncate">Practice Workspace</span><span className="block truncate text-xs text-muted-foreground">Being set up, a few moments</span></span></DropdownMenuItem>}
         {/* The demo is not one of their workspaces: a line sets it apart, but it is switched to the same way. */}
         {account.demo && !account.showcase && (
           <>

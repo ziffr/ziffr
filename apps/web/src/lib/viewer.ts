@@ -6,6 +6,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Actor, WorkspaceRoleName } from "@ziffr/core/actor";
+import { practiceWorkspaceStatus } from "@ziffr/core/practice-workspace";
 import { touchWorkspace } from "@ziffr/core/unused-workspaces";
 import { closedWorkspacesOf } from "@ziffr/core/workspace-closed";
 import { membershipOf } from "@ziffr/core/workspace-row";
@@ -50,6 +51,16 @@ export const myWorkspaces = cache(async (personId: string) => {
   return (data ?? []).filter((m) => !pausedBy.has((m.workspaces as unknown as { organisation_id: string }).organisation_id))
     .map((m) => { const w = m.workspaces as unknown as { id: string; name: string; practice_for: string | null }; return { ...w, practice: w.practice_for !== null, role: m.role as WorkspaceRoleName }; });
 });
+
+/** The person's own Practice Workspace: its id, whether it is ready and whether a half-made one may be started over; null when
+ * they have none. Once per request: the shell, First Steps and the profile page may all ask. Their own, never another's. */
+export const myPracticeStatus = cache((personId: string) => practiceWorkspaceStatus(personId));
+
+/** Whether the person's own Practice Workspace is still being made, for the Workspace switcher; never in the demo or a Showcase visit. */
+export async function practiceBeingMade(person: string | null | undefined, demo: boolean, visit: unknown): Promise<boolean> {
+  if (!person || demo || visit) return false;
+  return myPracticeStatus(person).then((p) => p !== null && !p.ready).catch(() => false);
+}
 
 /** The workspaces that are not the person's Practice Workspace: what "has a Workspace" means for First Steps and the default
  * choice. Someone with only a Practice Workspace still has to make their first real one. */

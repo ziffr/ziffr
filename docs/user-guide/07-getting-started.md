@@ -69,6 +69,8 @@ On a trial the box takes the place of the trial's line above the page: on a wide
 
 ## First Steps
 
+If your only Workspace is your Practice Workspace, First Steps also offers **Try Ziffr first in your Practice Workspace** under the form; while it is still being made it says so and waits.
+
 **First Steps** is the guided start of a new Workspace: four steps on one screen. It works from start to end on a phone, and takes about two minutes.
 
 | Step | Once finished, its line shows |

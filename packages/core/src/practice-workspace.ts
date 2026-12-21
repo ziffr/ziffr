@@ -33,7 +33,7 @@ export type PracticeWorkspaceState = {
   /** Why none is offered here, in words, or null where it is. */
   refused: string | null;
   /** The person's own, or null. `ready` is false while it is being made. */
-  workspace: { id: string; madeAt: string; ready: boolean } | null;
+  workspace: { id: string; madeAt: string; ready: boolean; stale: boolean } | null;
   /** The last day the demo holds a value for, when that is more than a week ago: the copy will end there. Null else. */
   demoEndsOn: string | null;
 };
@@ -97,11 +97,23 @@ async function demoEnd(now: Date): Promise<string | null> {
   return last && now.getTime() - Date.parse(`${last}T00:00:00Z`) > 8 * 86_400_000 ? last : null;
 }
 
+/** Whether a Practice Workspace that is not ready has been made so long that Start over works (PRACTICE_STALE_MS). */
+function isStale(importingAt: string | null, now: Date): boolean {
+  return importingAt !== null && now.getTime() - Date.parse(importingAt) >= PRACTICE_STALE_MS;
+}
+
+/** The person's own Practice Workspace in three facts, for the switcher and First Steps: its id (their own), whether it is
+ * ready and whether a half-made one may be started over. Nothing of anyone else's; null when they have none. */
+export async function practiceWorkspaceStatus(personId: string, now = new Date()): Promise<{ id: string; ready: boolean; stale: boolean } | null> {
+  const w = await own(String(personId ?? "").slice(0, 64));
+  return w ? { id: w.id, ready: w.importingAt === null, stale: isStale(w.importingAt, now) } : null;
+}
+
 /** The person's Practice Workspace and whether one is offered here. The person's own only. */
 export async function practiceWorkspaceState(actor: PracticeActor, now = new Date()): Promise<PracticeWorkspaceState> {
   const refused = await refusal(actor);
   const w = await own(actor.personId);
-  return { refused, workspace: w ? { id: w.id, madeAt: w.createdAt, ready: w.importingAt === null } : null, demoEndsOn: refused ? null : await demoEnd(now) };
+  return { refused, workspace: w ? { id: w.id, madeAt: w.createdAt, ready: w.importingAt === null, stale: isStale(w.importingAt, now) } : null, demoEndsOn: refused ? null : await demoEnd(now) };
 }
 
 /** Deletes the person's own Practice Workspace with its key and the rows made for it. Refuses any other. */
