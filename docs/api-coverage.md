@@ -462,9 +462,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
 - `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
-- `practiceWorkspaceState` (practice-workspace.ts): what the Installation Settings page shows of an Installation Admin's own Practice Workspace
-- `makePracticeWorkspace` (practice-workspace.ts): Installation administration at the screen; a key never makes a Workspace
-- `startOverPracticeWorkspace` (practice-workspace.ts): deletes a Workspace, after a confirmation at the screen; a key never does
 - `fillSetUpNumbers` (practice-fill.ts): made-up numbers, asked at the screen by the person of a Practice Workspace; a key never writes them
 - `practiceWays` (practice-ways.ts): what Send to yourself shows its person on the Connectors page of a Practice Workspace
 - `switchPracticeWay` (practice-ways.ts): switching on or off at the screen what a Practice Workspace may send to its own person; a key never does

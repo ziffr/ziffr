@@ -198,14 +198,14 @@ describe("what goes", () => {
   it("copies no note into a Practice Workspace, and starting over takes the ones written there", async () => {
     const home = await workspace("Home");
     cleanups.push(home.cleanup);
-    const me = await home.person("owner", { email: `admin-${randomUUID().slice(0, 8)}@example.test` });
+    const me = await home.person("owner", { email: `admin-${randomUUID().slice(0, 8)}@example.test`, signIn: true });
     await db().from("installation_admins").insert({ person_id: me }).throwOnError();
     cleanups.unshift(async () => {
       const { data } = await db().from("workspaces").select("id").eq("practice_for", me).maybeSingle();
       if (data) await db().rpc("delete_practice_workspace", { p_workspace: data.id, p_person: me });
       await db().from("installation_admins").delete().eq("person_id", me);
     });
-    const made = await makePracticeWorkspace({ personId: me }, home.id);
+    const made = await makePracticeWorkspace({ personId: me });
     const notesOf = async (ws: string) => (await db().from("value_notes").select("id").eq("workspace_id", ws).throwOnError()).data!;
     expect([await notesOf(made), await notesOf(DEMO_WORKSPACE_ID)]).toEqual([[], []]);
     const { data: values } = await db().from("observations").select("metric_id, period_start").eq("workspace_id", made).limit(1).throwOnError();
@@ -213,7 +213,7 @@ describe("what goes", () => {
     await db().from("metrics").update({ owner_id: me }).eq("id", values![0]!.metric_id).eq("workspace_id", made).throwOnError();
     await writeValueNote({ personId: me, workspaceId: made, role: "owner" }, { metricId: Number(values![0]!.metric_id), period: String(values![0]!.period_start), words: "Practising." });
     expect(await notesOf(made)).toHaveLength(1);
-    await startOverPracticeWorkspace({ personId: me }, made, made);
+    await startOverPracticeWorkspace({ personId: me }, made);
     expect(await notesOf(made)).toEqual([]);
   }, 120_000);
 });

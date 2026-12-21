@@ -11,6 +11,8 @@ vi.mock("@/lib/auth", () => ({
   personFor,
 }));
 vi.mock("@ziffr/core/audit-log", () => ({ recordSignIn }));
+// `after` only works inside a real request; the Practice Workspace it starts has tests of its own (practice-workspace.db.test.ts).
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: () => {} }));
 vi.mock("@/lib/sign-in", () => ({ safeNext: (n: string | null) => n ?? "/", SITE_URL: "http://site.test" }));
 
 import { GET } from "./route";

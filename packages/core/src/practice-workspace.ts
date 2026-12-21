@@ -1,22 +1,21 @@
-// Making a Practice Workspace and starting it over (spec 0063; GLOSSARY: Practice Workspace, Installation Admin): for an
-// Installation Admin and only their own, one each. Not on a demo-only Installation, nor from inside a Trial Workspace.
-// SECURITY: who may is checked here for every call. Starting over deletes in one database step that can delete only the
-// Practice Workspace made for the person asking (delete_practice_workspace); no other Workspace can be reached by it.
+// Making a Practice Workspace, starting it over and deleting it (spec 0063; GLOSSARY: Practice Workspace, Made-up Person):
+// for every signed-in person and only their own, one each, from anywhere (a Trial Workspace too). Not on a demo-only
+// Installation, never for a Guest, a Made-up Person, a Contact or a key.
+// SECURITY: this widened from Installation Admins to every real person. Who may is checked here for every call: the actor
+// must be a person with a sign-in, not a Guest only. Starting over and deleting run in one database step that can delete only
+// the Practice Workspace made for the person asking (delete_practice_workspace); no other Workspace can be reached by it.
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { DEMO_TAKES_NO_WORKSPACES, refuseNewWorkspaceInDemoOnly } from "./demo-only";
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { recordInstallationEvent } from "./installation-admins";
 import { makeFromDemo } from "./practice-copy";
 import { switchOffPracticeWays } from "./practice-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { trialEndsAt } from "./trials";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 /** How long a Practice Workspace may take to be made before it is taken for abandoned (its server stopped). */
 export const PRACTICE_STALE_MS = 15 * 60_000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NOT_IN_A_TRIAL = "A Practice Workspace is not made from a Trial Workspace.";
-const NOT_YOURS = "Only your own Practice Workspace can be started over.";
+const NOT_YOURS = "Only your own Practice Workspace can be started over or deleted.";
 
 /** A refusal of making or starting over, in words for the person. */
 export class PracticeWorkspaceRefused extends Forbidden {
@@ -26,7 +25,10 @@ export class PracticeWorkspaceRefused extends Forbidden {
   }
 }
 
-/** What the Installation Settings page shows of the person's Practice Workspace. */
+/** The person acting: only the id counts, and only a real person with a sign-in passes. */
+export type PracticeActor = { personId: string };
+
+/** What the settings page shows of the person's Practice Workspace. */
 export type PracticeWorkspaceState = {
   /** Why none is offered here, in words, or null where it is. */
   refused: string | null;
@@ -36,12 +38,49 @@ export type PracticeWorkspaceState = {
   demoEndsOn: string | null;
 };
 
-/** Why this person, looking at this Workspace, is offered none, or null. Throws for anyone but an Installation Admin. */
-async function refusal(actor: InstallationActor, fromWorkspaceId: string | null): Promise<string | null> {
-  await assertInstallationAdmin(actor);
+/** Why this person is offered none, or null. Throws for anyone who is not a real person of this Installation: a Made-up
+ * Person, a Contact, a person with no sign-in, a Guest only. */
+async function refusal(actor: PracticeActor): Promise<string | null> {
+  await assertRealPerson(actor);
   if (process.env.ZIFFR_DEMO_ONLY === "1") return DEMO_TAKES_NO_WORKSPACES;
-  if (fromWorkspaceId && UUID.test(fromWorkspaceId) && (await trialEndsAt(fromWorkspaceId))) return NOT_IN_A_TRIAL;
+  // A person whose account deletion is confirmed gets none (account erasure must not be undone by a new Workspace).
+  if (await deletionConfirmed(actor.personId)) return "Your account is waiting to be deleted, so no Practice Workspace is made.";
   return null;
+}
+
+/** Whether the person has a confirmed account deletion request. */
+async function deletionConfirmed(personId: string): Promise<boolean> {
+  const { data, error } = await db().from("account_deletions").select("confirmed_at").eq("person_id", personId).maybeSingle();
+  if (error) throw new Error("Your Practice Workspace could not be checked.");
+  return !!data?.confirmed_at;
+}
+
+/** The id of the person's Practice Workspace, or null: account deletion leaves it out of "you own a Workspace". */
+export async function practiceWorkspaceIdOf(personId: string): Promise<string | null> {
+  return (await own(personId))?.id ?? null;
+}
+
+/** For account deletion only (the job, after the checks): deletes the person's Practice Workspace, being made or not, before
+ * the person is erased. Takes no actor: the caller is the deletion run of that person. */
+export async function removePracticeWorkspaceForErasure(personId: string): Promise<void> {
+  const w = await own(personId);
+  if (!w) return;
+  await switchOffPracticeWays({ personId, workspaceId: w.id, role: "owner" });
+  await remove(personId, w.id);
+  await recordInstallationEvent(personId, "practice_workspace.removed", w.id);
+}
+
+/** Throws unless the actor is a person with a sign-in who is no Guest only. A person with no Workspace yet is fine. */
+async function assertRealPerson(actor: PracticeActor): Promise<void> {
+  const id = String(actor?.personId ?? "").slice(0, 64);
+  if (!id) throw new Forbidden(NOT_YOURS);
+  const { data: person, error } = await db().from("profiles").select("auth_user_id, made_up_in").eq("id", id).maybeSingle();
+  if (error) throw new Error("Your Practice Workspace could not be checked.");
+  if (!person?.auth_user_id || person.made_up_in) throw new Forbidden(NOT_YOURS);
+  const { data: roles, error: roleError } = await db().from("memberships").select("role").eq("user_id", id);
+  if (roleError) throw new Error("Your Practice Workspace could not be checked.");
+  // A Guest sees only what is shared with them and makes nothing (GLOSSARY: Workspace Role).
+  if ((roles ?? []).length && (roles ?? []).every((r) => r.role === "guest")) throw new Forbidden(NOT_YOURS);
 }
 
 /** The person's own Practice Workspace as stored, or null. */
@@ -58,9 +97,9 @@ async function demoEnd(now: Date): Promise<string | null> {
   return last && now.getTime() - Date.parse(`${last}T00:00:00Z`) > 8 * 86_400_000 ? last : null;
 }
 
-/** The person's Practice Workspace and whether one is offered here. Installation Admins only. */
-export async function practiceWorkspaceState(actor: InstallationActor, fromWorkspaceId: string | null, now = new Date()): Promise<PracticeWorkspaceState> {
-  const refused = await refusal(actor, fromWorkspaceId);
+/** The person's Practice Workspace and whether one is offered here. The person's own only. */
+export async function practiceWorkspaceState(actor: PracticeActor, now = new Date()): Promise<PracticeWorkspaceState> {
+  const refused = await refusal(actor);
   const w = await own(actor.personId);
   return { refused, workspace: w ? { id: w.id, madeAt: w.createdAt, ready: w.importingAt === null } : null, demoEndsOn: refused ? null : await demoEnd(now) };
 }
@@ -91,9 +130,9 @@ async function build(personId: string): Promise<string> {
   }
 }
 
-/** Makes the person's Practice Workspace as a copy of the demo and returns its id. Installation Admins only, one each. */
-export async function makePracticeWorkspace(actor: InstallationActor, fromWorkspaceId: string | null, now = new Date()): Promise<string> {
-  const refused = await refusal(actor, fromWorkspaceId);
+/** Makes the person's Practice Workspace as a copy of the demo and returns its id. Any person with a sign-in, one each. */
+export async function makePracticeWorkspace(actor: PracticeActor, now = new Date()): Promise<string> {
+  const refused = await refusal(actor);
   if (refused) throw new PracticeWorkspaceRefused(refused);
   refuseNewWorkspaceInDemoOnly();
   const w = await own(actor.personId);
@@ -103,13 +142,14 @@ export async function makePracticeWorkspace(actor: InstallationActor, fromWorksp
     await remove(actor.personId, w.id);
   }
   const id = await build(actor.personId);
+  await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", actor.personId);
   await recordInstallationEvent(actor.personId, "practice_workspace.made", id);
   return id;
 }
 
 /** Deletes the named Practice Workspace, which must be the person's own, and makes a fresh one; returns the new id. */
-export async function startOverPracticeWorkspace(actor: InstallationActor, workspaceId: string, fromWorkspaceId: string | null, now = new Date()): Promise<string> {
-  const refused = await refusal(actor, fromWorkspaceId);
+export async function startOverPracticeWorkspace(actor: PracticeActor, workspaceId: string, now = new Date()): Promise<string> {
+  const refused = await refusal(actor);
   if (refused) throw new PracticeWorkspaceRefused(refused);
   refuseNewWorkspaceInDemoOnly();
   const w = await own(actor.personId);
@@ -123,4 +163,41 @@ export async function startOverPracticeWorkspace(actor: InstallationActor, works
   const id = await build(actor.personId);
   await recordInstallationEvent(actor.personId, "practice_workspace.made", id);
   return id;
+}
+
+/** Deletes the person's own Practice Workspace for good, with its key and its made-up people, after they confirmed its id.
+ * No new one is made by itself afterwards (the mark on the person stays); they may make one again. Never another's. */
+export async function deletePracticeWorkspace(actor: PracticeActor, workspaceId: string, now = new Date()): Promise<void> {
+  await assertRealPerson(actor);
+  const w = await own(actor.personId);
+  // The id the person confirmed: a page left open from before never deletes the one made since.
+  if (!w || w.id !== workspaceId) throw new Forbidden(NOT_YOURS);
+  if (w.importingAt !== null && now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Practice Workspace is being made already.");
+  await switchOffPracticeWays({ personId: actor.personId, workspaceId: w.id, role: "owner" });
+  await remove(actor.personId, w.id);
+  // Whatever happens next, none is made by itself again.
+  await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", actor.personId);
+  await recordInstallationEvent(actor.personId, "practice_workspace.removed", w.id);
+}
+
+/** At a person's first sign-in: makes their Practice Workspace once, by itself, when the Installation is no demo and they
+ * have none and none was ever offered. Never throws and never waits for anyone: the caller runs it in the background. The
+ * mark is claimed in one conditional update, so two sign-ins at once make one; a failed attempt gives the mark back. */
+export async function offerPracticeWorkspaceAtSignIn(actor: PracticeActor): Promise<void> {
+  const id = String(actor?.personId ?? "").slice(0, 64);
+  try {
+    if (!id || process.env.ZIFFR_DEMO_ONLY === "1") return;
+    await assertRealPerson({ personId: id });
+    const { data: claimed, error } = await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", id).is("practice_offered_at", null).select("id");
+    if (error || !claimed?.length) return;
+    try {
+      if (await own(id)) return;
+      await makePracticeWorkspace({ personId: id });
+    } catch (e) {
+      await db().from("profiles").update({ practice_offered_at: null }).eq("id", id);
+      throw e;
+    }
+  } catch (e) {
+    console.error("A Practice Workspace was not made at sign-in:", (e as Error).message);
+  }
 }

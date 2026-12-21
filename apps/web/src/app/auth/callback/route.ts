@@ -1,5 +1,6 @@
 // Where a sign-in link or provider sends the browser back to (ADR 0003): turn the code into a session, then go on.
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
+import { offerPracticeWorkspaceAtSignIn } from "@ziffr/core/practice-workspace";
 import { authClient, DEMO_COOKIE, demoOnly, personFor } from "@/lib/auth";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { adminAddress, requestSide } from "@ziffr/core/admin-address";
@@ -26,6 +27,12 @@ export async function GET(req: NextRequest) {
       }
       // The sign-in goes into the Audit Log of each workspace the person is in. Best effort: it never stops a sign-in.
       if (data.user) await personFor(data.user).then(recordSignIn).catch(() => {});
+      // Every person's own Practice Workspace is made once, after the response has gone (spec 0063): sign-in never waits for it,
+      // never fails because of it, and the core makes it once however many sign-ins arrive. Not for a Guest only (checked there).
+      if (data.user) {
+        const user = data.user;
+        after(async () => { await personFor(user).then((personId) => offerPracticeWorkspaceAtSignIn({ personId })).catch((e) => console.error("Practice Workspace at sign-in:", (e as Error).message)); });
+      }
       // Signing in ends a demo visit: from here on the person works in their own workspaces.
       const res = NextResponse.redirect(`${base}${next}`);
       res.cookies.delete(DEMO_COOKIE);

@@ -1,6 +1,7 @@
-// Making a Practice Workspace and starting it over, against the database (spec 0063; GLOSSARY: Practice Workspace): only
-// an Installation Admin, one each; it holds a copy of the demo with made-up people and sends nothing; the demo is only
+// Making a Practice Workspace, starting it over and deleting it, against the database (spec 0063; GLOSSARY: Practice
+// Workspace): every real person, only their own, one each; it holds a copy of the demo with made-up people and sends nothing; the demo is only
 // read; Start over deletes that one Workspace with its key and its people and can delete no other.
+import { runAccountDeletion } from "./account-deletion";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
@@ -10,7 +11,7 @@ import { PRACTICE_HELD } from "./practice";
 import { madeUpPeriods } from "./practice-numbers";
 import { JANUARY } from "./periods";
 import { getMetrics } from "./workspace-data";
-import { makePracticeWorkspace, practiceWorkspaceState, startOverPracticeWorkspace } from "./practice-workspace";
+import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceAtSignIn, practiceWorkspaceState, startOverPracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { workspaceToday } from "./workspace-clock";
@@ -20,7 +21,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeAll(async () => {
   process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
   // The demo as supabase/seed.sql leaves it, whatever an earlier file in the shard did to it (the order changes with the shards): the copy is checked against it.
-  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_showcase"]) {
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_showcase", "prototype_seed_goals"]) {
     expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
   }
   await markDemoSeedDone(Number((await readDemoState())?.generation));
@@ -29,11 +30,11 @@ afterAll(() => { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
-/** A person with an ordinary Workspace of their own, made an Installation Admin unless said otherwise; whatever Practice
- * Workspace they end up with is deleted after the test. */
-async function person(admin = true) {
+/** A person with a sign-in and an ordinary Workspace of their own (not an Installation Admin unless asked); whatever
+ * Practice Workspace they end up with is deleted after the test. */
+async function person(admin = false, role: "owner" | "member" | "guest" = "owner") {
   const w = await workspace("Home"); cleanups.push(w.cleanup);
-  const id = await w.person("owner", { email: `admin-${randomUUID().slice(0, 8)}@example.test` });
+  const id = await w.person(role, { email: `admin-${randomUUID().slice(0, 8)}@example.test`, signIn: true });
   if (admin) await db().from("installation_admins").insert({ person_id: id }).throwOnError();
   cleanups.unshift(async () => {
     const { data } = await db().from("workspaces").select("id").eq("practice_for", id).maybeSingle();
@@ -58,34 +59,66 @@ async function demoCounts(): Promise<Record<string, number>> {
 const count = async (table: string, ws: string) => (await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0;
 
 describe("making a Practice Workspace", () => {
-  it("is for an Installation Admin only", async () => {
-    const { actor, w } = await person(false);
-    await expect(practiceWorkspaceState(actor, w.id)).rejects.toBeInstanceOf(Forbidden);
-    await expect(makePracticeWorkspace(actor, w.id)).rejects.toBeInstanceOf(Forbidden);
-    await expect(startOverPracticeWorkspace(actor, w.id, w.id)).rejects.toBeInstanceOf(Forbidden);
+  it("is for the person's own only, never for a Guest, a made-up person or someone with no sign-in", async () => {
+    const guest = await person(false, "guest");
+    await expect(practiceWorkspaceState(guest.actor)).rejects.toBeInstanceOf(Forbidden);
+    await expect(makePracticeWorkspace(guest.actor)).rejects.toBeInstanceOf(Forbidden);
+    const { w } = await person();
+    const noLogin = await w.person("member");
+    await expect(makePracticeWorkspace({ personId: noLogin })).rejects.toBeInstanceOf(Forbidden);
+    await expect(makePracticeWorkspace({ personId: "" })).rejects.toBeInstanceOf(Forbidden);
+    // Nobody else's: another person cannot start over or delete a Practice Workspace, and a plain Workspace is no target.
+    const a = await person();
+    const b = await person();
+    const made = await makePracticeWorkspace(a.actor);
+    await expect(startOverPracticeWorkspace(b.actor, made)).rejects.toBeInstanceOf(Forbidden);
+    await expect(deletePracticeWorkspace(b.actor, made)).rejects.toBeInstanceOf(Forbidden);
+    for (const not of [a.w.id, DEMO_WORKSPACE_ID, randomUUID(), "x"]) await expect(deletePracticeWorkspace(a.actor, not)).rejects.toBeInstanceOf(Forbidden);
+    expect((await db().from("workspaces").select("id").in("id", [made, a.w.id])).data).toHaveLength(2);
+    expect((await practiceWorkspaceState(b.actor)).workspace).toBeNull();
   });
-  it("is not offered from a trial or on a demo-only Installation", async () => {
-    const { actor, w } = await person();
+  it("is offered to a Free-plan person and from a Trial Workspace, deletes on request and is not made again by itself", async () => {
+    const { actor, w, id } = await person();
     await w.trial("2099-01-01");
-    expect((await practiceWorkspaceState(actor, w.id)).refused).toMatch(/Trial Workspace/);
-    await expect(makePracticeWorkspace(actor, w.id)).rejects.toThrow(/Trial Workspace/);
+    expect((await practiceWorkspaceState(actor)).refused).toBeNull();
+    // Signing in makes one once.
+    await offerPracticeWorkspaceAtSignIn(actor);
+    const { data: first } = await db().from("workspaces").select("id").eq("practice_for", id).single();
+    // Twice at once or later makes no second one.
+    await Promise.all([offerPracticeWorkspaceAtSignIn(actor), offerPracticeWorkspaceAtSignIn(actor)]);
+    expect((await db().from("workspaces").select("id").eq("practice_for", id)).data).toEqual([first]);
+    // A Practice Workspace is not counted as the person's Workspace for plan limits (it is no Trial and no Workspace of an Organisation pool).
+    expect((await db().from("workspaces").select("trial_ends_at").eq("id", first!.id).single()).data?.trial_ends_at).toBeNull();
+    await deletePracticeWorkspace(actor, first!.id);
+    expect((await db().from("workspaces").select("id").eq("practice_for", id)).data).toEqual([]);
+    expect((await db().from("workspaces").select("id").eq("id", w.id)).data).toHaveLength(1);
+    // Deleted by choice: signing in again makes none; the person may make one again.
+    await offerPracticeWorkspaceAtSignIn(actor);
+    expect((await db().from("workspaces").select("id").eq("practice_for", id)).data).toEqual([]);
+    const again = await makePracticeWorkspace(actor);
+    expect((await practiceWorkspaceState(actor)).workspace).toMatchObject({ id: again, ready: true });
+  });
+  it("is not offered on a demo-only Installation or to a Guest at sign-in", async () => {
+    const { actor } = await person();
     process.env.ZIFFR_DEMO_ONLY = "1";
     try {
-      await expect(makePracticeWorkspace(actor, null)).rejects.toThrow(/takes no new Workspaces/);
+      await expect(makePracticeWorkspace(actor)).rejects.toThrow(/takes no new Workspaces/);
+      await offerPracticeWorkspaceAtSignIn(actor);
     } finally {
       delete process.env.ZIFFR_DEMO_ONLY;
     }
-    expect((await db().from("workspaces").select("id").eq("practice_for", actor.personId)).data).toEqual([]);
+    const guest = await person(false, "guest");
+    await offerPracticeWorkspaceAtSignIn(guest.actor);
+    expect((await db().from("workspaces").select("id").in("practice_for", [actor.personId, guest.id])).data).toEqual([]);
   });
-
   it("copies the demo with made-up people, sends nothing, reads the demo only, and starts over", async () => {
     const demo = await demoCounts();
     const { actor, id: me, w } = await person();
-    const made = await makePracticeWorkspace(actor, w.id);
+    const made = await makePracticeWorkspace(actor);
     const { data: row } = await db().from("workspaces").select("name, practice_for, importing_at").eq("id", made).single();
     expect(row).toEqual({ name: "Practice Workspace", practice_for: me, importing_at: null });
-    expect((await practiceWorkspaceState(actor, w.id)).workspace).toMatchObject({ id: made, ready: true });
-    await expect(makePracticeWorkspace(actor, w.id)).rejects.toThrow(/already/);
+    expect((await practiceWorkspaceState(actor)).workspace).toMatchObject({ id: made, ready: true });
+    await expect(makePracticeWorkspace(actor)).rejects.toThrow(/already/);
 
     // The demo's company: its Metrics with history, dashboards, decks, Workflows, Themes and people.
     const counts = Object.fromEntries(await Promise.all(["metrics", "observations", "dashboards", "decks", "workflows", "themes", "memberships", "shares"].map(async (t) => [t, await count(t, made)] as const)));
@@ -94,10 +127,22 @@ describe("making a Practice Workspace", () => {
     for (const t of ["dashboards", "decks", "workflows", "memberships"]) expect([t, counts[t]]).toEqual([t, demo[t]]);
     expect(counts.shares).toBeGreaterThan(0);
 
+    // The demo's Goals: its Rating Metrics and the Goals dashboard with all its widgets come along.
+    const goalsOf = async (ws: string) => {
+      const { data: dash } = await db().from("dashboards").select("id").eq("workspace_id", ws).eq("name", "Goals").maybeSingle();
+      const { count: widgets } = dash ? await db().from("widgets").select("id", { count: "exact", head: true }).eq("dashboard_id", dash.id) : { count: 0 };
+      const { count: ratings } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "rating");
+      return { dashboard: Boolean(dash), widgets: widgets ?? 0, ratings: ratings ?? 0 };
+    };
+    const demoGoals = await goalsOf(DEMO_WORKSPACE_ID);
+    expect(demoGoals).toEqual({ dashboard: true, widgets: expect.any(Number), ratings: 5 });
+    expect(await goalsOf(made)).toEqual(demoGoals);
+
     // Annual progress works in the copy: from the start of the previous fiscal year, with targets to the end of this one.
     const today = await workspaceToday(made);
     const copied = await getMetrics(made);
-    for (const m of copied.filter((x) => !x.formula)) {
+    // A Rating (a check-in, not a figure over a year) has no annual progress to make up.
+    for (const m of copied.filter((x) => !x.formula && x.kind !== "rating")) {
       const first = async (table: string, ascending: boolean) => (await db().from(table).select("period_start").eq("metric_id", m.id).order("period_start", { ascending }).limit(1)).data?.[0]?.period_start as string | undefined;
       const span = madeUpPeriods(m.period, today, JANUARY);
       if (await first("observations", true)) expect([m.name, (await first("observations", true))! <= span[0]]).toEqual([m.name, true]);
@@ -135,14 +180,14 @@ describe("making a Practice Workspace", () => {
 
     // Start over: only the one confirmed, only one's own.
     const other = await person();
-    await expect(startOverPracticeWorkspace(other.actor, made, other.w.id)).rejects.toBeInstanceOf(Forbidden);
-    for (const not of [w.id, DEMO_WORKSPACE_ID, randomUUID(), "x"]) await expect(startOverPracticeWorkspace(actor, not, w.id)).rejects.toBeInstanceOf(Forbidden);
+    await expect(startOverPracticeWorkspace(other.actor, made)).rejects.toBeInstanceOf(Forbidden);
+    for (const not of [w.id, DEMO_WORKSPACE_ID, randomUUID(), "x"]) await expect(startOverPracticeWorkspace(actor, not)).rejects.toBeInstanceOf(Forbidden);
     const madeUp = [...inside].filter((p) => p !== me);
     // No Webhook is copied, and none comes back with a fresh one, nor a switch.
     expect(await count("webhooks", made)).toBe(0);
     await db().from("webhooks").insert({ id: randomUUID(), workspace_id: made, name: "Mine", url: "https://example.org/hook", secret: "whsec_x", events: [], created_by: me }).throwOnError();
     await db().from("practice_ways").insert({ workspace_id: made, way: "telegram" }).throwOnError();
-    const fresh = await startOverPracticeWorkspace(actor, made, made);
+    const fresh = await startOverPracticeWorkspace(actor, made);
     expect(fresh).not.toBe(made);
     expect((await db().from("workspaces").select("id").eq("id", made)).data).toEqual([]);
     expect((await db().from("workspace_keys").select("version").eq("workspace_id", made)).data).toEqual([]);
@@ -151,6 +196,35 @@ describe("making a Practice Workspace", () => {
     expect(await count("metrics", fresh)).toBe(demo.metrics);
     expect([await count("webhooks", fresh), await count("practice_ways", fresh)]).toEqual([0, 0]);
     expect(await demoCounts()).toEqual(demo);
+  });
+});
+
+describe("a Practice Workspace and the limits and the erasure of its person", () => {
+  it("holds at most the demo's Metric count plus a margin, whatever the plan", async () => {
+    const p = await workspace("Practice", { practice: true }); cleanups.push(p.cleanup);
+    const owner = await p.person("owner", { id: p.practiceFor! });
+    const { count: demo } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID);
+    let made = 0, refused = false;
+    for (let i = 0; i < (demo ?? 0) + 40 && !refused; i++) {
+      try { await p.metric(owner); made++; } catch { refused = true; }
+    }
+    expect(refused).toBe(true);
+    expect(made).toBe((demo ?? 0) + 25);
+  });
+
+  it("is not made for a person whose account deletion is confirmed, and goes with the account", async () => {
+    const { actor, id, w } = await person(false, "member");
+    await w.person("owner"); // someone else takes over the Workspace they leave
+    await db().from("account_deletions").insert({ person_id: id, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "now", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
+    await offerPracticeWorkspaceAtSignIn(actor);
+    expect((await db().from("workspaces").select("id").eq("practice_for", id)).data).toEqual([]);
+    await expect(makePracticeWorkspace(actor)).rejects.toThrow(/waiting to be deleted/);
+    // One made before the request goes first, and does not make the person an Owner who blocks the deletion.
+    await db().from("account_deletions").delete().eq("person_id", id);
+    await makePracticeWorkspace(actor);
+    await db().from("account_deletions").insert({ person_id: id, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "later", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
+    expect(await runAccountDeletion(id)).toBe("erased");
+    expect((await db().from("workspaces").select("id").eq("practice_for", id)).data).toEqual([]);
   });
 });
 

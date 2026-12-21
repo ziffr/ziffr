@@ -127,7 +127,7 @@ A Practice Workspace made or started over at the Admin Address opens on Ziffr's 
 
 ## Practice Workspace
 
-A **Practice Workspace** is a private Workspace of your own to try everything in, without touching real numbers or reaching real people. Open **Installation settings**, find **Practice Workspace** and choose **Make a Practice Workspace**. It takes up to a minute and opens by itself.
+A **Practice Workspace** is a private Workspace of your own to try everything in, without touching real numbers or reaching real people. Everyone gets one when they first sign in, made in the background, so signing in never waits for it. Open **Your settings**, choose **Profile**, find **Practice Workspace** and choose **Open** (or **Make a Practice Workspace** if you deleted yours or none was made). Installation Admins find the same section in **Installation settings**. Making takes up to a minute and it opens by itself.
 
 It holds a copy of the demo's company: its Metrics with their history, dashboards, decks, Workflows, Themes and Groups. You take the place of the company's Owner. The other people are **made-up people**: they have names, roles and Shares, you can give them things to send and approve, fill a Starter Kit's Positions with them and share with them, but none of them can sign in, and their addresses end in `.invalid`, which no mail server can reach.
 
@@ -142,9 +142,9 @@ Where the demo has no numbers from the start of the previous Fiscal Year, or a M
 
 What the copy does not carry: images in Themes and decks, Questions, Tasks and Findings, and pinned dashboards. The dashboards, decks and Workflows are yours; the Metrics belong to whom they belong to in the demo. The numbers reach up to today as the demo's do. Where the demo is switched off here, nothing refreshes it, and the page says on which day its numbers end.
 
-**Start over** deletes your Practice Workspace with everything you made or changed in it, destroys its Workspace Key and makes a fresh copy. It asks you to confirm, and it can delete nothing else.
+**Start over** deletes your Practice Workspace with everything you made or changed in it, destroys its Workspace Key and makes a fresh copy. **Delete** removes it for good and no new one is made unless you choose **Make a Practice Workspace**. Both ask you to confirm, and they can delete nothing but your own.
 
-Only an Installation Admin can make one, and each has one. It is not offered on a demo-only Installation, nor while you are in a Trial Workspace. It is not the demo, which everyone shares, and not a Trial Workspace, which is for trying Ziffr with your own numbers.
+Everyone has one, whatever their plan, and also while in a Trial Workspace; a Guest does not. It is not offered on a demo-only Installation. Only an Installation Admin can switch on the ways that send messages to yourself. It is not the demo, which everyone shares, and not a Trial Workspace, which is for trying Ziffr with your own numbers.
 
 ## Mail
 

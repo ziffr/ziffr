@@ -4,13 +4,12 @@ import { practiceWorkspaceState } from "@ziffr/core/practice-workspace";
 import { atAdminAddress, panelPageActor } from "@/lib/installation";
 import { panelPath } from "@/lib/panel-routes";
 import { SITE_URL } from "@/lib/sign-in";
-import { optionalActor } from "@/lib/viewer";
 import { PanelShell } from "../../panel-nav";
 import { PracticeWorkspaceSection } from "../../practice-workspace";
 
 export default async function Page() {
   const actor = await panelPageActor(panelPath("practice"));
-  const practice = await practiceWorkspaceState(actor, (await optionalActor())?.workspaceId ?? null);
+  const practice = await practiceWorkspaceState(actor);
   // At the Admin Address no Workspace is open, so the Practice Workspace is opened in Ziffr itself.
   const admin = await atAdminAddress();
   return (

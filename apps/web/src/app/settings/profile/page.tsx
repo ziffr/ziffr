@@ -18,6 +18,8 @@ import { PersonMove } from "@/components/person-move";
 import { sessionStartedAt } from "@/lib/session-start";
 import { mySpreadsheetLinks, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
 import { MySpreadsheetLinks } from "./spreadsheet-links";
+import { practiceWorkspaceState } from "@ziffr/core/practice-workspace";
+import { PracticeWorkspaceSection } from "@/app/installation/practice-workspace";
 
 export default async function ProfilePage() {
   const actor = await currentActor();
@@ -33,6 +35,8 @@ export default async function ProfilePage() {
   const dataReady = demo ? null : await myDataSignedInRecently(actor, { sessionStartedAt: await sessionStartedAt() });
   // Your own Spreadsheet Links (spec 0092): none in the demo or where an Owner switched them off, which ended them all.
   const spreadsheets = !demo && (await spreadsheetLinksOn(actor)) ? await mySpreadsheetLinks(actor) : null;
+  // Your own Practice Workspace (spec 0063): every real person has the section; a Guest only, or the demo, none.
+  const practice = demo || actor.role === "guest" ? null : await practiceWorkspaceState({ personId: actor.personId }).catch(() => null);
   const email = demo ? me.email : ((await signedIn())?.verifiedEmail ?? null);
   return (
     <FormPage title="Your profile" sub="How others see you in every workspace you belong to.">
@@ -42,6 +46,7 @@ export default async function ProfilePage() {
       {spreadsheets && <MySpreadsheetLinks links={spreadsheets} />}
       {dataReady !== null && <section aria-labelledby="my-data" className="space-y-2"><h2 id="my-data" className="font-medium">Your data</h2><MyDataDownload signedInRecently={dataReady} /></section>}
       {dataReady !== null && <section aria-labelledby="person-move" className="space-y-2"><h2 id="person-move" className="font-medium">Move your settings</h2><PersonMove signedInRecently={dataReady} /></section>}
+      {practice && <PracticeWorkspaceSection state={practice} app={null} />}
       {plan && <DeleteAccountForm plan={plan} waiting={waiting ? (waiting.path === "now" ? "now" : new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : null} />}
     </FormPage>
   );
