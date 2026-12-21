@@ -1,6 +1,8 @@
 // Ask me now (spec 0021; GLOSSARY: Prompt). A Metric's owner who also submits it asks for its current period's
 // Prompt at once, on their own Connector, instead of waiting for the Workflow. It is the same Prompt the Workflow
 // sends, through the same queue and checks (in a trial, to its Owner only), so it shows how asking works for real.
+import { tokenFacts } from "./access";
+import { metricRow } from "./workspace-data";
 import { MAIL_NOT_ARRIVING } from "./mail";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
@@ -25,10 +27,9 @@ export type AskNowResult = { connector: ConnectorId; label: string; state: "sent
 
 /** Whether the actor may press Ask me now on a Metric: they own it and are one of its Submitters themselves. */
 export async function canAskNow(actor: Actor, metricId: number): Promise<boolean> {
-  const { data: m } = await db().from("metrics").select("owner_id, formula, archived_at").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: m } = await metricRow(actor.workspaceId, metricId);
   if (!m || m.owner_id !== actor.personId || m.formula || m.archived_at) return false;
-  const { data: token } = await db().from("tokens").select("id").eq("metric_id", metricId).eq("submitter_id", actor.personId).is("stands_in_for", null).maybeSingle();
-  return Boolean(token);
+  return (await tokenFacts(actor.workspaceId)).some((t) => t.metric_id === metricId && t.submitter_id === actor.personId && !t.stands_in_for);
 }
 
 /** Why a Prompt did not go out, as it may be shown: only reasons Ziffr wrote itself pass; anything else (a mail

@@ -225,6 +225,11 @@ export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], 
 }
 
 /** A workspace's Actions, newest first; who may read them is decided in access.ts. */
+/** One Metric's stored row (sealed columns still sealed), Workspace checked. One query text for every reader, so a page render
+ * reads it once. The row is not for a browser: a caller takes only what it may show. */
+export const metricRow = (ws: string, metricId: number) => db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+
+/** Every Action of a Workspace (see below); the newest closed ones only. */
 export async function getActions(ws: string, filter?: { metricId?: number }): Promise<Action[]> {
   const base = () => {
     const q = db().from("actions").select("*").eq("workspace_id", ws);
@@ -285,4 +290,16 @@ export async function getBreakdowns(ws: string, metricIds: number[], window: { f
     (out[r.metric_id] ??= {})[r.period_start] = nestRows(r.rows.map((b) => openRow(cipher, "breakdown_rows", b)).filter((b) => typeof b.value === "number").map((b) => ({ id: b.id, parent_id: b.parent_id ?? null, label: b.label || "–", value: b.value as number })));
   }
   return out;
+}
+
+/** What a strict read of who sees what says when it fails. */
+export const STRICT_WORDS = "What a person sees could not be read.";
+
+/** Every membership of a Workspace. One query text for every reader, so a page render reads it once (spec: speed); each
+ * caller still picks out only what its own person may know, and nothing is kept between requests. */
+export function memberRows(ws: string, strict = false) {
+  return allRows<{ user_id: string; role: string; workspace_id: string }>((from, to) => {
+    const q = db().from("memberships").select("user_id, role, workspace_id").eq("workspace_id", ws).order("user_id").range(from, to);
+    return strict ? mustRead(q, STRICT_WORDS) : q;
+  });
 }

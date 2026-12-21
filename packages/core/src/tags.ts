@@ -7,6 +7,7 @@
 // Workspace. Renaming and merging are in the API and the MCP Server for a program's key of an Owner or Admin (api-tags.ts); deleting is on the Tags page only.
 // A Tag's name is sealed with the Workspace Key and found by its blind index; the counts and limits are kept by the
 // database in one step under a lock of the Workspace, so requests at once cannot pass a limit together.
+import { metricRow } from "./workspace-data";
 import { followMergedTag } from "./tag-lists";
 import { randomUUID } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
@@ -37,7 +38,7 @@ const GUESTS = "Guests use only the Tags they can see, and make no new ones.";
  * than trusted to have been checked (as editableMetric does). */
 export async function mayTag(actor: Actor, metricId: number): Promise<boolean> {
   if ((actor as { key?: unknown }).key || !Number.isSafeInteger(metricId) || metricId < 1) return false;
-  const { data: m } = await db().from("metrics").select("owner_id").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: m } = await metricRow(actor.workspaceId, metricId);
   if (!m) return false;
   if (m.owner_id === actor.personId) return true;
   return (await getShares(actor.workspaceId)).some((s) =>
