@@ -19,7 +19,7 @@ import { ValueNoteText } from "@/components/value-note";
 import { periodRecordUrl } from "@/lib/period-record-url";
 import { Sparkline } from "@/views/sparkline";
 import { CalculationDisclosure } from "@/components/calculation-note";
-import { formatValue, health, SOURCE_LABEL } from "@ziffr/core/format";
+import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 
 const LOOK_PREFIX = lookPanel("");
@@ -57,7 +57,7 @@ function Panel({ slug }: { slug: string }) {
   const against = { ...m, target_min: target.min, target_max: target.max };
   return frame(
     <>
-      <p className="text-sm text-muted-foreground">{PERIOD_LABEL[m.period]}, {m.total ? "adds up other metrics" : m.derived ? "derived from other metrics" : `via ${m.sources.map((s) => SOURCE_LABEL[s]).join(" or ")}`}</p>
+      <p className="text-sm text-muted-foreground">{PERIOD_LABEL[m.period]}{m.total ? ", adds up other metrics" : m.derived ? ", derived from other metrics" : viaWords(m.sources)}</p>
       <div>
         <div className="fig text-3xl font-semibold tracking-tight">{last ? ratingValueWords(m, last.value) ?? formatValue(m, last.value, numberStyle) : "–"}</div>
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">

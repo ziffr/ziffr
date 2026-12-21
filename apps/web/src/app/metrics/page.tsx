@@ -20,7 +20,7 @@ import { currentActor, viewerId } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { can } from "@ziffr/core/actor";
 import { mayUseMetricFile } from "@ziffr/core/metrics-from-file-may";
-import { formatValue, health, SOURCE_LABEL } from "@ziffr/core/format";
+import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { targetInEffect } from "@ziffr/core/target-in-effect";
 import { Change, COLOUR_LEGEND, TargetChip } from "@/components/target-chip";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
@@ -361,7 +361,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       <QuickLookButton slug={m.slug} name={m.name} />
                       {/* The channels, Pack and Tags are on the Metric's page; on a phone the card is the value first. */}
                       <div className="mt-0.5 text-xs text-muted-foreground max-sm:hidden">
-                        {PERIOD_LABEL[m.period]}, {kindOf(m) === "calculated" ? "calculated" : `via ${offeredWays(m.sources, teams).map((s) => SOURCE_LABEL[s]).join(" or ")}`}
+                        {PERIOD_LABEL[m.period]}{kindOf(m) === "calculated" ? ", calculated" : viaWords(offeredWays(m.sources, teams))}
                         {/* A Pack's name is a stranger's words, shown as plain text. */}
                         {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>
