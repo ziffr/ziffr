@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { markDemoSeedDone, readDemoState } from "./demo-reset";
-import { deletePracticeWorkspace, makePracticeWorkspace } from "./practice-workspace";
+import { makePracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { waitingForYou } from "./waiting-for-you";
@@ -39,7 +39,8 @@ describe("what waits for people in the demo", () => {
       expect(count).toBeGreaterThan(0);
       expect(count).toBeLessThanOrEqual(MOST);
     } finally {
-      await deletePracticeWorkspace({ personId: id }).catch(() => undefined);
+      const { data } = await db().from("workspaces").select("id").eq("practice_for", id).maybeSingle();
+      if (data) await db().rpc("delete_practice_workspace", { p_workspace: data.id, p_person: id });
       await w.cleanup();
     }
   });
