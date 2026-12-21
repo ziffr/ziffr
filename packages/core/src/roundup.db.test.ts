@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { periodStart, shiftPeriod } from "./periods";
+import { roundupText } from "./chat-answers";
 import { ROUNDUP_CUT, roundupFor } from "./roundup";
 import { workspace } from "./test/db-fixtures";
 
@@ -76,6 +77,16 @@ describe("the Round-up", () => {
     // The biggest move comes first.
     expect(mine.moved.items[0].name).toBe("Refunds");
     expect(refunds.path).toBe(`/metrics/${s.refunds.slug}`);
+  });
+
+  it("says the change of a percentage in points, also around zero", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const margin = await w.metric(sara, { name: "Margin", unit: "%", format: "percent", decimals: 1 });
+    await w.value(margin.id, back(2), 28.4, sara); await w.value(margin.id, back(1), -0.2, sara);
+    const r = await roundupFor(w.actor(sara));
+    expect(r.moved.items[0]).toMatchObject({ changePct: null, changeText: "−28.6 pts", direction: "down", way: "wrong" });
+    expect(roundupText(r, "en", "https://example.test")).toContain("(−28.6 pts, the wrong way)");
   });
 
   it("quotes only her own saved Takeaways, and only over Metrics she sees", async () => {

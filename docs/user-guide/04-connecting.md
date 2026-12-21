@@ -131,7 +131,7 @@ In Slack, Telegram and Microsoft Teams you can ask Ziffr a question in your **di
 
 | Write | You get |
 | --- | --- |
-| `week`, `month`, "how are we doing?" (in Slack also `/ziffr`, `/ziffr week`) | The Round-up: what moved, what is missing, what is unusual, Heads-ups and Takeaways, with links. |
+| `week`, `month`, "how are we doing?" (in Slack also `/ziffr`, `/ziffr week`) | The Round-up: what moved (a percentage in points, such as −1.2 pts), what is missing, what is unusual, Heads-ups and Takeaways, with links. |
 | A Metric's name, with a period if you like: "revenue", "revenue august" | Its figure for that period, the period before and its Target, with a link. |
 | `my week`, "who has not answered" | What is due from you, and what is still open. |
 | `/away`, `/away until Friday`, "I'm back" | Shows, sets or clears your [Away dates](17-your-settings.md#away). |
