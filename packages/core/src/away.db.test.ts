@@ -1,6 +1,7 @@
 // One's own Away dates (GLOSSARY: Away) against the database: the core operations for a person and an Access Key, and
 // the chat words through the Telegram bot with a fake Bot API, including Undo and what is left alone.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { actorForSecret, createAccessKey } from "./access-keys";
 import type { KeyActor } from "./actor";
 import { AwayRefused, clearMyAway, myAway, restoreMyAway, setMyAway } from "./away";
 import { pressAmong } from "./capture-chat";
@@ -81,6 +82,16 @@ describe("my own Away dates", () => {
     await expect(clearMyAway(key("actions:write"))).rejects.toThrow(/Set and clear my Away dates/);
     expect((await setMyAway(key("away:write"), s.today, s.today)).uncovered).toEqual([]);
     expect(await myAway(key("actions:read"))).toEqual({ starts: s.today, ends: s.today });
+  });
+
+  it("name the Access Key in the Audit Log when one sets or clears them", async () => {
+    const s = await setup();
+    const made = await createAccessKey(s.actor, { name: "Program", scopes: ["actions:read", "away:write"], expiresOn: plus(s.today, 30) });
+    const key = (await actorForSecret(made.secret)) as KeyActor;
+    await setMyAway(key, s.today, s.today);
+    await clearMyAway(key);
+    const { data } = await db().from("audit_events").select("kind, access_key_id").eq("workspace_id", s.w.id).like("kind", "away.%").order("id");
+    expect(data).toEqual([{ kind: "away.set", access_key_id: Number(key.key.id) }, { kind: "away.cleared", access_key_id: Number(key.key.id) }]);
   });
 
   it("are put back only as dates that could be set, and only for an account that is one person", async () => {

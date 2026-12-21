@@ -2,6 +2,7 @@
 // MCP. Self only, on purpose: no function here takes a person, so nothing from outside can name one. Writing goes through
 // setAway (workflows.ts), so the demo limits, the end of answer links and the Audit Log entry are the app's own.
 import { assertScope, creatorOf, type Actor, type KeyActor } from "./actor";
+import { auditedAsActor } from "./audit-log";
 import { db } from "./db";
 import { setAway } from "./workflows";
 import { getMetrics } from "./workspace-data";
@@ -21,6 +22,7 @@ export class AwayRefused extends Error {
 export type AwayChange = { away: AwayRange; previous: AwayRange; covered: number; uncovered: string[] };
 
 const person = (actor: Actor | KeyActor): Actor => (actor.key ? creatorOf(actor) : (actor as Actor));
+
 
 /** True only for a day that exists, written YYYY-MM-DD. */
 export const isDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
@@ -74,7 +76,7 @@ export async function setMyAway(actor: Actor | KeyActor, starts: string, ends: s
   const fault = awayFault(starts, ends, await workspaceToday(actor.workspaceId));
   if (fault) throw new AwayRefused(FAULT[fault]);
   const previous = await read(actor.personId);
-  await setAway(person(actor), actor.personId, starts, ends);
+  await auditedAsActor(actor, () => setAway(person(actor), actor.personId, starts, ends));
   return changed(actor, previous, { starts, ends });
 }
 
@@ -82,7 +84,7 @@ export async function setMyAway(actor: Actor | KeyActor, starts: string, ends: s
 export async function clearMyAway(actor: Actor | KeyActor): Promise<AwayChange> {
   assertScope(actor, "away:write");
   const previous = await read(actor.personId);
-  if (previous) await setAway(person(actor), actor.personId, null, null);
+  if (previous) await auditedAsActor(actor, () => setAway(person(actor), actor.personId, null, null));
   return changed(actor, previous, null);
 }
 
