@@ -5,6 +5,7 @@ import { runAccountDeletion } from "./account-deletion";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
+import { readDeck } from "./deck-read";
 import { db } from "./db";
 import { markDemoSeedDone, readDemoState } from "./demo-reset";
 import { PRACTICE_HELD } from "./practice";
@@ -53,9 +54,8 @@ async function demoCounts(): Promise<Record<string, number>> {
   // such a Metric out: it is not a Metric the copy is expected to hold.
   const { data: formulas } = await db().from("metrics").select("formula").eq("workspace_id", DEMO_WORKSPACE_ID).not("formula", "is", null);
   const uncarried = (formulas ?? []).filter((m) => /\b(?:change|prev)\s*\(/.test(String(m.formula))).length;
-  // Nor can it carry a deck Ziffr made (a Workspace Export leaves it out); a demo reset leaves every demo deck so.
-  const { count: madeDecks } = await db().from("decks").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID).eq("made", true);
-  return { ...counts, decks: counts.decks - (madeDecks ?? 0), metrics: counts.metrics - uncarried };
+  // A deck Ziffr made is not in the file (a Workspace Export leaves it out); the copy makes it again (practice-copy.ts).
+  return { ...counts, metrics: counts.metrics - uncarried };
 }
 const count = async (table: string, ws: string) => (await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0;
 
@@ -127,6 +127,10 @@ describe("making a Practice Workspace", () => {
     expect(counts.observations).toBeGreaterThan(demo.observations * 0.9);
     for (const t of ["dashboards", "decks", "workflows", "memberships"]) expect([t, counts[t]]).toEqual([t, demo[t]]);
     expect(counts.shares).toBeGreaterThan(0);
+    // Every deck of the copy is one Ziffr makes, and opens for its owner with slides (the file carries none: practice-copy.ts makes them).
+    const copiedDecks = (await db().from("decks").select("id, made").eq("workspace_id", made)).data ?? [];
+    expect(copiedDecks.every((d) => d.made === true)).toBe(true);
+    for (const d of copiedDecks) expect((await readDeck({ personId: me, workspaceId: made, role: "owner" }, d.id as number)).deck.description.slides.length).toBeGreaterThan(1);
 
     // The demo's Goals: its Rating Metrics and the Goals dashboard with all its widgets come along.
     const goalsOf = async (ws: string) => {
@@ -163,7 +167,8 @@ describe("making a Practice Workspace", () => {
     expect(demoTalk.bare).toBe(0);
     expect(demoTalk.tasks).toBeGreaterThan(5);
     expect(copyTalk.bare).toBe(0);
-    expect(copyTalk).toMatchObject({ threads: demoTalk.threads, tasks: demoTalk.tasks, open: demoTalk.open });
+    // One open Task more than the demo: the one addressed to the person themself (practice-involve).
+    expect(copyTalk).toMatchObject({ threads: demoTalk.threads, tasks: demoTalk.tasks + 1, open: demoTalk.open + 1 });
     const { data: strangers } = await db().from("profiles").select("id, made_up_in").in("id", [...copyTalk.people]);
     // Only made-up people and the person the Workspace is for (whose messages stay in the Outbox, below).
     for (const p of strangers ?? []) if (p.id !== me) expect(p.made_up_in, String(p.id)).toBe(made);

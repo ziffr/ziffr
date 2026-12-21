@@ -55,6 +55,7 @@ import * as unusualValueCheck from "@/app/api/v1/metrics/[slug]/unusual-value-ch
 import * as find from "@/app/api/v1/find/route";
 import * as metricMatches from "@/app/api/v1/metric-matches/route";
 import * as people from "@/app/api/v1/people/route";
+import * as awayRoute from "@/app/api/v1/away/route";
 import * as scheduleRoute from "@/app/api/v1/schedule/route";
 import * as templates from "@/app/api/v1/templates/route";
 import * as workflows from "@/app/api/v1/workflows/route";
@@ -125,6 +126,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["people", people],
   ["snapshots/[id]", snapshot],
   ["schedule", scheduleRoute],
+  ["away", awayRoute],
   ["templates", templates],
   ["workflows", workflows],
   ["workflows/from-template", workflowFromTemplate],

@@ -720,6 +720,8 @@ In a [Practice Workspace](18-installation-settings.md#practice-workspace), nothi
 - **Slack** and **Telegram:** switch the way on, then connect it below and link your own account with the code or link Ziffr gives you. Messages go to the first account you link; to use another, switch the way off and on. Messages already sent are not edited afterwards.
 - A message that was held while a way was off stays held.
 
+**Show the chat apps from your Practice Workspace:** you have a few Metrics, a Question and a Task of your own there. Switch Slack or Telegram on, link your account, then choose **Send me a sample Prompt**, **Send me a Round-up** or **Send me an Alert**. Each sends one real message to you alone. Answer the Prompt on your phone with a number (on Telegram, reply to the message itself; on Slack, reply in its thread): Ziffr confirms it with **Undo**, and the number shows on the Metric.
+
 Messages to made-up people, and to anyone else, always stay in the Outbox. **Webhooks** go to the addresses you type there; none comes from the demo or survives Start over. Anyone you give a **View Link**, a **Calendar Link** or a form link can use it as in any Workspace.
 
 ## Coming in
@@ -799,6 +801,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Propose sharing** | It can propose a share for you to confirm, and needs Read dashboards too; it never shares by itself. A proposal waits in your Actions until you confirm it. |
 | **Read questions and tasks** | The program may list the Questions and Tasks waiting for you and those you asked. |
 | **Answer questions and tasks** | It may reply in their Threads, close or reopen the ones you asked and mark your Tasks done, as you. |
+| **Set and clear my Away dates** | It may set and clear your own [Away dates](17-your-settings.md), and no one else's; while you are away, what you are asked for goes to your Stand-in. Reading the dates needs **Read questions and tasks**. Never ticked for you, and keys made before it do not have it. |
 | **Approve values** | It may approve a value waiting for you, or send it back, as you. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants, and never for your own values. |
 | **Manage View Links** | It may make, list and revoke View Links to the dashboards you own, which show them to people outside the Workspace. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants or Guests. The address of a new link is shown once, to the program that made it. |
 | **Read usage figures** | Only for Owners and Admins. It may read counts of how the Workspace is used: views of dashboards, decks and Metrics per day, values by Source, and how many Metrics, dashboards and Submitters go unused. Never a name, an id or a value, and never who looked. Not offered to assistants. The [Usage Feed](#usage) can send them into the Workspace as Metrics. |

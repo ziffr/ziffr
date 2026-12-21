@@ -255,6 +255,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `actions:read` | Read questions and tasks | keys and assistants | no |
 | `actions:write` | Answer questions and tasks | keys and assistants | no |
 | `actions:ask` | Ask questions and tasks | keys and assistants | no |
+| `away:write` | Set and clear my Away dates | keys and assistants | no |
 | `values:approve` | Approve values | programs' Access Keys only | no |
 | `view-links:write` | Manage View Links | programs' Access Keys only | yes |
 | `usage:read` | Read usage figures | programs' Access Keys only | no |

@@ -18,10 +18,13 @@ import { saveWorkflow } from "./workflows";
 import { openWorkflowRows } from "./workflow-rows";
 import { demoAsRecords, type ExportLabels } from "./workspace-export";
 import { fillCopiedNumbers } from "./practice-fill";
+import { involvePerson } from "./practice-involve";
 import { createPlace, writeInto, type Written, type WrittenPerson } from "./workspace-import";
 import { applyImportPlan } from "./workspace-import-people";
 import { setDefaultTheme } from "./workspace-themes";
 import type { HeaderRecord, WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { checkDeckDescription } from "@ziffr/pack/deck-description";
+import { madeBySeed } from "./demo-seeded-rows";
 
 /** The name a Practice Workspace starts with; its Owner may change it like any Workspace's. */
 export const PRACTICE_NAME = "Practice Workspace";
@@ -117,6 +120,29 @@ async function mapsOf(labels: ExportLabels, written: Written, person: Map<string
   const [from, to] = [await everyone(DEMO_WORKSPACE_ID), await everyone(workspaceId)];
   if (from !== undefined && to !== undefined) group.set(from, to);
   return { person, group, metric: through(labels.metric, written.metrics), dashboard: through(labels.dashboard, written.dashboards), deck: through(labels.deck, written.decks), workflow: through(labels.workflow, written.workflows) };
+}
+
+/** The demo's decks that Ziffr made: a Workspace Export does not carry such a deck ("Ziffr makes its slides"), so each is made
+ * again here from the demo's own row, with the Metrics of the copy in place of the demo's. A slide that names a Metric with no
+ * counterpart is left out whole; no number is kept, only ids, headlines and the form. SECURITY: only the decks the seed made
+ * are copied, never a visitor's, whose words must not reach another person's Workspace. Only the demo is read; every write
+ * is to the new Workspace, owned by the person it is for. */
+async function copyDecks(actor: Actor, maps: CopyMaps): Promise<void> {
+  const { data, error: unread } = await db().from("decks").select("id, name, document").eq("workspace_id", DEMO_WORKSPACE_ID).eq("made", true).order("id");
+  if (unread) throw new Error("The demo's decks could not be read.");
+  for (const d of data ?? []) {
+    if (!(await madeBySeed("decks", d.id as number))) continue;
+    const doc = d.document as { slides?: { metrics?: unknown }[] } | null;
+    const slides = (doc?.slides ?? []).flatMap((s) => {
+      const metrics = ((s.metrics as number[] | undefined) ?? []).map((m) => maps.metric.get(Number(m)));
+      return metrics.every((m) => m !== undefined) ? [{ ...s, metrics }] : [];
+    });
+    const checked = checkDeckDescription({ ...doc, slides });
+    if (!checked.ok) continue;
+    const { data: row, error } = await db().from("decks").insert({ name: d.name, document: checked.value, made: true, owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
+    if (error || !row) throw new Error("A deck could not be copied.");
+    maps.deck.set(Number(d.id), row.id as number);
+  }
 }
 
 /** The Shares as the demo has them, Everyone's and Editors' included, which the file does not carry. */
@@ -281,6 +307,7 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   const actor: Actor = { personId, workspaceId, role: "owner" };
   const maps = await mapsOf(source.labels, written, people, workspaceId);
   await extra("Goals dashboards", () => copyGoals(actor, maps));
+  await extra("decks Ziffr made", () => copyDecks(actor, maps));
   await extra("Questions and Tasks", () => copyDiscussion(actor, maps));
   await copyShares(actor, maps);
   await extra("Stand-ins", () => copyStandIns(actor, maps));
@@ -289,6 +316,8 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   // What the demo lacks for year on year and annual progress, in the copy only: made up before the Snapshots keep it.
   await extra("made-up numbers", () => fillCopiedNumbers(workspaceId));
   await extra("Snapshots", () => copySnapshots(actor, maps));
+  // Before the day's messages, so that they ask the person too.
+  await extra("work of their own", () => involvePerson(actor));
   // What the day would send, so the Outbox has something to read: held there, as everything of this Workspace is.
   await extra("the day's messages", async () => { await askForMissingValues(actor); await sendDueReminders(actor); });
   await extra("Heads-ups", () => scanWorkspace(workspaceId, new Date().toISOString()));

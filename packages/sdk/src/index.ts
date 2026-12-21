@@ -308,6 +308,15 @@ export type SubmittedItem = {
  * may not read metrics. */
 export type Undone = { metric: string; period: string; empty?: boolean; value?: number | null; replayed: boolean };
 
+/** Away dates, both days included; null when none are set. */
+export type AwayDates = { start: string; end: string } | null;
+
+/** The key creator's Away dates and today in the workspace. */
+export type Away = { away: AwayDates; today: string };
+
+/** What setting or clearing Away answers: `previous` to put back, and which Metrics have no Stand-in. */
+export type AwayChanged = { away: AwayDates; previous: AwayDates; with_stand_in: number; without_stand_in: string[] };
+
 /** A Metric as its Feed sees it (spec 0012): what to fetch and which periods already have a value, never a value. */
 export type FeedMetric = {
   slug: string; name: string; period: Period; unit: string; format: "number" | "currency" | "percent"; decimals: number;
@@ -866,6 +875,16 @@ export class Ziffr {
 
   /** The month the workspace's fiscal year starts in (1 is January): where quarterly and yearly Metrics' periods start. */
   workspace = (): Promise<Workspace> => this.get<Workspace>("/workspace");
+
+  /** The key's creator's own Away dates: the days they are not available and their Stand-in is asked. Nobody else's. */
+  away = {
+    /** The dates, or null, and today in the workspace (scope actions:read). */
+    get: (): Promise<Away> => this.get<Away>("/away"),
+    /** Sets the first and last day (YYYY-MM-DD), replacing any set before (scope away:write). */
+    set: async (start: string, end: string): Promise<AwayChanged> => (await this.request<AwayChanged>("POST", "/away", undefined, { start, end })).body,
+    /** Clears them (scope away:write). */
+    clear: async (): Promise<AwayChanged> => (await this.request<AwayChanged>("DELETE", "/away")).body,
+  };
 
   /** What the key's creator has to do, by day (scope metrics:read). `from` and `to` are days, YYYY-MM-DD, at most 90
    * days apart; this week when left out. An Owner or Admin may name a teammate with `person_id` (from `people`). */
