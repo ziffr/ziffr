@@ -99,7 +99,7 @@ describe("Pinned Metrics", () => {
     const k = await keyNumbers(a);
     expect(k.rows[0].widget.template).toBe("goals-heatmap");
     expect(k.rows[0].goalsByWeek!.rows.map((r) => r.name)).toEqual(["Team mood", "Alpha confidence"]);
-    expect(k.rows[0].goalsByWeek!.columns).toHaveLength(6);
+    expect(k.rows[0].goalsByWeek!.columns).toHaveLength(5);
     expect(JSON.stringify(k)).not.toContain("Secret");
   });
 

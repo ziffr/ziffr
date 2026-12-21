@@ -5,6 +5,8 @@
 // the range, down below it) and its period and value written beside it, so it never rests on colour alone; the stretch since a change is
 // shaded and named in words. Nothing is drawn that the figures do not say, nothing is written only in a tooltip, and a Metric with too
 // few values gets the Method's own words and what the chart needs, not a picture. It reaches no Metric but the widget's own.
+// In a narrow box (a phone, a Home card) the labels beside the rings, the list of them and what the chart needs are left out:
+// they would overlap or squeeze the picture, and the picture's name still says them.
 import { controlWords } from "@ziffr/core/control-words";
 import { formatValue } from "@ziffr/core/format";
 import { controlFigures } from "@ziffr/core/methods/control-chart";
@@ -64,16 +66,16 @@ function ControlPicture({ words, figures }: { words: Drawn; figures: Figs }) {
         <div className="widget-text-xs mt-1 flex flex-col gap-0.5">
           <p>{words.range}</p>
           {!inline && (
-            <ul className="m-0 list-none p-0" aria-label="Values outside the usual range">
+            <ul className="m-0 list-none p-0 @max-[24rem]:hidden" aria-label="Values outside the usual range">
               {words.outside.map((o) => <li key={o.period}>{o.side === "above" ? "▲" : "▼"} {o.line}</li>)}
             </ul>
           )}
           {words.outside.length === 0 && <p>No value is outside the usual range.</p>}
           {words.stretch && <p>{words.stretch}</p>}
           {words.unmarked && <p className="text-muted-foreground">{words.unmarked}</p>}
-          {words.earlier && <p className="text-muted-foreground">{words.earlier}</p>}
+          {words.earlier && <p className="text-muted-foreground @max-[24rem]:hidden">{words.earlier}</p>}
           {words.cautions.map((c) => <p key={c} className="text-muted-foreground">{c}</p>)}
-          <p className="text-muted-foreground">▲ above the usual range, ▼ below it. {words.needs}</p>
+          <p className="text-muted-foreground">▲ above the usual range, ▼ below it.<span className="@max-[24rem]:hidden"> {words.needs}</span></p>
         </div>
       }
     >
@@ -93,7 +95,7 @@ function ControlPicture({ words, figures }: { words: Drawn; figures: Figs }) {
               <circle cx={p.cx} cy={p.cy} r={r} fill="var(--card)" stroke="var(--foreground)" strokeWidth={2} />
               <path d={up ? `M${p.cx - 3} ${p.cy + 2} L${p.cx + 3} ${p.cy + 2} L${p.cx} ${p.cy - 3} Z` : `M${p.cx - 3} ${p.cy - 2} L${p.cx + 3} ${p.cy - 2} L${p.cx} ${p.cy + 3} Z`} fill="var(--foreground)" />
               {inline && (
-                <text x={left ? p.cx - r - 3 : p.cx + r + 3} y={p.cy + fs * 0.35} fontSize={fs} fill="var(--foreground)" textAnchor={left ? "end" : "start"}>{`${o.label}: ${o.text}`}</text>
+                <text className="@max-[24rem]:hidden" x={left ? p.cx - r - 3 : p.cx + r + 3} y={p.cy + fs * 0.35} fontSize={fs} fill="var(--foreground)" textAnchor={left ? "end" : "start"}>{`${o.label}: ${o.text}`}</text>
               )}
             </g>
           );

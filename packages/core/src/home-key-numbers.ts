@@ -27,7 +27,7 @@ const KEY_NUMBERS_MOST = 6;
 const RECENT_WINDOW = 1000;
 /** The Goals by week card: how many Goals and how many of the newest weeks it shows. */
 const WEEK_GOALS = 3;
-const WEEK_COLUMNS = 6;
+const WEEK_COLUMNS = 5;
 
 /** One card: the Dashboard Widget to draw for one Metric. */
 export type KeyNumber = {
