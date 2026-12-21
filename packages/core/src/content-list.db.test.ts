@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { CONTENT_PAGE_MAX, listContent } from "./content-list";
-import { createDashboard } from "./dashboards";
+import { createDashboard, saveDashboardText } from "./dashboards";
 import { createDeck } from "./decks";
 import { share, shareWithGroup } from "./sharing";
 import { createGroup, setGroupMember } from "./team";
@@ -15,7 +15,10 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
-const names = (p: { items: { name: string }[] }) => p.items.map((i) => i.name).sort();
+type Listed = { name: string; kind?: string; parts?: Listed[]; matched?: boolean };
+/** Every item an answer carries: rows that matched and the parts under them. */
+const flat = (p: { items: Listed[] }): Listed[] => p.items.flatMap((i) => [...(i.matched === false ? [] : [i]), ...(i.parts ?? [])]);
+const names = (p: { items: Listed[] }) => flat(p).map((i) => i.name).sort();
 
 /** A Workspace with Sara (owner), Ben and Ann (members) and a Guest, each with things of their own. */
 async function team() {
@@ -79,8 +82,8 @@ describe("listContent", () => {
     expect(names(page)).toEqual(["For the board"]);
     expect(page.privateCounts).toEqual([{ ownerId: t.ben, count: 1 }]);
     expect(JSON.stringify(page)).not.toContain(boardToken);
-    expect(page.items[0].link).toMatchObject({ revoked: false, frozen: false });
-    expect(names(await listContent(t.a(t.sara, "owner"), { kinds: ["dashboard"], filters: { hasViewLink: true } }))).toEqual(["Sara board"]);
+    expect(page.items[0].parts[0].link).toMatchObject({ revoked: false, frozen: false });
+    expect((await listContent(t.a(t.sara, "owner"), { kinds: ["dashboard"], filters: { hasViewLink: true } })).items.map((i) => i.name)).toEqual(["Sara board"]);
   });
 
   it("lists Snapshots, Findings and Deck Templates under the same rule", async () => {
@@ -91,7 +94,7 @@ describe("listContent", () => {
     await db().from("widgets").insert([{ workspace_id: t.w.id, owner_id: t.sara, dashboard_id: t.dSara, template: "story", metric_ids: [] }, { workspace_id: t.w.id, owner_id: t.ben, dashboard_id: t.dBen, template: "story", metric_ids: [] }]);
     await db().from("team_templates").insert({ workspace_id: t.w.id, owner_id: t.ben, kind: "deck", name: "Ben's deck template", view: "deck" });
     const page = await listContent(t.a(t.sara, "owner"), { kinds: ["snapshot", "finding", "deck_template"] });
-    expect(page.items.map((i) => i.kind).sort()).toEqual(["deck_template", "finding", "snapshot"]);
+    expect(flat(page).map((i) => i.kind).sort()).toEqual(["deck_template", "finding", "snapshot"]);
     expect(names(page)).toContain("Ben's deck template");
     expect(page.privateCounts).toEqual([{ ownerId: t.ben, count: 2 }]);
     expect(JSON.stringify(page)).not.toContain("Ben January");
@@ -133,13 +136,13 @@ describe("listContent: what a non-owner never learns", () => {
     await createViewLink(t.a(t.ben, "member"), "deck", t.deckBen, { label: "Ben deck link", expires: inDays(7), frozen: false });
     for (const [p, role] of [[t.ann, "member"], [t.sara, "owner"]] as const) {
       const page = await listContent(t.a(p, role), { kinds: ["dashboard", "deck", "view_link"] });
-      expect(page.items.filter((i) => i.kind === "view_link")).toEqual([]);
+      expect(flat(page).filter((i) => i.kind === "view_link")).toEqual([]);
       expect(page.items.every((i) => !i.hasViewLink)).toBe(true);
       expect(JSON.stringify(page)).not.toMatch(/Ben secret link|Ben deck link/);
     }
     // Ben, who owns them, sees both and the flag.
     const mine = await listContent(t.a(t.ben, "member"), { kinds: ["dashboard", "deck", "view_link"] });
-    expect(names({ items: mine.items.filter((i) => i.kind === "view_link") })).toEqual(["Ben deck link", "Ben secret link"]);
+    expect(flat(mine).filter((i) => i.kind === "view_link").map((i) => i.name).sort()).toEqual(["Ben deck link", "Ben secret link"]);
     expect(mine.items.find((i) => i.name === "Ben private board")!.hasViewLink).toBe(true);
     expect(names(await listContent(t.a(t.ann, "member"), { kinds: ["dashboard"], filters: { hasViewLink: true } }))).toEqual([]);
   });
@@ -174,8 +177,8 @@ describe("listContent: what a non-owner never learns", () => {
     await revokeViewLink(t.a(t.sara, "owner"), r!.id);
     await db().from("view_links").update({ expires_at: inDays(-2) }).eq("workspace_id", t.w.id).eq("label", "Old one");
     const mine = await listContent(t.a(t.sara, "owner"), { kinds: ["view_link", "dashboard"] });
-    expect(mine.items.find((i) => i.name === "Revoked one")!.link!.revoked).toBe(true);
-    expect(mine.items.find((i) => i.name === "Old one")!.link!.revoked).toBe(false);
+    expect((flat(mine).find((i) => i.name === "Revoked one") as { link?: { revoked: boolean } }).link!.revoked).toBe(true);
+    expect((flat(mine).find((i) => i.name === "Old one") as { link?: { revoked: boolean } }).link!.revoked).toBe(false);
     // Neither a revoked nor an expired link makes the dashboard "have a View Link".
     expect(mine.items.find((i) => i.name === "Sara board")!.hasViewLink).toBe(false);
   });
@@ -204,5 +207,57 @@ describe("listContent: what a non-owner never learns", () => {
     expect(filtered.privateCounts).toEqual(all.privateCounts);
     expect(all.total).toBe(1);
     expect(all.truncated).toBe(false);
+  });
+});
+
+describe("listContent: rows and their parts", () => {
+  const snap = (w: string, taken: string, dashboardId: number, label: string) => db().from("dashboard_snapshots").insert({ workspace_id: w, dashboard_id: dashboardId, period_kind: "month", period_start: "2026-01-01", period_end: "2026-01-31", label, taken_by: taken, shown_at: new Date().toISOString() });
+
+  it("nests parts under their thing, searches inside, and counts rows per kind", async () => {
+    const t = await team(); const o = t.a(t.sara, "owner");
+    await snap(t.w.id, t.sara, t.dSara, "January close");
+    await createViewLink(o, "dashboard", t.dSara, { label: "For the bank", expires: inDays(7), frozen: false });
+    const page = await listContent(o, {});
+    expect(page.items.map((i) => i.name)).toEqual(["Sara board"]);
+    expect(page.items[0].parts.map((p) => p.kind).sort()).toEqual(["snapshot", "view_link"]);
+    expect(page.items[0].blocks).toEqual([]);
+    expect(page.counts).toEqual({ all: 1, dashboard: 1, deck: 0, deck_template: 0 });
+    const found = await listContent(o, { kinds: ["dashboard"], query: "january" });
+    expect(found.items[0]).toMatchObject({ name: "Sara board", matched: false, partsTotal: 1 });
+    expect(found.counts.dashboard).toBe(1);
+  });
+
+  it("never names or ids a parent the person may not see; a Member's part on another's dashboard stands alone", async () => {
+    const t = await team();
+    await share(t.a(t.ben, "member"), "dashboard", t.dBen, t.ann, "editor");
+    await createViewLink(t.a(t.ben, "member"), "dashboard", t.dBen, { label: "Ben's own link", expires: inDays(7), frozen: false });
+    // A link Ann made while she could see the dashboard, and still has after losing that.
+    await db().from("view_links").insert({ workspace_id: t.w.id, object_type: "dashboard", object_id: t.dBen, created_by: t.ann, label: "Ann's link", token_hash: hashToken(`ann-${t.w.id}`), expires_at: inDays(7) });
+    const seeing = await listContent(t.a(t.ann, "member"), { kinds: ["view_link"] });
+    expect(seeing.items).toMatchObject([{ name: "Ann's link", parts: [], parent: { type: "dashboard", id: t.dBen } }]);
+    expect(JSON.stringify(seeing)).not.toMatch(/Ben private board|Ben's own link/);
+    await db().from("shares").delete().eq("object_type", "dashboard").eq("object_id", t.dBen);
+    for (const [p, role] of [[t.ann, "member"]] as const) {
+      const page = await listContent(t.a(p, role), {});
+      expect(page.items.find((i) => i.name === "Ann's link")!.parent).toBeUndefined();
+      expect(JSON.stringify(page)).not.toMatch(/Ben private board|Ben's own link/);
+    }
+    // The Owner sees neither the dashboard nor any part of it, only counts.
+    const owner = await listContent(t.a(t.sara, "owner"), {});
+    expect(JSON.stringify(owner)).not.toMatch(/Ben private board|Ben's own link|Ann's link/);
+    await expect(listContent(t.a(t.gus, "guest"), { query: "link" })).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("says when a dashboard was last changed, not when it was made", async () => {
+    const t = await team(); const o = t.a(t.sara, "owner");
+    await db().from("dashboards").update({ created_at: "2025-01-05T00:00:00Z" }).eq("id", t.dSara);
+    const before = (await listContent(o, { kinds: ["dashboard"] })).items[0];
+    expect(before).toMatchObject({ createdOnly: true });
+    expect(before.changedAt.startsWith("2025-01-05")).toBe(true);
+    await saveDashboardText(o, t.dSara, { name: "Sara board, renamed" });
+    const after = (await listContent(o, { kinds: ["dashboard"] })).items[0];
+    expect(after.createdOnly).toBeUndefined();
+    expect(Date.now() - Date.parse(after.changedAt)).toBeLessThan(120000);
+    expect((await listContent(o, { kinds: ["dashboard"], filters: { unchangedDays: 30 } })).items).toEqual([]);
   });
 });

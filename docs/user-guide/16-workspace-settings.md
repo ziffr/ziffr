@@ -384,11 +384,13 @@ When a trial has ended, **This trial has ended** has the same button for its Own
 
 ### Content
 
-**Content** lists everything people made in the Workspace: Dashboards, Decks, View Links, Snapshots, Deck Templates and Findings, newest change first, 50 to a page. Each row is one line with its name, what it is, who owns it, who it is shared with ("Only the owner", "3 people", "View Link") and when it last changed; a whole row opens the thing, or for a View Link, Snapshot or Finding the Dashboard or Deck it belongs to. Search looks in names. **Filters** opens a sheet with the kinds to show, the owner, whether it is shared, how long it has not changed (30 days to a year) and whether it has a View Link; each choice stays on the page as a chip you can remove, and the address can be sent to someone.
+**Content** lists everything people made in the Workspace. Each Dashboard, Deck and Deck Template is one row, newest change first, 50 to a page. Its Findings, Snapshots and View Links sit under it: the first two show, the rest open with a line such as "3 more: 2 Snapshots, 1 Finding". A small sketch beside each row shows the kind of thing, for a Dashboard the layout and chart types; it carries no value and no name. The tabs **All**, **Dashboards**, **Decks** and **Deck Templates** say how many rows match.
+
+A row names what the thing is, who owns it, who it is shared with ("Only the owner", "3 people", "View Link") and when it last changed. A Dashboard with no change on record says when it was created. A whole row opens the thing; a part opens its own page. Search looks in names, also in the names of the parts, and a part that matches brings its row with it. **Filters** opens a sheet with the kinds to show, the owner, whether it is shared, how long it has not changed (30 days to a year) and whether it has a View Link; each choice stays on the page as a chip you can remove, and the address can be sent to someone.
 
 ### Who sees what in Content
 
-Content gives nobody more to see. Owners and Admins see what they may see by Shares and Groups. What they may not see is counted per owner, for example "Private items of Ben: 3", never named. A Member opens **My content**, only what they made, from the **Workspace** row; a Guest has no page. The demo shows its own things and can be searched and filtered.
+Content gives nobody more to see. Owners and Admins see what they may see by Shares and Groups. What they may not see is counted per owner, for example "Private items of Ben: 3", never named. A View Link you made on something you can no longer see has a row of its own that says nothing about it. A Member opens **My content**, only what they made, from the **Workspace** row; a Guest has no page. The demo shows its own things and can be searched and filtered.
 
 ### Making View Links in bulk
 
