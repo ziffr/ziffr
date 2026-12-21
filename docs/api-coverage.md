@@ -366,6 +366,9 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `skipSetupStep` (setup-guide.ts): skipping a step of the guide, for the app
 - `hideSetupGuide` (setup-guide.ts): a person's own Setup line, for the app
 - `reopenSetupGuide` (setup-guide.ts): a person's own Setup line, for the app
+- `setupReminderFor` (onboarding-reminders.ts): the viewer's own Setup Reminder, for the app's layout
+- `noteReminderShown` (onboarding-reminders.ts): counts that the viewer saw the reminder, for the app
+- `stopSetupReminders` (onboarding-reminders.ts): "Don't remind me" for the viewer's own reminders, for the app
 - `setupLine` (setup-guide.ts): the Setup line's counts for the app's layout, the viewer's own
 - `markSetupGuideSeen` (setup-guide.ts): that a person opened the guide, for the app
 - `setGuidePerson` (setup-guide.ts): writes the person's own side of the Setup Guide or First Steps, for the core's own operations above
