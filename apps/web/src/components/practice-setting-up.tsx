@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Spinner } from "@/components/ui/spinner";
 
 /** How often, in milliseconds, a page asks again while the Practice Workspace is being made. */
-export const PRACTICE_POLL_MS = 3000;
+const PRACTICE_POLL_MS = 3000;
 
 /** Draws the page again every few seconds while `active`, so the person sees it is ready without reloading. */
 export function useRefreshWhile(active: boolean) {
