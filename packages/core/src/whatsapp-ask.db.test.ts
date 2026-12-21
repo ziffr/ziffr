@@ -69,7 +69,7 @@ describe("Ask Ziffr by WhatsApp", () => {
     const before = meta.sent.length;
     await inbound(x, x.waId, { type: "interactive", interactive: { type: "button_reply", button_reply: { id: "a1", title: "How are we doing?" } }, context: { id: last().id } });
     expect(meta.sent.length).toBe(before + 1);
-    expect(last().text).toMatch(/Round-up/);
+    expect(last().text).toMatch(/Where you stand/);
   });
 
   it("offers numbered asks where a title is too long, and a quoted number is the ask under it", async () => {

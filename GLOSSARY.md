@@ -1145,7 +1145,7 @@ One person's account in one chat app (a Slack user, a Telegram account, a WhatsA
 _Avoid_: Session, integration, account link
 
 **Ask Ziffr** (spec 0119):
-Asking Ziffr a question in a direct message of Slack, Telegram or Teams (WhatsApp is a preview, not yet): a Round-up, a Metric's figure for a period, your week, who has not answered, help and undo it answers by itself, free and without a model; a question is never recorded as a value. For open questions it answers with the Workspace's own Model Key, on the plans that include it (Team, Business, Trial). Read only, only in a direct message and only what the asker may see.
+Asking Ziffr a question in a direct message of Slack, Telegram or Teams (WhatsApp is a preview, not yet): how we are doing (a short Home), what is waiting for you with a few ways to act on it (Task done, reply, close, approve, send back), a Round-up, a Metric's figure for a period, your week, who has not answered, help and undo it answers by itself, free and without a model; a question is never recorded as a value. For open questions it answers with the Workspace's own Model Key, on the plans that include it (Team, Business, Trial). Read only, only in a direct message and only what the asker may see.
 _Avoid_: Chatbot, AI assistant (the program a person connects over MCP), copilot, bot answers
 
 **Chat Proposal** (proposed, spec 0123):

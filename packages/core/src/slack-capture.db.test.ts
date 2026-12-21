@@ -275,7 +275,7 @@ describe("a question to the Slack app", () => {
     for (const w of work) await w();
     expect(await receiveSlackEvent(event, { ...effects, later })).toEqual({ outcome: "duplicate" });
     expect(said(s.ann.channel)).toHaveLength(1);
-    expect(last(s.ann.channel).text).toMatch(/Round-up/);
+    expect(last(s.ann.channel).text).toMatch(/Where you stand/);
   });
 });
 

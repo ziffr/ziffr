@@ -17,10 +17,10 @@ export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
 export const CHAT_QUESTION_CHARS = 300;
 
 /** What a message is about, from the first fixed word. */
-export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget" | "ask_person";
+export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget" | "ask_person" | "waiting" | "act";
 
 /** The shapes step 4 knows (spec 0119): each is answered by a rule, no model. */
-export type ChatShape = "round_up" | "one_metric" | "my_week" | "who_not_answered" | "why";
+export type ChatShape = "home" | "round_up" | "one_metric" | "my_week" | "who_not_answered" | "why";
 
 /** What the router decides. `step` is the rung of the ladder. */
 export type Routed =
@@ -81,6 +81,8 @@ const HELP = new RegExp(`^\\/?(?:${HELP_WORDS})[\\s!.?]*$`, "i");
 const MY_METRICS = /^(?:(?:which|what) metrics (?:do i have|can i see|are there)|(?:list|show)(?: me)?(?: all)?(?: of)?(?: my)? metrics|my metrics|welche (?:metriken|kennzahlen) (?:habe ich|gibt es|kann ich sehen)|meine (?:metriken|kennzahlen)|(?:zeig|zeige)(?: mir)?(?: meine| alle)? (?:metriken|kennzahlen)|liste (?:meine|alle) (?:metriken|kennzahlen))[\s!.?]*$/i;
 const UNDO = /^\/?(?:undo|rückgängig|rueckgaengig)[\s!.]*$/i;
 const ROUND_UP = /^(?:round-?up|round up)[\s!.]*$/i;
+// "What is waiting for me" and "my tasks", in either language: the numbered list of what only the person can do now, no model.
+const WAITING = /^\/?(?:waiting|what(?:'s| is| are) waiting(?: for me)?|what do i have to do|my (?:tasks|to-?dos?|questions|approvals|open items)|what(?:'s| is) on my plate|was wartet(?: auf mich)?|was liegt (?:bei mir )?an|meine (?:aufgaben|fragen|freigaben)|offene aufgaben)[\s!.?]*$/i;
 const MY_WEEK = /^(?:my week|meine woche|my schedule|mein plan)[\s!.]*$/i;
 // "Forget this" (spec 0128): the whole message, in English or German; "forget this Metric" is not one. Answered by the shared router, never by an adapter.
 const FORGET = /^\/?(?:forget (?:this|that|everything|our conversation)|start over|vergiss (?:das|es|alles|unser gespr(?:ä|ae)ch)|neu anfangen)[\s!.?]*$/i;
@@ -88,7 +90,7 @@ const WORKSPACE = /^\/?workspace(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i;
 const STOP = /^\/?stop(?:@\w{1,64})?(?:\s+all)?[\s!.]*$/i;
 
 const SHAPES: [ChatShape, RegExp][] = [
-  ["round_up", /\b(?:how are we doing|how(?:'s| is) it going|how are things|how are we|wie l(?:ä|ae)uft(?:'s| es)?|wie geht(?:'s| es)|wie stehen wir|wie sieht es aus)\b/i],
+  ["home", /\b(?:how are we doing|how(?:'s| is) it going|how are things|how are we|wie l(?:ä|ae)uft(?:'s| es)?|wie geht(?:'s| es)|wie stehen wir|wie sieht es aus)\b/i],
   ["my_week", /\b(?:what(?:'s| is) due|what do i (?:owe|have to)|what is open for me|was ist f(?:ä|ae)llig|was muss ich|was ist offen)\b/i],
   ["who_not_answered", /\bwho (?:has|have|hasn't|haven't)(?: not|n't)? (?:answered|replied|submitted|sent|responded)\b|\bwer hat (?:noch )?(?:nicht )?(?:geantwortet|geliefert|abgegeben|eingetragen)\b/i],
 ];
@@ -135,6 +137,35 @@ export function languageOf(text: string): "en" | "de" {
 /** Whether a message is only a greeting or a call for help (spec 0076: the Teams app answers it with what it does). */
 export const isGreeting = (text: string): boolean => text !== "" && text.length <= 80 && GREETING.test(text);
 
+/** What a person may do to an item of their waiting list from chat. `n` is the number the list showed; `id` the Action of a "yes". */
+export type ActCommand =
+  | { verb: "done" | "close" | "approve"; n: number; confirmed: false }
+  | { verb: "done" | "close" | "approve"; id: number; confirmed: true }
+  | { verb: "reply" | "send_back"; n: number; body: string };
+
+const VERBS: [RegExp, ActCommand["verb"]][] = [
+  [/^(?:done|erledigt)$/i, "done"],
+  [/^(?:close|schlie(?:ß|ss)en)$/i, "close"],
+  [/^(?:approve|genehmigen|freigeben)$/i, "approve"],
+];
+/** Reads the fixed words of an act on the waiting list ("done 2", "close 3", "approve 1", "reply 2 text", "send back 1 text", "yes done 4711"), or null. Pure. */
+export function readActCommand(text: string): ActCommand | null {
+  const t = clean(text).slice(0, 700);
+  const yes = /^(?:yes|ja)\s+(\S+)\s+(\d{1,15})[\s!.]*$/i.exec(t);
+  if (yes) {
+    const verb = VERBS.find(([re]) => re.test(yes[1]))?.[1];
+    return verb === "done" || verb === "close" || verb === "approve" ? { verb, id: Number(yes[2]), confirmed: true } : null;
+  }
+  const one = /^(\S+)\s+(\d{1,3})[\s!.]*$/.exec(t);
+  if (one) {
+    const verb = VERBS.find(([re]) => re.test(one[1]))?.[1];
+    if (verb === "done" || verb === "close" || verb === "approve") return { verb, n: Number(one[2]), confirmed: false };
+  }
+  const words = /^(?:(reply|antworten?)|(send back|zur(?:ü|ue)ckgeben|zur(?:ü|ue)ckschicken))\s+(\d{1,3})\s+([\s\S]{1,500})$/i.exec(t);
+  if (words) return { verb: words[1] ? "reply" : "send_back", n: Number(words[3]), body: words[4].trim() };
+  return null;
+}
+
 /** Looks for a fixed word or command. */
 function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Routed, { step: 2 }> | null {
   const t = clean(text);
@@ -162,6 +193,9 @@ function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Rou
   if (bare === "week" || bare === "woche") return at("round_up", "", "week");
   if (bare === "month" || bare === "monat") return at("round_up", "", "month");
   if (ROUND_UP.test(t)) return at("round_up");
+  if (WAITING.test(t) && !startsWithName(t, figures)) return at("waiting");
+  // "done 2", "reply 3 ...", "yes done 4711": acting on an item of the waiting list; the words are read in chat-waiting.ts.
+  if (readActCommand(t) && !startsWithName(t, figures)) return at("act", t.slice(0, 700));
   if (MY_WEEK.test(t)) return at("my_week");
   if (THANKS.test(t)) return at("thanks");
   if (isGreeting(t)) return at("greeting");

@@ -17,7 +17,7 @@ const at = (text: string) => { const r = route(text); return r.step === 3 ? r.ki
 describe("routeMessage", () => {
   it.each([
     ["undo", "2:undo"], ["help", "2:help"], ["hilfe", "2:help"], ["/help", "2:help"], ["stop", "2:stop"],
-    ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
+    ["what is waiting for me", "2:waiting"], ["my tasks", "2:waiting"], ["was wartet auf mich", "2:waiting"], ["done 2", "2:act"], ["reply 1 on it", "2:act"], ["send back 3 check the date", "2:act"], ["yes approve 4711", "2:act"], ["round-up", "2:round_up"], ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
     ["how can you help me", "2:help"], ["How can you help me?", "2:help"], ["what can you do", "2:help"], ["was kannst du", "2:help"], ["Was kannst du?", "2:help"], ["wie kannst du mir helfen", "2:help"],
     ["which metrics do i have", "2:my_metrics"], ["list my metrics", "2:my_metrics"], ["my metrics", "2:my_metrics"], ["welche Metriken habe ich?", "2:my_metrics"], ["meine Metriken", "2:my_metrics"],
     ["forget this", "2:forget"], ["Forget that!", "2:forget"], ["forget everything", "2:forget"], ["forget our conversation.", "2:forget"], ["start over", "2:forget"],
@@ -25,7 +25,7 @@ describe("routeMessage", () => {
     ["hi", "2:greeting"], ["Hallo", "2:greeting"], ["thanks!", "2:thanks"], ["danke", "2:thanks"],
     ["/workspace Club", "2:workspace"], ["workspace", "2:workspace"],
     ["Orders 42", "unasked_value"], ["Umsatz 1.234,50 August", "unasked_value"], ["42", "unasked_value"], ["revenue august 12", "unasked_value"],
-    ["how are we doing?", "4:round_up"], ["wie läuft es?", "4:round_up"], ["how is churn?", "4:one_metric"], ["revenue august", "4:one_metric"],
+    ["how are we doing?", "4:home"], ["wie läuft es?", "4:home"], ["how is churn?", "4:one_metric"], ["revenue august", "4:one_metric"],
     ["what is due", "4:my_week"], ["was ist fällig?", "4:my_week"], ["who has not answered?", "4:who_not_answered"],
     ["why is churn up?", "4:why"], ["warum steigt Churn?", "4:why"],
     ["what should we do about churn?", "5"], ["Was sollen wir gegen Abwanderung tun?", "5"], ["comment ça va ?", "5"], ["tell me a joke", "5"],

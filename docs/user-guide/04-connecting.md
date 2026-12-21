@@ -131,7 +131,10 @@ In Slack, Telegram and Microsoft Teams you can ask Ziffr a question in your **di
 
 | Write | You get |
 | --- | --- |
-| `week`, `month`, "how are we doing?" (in Slack also `/ziffr`, `/ziffr week`) | The Round-up: what moved (a percentage in points, such as −1.2 pts), what is missing, what is unusual, Heads-ups and Takeaways, with links. |
+| "how are we doing?", "wie läuft es?" | A short Home: up to six Metrics with their latest value and change (the ones you pinned to Home, else those you own, else the ones updated last), then two or three lines on what needs your attention, such as "2 things are waiting for you". Free and without a model. |
+| `round-up`, `week`, `month` (in Slack also `/ziffr`, `/ziffr week`) | The Round-up: what moved (a percentage in points, such as −1.2 pts), what is missing, what is unusual, Heads-ups and Takeaways, with links. |
+| "what is waiting for me", `waiting`, "my tasks" | The things only you can do now, numbered: Approvals, Tasks and Questions asked of you, and Questions or Tasks you asked that were answered. Free and without a model. |
+| `done 2`, `reply 1 <your words>`, `close 3`, `approve 4`, `send back 4 <what to check>` | Acts on the item with that number. Marking a Task done, closing a Question and approving a value ask for a yes first ("yes done 4711"); a reply and a send back go at once and name the item they went to. Works where Ask Ziffr and chat changes are on for the Workspace (Workspace, Ask Ziffr); you may only do what you may do in Ziffr: only the person asked marks a Task done, only the asker closes, only the Approver approves, never your own value. |
 | A Metric's name, with a period if you like: "revenue", "revenue august" | Its figure for that period, the period before and its Target, with a link. |
 | `my week`, "who has not answered" | What is due from you, and what is still open. |
 | `/away`, `/away until Friday`, "I'm back" | Shows, sets or clears your [Away dates](17-your-settings.md#away). |
