@@ -9,7 +9,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { canReadThread, deckMetricIds, expandGroupShares, objectRoles, visibleMetricIdsFrom, withEveryone } from "./visibility";
 import { cleanLogo } from "./theme-look";
 import { withCurrentFonts } from "./themes";
-import { allRows, heldPeriods, mustRead, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
+import { allRows, heldPeriods, memberRows, mustRead, STRICT_WORDS, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
 import { Forbidden, type Actor } from "./actor";
 import { peopleIn, peopleToHide } from "./submissions";
 import { nameHider } from "./hide-names";
@@ -24,15 +24,6 @@ import { fontSet } from "./font-sets";
 import { teamsOffered } from "./teams-api";
 import { hiddenFromOutsiders } from "./derived-offered";
 import { DEMO_WORKSPACE_ID } from "./team";
-
-/** Every membership of a Workspace. One query text for every reader, so a page render reads it once (spec: speed); each
- * caller still picks out only what its own person may know, and nothing is kept between requests. */
-export function memberRows(ws: string, strict = false) {
-  return allRows<{ user_id: string; role: string; workspace_id: string }>((from, to) => {
-    const q = db().from("memberships").select("user_id, role, workspace_id").eq("workspace_id", ws).order("user_id").range(from, to);
-    return strict ? mustRead(q, STRICT_WORDS) : q;
-  });
-}
 
 /** One person's role in a Workspace (null when not a member), from `memberRows`. */
 const roleIn = async (ws: string, person: string, strict = false) => (await memberRows(ws, strict)).find((m) => m.user_id === person)?.role ?? null;
@@ -59,7 +50,6 @@ export async function getGroups(ws: string, strict = false): Promise<(Group & { 
 }
 
 /** What a strict read says when any part of what decides who sees what could not be read. */
-const STRICT_WORDS = "What a person sees could not be read.";
 
 /** Shares as stored: to a person or to a Group. For the Share dialog. */
 export async function getRawShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
