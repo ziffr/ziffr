@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { actorForSecret } from "./access-keys";
 import { Forbidden, type FeedActor } from "./actor";
 import { db } from "./db";
-import { automationTemplateFor, feedTemplates, zapierBlocksFor } from "./feed-template-download";
+import { automationTemplateFor, feedTemplates, makeTemplates, zapierBlocksFor } from "./feed-template-download";
 import { createFeed, listFeeds } from "./feeds";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
@@ -52,7 +52,7 @@ describe("the n8n template for some Metrics and a Feed", () => {
     // The details are sealed at rest: read them as the app does.
     const events = await opened("audit_events", w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", w.id).eq("kind", "feed.template_downloaded")).data);
     expect(events).toHaveLength(1);
-    expect(events[0].details).toEqual({ template: "google-sheets", metrics: 1, key: true });
+    expect(events[0].details).toEqual({ template: "google-sheets", tool: "n8n", metrics: 1, key: true });
     expect(JSON.stringify(events)).not.toContain(r.key!.secret);
     expect(JSON.stringify(events)).not.toContain("ziffrUrl");
   });
@@ -117,6 +117,30 @@ describe("the n8n template for some Metrics and a Feed", () => {
       expect(JSON.parse(r.workflow).nodes.length).toBeGreaterThan(3);
       expect(r.startSheet !== null).toBe(t.rows);
     }
+  });
+});
+
+describe("the Make blueprint for some Metrics and a Feed", () => {
+  it("has this Ziffr's address and the Metrics' slugs, never the key, and the audit event names the tool", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: makeTemplates()[0].id, tool: "make", metrics: [a.id], feed: { name: "Make" }, makeKey: true });
+    expect(r.fileName).toBe("ziffr-make-send-values.blueprint.json");
+    expect(r.workflow).toContain(`${SITE}/api/v1/feed/observations`);
+    expect(r.workflow).toContain(r.metrics[0].slug);
+    expect(r.workflow).not.toContain(r.key!.secret);
+    expect(await tokens(a.id)).toBe(1);
+    const events = await opened("audit_events", w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", w.id).eq("kind", "feed.template_downloaded")).data);
+    expect(events[0].details).toEqual({ template: "send-values", tool: "make", metrics: 1, key: true });
+  });
+
+  it("refuses a tool outside the closed set and an n8n template asked for as Make, before anything is made", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const base = { metrics: [a.id], feed: { name: "X" }, makeKey: false };
+    await expect(automationTemplateFor(w.actor(sara), SITE, { ...base, template: makeTemplates()[0].id, tool: "zapier" as never })).rejects.toThrow("Pick n8n or Make.");
+    await expect(automationTemplateFor(w.actor(sara), SITE, { ...base, template: sheets(), tool: "make" })).rejects.toThrow("Pick one of the templates offered.");
+    expect(await listFeeds(w.actor(sara))).toEqual([]);
   });
 });
 

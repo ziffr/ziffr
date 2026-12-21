@@ -27,7 +27,7 @@ type PickMetric = { id: number; slug: string; name: string };
 export type PickKey = { value: string; name: string; route: ExampleRoute; feedId: string | null; feedName: string | null };
 
 /** The picker and the code. `initialFeedId` (from the Feeds page, step 2) preselects that Feed's newest key. */
-export function SendValues({ address, metrics, keys, feeds, templates, canFeed, demo, initialFeedId }: { address: string; metrics: { feed: PickMetric[]; person: PickMetric[] }; keys: PickKey[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; canFeed: boolean; demo: boolean; initialFeedId?: string }) {
+export function SendValues({ address, metrics, keys, feeds, templates, makeTemplates, canFeed, demo, initialFeedId }: { address: string; metrics: { feed: PickMetric[]; person: PickMetric[] }; keys: PickKey[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; makeTemplates: TemplateInfo[]; canFeed: boolean; demo: boolean; initialFeedId?: string }) {
   const first = (initialFeedId && keys.find((k) => k.feedId === initialFeedId)?.value) || keys[0]?.value || "";
   const [keyValue, setKeyValue] = useState(first);
   const key = keys.find((k) => k.value === keyValue);
@@ -100,7 +100,7 @@ export function SendValues({ address, metrics, keys, feeds, templates, canFeed, 
         </dl>
         <p className="mt-2 text-xs text-muted-foreground">Every code and what to do about it: the Feeds guide, &ldquo;When something goes wrong&rdquo;.</p>
       </details>
-      {canFeed && <TemplatesPanel open={panel} onOpenChange={setPanel} metrics={[...metrics.feed, ...metrics.person]} feeds={feeds} templates={templates} currentMetricId={current?.id ?? null} defaultFeedId={key?.feedId ?? null} />}
+      {canFeed && <TemplatesPanel open={panel} onOpenChange={setPanel} metrics={[...metrics.feed, ...metrics.person]} feeds={feeds} templates={templates} makeTemplates={makeTemplates} currentMetricId={current?.id ?? null} defaultFeedId={key?.feedId ?? null} />}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 // Getting an Automation Template for a Feed from Ziffr (spec 0043, ticket 5; GLOSSARY: Automation Template, Feed, Feed
 // Key, Metric): an Owner or Admin picks a template, a Feed (or names a new one) and the Metrics it should fill, and
-// gets the n8n workflow with this Ziffr's address already in it, a starter sheet naming the Metrics' slugs, and, if
+// gets the n8n workflow (or Make blueprint) with this Ziffr's address already in it, a starter sheet naming the Metrics' slugs, and, if
 // asked, a new Feed Key shown this once. Zapier has no file to import, so it gets filled-in copy blocks instead. Ziffr never runs the workflow or holds the other system's credentials.
 // Security: only Owners and Admins, never through a key, never in the demo; the template is one of the list this
 // repository ships (an id from the browser is matched against it, never used as a file name); every Metric must be one
@@ -22,6 +22,7 @@ import hubspotForecastFeed from "../../../docs/automations/hubspot-forecast-feed
 import salesforceForecastFeed from "../../../docs/automations/salesforce-forecast-feed.json";
 import pipedriveForecastFeed from "../../../docs/automations/pipedrive-forecast-feed.json";
 import index from "../../../docs/automations/feed-templates.json";
+import { MAKE_TEMPLATES, makeFeedBlueprint, type MakeTemplateInfo } from "./make-blueprint";
 import { audit } from "./audit-log";
 import { Forbidden, type Actor } from "./actor";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed } from "./feeds";
@@ -60,9 +61,19 @@ export function feedTemplates(): FeedTemplateInfo[] {
   return TEMPLATES.map((t) => ({ id: t.id, label: t.label, reads: t.reads, needs: t.needs, rows: t.rows === true }));
 }
 
+/** The Make templates a person may pick (one file per template, built by `makeFeedBlueprint`). */
+export function makeTemplates(): MakeTemplateInfo[] { return MAKE_TEMPLATES; }
+
+/** The tools a file can be made for; a closed set, checked on the server. */
+export const TEMPLATE_TOOLS = ["n8n", "make"] as const;
+/** One of the tools a file can be made for. */
+export type TemplateTool = (typeof TEMPLATE_TOOLS)[number];
+
 /** What a person asks for. `feed` is one of the Workspace's Feeds by id, or the name of a new one. */
 export type TemplateDownloadInput = {
   template: string;
+  /** The tool the file is for; n8n when left out. Anything else is refused. */
+  tool?: TemplateTool;
   /** The Metrics to fill, by id; each must be one whose Submitters the person may change. */
   metrics: number[];
   feed: { id: string } | { name: string };
@@ -73,7 +84,7 @@ export type TemplateDownloadInput = {
 /** What was made. `key` is the secret, shown once, or null. */
 export type TemplateDownload = {
   fileName: string;
-  /** The workflow, as n8n imports it. */
+  /** The file's text: the workflow as n8n imports it, or the blueprint as Make imports it. */
   workflow: string;
   /** For a template that reads rows of a sheet: the starter sheet (a header and one row per Metric), else null. */
   startSheet: string | null;
@@ -137,6 +148,17 @@ async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: 
  * the Metrics' Submitters and its key are made through the core's own operations, audited as any. */
 export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput): Promise<TemplateDownload> {
   assertManagesFeeds(actor);
+  const tool = input?.tool ?? "n8n";
+  if (!(TEMPLATE_TOOLS as readonly string[]).includes(tool)) throw new Error("Pick n8n or Make.");
+  if (tool === "make") {
+    const t = typeof input?.template === "string" ? MAKE_TEMPLATES.find((x) => x.id === input.template) : undefined;
+    if (!t) throw new Error("Pick one of the templates offered.");
+    const { metrics, feed, key } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`);
+    // The address is checked by feedFor; the slugs by the slug rule; the key is never part of the file.
+    const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug) });
+    await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
+    return { fileName: `ziffr-make-${t.id}.blueprint.json`, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })) };
+  }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
   const workflow = WORKFLOWS[template.file];
@@ -151,7 +173,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   url.value = siteUrl;
 
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
-  await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, metrics: metrics.length, key: key !== null } });
+  await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
   return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })) };
 }
 

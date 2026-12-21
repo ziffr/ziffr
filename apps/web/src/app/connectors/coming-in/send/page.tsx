@@ -8,7 +8,7 @@ import { isDemo } from "@/lib/auth";
 import { sendableMetrics } from "@ziffr/core/send-values-options";
 import { listFeeds } from "@ziffr/core/feeds";
 import { listAccessKeys } from "@ziffr/core/access-keys";
-import { feedTemplates } from "@ziffr/core/feed-template-download";
+import { feedTemplates, makeTemplates } from "@ziffr/core/feed-template-download";
 import { SITE_URL } from "@/lib/sign-in";
 import { SendValues, type PickKey } from "../../send/send-values";
 import { SubPage } from "../../rows";
@@ -28,7 +28,7 @@ export default async function SendPage({ searchParams }: { searchParams: Promise
   ];
   return (
     <SubPage tab="coming-in" also={canKey ? { href: "/settings/keys", label: "Your Access Keys" } : undefined}>
-      <SendValues address={SITE_URL} metrics={metrics} keys={keys} feeds={feeds.map((f) => ({ id: f.id, name: f.name }))} templates={canFeed ? feedTemplates() : []} canFeed={canFeed} demo={demo} initialFeedId={typeof feedParam === "string" ? feedParam : undefined} />
+      <SendValues address={SITE_URL} metrics={metrics} keys={keys} feeds={feeds.map((f) => ({ id: f.id, name: f.name }))} templates={canFeed ? feedTemplates() : []} makeTemplates={canFeed ? makeTemplates() : []} canFeed={canFeed} demo={demo} initialFeedId={typeof feedParam === "string" ? feedParam : undefined} />
       {canKey && <p className="text-sm text-muted-foreground">Rather ask an AI assistant to record a number? <Link href="/settings/assistants" className="underline underline-offset-4">Connected assistants</Link> shows how.</p>}
     </SubPage>
   );

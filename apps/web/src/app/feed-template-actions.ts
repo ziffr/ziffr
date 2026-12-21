@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { SITE_URL } from "@/lib/sign-in";
-import { automationTemplateFor, zapierBlocksFor } from "@ziffr/core/feed-template-download";
+import { automationTemplateFor, zapierBlocksFor, type TemplateTool } from "@ziffr/core/feed-template-download";
 
 type Choice = { metrics: number[]; feedId: string | null; newFeedName: string; makeKey: boolean };
 
@@ -27,11 +27,11 @@ function revalidate() {
   revalidatePath("/connectors/coming-in/feeds");
 }
 
-/** Makes the template's file for these Metrics and Feed; a new Feed key is returned this once. */
-export async function downloadFeedTemplate(input: Choice & { template: string }) {
+/** Makes the template's file (n8n or Make; any other tool is refused by the core) for these Metrics and Feed; a new Feed key is returned this once. */
+export async function downloadFeedTemplate(input: Choice & { template: string; tool?: string }) {
   return attempt(async () => {
     const chosen = choice(input);
-    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), ...chosen });
+    const r = await automationTemplateFor(await currentActor(), SITE_URL, { template: String(input?.template ?? ""), tool: (input?.tool === undefined ? "n8n" : String(input.tool)) as TemplateTool, ...chosen });
     revalidate();
     return r;
   });
