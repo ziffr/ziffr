@@ -144,6 +144,8 @@ describe("a deck description", () => {
     expect(changed("chart", { options: { part: true }, metrics: [1] })).toContain("must list 2 Metrics");
     expect(changed("chart", { options: { reference: true }, metrics: [1, 2, 3] })).toContain("must list 2 Metrics");
     expect(changed("chart", { options: { part: true, form: "line" }, metrics: [1, 2] })).toContain("needs columns");
+    expect(changed("chart", { options: { reference: true, form: "line" }, metrics: [1, 2] })).toBe("");
+    for (const form of ["ranked", "shares"]) expect(changed("chart", { options: { reference: true, form }, metrics: [1, 2] })).toContain("needs columns or a line");
     expect(changed("gap-table", { options: {}, metrics: [1, 2] })).toBe("");
     expect(changed("gap-table", { options: { total: false }, metrics: [1, 2, 3] })).toContain("must list 2 Metrics");
   });

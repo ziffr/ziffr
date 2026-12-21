@@ -5,6 +5,7 @@ import { listDeckTemplates } from "@ziffr/core/deck-templates";
 import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { getCanvasData, getGroups, getRawShares, revealedBy } from "@/lib/access";
 import { getToday } from "@/lib/data";
+import { partFormsFor } from "@ziffr/core/deck-drawing/slides/parts-chart";
 import { drawMadeDeck } from "@/decks/slides/made-drawing";
 import { countView } from "@/lib/count-view";
 import { currentActor, viewerId } from "@/lib/viewer";
@@ -12,7 +13,7 @@ import { MadeDeckPage } from "./made-deck-page";
 
 /** The deck page of a deck Ziffr makes. Whoever may only present it goes to the presentation; whoever has no role on it
  * or whose deck is not one Ziffr makes finds nothing, so a deck's existence is not told. */
-export default async function MadeDeckSlidesPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MadeDeckSlidesPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ slide?: string | string[] }> }) {
   const id = Number((await params).id);
   const actor = await currentActor();
   const read = await readDeck(actor, id).catch((err) => {
@@ -37,5 +38,10 @@ export default async function MadeDeckSlidesPage({ params }: { params: Promise<{
   const asTemplate = read.deck.role === "owner" && actor.workspaceId !== DEMO_WORKSPACE_ID
     ? { metrics: data.metrics.filter((m) => listed.has(m.id)), existing: (await listDeckTemplates(actor)).filter((t) => t.made && t.owner_id === actor.personId).map(({ id, name, description, slots }) => ({ id, name, description, slots })) }
     : null;
-  return <MadeDeckPage asTemplate={asTemplate} id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} offeredGone={read.offeredGone} tooMany={read.tooMany} sharing={sharing} />;
+  // Only picks which of the slides sent is selected; anything else selects the first.
+  const { slide } = await searchParams;
+  // Which Breakdown charts each slide can be switched to: from the numbers this person was sent, Offered ones included.
+  const held = { metrics: [...read.data.metrics, ...(read.offered?.metrics ?? [])], breakdowns: { ...read.data.breakdowns, ...read.offered?.breakdowns } };
+  const partForms = Object.fromEntries(read.deck.description.slides.map((s) => [s.id, partFormsFor(s, held)]));
+  return <MadeDeckPage partForms={partForms} startSlide={typeof slide === "string" ? slide : undefined} asTemplate={asTemplate} id={id} name={read.deck.name} footer={read.deck.footer} themeId={read.deck.themeId} themes={themes} canAddThemes={data.canEditThemes} fontSet={read.deck.fontSet} teamFontSet={data.teamFontSet} description={read.deck.description} drawing={drawMadeDeck(read, await getToday())} leftOut={read.leftOut} offeredGone={read.offeredGone} tooMany={read.tooMany} sharing={sharing} />;
 }

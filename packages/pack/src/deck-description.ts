@@ -38,7 +38,7 @@ export const DECK_EMPHASES = ["strong", "quiet"] as const;
 export type DeckEmphasis = (typeof DECK_EMPHASES)[number];
 
 /** How a chart on a slide draws its values. */
-export const SLIDE_CHART_FORMS = ["columns", "line"] as const;
+export const SLIDE_CHART_FORMS = ["columns", "line", "ranked", "shares"] as const;
 /** One form of a chart. */
 export type SlideChartForm = (typeof SLIDE_CHART_FORMS)[number];
 
@@ -105,7 +105,7 @@ const periods: Schema = { type: "integer", minimum: L.minPeriods, maximum: L.max
 // A line of the CHARACTER rule below, for options that are words.
 const label = (description: string): Schema => ({ type: "string", minLength: 1, maxLength: L.label, description });
 const count = (max: number, description: string): Schema => ({ type: "integer", minimum: 1, maximum: max, description });
-const chartOptions: Record<string, Schema> = { periods, target: flag("Draws the target."), form: { enum: [...SLIDE_CHART_FORMS], description: "Columns or a line." } };
+const chartOptions: Record<string, Schema> = { periods, target: flag("Draws the target."), form: { enum: [...SLIDE_CHART_FORMS], description: "Columns or a line over the periods, or the newest Breakdown as ranked bars or as the part of the whole each row is." } };
 
 // The order is the one the Slide Types are listed in. A slide reads only the Metrics it lists, so a type whose Metric
 // is built from others (a Total, a Derived Metric) lists those too.
@@ -296,21 +296,22 @@ export function tableCardsProblem({ cards, repeat }: TableSlideOptions, count: n
 
 /** What is wrong with a chart of `count` Metrics under these options: its Metrics are one each of up to 2 charts, or
  * those of one chart with a filled part or a reference line. */
-export function chartMetricsProblem({ part, reference, form, side, lead, rest, ask, reads, leadLast, bridge }: ChartSlideOptions, count: number): { field: "options.part" | "options.side" | "metrics"; message: string } | null {
+export function chartMetricsProblem({ part, reference, form, side, lead, rest, ask, reads, leadLast, bridge }: ChartSlideOptions, count: number): { field: "options.part" | "options.reference" | "options.side" | "metrics"; message: string } | null {
   if (bridge) {
-    if (part || reference || form === "line" || side !== undefined || lead || rest !== undefined) return { field: "options.side", message: "cannot be set with “bridge”, which draws columns under its own cards." };
+    if (part || reference || (form !== undefined && form !== "columns") || side !== undefined || lead || rest !== undefined) return { field: "options.side", message: "cannot be set with “bridge”, which draws columns under its own cards." };
     return count >= 3 && count <= L.cards ? null : { field: "metrics", message: `must list 3 to ${L.cards} Metrics: the one bridged, those added and the one taken away.` };
   }
   if (leadLast && !lead) return { field: "options.side", message: "needs “lead” for “leadLast” to place its card." };
   if (rest !== undefined && !part) return { field: "options.part", message: "must be on for “rest” to name what it leaves over." };
   if (side === undefined && (lead || ask !== undefined || reads !== undefined)) return { field: "options.side", message: "is needed for “lead”, “ask” and “reads”." };
   if (side !== undefined || rest !== undefined) {
-    if (reference || form === "line") return { field: "options.side", message: "takes columns without a reference line." };
+    if (reference || (form !== undefined && form !== "columns")) return { field: "options.side", message: "takes columns without a reference line." };
     if ((side ?? 0) + Number(lead ?? false) > L.side) return { field: "options.side", message: `and “lead” make at most ${L.side} figure cards.` };
     const wanted = 1 + Number(part ?? false) + (side ?? 0) + (reads ?? 0);
     return count === wanted ? null : { field: "metrics", message: `must list ${wanted} Metrics: the chart's, its part if it has one, then those beside it, then those only read.` };
   }
-  if (part && form === "line") return { field: "options.part", message: "needs columns: a line has no part to fill." };
+  if (part && (form !== undefined && form !== "columns")) return { field: "options.part", message: "needs columns: a line has no part to fill." };
+  if (reference && (form === "ranked" || form === "shares")) return { field: "options.reference", message: "needs columns or a line: a chart of one period has no reference line." };
   const extra = Number(part ?? false) + Number(reference ?? false);
   if (!extra && count > 2) return { field: "metrics", message: "lists at most 2 Metrics, a chart each, unless “part” or “reference” is on." };
   if (extra && count !== 1 + extra) return { field: "metrics", message: `must list ${1 + extra} Metrics: the chart's, then its part and its reference as the options say.` };

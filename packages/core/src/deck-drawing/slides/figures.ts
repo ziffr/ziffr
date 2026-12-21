@@ -13,6 +13,7 @@ import { chartTitle, drawChart, type ChartSeries, type ChartSpec } from "../char
 import type { Box, Obj } from "../objects";
 import type { BigFigure, Region, SlideSource } from "../slide-type";
 import { afterWord, midLine, nameOf, unitWords } from "./listed";
+import { drawParts, noParts, partsOf, type Parts } from "./parts-chart";
 
 /** How many periods a slide shows where its description does not say. */
 const PERIODS = 8;
@@ -138,7 +139,7 @@ export type ChartOptions = {
 };
 
 /** One chart of a slide: its title, and what is drawn; null where the Metric has no value to draw. */
-export type Trend = { title: string; unit: string; spec: ChartSpec | null; empty: string };
+export type Trend = { title: string; unit: string; spec: ChartSpec | null; /** A chart of the newest Breakdown, instead of one over periods. */ parts?: Parts; empty: string };
 
 /** A period's target as numbers: one, or the two ends of a range. */
 export function aimsOf(metric: Metric, data: CanvasData, period: string): number[] {
@@ -194,6 +195,11 @@ export function changeBracket(metric: Metric, data: CanvasData, periods: string[
 /** The chart of a Metric over its last periods, the newest standing out. */
 export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions): Trend {
   const name = nameOf(metric);
+  if (options.form === "ranked" || options.form === "shares") {
+    const found = partsOf(metric, data, options.form);
+    const title = { title: found ? `${name}, ${found.period}` : name, unit: unitWords(metric.unit), empty: noParts(metric, options.form), spec: null };
+    return found ? { ...title, parts: found.parts } : title;
+  }
   const { periods, values } = historyOf(metric, data, options.count);
   const title = { title: name, unit: unitWords(metric.unit), empty: `No value of ${name} to chart yet.` };
   if (!periods.length) return { ...title, spec: null };
@@ -243,7 +249,9 @@ export function trendOf(metric: Metric, data: CanvasData, options: ChartOptions)
 }
 
 /** A chart under its title in a box, or the sentence that there is nothing to chart. */
-export function drawTrend(trend: Trend, box: Box, { pen, measure }: Region, match: Pick<ChartSpec, "endRoom"> = {}): Obj[] {
+export function drawTrend(trend: Trend, box: Box, region: Region, match: Pick<ChartSpec, "endRoom"> = {}): Obj[] {
+  if (trend.parts) return drawParts(trend.parts, trend.title, trend.unit, box, region);
+  const { pen, measure } = region;
   const title = chartTitle(pen, measure, box, trend.title, trend.unit);
   const under = chartUnder(box);
   if (trend.spec) return [...title, drawChart(pen, measure, under, { ...trend.spec, ...match }).object];

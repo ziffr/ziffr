@@ -232,3 +232,18 @@ describe("the chart of a chart slide", () => {
     expect(calls.save).toHaveBeenCalledWith(5, { slides: [{ id: "sl_2", hidden: false, headline: null, answers: [], form: "line" }] });
   });
 });
+
+describe("switching slides before the save", () => {
+  it("saves what was typed on each slide, though another one is shown by then", async () => {
+    vi.useFakeTimers();
+    const slide = (id: string) => ({ id, type: "chart" as const, metrics: [1], options: {}, headline: null, hidden: false, answers: [] });
+    await show({ ...description(""), slides: [slide("sl_a"), slide("sl_b")] });
+    await type(headline(), "First");
+    await press([...host.querySelectorAll("button")].find((b) => b.textContent!.trim() === "Next")!);
+    expect(headline().value).toBe("");
+    await type(headline(), "Second");
+    await saved();
+    expect(calls.save.mock.calls.at(-1)![1]).toEqual({ slides: [{ id: "sl_a", hidden: false, headline: "First", answers: [] }, { id: "sl_b", hidden: false, headline: "Second", answers: [] }] });
+    window.history.replaceState(null, "", "/");
+  });
+});

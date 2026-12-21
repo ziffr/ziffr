@@ -160,9 +160,11 @@
                   "form": {
                     "enum": [
                       "columns",
-                      "line"
+                      "line",
+                      "ranked",
+                      "shares"
                     ],
-                    "description": "Columns or a line."
+                    "description": "Columns or a line over the periods, or the newest Breakdown as ranked bars or as the part of the whole each row is."
                   }
                 },
                 "additionalProperties": false
@@ -230,9 +232,11 @@
                   "form": {
                     "enum": [
                       "columns",
-                      "line"
+                      "line",
+                      "ranked",
+                      "shares"
                     ],
-                    "description": "Columns or a line."
+                    "description": "Columns or a line over the periods, or the newest Breakdown as ranked bars or as the part of the whole each row is."
                   },
                   "part": {
                     "type": "boolean",
