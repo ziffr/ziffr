@@ -16,6 +16,7 @@ import { effectiveBillingOwnerOf } from "./organisation-billing";
 import { organisationOfWorkspaceId, type OrganisationSummary } from "./organisations";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { LICENSING_ENFORCED } from "./licensing";
+import { practiceFor } from "./practice";
 import { pushesCount } from "./license";
 import { trialReleaseListAccess } from "./trial-release-lists";
 
@@ -53,7 +54,7 @@ export const FEATURES = {
   analyses_paid: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analyses: the twelve questions of the Method picker that are included in Business." },
   analysis_recipes: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analysis Recipes: writing your own analyses and running them." },
   // Ratings and Goals (spec 0122): creating a Rating Metric and its Scale, the check-in, the Goal tile (ee/goals). Reading what exists never needs it.
-  // Every paid plan from Founder onward carries it (Ziffr Cloud's data); the demo Workspace has it on (see featureAccess).
+  // Every paid plan from Founder onward carries it (Ziffr Cloud's data); the demo and Practice Workspaces have it on (see featureAccess).
   goals_ratings: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Ratings and Goals: Metrics whose values are steps on a Scale, with a check-in sentence." },
   // The four counted limits (spec 0087), all with no limit by default. The Workspace Allowance (ticket 1B) and the Workspace Limit
   // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance (ticket 1c, people-allowance.ts) is stored the same way.
@@ -264,8 +265,10 @@ export async function organisationFeatureAccess(organisationId: string, key: str
  * person's data. */
 export async function featureAccess(actor: Actor, key: string, now = new Date()): Promise<FeatureAccess> {
   featureDefinition(key);
-  // The demo Workspace shows the whole product (spec 0116, decision 5): both Analyses keys on, whatever the plan. A Practice Workspace follows its plan.
-  if (actor.workspaceId === DEMO_WORKSPACE_ID && (key === "analyses_paid" || key === "analysis_recipes" || key === "goals_ratings")) return { key, kind: "flag", value: true, source: "default", endsAt: null, lapsed: false };
+  // The demo Workspace shows the whole product (spec 0116, decision 5): both Analyses keys on, whatever the plan. A Practice Workspace follows its plan for those.
+  // Ratings and Goals are on in a Practice Workspace too (spec 0063): it starts as a copy of the demo, Goals and Ratings included, for any person on any
+  // plan, and only the database says which Workspace that is (set when it is made, never changed), so no real Workspace gets it.
+  if ((actor.workspaceId === DEMO_WORKSPACE_ID && (key === "analyses_paid" || key === "analysis_recipes" || key === "goals_ratings")) || (key === "goals_ratings" && (await practiceFor(actor.workspaceId)))) return { key, kind: "flag", value: true, source: "default", endsAt: null, lapsed: false };
   // A Trial Workspace answers for Release Lists itself: few Recipients while it runs, nothing once it has ended.
   // Trials exist only on hosted Ziffr, so elsewhere nothing is read.
   const trial = cloudEnabled() ? await trialReleaseListAccess(actor.workspaceId, key, now) : null;
