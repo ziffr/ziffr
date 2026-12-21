@@ -161,6 +161,16 @@ export async function visibleMetricIdsStrict(ws: string, viewer: string, metrics
 }
 
 async function visibleMetricIdsRead(ws: string, viewer: string, metrics: Metric[], strict: boolean): Promise<Set<number>> {
+  return (await sightRead(ws, viewer, metrics, strict)).seen;
+}
+
+/** The Metrics, dashboards and decks the viewer sees, from one read of Shares, Groups, dashboards and decks (each of the
+ * three used to read them again). The same three answers as visibleMetricIds, visibleDashboards and visibleDecks. */
+export async function visibleSight(ws: string, viewer: string, metrics: Metric[]): Promise<{ seen: Set<number>; dashboards: DashboardAccess[]; decks: DeckAccess[] }> {
+  return sightRead(ws, viewer, metrics, false);
+}
+
+async function sightRead(ws: string, viewer: string, metrics: Metric[], strict: boolean): Promise<{ seen: Set<number>; dashboards: DashboardAccess[]; decks: DeckAccess[] }> {
   // Shares are read, and Groups expanded, once for the Metrics, dashboards and decks alike.
   const [tokens, shares] = await Promise.all([tokenFacts(ws, strict), getShares(ws, strict)]);
   const [dashboards, decks] = await Promise.all([visibleDashboards(ws, viewer, shares, strict), visibleDecks(ws, viewer, shares, strict)]);
@@ -180,12 +190,12 @@ async function visibleMetricIdsRead(ws: string, viewer: string, metrics: Metric[
     deckDocuments: docs ?? [],
   });
   // A Guest never sees a calculated Metric over offered numbers that lack Beyond members (spec 0104 ticket 5). Only narrows; fails closed.
-  if (!metrics.some((m) => m.uses_offered_inputs)) return seen;
+  if (!metrics.some((m) => m.uses_offered_inputs)) return { seen, dashboards, decks };
   const role = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle();
   if (role.error) throw new Error(STRICT_WORDS);
-  if (role.data?.role !== "guest") return seen;
+  if (role.data?.role !== "guest") return { seen, dashboards, decks };
   for (const id of await hiddenFromOutsiders(ws, metrics)) seen.delete(id);
-  return seen;
+  return { seen, dashboards, decks };
 }
 
 /** What is not made yet, as its rows would be, under ids no stored row has (below 0): for saying who will see what

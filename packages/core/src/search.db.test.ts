@@ -13,6 +13,12 @@ import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { addMetricTags } from "./tags";
 import { updateMetricDetails } from "./metrics";
 import { workspace } from "./test/db-fixtures";
+import { visibleDashboards, visibleDecks, visibleMetricIds, visibleSight } from "./access";
+import { getMetrics } from "./workspace-data";
+import { tagSight } from "./tag-sight";
+import { dashboardWidgets } from "./page-data";
+import { listSnapshots } from "./snapshots";
+import { switchableDashboards } from "./home";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -250,5 +256,40 @@ describe("search for Workflows, people, Groups and forms (ticket #530)", () => {
     // Ben sees "Calories" only; the Other name of the Metric he cannot see answers like a word nobody uses.
     expect(await search(w.actor(ben, "member"), "gehälter")).toEqual(await search(w.actor(ben, "member"), "zzzunused"));
     expect(await findMetrics(forKey(w.actor(ben, "member"), ["metrics:read"]), "gehälter")).toEqual([]);
+  });
+});
+
+describe("reading what a person sees once (speed)", () => {
+  it("visibleSight, tagSight with known Metrics and the known-dashboards checks answer exactly as the separate reads", async () => {
+    const { w, sara } = await setup();
+    const ben = await w.person("member");
+    const shown = await w.metric(sara, { name: "Shown churn" });
+    await w.metric(sara, { name: "Secret churn" });
+    const dash = await createDashboard(w.actor(sara), "Shared board");
+    const hidden = await createDashboard(w.actor(sara), "Hidden board");
+    await createDeck(w.actor(sara), "Hidden deck");
+    await share(w, "dashboard", dash as number, ben);
+    await db().from("widgets").insert({ owner_id: sara, workspace_id: w.id, dashboard_id: dash, template: "number", metric_ids: [shown.id] });
+    await addMetricTags(w.actor(sara), shown.id, ["Money"]);
+    for (const person of [sara, ben]) {
+      const actor = w.actor(person, person === sara ? "owner" : "member");
+      const metrics = await getMetrics(w.id);
+      const sight = await visibleSight(w.id, person, metrics);
+      expect([...sight.seen].sort()).toEqual([...(await visibleMetricIds(w.id, person, metrics))].sort());
+      expect(sight.dashboards).toEqual(await visibleDashboards(w.id, person));
+      expect(sight.decks).toEqual(await visibleDecks(w.id, person));
+      const alone = await tagSight(actor);
+      const known = await tagSight(actor, { metrics, seen: sight.seen });
+      expect(known.tags).toEqual(alone.tags);
+      expect([...known.namesByMetric]).toEqual([...alone.namesByMetric]);
+      expect([...known.seen].sort()).toEqual([...alone.seen].sort());
+    }
+    // A dashboard the person's own list lacks stays refused when that list is passed.
+    const bens = await switchableDashboards(w.actor(ben, "member"));
+    expect(bens.map((d) => d.id)).toEqual([dash]);
+    expect((await dashboardWidgets(w.actor(ben, "member"), dash as number, bens)).length).toBe(1);
+    await expect(dashboardWidgets(w.actor(ben, "member"), hidden as number, bens)).rejects.toThrow();
+    await expect(listSnapshots(w.actor(ben, "member"), hidden as number, bens)).rejects.toThrow();
+    expect(await listSnapshots(w.actor(ben, "member"), dash as number, bens)).toEqual([]);
   });
 });

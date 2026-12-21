@@ -15,11 +15,11 @@ import { createDashboard, visitorTemplateWidgets } from "./dashboards";
 import { assertSeesMetrics } from "./sharing";
 import { fillsComplete, fromDashboardTemplate, tagFillable } from "./team-templates";
 import { tagSourceId } from "./tag-source";
-import { visibleTags } from "./tag-sight";
+import { tagSight, visibleTags } from "./tag-sight";
 import { recordVersion } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
-import type { DashboardTemplate } from "./types";
+import type { DashboardTemplate, Metric } from "./types";
 
 /** A Dashboard Template as a person picks one. Its body holds Slot numbers, never Metrics, so its Preview can be
  * drawn in the browser with Sample Data (spec 0014, #191). */
@@ -56,8 +56,10 @@ export async function listDashboardTemplates(actor: Pick<Actor, "workspaceId" | 
  * name only). Nothing for a Guest, who creates nothing. */
 export async function dashboardTemplateChoices(actor: Actor): Promise<{ templates: DashboardTemplateSummary[]; metrics: { id: number; name: string }[]; tags: { id: string; name: string }[] }> {
   if (!can(actor, "create")) return { templates: [], metrics: [], tags: [] };
-  const { seen, choices } = await metricChoices(actor);
-  return { templates: await listDashboardTemplates(actor, seen), metrics: choices, tags: (await visibleTags(actor)).map((t) => ({ id: t.id, name: t.name })) };
+  const { seen, choices, metrics } = await metricChoices(actor);
+  // The Metrics and the ones the person sees are read once and handed to the Tag sight, which would read them again.
+  const [templates, sight] = await Promise.all([listDashboardTemplates(actor, seen), tagSight(actor, { metrics, seen })]);
+  return { templates, metrics: choices, tags: sight.tags.map((t) => ({ id: t.id, name: t.name })) };
 }
 
 /** The Tags a person chose for Slots, checked: each for a Slot a Tag may fill and a Tag the person sees; Forbidden otherwise. */
@@ -75,11 +77,11 @@ async function checkedTagFills(actor: Actor, t: DashboardTemplate | null, sent: 
 }
 
 /** The Metrics a person may fill a template's Slots with, by id and name only, and the ids they see. */
-export async function metricChoices(actor: Pick<Actor, "workspaceId" | "personId">): Promise<{ seen: ReadonlySet<number>; choices: { id: number; name: string }[] }> {
+export async function metricChoices(actor: Pick<Actor, "workspaceId" | "personId">): Promise<{ seen: ReadonlySet<number>; choices: { id: number; name: string }[]; metrics: Metric[] }> {
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   // Archived Metrics fill no Slot (GLOSSARY: Archived Metric).
-  return { seen, choices: listable(inUse(metrics)).filter((m) => seen.has(m.id) && m.kind !== "rating").map((m) => ({ id: m.id, name: m.name })) };
+  return { metrics, seen, choices: listable(inUse(metrics)).filter((m) => seen.has(m.id) && m.kind !== "rating").map((m) => ({ id: m.id, name: m.name })) };
 }
 
 /** Makes a dashboard owned by the actor from a Dashboard Template, with one list of Metrics per Slot. Every Slot must
