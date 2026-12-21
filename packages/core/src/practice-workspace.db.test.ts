@@ -1,6 +1,7 @@
 // Making a Practice Workspace, starting it over and deleting it, against the database (spec 0063; GLOSSARY: Practice
 // Workspace): every real person, only their own, one each; it holds a copy of the demo with made-up people and sends nothing; the demo is only
 // read; Start over deletes that one Workspace with its key and its people and can delete no other.
+import { runAccountDeletion } from "./account-deletion";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
@@ -31,7 +32,7 @@ afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
 /** A person with a sign-in and an ordinary Workspace of their own (not an Installation Admin unless asked); whatever
  * Practice Workspace they end up with is deleted after the test. */
-async function person(admin = false, role: "owner" | "guest" = "owner") {
+async function person(admin = false, role: "owner" | "member" | "guest" = "owner") {
   const w = await workspace("Home"); cleanups.push(w.cleanup);
   const id = await w.person(role, { email: `admin-${randomUUID().slice(0, 8)}@example.test`, signIn: true });
   if (admin) await db().from("installation_admins").insert({ person_id: id }).throwOnError();
@@ -195,6 +196,35 @@ describe("making a Practice Workspace", () => {
     expect(await count("metrics", fresh)).toBe(demo.metrics);
     expect([await count("webhooks", fresh), await count("practice_ways", fresh)]).toEqual([0, 0]);
     expect(await demoCounts()).toEqual(demo);
+  });
+});
+
+describe("a Practice Workspace and the limits and the erasure of its person", () => {
+  it("holds at most the demo's Metric count plus a margin, whatever the plan", async () => {
+    const p = await workspace("Practice", { practice: true }); cleanups.push(p.cleanup);
+    const owner = await p.person("owner", { id: p.practiceFor! });
+    const { count: demo } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID);
+    let made = 0, refused = false;
+    for (let i = 0; i < (demo ?? 0) + 40 && !refused; i++) {
+      try { await p.metric(owner); made++; } catch { refused = true; }
+    }
+    expect(refused).toBe(true);
+    expect(made).toBe((demo ?? 0) + 25);
+  });
+
+  it("is not made for a person whose account deletion is confirmed, and goes with the account", async () => {
+    const { actor, id, w } = await person(false, "member");
+    await w.person("owner"); // someone else takes over the Workspace they leave
+    await db().from("account_deletions").insert({ person_id: id, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "now", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
+    await offerPracticeWorkspaceAtSignIn(actor);
+    expect((await db().from("workspaces").select("id").eq("practice_for", id)).data).toEqual([]);
+    await expect(makePracticeWorkspace(actor)).rejects.toThrow(/waiting to be deleted/);
+    // One made before the request goes first, and does not make the person an Owner who blocks the deletion.
+    await db().from("account_deletions").delete().eq("person_id", id);
+    await makePracticeWorkspace(actor);
+    await db().from("account_deletions").insert({ person_id: id, code_hash: "0".repeat(64), code_expires_at: new Date().toISOString(), path: "later", confirmed_at: new Date().toISOString(), run_at: new Date(Date.now() - 1000).toISOString() }).throwOnError();
+    expect(await runAccountDeletion(id)).toBe("erased");
+    expect((await db().from("workspaces").select("id").eq("practice_for", id)).data).toEqual([]);
   });
 });
 

@@ -43,7 +43,31 @@ export type PracticeWorkspaceState = {
 async function refusal(actor: PracticeActor): Promise<string | null> {
   await assertRealPerson(actor);
   if (process.env.ZIFFR_DEMO_ONLY === "1") return DEMO_TAKES_NO_WORKSPACES;
+  // A person whose account deletion is confirmed gets none (account erasure must not be undone by a new Workspace).
+  if (await deletionConfirmed(actor.personId)) return "Your account is waiting to be deleted, so no Practice Workspace is made.";
   return null;
+}
+
+/** Whether the person has a confirmed account deletion request. */
+async function deletionConfirmed(personId: string): Promise<boolean> {
+  const { data, error } = await db().from("account_deletions").select("confirmed_at").eq("person_id", personId).maybeSingle();
+  if (error) throw new Error("Your Practice Workspace could not be checked.");
+  return !!data?.confirmed_at;
+}
+
+/** The id of the person's Practice Workspace, or null: account deletion leaves it out of "you own a Workspace". */
+export async function practiceWorkspaceIdOf(personId: string): Promise<string | null> {
+  return (await own(personId))?.id ?? null;
+}
+
+/** For account deletion only (the job, after the checks): deletes the person's Practice Workspace, being made or not, before
+ * the person is erased. Takes no actor: the caller is the deletion run of that person. */
+export async function removePracticeWorkspaceForErasure(personId: string): Promise<void> {
+  const w = await own(personId);
+  if (!w) return;
+  await switchOffPracticeWays({ personId, workspaceId: w.id, role: "owner" });
+  await remove(personId, w.id);
+  await recordInstallationEvent(personId, "practice_workspace.removed", w.id);
 }
 
 /** Throws unless the actor is a person with a sign-in who is no Guest only. A person with no Workspace yet is fine. */
