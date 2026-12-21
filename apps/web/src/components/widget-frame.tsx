@@ -1,5 +1,4 @@
 "use client";
-import { numberedOf } from "@ziffr/core/goal-tile";
 import { VARIANCE_COLUMNS } from "@ziffr/core/variance-table";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { RelativeTime } from "@/components/relative-time";
@@ -288,19 +287,6 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                 <p className="text-xs text-muted-foreground">{look.kind === "builtin" ? TEMPLATES[look.id].blurb : look.t.description || "Drawn with sample data."}</p>
               </div>
             )}
-          </K.SubContent>
-        </K.Sub>
-      )}
-      {widget.template === "goal" && editable && widget.id && m && numberedOf(m.scale).length >= 3 && (
-        // A Yes/No Rating (two Steps) keeps the bar, so it is offered no choice.
-        <K.Sub>
-          <K.SubTrigger className="min-h-11"><Scale /> Show the Scale as</K.SubTrigger>
-          <K.SubContent>
-            {(["bar", "gauge"] as const).map((way) => (
-              <K.Item key={way} className="min-h-11" onClick={() => change({ settings: { ...widget.settings, scaleAs: way } })}>
-                <Check aria-hidden className={(widget.settings.scaleAs ?? "bar") === way ? "" : "invisible"} /> {way === "bar" ? "Bar" : "Gauge"}
-              </K.Item>
-            ))}
           </K.SubContent>
         </K.Sub>
       )}

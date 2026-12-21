@@ -17,6 +17,11 @@ describe("GoalsOverviewFactsView", () => {
     expect(html).toContain('href="/metrics/r-2"');
     expect(html).toContain("Not counted: 1 not applicable, 1 with no check-in yet.");
     expect(html).toContain("min-h-11");
+    expect(html).toContain("Good 1");
+    expect(html).toContain("Middling 0");
+    expect(html).toContain("Bad 1");
+    expect(html.match(/width:50%/g)).toHaveLength(2);
+    expect(html).toContain("width:0%");
   });
   it("draws a name as text, never as markup", () => {
     const facts = rollUpGoals([r(1, "<img src=x onerror=alert(1)>")], { "r-1": [{ period: "2026-12", value: 3 }] });
