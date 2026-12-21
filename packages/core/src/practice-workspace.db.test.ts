@@ -15,6 +15,7 @@ import { getMetrics } from "./workspace-data";
 import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceAtSignIn, practiceWorkspaceState, practiceWorkspaceStatus, startOverPracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { openRows } from "./sealed-columns";
 import { workspaceToday } from "./workspace-clock";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -22,7 +23,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeAll(async () => {
   process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
   // The demo as supabase/seed.sql leaves it, whatever an earlier file in the shard did to it (the order changes with the shards): the copy is checked against it.
-  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_showcase", "prototype_seed_goals"]) {
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_showcase"]) {
     expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
   }
   await markDemoSeedDone(Number((await readDemoState())?.generation));
@@ -141,6 +142,35 @@ describe("making a Practice Workspace", () => {
     const demoGoals = await goalsOf(DEMO_WORKSPACE_ID);
     expect(demoGoals).toEqual({ dashboard: true, widgets: expect.any(Number), ratings: 5 });
     expect(await goalsOf(made)).toEqual(demoGoals);
+
+    // Every demo dashboard explains itself, and the copy carries each introduction over.
+    const introsOf = async (ws: string) => {
+      const { data } = await db().from("dashboards").select("id, name, intro").eq("workspace_id", ws).order("name");
+      return Object.fromEntries((await openRows("dashboards", ws, data)).map((d) => [String(d.name), String(d.intro ?? "")]));
+    };
+    const demoIntros = await introsOf(DEMO_WORKSPACE_ID);
+    for (const [name, intro] of Object.entries(demoIntros)) expect(intro.trim().length, name).toBeGreaterThan(20);
+    expect(await introsOf(made)).toEqual(demoIntros);
+
+    // Every Metric, Ratings included, shows a Thread and about half a Task, in the demo and in the copy, by made-up people only, and nothing is sent.
+    const discussion = async (ws: string) => {
+      const { data: metrics } = await db().from("metrics").select("id").eq("workspace_id", ws);
+      const { data: acts } = await db().from("actions").select("metric_id, kind, due_date, status, asker_id, assignee_id").eq("workspace_id", ws).is("purpose", null).not("metric_id", "is", null);
+      const threads = new Set((acts ?? []).filter((x) => x.kind === "question").map((x) => Number(x.metric_id)));
+      const tasks = (acts ?? []).filter((x) => x.kind === "task");
+      const withValues = new Set(((await db().from("observations").select("metric_id").eq("workspace_id", ws)).data ?? []).map((o) => Number(o.metric_id)));
+      const bare = (metrics ?? []).filter((m) => withValues.has(Number(m.id)) && !threads.has(Number(m.id))).length;
+      return { bare, tasks: tasks.length, open: tasks.filter((x) => x.status === "open" && x.due_date).length, threads: threads.size, people: new Set((acts ?? []).flatMap((x) => [String(x.asker_id), String(x.assignee_id)])) };
+    };
+    const demoTalk = await discussion(DEMO_WORKSPACE_ID);
+    const copyTalk = await discussion(made);
+    expect(demoTalk.bare).toBe(0);
+    expect(demoTalk.tasks).toBeGreaterThan(5);
+    expect(copyTalk.bare).toBe(0);
+    expect(copyTalk).toMatchObject({ threads: demoTalk.threads, tasks: demoTalk.tasks, open: demoTalk.open });
+    const { data: strangers } = await db().from("profiles").select("id, made_up_in").in("id", [...copyTalk.people]);
+    // Only made-up people and the person the Workspace is for (whose messages stay in the Outbox, below).
+    for (const p of strangers ?? []) if (p.id !== me) expect(p.made_up_in, String(p.id)).toBe(made);
 
     // Annual progress works in the copy: from the start of the previous fiscal year, with targets to the end of this one.
     const today = await workspaceToday(made);

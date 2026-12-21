@@ -5,7 +5,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { yearStartOf } from "./fiscal-year";
 import { workspaceToday } from "./workspace-clock";
-import { seenRatingsWithSeries } from "./goals-overview";
+import { recentOf, seenRatingsWithSeries, type GoalsRead } from "./goals-overview";
 import { HEATMAP_PERIODS, heatmapFacts, type GoalsHeatmapFacts } from "./goals-heatmap-rollup";
 import { PERIODS } from "./periods";
 import { MANY_RATINGS_MAX } from "./rating-widget-kinds";
@@ -14,16 +14,15 @@ import type { Period, WidgetSettings } from "./types";
 /** The heatmap for this actor: `ratingSource: "all"` reads every Rating they may see when it is called; otherwise `metricIds` are the Ratings chosen, and any the
  * actor may not see is dropped as if it did not exist. `period` is the one cadence drawn (absent: the commonest among the Ratings in view). Input comes from a
  * browser: whole numbers, at most MANY_RATINGS_MAX, and a known cadence word. */
-export async function goalsHeatmap(actor: Actor, pick: { metricIds?: unknown; ratingSource?: WidgetSettings["ratingSource"] | unknown; period?: unknown }): Promise<GoalsHeatmapFacts> {
+export async function goalsHeatmap(actor: Actor, pick: { metricIds?: unknown; ratingSource?: WidgetSettings["ratingSource"] | unknown; period?: unknown }, read?: GoalsRead): Promise<GoalsHeatmapFacts> {
   if (pick.period != null && !(PERIODS as readonly unknown[]).includes(pick.period)) throw new Forbidden("That is not a period.");
-  const { getRecentObservations } = await import("./workspace-data"); // lazy, as goals-overview.ts: keeps this file light for a browser's import of the pure part
   const { isNotApplicable } = await import("./rating-reader");
   const ws = actor.workspaceId;
-  const { seen, series } = await seenRatingsWithSeries(actor, pick);
+  const { seen, series } = await seenRatingsWithSeries(actor, pick, read);
   // Only Ratings of `seen` are read; a period waiting for approval or rejected has no answer here either.
   const bySlug = new Map(seen.map((m) => [m.id, m.slug]));
   const na: Record<string, string[]> = {};
-  for (const o of seen.length ? await getRecentObservations(ws, HEATMAP_PERIODS, seen.map((m) => m.id)) : []) {
+  for (const o of await recentOf(actor, HEATMAP_PERIODS, seen.map((m) => m.id), read)) {
     const slug = bySlug.get(o.metric_id);
     if (slug && isNotApplicable(o.value)) (na[slug] ??= []).push(o.period_start);
   }

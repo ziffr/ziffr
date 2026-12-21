@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 
 const calls = vi.hoisted(() => ({ clear: vi.fn(async () => ({ ok: true })), save: vi.fn<(id: number, change: unknown) => Promise<{ ok: boolean }>>(async () => ({ ok: true })), push: vi.fn(), links: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: calls.push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: calls.push }), usePathname: () => "/decks/5/slides" }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/app/made-deck-actions", () => ({ clearMadeAnswers: calls.clear, saveMadeSlides: calls.save, renameMadeDeck: vi.fn(), footerOfMadeDeck: vi.fn(), themeOfMadeDeck: vi.fn() }));
 // The Download button's action runs on the server: a test of this page never asks for a file.
@@ -38,7 +38,7 @@ const show = async (d: DeckDescription) => {
   if (!root) { host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); }
   await act(async () => { root.render(page(d)); });
 };
-afterEach(() => { act(() => root.unmount()); host.remove(); root = undefined as never; sharing = null; vi.clearAllMocks(); });
+afterEach(() => { vi.useRealTimers(); act(() => root.unmount()); host.remove(); root = undefined as never; sharing = null; vi.clearAllMocks(); });
 const button = (words: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === words)!;
 const press = async (el: HTMLElement) => { await act(async () => { el.click(); }); };
 /** Types into a field as a person does, so React hears it. */
@@ -46,53 +46,65 @@ const type = async (field: HTMLInputElement | HTMLTextAreaElement, words: string
   const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!;
   await act(async () => { set.call(field, words); field.dispatchEvent(new Event("input", { bubbles: true })); });
 };
+/** Lets the pause before a save pass, as it does when the person has stopped typing. */
+const saved = async () => { await act(async () => { await vi.advanceTimersByTimeAsync(1000); }); };
+const clearAnswers = async () => {
+  await press(document.querySelector<HTMLElement>('[aria-label="More for this deck"]')!);
+  await press([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((m) => m.textContent === "Clear answers")!);
+};
 const answer = () => host.querySelector("textarea")!;
 const headline = () => host.querySelector<HTMLInputElement>('input[placeholder="Ziffr writes one"]')!;
 
 describe("what the owner and an Editor may do", () => {
   const link = (words: string) => [...host.querySelectorAll("a")].find((a) => a.textContent === words);
 
-  it("offers the owner Share, View links, Print or PDF, the download and Delete", async () => {
+  it("offers the owner Share, View links, the Export menu and Delete in the more menu", async () => {
     sharing = { ownerId: "me", people: [], shares: [], groups: [], canInvite: false, reveals: {} };
     await show(description(""));
-    expect(link("Print or PDF")?.getAttribute("href")).toBe("/decks/5/print");
-    expect(host.textContent).toContain("Download");
     expect(button("Share")).toBeDefined();
     await press(button("View links"));
     expect(calls.links).toHaveBeenCalledWith("deck", 5);
-    await press(button("Delete…"));
+    await press(button("Export"));
+    expect(link("Print or PDF") ?? [...document.querySelectorAll('[role="menuitem"]')].find((m) => m.textContent === "Print or PDF")).toBeDefined();
+    expect(document.body.textContent).toContain("Download");
+    await press(document.querySelector<HTMLElement>('[aria-label="More for this deck"]')!);
+    await press([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((m) => m.textContent?.startsWith("Delete deck"))!);
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
     expect(host.textContent).toContain("Deleting 5 true");
   });
 
-  it("offers an Editor Print or PDF and the download, and nothing of the owner's", async () => {
+  it("offers an Editor the Export menu, and nothing of the owner's", async () => {
     await show(description(""));
-    expect(link("Print or PDF")).toBeDefined();
-    expect(host.textContent).toContain("Download");
-    expect([button("Share"), button("View links"), button("Delete…")]).toEqual([undefined, undefined, undefined]);
+    expect(button("Export")).toBeDefined();
+    expect([button("Share"), button("View links")]).toEqual([undefined, undefined]);
+    await press(document.querySelector<HTMLElement>('[aria-label="More for this deck"]')!);
+    expect([...document.querySelectorAll('[role="menuitem"]')].map((m) => m.textContent)).toEqual(["Clear answers"]);
   });
 });
 
 describe("Clear answers", () => {
   it("empties the boxes, keeps other changes, and the next save does not write the old answer back", async () => {
+    vi.useFakeTimers();
     await show(description("Hire two people"));
     await type(headline(), "My headline");
-    await press(button("Clear answers"));
+    await clearAnswers();
     await show(description(""));
     expect(answer().value).toBe("");
     expect(headline().value).toBe("My headline");
-    await press(button("Save changes"));
+    await saved();
     expect(calls.save.mock.calls[0]![1]).toEqual({ slides: [{ id: "sl_1", hidden: false, headline: "My headline", answers: [{ question: "What next?", text: "" }] }] });
   });
 
   it("leaves the boxes as they are when clearing is refused", async () => {
     calls.clear.mockResolvedValueOnce({ error: "Not allowed" } as never);
     await show(description("Hire two people"));
-    await press(button("Clear answers"));
+    await clearAnswers();
     expect(answer().value).toBe("Hire two people");
   });
 });
 
 describe("the design and the emphasis", () => {
+  const open = async () => { if (!host.querySelector("select")) await press(button("Look") ?? [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Look"))!); };
   const select = (label: string) => [...host.querySelectorAll("label")].find((l) => l.firstElementChild?.textContent === label)!.querySelector("select")!;
   const choose = async (label: string, value: string) => {
     await act(async () => { select(label).value = value; select(label).dispatchEvent(new Event("change", { bubbles: true })); });
@@ -100,17 +112,20 @@ describe("the design and the emphasis", () => {
 
   it("saves each at once when it is picked, and nothing else", async () => {
     await show(description(""));
+    await open();
     await choose("Emphasis", "quiet");
     await choose("Design", "column-right");
     expect(calls.save.mock.calls.map((c) => c[1])).toEqual([{ emphasis: "quiet", slides: [] }, { design: "column-right", slides: [] }]);
   });
 
-  it("keeps a refused pick in the form, and Save sends it again", async () => {
+  it("keeps a refused pick in the form, and Try again sends it again", async () => {
     calls.save.mockResolvedValueOnce({ error: "Not allowed" } as never);
     await show(description(""));
+    await open();
     await choose("Emphasis", "quiet");
     expect(select("Emphasis").value).toBe("quiet");
-    await press(button("Save changes"));
+    expect(host.textContent).toContain("Not saved");
+    await press(button("Try again"));
     expect(calls.save.mock.calls[1]![1]).toEqual({ emphasis: "quiet", slides: [] });
   });
 });
@@ -149,5 +164,71 @@ describe("Present", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 5)); });
     await press(button("Present without saving"));
     expect(calls.push).toHaveBeenCalledWith("/decks/5/present");
+  });
+});
+
+describe("saving by itself", () => {
+  it("waits until the person stops typing, saves once and says so", async () => {
+    vi.useFakeTimers();
+    await show(description(""));
+    await type(headline(), "My headline");
+    expect(host.textContent).toContain("Unsaved changes");
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    await type(headline(), "My headline 2");
+    await saved();
+    expect(calls.save).toHaveBeenCalledTimes(1);
+    expect(calls.save.mock.calls[0]![1]).toMatchObject({ slides: [{ id: "sl_1", headline: "My headline 2" }] });
+    expect(host.textContent).toContain("Saved");
+  });
+
+  it("saves nothing when nothing changed", async () => {
+    vi.useFakeTimers();
+    await show(description(""));
+    await saved();
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+});
+
+describe("a slide card", () => {
+  it("has a headline field and a Show tick, and no Enlarge where nothing is drawn", async () => {
+    await show(description(""));
+    expect(headline()).not.toBeNull();
+    expect(host.querySelector('input[type="checkbox"]')).not.toBeNull();
+    expect(button("Enlarge")).toBeUndefined();
+  });
+});
+
+describe("the stored deck changes under the form", () => {
+  it("takes the new stored value for a field not touched, keeps one that was typed, and saves only the typed one", async () => {
+    vi.useFakeTimers();
+    const two = (hidden: boolean, headlineText: string | null): DeckDescription => ({
+      format: "ziffr.deck/1", design: "band", emphasis: "strong",
+      slides: [{ id: "sl_1", type: "questions", metrics: [], options: {}, headline: headlineText, hidden, answers: [{ question: "What next?", text: "", writtenOn: null }] }],
+    });
+    await show(two(false, null));
+    await type(headline(), "Mine");
+    // Someone else hides the slide and the page is shown again with their change.
+    await show(two(true, null));
+    expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.getAttribute("aria-checked") ?? host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toSatisfy((v: unknown) => v === "false" || v === false);
+    expect(headline().value).toBe("Mine");
+    await saved();
+    expect(calls.save.mock.calls[0]![1]).toMatchObject({ slides: [{ id: "sl_1", hidden: true, headline: "Mine" }] });
+  });
+});
+
+describe("the chart of a chart slide", () => {
+  const charted: DeckDescription = { ...description(""), slides: [{ id: "sl_2", type: "chart", metrics: [1], options: {}, headline: null, hidden: false, answers: [] }] };
+
+  it("starts as Automatic and saves only what was chosen", async () => {
+    vi.useFakeTimers();
+    await show(charted);
+    const [form] = [...host.querySelectorAll<HTMLSelectElement>("select")].filter((s) => s.textContent!.startsWith("AutomaticColumns"));
+    expect(form!.value).toBe("");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(form), "value")!.set!.call(form, "line");
+      form!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await saved();
+    expect(calls.save).toHaveBeenCalledWith(5, { slides: [{ id: "sl_2", hidden: false, headline: null, answers: [], form: "line" }] });
   });
 });

@@ -6,7 +6,7 @@
 // draws go back: words and counts. This widget names people, so a View Link leaves it out and a Snapshot keeps counts only (check-in-words.ts).
 import { Forbidden, type Actor } from "./actor";
 import { MANY_RATINGS_MAX } from "./rating-widget-kinds";
-import { seenRatings } from "./goals-overview";
+import { metricsAndVisible, recentOf, seenRatings, type GoalsRead } from "./goals-overview";
 import { checkInWords, type CheckInFacts, type CheckInRow, type CheckInState } from "./check-in-words";
 import type { WidgetSettings, WorkflowConfig } from "./types";
 
@@ -15,19 +15,18 @@ const NAMES_SHOWN = 3;
 const READ_MAX = 500;
 
 /** The Check-in status for this actor: `ratingSource: "all"` reads every Rating they may see now; otherwise `metricIds` are chosen and any the actor may not see is dropped as if it did not exist. Ids come from a browser: whole numbers, at most MANY_RATINGS_MAX. `now` is for tests. */
-export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; ratingSource?: WidgetSettings["ratingSource"] | unknown }, now: Date = new Date()): Promise<CheckInFacts> {
+export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; ratingSource?: WidgetSettings["ratingSource"] | unknown }, now: Date = new Date(), read?: GoalsRead): Promise<CheckInFacts> {
   // A Guest cannot see the people who own or answer a Rating, and the widget shows only to someone who sees both: it has nothing to say to them (spec 0124).
   if (actor.role === "guest") return { done: 0, total: 0, rows: [], more: 0 };
   const all = pick.ratingSource === "all";
   const chosen = Array.isArray(pick.metricIds) ? pick.metricIds : [];
   if (chosen.length > MANY_RATINGS_MAX || !chosen.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Forbidden(`Ask for at most ${MANY_RATINGS_MAX} Ratings by id.`);
   // Lazy imports keep this file light for a browser that imports only the words.
-  const [{ getMetrics, getRecentObservations, allRows }, { visibleMetricIds, peopleFor }, { db }, { yearStartOf }, { openWorkflowRows }, { feedIdsAmong }, { localTime }, { workingPeriod, dueDate }, { workingDaysBetween }] = await Promise.all([
+  const [{ allRows }, { peopleFor }, { db }, { yearStartOf }, { openWorkflowRows }, { feedIdsAmong }, { localTime }, { workingPeriod, dueDate }, { workingDaysBetween }] = await Promise.all([
     import("./workspace-data"), import("./access"), import("./db"), import("./fiscal-year"), import("./workflow-rows"), import("./feed-people"), import("./workspace-clock"), import("./workflow-rules"), import("./schedule"),
   ]);
   const ws = actor.workspaceId;
-  const metrics = await getMetrics(ws);
-  const visible = await visibleMetricIds(ws, actor.personId, metrics);
+  const { metrics, visible } = await metricsAndVisible(actor, read);
   const seen = seenRatings(metrics, visible, all ? null : new Set<number>(chosen));
   // At most READ_MAX seen Ratings (by name) are read, so no read grows with the Workspace; hidden ones are never among them. Their status is
   // worked out first and the late ones lead the list, so a late Rating is not lost behind the cut (done/total count all that were read).
@@ -39,7 +38,7 @@ export async function checkInStatus(actor: Actor, pick: { metricIds?: unknown; r
     yearStartOf(ws),
     db().from("workflows").select("id, config").eq("workspace_id", ws),
     allRows<{ metric_id: number; submitter_id: string }>((from, to) => db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", ids).is("stands_in_for", null).order("id").range(from, to)),
-    getRecentObservations(ws, 1, ids),
+    recentOf(actor, 1, ids, read),
     peopleFor(actor),
   ]);
   const timeZone = String(wsRow?.time_zone ?? "UTC");

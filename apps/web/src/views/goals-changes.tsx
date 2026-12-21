@@ -4,6 +4,7 @@
 // "n unchanged" is a count only. Every word is drawn as text (names and notes are untrusted). On a live dashboard the facts are asked of the server for this person
 // (the core decides which Ratings and notes they may see, even for "all"); a View Link, Snapshot or deck draws the Ratings it was given with the same pure roll-up.
 "use client";
+import { askGoals } from "@/lib/goals-ask";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
@@ -63,8 +64,7 @@ export function GoalsChanges({ widget, data, forPerson }: { widget: Pick<Widget,
     if (!forPerson) return;
     let live = true;
     setFailed(false);
-    fetch(`/api/canvas/goals-changes?${key}`, { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("refused"))))
+    askGoals<GoalsChangesFacts>("goals-changes", key)
       .then((facts: GoalsChangesFacts) => { if (live) setAsked({ key, facts }); })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };

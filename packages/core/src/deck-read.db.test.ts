@@ -60,6 +60,14 @@ describe("reading a made deck", () => {
     expect(JSON.stringify(read)).not.toContain("Elsewhere");
   });
 
+  it("keeps a form's choice of a slide's chart and leaves the other slide at Ziffr's own", async () => {
+    const { w, sara, deck, openSlide, secretSlide } = await setup();
+    await saveMadeDeck(w.actor(sara), deck, { slides: [{ id: openSlide, form: "line", periods: 12, target: false }] });
+    const { slides } = (await readDeck(w.actor(sara), deck)).deck.description;
+    expect(slides.find((s) => s.id === openSlide)!.options).toMatchObject({ form: "line", periods: 12, target: false });
+    expect(slides.find((s) => s.id === secretSlide)!.options).not.toHaveProperty("form");
+  });
+
   it("opens the listed Metrics to a Viewer, a Guest and a Group the deck is shared with, and sends no hidden slide", async () => {
     const { w, sara, ben, deck, secretSlide } = await setup();
     const guest = await w.person("guest"); const inGroup = await w.person("member");
