@@ -1,17 +1,18 @@
 "use client";
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
-import { compactValue, formatValue, longUnit, tickUnit } from "@ziffr/core/format";
+import { compactValue, formatValue, tickUnit } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { MetricDescription } from "@ziffr/core/types";
 import { periodLabel, type YearStart } from "@ziffr/core/periods";
 import { commonPeriod } from "@ziffr/core/correlation";
-import { WithAxisUnit } from "./axis-unit";
+import { axisName, PairAxes } from "./pair-axes";
 
 /** Two Metrics against each other, one dot per common period: the longer of their periods (spec 0019). */
 export function ScatterView({
   x,
   y,
   pairs,
+  changes,
   height = 260,
   yearStart,
   numberStyle,
@@ -24,10 +25,12 @@ export function ScatterView({
   y: MetricDescription;
   pairs: { period: string; x: number; y: number }[];
   height?: number | string;
+  /** The pairs are each period's change, not the values themselves. */
+  changes: boolean;
 }) {
   return (
-    <div style={{ height }} role="img" aria-label={`${y.name} against ${x.name}, ${pairs.length} points`}>
-      <WithAxisUnit left={longUnit(y)} below={longUnit(x)}>
+    <div style={{ height }} role="img" aria-label={`${axisName(y, changes)} against ${axisName(x, changes)}, ${pairs.length} points`}>
+      <PairAxes across={axisName(x, changes)} up={axisName(y, changes)} span={commonPeriod(x.period, y.period)}>
       <ResponsiveContainer width="100%" height="100%">
         {/* Room on the right for half of the last x label, which is centred on the edge ("150k €" was cut off, #16). */}
         <ScatterChart accessibilityLayer={false} margin={{ top: 8, right: 28, bottom: 8, left: 8 }}>
@@ -50,7 +53,7 @@ export function ScatterView({
           <Scatter data={pairs} fill="var(--chart-1)" isAnimationActive={false} />
         </ScatterChart>
       </ResponsiveContainer>
-      </WithAxisUnit>
+      </PairAxes>
     </div>
   );
 }
