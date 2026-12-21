@@ -11,6 +11,7 @@
 // a Contact's confirmation are owed to their chat: `confirmation_owed_at` and `digits_told_at` say so, and the sending
 // (whatsapp-send.ts) clears them.
 import { assertNotMadeUp } from "./made-up-person";
+import { assertWayOpen, isPracticeWorkspace, wayClosed } from "./practice";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { tellConnected } from "./connection-notices";
@@ -87,6 +88,8 @@ export async function startWhatsAppLink(actor: Actor): Promise<{ url: string; mi
   await assertNotMadeUp(actor, "do that in a Showcase");
   if (actor.key || !actor.personId) throw new Forbidden();
   if ((await belongs(actor.workspaceId, actor.personId)) !== "member") throw new Forbidden();
+  // A Practice Workspace (spec 0063) links only its own person, and only while WhatsApp is switched on for it.
+  await assertWayOpen(actor.workspaceId, "whatsapp");
   return codeFor(actor.workspaceId, actor.personId, "member");
 }
 
@@ -107,7 +110,7 @@ async function isLinked(workspaceId: string, personId: string): Promise<boolean>
  * confirmation, and connects nothing by itself. It never replaces a WhatsApp the Contact already connected. */
 export async function startWhatsAppLinkByForm(formCode: string): Promise<{ url: string; minutes: number }> {
   const owner = await formContact(formCode);
-  if (!owner) throw new Forbidden("Connect WhatsApp signed in, on the Connections page.");
+  if (!owner || (await isPracticeWorkspace(owner.workspaceId))) throw new Forbidden("Connect WhatsApp signed in, on the Connections page.");
   if (await isLinked(owner.workspaceId, owner.personId)) throw new Error("Your WhatsApp is connected already. To use another one, disconnect first.");
   const to = await whatsAppConfirmationAddress(owner.workspaceId, owner.personId);
   if ("help" in to) throw new Error(to.help);
@@ -172,11 +175,13 @@ export async function linkWhatsAppByCode(workspaceId: string, code: string, who:
   if (Date.now() - new Date(c.created_at).getTime() > WHATSAPP_CODE_MINUTES * 60_000) return { linked: false, why: "expired" };
   const kind = await belongs(workspaceId, c.person_id);
   if (!kind || !(await numberDigits(workspaceId))) return { linked: false, why: "gone" };
+  // In a Practice Workspace only a member, its person, links, and only while the way is on; nobody is asked by email.
+  if ((await isPracticeWorkspace(workspaceId)) && (kind === "contact" || (await wayClosed(workspaceId, "whatsapp", c.person_id as string)))) return { linked: false, why: "gone" };
   if (kind === "contact") return askContactToConfirm(workspaceId, c.person_id, who);
   const linked = await connect(workspaceId, c.person_id, who);
   if (!linked) return { linked: false, why: "taken" };
   // A member is told by email, as for the other services; a Contact never gets here (they confirm by email already).
-  await tellConnected({ workspaceId, personId: c.person_id, service: "whatsapp", // The link's keyed index, never the number: the notice reference and the signed disconnect link carry this id.
+  if (!(await isPracticeWorkspace(workspaceId))) await tellConnected({ workspaceId, personId: c.person_id, service: "whatsapp", // The link's keyed index, never the number: the notice reference and the signed disconnect link carry this id.
   accountId: linked.index, account: whatsappAccountName(who.waId), by: "code", linkedAt: linked.at, queue: true });
   return { linked: true };
 }

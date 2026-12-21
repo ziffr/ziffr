@@ -11,7 +11,7 @@ import { yearStartFor } from "./fiscal-year";
 import { OPT_OUT_KINDS } from "./mail";
 import { NUMBER_STYLE_MARKS } from "./number-style";
 import { periodLabel } from "./periods";
-import { heldBack } from "./practice";
+import { heldBack, wayClosed } from "./practice";
 import { repliesAllowed } from "./prompt-reply";
 import { routeReply, type RepliedDelivery, type RouteOutcome } from "./reply-routing";
 import { openRows } from "./sealed-columns";
@@ -247,7 +247,7 @@ async function hint(request: TeamsRequest, from: TeamsFrom, activityKey: string,
   if (await teamsToldEnough(activityKey, from)) return;
   for (const l of links) {
     if ((await teamsTenantOf(l.workspace_id)) !== from.tenantId) continue;
-    if ((await heldBack(l.workspace_id, "teams", { recipientId: l.person_id })) || (await sendingHeldBack(l.workspace_id, l.person_id))) continue;
+    if ((await wayClosed(l.workspace_id, "teams", l.person_id as string)) || (await sendingHeldBack(l.workspace_id, l.person_id))) continue;
     return sendTeams(request, from.conversationId, teamsWords(words));
   }
 }

@@ -4,7 +4,7 @@
 // where it can see it (practice_allows), so a place that forgets to ask still cannot queue a message to anybody else or
 // keep a connection that was not switched on.
 // What may leave, and nothing more:
-//  - email, Slack and Telegram to the person themself, each only while switched on, and only to the one address or chat
+//  - email, Slack, Telegram, Teams and WhatsApp to the person themself, each only while switched on, and only to the one address or chat
 //    account recorded for it, compared with where the message would really go, at the moment it goes;
 //  - View Links, Calendar Links, Spreadsheet Links and Webhooks the person makes.
 import { Forbidden } from "./actor";
@@ -33,7 +33,7 @@ export class PracticeRefused extends Forbidden {
 export type WayOut = "email" | "slack" | "telegram" | "teams" | "whatsapp" | "webhook" | "invitation" | "view_link" | "calendar_link" | "spreadsheet_link" | "billing" | "feedback" | "marketplace_report" | "marketplace_publish" | "ask_ziffr";
 
 /** The ways the person of a Practice Workspace may switch on, to reach themself. */
-export const SELF_WAYS = ["email", "slack", "telegram"] as const;
+export const SELF_WAYS = ["email", "slack", "telegram", "teams", "whatsapp"] as const;
 /** One of the ways to oneself. */
 export type SelfWay = (typeof SELF_WAYS)[number];
 const isSelfWay = (way: WayOut): way is SelfWay => (SELF_WAYS as readonly string[]).includes(way);
@@ -119,6 +119,14 @@ export async function wayOpen(workspaceId: string, way: SelfWay): Promise<boolea
   return madeFor !== "" && (await switched(workspaceId, way)) !== undefined && (await isInstallationAdmin({ personId: madeFor }));
 }
 
+/** Whether a chat way is closed to a person in a Workspace, for the steps before anything is sent (linking an account,
+ * answering a link code): the Showcase-only Installation, a Showcase Workspace, or a Practice Workspace where the way is
+ * not switched on, or for anyone but its person. Where a message would go is compared again by `heldBack` when it is sent. */
+export async function wayClosed(workspaceId: string, way: SelfWay, recipientId?: string): Promise<boolean> {
+  if (showcaseOnly()) return true;
+  return !(recipientId === undefined ? await wayOpen(workspaceId, way) : await mayQueue(workspaceId, way, recipientId));
+}
+
 /** Whether a new message to this person by this way may be queued. Where it would go is compared again when it is sent. */
 export async function mayQueue(workspaceId: string, way: SelfWay, recipientId: string): Promise<boolean> {
   if (await isShowcaseWorkspace(workspaceId)) return false;
@@ -159,7 +167,7 @@ export async function heldBack(workspaceId: string, way: WayOut, reaches: Reache
 
 /** Whether Ziffr may answer a chat that wrote to it: in a Practice Workspace only the account recorded for its person,
  * never whoever else writes to the bot. */
-export async function mayAnswer(workspaceId: string, way: "slack" | "telegram" | "teams", destination: string): Promise<boolean> {
+export async function mayAnswer(workspaceId: string, way: "slack" | "telegram" | "teams" | "whatsapp", destination: string): Promise<boolean> {
   if (showcaseOnly()) return false;
   if (await isShowcaseWorkspace(workspaceId)) return false;
   const madeFor = await practiceFor(workspaceId);

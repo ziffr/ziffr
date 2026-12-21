@@ -14,7 +14,7 @@ import { failForGood, startChatSend, withFormLink } from "./internal/delivery-se
 import { withApprovalNote } from "./internal/approval-note";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
-import { heldBack, PRACTICE_HELD } from "./practice";
+import { heldBack, PRACTICE_HELD, wayClosed } from "./practice";
 import { tellIfAnswered } from "./prompt-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { claimTrialSend, keepInOutbox, trialEnded } from "./trials";
@@ -240,12 +240,14 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
   const { d, maxAttempts } = start;
   const never = (why: string) => failForGood(id, why);
   // A Practice Workspace (spec 0063) sends nothing by WhatsApp; a trial reaches only people who accepted; nothing reaches a Blocked User.
-  if (await heldBack(d.workspace_id, "whatsapp", { recipientId: d.recipient_id })) return keepInOutbox(id, PRACTICE_HELD);
+  if (await wayClosed(d.workspace_id, "whatsapp", d.recipient_id)) return keepInOutbox(id, PRACTICE_HELD);
   const held = await sendingHeldBack(d.workspace_id, d.recipient_id);
   if (held) return keepInOutbox(id, held);
   if (!(await whatsAppSends(d.workspace_id))) return never("WhatsApp is off in this workspace.");
   const link = await whatsAppLinkOf(d.workspace_id, d.recipient_id);
   if (!link) return never("Not connected to WhatsApp.");
+  // From a Practice Workspace only to the very account recorded for its person, compared with where this would go.
+  if (await heldBack(d.workspace_id, "whatsapp", { recipientId: d.recipient_id, destination: link.mark })) return keepInOutbox(id, PRACTICE_HELD);
   // "Stop these" on a Prompt or reminder stops those two kinds on WhatsApp only; questions, tasks and replies keep coming.
   if (OPT_OUT_KINDS.includes(d.kind)) {
     const { data: out } = await db().from("whatsapp_opt_outs").select("person_id").eq("workspace_id", d.workspace_id).eq("person_id", d.recipient_id).maybeSingle();

@@ -9,7 +9,7 @@ import { sendTelegramDelivery, sendWaitingTelegram, telegramSends } from "./tele
 import { sendWaitingWhatsApp, sendWhatsAppDelivery, whatsAppSends } from "./whatsapp-send";
 import { sendTeamsDelivery, sendWaitingTeams, teamsSends } from "./teams-send";
 import { settingsInEffect } from "./settings-in-effect";
-import { heldBack, mayQueue } from "./practice";
+import { mayQueue, wayClosed } from "./practice";
 import { sendingHeldBack } from "./user-block";
 import { sendWaitingWebhooks } from "./webhook-send";
 import { pruneTeamsActivities } from "./teams-inbound";
@@ -20,8 +20,8 @@ import { pruneTeamsInstalls } from "./teams-installs";
  * Blocked User (spec 0066). */
 export async function initialDeliveryState(connector: string, workspaceId: string, recipientId: string): Promise<"queued" | "outbox"> {
   // From a Practice Workspace (spec 0063) only to its own person, by a way they switched on.
-  // Teams is no way to oneself, so a Practice Workspace queues nothing for it.
-  if (connector === "teams" || connector === "whatsapp" ? await heldBack(workspaceId, connector, { recipientId }) : !(await mayQueue(workspaceId, connector === "slack" || connector === "telegram" ? connector : "email", recipientId))) return "outbox";
+  // Teams and WhatsApp too are ways to oneself there, each only while switched on.
+  if (connector === "teams" || connector === "whatsapp" ? await wayClosed(workspaceId, connector, recipientId) : !(await mayQueue(workspaceId, connector === "slack" || connector === "telegram" ? connector : "email", recipientId))) return "outbox";
   if (await sendingHeldBack(workspaceId, recipientId)) return "outbox";
   if (connector === "slack") return (await slackSends(workspaceId)) ? "queued" : "outbox";
   if (connector === "teams") return (await teamsSends(workspaceId)) ? "queued" : "outbox";

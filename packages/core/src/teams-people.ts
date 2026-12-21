@@ -17,7 +17,7 @@ import { tellConnected, tellDisconnected } from "./connection-notices";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { addressIn } from "./mail";
-import { assertMayLeave, heldBack, PRACTICE_HELD, verifiedSignInAddress } from "./practice";
+import { assertMayLeave, isPracticeWorkspace, PRACTICE_HELD, verifiedSignInAddress, wayClosed } from "./practice";
 import { openNames } from "./sealed-columns";
 import { submissionForm } from "./page-data";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -119,13 +119,15 @@ export async function teamsAccountFor(workspaceId: string, personId: string): Pr
   if (workspaceId === DEMO_WORKSPACE_ID) return nobody("The demo sends nothing.");
   const [member, contact] = await Promise.all([isMember(workspaceId, personId), isContact(workspaceId, personId)]);
   if (!member && !contact) return nobody("They are not in this workspace.");
-  // A Practice Workspace (spec 0063) looks nobody up and sends nothing by Teams.
-  if (await heldBack(workspaceId, "teams", { recipientId: personId })) return nobody(PRACTICE_HELD);
+  // A Practice Workspace (spec 0063) looks nobody up: only the person it was made for, by their own code link, and only
+  // while the way is switched on.
+  const practice = await isPracticeWorkspace(workspaceId);
+  if (await wayClosed(workspaceId, "teams", personId)) return nobody(PRACTICE_HELD);
   const [app, tenantId] = [await teamsAppNow(), await teamsTenantOf(workspaceId)];
   if (!app || !tenantId) return nobody("Teams is not connected here.");
   // A member's address is the one they proved by signing in; a Contact's the one the Workspace keeps.
   const address = (member ? await verifiedSignInAddress(personId) : await addressIn(workspaceId, personId))?.trim().toLowerCase() ?? null;
-  const marks = address ? await teamsAddressMarks(workspaceId, address) : [];
+  const marks = address && !practice ? await teamsAddressMarks(workspaceId, address) : [];
   const { data: link, error: unread } = await db().from("teams_links").select("tenant_id, teams_user_id, conversation_id, service_url, matched_by, address_mark")
     .eq("workspace_id", workspaceId).eq("person_id", personId).maybeSingle();
   if (unread) throw new Error("The Teams link could not be read.");
@@ -133,9 +135,10 @@ export async function teamsAccountFor(workspaceId: string, personId: string): Pr
     const sameAddress = link.address_mark !== null && marks.includes(link.address_mark as string);
     // A member's own code counts as it is. One a Contact confirmed carries the address that confirmed it, and counts
     // for a member only while that is their proven address.
-    const holds = link.matched_by === "code" ? link.address_mark === null || !member || sameAddress : sameAddress;
+    const holds = practice ? link.matched_by === "code" : link.matched_by === "code" ? link.address_mark === null || !member || sameAddress : sameAddress;
     if (holds) return { tenantId, userId: link.teams_user_id as string, conversationId: link.conversation_id as string, serviceUrl: link.service_url as string, by: link.matched_by as "email" | "code" };
   }
+  if (practice) return nobody(TEAMS_NOT_FOUND); // never looked up by address there
   const forget = () => db().from("teams_links").delete().eq("workspace_id", workspaceId).eq("person_id", personId);
   if (!address) {
     if (link) await forget();
@@ -228,7 +231,7 @@ export type MyTeamsLink = { linked: "email" | "code" | null; linkedAt: string | 
  * kept, so that the person can see which account is theirs here. Nobody else's is ever returned. */
 export async function myTeamsLink(actor: Actor): Promise<MyTeamsLink | null> {
   const tenantId = actor.workspaceId === DEMO_WORKSPACE_ID ? null : await teamsTenantOf(actor.workspaceId);
-  if (!tenantId || (await heldBack(actor.workspaceId, "teams"))) return null;
+  if (!tenantId || (await wayClosed(actor.workspaceId, "teams"))) return null;
   const { data, error } = await db().from("teams_links").select("tenant_id, teams_user_id, conversation_id, service_url, matched_by, linked_at")
     .eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).maybeSingle();
   if (error) throw new Error("The Teams link could not be read.");
@@ -312,7 +315,7 @@ export async function linkTeamsByCode(from: TeamsAccount, sent: string): Promise
   const personId = c.person_id as string;
   const no = () => refused(workspaceId, personId);
   if (Date.now() - new Date(c.created_at as string).getTime() > TEAMS_LINK_MINUTES * 60_000) return no();
-  if (workspaceId === DEMO_WORKSPACE_ID || (await heldBack(workspaceId, "teams", { recipientId: personId })) || (await trialEnded(workspaceId))) return no();
+  if (workspaceId === DEMO_WORKSPACE_ID || (await wayClosed(workspaceId, "teams", personId)) || (await trialEnded(workspaceId))) return no();
   const tenantId = from.tenantId.toLowerCase();
   const app = await teamsAppNow();
   if (!app || (await teamsTenantOf(workspaceId)) !== tenantId) return no();
@@ -352,7 +355,7 @@ async function linkMember(workspaceId: string, personId: string, account: TeamsA
   for (const o of others.data) await tellDisconnected({ workspaceId, personId: o.person_id as string, service: "teams", accountId, queue: true });
   // Answered like any code that links nothing, so nothing says who holds the account. The code is used up.
   if (error) return null;
-  if (before?.teams_user_id !== account.userId) await tellConnected({ workspaceId, personId, service: "teams", accountId, account: teamsAccountName(accountName), by: "code", linkedAt, queue: true });
+  if (before?.teams_user_id !== account.userId && !(await isPracticeWorkspace(workspaceId))) await tellConnected({ workspaceId, personId, service: "teams", accountId, account: teamsAccountName(accountName), by: "code", linkedAt, queue: true });
   return teamsSet(workspaceId, personId);
 }
 
@@ -377,7 +380,7 @@ export async function linkTeamsConnector(workspaceId: string, personId: string, 
   const tenantId = from.tenantId.toLowerCase();
   const app = await teamsAppNow();
   if (!app || (await teamsTenantOf(workspaceId)) !== tenantId) return null;
-  if ((await heldBack(workspaceId, "teams", { recipientId: personId })) || !(await isMember(workspaceId, personId)) || (await personBlockedIn(personId, workspaceId))) return null;
+  if ((await isPracticeWorkspace(workspaceId)) || (await wayClosed(workspaceId, "teams", personId)) || !(await isMember(workspaceId, personId)) || (await personBlockedIn(personId, workspaceId))) return null;
   const address = (await verifiedSignInAddress(personId))?.trim().toLowerCase();
   if (!address) return null;
   const confirmed = await teamsMember(app, from);

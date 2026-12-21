@@ -9,7 +9,7 @@
 import { db } from "./db";
 import { failForGood, startChatSend, withFormLink } from "./internal/delivery-send";
 import { withApprovalNote } from "./internal/approval-note";
-import { heldBack, PRACTICE_HELD } from "./practice";
+import { heldBack, PRACTICE_HELD, wayClosed } from "./practice";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
 import { STOPPED_REASON } from "./prompt-route";
@@ -57,7 +57,7 @@ export async function sendTeamsDelivery(id: number): Promise<SendResult> {
   const { d, maxAttempts } = start;
   const never = (why: string) => failForGood(id, why);
   // A Practice Workspace (spec 0063) sends nothing by Teams.
-  if (await heldBack(d.workspace_id, "teams", { recipientId: d.recipient_id })) return keepInOutbox(id, PRACTICE_HELD);
+  if (await wayClosed(d.workspace_id, "teams", d.recipient_id)) return keepInOutbox(id, PRACTICE_HELD);
   // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.
   const held = await sendingHeldBack(d.workspace_id, d.recipient_id);
   if (held) return keepInOutbox(id, held);

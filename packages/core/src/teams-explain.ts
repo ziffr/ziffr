@@ -7,7 +7,7 @@
 // to a person messages are held back from.
 import { createHash } from "node:crypto";
 import { db } from "./db";
-import { heldBack } from "./practice";
+import { wayClosed } from "./practice";
 import type { TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
 import type { TeamsRequest } from "./teams-inbound";
@@ -61,7 +61,7 @@ async function sendingFor(tenantId: string): Promise<string[] | null> {
   if (error) throw new Error("The Teams connection could not be read.");
   if (!data.length) return null;
   const ids = data.map((c) => c.workspace_id as string);
-  const held = await Promise.all(ids.map((id) => heldBack(id, "teams")));
+  const held = await Promise.all(ids.map((id) => wayClosed(id, "teams")));
   return ids.filter((_, i) => !held[i]);
 }
 
@@ -88,7 +88,7 @@ export async function explainTeamsToPerson(request: TeamsRequest, from: TeamsFro
   let takes = false;
   for (const l of links) {
     if ((await teamsTenantOf(l.workspace_id)) !== from.tenantId) continue;
-    if ((await heldBack(l.workspace_id, "teams", { recipientId: l.person_id })) || (await sendingHeldBack(l.workspace_id, l.person_id))) continue;
+    if ((await wayClosed(l.workspace_id, "teams", l.person_id as string)) || (await sendingHeldBack(l.workspace_id, l.person_id))) continue;
     sends = true;
     takes ||= await quickAddOf(l.workspace_id);
   }

@@ -8,7 +8,8 @@ import type { Actor } from "./actor";
 import { db } from "./db";
 import { personBlockedIn } from "./user-block";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { isShowcaseWorkspace, practiceFor, wayOpen } from "./practice";
+import { wayOpen } from "./practice";
+import { practicesUsing } from "./practice-homes";
 
 /** The chat apps that have a Current Workspace. */
 export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
@@ -52,6 +53,9 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
   let organisationId: string | null = null;
   // Where the Organisation is the Installation's implicit one, each Workspace holds its own install: only those with an active install on this very team use it.
   let installers = new Set<string>();
+  // The Practice Workspaces of the person that borrow this Slack team's install (spec 0063): they are offered after the
+  // real ones, which keeps the real Workspace the default for a message nobody addressed.
+  let practices: string[] = [];
   if (at.app === "slack") {
     // The Organisation that holds this Slack team now: no row, or a revoked one, means nobody may use it.
     // Exactly one holder, else nobody (a team held twice is never guessed at).
@@ -60,25 +64,33 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
     if (!organisationId) return [];
     const { data: own } = await db().from("slack_installations").select("workspace_id").eq("team_id", at.teamKey).is("revoked_at", null);
     installers = new Set((own ?? []).map((r) => r.workspace_id as string));
+    const { data: used } = await db().from("workspaces").select("id").eq("organisation_id", organisationId).not("slack_used_at", "is", null);
+    practices = await practicesUsing("slack", [...installers, ...(used ?? []).map((r) => r.id as string)]);
   }
   let q = db().from("memberships").select("workspace_id, created_at, workspaces!inner(id, name, organisation_id, slack_used_at, organisations!inner(implicit))").eq("user_id", actor.personId).in("role", ["owner", "admin", "member", "guest"]).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).neq("workspace_id", DEMO_WORKSPACE_ID);
   if (organisationId) q = q.eq("workspaces.organisation_id", organisationId);
   // WhatsApp: only the Workspaces that use the connection the message came in on (none given, none offered).
   if (at.app === "whatsapp") q = q.in("workspace_id", place.workspaceIds?.length ? place.workspaceIds : ["00000000-0000-0000-0000-000000000000"]);
-  const { data, error } = await q.order("created_at").order("workspace_id");
+  const first = await q.order("created_at").order("workspace_id");
+  let { data } = first;
+  const { error } = first;
   if (error) throw new Error("The Workspaces could not be read.");
+  if (practices.length) {
+    const more = await db().from("memberships").select("workspace_id, created_at, workspaces!inner(id, name, organisation_id, slack_used_at, organisations!inner(implicit))").eq("user_id", actor.personId).in("role", ["owner", "admin"]).in("workspace_id", practices).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at").order("workspace_id");
+    if (more.error) throw new Error("The Workspaces could not be read.");
+    data = [...(data ?? []), ...(more.data ?? [])];
+  }
   const out: ChatWorkspace[] = [];
   for (const m of data ?? []) {
     const w = m.workspaces as unknown as { id: string; name: string; slack_used_at: string | null; organisations: { implicit: boolean } | null } | null;
     // Slack is used here only where the Workspace switched it on (hosted), or holds the team itself (self-hosted).
-    if (w && at.app === "slack" && !(w.organisations?.implicit ? installers.has(w.id) : Boolean(w.slack_used_at))) continue;
+    if (w && at.app === "slack" && !practices.includes(w.id) && !(w.organisations?.implicit ? installers.has(w.id) : Boolean(w.slack_used_at))) continue;
     // A Practice or Showcase Workspace is reached only where its way is open (practice.ts).
     if (!w || (place.within && !place.within.includes(w.id))) continue;
     // An Organisation Block leaves its Workspaces out of the list (the account block cannot reach here: it has no sign-in).
     if (await personBlockedIn(actor.personId, w.id)) continue;
-    // WhatsApp is no way of a Practice Workspace (it may not switch it on at all), so only the others are asked.
-    // Teams has no switch of its own in practice.ts; its Practice Workspaces send nothing, so they are left out.
-    if (at.app === "whatsapp" || (at.app === "teams" ? (await practiceFor(w.id)) === null && !(await isShowcaseWorkspace(w.id)) : await wayOpen(w.id, at.app))) out.push({ id: w.id, name: w.name });
+    // Every chat app is a way of a Practice Workspace, offered only while it is switched on (practice.ts).
+    if (await wayOpen(w.id, at.app)) out.push({ id: w.id, name: w.name });
   }
   return out;
 }
