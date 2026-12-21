@@ -19,6 +19,7 @@ import { teamsOn } from "./teams-api";
 import { teamsTenantOf } from "./teams-confirm";
 import { whatsAppPreviewOn } from "./whatsapp-connection";
 import { whatsAppHolderOf } from "./whatsapp-organisation";
+import { whatsAppLinkOf } from "./whatsapp-people";
 
 /** How one way to oneself stands. */
 export type PracticeWayState = {
@@ -28,6 +29,8 @@ export type PracticeWayState = {
   address: string | null;
   /** For a chat way that is on: whether an account was linked and recorded, and whether the one linked now is it. */
   account: "none" | "recorded" | "changed" | null;
+  /** For WhatsApp with a linked number: its last four digits, so the person sees which number it is. */
+  lastDigits?: string | null;
   /** Why it cannot be switched on, in words, or null. */
   cannot: string | null;
 };
@@ -100,7 +103,8 @@ export async function practiceWays(actor: Actor): Promise<PracticeWayState[] | n
       const now = await linkedNow(actor, way);
       account = !recorded || !now ? "none" : now === recorded ? "recorded" : "changed";
     }
-    return { way, on: isOn, address: way === "email" ? recorded ?? null : null, account, cannot: isOn ? null : await cannot(actor, way) };
+    const lastDigits = isOn && way === "whatsapp" && account && account !== "none" ? (await whatsAppLinkOf(actor.workspaceId, actor.personId))?.waId.slice(-4) ?? null : null;
+    return { way, on: isOn, address: way === "email" ? recorded ?? null : null, account, ...(lastDigits ? { lastDigits } : {}), cannot: isOn ? null : await cannot(actor, way) };
   }));
 }
 

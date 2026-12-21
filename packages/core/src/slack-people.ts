@@ -14,7 +14,7 @@ import { db } from "./db";
 import { addressIn } from "./mail";
 import { callSlack, SlackError } from "./slack-api";
 import { slackBot, type SlackBot } from "./slack-connection";
-import { isPracticeWorkspace, PRACTICE_HELD } from "./practice";
+import { accountIsPersons, isPracticeWorkspace, PRACTICE_HELD, PRACTICE_NOT_YOURS, PracticeRefused } from "./practice";
 
 /** How long a link code works. */
 const CODE_MINUTES = 10;
@@ -178,6 +178,12 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
   const ws = c?.workspace_id as string;
   if (!c || Date.now() - new Date(c.created_at).getTime() > CODE_MINUTES * 60_000) return null;
   if (!(await isMember(ws, c.person_id))) return null;
+  // A code proves only who typed it: in a Practice Workspace the Slack account must carry the person's own verified address.
+  if (await isPracticeWorkspace(ws)) {
+    const found = await callSlack("users.info", { user: slackUserId }, bot.token).then((r) => r.user as { profile?: { email?: unknown } } | null, () => null);
+    const email = typeof found?.profile?.email === "string" ? found.profile.email : null;
+    if (!(await accountIsPersons(c.person_id as string, [email]))) throw new PracticeRefused(PRACTICE_NOT_YOURS);
+  }
   // That Slack user was someone else here (found by address): now they are the person who proved it.
   const { data: dropped } = await db().from("slack_links").delete().eq("workspace_id", ws).eq("slack_user_id", slackUserId).neq("person_id", c.person_id).select("person_id");
   for (const d of dropped ?? []) await tellDisconnected({ workspaceId: ws, personId: d.person_id as string, service: "slack", accountId: `${bot.teamId}:${slackUserId}` });

@@ -17,7 +17,7 @@ import { tellConnected, tellDisconnected } from "./connection-notices";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { addressIn } from "./mail";
-import { isPracticeWorkspace, PRACTICE_HELD, PracticeRefused, verifiedSignInAddress, wayClosed } from "./practice";
+import { accountIsPersons, isPracticeWorkspace, PRACTICE_HELD, PRACTICE_NOT_YOURS, PracticeRefused, verifiedSignInAddress, wayClosed } from "./practice";
 import { openNames } from "./sealed-columns";
 import { submissionForm } from "./page-data";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -298,7 +298,7 @@ export async function formTeamsLink(formCode: string): Promise<{ linked: boolean
 export type TeamsLinked =
   | ({ outcome: "linked"; workspaceId: string; personId: string } & TeamsSet)
   | ({ outcome: "contact"; workspaceId: string; personId: string } & TeamsConfirmRequest)
-  | { outcome: "refused"; workspaceId: string | null; personId: string | null };
+  | { outcome: "refused"; workspaceId: string | null; personId: string | null; reason?: string };
 
 /** Takes `link <code>` sent to the bot, once, within ten minutes: links a member's account, or asks a Contact to confirm
  * by email. For the core's receiving only. `from` is what the body says, so Microsoft is asked about that account at the
@@ -323,6 +323,8 @@ export async function linkTeamsByCode(from: TeamsAccount, sent: string): Promise
   const account: TeamsAccount = { ...from, tenantId };
   const confirmed = await teamsMember(app, account);
   if (!confirmed || confirmed.userId !== account.userId || confirmed.tenantId !== tenantId) return no();
+  // A code proves only who typed it: in a Practice Workspace the account must carry the person's own verified address.
+  if ((await isPracticeWorkspace(workspaceId)) && !(await accountIsPersons(personId, confirmed.addresses))) return { outcome: "refused", workspaceId, personId, reason: PRACTICE_NOT_YOURS };
   if (c.kind === "form") {
     if (!(await isContact(workspaceId, personId))) return no();
     return { outcome: "contact", workspaceId, personId, ...(await askTeamsContactToConfirm(workspaceId, personId, { ...account, name: confirmed.name })) };

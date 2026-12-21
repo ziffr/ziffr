@@ -119,6 +119,16 @@ export async function wayOpen(workspaceId: string, way: SelfWay): Promise<boolea
   return madeFor !== "" && (await switched(workspaceId, way)) !== undefined && (await isInstallationAdmin({ personId: madeFor }));
 }
 
+/** What a person is told when a code is used by an account that is not theirs (spec 0063). */
+export const PRACTICE_NOT_YOURS = "This account's email is not the address you signed in to Ziffr with, so it was not linked. A Practice Workspace only links your own account: make a new code and send it from your own account.";
+
+/** Whether a chat account is the person's own: one of the addresses the chat app names for it is the address they signed
+ * in to Ziffr with (verified). A code proves only who typed it, so a Practice Workspace asks this as well. Fails closed. */
+export async function accountIsPersons(personId: string, addresses: Array<string | null | undefined>): Promise<boolean> {
+  const own = (await verifiedSignInAddress(personId))?.trim().toLowerCase();
+  return Boolean(own) && addresses.some((a) => typeof a === "string" && a.trim().toLowerCase() === own);
+}
+
 /** Whether a chat way is closed to a person in a Workspace, for the steps before anything is sent (linking an account,
  * answering a link code): the Showcase-only Installation, a Showcase Workspace, or a Practice Workspace where the way is
  * not switched on, or for anyone but its person. Where a message would go is compared again by `heldBack` when it is sent. */

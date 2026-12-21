@@ -114,7 +114,7 @@ async function say(request: TeamsRequest, conversationId: string, text: string):
 async function link(request: TeamsRequest, event: { tenantId: string; conversationId: string; userId: string; code: string }): Promise<void> {
   const result = await linkTeamsByCode({ serviceUrl: request.serviceUrl, tenantId: event.tenantId, conversationId: event.conversationId, userId: event.userId }, event.code);
   if (result.workspaceId && (await wayClosed(result.workspaceId, "teams", result.personId || undefined))) return;
-  await say(request, event.conversationId, result.outcome === "refused" ? TEAMS_LINK_REFUSED : teamsLinkWords(result));
+  await say(request, event.conversationId, result.outcome === "refused" ? result.reason ?? TEAMS_LINK_REFUSED : teamsLinkWords(result));
 }
 
 /** What the HTTP answer to a card's button says: the same words for every one, so it tells nothing about any

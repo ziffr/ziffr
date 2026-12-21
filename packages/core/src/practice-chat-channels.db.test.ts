@@ -21,7 +21,11 @@ import { sendWhatsAppDelivery } from "./whatsapp-send";
 import { workspace } from "./test/db-fixtures";
 import { fakeTeams, TEAMS_SERVICE_URL } from "./test/fake-teams";
 import { fakeWhatsApp } from "./test/fake-whatsapp";
-import { SLACK_SETTINGS } from "./test/fake-slack";
+import { fakeSlack, SLACK_SETTINGS } from "./test/fake-slack";
+import { finishSlackInstall, startSlackInstall } from "./slack-connection";
+import { linkSlackByCode, startSlackLink } from "./slack-people";
+import { PRACTICE_NOT_YOURS } from "./practice";
+import { teamsTenantOf } from "./teams-confirm";
 import { createHmac } from "node:crypto";
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -51,6 +55,7 @@ const queue = async (workspaceId: string, recipient: string, connector: string) 
   const { data } = await db().from("deliveries").insert({ workspace_id: workspaceId, connector, recipient_id: recipient, kind: "notice", subject: "Hello", body: "Hello", mail_state: "queued" }).select("id, mail_state").single();
   return data as { id: number; mail_state: string };
 };
+const mailOf = async (id: string) => (await db().from("profiles").select("email").eq("id", id).single()).data!.email as string;
 const wayRow = async (ws: string, way: string) => (await db().from("practice_ways").select("*").eq("workspace_id", ws).eq("way", way).maybeSingle()).data;
 
 describe("Teams to oneself in a Practice Workspace", () => {
@@ -77,7 +82,7 @@ describe("Teams to oneself in a Practice Workspace", () => {
   it("links the person's own account by a code, records it, and sends only there", async () => {
     const t = await ready();
     await switchPracticeWay(t.inPractice, "teams", true);
-    const own = teams.member({ tenantId: t.tenantId });
+    const own = teams.member({ tenantId: t.tenantId, userPrincipalName: await mailOf(t.me) });
     await say(own, { type: "installationUpdate", action: "add" });
     await say(own, { text: `link ${(await startTeamsLink(t.inPractice)).code}` });
     expect((await myTeamsLink(t.inPractice))!.linked).not.toBeNull();
@@ -92,7 +97,7 @@ describe("Teams to oneself in a Practice Workspace", () => {
   it("sends nothing once the linked account differs from the recorded one", async () => {
     const t = await ready();
     await switchPracticeWay(t.inPractice, "teams", true);
-    const own = teams.member({ tenantId: t.tenantId });
+    const own = teams.member({ tenantId: t.tenantId, userPrincipalName: await mailOf(t.me) });
     await say(own, { type: "installationUpdate", action: "add" });
     await say(own, { text: `link ${(await startTeamsLink(t.inPractice)).code}` });
     await db().from("practice_ways").update({ destination: `${t.tenantId}:someone-else` }).eq("workspace_id", t.practice.id).eq("way", "teams").throwOnError();
@@ -126,7 +131,7 @@ describe("Teams to oneself in a Practice Workspace", () => {
   it("switching off removes the link, the copy of the organisation and the way, and not the real Workspace's connection", async () => {
     const t = await ready();
     await switchPracticeWay(t.inPractice, "teams", true);
-    const own = teams.member({ tenantId: t.tenantId });
+    const own = teams.member({ tenantId: t.tenantId, userPrincipalName: await mailOf(t.me) });
     await say(own, { type: "installationUpdate", action: "add" });
     await say(own, { text: `link ${(await startTeamsLink(t.inPractice)).code}` });
     await switchPracticeWay(t.inPractice, "teams", false);
@@ -197,6 +202,26 @@ describe("WhatsApp to oneself in a Practice Workspace", () => {
     expect(linkError).not.toBeNull();
   });
 
+  it("shares the home's monthly cap: counts a send under the home's id, so the cap is the home's", async () => {
+    const t = await ready();
+    await switchPracticeWay(t.inPractice, "whatsapp", true);
+    await t.say(phone(), codeOf((await startWhatsAppLink(t.inPractice)).url));
+    expect((await wayRow(t.practice.id, "whatsapp"))?.home_workspace_id).toBe(t.real.id);
+    const mark = (await wayRow(t.practice.id, "whatsapp"))!.destination as string;
+    const d = await queue(t.practice.id, t.me, "whatsapp");
+    const claim = (ws: string, cap: number, delivery: number | null = d.id) => db().rpc("claim_whatsapp_send", { p_workspace: ws, p_delivery: delivery, p_recipient: mark, p_per_recipient: 100, p_per_sender: 100, p_cap: cap, p_max_attempts: 5 });
+    const month = new Date().toISOString().slice(0, 7) + "-01";
+    const first = await claim(t.practice.id, 1);
+    expect(first.error).toBeNull();
+    expect(first.data).toMatchObject({ r: "ok" });
+    const homeRow = (await db().from("whatsapp_month_counts").select("sent").eq("workspace_id", t.real.id).eq("month", month).maybeSingle()).data;
+    const ownRow = (await db().from("whatsapp_month_counts").select("sent").eq("workspace_id", t.practice.id).eq("month", month).maybeSingle()).data;
+    expect(homeRow?.sent).toBe(1);
+    expect(ownRow).toBeNull();
+    expect((await claim(t.practice.id, 1, (await queue(t.practice.id, t.me, "whatsapp")).id)).data).toMatchObject({ r: "cap" });
+    expect((await claim(t.real.id, 1, null)).data).toMatchObject({ r: "cap" });
+  });
+
   it("switching off removes the practice link and keeps the real Workspace's connection", async () => {
     const t = await ready();
     await switchPracticeWay(t.inPractice, "whatsapp", true);
@@ -265,5 +290,114 @@ describe("Slack on the install the person already has", () => {
     expect(error).not.toBeNull();
     const { error: byAddress } = await db().from("slack_links").insert({ workspace_id: t.practice.id, person_id: t.me, team_id: "T1", slack_user_id: "U1", matched_by: "email" });
     expect(byAddress).not.toBeNull();
+  });
+});
+
+describe("A code proves only who typed it: the account must be the person's own", () => {
+  let slack: Awaited<ReturnType<typeof fakeSlack>>;
+  beforeAll(async () => { slack = await fakeSlack(); });
+  afterAll(async () => { await slack.stop(); });
+
+  it("links a Slack account with the person's verified address, and refuses a colleague who uses the code", async () => {
+    const t = await both();
+    slack.newTeam();
+    const state = new URL(await startSlackInstall(t.inReal)).searchParams.get("state")!;
+    expect(await finishSlackInstall(t.inReal, { code: "code-1234567890", state })).toBe("connected");
+    await switchPracticeWay(t.inPractice, "slack", true);
+    const bot = (await slackBot(t.practice.id))!;
+    const colleague = slack.user(`colleague-${randomUUID().slice(0, 6)}@example.test`);
+    await expect(linkSlackByCode(bot, colleague, (await startSlackLink(t.inPractice)).code)).rejects.toThrow(PRACTICE_NOT_YOURS);
+    expect((await db().from("slack_links").select("slack_user_id").eq("workspace_id", t.practice.id)).data).toEqual([]);
+    const own = slack.user((await mailOf(t.me)).toUpperCase());
+    expect(await linkSlackByCode(bot, own, (await startSlackLink(t.inPractice)).code)).not.toBeNull();
+    expect((await db().from("slack_links").select("slack_user_id").eq("workspace_id", t.practice.id)).data).toEqual([{ slack_user_id: own }]);
+  });
+
+  describe("Teams", () => {
+    let teams: Awaited<ReturnType<typeof fakeTeams>>;
+    beforeAll(async () => { teams = await fakeTeams(); });
+    afterAll(async () => { await teams.stop(); });
+    type Chat = ReturnType<typeof teams.member>;
+    const say = (c: Chat, change: Record<string, unknown>) => receiveTeamsActivity({ serviceUrl: TEAMS_SERVICE_URL }, teams.activity({ conversation: { id: c.conversationId, tenantId: c.tenantId, conversationType: "personal" }, from: { id: c.userId }, ...change }));
+    async function ready() {
+      const t = await both();
+      const tenantId = randomUUID(); organisations.push(tenantId);
+      await say(teams.member({ tenantId }), { text: `connect ${(await startTeamsConnect(t.inReal)).code}` });
+      await switchPracticeWay(t.inPractice, "teams", true);
+      return { ...t, tenantId };
+    }
+
+    it("refuses a colleague who uses the owner's code, and links the account with the person's own address", async () => {
+      const t = await ready();
+      const colleague = teams.member({ tenantId: t.tenantId, userPrincipalName: `colleague-${randomUUID().slice(0, 6)}@example.test` });
+      await say(colleague, { type: "installationUpdate", action: "add" });
+      await say(colleague, { text: `link ${(await startTeamsLink(t.inPractice)).code}` });
+      expect((await myTeamsLink(t.inPractice))!.linked).toBeNull();
+      expect(await wayRow(t.practice.id, "teams")).toMatchObject({ destination: null });
+      expect(teams.calls.some((c) => c.body.includes(PRACTICE_NOT_YOURS.slice(0, 30)))).toBe(true);
+      const own = teams.member({ tenantId: t.tenantId, userPrincipalName: await mailOf(t.me) });
+      await say(own, { type: "installationUpdate", action: "add" });
+      await say(own, { text: `link ${(await startTeamsLink(t.inPractice)).code}` });
+      expect((await myTeamsLink(t.inPractice))!.linked).not.toBeNull();
+    });
+
+    it("holds the practice Teams send once the person is no Admin of the home, or the home loses Teams", async () => {
+      const t = await ready();
+      const own = teams.member({ tenantId: t.tenantId, userPrincipalName: await mailOf(t.me) });
+      await say(own, { type: "installationUpdate", action: "add" });
+      await say(own, { text: `link ${(await startTeamsLink(t.inPractice)).code}` });
+      expect(await practiceHome(t.practice.id, "teams")).toBe(t.real.id);
+      expect(await teamsTenantOf(t.practice.id)).toBe(t.tenantId);
+      // Another Owner takes over, then the person is only a member of the home.
+      await t.real.person("owner");
+      await db().from("memberships").update({ role: "member" }).eq("workspace_id", t.real.id).eq("user_id", t.me).throwOnError();
+      expect(await practiceHome(t.practice.id, "teams")).toBeNull();
+      expect(await teamsTenantOf(t.practice.id)).toBeNull();
+      const d = await queue(t.practice.id, t.me, "teams");
+      expect(await sendTeamsDelivery(d.id)).not.toBe("sent");
+      expect(cards(teams, own)).toHaveLength(0);
+    });
+
+    it("sends nothing when the home's Teams connection is gone or points at another organisation", async () => {
+      const t = await ready();
+      const own = teams.member({ tenantId: t.tenantId, userPrincipalName: await mailOf(t.me) });
+      await say(own, { type: "installationUpdate", action: "add" });
+      await say(own, { text: `link ${(await startTeamsLink(t.inPractice)).code}` });
+      await db().from("teams_connections").update({ tenant_id: randomUUID() }).eq("workspace_id", t.real.id).throwOnError();
+      expect(await teamsTenantOf(t.practice.id)).toBeNull();
+      const d = await queue(t.practice.id, t.me, "teams");
+      expect(await sendTeamsDelivery(d.id)).not.toBe("sent");
+      expect(cards(teams, own)).toHaveLength(0);
+    });
+    const cards = (tm: typeof teams, c: Chat) => tm.calls.filter((call) => call.path === `/emea/v3/conversations/${encodeURIComponent(c.conversationId)}/activities` && call.body.includes("Hello"));
+  });
+});
+
+describe("A home that is closed, importing or has blocked the person lends nothing", () => {
+  const saved: Record<string, string | undefined> = {};
+  beforeAll(() => { for (const [k, v] of Object.entries(SLACK_SETTINGS)) { saved[k] = process.env[k]; process.env[k] = v; } });
+  afterAll(() => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
+  const setup = async () => {
+    const t = await both();
+    await db().from("slack_installations").insert({ workspace_id: t.real.id, team_id: `T${Math.random().toString(36).slice(2, 9).toUpperCase()}`, team_name: "Acme", app_id: "A0TEST1", bot_user_id: "UBOT123", bot_token: sealSecret("xoxb-test-token-0123456789", slackBotContext(t.real.id)), scopes: "chat:write", installed_by: t.me }).throwOnError();
+    await switchPracticeWay(t.inPractice, "slack", true);
+    expect(await practiceHome(t.practice.id, "slack")).toBe(t.real.id);
+    return t;
+  };
+  it("is no home while closed by an administrator", async () => {
+    const t = await setup();
+    await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString() }).eq("id", t.real.id).throwOnError();
+    expect(await practiceHome(t.practice.id, "slack")).toBeNull();
+  });
+  it("is no home while importing", async () => {
+    const t = await setup();
+    await db().from("workspaces").update({ importing_at: new Date().toISOString() }).eq("id", t.real.id).throwOnError();
+    expect(await practiceHome(t.practice.id, "slack")).toBeNull();
+  });
+  it("is no home once the person is blocked in it", async () => {
+    const t = await setup();
+    const authId = (await db().from("profiles").select("auth_user_id").eq("id", t.me).single()).data!.auth_user_id as string;
+    await db().auth.admin.updateUserById(authId, { ban_duration: "1h" });
+    expect(await practiceHome(t.practice.id, "slack")).toBeNull();
   });
 });

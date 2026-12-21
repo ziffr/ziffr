@@ -15,6 +15,7 @@ const NAME = { email: "Email", slack: "Slack", teams: "Microsoft Teams", telegra
 function standing(s: PracticeWayState): string {
   if (!s.on) return s.cannot ?? "Off: your messages stay in the Outbox.";
   if (s.way === "email") return `On: your own messages go to ${s.address}.`;
+  if (s.account === "recorded" && s.lastDigits) return `On: your own messages go to the WhatsApp number ending in ${s.lastDigits}. Not yours? Switch it off.`;
   if (s.account === "recorded") return `On: your own messages go to the ${NAME[s.way]} account you linked.`;
   if (s.account === "changed") return `On, but you linked another ${NAME[s.way]} account since, so nothing is sent. Switch it off and on to use the new one.`;
   if (s.way === "slack") return "On. Now link your own Slack account with a code (it uses the Slack you already connected in your own Workspace).";

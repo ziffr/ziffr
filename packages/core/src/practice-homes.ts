@@ -6,14 +6,18 @@
 // the person is still an Owner or Admin of the home and the home is an ordinary Workspace. The home is checked afresh
 // every time; nothing here is trusted from a browser or a message.
 import { db } from "./db";
+import { personBlockedIn } from "./user-block";
 import { isShowcaseWorkspace, practiceFor, wayOpen } from "./practice";
 
 /** The ways whose connection a Practice Workspace borrows from a real Workspace of its person. */
-export type HomedWay = "slack" | "whatsapp";
+export type HomedWay = "slack" | "teams" | "whatsapp";
 
 /** Whether this Workspace is an ordinary one where the person is an Owner or Admin, so it may serve as a home. */
 async function mayBeHome(homeId: string, personId: string): Promise<boolean> {
   if ((await practiceFor(homeId)) !== null || (await isShowcaseWorkspace(homeId))) return false;
+  // Not a closed or importing Workspace, and not one the person is blocked in (an Organisation Block, spec 0114).
+  const { data: home } = await db().from("workspaces").select("importing_at, closed_by_admin_at").eq("id", homeId).maybeSingle();
+  if (!home || home.importing_at || home.closed_by_admin_at || (await personBlockedIn(personId, homeId))) return false;
   const { data } = await db().from("memberships").select("role").eq("workspace_id", homeId).eq("user_id", personId).maybeSingle();
   return data?.role === "owner" || data?.role === "admin";
 }
