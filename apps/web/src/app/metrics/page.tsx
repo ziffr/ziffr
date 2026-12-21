@@ -4,7 +4,7 @@ import { LinkPressed } from "@/components/link-pressed";
 import { Suspense } from "react";
 import { FromAPack } from "@/components/from-a-pack";
 import { Check, CircleDot, FileUp, Search, Sigma, X } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { ButtonGroup, buttonGroupItem } from "@/components/ui/button-group";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
@@ -270,7 +270,6 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
               {showArchived && <input type="hidden" name="show" value="archived" />}
               <Search aria-hidden className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
               <Input type="search" name="q" defaultValue={q} maxLength={SEARCH_MAX} aria-label="Search Metrics" placeholder="Search Metrics" className="min-w-0 flex-1 pl-9 max-md:h-11 max-md:text-base" />
-              <Button type="submit" className="sr-only">Search</Button>
             </form>
             {/* From 768 px a pill for each filter sits in this line, with the order; below that they are in the Filters sheet. */}
             <div className="flex items-center gap-2 max-md:hidden">
