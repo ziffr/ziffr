@@ -12,6 +12,7 @@ import * as whatsappConnection from "@ziffr/core/whatsapp-connection";
 import * as whatsappPeople from "@ziffr/core/whatsapp-people";
 import * as whatsappTemplates from "@ziffr/core/whatsapp-templates";
 import * as practiceWays from "@ziffr/core/practice-ways";
+import * as practiceSamples from "@ziffr/core/practice-samples";
 import * as testMessage from "@ziffr/core/test-message";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -26,6 +27,11 @@ import * as demo from "@ziffr/core/demo-channels";
 import type { ConnectorId, PreferenceKind } from "@ziffr/core/connectors/index";
 
 const done = () => revalidatePath("/", "layout");
+
+/** Sends the person one sample message on Slack or Telegram from their Practice Workspace; the core checks the kind and who may. */
+export async function sendPracticeSample(kind: string) {
+  return attempt(async () => practiceSamples.sendPracticeSample(await currentActor(), kind));
+}
 
 /** Switches a way to oneself on or off in a Practice Workspace (spec 0063; the core decides who may, and checks the way). */
 export async function setPracticeWay(way: string, on: boolean) {

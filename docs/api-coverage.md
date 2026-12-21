@@ -467,6 +467,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `practiceWays` (practice-ways.ts): what Send to yourself shows its person on the Connectors page of a Practice Workspace
 - `switchPracticeWay` (practice-ways.ts): switching on or off at the screen what a Practice Workspace may send to its own person; a key never does
 - `switchOffPracticeWays` (practice-ways.ts): Start over switching every way off before it deletes
+- `involvePerson` (practice-involve.ts): part of copying the demo into a person's own Practice Workspace; not an operation of its own
+- `sendPracticeSample` (practice-samples.ts): a button at the screen that messages the person of a Practice Workspace on their own chat app; a key never sends it
 - `createInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `updateInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `setInstallationAnnouncementActive` (installation-announcements.ts): Installation administration

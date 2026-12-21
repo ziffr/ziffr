@@ -11,6 +11,7 @@ import { appsView } from "./apps-data";
 import { APP_LABEL, TAP, type ChannelId } from "./channel-row";
 import { OptedOutNote } from "./opted-out";
 import { PracticeSwitch } from "./practice-panel";
+import { PracticeSamples } from "./practice-samples";
 import { Row, Rows } from "./rows";
 
 export default async function ConnectorsPage({ searchParams }: { searchParams: Promise<{ account?: string }> }) {
@@ -27,6 +28,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
     <div className="layout-reading space-y-3">
       <p className="text-sm text-muted-foreground">Where Ziffr reaches you and your team.</p>
       {toYourself && <p className="max-w-prose text-sm text-muted-foreground">Nothing from a Practice Workspace reaches anyone but you; each way is off until you switch it on.</p>}
+      {toYourself && <PracticeSamples />}
       {optedOut && <OptedOutNote />}
       {apps.length === 0 && <p className="text-sm text-muted-foreground">No chat channel is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
       {apps.length > 0 && (
