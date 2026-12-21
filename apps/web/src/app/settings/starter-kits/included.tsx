@@ -7,6 +7,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { Activity, Briefcase, GitBranch, Handshake, Hash, Landmark, LayoutDashboard, LifeBuoy, Package, Presentation, Repeat, Server, ShoppingBag, TrendingUp, Trophy, Truck, Users, Workflow, type LucideIcon } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
+import { Button } from "@/components/ui/button";
 import { installIncludedPackFile, readIncludedPackFile, readIncludedUpdatePlan, updateIncludedPackFile } from "@/app/pack-actions";
 import type { IncludedPackCard } from "@ziffr/core/included-pack-cards";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -110,7 +111,7 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
                   {!p.installed && (setsUp(p.brings.map((b) => b.kind))
                     // The guided set-up is loaded as a whole page; its first screen is the preview.
                     ? <a href={packSetUpPath(p.id)} className={cn(USE, "ml-auto")}>Use this Starter Kit<span className="sr-only">: {p.name}</span></a>
-                    : <button type="button" aria-haspopup="dialog" aria-disabled={pending || undefined} className={cn(USE, "ml-auto aria-disabled:opacity-50")} onClick={() => { if (!pending) preview(p.id); }}>Preview with Sample Data<span className="sr-only">: {p.name}</span></button>)}
+                    : <Button type="button" aria-haspopup="dialog" aria-disabled={pending || undefined} className={cn(USE, "ml-auto aria-disabled:opacity-50")} onClick={() => { if (!pending) preview(p.id); }}>Preview with Sample Data<span className="sr-only">: {p.name}</span></Button>)}
                 </div>
               </div>
               {/* Above the stretched action, so that it opens here. */}
