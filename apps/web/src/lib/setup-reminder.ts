@@ -3,7 +3,8 @@
 import { setupReminderFor, type SetupReminder } from "@ziffr/core/onboarding-reminders";
 import type { Actor } from "@ziffr/core/actor";
 
-/** The reminder to show on this page, or null when `quiet` or when there is none. */
-export async function reminderUnlessBusy(actor: Actor, o: { quiet: boolean }): Promise<SetupReminder | null> {
-  return o.quiet ? null : setupReminderFor(actor).catch(() => null);
+/** The reminder to show on this page: none while `busy` (demo, practice, trial, feedback ask, First Steps, Use this pack) says so. */
+export async function reminderUnlessBusy(actor: Actor, busy: [unknown, unknown, { ended?: boolean } | null | undefined, unknown, unknown, unknown]): Promise<SetupReminder | null> {
+  const [demo, practice, trial, ...others] = busy;
+  return demo || practice || trial?.ended || others.some(Boolean) ? null : setupReminderFor(actor).catch(() => null);
 }

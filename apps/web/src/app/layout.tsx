@@ -218,7 +218,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     demo ? null : workspaceDeletionNotice(actor).catch(() => null),
   ]);
   // The Setup Reminder (GLOSSARY: Setup Reminder): never in a visit where the Feedback Prompt is due, nor where the steps are the page.
-  const reminder = await reminderUnlessBusy(actor, { quiet: demo || practice || Boolean(trial?.ended) || Boolean(feedback) || Boolean(atFirstSteps) || Boolean(asks.get("x-ziffr-use-pack")) });
+  const reminder = await reminderUnlessBusy(actor, [demo, practice, trial, feedback, atFirstSteps, asks.get("x-ziffr-use-pack")]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
@@ -253,7 +253,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} />)}
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
-      {reminder && <SetupReminder left={reminder.left} next={reminder.next} isNew={reminder.isNew} />}
+      <SetupReminder reminder={reminder} />
       {overLimit && <OverLimitBar words={overLimit} />}
       {workspaceGoing && <WorkspaceDeletionBar canCancel={actor.role === "owner"} day={new Date(workspaceGoing.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
       <ClosingWorkspacesNotice personId={actor.personId} keyed={!!actor.key} demo={!!demo} workspaceId={workspaceId} />

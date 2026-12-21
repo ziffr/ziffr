@@ -13,8 +13,12 @@ import type { SetupStepId } from "@ziffr/core/setup-steps";
 
 const SESSION_KEY = "ziffr-setup-reminder";
 
-/** The reminder: `isNew` is true when this visit is the one the core counts. */
-export function SetupReminder({ left, next, isNew }: { left: number; next: SetupStepId; isNew: boolean }) {
+/** The reminder, or nothing: `isNew` is true when this visit is the one the core counts. */
+export function SetupReminder({ reminder }: { reminder: { left: number; next: SetupStepId; isNew: boolean } | null }) {
+  return reminder ? <Reminder {...reminder} /> : null;
+}
+
+function Reminder({ left, next, isNew }: { left: number; next: SetupStepId; isNew: boolean }) {
   const path = usePathname();
   const [card, setCard] = useState(false);
   const [gone, setGone] = useState(false);
