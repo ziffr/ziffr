@@ -8,7 +8,7 @@
 import { Check, Download, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition, type MouseEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { clearMadeAnswers, footerOfMadeDeck, renameMadeDeck, saveMadeSlides, themeOfMadeDeck } from "@/app/made-deck-actions";
 import { setDeckFontSet } from "@/app/theme-actions";
@@ -86,6 +86,30 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
         toast.error("Not saved", { description: shown(err) });
       }
     });
+
+  // When the stored deck changes under the form (someone else saved, or this page's own save came back), a field the
+  // person has not touched takes the new stored value, so a later autosave never writes an old value over a newer one.
+  // A field they did touch stays as typed. The form compares only against what is stored, so it sends only real changes.
+  const before = useRef({ description, name, footer });
+  useEffect(() => {
+    const old = before.current;
+    if (old.description === description && old.name === name && old.footer === footer) return;
+    before.current = { description, name, footer };
+    if (description.design !== old.description.design) setDesign((d) => (d === old.description.design ? description.design : d));
+    if (description.emphasis !== old.description.emphasis) setEmphasis((v) => (v === old.description.emphasis ? description.emphasis : v));
+    if (name !== old.name) setDeckName((v) => (v === old.name ? name : v));
+    if (footer !== old.footer) setDeckFooter((v) => (v === (old.footer ?? "") ? (footer ?? "") : v));
+    setEdits((cur) => Object.fromEntries(description.slides.map((s) => {
+      const o = old.description.slides.find((x) => x.id === s.id);
+      const e = cur[s.id];
+      if (!e || !o) return [s.id, { hidden: s.hidden, headline: s.headline ?? "", answers: s.answers.map((a) => a.text) }];
+      return [s.id, {
+        hidden: e.hidden === o.hidden ? s.hidden : e.hidden,
+        headline: e.headline.trim() === (o.headline ?? "") ? (s.headline ?? "") : e.headline,
+        answers: s.answers.map((a, i) => (e.answers[i] ?? "").replace(/\r\n?/g, "\n").trim() === (o.answers[i]?.text ?? "") ? a.text : (e.answers[i] ?? "")),
+      }];
+    })));
+  }, [description, name, footer]);
 
   // What differs from the stored deck. Words are compared as they are stored: trimmed, with plain line ends.
   const slides = description.slides.flatMap((s) => {

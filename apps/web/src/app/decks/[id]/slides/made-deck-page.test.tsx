@@ -197,3 +197,21 @@ describe("a slide card", () => {
     expect(button("Enlarge")).toBeUndefined();
   });
 });
+
+describe("the stored deck changes under the form", () => {
+  it("takes the new stored value for a field not touched, keeps one that was typed, and saves only the typed one", async () => {
+    vi.useFakeTimers();
+    const two = (hidden: boolean, headlineText: string | null): DeckDescription => ({
+      format: "ziffr.deck/1", design: "band", emphasis: "strong",
+      slides: [{ id: "sl_1", type: "questions", metrics: [], options: {}, headline: headlineText, hidden, answers: [{ question: "What next?", text: "", writtenOn: null }] }],
+    });
+    await show(two(false, null));
+    await type(headline(), "Mine");
+    // Someone else hides the slide and the page is shown again with their change.
+    await show(two(true, null));
+    expect(host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.getAttribute("aria-checked") ?? host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toSatisfy((v: unknown) => v === "false" || v === false);
+    expect(headline().value).toBe("Mine");
+    await saved();
+    expect(calls.save.mock.calls[0]![1]).toMatchObject({ slides: [{ id: "sl_1", hidden: true, headline: "Mine" }] });
+  });
+});
