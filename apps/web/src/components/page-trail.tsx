@@ -61,9 +61,10 @@ export function PageTrail({ nav }: { nav?: Nav }) {
   const steps = trailFor(path, names, nav);
   if (steps.length === 0) return null;
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-0">
-      <BackButton nav={nav} />
-      <Breadcrumb>
+    <div className="mb-2 flex items-center gap-x-3">
+      <BackButton className="shrink-0" nav={nav} />
+      {/* A rule between them: Back is a button, not the first step of the path. */}
+      <Breadcrumb className="min-w-0 border-l border-border pl-3">
         <BreadcrumbList>
           {steps.map((s, i) => (
             <Fragment2 key={`${i}-${s.label}`} first={i === 0}>

@@ -19,6 +19,12 @@ describe("RatingLatest", () => {
     expect(text(html)).toContain("Was At risk in Week 49");
     expect(text(html)).not.toMatch(/Set a target|Breakdown|Change vs/);
   });
+  it("draws the quiet Add note link only when given one", () => {
+    const latest = { label: "Week 50", value: 3 };
+    const html = renderToStaticMarkup(<RatingLatest view={status} latest={latest} before={null} addNote={{ href: "/metrics/x/2026-12-07#notes", label: "Week 50" }} />);
+    expect(text(html)).toContain("Add note on Week 50");
+    expect(renderToStaticMarkup(<RatingLatest view={status} latest={latest} before={null} />)).not.toContain("Add note");
+  });
   it("says Not applicable with no ring", () => {
     const html = renderToStaticMarkup(<RatingLatest view={status} latest={{ label: "Week 50", value: -1 }} before={null} />);
     expect(text(html)).toContain("Not applicable");

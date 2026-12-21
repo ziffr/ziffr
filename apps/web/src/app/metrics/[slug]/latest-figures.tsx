@@ -5,10 +5,9 @@ import { attainmentShown, attainmentText, gapText, limitText, summary, type reso
 import { formatValue, POLARITY_LABEL, targetStatus } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import Link from "next/link";
+import { AddNote } from "./add-note";
 import { periodLabel } from "@ziffr/core/periods";
 import type { Metric, YearStart } from "@ziffr/core/types";
-import { StickyNote } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
 import { Change, TargetChip } from "@/components/target-chip";
 import { cn } from "@/lib/utils";
 import { targetNote, type aboutKind } from "./about-total";
@@ -52,7 +51,7 @@ export function LatestFigures({ addNote, canSetTarget, metric, shown, values, ki
         <dl className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Cell label={last ? `Latest, ${periodLabel(last.period, metric.period, yearStart)}` : "Latest"}
             note={last && (unapproved || targetStatus(judgedBy, last.value)) ? <>{unapproved && mark(last.period)}<TargetChip numberStyle={numberStyle} metric={judgedBy} value={last.value} /></> : undefined}
-            foot={addNote && <Link href={addNote.href} className={cn(buttonVariants({ variant: "link", size: "sm" }), "-ml-2.5 min-h-11 md:min-h-8")}><StickyNote aria-hidden /> Add note on {addNote.label}</Link>}>
+            foot={addNote && <AddNote {...addNote} />}>
             {last ? formatValue(metric, last.value, numberStyle) : "–"}
           </Cell>
           <Cell label={prev ? `Change vs. ${periodLabel(prev.period, metric.period, yearStart)}` : "Change vs. previous period"} note={prev && <span className="fig">{last.value > prev.value ? "+" : ""}{formatValue(metric, last.value - prev.value, numberStyle)}</span>}>
