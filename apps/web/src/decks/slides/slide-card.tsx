@@ -16,7 +16,7 @@ import type { DeckLook, SlideDrawing } from "@ziffr/core/deck-drawing/draw-deck"
 export type SlideEdit = { hidden: boolean; headline: string; answers: string[] };
 
 /** The slide drawn large in a dialog: Escape or Close shuts it, and the preview is the same drawing scaled up. */
-export function EnlargedSlide({ title, slide, look, onClose }: { title: string; slide: SlideDrawing; look: DeckLook; onClose: () => void }) {
+function EnlargedSlide({ title, slide, look, onClose }: { title: string; slide: SlideDrawing; look: DeckLook; onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent size="lg" showCloseButton={false}>
