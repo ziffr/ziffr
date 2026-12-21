@@ -331,3 +331,11 @@ describe("billions (#2269)", () => {
     expect(axisLabels(eur, [0, 500_000_000, 1_000_000_000], 500_000_000, "1,234.5")).toEqual(["0.0 €", "0.5bn €", "1.0bn €"]);
   });
 });
+
+describe("viaWords", () => {
+  it("names the ways, and says nothing for a Metric with no Source", async () => {
+    const { viaWords } = await import("./format");
+    expect(viaWords(["slack", "mail"])).toBe(", via Slack or Mail");
+    expect(viaWords([])).toBe("");
+  });
+});

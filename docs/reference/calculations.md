@@ -80,6 +80,7 @@ Every calculation Ziffr does on values, with its rule in plain words, the code t
 | Long units on a chart | A unit longer than three characters is left off the axis labels and written once beside the chart; shorter ones stay on every label. | `src/format.ts`: `longUnit`, `tickUnit` | — (by hand) | `format.test.ts` |
 | Axes with a Target Range | The value axis covers the data and the target bounds. A target with one bound that would sit at the very edge of the axis gets one step of room, so its band shows. | `src/format.ts`: `targetAxis` | — (by hand) | `format.test.ts` |
 | Dates | "4 Nov 2026", from a day, a timestamp or a Date; "–" for an invalid one. | `src/format.ts`: `formatDate` | — (dates by hand) | `format.test.ts` |
+| A Metric's ways, after its period | ", via Slack or Mail"; nothing for a Metric with no Source. | `src/format.ts`: `viaWords` | — (words only) | `format.test.ts` |
 | The Number Style and units | The four styles, the style a country usually writes, the unit a money Metric starts with, the side a typed unit is usually written on, and the unit an old Snapshot's Metric shows. | `src/number-style.ts`: `isNumberStyle`, `numberStyleForCountry`, `effectiveNumberStyle`, `numberStyleExample`; `src/units.ts`: `moneyUnit`, `keptUnit`, `isUnitPosition`, `suggestedSide` | — (tables) | `number-style.test.ts`, `format.test.ts`, `units.test.ts` |
 
 ## Analyses and exports
