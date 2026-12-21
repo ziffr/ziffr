@@ -29,7 +29,7 @@ describe("example 1: the gross margin in October, and why it dropped (MCP)", () 
   });
 
   it("has Mia's Alert on it, below 95 % of the target, armed (firing is not seeded)", async () => {
-    const { data } = await db().from("alerts").select("person_id, kind, level, state").eq("workspace_id", DEMO_WORKSPACE_ID).single();
+    const { data } = await db().from("alerts").select("person_id, kind, level, state").eq("workspace_id", DEMO_WORKSPACE_ID).eq("person_id", "mia").eq("kind", "share_of_target").single();
     expect(data).toEqual({ person_id: "mia", kind: "share_of_target", level: "95", state: "armed" });
   });
 

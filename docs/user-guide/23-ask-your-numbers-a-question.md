@@ -126,7 +126,7 @@ And often:
 
 That last pair may surprise you: surely soup sells when it is cold. But both simply follow the time of year. With two years of months and a clear yearly pattern in each, Ziffr sets the season aside, and two numbers that only share the season come out as "can't tell".
 
-**The chart.** Two lines over time, each with its own scale, and a second picture with one dot for each period. Dots that climb from left to right mean the two rose together; dots that fall mean one rose as the other sank; a shapeless cloud means neither. Where Ziffr compared changes, the pictures show changes too.
+**The chart.** Two lines over time, each with its own scale, and a second picture with one dot for each period. Each axis of that picture carries its Metric's name, and a line below says what a dot is, such as "Each dot is the change in one month." Dots that climb from left to right mean the two rose together; dots that fall mean one rose as the other sank; a shapeless cloud means neither. Where Ziffr compared changes, the pictures show changes too.
 
 **When not to trust it.** Going together is not one causing the other. A single odd month can carry the whole result; Ziffr then says the result is pulled by 1 month. Where both numbers grow or fall steadily, one that changes by nearly the same steps every period cannot be compared, and Ziffr says so. If you suspect a third thing behind both, ask [the question that holds it the same](#do-a-and-b-still-move-together-when-c-is-held-the-same).
 

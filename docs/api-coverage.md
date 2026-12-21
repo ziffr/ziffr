@@ -86,6 +86,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
 - `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
+- `listIncludedPackCards` (included-pack-cards.ts): the pictures on the cards of Ziffr's own Packs, only for the Packs page
 - `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplacePackToStart` (marketplace.ts): the Marketplace
@@ -756,6 +757,7 @@ Ticketed. MCP follows where the ticket says so.
 - `chartNotes` (chart-notes.ts): the marks a chart draws on the screen; Value Notes for programs, #1313
 - `periodValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `currentValueNotes` (value-notes.ts): Value Notes for programs, #1313
+- `currentValueNotesOfMany` (value-notes.ts): Value Notes for programs, #1313
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
 - `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `correctValueNote` (value-notes.ts): Value Notes for programs, #1313

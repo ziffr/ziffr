@@ -209,7 +209,7 @@ Placed on a dashboard, a forecast can be shown by quarter, half-year or year wit
 
 ### Correlation
 
-A dot for each period, placed by the two Metrics' values, and a **Takeaway** behind the Widget's **⋯** menu (**Takeaway…**): one sentence in the Metrics' own words, such as "Visits and Revenue tend to move together over 18 months (strong)."
+A dot for each period, placed by the two Metrics' values (or by their changes, where they were compared by change), with both axes named and a line saying what a dot is, and a **Takeaway** behind the Widget's **⋯** menu (**Takeaway…**): one sentence in the Metrics' own words, such as "Visits and Revenue tend to move together over 18 months (strong)."
 
 - The word in brackets says how clear the link is: **strong**, **moderate**, **weak**, or **can't tell from these numbers**. The last one means the recorded numbers are too few or too mixed to show a link, so do not lean on it; it is an answer too. Read more in [Reading a Takeaway](../guides/reading-a-takeaway.md).
 - Above the sentence, a plain line appears when something about the data makes the reading rough: a few periods far from the rest that pull the result ("without them it reads moderate"), values that are very uneven or repeat a lot, periods with no value that were left out, or a link that was stronger earlier than it has been since. A result with such a line is never called strong.

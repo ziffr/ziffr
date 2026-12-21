@@ -194,13 +194,28 @@ export async function periodValueNotes(actor: Actor, metricId: number, period: s
 /** The current notes of several periods of one Metric, by period, newest first, for a list such as a Metric's history.
  * A period without a note, or whose value this person may not see, is not in the answer. */
 export async function currentValueNotes(actor: Actor, metricId: number, periods: readonly string[]): Promise<Record<string, ShownNote[]>> {
-  const sights = await sightsOf(actor, metricId, periods);
-  if (!sights.size) return {};
-  const entries = await noteEntries(actor.workspaceId, metricId);
-  const standing = [...sights].map(([period, s]) => ({ period, s, threads: noteThreads(entries.filter((e) => e.period_start === period)).filter((t) => stands(s, t)) })).filter((x) => x.threads.length);
-  if (!standing.length) return {};
-  const reader = await readerOf(actor);
-  return Object.fromEntries(standing.map((x) => [x.period, x.threads.map((t) => shownNote(x.s, t, reader))]));
+  return (await currentValueNotesOfMany(actor, [{ metricId, periods }]))[metricId] ?? {};
+}
+
+/** `currentValueNotes` for several Metrics at once, by Metric id, for a screen with many charts. The notes of all of them
+ * are one read, and only a Metric that has a note in an asked period costs more. That first read decides nothing: what
+ * leaves is still decided per Metric by `sightsOf`, for this person (AGENTS.md rule 3). */
+export async function currentValueNotesOfMany(actor: Actor, asks: readonly { metricId: number; periods: readonly string[] }[]): Promise<Record<number, Record<string, ShownNote[]>>> {
+  const asked = asks.filter((a) => Number.isSafeInteger(a.metricId) && a.periods.length);
+  if (actor.key || !asked.length) return {};
+  const entries = await noteEntries(actor.workspaceId, [...new Set(asked.map((a) => a.metricId))]);
+  if (!entries.length) return {};
+  let reader: ReturnType<typeof readerOf> | undefined;
+  const found = await Promise.all(asked.map(async ({ metricId, periods }) => {
+    const own = entries.filter((e) => e.metric_id === metricId);
+    const noted = new Set(own.map((e) => e.period_start));
+    const sights = await sightsOf(actor, metricId, periods.filter((p) => noted.has(p)));
+    const standing = [...sights].map(([period, s]) => ({ period, s, threads: noteThreads(own.filter((e) => e.period_start === period)).filter((t) => stands(s, t)) })).filter((x) => x.threads.length);
+    if (!standing.length) return null;
+    const read = await (reader ??= readerOf(actor));
+    return [metricId, Object.fromEntries(standing.map((x) => [x.period, x.threads.map((t) => shownNote(x.s, t, read))]))] as const;
+  }));
+  return Object.fromEntries(found.filter((x) => x !== null));
 }
 
 /** Every note of one Metric that stands for this person, as threads, each by the same sight rule as the screen (`sightsOf`

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { axisLabels, compactValue, formatChange, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, longUnit, tickUnit, targetAxis, targetStatus, targetText, type ValueUnit } from "./format";
+import { axisLabels, changesInPoints, compactValue, formatChange, formatPoints, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, longUnit, tickUnit, targetAxis, targetStatus, targetText, type ValueUnit } from "./format";
 import { NUMBER_STYLES, type NumberStyle } from "./number-style";
 import { readNumber } from "./numbers";
 import { metric } from "./test/fixtures";
@@ -82,6 +82,20 @@ describe("compactValue", () => {
   });
   it("writes a dash for a value that is not finite", () => {
     expect(compactValue(eur, Infinity, "1,234.5")).toBe("–");
+  });
+});
+
+describe("a change of a share", () => {
+  it("is said in points only for a Metric whose values are percentages", () => {
+    expect(changesInPoints({ format: "percent" })).toBe(true);
+    expect(changesInPoints({ unit: "%" })).toBe(true);
+    expect(changesInPoints({ format: "number", unit: "€" })).toBe(false);
+    expect(changesInPoints({})).toBe(false);
+  });
+  it("writes signed points in the Number Style", () => {
+    expect(formatPoints(-28.6, 1, "1,234.5")).toBe("−28.6 pts");
+    expect(formatPoints(1, 1, "1.234,5")).toBe("+1,0 pts");
+    expect(formatPoints(0, 0, "1,234.5")).toBe("±0 pts");
   });
 });
 

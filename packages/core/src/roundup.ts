@@ -10,10 +10,10 @@ import { db } from "./db";
 import { latestOfEach } from "./display-periods";
 import { changePct, difference } from "./exact";
 import { yearStartOf } from "./fiscal-year";
-import { formatChange, formatValue } from "./format";
 import { listable } from "./hidden-filter";
 import { myHeadsUps } from "./heads-up-state";
 import type { NumberStyle } from "./number-style";
+import { changesInPoints, formatChange, formatPoints, formatValue } from "./format";
 import { periodStart, shiftPeriod, periodEnd, type YearStart } from "./periods";
 import { readKept, recipeMetricIds, recipeName, readRecipe } from "./pinned-analysis";
 import { openRows } from "./sealed-columns";
@@ -41,7 +41,8 @@ export type RoundupMoved = RoundupMetric & {
   valueText: string;
   /** The value of the period before the latest one, or null (then nothing moved can be said). */
   previous: number | null;
-  /** The change in per cent against `previous`, exact on the values' text; null where there is none to say (from 0). */
+  /** The change in per cent against `previous`, exact on the values' text; null where there is none to say (from 0, or a
+   * percentage, whose change is in points). `changeText` is the change as written, in per cent or in points. */
   changePct: number | null;
   changeText: string | null;
   direction: "up" | "down" | "same";
@@ -102,6 +103,8 @@ export async function roundupFor(actor: Actor, window?: RoundupWindow): Promise<
   const ids = new Set(own.map((m) => m.id));
 
   const moved: RoundupMoved[] = [];
+  // How big each move is, for the order: per cent, or points for a percentage; from 0 (no per cent) the largest.
+  const size = new Map<RoundupMoved, number>();
   const unusualRows: { m: Metric; period: string; value: number; previous?: number; previousPeriod?: string }[] = [];
   const missing: RoundupMissing[] = [];
   // The last period that is over: a value for it should be in. The current one is still open.
@@ -120,18 +123,20 @@ export async function roundupFor(actor: Actor, window?: RoundupWindow): Promise<
     if (!before || !inWindow) continue;
     const abs = difference(last.value, before.value);
     if (abs === 0) continue;
-    const pct = changePct(last.value, before.value);
+    const inPoints = changesInPoints(m);
+    const pct = inPoints ? null : changePct(last.value, before.value);
     const aim = targetFor(m, last.period, targets[m.id]);
     const a = attainment(m, last.value, aim, method);
     // Higher or lower is better says which way is good; with a Target Range there is no better direction.
     const way = m.polarity === "target" ? "neither" : (abs > 0) === (m.polarity === "higher") ? "good" : "wrong";
-    moved.push({
+    const row: RoundupMoved = {
       ...named(m), period: last.period, value: last.value, valueText: formatValue(m, last.value, style), previous: before.value, changePct: pct,
-      changeText: pct === null ? null : formatChange(pct, style), direction: abs > 0 ? "up" : "down", way, attainment: a !== null && attainmentShown(a) ? a : null,
-    });
+      changeText: inPoints ? formatPoints(abs, m.decimals, style) : pct === null ? null : formatChange(pct, style), direction: abs > 0 ? "up" : "down", way, attainment: a !== null && attainmentShown(a) ? a : null,
+    };
+    moved.push(row);
+    size.set(row, inPoints ? Math.abs(abs) : pct === null ? Infinity : Math.abs(pct));
   }
-  // The biggest moves first; a move from 0 (no per cent) counts as the largest.
-  moved.sort((x, y) => (y.changePct === null ? Infinity : Math.abs(y.changePct)) - (x.changePct === null ? Infinity : Math.abs(x.changePct)) || x.name.localeCompare(y.name));
+  moved.sort((x, y) => size.get(y)! - size.get(x)! || x.name.localeCompare(y.name));
   missing.sort((x, y) => x.name.localeCompare(y.name));
 
   const unusual = await unusualOf(ws, unusualRows, { yearStart, style, targets });

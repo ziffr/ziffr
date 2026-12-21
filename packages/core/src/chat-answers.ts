@@ -12,9 +12,9 @@ import { figuresMentioned, periodsNamed, periodWordsIn, type CaptureFigure } fro
 import { attainment, attainmentShown, attainmentText, targetFor } from "./compare";
 import { db } from "./db";
 import { latestOfEach } from "./display-periods";
-import { changePct } from "./exact";
+import { changePct, difference } from "./exact";
 import { yearStartOf } from "./fiscal-year";
-import { formatChange, formatValue } from "./format";
+import { changesInPoints, formatChange, formatPoints, formatValue } from "./format";
 import { listable } from "./hidden-filter";
 import { periodLabel, shiftPeriod } from "./periods";
 import { scaleOf, stepLabel } from "./rating-scale";
@@ -205,7 +205,8 @@ export async function oneMetricAnswer(actor: Actor, metricId: number | null, per
     const before = points.find((p) => p.period === shiftPeriod(period, metric.period, -1));
     if (before) {
       const pct = changePct(at.value, before.value);
-      const text = `${formatValue(metric, before.value, context.style)}${pct === null ? "" : ` (${formatChange(pct, context.style)})`}`;
+      const change = changesInPoints(metric) ? formatPoints(difference(at.value, before.value), metric.decimals, context.style) : pct === null ? null : formatChange(pct, context.style);
+      const text = `${formatValue(metric, before.value, context.style)}${change === null ? "" : ` (${change})`}`;
       lines.push(`${say(language, "Period before", "Vorperiode")}: ${text}`);
     }
     const aim = targetFor(metric, period, targets[metric.id]);

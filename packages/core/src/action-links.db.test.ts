@@ -318,6 +318,41 @@ describe("the hardening of part 1 (#1877)", () => {
     expect(await makeActionLink(b.w.id, b.actionId, b.sara)).toBeNull();
   });
 
+  it("works until the first Away day, and stays ended after it, however the dates change", async () => {
+    const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const at = (n: number) => new Date(Date.now() + n * 864e5);
+    const { w, ben, link } = await question();
+    // Dates ahead end nothing: the link opens today and no longer from the first day, also after the dates are over.
+    await setAway(w.actor(ben), ben, day(2), day(3));
+    await opens(link.code);
+    expect(await openActionLink(link.code, ADDR, at(2))).toEqual(gone);
+    expect(await openActionLink(link.code, ADDR, at(5))).toEqual(gone);
+    // Moved and cleared before they begin: the link is as it was.
+    await setAway(w.actor(ben), ben, day(3), day(4));
+    await opens(link.code);
+    await setAway(w.actor(ben), ben, null, null);
+    await opens(link.code);
+    expect((await openActionLink(link.code, ADDR, at(5))).status).toBe("ok");
+    // Today ends it at once, and clearing does not bring it back.
+    await setAway(w.actor(ben), ben, day(0), day(1));
+    expect(await openActionLink(link.code, ADDR)).toEqual(gone);
+    await setAway(w.actor(ben), ben, null, null);
+    expect(await openActionLink(link.code, ADDR)).toEqual(gone);
+  });
+
+  it("stays ended when dates that had begun unnoticed are cleared or moved", async () => {
+    const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const { w, ben, link } = await question();
+    await setAway(w.actor(ben), ben, day(2), day(3));
+    // The dates begin with no one touching the link: it was made three days before today, the dates began yesterday.
+    await db().from("action_links").update({ created_at: new Date(Date.now() - 3 * 864e5).toISOString() }).eq("workspace_id", w.id);
+    await db().from("away").update({ starts: day(-1), ends: day(0) }).eq("user_id", ben);
+    await setAway(w.actor(ben), ben, day(5), day(6));
+    expect(await openActionLink(link.code, ADDR)).toEqual(gone);
+    await setAway(w.actor(ben), ben, null, null);
+    expect(await openActionLink(link.code, ADDR)).toEqual(gone);
+  });
+
   it("stops when an Approval moves to the next step", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner"); const ada = await w.person("admin"); const bo = await w.person("admin"); const ann = await w.person("member");

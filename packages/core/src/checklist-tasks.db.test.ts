@@ -373,7 +373,6 @@ describe("every reader of actions.metric_id", () => {
     // Each file that reads the `actions` table, and how it treats a Task whose `metric_id` is null. A file that starts
     // reading `actions` and is not listed fails here, so its author has to decide the same.
     const handled: Record<string, string> = {
-      "access.ts": "getCanvasData leaves them out of a Metric's open count; readableActions and threadReader decide who reads them (no Metric: role and Group)",
       "action-state.ts": "changeActionState and announceNewAction tell no Webhook of an Action with no Metric (queueWebhookEvent)",
       "action-links.ts": "opens an Action by its sealed id and refuses one with no Metric (metric_id null)",
       "api-actions.ts": "metric: null and workflow: { id, name }; readable through threadReader with the key's role",
@@ -419,7 +418,7 @@ describe("every reader of actions.metric_id", () => {
       "organisation-removal.ts": "counts the removed person's open Tasks by workspace, assignee and status only, with no Metric join, so a Task with no Metric is counted and no Metric name is read",
       "range-hold.ts": "every query names a Metric (metric_id) and its period: a range task always belongs to a Metric",
       "workflow-engine.ts": "approval and Self-check steps read their own Action by id, and a round's earlier tasks by those two purposes",
-      "workspace-data.ts": "the Actions page and its count: readableActions decides",
+      "workspace-data.ts": "getActions: the Actions page and its count (readableActions decides) and the canvas, where access.ts leaves them out of a Metric's open count",
     };
     const dir = join(__dirname);
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "test" ? [] : walk(join(d, e.name)).map((f) => `${e.name}/${f}`)) : e.name.endsWith(".ts") && !/\.(db\.)?test\.ts$/.test(e.name) ? [e.name] : []));

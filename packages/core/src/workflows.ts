@@ -8,7 +8,7 @@ import { workspaceCipher } from "./workspace-keys";
 import { db } from "./db";
 import { assertCan, can, Forbidden, type Actor } from "./actor";
 import { assertMembersIn } from "./sharing";
-import { endLinksOf } from "./action-links";
+import { endLinksForAway, endLinksOf } from "./action-links";
 import { assertSubmittersIn } from "./metrics";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
 import type { SentBackBatch } from "./range-hold";
@@ -550,13 +550,21 @@ export async function setAway(actor: Actor, personId: string, starts: string | n
   // A visitor of the demo sets Away from today for at most 30 days, ending within 90 (spec 0051); the database holds the same rule.
   const tooLong = starts && ends && actor.workspaceId === DEMO_WORKSPACE_ID && visitHeaders() ? demoAwayRefusal(starts, ends, new Date()) : null;
   if (tooLong) throw new Forbidden(tooLong);
+  const links = actor.workspaceId !== DEMO_WORKSPACE_ID;
+  // Dates that had begun have ended the links from before them; that holds on after the dates are gone (spec 0085).
+  if (links) {
+    const { data: before, error } = await db().from("away").select("starts").eq("user_id", personId).maybeSingle();
+    if (error) throw new Error("Ziffr could not read who is Away.", { cause: error });
+    if (before) await endLinksForAway(personId, String(before.starts), true);
+  }
   await db().from("away").delete().eq("user_id", personId);
   // Who set it is kept: Away is global, and filling in for someone opens only for Away set by them or by an Owner or Admin
   // of the Metric's Workspace (spec 0046).
   if (starts && ends) {
     await db().from("away").insert({ user_id: personId, starts, ends, set_by: actor.personId });
-    // Their Stand-in takes over: links made before end, and while they are Away none opens (spec 0085).
-    if (actor.workspaceId !== DEMO_WORKSPACE_ID) await endLinksOf(personId, "away");
+    // Their Stand-in takes over from the first day: links made before end then, and while they are Away none opens (spec
+    // 0085). Dates still ahead end nothing now; opening a link checks them.
+    if (links) await endLinksForAway(personId, starts);
   }
   // Dates only, never a reason. In the Workspace the actor acts in.
   await audit(actor, { kind: starts && ends ? "away.set" : "away.cleared", object: { type: "person", id: personId }, details: starts && ends ? { from: starts, to: ends } : {} });

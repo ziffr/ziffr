@@ -47,10 +47,11 @@ export function ImportFromFile({ viewer, numberStyle }: { viewer: string; number
     });
   };
   return (
-    <div className="flex max-w-full min-w-0 flex-col items-start sm:items-end">
+    // A quiet, secondary way in: at the right, on a phone on a row of its own.
+    <div className="flex max-w-full min-w-0 flex-col items-end text-right max-sm:w-screen">
       <input ref={input} type="file" accept="application/json,.json" aria-label="Starter Kit file" className="hidden" onChange={(e) => read(e.target.files?.[0])} />
-      <Button variant="outline" className="h-11 sm:h-9" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Import from file</Button>
-      <p className="text-xs text-muted-foreground">PowerPoint or PDF report? <a href={FROM_A_REPORT} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center underline sm:min-h-8">Get the instructions<span className="sr-only"> (opens in a new tab)</span></a></p>
+      <Button variant="ghost" className="h-11 sm:h-9" disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Import from file</Button>
+      <p className="text-xs text-muted-foreground"><a href={FROM_A_REPORT} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-2.5 underline sm:min-h-8">From PowerPoint or PDF?<span className="sr-only"> (opens in a new tab)</span></a></p>
       {problems.length > 0 && (
         <div role="alert" className="w-80 max-w-full rounded-[var(--radius-control)] border border-destructive/40 p-3 text-sm [overflow-wrap:anywhere]">
           <p className="font-medium">This file is not a Starter Kit Ziffr can install:</p>
