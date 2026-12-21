@@ -336,6 +336,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "connector-actions:sendTestMessage",
     "connector-actions:setPracticeWay",
     "connector-actions:sendPracticeSample",
+    "connector-actions:showPracticeMe",
   "connector-actions:setTelegram",
     "connector-actions:slackLinkCode",
     "connector-actions:slackRemindersAgain",

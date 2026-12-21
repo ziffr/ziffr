@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const send = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/app/connector-actions", () => ({ sendPracticeSample: send }));
+vi.mock("@/app/connector-actions", () => ({ sendPracticeSample: send, showPracticeMe: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 import { PracticeSamples } from "./practice-samples";
 
