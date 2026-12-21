@@ -146,9 +146,17 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       {!copy && mayUseMetricFile(actor) && !demo && <p className="mb-4 text-sm text-muted-foreground">Many at once? <Link href="/metrics/new/from-file" className="inline-flex min-h-11 items-center underline sm:min-h-0">Create them from a file</Link></p>}
       <LimitNotes refusal={refusal} note={note} />
       {/* Keyed by the chosen example, so choosing one starts the fields afresh from it. */}
-      <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="space-y-6">
         <input type="hidden" name="from_catalog_id" value={copy ? "" : picked?.id ?? ""} />
         <input type="hidden" name="duplicate_of" value={copy?.duplicateOf ?? ""} />
+        {/* The one place for the actions, as on the Calculated page: the Owner is a line under it, not a second column. */}
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" className="max-sm:min-h-11">{copy ? "Create duplicate" : "Create metric"}</Button>
+            <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">Owner: you ({people.find((p) => p.id === viewer)?.name}). The owner keeps the description up to date and accepts corrections to its values.</p>
+        </div>
         <UnitProvider format={d.format} unit={d.unit} unitPosition={d.unit_position} decimals={d.decimals} money={money} numberStyle={numberStyle} maxDecimals={4} idPrefix="new">
         <div className="space-y-4">
           <Section title="What do you want to follow?">
@@ -253,14 +261,6 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           </Section>
         </div>
         </UnitProvider>
-        <aside className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-          <div className="stock rounded-[var(--radius-card)] p-4 text-sm">
-            <div className="font-medium">Owner</div>
-            <p className="mt-1 text-muted-foreground">You ({people.find((p) => p.id === viewer)?.name}). The owner keeps the description up to date and accepts corrections to its values.</p>
-          </div>
-          <Button type="submit" size="lg" className="w-full">{copy ? "Create duplicate" : "Create metric"}</Button>
-          <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "w-full" })}>Cancel</Link>
-        </aside>
       </form>
     </>
   );
