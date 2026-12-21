@@ -1,11 +1,12 @@
 "use client";
-// The Practice Workspace on the Installation Settings page (spec 0063; GLOSSARY: Practice Workspace, Installation Admin):
-// make it, open it, or start it over after a confirmation. The core checks who may and deletes only the person's own.
+// The Practice Workspace on the Installation Settings page (spec 0063; GLOSSARY: Practice Workspace): make it,
+// open it, start it over or delete it, each after a confirmation. Shown in the person's own profile settings and on the
+// Installation page. The core checks who may and deletes only the person's own.
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { switchWorkspace } from "@/app/auth-actions";
-import { makePracticeWorkspace, startOverPracticeWorkspace } from "@/app/installation-actions";
+import { deletePracticeWorkspace, makePracticeWorkspace, startOverPracticeWorkspace } from "@/app/installation-actions";
 import type { PracticeWorkspaceState } from "@ziffr/core/practice-workspace";
 
 /** The section: what it is, and the buttons for how it stands. `app` is Ziffr's address where this page is at the
@@ -24,6 +25,10 @@ export function PracticeWorkspaceSection({ state, app }: { state: PracticeWorksp
     if (!(await confirm({ title: "Start the Practice Workspace over?", description: "It is deleted with everything you made or changed in it, and its key is destroyed. A fresh copy of the demo takes its place. No other Workspace is touched. This cannot be undone.", confirmLabel: "Delete and start over" }))) return;
     run(() => startOverPracticeWorkspace(id));
   };
+  const remove = async (id: string) => {
+    if (!(await confirm({ title: "Delete the Practice Workspace?", description: "It is deleted with everything you made or changed in it, and its key is destroyed. Nothing takes its place, and none is made again by itself; you can make a new one here whenever you like. No other Workspace is touched. This cannot be undone.", confirmLabel: "Delete" }))) return;
+    run(() => deletePracticeWorkspace(id));
+  };
   return (
     <section id="practice" aria-labelledby="practice-heading" className="scroll-mt-20 space-y-3">
       {dialog}
@@ -36,6 +41,7 @@ export function PracticeWorkspaceSection({ state, app }: { state: PracticeWorksp
             {!workspace && <Button disabled={pending} onClick={() => run(makePracticeWorkspace)} className="min-h-11 sm:min-h-0">Make a Practice Workspace</Button>}
             {workspace?.ready && !app && <Button disabled={pending} onClick={() => run(() => switchWorkspace(workspace.id))} className="min-h-11 sm:min-h-0">Open it</Button>}
             {workspace && <Button variant="outline" disabled={pending} onClick={() => startOver(workspace.id)} className="min-h-11 sm:min-h-0">Start over</Button>}
+            {workspace && <Button variant="outline" disabled={pending} onClick={() => remove(workspace.id)} className="min-h-11 sm:min-h-0">Delete</Button>}
           </div>
           {app && <p className="text-sm">Open it in <a href={app} className="underline underline-offset-2">Ziffr</a>: choose it in the Workspace switcher.</p>}
           {workspace && !workspace.ready && !pending && <p className="text-sm">It is being made. Reload the page in a minute. If it stays like this, Start over works after 15 minutes.</p>}

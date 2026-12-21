@@ -5,6 +5,7 @@
 // closing Workspace gets at once, and what the app shows them meanwhile.
 // Security: an Installation Admin sees counts, never a name of a Metric, a value or a note; the mail names only the
 // Workspace to people who belong to it and never the reason or the person; nothing here changes billing.
+import { practiceWorkspaceIdOf } from "./practice-workspace";
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
 import { mailOn, sendMail, type MailTransport } from "./mail";
@@ -28,7 +29,10 @@ export type OwnedWorkspace = { workspaceId: string; name: string };
 export async function splitOwned(personId: string): Promise<{ sole: OwnedWorkspace[]; coOwned: OwnedWorkspace[]; blockedCoOwned: OwnedWorkspace[] }> {
   const { data: mine, error } = await db().from("memberships").select("workspace_id, workspaces(name)").eq("user_id", personId).eq("role", "owner");
   if (error) throw new ServerFault(FAILED);
-  const ids = (mine ?? []).map((m) => m.workspace_id as string);
+  // The person's own Practice Workspace is deleted with the account by its own step, never as an owned Workspace.
+  const practice = await practiceWorkspaceIdOf(personId);
+  const owned = (mine ?? []).filter((m) => m.workspace_id !== practice);
+  const ids = owned.map((m) => m.workspace_id as string);
   const others = new Set<string>();
   const unblocked = new Set<string>();
   if (ids.length) {
@@ -42,7 +46,7 @@ export async function splitOwned(personId: string): Promise<{ sole: OwnedWorkspa
       if (blocked !== true) unblocked.add(o.workspace_id as string);
     }
   }
-  const rows = (mine ?? []).map((m) => {
+  const rows = owned.map((m) => {
     const w = m.workspaces as unknown as { name: string } | { name: string }[] | null;
     return { workspaceId: m.workspace_id as string, name: (Array.isArray(w) ? w[0]?.name : w?.name) ?? "A Workspace" };
   }).sort((a, b) => a.name.localeCompare(b.name));

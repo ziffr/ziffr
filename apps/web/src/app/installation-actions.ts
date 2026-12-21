@@ -220,13 +220,13 @@ export async function deleteInstallationAnnouncement(id: string): Promise<Result
 
 /** Makes or remakes the person's Practice Workspace and opens it; what went wrong comes back as words. It is the
  * person's own Workspace, not a page of the panel, so it also answers away from the Admin Address (its "Start over"
- * is in the app); the core still takes an Installation Admin only. */
-async function openedPracticeWorkspace(work: (actor: admins.InstallationActor, from: string | null) => Promise<string>): Promise<{ error: string }> {
+ * is in the app); the core takes any real person, for their own Practice Workspace only (spec 0063). */
+async function openedPracticeWorkspace(work: (actor: admins.InstallationActor) => Promise<string>): Promise<{ error: string }> {
   const actor = await signedInActor();
   if (!actor) return { error: "Sign in first." };
   let id: string;
   try {
-    id = await work(actor, (await optionalActor())?.workspaceId ?? null);
+    id = await work(actor);
   } catch (e) {
     return { error: forPeople(e) ?? unforeseen(e) };
   }
@@ -238,14 +238,28 @@ async function openedPracticeWorkspace(work: (actor: admins.InstallationActor, f
   redirect((await atAdminAddress()) ? `${SITE_URL}/` : "/");
 }
 
-/** Makes the Practice Workspace of an Installation Admin and opens it. */
+/** Makes the signed-in person's own Practice Workspace and opens it. */
 export async function makePracticeWorkspace(): Promise<{ error: string }> {
-  return openedPracticeWorkspace((actor, from) => practice.makePracticeWorkspace(actor, from));
+  return openedPracticeWorkspace((actor) => practice.makePracticeWorkspace(actor));
 }
 
 /** Deletes the named Practice Workspace, the person's own, makes a fresh one and opens it. */
 export async function startOverPracticeWorkspace(workspaceId: string): Promise<{ error: string }> {
-  return openedPracticeWorkspace((actor, from) => practice.startOverPracticeWorkspace(actor, String(workspaceId ?? ""), from));
+  return openedPracticeWorkspace((actor) => practice.startOverPracticeWorkspace(actor, String(workspaceId ?? "")));
+}
+
+/** Deletes the named Practice Workspace, the signed-in person's own, with nothing made in its place. */
+export async function deletePracticeWorkspace(workspaceId: string): Promise<{ error: string } | void> {
+  const actor = await signedInActor();
+  if (!actor) return { error: "Sign in first." };
+  try {
+    await practice.deletePracticeWorkspace(actor, String(workspaceId ?? ""));
+  } catch (e) {
+    return { error: forPeople(e) ?? unforeseen(e) };
+  }
+  // A person whose open Workspace it was is moved to another by the cookie lookup; the shell draws again.
+  revalidatePath("/", "layout");
+  redirect("/settings/profile");
 }
 
 // Users and Workspaces (spec 0066; GLOSSARY: User, Blocked User, Trial Workspace): the core checks the Installation

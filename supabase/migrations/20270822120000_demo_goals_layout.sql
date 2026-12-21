@@ -85,17 +85,17 @@ begin
   insert into widgets (workspace_id, owner_id, dashboard_id, saved, title, template, metric_ids, settings, x, y, w, h)
   select demo, 'sara', dash, false, v.title, v.template, coalesce((select array_agg(id) from metrics where workspace_id = demo and slug = v.slug), '{}'::int[]), v.settings, v.x, v.y, v.w, v.h
   from (values
-    ('Goals overview',   'goals-overview',    null::text,              '{"ratingSource":"all"}'::jsonb, 0, 0, 6, 7),
+    ('Goals overview',   'goals-overview',    null::text,              '{"ratingSource":"all"}'::jsonb, 0, 0, 6, 9),
     ('What changed',     'goals-changes',     null,                    '{"ratingSource":"all"}', 6, 0, 6, 7),
-    ('Below target',     'goals-below-target', null,                   '{"ratingSource":"all"}', 0, 7, 6, 8),
+    ('Below target',     'goals-below-target', null,                   '{"ratingSource":"all"}', 0, 9, 6, 8),
     ('Check-in status',  'goals-check-ins',   null,                    '{"ratingSource":"all"}', 6, 7, 6, 7),
-    ('Then and now',     'goals-then-now',    null,                    jsonb_build_object('ratingSource', 'all', 'thenNowScale', five_key), 0, 15, 6, 7),
+    ('Then and now',     'goals-then-now',    null,                    jsonb_build_object('ratingSource', 'all', 'thenNowScale', five_key), 0, 17, 6, 7),
     ('Goals by week',    'goals-heatmap',     null,                    '{"ratingSource":"all","heatmapPeriod":"week"}', 6, 14, 6, 8),
-    ('Team health check', 'goal',             'team-health-check',     '{}', 0, 22, 4, 5),
-    ('Project confidence', 'goal',            'project-confidence',    '{}', 4, 22, 4, 5),
-    ('Sprint goal met',  'goal',              'sprint-goal-met',       '{"scaleAs":"gauge"}', 8, 22, 4, 5),
-    ('Customer satisfaction', 'goal',         'customer-satisfaction', '{"scaleAs":"gauge"}', 0, 27, 4, 5),
-    ('Onboarding experience', 'goal',         'onboarding-experience', '{}', 4, 27, 4, 5)
+    ('Team health check', 'goal',             'team-health-check',     '{}', 0, 24, 4, 5),
+    ('Project confidence', 'goal',            'project-confidence',    '{}', 4, 24, 4, 5),
+    ('Sprint goal met',  'goal',              'sprint-goal-met',       '{"scaleAs":"gauge"}', 8, 24, 4, 5),
+    ('Customer satisfaction', 'goal',         'customer-satisfaction', '{"scaleAs":"gauge"}', 0, 29, 4, 5),
+    ('Onboarding experience', 'goal',         'onboarding-experience', '{}', 4, 29, 4, 5)
   ) as v(title, template, slug, settings, x, y, w, h);
 end $$;
 revoke execute on function prototype_seed_goals() from public, anon, authenticated;
@@ -104,17 +104,17 @@ grant execute on function prototype_seed_goals() to service_role;
 select set_config('ziffr.demo_seed', 'on', true);
 update widgets w set x = v.x, y = v.y, w = v.w, h = v.h
 from (values
-    ('Goals overview', 0, 0, 6, 7),
+    ('Goals overview', 0, 0, 6, 9),
     ('What changed', 6, 0, 6, 7),
-    ('Below target', 0, 7, 6, 8),
+    ('Below target', 0, 9, 6, 8),
     ('Check-in status', 6, 7, 6, 7),
-    ('Then and now', 0, 15, 6, 7),
+    ('Then and now', 0, 17, 6, 7),
     ('Goals by week', 6, 14, 6, 8),
-    ('Team health check', 0, 22, 4, 5),
-    ('Project confidence', 4, 22, 4, 5),
-    ('Sprint goal met', 8, 22, 4, 5),
-    ('Customer satisfaction', 0, 27, 4, 5),
-    ('Onboarding experience', 4, 27, 4, 5)
+    ('Team health check', 0, 24, 4, 5),
+    ('Project confidence', 4, 24, 4, 5),
+    ('Sprint goal met', 8, 24, 4, 5),
+    ('Customer satisfaction', 0, 29, 4, 5),
+    ('Onboarding experience', 4, 29, 4, 5)
 ) as v(title, x, y, w, h)
 where w.title = v.title
   and w.dashboard_id in (select id from dashboards where workspace_id = 'd3e00000-0000-4000-8000-000000000001' and name = 'Goals')

@@ -8,7 +8,7 @@ Whoever runs an Installation has no place to try things. The demo is read-only t
 
 ## Solution
 
-An Installation Admin can make a **Practice Workspace**: a private, ordinary Workspace of their own that starts as a copy of the demo's company, its numbers and its made-up people. Everything works in it, and one rule holds: **nothing reaches anyone but you or an address you entered yourself.** **Start over** deletes it and makes a fresh one.
+Every person (since 2026-12-21; first only an Installation Admin) gets a **Practice Workspace** at first sign-in, on any plan, and can open, start over or delete it themself. It is a private, ordinary Workspace of their own that starts as a copy of the demo's company, its numbers and its made-up people. Everything works in it, and one rule holds: **nothing reaches anyone but you or an address you entered yourself.** **Start over** deletes it and makes a fresh one.
 
 ## The name
 
@@ -16,7 +16,7 @@ An Installation Admin can make a **Practice Workspace**: a private, ordinary Wor
 
 ## User Stories
 
-1. As an Installation Admin, I make a Practice Workspace with one button and find a company in it that has history, dashboards, a deck, Workflows, Themes and people.
+1. As a person, I find, or make,  a Practice Workspace with one button and find a company in it that has history, dashboards, a deck, Workflows, Themes and people.
 2. As them, I install, set up, update and remove Packs there, run Workflows and approvals, take Snapshots and open decks, as anywhere.
 3. As them, after a Pack's Set up, I fill its new Metrics with made-up numbers, so its dashboards and slides show something, year against year included.
 4. As them, I read in the Outbox what would have been sent, and I am certain that nobody else got it.
@@ -29,8 +29,8 @@ An Installation Admin can make a **Practice Workspace**: a private, ordinary Wor
 
 ### Who and where
 
-- Offered to an Installation Admin, signed in, one Practice Workspace each. They are its only Owner and its only real person.
-- Not offered on a demo-only Installation (ADR 0016), nor from inside a Trial Workspace. The demo Workspace and its guard are not changed: the copy only reads the demo.
+- Made at first sign-in for every signed-in real person (not a Guest, a made-up person, a demo visitor or a key), one each; a person who deletes theirs gets none again by themself (`profiles.practice_offered_at`). They are its only Owner and its only real person.
+- Not offered on a demo-only Installation (ADR 0016); a Trial Workspace does not stop it. The demo Workspace and its guard are not changed: the copy only reads the demo.
 - The database records it as `workspaces.practice_for`, the person it was made for. It is set when the row is inserted and can never be added, changed or removed afterwards.
 
 ### Nothing reaches anyone but you or an address you entered yourself
@@ -106,7 +106,7 @@ Database tests for each trigger (a Delivery cannot be queued; each refused table
 
 ## Out of Scope
 
-Answering a message as a made-up person (as the demo's simulated channels do); several Practice Workspaces per person; one for people who are not Installation Admins.
+Answering a message as a made-up person (as the demo's simulated channels do); several Practice Workspaces per person; sending messages to yourself for people who are not Installation Admins (they stay in the Outbox).
 
 ## Decisions taken while writing (the owner may change them)
 
@@ -114,5 +114,5 @@ Answering a message as a made-up person (as the demo's simulated channels do); s
 2. Chat and email to yourself are bound to the address or account you switched them on for; a new one means switching on again.
 3. Emails from it carry no reply address, and sent chat messages are not edited afterwards.
 4. Feedback to the Ziffr team and the Marketplace report link stay off.
-5. One per Installation Admin; it stays theirs if they stop being one, but Start over then needs the role again.
+5. One per person, for everyone; only switching on a way to send to yourself needs an Installation Admin.
 6. There is no "delete and make none": Start over is the only way to remove it.

@@ -191,6 +191,7 @@ const OUTSIDE: readonly string[] = [
   "installation-actions:setInstallationAnnouncementActive",
   "installation-actions:setWorkspaceLimit",
   "installation-actions:startOverPracticeWorkspace",
+  "installation-actions:deletePracticeWorkspace",
   "installation-actions:startReplyTest",
   "installation-actions:startTelegramTest",
   "installation-actions:telegramTestStatus",

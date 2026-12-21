@@ -11,6 +11,7 @@ import { refuseInDemo } from "./demo";
 import { db } from "./db";
 import { isInstallationAdmin, serverAdminAddresses } from "./installation-admins";
 import { erasePerson } from "./erase-person";
+import { practiceWorkspaceIdOf, removePracticeWorkspaceForErasure } from "./practice-workspace";
 import { removeMember } from "./handover";
 import { mailOn, sendMail, type MailTransport } from "./mail";
 import { ServerFault } from "./server-fault";
@@ -86,14 +87,16 @@ export async function planAccountDeletion(actor: Actor): Promise<AccountDeletion
 export async function planFor(personId: string): Promise<AccountDeletionPlan> {
   const { data: mine, error } = await db().from("memberships").select("workspace_id, role, workspaces(name)").eq("user_id", personId);
   if (error) throw new ServerFault(FAILED);
-  const ids = (mine ?? []).map((m) => m.workspace_id as string);
+  // The person's own Practice Workspace is deleted with the account and never blocks it ("you own a Workspace").
+  const practice = await practiceWorkspaceIdOf(personId);
+  const ids = (mine ?? []).map((m) => m.workspace_id as string).filter((id) => id !== practice);
   const sharedIn = new Set<string>();
   if (ids.length) {
     const { data: others, error: e2 } = await db().from("memberships").select("workspace_id").in("workspace_id", ids).neq("user_id", personId).in("role", ["owner", "admin", "member"]);
     if (e2) throw new ServerFault(FAILED);
     for (const o of others ?? []) sharedIn.add(o.workspace_id as string);
   }
-  const rows: PlannedWorkspace[] = (mine ?? []).map((m) => {
+  const rows: PlannedWorkspace[] = (mine ?? []).filter((m) => m.workspace_id !== practice).map((m) => {
     const w = m.workspaces as unknown as { name: string } | { name: string }[] | null;
     const role = m.role as PlannedWorkspace["role"];
     // Shared only when the person is themself an Owner, Admin or Member there and someone else is too.
@@ -323,7 +326,10 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     }
     // Every role is read again before anything is done to the person, so a promotion since the plan stops the run while
     // nothing has happened yet (the removal below still refuses an Owner inside the database's own row lock).
-    const { data: nowOwned, error: eo } = await db().from("memberships").select("workspace_id").eq("user_id", personId).eq("role", "owner").limit(1);
+    const practiceId = await practiceWorkspaceIdOf(personId);
+    let ownedNow = db().from("memberships").select("workspace_id").eq("user_id", personId).eq("role", "owner");
+    if (practiceId) ownedNow = ownedNow.neq("workspace_id", practiceId);
+    const { data: nowOwned, error: eo } = await ownedNow.limit(1);
     if (eo) throw new ServerFault(FAILED);
     if (nowOwned?.length && !withWorkspaces) return await stop("owns_workspace", true);
     // Before anything is done to the person: a Workspace that cannot go (a plan came since, the demo...) ends the request now.
@@ -392,6 +398,8 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       await remember();
     }
     if (!(await stillConfirmed(personId, lease))) return "none";
+    // The person's own Practice Workspace goes first, its ways to send to themself switched off, then the person is erased.
+    await removePracticeWorkspaceForErasure(personId);
     // The address goes with the person, so it is kept sealed for the last email first (nothing is kept without email).
     const notice = await keepAddressForLastEmail(personId);
     // The scan for unmatched intake can be long: each page renews the lease, and a lost lease stops the run.

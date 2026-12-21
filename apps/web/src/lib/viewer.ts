@@ -42,21 +42,31 @@ export const myWorkspaces = cache(async (personId: string) => {
   // The demo is visited, never joined: it is not one of anyone's own workspaces.
   // A Workspace still being filled by an import (spec 0040) is nobody's yet: its Owner reaches it when the job is done.
   // A Workspace an Installation Admin closed is none of theirs either, for as long as it is closed: nobody signs in to it.
-  const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, organisation_id, importing_at, closed_by_admin_at)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at");
+  const { data } = await db.from("memberships").select("role, workspaces!inner(id, name, organisation_id, importing_at, closed_by_admin_at, practice_for)").eq("user_id", personId).neq("workspace_id", DEMO_WORKSPACE_ID).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at");
   // An Organisation Block (spec 0114) takes the Organisation's Workspaces out of this list: nothing else in the app can then open one.
   const { data: paused, error: pausedError } = await db.rpc("organisation_blocks_of", { p_person: personId });
   if (pausedError) throw new Error("Ziffr could not check this account. Try again in a moment."); // fail closed: an unread block never means "not blocked"
   const pausedBy = new Set(((paused ?? []) as { organisation_id: string }[]).map((o) => o.organisation_id));
   return (data ?? []).filter((m) => !pausedBy.has((m.workspaces as unknown as { organisation_id: string }).organisation_id))
-    .map((m) => ({ ...(m.workspaces as unknown as { id: string; name: string }), role: m.role as WorkspaceRoleName }));
+    .map((m) => { const w = m.workspaces as unknown as { id: string; name: string; practice_for: string | null }; return { ...w, practice: w.practice_for !== null, role: m.role as WorkspaceRoleName }; });
 });
+
+/** The workspaces that are not the person's Practice Workspace: what "has a Workspace" means for First Steps and the default
+ * choice. Someone with only a Practice Workspace still has to make their first real one. */
+export async function myRealWorkspaces(personId: string) {
+  return (await myWorkspaces(personId)).filter((w) => !w.practice);
+}
 
 /** The workspace being looked at: the one chosen, if the person belongs to it, else their first. Someone with no
  * workspace yet is sent to create one. Once per request. */
 export const currentWorkspaceId = cache(async (): Promise<string> => {
   if (await isDemo()) return DEMO_WORKSPACE_ID;
   const mine = await myWorkspaces(await viewerId());
-  if (!mine.length) {
+  const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value;
+  // A Practice Workspace is never the default: it is opened by choice (the switcher, or its own button), so a person who has
+  // only that one is still sent to make a first Workspace of their own.
+  const real = mine.filter((w) => !w.practice);
+  if (!real.length && !mine.some((w) => w.id === chosen && w.practice)) {
     // Someone whose Workspaces are all closed is told so, with whom to ask, not sent to make a new one.
     const person = await viewerId();
     if ((await closedWorkspacesOf(person)).length) redirect("/closed");
@@ -66,8 +76,7 @@ export const currentWorkspaceId = cache(async (): Promise<string> => {
     if ((paused ?? []).length) redirect("/paused");
     redirect("/welcome");
   }
-  const chosen = (await cookies()).get(WORKSPACE_COOKIE)?.value;
-  return (mine.find((w) => w.id === chosen) ?? mine[0]).id;
+  return (mine.find((w) => w.id === chosen) ?? real[0]).id;
 });
 
 /** The signed-in person acting in one of their workspaces named in a form (the consent screen, spec 0023), never
@@ -88,7 +97,7 @@ export async function optionalActor(): Promise<Actor | null> {
   if (!(await isDemo())) {
     if (await showcaseVisit()) return currentActor();
     const user = await sessionUser();
-    if (!user || !(await myWorkspaces(await personFor(user))).length) return null;
+    if (!user || !(await myRealWorkspaces(await personFor(user))).length) return null;
   }
   return currentActor();
 }

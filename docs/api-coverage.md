@@ -300,6 +300,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `unmuteMetric` (heads-up-state.ts): a person's own mute taken off (spec 0041, ticket 14); the Heads-up list is for the app until the API is built for it
 - `mutedMetrics` (heads-up-state.ts): the Metrics a person muted, for their settings page (spec 0041, ticket 14); the Heads-up list is for the app until the API is built for it
 - `pinnedDashboards` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
+- `dashboardLayouts` (dashboard-layouts.ts): the wireframe and widget count of the Dashboards list cards, a screen-only picture; the API has its own dashboard reads
 - `pinDashboard` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `unpinDashboard` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
 - `setPinnedOrder` (pinned-dashboards.ts): one's own sidebar of pinned dashboards
@@ -462,9 +463,6 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `tipsResults` (tips-results.ts): counts of Tips sent and done, on the Installation Admin's Usage page (spec 0091); Installation administration, never a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
 - `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
-- `practiceWorkspaceState` (practice-workspace.ts): what the Installation Settings page shows of an Installation Admin's own Practice Workspace
-- `makePracticeWorkspace` (practice-workspace.ts): Installation administration at the screen; a key never makes a Workspace
-- `startOverPracticeWorkspace` (practice-workspace.ts): deletes a Workspace, after a confirmation at the screen; a key never does
 - `fillSetUpNumbers` (practice-fill.ts): made-up numbers, asked at the screen by the person of a Practice Workspace; a key never writes them
 - `practiceWays` (practice-ways.ts): what Send to yourself shows its person on the Connectors page of a Practice Workspace
 - `switchPracticeWay` (practice-ways.ts): switching on or off at the screen what a Practice Workspace may send to its own person; a key never does
