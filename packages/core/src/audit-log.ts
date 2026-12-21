@@ -112,6 +112,9 @@ const viaKey = new AsyncLocalStorage<number>();
  * the key (`accessKeyId`), so the Audit Log tells a person's change from their key's. */
 export const auditedAsKey = <T>(keyId: number, work: () => Promise<T>): Promise<T> => viaKey.run(keyId, work);
 
+/** auditedAsKey where an Access Key acts, the work as it is where a person does. */
+export const auditedAsActor = <T>(actor: { key?: { id: string | number } }, work: () => Promise<T>): Promise<T> => (actor.key ? auditedAsKey(Number(actor.key.id), work) : work());
+
 /** recordAudit for an Actor in their workspace. */
 export async function audit(actor: Actor, event: AuditInput): Promise<void> {
   await recordAudit(actor.workspaceId, actor.personId, { ...event, accessKeyId: event.accessKeyId ?? viaKey.getStore() ?? null });

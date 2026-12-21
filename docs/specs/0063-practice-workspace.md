@@ -106,6 +106,8 @@ Database tests for each trigger (a Delivery cannot be queued; each refused table
 
 ## Out of Scope
 
+Microsoft Teams to oneself (2026-12-21): not built. Teams connects a whole organisation to a Workspace and finds people by address, which the Practice rule forbids. A safe Teams way needs a decision: see the open question in the pull request that added the guide section "Trying the chat apps from your Practice Workspace".
+
 Answering a message as a made-up person (as the demo's simulated channels do); several Practice Workspaces per person; sending messages to yourself for people who are not Installation Admins (they stay in the Outbox).
 
 ## Decisions taken while writing (the owner may change them)

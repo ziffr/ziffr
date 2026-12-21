@@ -29,7 +29,7 @@ import { archiveMetric, restoreMetric } from "./archived-metrics";
 import { yearStartFor } from "./fiscal-year";
 import { withVersionNote } from "./versions";
 import { setMetricWorkflow, setWorkflowCheck } from "./workflows";
-import { audit, auditedAsKey } from "./audit-log";
+import { audit, auditedAsActor } from "./audit-log";
 import type { WorkflowConfig, WorkflowStep } from "./types";
 import { isPeriodStart, periodStart } from "./periods";
 import { normalizeMetric } from "./metric-row";
@@ -211,7 +211,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
   if (range) await updateMetricDetails(creator, id, range).catch(refusedWithReason);
   // A Feed is added as on the Metric's page, which turns the API Source on, since a Feed sends nothing else.
   for (const f of feeds) await addFeedToMetric(creator, id, f);
-  if (workflow?.id != null) await asKey(actor, () => setMetricWorkflow(creator, id, workflow.id, { from: null }));
+  if (workflow?.id != null) await auditedAsActor(actor, () => setMetricWorkflow(creator, id, workflow.id, { from: null }));
   const left = await tagNewMetric(creator, id, tags);
   const data = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", id).eq("workspace_id", actor.workspaceId).single()).data);
   const first_messages = [...submitters.map((s) => firstMessage(s, heard.get(s))), ...feeds.map((f) => firstMessage(f, "feed"))];
@@ -451,7 +451,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   const tags = p.tags === undefined ? undefined : tagsChecked(p.tags);
   const keyName = actor.key ? await nameOf(actor) : null;
   let kept: string[] | undefined;
-  await asKey(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
+  await auditedAsActor(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
     if (p.formula !== undefined) await setMetricFormula(creator, metric.id as number, p.formula, { accessKeyId: actor.key ? Number(actor.key.id) : undefined }).catch((e) => { throw e instanceof Refused ? new MetricChangeRefused(e.message) : e; });
     // The editor's own refusals (a period that has values, a Retention that would not fit) are plain errors: said as 422.
     await updateMetricDetails(creator, metric.id as number, details).catch(refusedWithReason);
@@ -477,8 +477,6 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   return kept ? { ...described, tags: kept } : described;
 }
 
-/** Runs work so that every Audit Log event it records names the key, as for a person's own change through a key. */
-const asKey = <T>(actor: Actor | KeyActor, work: () => Promise<T>): Promise<T> => (actor.key ? auditedAsKey(Number(actor.key.id), work) : work());
 
 /** The editor's plain refusals become MetricChangeRefused (422); a fault, a Forbidden or any other error stays itself.
  * Only sentences of Ziffr's own (they end in a full stop): a library's plain Error, such as a failed decryption, never
@@ -660,7 +658,7 @@ export async function setSubmittersWithKey(actor: Actor | KeyActor, slug: string
   const keyName = actor.key ? await nameOf(actor) : null;
   let added = 0; let removed = 0;
   // The Audit Log names the key beside its creator.
-  await asKey(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
+  await auditedAsActor(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
     const id = metric.id as number;
     // Additions first: they are what can still fail (a Feed deleted meanwhile), and then nothing was removed yet.
     if (add.people.length) added += (await addSubmitters(creator, id, add.people, { ...effects, promptSubmitter: keyPrompts(actor.workspaceId, effects) })).length;

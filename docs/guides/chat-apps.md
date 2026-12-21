@@ -10,3 +10,21 @@ Ziffr can ask people for numbers in the chat app they already use, and take the 
 | [WhatsApp](whatsapp.md) (preview) | Connects the Workspace's own Meta account and number | Switches the preview on |
 
 An Owner or Admin works on the **Connections** page of the Workspace. The last column is done once for everyone; on hosted Ziffr its operator does it, so you only need the middle column. If an app has no box on your Connections page, it is not set up on that Ziffr.
+
+## Trying the chat apps from your Practice Workspace
+
+A [Practice Workspace](../user-guide/18-installation-settings.md#practice-workspace) reaches nobody but you, so you can show Slack and Telegram from it without messaging a real person. **Microsoft Teams cannot be used from a Practice Workspace yet** (its connection is made for a whole organisation, which is not safe there; the Connections page shows no Teams box); show Teams from an ordinary Workspace of your own instead.
+
+On a laptop Installation, once:
+
+1. **A public https address.** Chat apps call Ziffr, so `localhost` does not work. Run a tunnel to port 3000 (the laptop is reachable at `https://dev.ziffr.net` through a Cloudflare tunnel) and set `ZIFFR_SITE_URL=https://dev.ziffr.net` in the server's settings, then restart. Without it, Slack shows "Set ZIFFR_SITE_URL" and Telegram cannot receive answers (Telegram alone also works without a tunnel by polling, see [Telegram](telegram.md#trying-it-locally)).
+2. **Telegram.** Make a bot with @BotFather, open **Installation settings** (`/installation`), paste the token under **Telegram**, choose **Save**, then **Test Telegram** and follow its link: the page should say "message sent, answer received".
+3. **Slack.** On the same page choose **Create the Slack app** (the manifest is filled in for your address), then paste the Client ID, Client Secret and Signing Secret under **Slack** and **Save**. In Slack, choose **Verify** on the app's App Manifest page if Slack checked before the secret was saved.
+
+Then, as the person the Practice Workspace was made for (an Installation Admin):
+
+1. Open **Connections**, **Channels**, and switch **Send my messages here** on for Slack, Telegram, or both.
+2. Connect it below: **Add to Slack**, or turn Telegram on, then link your own account with the code or link Ziffr shows. Messages go only to the account you linked first.
+3. Ask for something that sends to you, such as a Prompt for a Metric you submit, or a Test Message from the Outbox.
+
+What is safe to show: your own Prompts, questions, tasks and answers, in your own chat. The made-up people have no linked account and `.invalid` addresses, so nothing they are asked reaches anyone; it stays in the Outbox. Do not invite colleagues to the Practice Workspace or into the bot's chat for the demo: that is what a real Workspace is for. **Start over** switches both ways off and ends the links.
