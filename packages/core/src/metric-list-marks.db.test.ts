@@ -14,22 +14,25 @@ async function ws() { const w = await workspace(); cleanups.push(w.cleanup); ret
 // Thursday 19 November 2026, noon in UTC; the October number of a monthly Metric was due on 2 November.
 const NOW = new Date("2026-11-19T12:00:00Z");
 const LONG_AGO = "2026-01-01T00:00:00Z";
+const named = (id: string, name: string) => db().from("profiles").update({ name }).eq("id", id);
 const token = (metricId: number, submitter: string) => db().from("tokens").insert({ code: `tk-test-${randomUUID()}`, metric_id: metricId, submitter_id: submitter, created_at: LONG_AGO });
 
 describe("the marks of the Metrics list", () => {
   it("marks a late number only for the person who is asked for it", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    await named(ben, "Ben Ortiz");
     const m = await w.metric(sara, { name: "Revenue", created_at: LONG_AGO });
     await w.share(m.id, ben); await w.share(m.id, ann);
     await token(m.id, ben);
-    expect((await metricListMarks(w.actor(ben, "member"), NOW)).get(m.id)).toEqual({ due: { date: "2026-11-02", late: true }, othersDue: null, openActions: 0 });
+    expect((await metricListMarks(w.actor(ben, "member"), NOW)).get(m.id)).toEqual({ due: { date: "2026-11-02", late: true }, othersDue: null, asks: null, openActions: 0 });
     // A colleague who sees the Metric is not told of Ben's duty; its owner is told only that it is late, as "othersDue" (#1764).
     expect((await metricListMarks(w.actor(ann, "member"), NOW)).get(m.id)).toBeUndefined();
-    expect((await metricListMarks(w.actor(sara), NOW)).get(m.id)).toEqual({ due: null, othersDue: { date: "2026-11-02", late: true }, openActions: 0 });
+    expect((await metricListMarks(w.actor(sara), NOW)).get(m.id)).toEqual({ due: null, othersDue: { date: "2026-11-02", late: true, who: "Ben", more: 0 }, asks: null, openActions: 0 });
   });
 
   it("counts only open Actions the person may read, on Metrics they see", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    await named(sara, "Sara Lind");
     const m = await w.metric(sara, { name: "Payroll", created_at: LONG_AGO });
     const hidden = await w.metric(sara, { name: "Secret", created_at: LONG_AGO });
     await w.share(m.id, ben); await w.share(m.id, ann);
@@ -37,12 +40,14 @@ describe("the marks of the Metrics list", () => {
     const base = { period_start: "2026-10-01", asker_id: sara, assignee_id: sara };
     await w.action({ ...base, metric_id: m.id, kind: "question" });
     await w.action({ ...base, metric_id: m.id, kind: "task" });
+    // Sara asks Ben something.
+    await w.action({ ...base, metric_id: m.id, kind: "question", assignee_id: ben });
     await w.action({ ...base, metric_id: m.id, kind: "task", status: "closed" });
     // Kept to a Group Ben and Ann are not in: in no count of theirs.
     await w.action({ ...base, metric_id: m.id, kind: "question", read_group_id: g!.id });
     await w.action({ ...base, metric_id: hidden.id, kind: "question" });
     const forBen = await metricListMarks(w.actor(ben, "member"), NOW);
-    expect(forBen.get(m.id)).toEqual({ due: null, othersDue: null, openActions: 2 });
+    expect(forBen.get(m.id)).toEqual({ due: null, othersDue: null, asks: { who: "Sara", more: 0 }, openActions: 2 });
     // A Metric Ben does not see has no entry, though Actions exist on it.
     expect(forBen.has(hidden.id)).toBe(false);
   });
@@ -61,19 +66,21 @@ describe("the marks of the Metrics list", () => {
     expect(reads).toBe(1);
   });
 
-  it("tells only a Metric's owner and Owners and Admins that a value asked of someone else is late, and names nobody", async () => {
+  it("tells only a Metric's owner and Owners and Admins who is late with a value, by first name and never by id", async () => {
     const w = await ws(); const sara = await w.person("owner"); const lead = await w.person("member"); const adm = await w.person("admin");
     const ben = await w.person("member"); const ann = await w.person("member"); const guest = await w.person("guest");
+    await named(ben, "Ben Ortiz");
     const m = await w.metric(lead, { name: "Revenue", created_at: LONG_AGO });
     const other = await w.metric(ben, { name: "Churn", created_at: LONG_AGO });
     for (const p of [ben, ann, guest, adm, sara]) await w.share(m.id, p);
     await w.share(other.id, ann);
     await token(m.id, ben); await token(other.id, ben);
     const late = { date: "2026-11-02", late: true };
-    // The Metric's owner, an Admin and the Workspace Owner are told it is late; the chip holds a day and a flag only.
+    const benLate = { ...late, who: "Ben", more: 0 };
+    // The Metric's owner, an Admin and the Workspace Owner are told it is late; the chip holds no id.
     for (const [p, role] of [[lead, "member"], [adm, "admin"], [sara, "owner"]] as const) {
       const mark = (await metricListMarks(w.actor(p, role), NOW)).get(m.id);
-      expect(mark?.othersDue).toEqual(late);
+      expect(mark?.othersDue).toEqual(benLate);
       expect(mark?.due).toBeNull();
       expect(JSON.stringify(mark)).not.toContain(ben);
     }
@@ -89,6 +96,36 @@ describe("the marks of the Metrics list", () => {
     const own = (await metricListMarks(w.actor(ben, "member"), NOW)).get(m.id);
     expect(own?.due).toEqual(late);
     expect(own?.othersDue).toBeNull();
+  });
+
+  it("counts the others who owe it, and names a colleague who asks only from Actions the person may read", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member"); const cleo = await w.person("member"); const guest = await w.person("guest");
+    await named(ben, "Ben Ortiz"); await named(ann, "Ann Fox"); await named(cleo, "Cleo May"); await named(sara, "Sara Lind");
+    const m = await w.metric(sara, { name: "Revenue", created_at: LONG_AGO });
+    for (const p of [ben, ann, cleo, guest]) await w.share(m.id, p);
+    await token(m.id, ben); await token(m.id, ann); await token(m.id, cleo);
+    expect((await metricListMarks(w.actor(sara), NOW)).get(m.id)?.othersDue).toEqual({ date: "2026-11-02", late: true, who: "Ann", more: 2 });
+    const ask = { metric_id: m.id, period_start: "2026-10-01", kind: "question" as const };
+    await w.action({ ...ask, asker_id: ben, assignee_id: ann });
+    await w.action({ ...ask, asker_id: cleo, assignee_id: ann });
+    // Not for Ann: asked of somebody else, answered, or made by Ziffr itself.
+    await w.action({ ...ask, asker_id: ben, assignee_id: sara });
+    await w.action({ ...ask, asker_id: sara, assignee_id: ann, status: "answered" });
+    await w.action({ ...ask, asker_id: sara, assignee_id: ann, purpose: "escalation" });
+    const forAnn = (await metricListMarks(w.actor(ann, "member"), NOW)).get(m.id)!;
+    expect(forAnn.asks).toEqual({ who: "Ben", more: 1 });
+    expect(forAnn.openActions).toBe(3);
+    expect(forAnn.othersDue).toBeNull();
+    expect(JSON.stringify(forAnn)).not.toContain(ben);
+    // A Guest is named nobody, neither as asked nor as asking.
+    await w.action({ ...ask, asker_id: ben, assignee_id: guest });
+    const forGuest = (await metricListMarks(w.actor(guest, "guest"), NOW)).get(m.id);
+    expect(forGuest?.asks ?? null).toBeNull();
+    expect(forGuest?.othersDue ?? null).toBeNull();
+    // A Metric that is not seen gives no asker.
+    const hidden = await w.metric(sara, { name: "Secret", created_at: LONG_AGO });
+    await w.action({ ...ask, metric_id: hidden.id, asker_id: sara, assignee_id: ben });
+    expect((await metricListMarks(w.actor(ben, "member"), NOW)).has(hidden.id)).toBe(false);
   });
 
   it("does not tell of a value that is in, a person who left, or an archived Metric", async () => {
