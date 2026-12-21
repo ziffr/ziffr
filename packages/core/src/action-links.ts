@@ -60,7 +60,7 @@ type Context = { link: { id: number; workspaceId: string; personId: string; acti
  * a Metric the person no longer sees). One answer for all of them: the page does not say which. */
 async function linkContext(code: unknown, now: Date): Promise<Context | null> {
   if (typeof code !== "string" || !CODE.test(code)) return null;
-  const { data: l } = await db().from("action_links").select("id, workspace_id, person_id, action_id, purpose, step, expires_at, opened_at, used_at, revoked_at").eq("code_hash", sha(code)).maybeSingle();
+  const { data: l } = await db().from("action_links").select("id, workspace_id, person_id, action_id, purpose, step, expires_at, opened_at, used_at, revoked_at, created_at").eq("code_hash", sha(code)).maybeSingle();
   if (!l || l.used_at || l.revoked_at || new Date(String(l.expires_at)) <= now) return null;
   const ws = String(l.workspace_id);
   const person = String(l.person_id);
@@ -74,6 +74,8 @@ async function linkContext(code: unknown, now: Date): Promise<Context | null> {
   if (!member || member.role === "guest" || (await personBlockedIn(person, ws).catch(() => true))) return null;
   // Someone who is Away has a Stand-in taking over (spec 0085, the stricter rule): their links wait for them to be back.
   if (await isAway(person, ws, now)) return null;
+  // Nor does a link from before an Away period that has begun come back to life once that period is over.
+  if (await awayBeganSince(person, ws, new Date(String(l.created_at)), now)) return null;
   const { data: sealed } = await db().from("actions").select("id, workspace_id, metric_id, period_start, asker_id, assignee_id, question, kind, purpose, status").eq("id", l.action_id).eq("workspace_id", ws).maybeSingle();
   if (!sealed || sealed.status !== "open" || sealed.assignee_id !== person || sealed.metric_id === null) return null;
   const purpose = l.purpose === "approval" ? "approval" : "question";
@@ -114,6 +116,16 @@ async function within(key: string, limit: number, seconds: number): Promise<bool
 /** Whether the person is Away today, by their Workspace's day. */
 async function isAway(personId: string, workspaceId: string, now: Date): Promise<boolean> {
   return (await awayAmong(workspaceId, [personId], await workspaceToday(workspaceId, now))).has(personId);
+}
+
+/** Whether an Away period of the person began, by the Workspace's day, after the link was made. Whoever set it: Away
+ * ends links in every Workspace (spec 0085). */
+async function awayBeganSince(personId: string, workspaceId: string, madeAt: Date, now: Date): Promise<boolean> {
+  const { data, error } = await db().from("away").select("starts").eq("user_id", personId).lte("starts", await workspaceToday(workspaceId, now));
+  // Fail closed.
+  if (error) return true;
+  const madeOn = await workspaceToday(workspaceId, madeAt);
+  return (data ?? []).some((a) => String(a.starts) > madeOn);
 }
 
 /** The counter of a network address (hashed: the address itself is never stored), or null without a trusted address (no
@@ -285,9 +297,26 @@ export async function revokeActionLinks(actor: Actor, scope: { personId: string 
   return n;
 }
 
-/** Ends every open link of a person, at once and with no Actor: a Stand-in taking over or an Away that starts (the
- * stricter rule of spec 0085). In one Workspace, or in all of them for Away, which is global. */
-export async function endLinksOf(personId: string, reason: "stand-in" | "away" | "not me" | "blocked", workspaceId?: string): Promise<void> {
+/** Ends a person's open links for an Away period, in every Workspace where its first day has come (the stricter rule of
+ * spec 0085): a period still ahead ends nothing yet. `madeBeforeOnly` is for a period about to be replaced or cleared,
+ * and spares the links made since it began, so that changing the dates revives no link that the period had ended. */
+export async function endLinksForAway(personId: string, starts: string, madeBeforeOnly = false, now = new Date()): Promise<void> {
+  const { data, error } = await db().from("action_links").select("id, workspace_id, created_at").eq("person_id", personId).is("revoked_at", null).is("used_at", null);
+  if (error) throw new Error("Open links could not be ended.");
+  const ids: number[] = [];
+  for (const l of data ?? []) {
+    const ws = String(l.workspace_id);
+    if (starts > (await workspaceToday(ws, now))) continue;
+    if (!madeBeforeOnly || (await workspaceToday(ws, new Date(String(l.created_at)))) < starts) ids.push(Number(l.id));
+  }
+  if (!ids.length) return;
+  const { error: unsaved } = await db().from("action_links").update({ revoked_at: now.toISOString(), revoked_reason: "away" }).in("id", ids).is("used_at", null);
+  if (unsaved) throw new Error("Open links could not be ended.");
+}
+
+/** Ends every open link of a person, at once and with no Actor: a Stand-in taking over, a block or "This wasn't me" (spec
+ * 0085). In one Workspace, or in all of them. */
+export async function endLinksOf(personId: string, reason: "stand-in" | "not me" | "blocked", workspaceId?: string): Promise<void> {
   let q = db().from("action_links").update({ revoked_at: new Date().toISOString(), revoked_reason: reason }).eq("person_id", personId).is("revoked_at", null).is("used_at", null);
   if (workspaceId) q = q.eq("workspace_id", workspaceId);
   const { error } = await q;

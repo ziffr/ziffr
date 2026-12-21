@@ -1,26 +1,14 @@
-// The words around a decision on a held value (GLOSSARY: Value Note, Allowed range; spec 0107, ticket #2620). The reason an
-// approver gives with a decision, a question about a held value and the sender's answer are kept as Value Notes on that
-// value, so they show where Value Notes show (History tab, widget history panel) with or without a Workflow. Nothing here
-// changes who may read a note: a note is read by whoever sees the value (value-notes.ts decides, per reader). The value stays
-// held while a question waits, and nobody decides differently because of it.
+// The words around a held value (GLOSSARY: Value Note, Allowed range; spec 0107, ticket #2620). A question about a held value
+// and the sender's answer are kept as Value Notes on that value, so they show where Value Notes show (History tab, widget
+// history panel) with or without a Workflow. The reason an approver gives with approve or send back is not one of them: it
+// stays in the approval task's Thread. Nothing here changes who may read a note: a note is read by whoever sees the value
+// (value-notes.ts decides, per reader). The value stays held while a question waits, and nobody decides differently because of it.
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { deliverNotice } from "./deliveries";
 import { openOne } from "./sealed-columns";
 import { addEntry, cleanNote, noteEntries, NOTES_FULL, NOTES_PER_PERIOD } from "./value-note-store";
-import type { ChangeSource } from "./webhook-events";
-import type { SourceId } from "./types";
-
-/** The way a Value Note says where it came from, for the channel a decision came through. */
-export function noteSourceOf(source: ChangeSource): SourceId {
-  switch (source.type) {
-    case "email": return "mail";
-    case "slack": case "teams": case "telegram": case "whatsapp": case "api": return source.type;
-    case "mcp": return "api";
-    default: return "web_form";
-  }
-}
 
 /** The id of the period's latest value, or null when there is none. Only the id is read: the value waits for a decision
  * and its number is never copied onto a note (value-notes.ts would show it to readers who may not see a held value). */
@@ -32,26 +20,14 @@ async function latestOf(ws: string, metricId: number, period: string): Promise<{
 
 /** Keeps `words` as a note on the period's latest value, unless the same words stand there already or the period holds as many
  * notes as it keeps. Returns false when nothing was added. Throws on a read or write failure. */
-async function keep(ws: string, at: { metricId: number; period: string }, by: string, words: string, source: SourceId, addedLater: boolean): Promise<boolean> {
+async function keep(ws: string, at: { metricId: number; period: string }, by: string, words: string): Promise<boolean> {
   const latest = await latestOf(ws, at.metricId, at.period);
   if (!latest) return false;
   const entries = await noteEntries(ws, at.metricId, at.period);
   if (entries.some((e) => e.observation_id === latest.id && e.author_id === by && e.words === words && e.kind !== "removed" && e.replaced_at === null)) return false;
   if (entries.filter((e) => e.kind !== "removed").length >= NOTES_PER_PERIOD) return false;
-  await addEntry(ws, { metric_id: at.metricId, period_start: at.period, note_id: null, kind: "written", observation_id: latest.id, words, said_of: null, author_id: by, source, added_later: addedLater });
+  await addEntry(ws, { metric_id: at.metricId, period_start: at.period, note_id: null, kind: "written", observation_id: latest.id, words, said_of: null, author_id: by, source: "web_form", added_later: false });
   return true;
-}
-
-/** The reason given with a decision on a held value, kept as a Value Note (one line, at most NOTE_MAX characters). The caller
- * has checked that this person may decide. Never fails the decision: a note that cannot be kept is left out and logged without its words. */
-export async function noteOnDecision(ws: string, at: { metricId: number; period: string }, by: string, reason: string, source: ChangeSource): Promise<void> {
-  const cleaned = cleanNote(reason.split("\n")[0] ?? "", "cut");
-  if ("problem" in cleaned) return;
-  try {
-    await keep(ws, at, by, cleaned.words, noteSourceOf(source), false);
-  } catch (e) {
-    console.error("The reason for a decision could not be kept as a Value Note:", e instanceof Error ? e.message : "unknown");
-  }
 }
 
 /** The period's hold, when it is the range's and still waits: who sent the value, and the open task of its approval. */
@@ -83,7 +59,7 @@ export async function askAboutHeldValue(actor: Actor, metricId: number, period: 
   if (!held || held.assignee !== actor.personId) throw new Forbidden(NOT_HELD);
   const text = wordsOf(words);
   try {
-    if (!(await keep(ws, { metricId: Number(metricId), period: String(period) }, actor.personId, text, "web_form", false))) throw new Refused(NOTES_FULL);
+    if (!(await keep(ws, { metricId: Number(metricId), period: String(period) }, actor.personId, text))) throw new Refused(NOTES_FULL);
   } catch (e) {
     if (e instanceof Refused) throw e;
     throw new Refused("The question could not be saved. Try again.");
@@ -102,7 +78,7 @@ export async function answerAboutHeldValue(actor: Actor, metricId: number, perio
   if (!held || !held.sender || held.sender !== actor.personId) throw new Forbidden(NOT_HELD);
   const text = wordsOf(words);
   try {
-    if (!(await keep(ws, { metricId: Number(metricId), period: String(period) }, actor.personId, text, "web_form", false))) throw new Refused(NOTES_FULL);
+    if (!(await keep(ws, { metricId: Number(metricId), period: String(period) }, actor.personId, text))) throw new Refused(NOTES_FULL);
   } catch (e) {
     if (e instanceof Refused) throw e;
     throw new Refused("The answer could not be saved. Try again.");
