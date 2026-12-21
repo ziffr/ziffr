@@ -225,6 +225,11 @@ export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], 
 }
 
 /** A workspace's Actions, newest first; who may read them is decided in access.ts. */
+/** One Metric's stored row (sealed columns still sealed), Workspace checked. One query text for every reader, so a page render
+ * reads it once. The row is not for a browser: a caller takes only what it may show. */
+export const metricRow = (ws: string, metricId: number) => db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+
+/** Every Action of a Workspace (see below); the newest closed ones only. */
 export async function getActions(ws: string, filter?: { metricId?: number }): Promise<Action[]> {
   const base = () => {
     const q = db().from("actions").select("*").eq("workspace_id", ws);

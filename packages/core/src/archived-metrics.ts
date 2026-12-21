@@ -2,6 +2,7 @@
 // deleting its history: it keeps its description, values, Versions and Shares, asks for nothing (no Prompt, reminder
 // or Escalation) and takes no values. It shows only under the Archived filter of the Metrics page, never in the Pool
 // or a picker; a widget that shows it keeps drawing its history. Bringing it back makes it an ordinary Metric again.
+import { metricRow } from "./workspace-data";
 import { db } from "./db";
 import { holdCombined } from "./internal/combined-delivery";
 import { openOne } from "./sealed-columns";
@@ -28,7 +29,7 @@ export const ARCHIVED_CODE = "ZF440";
  * the Metric's own Metric Owner. Never a Guest or a key (the API passes the key's creator), in the demo only for a Metric a visitor made (see archiveMetric). A Metric of another workspace and a missing one are refused alike. */
 export async function archivableMetric(actor: Actor, metricId: number) {
   if (actor.key || !Number.isInteger(metricId)) throw new Forbidden();
-  const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name, owner_id, archived_at").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
+  const m = await openOne("metrics", actor.workspaceId, (await metricRow(actor.workspaceId, metricId)).data);
   // Only a Metric the actor sees: an Owner or Admin does not see every Metric, and a hidden one is refused like a
   // missing one, so nobody learns which ids exist.
   if (!m || !(await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId))).has(m.id)) throw new Forbidden();

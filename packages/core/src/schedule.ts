@@ -1,6 +1,7 @@
 // The Schedule (spec 0027, ticket #240; GLOSSARY: Schedule, Due Date, Stand-in, Away, Approval, Task, Question,
 // Escalation): what one person has to do in a Workspace, day by day. The API, the MCP Server, the My schedule page and
 // the Calendar Link all read this one function and add no rules of their own.
+import { tokenFacts } from "./access";
 import { firstName } from "./metric-list-words";
 import { effectiveLimit } from "./limits";
 import { openWorkflowRows } from "./workflow-rows";
@@ -235,14 +236,13 @@ async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Me
 
 /** The values the person must submit: their own Tokens' Metrics, and those they stand in for on the day asked. */
 async function valuesDue(ws: string, person: string, metrics: Map<number, Metric>, ctx: Ctx, guest = false): Promise<ScheduleEntry[]> {
-  const cols = "metric_id, submitter_id, stand_in_id, created_at";
-  const [own, standIn] = await Promise.all([
-    allRows<TokenFact>((from, to) => db().from("tokens").select(cols).eq("workspace_id", ws).eq("submitter_id", person).is("stands_in_for", null).order("id").range(from, to)),
-    allRows<TokenFact>((from, to) => db().from("tokens").select(cols).eq("workspace_id", ws).eq("stand_in_id", person).is("stands_in_for", null).order("id").range(from, to)),
-  ]);
+  const held = (await tokenFacts(ws)).filter((t) => !t.stands_in_for);
+  const own = held.filter((t) => t.submitter_id === person);
+  const standIn = held.filter((t) => t.stand_in_id === person);
   const due = await askedValues(ws, [...own, ...standIn], metrics, ctx, (who) => who === person);
   if (!due.length) return [];
-  const { data: names } = await db().from("profiles").select("id, name").in("id", [...new Set(due.filter(({ t }) => t.submitter_id !== person).map(({ t }) => t.submitter_id))]);
+  const others = [...new Set(due.filter(({ t }) => t.submitter_id !== person).map(({ t }) => t.submitter_id))];
+  const { data: names } = others.length ? await db().from("profiles").select("id, name").in("id", others) : { data: [] };
   const nameOf = new Map((await openNames(ws, names)).map((p) => [p.id as string, p.name as string]));
   const out = new Map<string, ScheduleEntry>();
   for (const { t, m, cfg, start, due: date } of due) {

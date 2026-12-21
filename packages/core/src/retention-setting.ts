@@ -6,6 +6,7 @@
 // Metric's own is set by its Metric Owner, an Owner or an Admin. A program never sets one (the API and the MCP Server
 // only read it). The preview holds counts and the names of Snapshots the person may open, never a value; the setting
 // itself is not part of the Metric rows that reach browsers, View Links and Snapshots (`retentionFor` reads it).
+import { metricRow } from "./workspace-data";
 import { noteEntries, noteThreads, wordsShown } from "./value-note-store";
 import { createHash, randomUUID } from "node:crypto";
 import { db } from "./db";
@@ -516,7 +517,7 @@ export async function settleRetentions(now = new Date(), only?: { workspaceId: s
  * those who may set it only), and whether the actor may set it. The actor sees the Metric (the page has checked); `set_by`
  * and the other bookkeeping of a confirmation stay here. */
 export async function retentionFor(actor: Actor, metricId: number): Promise<{ retention: Retention | null; pending: { retention: Retention; starts_on: string; note: string; cancellable: boolean } | null; canSet: boolean; status: { note: string; stopped: boolean; lastRunOn: string | null } | null }> {
-  const { data } = await db().from("metrics").select("id, retention, retention_pending").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data } = await metricRow(actor.workspaceId, metricId);
   if (!data || !(await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId))).has(data.id)) throw new Forbidden();
   const p = storedPending(data.retention_pending);
   const today = await workspaceToday(actor.workspaceId);
