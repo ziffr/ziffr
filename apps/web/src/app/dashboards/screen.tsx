@@ -177,6 +177,10 @@ const NO_OFFERS: Record<number, RecordingOffer> = {};
 
 /** The Dashboards screen: the viewer's dashboards, the canvas of the current one and its Add widget panel. The page sends
  * the series of the widgets on it; widgets, editors and the panel fetch any other they need (ticket #125). */
+/** The rows a Goals widget needs once it is one column wide: the desktop height is set for its half-width cards, and on a phone its
+ * lists wrap and run longer, so the card would scroll inside itself (measured at 390 and 320 px). */
+const PHONE_MIN_ROWS: Record<string, number> = { "goals-overview": 9, "goals-changes": 11, "goals-below-target": 12, "goals-check-ins": 11, "goals-then-now": 9, "goals-heatmap": 9 };
+
 export function DashboardScreen(props: Props) {
   const { data: read, ensure } = useCanvasSeries(props.data);
   // A live page carries no day of its own, so give its widgets the Workspace's day (not the browser's UTC day): a Workspace west of UTC is a day behind UTC for part of the evening.
@@ -216,7 +220,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
   // A note is as high as its words need there, with room to write where it can be written; every other widget keeps its own.
   const rowsOf = (it: Layout[number]) => {
     const w = widgets.find((x) => String(x.id) === it.i);
-    if (w?.template !== "note") return Math.max(it.h, 5);
+    if (w?.template !== "note") return Math.max(it.h, 5, (w && PHONE_MIN_ROWS[w.template]) || 0);
     const text = noteTextOf(w.settings);
     return noteRows(w.title, text, changing || (mayChange && !text));
   };

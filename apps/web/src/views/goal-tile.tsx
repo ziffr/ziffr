@@ -50,10 +50,10 @@ export function GoalTile({ metric, data, scaleAs = "bar", nameInFrame = false }:
   const beforeLine = before && <span className="break-words widget-text-xs text-muted-foreground">Last {said(before.period, metric, data)}: {beforeStep ? stepWords(view, beforeStep) : before.label}</span>;
   return (
     <div className={`flex h-full min-w-0 flex-col justify-center @[40rem]:items-center @[40rem]:text-center widget-text-sm ${gauge ? "gap-1 p-2 @[22rem]:gap-1.5 @[22rem]:p-3" : "gap-1.5 p-3"}`} data-testid="goal-tile" {...(nameInFrame ? { role: "group", "aria-label": metric.name } : {})}>
-      <div className="flex min-w-0 items-center gap-2">
-        {nameInFrame ? <span className="flex-1" /> : <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{metric.name}</span>}
+      <div className={`flex min-w-0 items-center gap-2 ${nameInFrame && (!words || gauge) ? "hidden" : ""}`}>
+        {nameInFrame ? null : <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{metric.name}</span>}
         {words && !gauge && (
-          <span className="flex shrink-0 items-center gap-1.5 text-foreground">
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-foreground">
             <span aria-hidden="true" className={`size-[calc(0.625rem*var(--widget-scale,1))] shrink-0 rounded-full ${TONE_FILL[naNow ? "neutral" : facts.tone]}`} data-tone={naNow ? "neutral" : facts.tone} />
             <span>{words}</span>
           </span>
