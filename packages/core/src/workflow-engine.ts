@@ -1151,7 +1151,7 @@ async function tellPreviousApprover(ctx: Ctx, oldActionId: number, previous: str
 
 /** Approves or rejects a task of the Allowed range: the people it must not be (sender, whoever entered it) come from the period. */
 async function decideByRange(ws: string, a: { id: number; metric_id: number; period_start: string; asker_id: string }, by: string, decision: "approve" | "reject", comment: string, source: ChangeSource, batch?: SentBackBatch): Promise<string> {
-  // comment: the reason given with the decision (optional on an approval, required on a send-back); kept as a Value Note.
+  // comment: the reason given with the decision (optional on an approval, required on a send-back); kept in the Thread only.
   const [state, value] = await Promise.all([getState(a.metric_id, a.period_start), latestValue(ws, a.metric_id, a.period_start)]);
   const sender = state?.approval_for ?? value?.submitter_id ?? null;
   // With a Workflow behind the Metric, the range approval alone never publishes: the value goes on to the Workflow's own check and Approvers.
