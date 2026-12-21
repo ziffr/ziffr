@@ -229,6 +229,7 @@ const CASES: Record<string, Case> = {
   "connector-actions:sendScreenLink": { blocked: () => ["/analyze"] },
   "connector-actions:setPracticeWay": { blocked: () => ["email", true] },
   "connector-actions:sendPracticeSample": { blocked: () => ["roundup"] },
+  "connector-actions:showPracticeMe": { blocked: () => ["task"] },
   "connector-actions:setTelegram": { blocked: () => [true] },
   "connector-actions:teamsConnectCode": { blocked: () => [] },
   "connector-actions:disconnectTeams": { blocked: () => [] },

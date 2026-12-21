@@ -10,6 +10,7 @@ import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
+import { practiceFor } from "./practice";
 import { numberIsIn } from "./period-still-asked";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
@@ -129,9 +130,11 @@ export async function insertDelivery(ws: string, row: { recipient_id: string; ki
 export async function deliver(input: { kind: DeliveryKind; actionId: number; senderId: string; recipientId: string; text?: string; correction?: number | null; via?: ConnectorId | null; queue?: boolean; source?: ChangeSource; }) {
   // A Task or Question given to someone is also told to the Webhooks, even to oneself: it is in the Workspace either way.
   if (input.kind === "question" || input.kind === "task") await announceNewAction(input.actionId, input.source ?? FROM_APP);
-  if (input.senderId === input.recipientId) return;
   const { data: found } = await db().from("actions").select("id, kind, question, period_start, due_date, workspace_id, metric_id, workflow_id, purpose, assignee_id").eq("id", input.actionId).single();
   if (!found) return;
+  // Nobody gets a message about their own doing, except in their own Practice Workspace: there asking oneself is how the
+  // person tries the whole flow (owner decision 2026-12-21). Everywhere else this stays as it was.
+  if (input.senderId === input.recipientId && (await practiceFor(found.workspace_id as string)) !== input.recipientId) return;
   const [a] = await openRows("actions", found.workspace_id, [found]);
   // A question that does not open (changed in the database, or under a destroyed key) is not sent at all.
   if (a.question === null) return;
@@ -315,7 +318,8 @@ async function keepNotSent(n: { metric: { id: number; name: string; slug: string
 /** A plain notice through someone's Connector, not about a question or task (e.g. an access request). A null sender
  * is Ziffr itself, such as when an automatic Snapshot is ready to write up. */
 export async function deliverNotice(ws: string, input: { recipientId: string; senderId: string | null; subject: string; text: string; /** Null for a message with nothing to open. */ link: string | null; via?: ConnectorId; /** Waits for the recipient's Quiet Hours to end, as a reminder does. */ quiet?: boolean }) {
-  if (input.senderId !== null && input.recipientId === input.senderId) return;
+  // Not to oneself, except in one's own Practice Workspace (owner decision 2026-12-21; practice.ts still guards the send).
+  if (input.senderId !== null && input.recipientId === input.senderId && (await practiceFor(ws)) !== input.recipientId) return;
   await deliverPlain(ws, "notice", input);
 }
 
