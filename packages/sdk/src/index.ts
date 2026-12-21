@@ -880,9 +880,9 @@ export class Ziffr {
   away = {
     /** The dates, or null, and today in the workspace (scope actions:read). */
     get: (): Promise<Away> => this.get<Away>("/away"),
-    /** Sets the first and last day (YYYY-MM-DD), replacing any set before (scope actions:write). */
+    /** Sets the first and last day (YYYY-MM-DD), replacing any set before (scope away:write). */
     set: async (start: string, end: string): Promise<AwayChanged> => (await this.request<AwayChanged>("POST", "/away", undefined, { start, end })).body,
-    /** Clears them (scope actions:write). */
+    /** Clears them (scope away:write). */
     clear: async (): Promise<AwayChanged> => (await this.request<AwayChanged>("DELETE", "/away")).body,
   };
 

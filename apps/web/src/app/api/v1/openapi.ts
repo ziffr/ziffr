@@ -301,13 +301,13 @@ const ENDPOINTS: Endpoint[] = [
     errors: [],
   },
   {
-    method: "post", path: "/away", scope: "actions:write", body: S.SetAway, ok: { status: 200, name: "AwayChanged", schema: S.AwayChanged },
+    method: "post", path: "/away", scope: "away:write", body: S.SetAway, ok: { status: 200, name: "AwayChanged", schema: S.AwayChanged },
     summary: "Set my Away dates",
     description: "Sets the key's creator's own Away dates, replacing any set before; nobody else's can be set. While they are away, Prompts meant for them go to their Stand-in. Email answer links of theirs end.",
     errors: [{ status: 400, description: "Or a date that does not exist, an end before the start, dates that are over, or more than a year." }],
   },
   {
-    method: "delete", path: "/away", scope: "actions:write", ok: { status: 200, name: "AwayChanged", schema: S.AwayChanged },
+    method: "delete", path: "/away", scope: "away:write", ok: { status: 200, name: "AwayChanged", schema: S.AwayChanged },
     summary: "Clear my Away dates",
     description: "Clears the key's creator's own Away dates. Nothing changes when none are set.",
     errors: [],

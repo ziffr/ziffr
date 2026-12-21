@@ -229,7 +229,7 @@ export async function pressedSlackCapture(
     // Linked in several Workspaces: the button names a Metric or a Kept Message, which belongs to one of them. Only
     // that one answers; a press that fits none is refused as from the wrong user.
     for (const a of await sendersAmong(bot, user)) {
-      // An Away Undo is about the person, so any of their Workspaces answers.
+      // An Away Undo is about the person, so any of their Workspaces answers (sendersAmong is empty unless they are one).
       const mine = press.kind === "away" ? true : press.kind === "undo" ? (await getMetrics(a.workspaceId)).some((m) => m.id === press.metricId) : (await listKeptMessages(a)).some((k) => k.id === press.keptId);
       if (mine) { ws = a.workspaceId; break; }
     }

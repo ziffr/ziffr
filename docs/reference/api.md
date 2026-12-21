@@ -1856,7 +1856,7 @@ The key's creator's own Away dates, or null, and today in the workspace's time z
 
 ## Set my Away dates
 
-`POST /away` · scope `actions:write`
+`POST /away` · scope `away:write`
 
 Sets the key's creator's own Away dates, replacing any set before; nobody else's can be set. While they are away, Prompts meant for them go to their Stand-in. Email answer links of theirs end.
 
@@ -1887,7 +1887,7 @@ Sets the key's creator's own Away dates, replacing any set before; nobody else's
 
 ## Clear my Away dates
 
-`DELETE /away` · scope `actions:write`
+`DELETE /away` · scope `away:write`
 
 Clears the key's creator's own Away dates. Nothing changes when none are set.
 

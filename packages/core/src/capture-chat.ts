@@ -310,6 +310,8 @@ export async function pressAmong(senders: Actor[], press: CapturePress, from: Ca
   const { chat, destination, sender } = from;
   if (!senders.length) return { outcome: "wrong_user" };
   if (press.kind === "away") {
+    // Away is one person's: an account that stands for more than one changes nobody's (as awayAmong).
+    if (new Set(senders.map((a) => a.personId)).size !== 1) return { outcome: "ignored" };
     for (const actor of senders) {
       if (await captureBarred(actor, chat, destination)) continue;
       const undone = await pressAway(actor, press);

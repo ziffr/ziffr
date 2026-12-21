@@ -2,7 +2,8 @@
 // the chat words through the Telegram bot with a fake Bot API, including Undo and what is left alone.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { KeyActor } from "./actor";
-import { AwayRefused, clearMyAway, myAway, setMyAway } from "./away";
+import { AwayRefused, clearMyAway, myAway, restoreMyAway, setMyAway } from "./away";
+import { pressAmong } from "./capture-chat";
 import { db } from "./db";
 import { setTelegramEnabled } from "./telegram-connection";
 import { receiveTelegramUpdate } from "./telegram-inbound";
@@ -69,14 +70,32 @@ describe("my own Away dates", () => {
     expect((await clearMyAway(s.actor)).previous).toBeNull();
   });
 
-  it("need the actions scopes of an Access Key, and name Metrics only to a key that may read them", async () => {
+  it("need their own scope to change for an Access Key, and name Metrics only to a key that may read them", async () => {
     const s = await setup();
     const key = (...scopes: string[]) => ({ ...s.actor, key: { id: "00000000-0000-0000-0000-000000000000", scopes } }) as unknown as KeyActor;
     await expect(myAway(key("metrics:read"))).rejects.toThrow();
     await expect(setMyAway(key("actions:read"), s.today, s.today)).rejects.toThrow();
     await expect(clearMyAway(key("actions:read"))).rejects.toThrow();
-    expect((await setMyAway(key("actions:write"), s.today, s.today)).uncovered).toEqual([]);
+    // Keys and connections made before away:write hold actions:write and gain nothing.
+    await expect(setMyAway(key("actions:write"), s.today, s.today)).rejects.toThrow(/Set and clear my Away dates/);
+    await expect(clearMyAway(key("actions:write"))).rejects.toThrow(/Set and clear my Away dates/);
+    expect((await setMyAway(key("away:write"), s.today, s.today)).uncovered).toEqual([]);
     expect(await myAway(key("actions:read"))).toEqual({ starts: s.today, ends: s.today });
+  });
+
+  it("are put back only as dates that could be set, and only for an account that is one person", async () => {
+    const s = await setup();
+    const now = { starts: plus(s.today, 1), ends: plus(s.today, 2) };
+    await setMyAway(s.actor, now.starts, now.ends);
+    for (const bad of [{ starts: s.today, ends: plus(s.today, 500) }, { starts: now.ends, ends: now.starts }]) {
+      expect(await restoreMyAway(s.actor, now, bad)).toBeNull();
+    }
+    const two = await pressAmong([s.actor, s.w.actor(s.sara)], { kind: "away", now, before: null, language: "en" }, { chat: "telegram", destination: String(s.user), sender: `telegram:${s.user}` }, effects.submission);
+    expect(two).toEqual({ outcome: "ignored" });
+    expect(await myAway(s.actor)).toEqual(now);
+    // Dates that are over are never written again: putting them back leaves none.
+    expect(await restoreMyAway(s.actor, now, { starts: plus(s.today, -3), ends: plus(s.today, -1) })).toMatchObject({ away: null });
+    expect(await myAway(s.actor)).toBeNull();
   });
 
   it("are set, shown, cleared and undone from the bot, without recording a value", async () => {

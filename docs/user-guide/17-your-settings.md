@@ -324,7 +324,7 @@ You can also set your own Away dates from your chat with Ziffr in Slack or Teleg
 
 In Slack, write `/ziffr away …` and `/ziffr back` instead of `/away` and `/back`: Slack keeps `/away` for your Slack status and does not pass it on. German words work too (`/away bis Freitag`, "bin wieder da"). The answer names the dates, says whether your Stand-ins are asked meanwhile and names the Metrics that have none, and has an **Undo** button. A message that only contains such words, or a reply to one of Ziffr's messages, is read as before. Dates that are unclear or past change nothing.
 
-An assistant connected to Ziffr can read, set and clear your own dates too, if its Access Key may read and change actions.
+An assistant connected to Ziffr can read your own dates if it may **Read your questions and tasks**, and set and clear them only if you also tick **Set and clear my Away dates** for it. That permission is never ticked for you, and connections and Access Keys made earlier do not have it.
 
 ### Send a value
 

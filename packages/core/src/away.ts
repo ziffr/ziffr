@@ -25,6 +25,22 @@ const person = (actor: Actor | KeyActor): Actor => (actor.key ? creatorOf(actor)
 /** True only for a day that exists, written YYYY-MM-DD. */
 export const isDay = (d: unknown): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
 
+/** Why these dates cannot be Away dates, or null: real days, in order, at most a year, and not over. Every write of
+ * dates that came from outside (a request, a chat button) passes through here. */
+function awayFault(starts: unknown, ends: unknown, today: string): "not_days" | "reversed" | "over" | "too_long" | null {
+  if (!isDay(starts) || !isDay(ends)) return "not_days";
+  if (ends < starts) return "reversed";
+  if (Date.parse(ends) - Date.parse(starts) > 366 * 86_400_000) return "too_long";
+  return ends < today ? "over" : null;
+}
+
+const FAULT = {
+  not_days: "Give the first and the last day as dates that exist (YYYY-MM-DD).",
+  reversed: "The last day is before the first day.",
+  over: "Those dates are over.",
+  too_long: "Away can be a year long at most.",
+};
+
 async function read(personId: string): Promise<AwayRange> {
   const { data } = await db().from("away").select("starts, ends").eq("user_id", personId).maybeSingle();
   return data ? { starts: data.starts as string, ends: data.ends as string } : null;
@@ -51,22 +67,20 @@ async function changed(actor: Actor | KeyActor, previous: AwayRange, away: AwayR
   return { away, previous, covered: c.covered, uncovered: mayName ? c.uncovered : [] };
 }
 
-/** Sets the person's own Away dates, replacing any set before (scope actions:write for a key). Dates that are not real,
+/** Sets the person's own Away dates, replacing any set before (scope away:write for a key). Dates that are not real,
  * end before they start, are over, or span more than a year change nothing (AwayRefused). */
 export async function setMyAway(actor: Actor | KeyActor, starts: string, ends: string): Promise<AwayChange> {
-  assertScope(actor, "actions:write");
-  if (!isDay(starts) || !isDay(ends)) throw new AwayRefused("Give the first and the last day as dates that exist (YYYY-MM-DD).");
-  if (ends < starts) throw new AwayRefused("The last day is before the first day.");
-  if (ends < (await workspaceToday(actor.workspaceId))) throw new AwayRefused("Those dates are over.");
-  if (Date.parse(ends) - Date.parse(starts) > 366 * 86_400_000) throw new AwayRefused("Away can be a year long at most.");
+  assertScope(actor, "away:write");
+  const fault = awayFault(starts, ends, await workspaceToday(actor.workspaceId));
+  if (fault) throw new AwayRefused(FAULT[fault]);
   const previous = await read(actor.personId);
   await setAway(person(actor), actor.personId, starts, ends);
   return changed(actor, previous, { starts, ends });
 }
 
-/** Clears the person's own Away dates (scope actions:write for a key). Nothing is written when none are set. */
+/** Clears the person's own Away dates (scope away:write for a key). Nothing is written when none are set. */
 export async function clearMyAway(actor: Actor | KeyActor): Promise<AwayChange> {
-  assertScope(actor, "actions:write");
+  assertScope(actor, "away:write");
   const previous = await read(actor.personId);
   if (previous) await setAway(person(actor), actor.personId, null, null);
   return changed(actor, previous, null);
@@ -78,7 +92,10 @@ export async function clearMyAway(actor: Actor | KeyActor): Promise<AwayChange> 
 export async function restoreMyAway(actor: Actor, expected: AwayRange, previous: AwayRange): Promise<AwayChange | null> {
   const now = await read(actor.personId);
   if (now?.starts !== expected?.starts || now?.ends !== expected?.ends) return null;
-  if (previous && (!isDay(previous.starts) || !isDay(previous.ends) || previous.ends < previous.starts)) return null;
-  await setAway(actor, actor.personId, previous?.starts ?? null, previous?.ends ?? null);
-  return changed(actor, now, previous);
+  const fault = previous && awayFault(previous.starts, previous.ends, await workspaceToday(actor.workspaceId));
+  if (fault && fault !== "over") return null;
+  // Dates that are over mean the same as none, and are never written again.
+  const back = fault ? null : previous;
+  await setAway(actor, actor.personId, back?.starts ?? null, back?.ends ?? null);
+  return changed(actor, now, back);
 }
