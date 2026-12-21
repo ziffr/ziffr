@@ -163,7 +163,8 @@ describe("making a Practice Workspace", () => {
     expect(demoTalk.bare).toBe(0);
     expect(demoTalk.tasks).toBeGreaterThan(5);
     expect(copyTalk.bare).toBe(0);
-    expect(copyTalk).toMatchObject({ threads: demoTalk.threads, tasks: demoTalk.tasks, open: demoTalk.open });
+    // One open Task more than the demo: the one addressed to the person themself (practice-involve).
+    expect(copyTalk).toMatchObject({ threads: demoTalk.threads, tasks: demoTalk.tasks + 1, open: demoTalk.open + 1 });
     const { data: strangers } = await db().from("profiles").select("id, made_up_in").in("id", [...copyTalk.people]);
     // Only made-up people and the person the Workspace is for (whose messages stay in the Outbox, below).
     for (const p of strangers ?? []) if (p.id !== me) expect(p.made_up_in, String(p.id)).toBe(made);
