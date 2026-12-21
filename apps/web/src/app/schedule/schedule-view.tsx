@@ -5,6 +5,7 @@
 // A line that needs the person has a dot and stronger text, and says so in words for a screen reader, never by colour alone.
 import { useState } from "react";
 import Link from "next/link";
+import { CalendarCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PickSelect } from "./pick-select";
@@ -62,15 +63,27 @@ export function ScheduleView(props: {
   };
   const link = "h-auto min-h-11 min-w-11 justify-center rounded-none px-0 font-normal hover:bg-transparent text-[13px] text-muted-foreground underline underline-offset-[3px] decoration-[var(--input)] hover:text-foreground";
   const empty = !props.groups.length;
+  // Nothing at all and no filter: a calm card instead of a headline that says nothing, then the switches below it.
+  const bare = empty && !props.filtered && n === 0;
   return (
     <>
+      {bare && (
+        <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center max-md:p-6">
+          <CalendarCheck aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
+          <p className="font-medium">Nothing is scheduled for you</p>
+          <p className="mx-auto mt-1 max-w-prose text-sm text-muted-foreground">Requests for values, and what you asked of others, appear here as they come up, soonest first.</p>
+          <Link href="/metrics" className={buttonVariants({ variant: "outline", className: "mt-4 min-h-11" })}>See your Metrics</Link>
+        </div>
+      )}
+      {!bare && <>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <p className="text-2xl font-semibold tracking-tight max-md:w-full md:text-[26px]">{n === 0 ? "Nothing needs you now" : n === 1 ? "1 thing needs you now" : `${n} things need you now`}</p>
         {n > 0 && <Button type="button" onClick={openThem} className="h-11 px-5 max-md:w-full">Open {n === 1 ? "it" : "them"}</Button>}
       </div>
       <p className="mt-2.5 text-[13px] text-muted-foreground">The rest is what is coming, soonest first.</p>
+      </>}
 
-      <div className="mt-7 flex flex-wrap items-center gap-x-5 text-[13px] text-muted-foreground">
+      <div className={cn("flex flex-wrap items-center gap-x-5 text-[13px] text-muted-foreground", bare ? "mt-4" : "mt-7")}>
         <Link href={props.mineHref} role="switch" aria-checked={props.mine} className="inline-flex min-h-11 items-center gap-2.5">
           <span aria-hidden className={cn("relative h-5 w-[34px] flex-none rounded-full border", props.mine ? "border-foreground bg-foreground" : "border-[var(--input)]")}>
             <span className={cn("absolute top-[2px] size-[14px] rounded-full", props.mine ? "left-4 bg-background" : "left-0.5 bg-[var(--input)]")} />
@@ -108,7 +121,7 @@ export function ScheduleView(props: {
           <ul>{g.items.map((i) => <Line key={i.id} item={i} open={opened.has(i.id)} toggle={() => flip(i.id)} />)}</ul>
         </section>
       ))}
-      {empty && <p className="mt-9 text-sm text-muted-foreground">{props.filtered ? "Nothing matches. Change the filter." : "Nothing is coming up that you may see."}</p>}
+      {empty && !bare && <p className="mt-9 text-sm text-muted-foreground">{props.filtered ? "Nothing matches. Change the filter." : "Nothing is coming up that you may see."}</p>}
     </>
   );
 }
