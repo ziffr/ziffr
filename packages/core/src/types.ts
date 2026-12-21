@@ -290,6 +290,9 @@ export type WidgetSettings = {
   scaleAs?: "bar" | "gauge";
   showTarget?: boolean;
   showForecast?: boolean;
+  /** Value Notes on a line or columns chart (GLOSSARY: Value Note): short labels and numbers on the chart, or none. Absent
+   * means a mark on the point whose words show on hover or tap. */
+  showNotes?: "chart" | "off";
   rows?: number;
   /** What a slope chart compares (GLOSSARY: View Design); absent means what was placed. */
   slope?: import("./slope-chart").SlopeChoice;
@@ -398,6 +401,9 @@ export type CanvasData = {
    * block, never merged into `metrics` and `series` (slugs repeat across Workspaces). Only on a Dashboard page of a person, only
    * while Offers are switched on, and only what an Offer carries; a View Link, Snapshot or Deck never has it (spec 0088 ticket 5). */
   offered?: Record<number, import("./offered-dashboards").OfferedTile>;
+  /** Value Notes by Metric id for the points of line and columns Widgets (GLOSSARY: Value Note). Only on a Dashboard page of a
+   * person; a View Link, Snapshot or Deck never has it. */
+  chartNotes?: Record<number, import("./chart-notes").ChartNotes>;
   /** The team's Widget Templates (GLOSSARY: Widget Template). */
   templates: TeamTemplate[];
   /** The Tags this viewer sees, to pick one for a widget (GLOSSARY: Tag); only on pages that place widgets. */

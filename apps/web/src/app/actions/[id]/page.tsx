@@ -10,6 +10,8 @@ import { formatDate, formatValue } from "@ziffr/core/format";
 import { decideCorrection, replyToAction, setActionStatus } from "@/app/actions";
 import { markTaskDone } from "@/app/canvas-actions";
 import { AnsweredButton } from "@/components/answered-form";
+import { replyMayBecomeNote } from "@/lib/reply-as-note";
+import { AddAsNote } from "@/components/add-as-note";
 import { ActionChart } from "./action-chart";
 import { LinkUsed } from "./link-used";
 import { linkUseOn } from "@ziffr/core/action-links";
@@ -49,6 +51,23 @@ async function handOverOn(actor: Actor, a: { id: number; purpose?: string | null
   return (await handOverOffer(actor, m.id, a.period_start)) === a.id ? <HandOverApproval actionId={a.id} className="mt-3" /> : null;
 }
 
+// Whether the value itself is what this Action is about, so that its period's notes stand beside it.
+const isAboutValue = (purpose: string | null | undefined, isOwner: boolean, thread: ThreadMessage[]) =>
+  purpose === "approval" || purpose === "self_check" || (isOwner && thread.some((t) => t.correction_value !== null && t.correction_status === "accepted"));
+
+/** **Add as note** under each reply, or nothing where this person may not write a note on the period (the core's rule,
+ * checked again on saving). */
+async function addAsNoteFor(actor: Actor, m: { id: number; name: string; period: Parameters<typeof periodLabel>[1] } | null, a: { period_start: string; read_group_id?: number | null }, loaded: Awaited<ReturnType<typeof periodValueNotes>>, yearStart: Parameters<typeof periodLabel>[2]) {
+  const none = () => null;
+  if (!m) return none;
+  const notes = loaded ?? await periodValueNotes(actor, m.id, a.period_start, { currentOnly: true });
+  if (!notes?.mayWrite) return none;
+  const periodName = periodLabel(a.period_start, m.period, yearStart);
+  return function addAsNote(reply: ThreadMessage) {
+    return replyMayBecomeNote(reply) ? <AddAsNote metricId={m.id} metricName={m.name} period={a.period_start} periodName={periodName} reply={reply.body} limited={a.read_group_id != null} /> : null;
+  };
+}
+
 export default async function ActionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ do?: string; back?: string | string[] }> }) {
   const id = Number((await params).id);
   const back = (await searchParams).back;
@@ -79,9 +98,10 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
   // The period's Value Notes (spec 0064), always as they are now: beside the value an Approval or Self-check is about,
   // and for the owner who has accepted a Correction here, to say what is behind the new number. The core gives them only
   // to someone who is shown the value, whatever they may read of this Thread.
-  const aboutValue = a.purpose === "approval" || a.purpose === "self_check" || (isOwner && thread.some((t) => t.correction_value !== null && t.correction_status === "accepted"));
+  const aboutValue = isAboutValue(a.purpose, isOwner, thread);
   // The current ones alone: this page shows no history, so none goes to the browser.
   const notes = m && aboutValue ? await periodValueNotes(actor, m.id, a.period_start, { currentOnly: true }) : null;
+  const asNote = await addAsNoteFor(actor, seesMetric ? m : null, a, notes, yearStart);
   const deciding = a.purpose === "approval" && m !== null && isAssignee && a.status === "open";
   const handOver = await handOverOn(actor, a, m);
   const noteBlock = m && notes ? (
@@ -152,6 +172,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
             <div className="min-w-0 flex-1">
               <div className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{people[t.author_id]?.name}</span>{t.via && <> via {t.via}</>}, {formatDistanceToNow(new Date(t.created_at), { addSuffix: true })}</div>
               <p className="mt-0.5 text-sm whitespace-pre-wrap">{t.body}</p>
+              {asNote(t)}
               {t.correction_value !== null && m && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-sm">
                   <PencilLine className="size-4 text-primary" />

@@ -3,6 +3,7 @@
 // core worked out (design-view.tsx). The look of each mark comes from Theme tokens; how a span still running or one
 // with gaps is drawn (dotted, open, hatched, spec 0018) is Ziffr's rule, the same in every design.
 import { useId, useRef, useState } from "react";
+import { NotePopup, noteDots, useNotePopup } from "@/components/chart-notes";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { axisLabels, compactValue, formatValue, health, longUnit, targetAxis, tickUnit } from "@ziffr/core/format";
 import { axisUnit, formatOutput } from "@ziffr/core/design-analysis";
@@ -40,6 +41,11 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
   const hovered = useRef<string | null>(null);
   // Escape closes the popup until the pointer moves or another point is chosen with the arrow keys (#789).
   const [closed, setClosed] = useState(false);
+  const popup = useNotePopup();
+  const [width, setWidth] = useState(0);
+  // Points that stand for several periods, or a chart without axes, carry no notes.
+  const noteMode = v.settings.showNotes ?? "hover";
+  const notes = noteMode === "off" || v.combined || part.axes === "none" ? undefined : v.data.chartNotes?.[m.id];
   // A span still running is hatched, so it is not read as a drop (spec 0018).
   const hatch = `hatch-${useId().replace(/:/g, "")}`;
   const full = marks.find((k): k is Extract<PlotMark, { mark: "line" }> => k.mark === "line" && k.show === "values" && k.detail === "full");
@@ -121,9 +127,9 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
   const aria = !tips ? undefined : none ? `${m.name}, ${spanCount(pts.length, v.by)}` : `${m.name}, ${spanCount(pts.length, v.by)}${pts.length ? `, latest ${formatValue(m, pts[pts.length - 1].value, data.numberStyle)}` : ""}${said ? `, ${said.ok ? said.alt : said.refusal}` : ""}`;
 
   const chart = (
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height="100%" onResize={setWidth}>
         {/* With a popup, the chart is reachable by keyboard: focus it, the arrow keys move between points (#789). */}
-        <ComposedChart accessibilityLayer={tips} data={rows} margin={margin}>
+        <ComposedChart accessibilityLayer={tips} data={rows} margin={notes && margin ? { ...margin, top: (noteMode === "chart" ? 38 : 24) * s } : margin}>
           {bars && (
             <defs>
               <pattern id={hatch} patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
@@ -139,7 +145,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
           {ctx && <TargetMark ctx={ctx} text={(x) => compactValue(m, x, data.numberStyle)} note={note} s={s} />}
           {none ? <YAxis hide domain={domain} /> : <YAxis domain={domain} ticks={axis?.ticks.length ? axis.ticks : undefined} interval={axis?.ticks.length ? "preserveStartEnd" : undefined} tickFormatter={(x) => axisText(x)} tick={tick((compact ? 11 : 12) * s, true)} width={(compact ? 56 : 68) * s} stroke="var(--border)" />}
           {/* Beside the point, never over it; a bare sparkline has none, one with room does. */}
-          {tips && <Tooltip active={closed ? false : undefined} offset={16 * s} content={({ active, payload }) => <PeriodTip active={active} row={payload?.[0]?.payload as Row | undefined} v={v} label={label} />} cursor={bars ? { fill: "var(--accent)" } : ctx ? { stroke: "var(--border)" } : undefined} isAnimationActive={false} />}
+          {tips && <Tooltip active={closed || popup.open ? false : undefined} offset={16 * s} content={({ active, payload }) => <PeriodTip active={active} row={payload?.[0]?.payload as Row | undefined} v={v} label={label} />} cursor={bars ? { fill: "var(--accent)" } : ctx ? { stroke: "var(--border)" } : undefined} isAnimationActive={false} />}
           {marks.map((k, i) => {
             switch (k.mark) {
               case "band":
@@ -208,13 +214,14 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
             }
           })}
           {ctx && <RangeMarks ctx={ctx} text={(x) => compactValue(m, x, data.numberStyle)} note={note} s={s} strong={strong} bars={!!bars} />}
+          {noteDots({ notes, points: pts, mode: noteMode, width, popup, name: label })}
         </ComposedChart>
       </ResponsiveContainer>
   );
   return (
     <div
       style={{ height: "100%" }}
-      role={tips ? "img" : undefined}
+      role={tips ? (notes ? "group" : "img") : undefined}
       aria-label={aria}
       aria-hidden={!tips || undefined}
       onContextMenu={bars ? () => hovered.current && onPointContext?.(hovered.current) : undefined}
@@ -232,6 +239,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
           </div>
         </div>
       ) : <WithAxisUnit left={unitOnce}>{chart}</WithAxisUnit>}
+      <NotePopup popup={popup} notes={notes} metric={m} numberStyle={data.numberStyle} name={label} />
     </div>
   );
 }
