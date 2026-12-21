@@ -38,8 +38,7 @@ export type PracticeWorkspaceState = {
 
 /** Why this person, looking at this Workspace, is offered none, or null. Throws for anyone but an Installation Admin. */
 async function refusal(actor: InstallationActor, fromWorkspaceId: string | null): Promise<string | null> {
-  // SCRATCH: owner's dev environment, not for main. Any signed-in person may have a Practice Workspace, not only an Installation Admin.
-  void assertInstallationAdmin;
+  await assertInstallationAdmin(actor);
   if (process.env.ZIFFR_DEMO_ONLY === "1") return DEMO_TAKES_NO_WORKSPACES;
   if (fromWorkspaceId && UUID.test(fromWorkspaceId) && (await trialEndsAt(fromWorkspaceId))) return NOT_IN_A_TRIAL;
   return null;
