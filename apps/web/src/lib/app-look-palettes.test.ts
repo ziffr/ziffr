@@ -1,6 +1,6 @@
 // Regression test of the App Look editor's colour logic against real-world palettes (GLOSSARY: App Look; spec 0121): blunt and
 // subtle designs, light and dark, and some deliberately broken. Each runs the editor's path: typed as is, then matching colours
-// kept in step as each colour is entered (pinned ones stay), then "Fix it for me". Prints one table.
+// kept in step as each colour is entered (pinned ones stay), then "Make readable". Prints one table.
 import { describe, expect, it } from "vitest";
 import { APP_LOOK_COLOURS, resolveAppLook, validateAppLook, type AppLook } from "@ziffr/core/app-look";
 import { checkDraft, contrastNotes, fixLook, groupCauses, keepInStep, type LookFields } from "./app-look-draft";
@@ -72,7 +72,7 @@ function run(p: Palette): Row {
     expect(validateAppLook(lookOf(linked)).ok).toBe(true);
     return { ...row, outcome: "linked", moved: s.changed, maxShift: s.max, worst: s.worst };
   }
-  // 2. "Fix it for me" on what is there (pins are cleared by the editor for the causes it fixes).
+  // 2. "Make readable" on what is there (pins are cleared by the editor for the causes it fixes).
   const fixed = fixLook(inputOf(linked), pinned);
   expect(Date.now() - t0, `${p.name} took too long`).toBeLessThan(15000);
   if (fixed) {

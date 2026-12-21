@@ -14,11 +14,22 @@ import { cn } from "@/lib/utils";
 
 /** The editor's frame: a toolbar, the controls beside the preview, and the bar at the bottom. On a desktop it fills the
  * window below the tabs, so the controls scroll in their column while the preview and the bar stay where they are. */
-export function EditorFrame({ toolbar, controls, preview, bar, controlsRef }: { toolbar: React.ReactNode; controls: React.ReactNode; preview: React.ReactNode; bar?: React.ReactNode; controlsRef?: React.Ref<HTMLDivElement> }) {
+export function EditorFrame({ toolbar, nav, controls, preview, bar, controlsRef }: { toolbar: React.ReactNode; nav?: React.ReactNode; controls: React.ReactNode; preview: React.ReactNode; bar?: React.ReactNode; controlsRef?: React.Ref<HTMLDivElement> }) {
+  // The window below the editor's own top: measured, as the header above it differs by trail, tabs and wrapping.
+  const frame = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const measure = () => el.style.setProperty("--editor-top", `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
   return (
-    <div data-slot="look-editor" className="flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card lg:h-[max(30rem,calc(100dvh-18rem))]">
+    <div ref={frame} data-slot="look-editor" className="flex min-w-0 flex-col rounded-[var(--radius-card)] border border-border bg-card lg:h-[max(30rem,calc(100dvh-var(--editor-top,15rem)-1.5rem))]">
       <div className="flex min-h-14 flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">{toolbar}</div>
-      <div className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className={cn("flex min-h-0 flex-1 flex-col lg:grid", nav ? "lg:grid-cols-[8rem_20rem_minmax(0,1fr)]" : "lg:grid-cols-[22rem_minmax(0,1fr)]")}>
+        {nav && <div className="relative min-w-0 border-border max-lg:border-b lg:overflow-y-auto lg:border-r">{nav}</div>}
         <div ref={controlsRef} className="relative min-w-0 lg:overflow-y-auto lg:overscroll-contain lg:border-r lg:border-border">{controls}</div>
         {/* On a phone the preview comes first and stays in view while the controls scroll under it. */}
         <div className="min-w-0 bg-muted max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:order-first max-lg:max-h-[38dvh] max-lg:overflow-y-auto max-lg:border-b max-lg:border-border lg:relative lg:overflow-y-auto">{preview}</div>
@@ -28,11 +39,31 @@ export function EditorFrame({ toolbar, controls, preview, bar, controlsRef }: { 
   );
 }
 
-/** A row of links that bring a group of controls into view. */
-export function JumpBar({ items, onJump }: { items: { id: string; label: string }[]; onJump: (id: string) => void }) {
+/** The editor's section navigation: a list with icons beside the controls (a scrolling row on a phone). The section in view
+ * is marked; `box` is the controls column that scrolls. */
+export function SectionRail({ items, onJump, box }: { items: { id: string; label: string; icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> }[]; onJump: (id: string) => void; box: React.RefObject<HTMLElement | null> }) {
+  const [active, setActive] = React.useState(items[0]?.id);
+  React.useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const spy = () => {
+      const groups = [...el.querySelectorAll<HTMLElement>("[data-group]")].filter((g) => items.some((i) => i.id === g.dataset.group));
+      const top = el.getBoundingClientRect().top + 48;
+      const at = el.scrollTop + el.clientHeight >= el.scrollHeight - 2 ? groups.at(-1) : groups.filter((g) => g.getBoundingClientRect().top <= top).at(-1) ?? groups[0];
+      if (at?.dataset.group) setActive(at.dataset.group);
+    };
+    el.addEventListener("scroll", spy, { passive: true });
+    return () => el.removeEventListener("scroll", spy);
+  }, [box, items]);
   return (
-    <nav aria-label="Jump to" className="grid grid-cols-4 gap-1 border-b border-border p-2">
-      {items.map((i) => <Button key={i.id} type="button" variant="ghost" size="sm" onClick={() => onJump(i.id)} className="px-2 text-xs max-lg:min-h-11">{i.label}</Button>)}
+    <nav aria-label="Sections" className="flex gap-0.5 p-1.5 max-lg:overflow-x-auto lg:flex-col">
+      {items.map((i) => (
+        <Button key={i.id} type="button" variant="ghost" aria-current={active === i.id ? "true" : undefined}
+          onClick={() => { onJump(i.id); setActive(i.id); }}
+          className={cn("h-9 shrink-0 justify-start gap-2 px-2 text-sm font-normal text-muted-foreground max-lg:min-h-11", active === i.id && "bg-accent font-medium text-foreground")}>
+          <i.icon aria-hidden className="size-4" />{i.label}
+        </Button>
+      ))}
     </nav>
   );
 }

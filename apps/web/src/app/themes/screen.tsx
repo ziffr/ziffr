@@ -6,13 +6,16 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
-import { ChevronDown, Copy, Ellipsis, FileDown, GitBranch, Plus, Sparkles, Star, Trash2, Undo2, Upload } from "lucide-react";
+import { ChartColumn, CircleCheck, ChevronDown, Copy, Image as ImageIcon, Layers, Moon, Presentation, SquareRoundCorner, Type, Ellipsis, FileDown, GitBranch, Plus, Sparkles, Star, Trash2, Undo2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { ThemeScope } from "@/components/theme-scope";
-import { WidgetFrame, type FrameWidget } from "@/components/widget-frame";
+import { ReadOnlyFrame } from "@/components/read-only-frame";
+import { sampleCanvasData, sampleWidget } from "@ziffr/core/sample-data";
+import { ContentSummary } from "./content-summary";
+import { SampleSlide } from "./sample-slide";
 import { VersionsPanel } from "@/components/versions-panel";
 import { addStandardTheme, deleteTheme, duplicateTheme, importTheme, saveTheme, setDefaultFontSet, setDefaultTheme, themeLogoSource } from "@/app/theme-actions";
 import { FontsPicker } from "@/components/fonts-picker";
@@ -24,7 +27,7 @@ import { STANDARD_THEMES } from "@ziffr/core/standard-themes";
 import type { Problem } from "@ziffr/core/json-check";
 import { slideDesign, slideTones } from "@ziffr/core/themes";
 import { darkOf, tokensForViewer } from "@ziffr/core/theme-dark";
-import { SlidePreview, SlidesEditor } from "./slides-editor";
+import { SlidesEditor } from "./slides-editor";
 import { EmailPreview } from "./email-preview";
 import type { CanvasData, FontId, Theme, ThemeSlides, ThemeTokens } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
@@ -33,7 +36,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ColourRow, ControlGroup, EditorFrame, FontChooser, JumpBar, PreviewSwitch, SizeRow, revealIn, useLeaveGuard } from "@/components/look-editor-kit";
+import { ColourRow, ControlGroup, EditorFrame, FontChooser, PreviewSwitch, SectionRail, SizeRow, revealIn, useLeaveGuard } from "@/components/look-editor-kit";
 
 // The colours only Slide Elements use (spec 0057), each with the tone it stands for while a Theme names none.
 const SLIDE_COLOURS = [
@@ -42,6 +45,12 @@ const SLIDE_COLOURS = [
   { key: "coverAccent", tone: "cover-accent", label: "Cover accent" },
   { key: "soft", tone: "soft", label: "Soft accent" },
 ] as const;
+
+const SECTIONS = [
+  { id: "surfaces", label: "Surfaces", icon: Layers }, { id: "status", label: "Highlight", icon: CircleCheck }, { id: "data", label: "Data", icon: ChartColumn },
+  { id: "slide-colours", label: "On slides", icon: Presentation }, { id: "fonts", label: "Fonts", icon: Type }, { id: "corners", label: "Corners", icon: SquareRoundCorner },
+  { id: "dark", label: "Dark", icon: Moon }, { id: "slides", label: "Logo", icon: ImageIcon },
+];
 
 /** App Content (GLOSSARY: Theme): the Workspace's own looks for what Ziffr draws for others, Ziffr's standard ones to add, and files to import and export. Whoever may change them edits in the page, beside real widgets, a slide and a mail that wear every change as it is made; everyone else sees the same, read-only. `standardKey` is set when a standard look is being looked at before it is added. */
 export function ThemesScreen({ data, current, standardKey, workspaceName }: { data: CanvasData; current: Theme; standardKey: string | null; workspaceName: string }) {
@@ -107,18 +116,10 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   const [seen, setSeen] = useState(current.updated_at);
   if (seen !== current.updated_at) { setSeen(current.updated_at); setVersions(false); discard(); }
 
-  // Real widgets with real numbers, so App Content is judged on what it will actually show.
-  // Metrics with values come first: a sample with none shows "No values to show yet" and a story its raw {placeholders}.
-  const withValues = data.metrics.filter((m) => (data.series[m.slug] ?? []).length > 0);
-  const ids = [...withValues, ...data.metrics.filter((m) => !withValues.includes(m))].slice(0, 3).map((m) => m.id);
-  const samples: { uses: string; wide?: boolean; widget: FrameWidget }[] = ids.length
-    ? [
-        { uses: "good bad surface", widget: { template: "number", metric_ids: [ids[0]], settings: { window: 12 }, title: null } },
-        { uses: "band accent surface", widget: { template: "gauge", metric_ids: [ids[2] ?? ids[0]], settings: {}, title: null } },
-        { uses: "data surface", wide: true, widget: { template: "line", metric_ids: [ids[0]], settings: { window: 12, showTarget: true, showForecast: true }, title: null } },
-        { uses: "accent data fontHeading", wide: true, widget: { template: "story", metric_ids: [ids[0]], title: null, settings: { kicker: "{metric}, {period}", headline: "{metric} stands at {latest}", subline: "The latest value, as the Workspace has it", panels: [{ type: "period-bars", metricIds: [ids[0]], measure: "value", periods: 6, highlight: "last", annotations: [{ kind: "ring", anchor: { type: "rule", rule: "max" } }] }] } } },
-      ]
-    : [];
+  // The widgets and the slide are drawn on Sample Data: every Workspace sees the same full preview, and none of its numbers.
+  const sample = useMemo(() => sampleCanvasData(data.viewer, data.numberStyle), [data.viewer]);
+  const orders = sample.metrics.find((m) => m.slug === "sample-orders")!.id;
+  const tiles = [{ uses: "good bad surface", widget: sampleWidget("number") }, { uses: "data band surface", widget: { ...sampleWidget("bars"), metric_ids: [orders] } }];
 
   const act = (f: () => Promise<unknown>, ok?: string) => start(async () => {
     try { unwrap(await f()); if (ok) toast.success(ok); router.refresh(); } catch (err) { toast.error("Not done", { description: shown(err) }); }
@@ -131,10 +132,6 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   const SURFACE_KEYS = ["canvas", "surface", "ink", "muted", "rule"] as const;
   const STATUS_KEYS = ["accent", "good", "bad", "band"] as const;
 
-  const jump = [
-    { id: "surfaces", label: "Surfaces" }, { id: "status", label: "Highlight" }, { id: "data", label: "Data" }, { id: "slide-colours", label: "Slide colours" },
-    { id: "fonts", label: "Fonts" }, { id: "corners", label: "Corners" }, { id: "dark", label: "Dark" }, { id: "slides", label: "Slides" },
-  ];
   const groupFor = (key: string) => (SURFACE_KEYS as readonly string[]).includes(key) ? "surfaces" : (STATUS_KEYS as readonly string[]).includes(key) ? "status" : key === "data" ? "data" : key === "fontHeading" ? "fonts" : key === "slides" ? "slides" : "slide-colours";
   // A click on the preview: the nearest part names what draws it; the first is where to change it.
   const pick = (e: React.MouseEvent) => {
@@ -188,15 +185,15 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
 
   const body = (
     <>
-      <JumpBar items={jump} onJump={(id) => revealIn(controls.current, `[data-group="${id}"]`)} />
-      {standardKey && <p className="border-b border-border px-3 py-3 text-xs text-muted-foreground">{STANDARD_THEMES.find((x) => x.key === standardKey)?.about} Add it to this Workspace to use and change it.</p>}
-      {!manages && <p className="border-b border-border px-3 py-3 text-xs text-muted-foreground">Only Owners and Admins change App Content. You can pick one for your dashboards and decks.</p>}
-      <fieldset disabled={!can} className="min-w-0">
-        {can && (
+      {!can && (standardKey || !manages) && (
+        <p className="border-b border-border px-3 py-3 text-sm text-muted-foreground">
+          {manages ? STANDARD_THEMES.find((x) => x.key === standardKey)?.about : "Only Owners and Admins change App Content. You can pick one for your dashboards and decks."}
+        </p>
+      )}
+      {!can ? <ContentSummary tokens={t} /> : <div className="min-w-0">
           <div className="border-b border-border px-3 py-3">
             <label className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2 text-sm">Name<Input value={name} onChange={(e) => setName(e.target.value)} className="h-11 max-lg:text-base lg:h-9" /></label>
           </div>
-        )}
         <ControlGroup id="surfaces" label="Surfaces and text">{SURFACE_KEYS.map((k) => colourRow(k, t[k]))}</ControlGroup>
         <ControlGroup id="status" label="Highlight and status">{STATUS_KEYS.map((k) => colourRow(k, t[k]))}</ControlGroup>
         <ControlGroup id="data" label="Data colours">{t.data.map((c, i) => colourRow(`data.${i}`, c))}</ControlGroup>
@@ -235,13 +232,11 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
           </p>
         </ControlGroup>
         <ControlGroup id="slides" label="Slides and logo"><SlidesEditor s={slides} onChange={(s) => { setMark("slides"); setSlides(s); }} /></ControlGroup>
-        {can && (
           <div className="border-b border-border px-3 py-3">
             <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"><Checkbox checked={sync} onCheckedChange={(on) => { setSync(on === true); setMoved([]); }} />Keep matching colours in step</label>
             {sync && moved.length > 0 && <p role="status" className="mt-1 text-xs text-muted-foreground">Moved with it: {moved.slice(0, 6).join(", ")}{moved.length > 6 ? ` and ${moved.length - 6} more` : ""}.</p>}
           </div>
-        )}
-      </fieldset>
+      </div>}
       {/* The team's, not the shown look's. The core checks who may. */}
       {manages && (
         <section aria-label="Team default fonts" data-group="team-fonts" className="flex flex-col gap-2 px-3 py-3">
@@ -261,12 +256,14 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
       <ThemeScope theme={draft} scheme={dark ? "dark" : "designed"} className="desk pointer-events-none mx-auto flex w-full max-w-2xl min-w-0 flex-col gap-4 rounded-[var(--radius-card)] border border-border p-3 [&_[data-uses]]:pointer-events-auto">
         {/* Two dashboard cards, then a slide, then the wide cards: a dashboard and a slide are both in view at once. */}
         <div data-uses="canvas ink muted rule surface radius cards fontBody fontFigures" className="grid min-w-0 gap-3 sm:grid-cols-2">
-          {samples.map((s, i) => (
-            <div key={i} data-uses={s.uses} className={cn("min-w-0 [&>*]:pointer-events-none", s.wide ? "order-2 h-72 sm:col-span-2" : "h-40 max-sm:h-56")}>
-              <WidgetFrame widget={s.widget} data={data} targets={[]} />
+          {tiles.map((s) => (
+            <div key={s.uses} data-uses={s.uses} className="h-40 min-w-0 max-sm:h-56 [&>*]:pointer-events-none [&>*]:h-full">
+              <ReadOnlyFrame widget={s.widget} data={sample} />
             </div>
           ))}
-          <div data-uses="cover coverText coverAccent soft slides fontHeading" className="order-1 mx-auto w-full min-w-0 max-w-md sm:col-span-2"><SlidePreview design={slideDesign(dark ? { ...draft, tokens: tokensForViewer(draft.tokens, true) } : draft)!} /></div>
+          <div data-uses="cover coverText coverAccent soft slides fontHeading" className="mx-auto w-full min-w-0 max-w-sm sm:col-span-2">
+            <SampleSlide tokens={dark ? tokensForViewer(draft.tokens, true) : draft.tokens} theme={draft} data={sample} />
+          </div>
         </div>
       </ThemeScope>
       <div data-uses="accent" className="mx-auto w-full max-w-2xl [&>*]:pointer-events-none"><EmailPreview theme={draft} teamFontSet={data.teamFontSet} workspaceName={workspaceName} /></div>
@@ -278,22 +275,25 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
       {dialog}
       <EditorFrame
         controlsRef={controls}
+        nav={can ? <SectionRail box={controls} items={SECTIONS} onJump={(id) => revealIn(controls.current, `[data-group="${id}"]`)} /> : undefined}
         toolbar={<>
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-sm:basis-full">
             {picker}
             {!standardKey && current.is_default && <span className="text-xs text-muted-foreground">team default</span>}
-            {standardKey && manages && <Button type="button" size="sm" className="max-lg:min-h-11" disabled={pending} onClick={() => act(async () => { const id = unwrap(await addStandardTheme(standardKey)); open(`id=${id}`); }, `${current.name} added to this Workspace`)}><Plus aria-hidden />Add to this Workspace</Button>}
           </div>
           {darkVariant && <PreviewSwitch label="Preview as" value={previewDark} onChange={setPreviewDark} options={[{ id: "designed", label: "As designed" }, { id: "dark", label: "In dark" }]} />}
           {menu}
         </>}
         controls={body}
         preview={preview}
-        bar={can ? <>
+        bar={standardKey && manages ? <>
+          <span className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">Not in this Workspace yet.</span>
+          <Button type="button" className="max-lg:min-h-11 max-sm:w-full" disabled={pending} onClick={() => act(async () => { const id = unwrap(await addStandardTheme(standardKey)); open(`id=${id}`); })}><Plus aria-hidden />Add to this Workspace to edit</Button>
+        </> : can ? <>
           <div role="status" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm max-sm:basis-full">
             {causes.length > 0 ? <>
               <span>{fixNote ?? `${causes.length === 1 ? "One colour" : `${causes.length} colours`} may be hard to read. You can still save.`}</span>
-              <Button type="button" variant="outline" size="sm" onClick={fix} className="max-lg:min-h-11"><Sparkles aria-hidden />Fix it for me</Button>
+              <Button type="button" variant="outline" size="sm" onClick={fix} className="max-lg:min-h-11"><Sparkles aria-hidden />Make readable</Button>
               {before && <Button type="button" variant="ghost" size="sm" onClick={undo} className="max-lg:min-h-11"><Undo2 aria-hidden />Undo this change</Button>}
             </> : <span className="text-muted-foreground">{dirty ? "Unsaved changes" : "All saved"}</span>}
           </div>

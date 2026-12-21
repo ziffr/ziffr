@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Ellipsis, FileDown, ImagePlus, Sparkles, Trash2, Upload } from "lucide-react";
+import { AppWindow, Baseline, ChartColumn, CircleCheck, Ellipsis, FileDown, Image as ImageIcon, ImagePlus, MousePointerClick, PanelLeft, Rows3, Sparkles, SquareRoundCorner, Trash2, Type, Upload } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { saveWorkspaceAppLook } from "@/app/settings-actions";
 import { saveTheme } from "@/app/theme-actions";
@@ -20,7 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/components/confirm-dialog";
-import { ColourRow, ControlGroup, EditorFrame, FontChooser, JumpBar, PreviewSwitch, SizeRow, revealIn, useLeaveGuard } from "@/components/look-editor-kit";
+import { ColourRow, ControlGroup, EditorFrame, FontChooser, PreviewSwitch, SectionRail, SizeRow, revealIn, useLeaveGuard } from "@/components/look-editor-kit";
 import { AppScreenPreview } from "./app-preview";
 
 const MAX_FILE = 24000;
@@ -35,6 +35,8 @@ const inputOf = (f: Fields): Fields => {
 // The order of the controls: the menu and the logo first, as they are what people ask for.
 const GROUP_ORDER = ["sidebar", "logo", "brand", "backgrounds", "text", "borders", "status", "charts", "fonts", "corners"] as const;
 const LABELS: Record<string, string> = { sidebar: "Menu", logo: "Logo", brand: "Buttons", backgrounds: "Page", text: "Text", borders: "Lines", status: "Status", charts: "Charts", fonts: "Fonts", corners: "Corners" };
+const ICONS: Record<string, typeof Type> = { sidebar: PanelLeft, logo: ImageIcon, brand: MousePointerClick, backgrounds: AppWindow, text: Baseline, borders: Rows3, status: CircleCheck, charts: ChartColumn, fonts: Type, corners: SquareRoundCorner };
+const SECTIONS = GROUP_ORDER.map((id) => ({ id, label: LABELS[id], icon: ICONS[id] }));
 const MENU_LABELS: Record<string, string> = { "--color-sidebar": "Menu colour", "--color-sidebar-foreground": "Menu text", "--color-sidebar-primary": "Marked item", "--color-sidebar-primary-foreground": "Text on marked", "--color-sidebar-accent": "Hovered item", "--color-sidebar-accent-foreground": "Text on hovered", "--color-sidebar-border": "Menu lines", "--color-sidebar-ring": "Focus in menu" };
 
 /** The editor for Ziffr's own screens. `mayEdit` is Owners and Admins; others see it read-only. `theme` is the team default
@@ -171,7 +173,6 @@ export function AppEditor({ workspace, mayEdit, demo, theme, mayEditTheme, works
 
   const body = (
     <>
-      <JumpBar items={GROUP_ORDER.map((id) => ({ id, label: LABELS[id] }))} onJump={jumpTo} />
       {GROUP_ORDER.map((id) => {
         if (id === "logo") return logoGroup;
         const g = LOOK_GROUPS.find((x) => x.id === id)!;
@@ -198,6 +199,7 @@ export function AppEditor({ workspace, mayEdit, demo, theme, mayEditTheme, works
       {dialog}
       <EditorFrame
         controlsRef={controls}
+        nav={<SectionRail box={controls} items={SECTIONS} onJump={jumpTo} />}
         toolbar={<>
           <p className="min-w-0 flex-1 text-sm text-muted-foreground max-sm:basis-full">{!mayEdit ? "Only Owners and Admins change these." : demo ? "The demo saves nothing." : "These colours replace the accent and fonts your App Content gives the app."}</p>
           <PreviewSwitch label="Show in" value={mode} onChange={setMode} options={[{ id: "light", label: "Light" }, { id: "dark", label: "Dark" }]} />
@@ -219,8 +221,8 @@ export function AppEditor({ workspace, mayEdit, demo, theme, mayEditTheme, works
           <div role="status" className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm max-sm:basis-full">
             {problem ? <>
               <span className="min-w-0 text-destructive">{note ?? problem}</span>
-              {causes.length > 0 && <Button type="button" variant="outline" size="sm" onClick={fix} className="max-lg:min-h-11"><Sparkles aria-hidden />Fix it for me</Button>}
-            </> : before ? <><span className="text-muted-foreground">Fixed.</span><Button type="button" variant="ghost" size="sm" onClick={() => { setF(before); setBefore(null); }} className="max-lg:min-h-11">Undo the fix</Button></>
+              {causes.length > 0 && <Button type="button" variant="outline" size="sm" onClick={fix} className="max-lg:min-h-11"><Sparkles aria-hidden />Make readable</Button>}
+            </> : before ? <><span className="text-muted-foreground">Made readable.</span><Button type="button" variant="ghost" size="sm" onClick={() => { setF(before); setBefore(null); }} className="max-lg:min-h-11">Undo</Button></>
               : <span className="text-muted-foreground">{dirty ? "Unsaved changes" : "All saved"}</span>}
           </div>
           <Button type="button" variant="ghost" disabled={!can || pending || !workspace} onClick={() => void reset()} className="max-lg:min-h-11">Reset to Ziffr&apos;s</Button>

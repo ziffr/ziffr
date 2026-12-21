@@ -18,7 +18,8 @@ const POSITIONS: { id: LogoPosition; label: string }[] = [
 ];
 
 /** Scales a 1280 × 720 slide to whatever width its box has. */
-export function SlidePreview({ design }: { design: SlideDesign }) {
+/** `children` draw the slide's content on the 1280 × 720 face; without them it shows the plain sample words. */
+export function SlidePreview({ design, children }: { design: SlideDesign; children?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.3);
   useEffect(() => {
@@ -30,7 +31,8 @@ export function SlidePreview({ design }: { design: SlideDesign }) {
   return (
     <div ref={box} className="relative aspect-video w-full overflow-hidden rounded-[var(--radius-control)] shadow-[0_0_0_1px_var(--border)]">
       <div style={{ width: SLIDE_W, height: SLIDE_H, transform: `scale(${scale})`, transformOrigin: "0 0", position: "absolute" }}>
-        <MasterArt master={design} w={SLIDE_W} h={SLIDE_H} index={1} sample />
+        <MasterArt master={design} w={SLIDE_W} h={SLIDE_H} index={1} sample={!children} />
+        {children}
       </div>
     </div>
   );

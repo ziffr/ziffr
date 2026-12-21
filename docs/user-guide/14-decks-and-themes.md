@@ -255,8 +255,8 @@ The page shows a sample slide and real Widgets drawn with the first Metrics you 
 
 The controls are on one side and a large preview is beside them; on a phone the preview is on top and stays in view. Owners and Admins change a colour, font or corner and the preview changes with it, before anything is saved. Click a part of the preview to jump to its control.
 
-- **Groups.** **Surfaces and text**, **Highlight and status**, **Data colours**, **On slides**, **Fonts**, **Corners and cards**, **In a dark Appearance** and **Slides and logo**. The buttons above them jump to a group.
-- **Calm contrast.** When a colour makes some text hard to read, the bar below says so and gives **Fix it for me**, which moves colours the least that makes everything read, and **Undo this change**. App Content has always saved as you wrote it, so this only advises: you can save anyway.
+- **Groups.** **Surfaces and text**, **Highlight and status**, **Data colours**, **On slides**, **Fonts**, **Corners and cards**, **In a dark Appearance** and **Slides and logo**. The list beside them (a row above them on a phone) jump to a group and mark the one in view. A standard App Content that is not in the Workspace yet shows its colours and fonts as a summary, and the bar below gives **Add to this Workspace to edit**.
+- **Calm contrast.** When a colour makes some text hard to read, the bar below says so and gives **Make readable**, which moves colours the least that makes everything read, and **Undo this change**. App Content has always saved as you wrote it, so this only advises: you can save anyway.
 - **Keep matching colours in step.** While it is on, changing the colour of the cards also moves the text and the ground behind them just enough to stay readable. A colour you set by hand is marked as set by you and never moves on its own; **Follow again** hands it back.
 - **Save App Content** saves, **Discard** returns to what is saved, **Reset to Ziffr's** puts Ziffr's colours, fonts and corners in the draft. Leaving the page with changes asks first.
 
@@ -345,7 +345,7 @@ These settings decide what every slide of a deck in this theme shows. A deck can
 | **Versions** | Shows earlier states of the theme and lets you go back to one. Open to everyone. |
 | **Delete** | Deletes the theme after you confirm. Dashboards and decks that used it switch to the team default. The team default itself cannot be deleted: make another theme the default first. |
 
-Only Owners and Admins see the panel, **Make team default**, **Duplicate**, **Delete**, **Add to this Workspace** and **Import an App Content file**. A Workspace keeps at most 50 Themes. How to write a Theme file by hand, and how to share Themes as a Starter Kit, is in the [Themes guide](../guides/themes.md).
+Only Owners and Admins see the panel, **Make team default**, **Duplicate**, **Delete**, **Add to this Workspace to edit** and **Import an App Content file**. A Workspace keeps at most 50 Themes. How to write a Theme file by hand, and how to share Themes as a Starter Kit, is in the [Themes guide](../guides/themes.md).
 
 Ziffr's own screens, such as menus, settings and this guide, keep their look whatever App Content you pick; they follow your Appearance.
 
@@ -369,4 +369,4 @@ The **App** tab of the Appearance page sets the look of Ziffr's own screens for 
 
 The groups are **Menu** (with **Menu colour** first), **Logo**, then buttons, page, text, lines, status, chart colours, **Fonts** and **Corners**. The logo is the one of the team default App Content, so it also appears on slides and emails. Each colour has a picker and a field for the hex value; **Light** and **Dark** choose which of the two you set and see. A field left empty keeps Ziffr's value, and an empty dark colour is worked out from the light one. You can also write rgb(r g b) or oklch(L C H). The menu at the top has **Start from Ziffr's look**, **Load a look file** and **Download the look**.
 
-Ziffr checks contrast as you edit: text on its ground needs 4.5 : 1 (3 : 1 for outlines and chart colours). A pair that fails is named in plain words, with a one-click fix, and **Save** stays off until every pair passes. **Discard** returns to the saved look, **Reset to Ziffr's** removes the Workspace's look, and leaving the page with changes asks first. High contrast ignores any look. The Ziffr wordmark stays whatever the look.
+Ziffr checks contrast as you edit: text on its ground needs 4.5 : 1 (3 : 1 for outlines and chart colours). A pair that fails is named in plain words, with a one-click **Make readable**, and **Save** stays off until every pair passes. **Discard** returns to the saved look, **Reset to Ziffr's** removes the Workspace's look, and leaving the page with changes asks first. High contrast ignores any look. The Ziffr wordmark stays whatever the look.
