@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import type { OutgoingMail } from "./mail";
+import { erasePerson } from "./erase-person";
 import { noteReminderShown, setupReminderFor, setupReminderMailJob, setupReminderMail, signSetupReminderStop, stopSetupReminders, stopSetupRemindersByToken } from "./onboarding-reminders";
 import { workspace } from "./test/db-fixtures";
 
@@ -126,6 +127,24 @@ describe("the reminder emails", () => {
     expect((await setupReminderMailJob({ now: new Date(Date.now() + 8 * DAY), only, transport: o.transport })).sent).toBe(0);
   });
 
+  it("never go to a person an Organisation Admin has paused, and the stop link of an erased person does nothing", async () => {
+    const w = await ws();
+    const paused = await joins(w, "member");
+    const gone = await joins(w, "member");
+    const { data: space } = await db().from("workspaces").select("organisation_id").eq("id", w.id).single();
+    const boss = await w.person("owner");
+    await db().from("organisation_blocks").insert({ organisation_id: space!.organisation_id, person_id: paused.id, blocked_by: boss }).throwOnError();
+    made.push(async () => { await db().from("organisation_blocks").delete().eq("person_id", paused.id); });
+    const o = outbox();
+    expect((await setupReminderMailJob({ now: new Date(Date.now() + 2.5 * DAY), only: [paused.id], transport: o.transport })).sent).toBe(0);
+    expect(o.mails).toEqual([]);
+    const token = signSetupReminderStop(gone.id);
+    await w.dropMember(gone.id);
+    await erasePerson({ personId: gone.id });
+    expect(await stopSetupRemindersByToken(token)).toBe(false);
+    expect((await db().from("onboarding_reminders").select("person_id").eq("person_id", gone.id)).data).toEqual([]);
+  });
+
   it("send nothing while the Installation has no working mail, or the switch is off", async () => {
     const w = await ws();
     const m = await joins(w, "member");
@@ -147,5 +166,6 @@ describe("the wording", () => {
     expect(mail.text).toContain("- Connect a chat app");
     expect(mail.text).toContain("https://ziffr.example.test/api/unsubscribe/setup-reminders/tok");
     expect(mail.html).toContain("Stop these reminders");
+    expect(mail.text).not.toContain("Email preferences");
   });
 });

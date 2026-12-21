@@ -19,6 +19,8 @@ export async function GET(_req: Request, ctx: Ctx) {
 /** Stops them: from the page's button, or a mail client's one-click unsubscribe. */
 export async function POST(_req: Request, ctx: Ctx) {
   const { token } = await ctx.params;
-  if (!(await stopSetupRemindersByToken(token))) return unknown();
+  // Any trouble looks like a link that does not work: never a server error page.
+  const stopped = await stopSetupRemindersByToken(token).catch(() => false);
+  if (!stopped) return unknown();
   return page("Reminders stopped", "<p>You will get no more reminders to finish setting up Ziffr. You can still finish the steps whenever you like.</p>", 200, { preferences: true });
 }

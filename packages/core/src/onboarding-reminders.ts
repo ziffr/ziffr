@@ -16,7 +16,7 @@ import { setupGuide } from "./setup-guide";
 import type { SetupStepId } from "./setup-steps";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { neverLeft } from "./tips-send";
-import { personBlocked } from "./user-block";
+import { personBlocked, personBlockedIn } from "./user-block";
 import { unsubscribeSigner } from "./unsubscribe-token";
 import { welcomeMailSwitchedOn } from "./welcome-mail-switch";
 
@@ -112,9 +112,14 @@ export async function stopSetupReminders(actor: Actor, now = new Date()): Promis
   await stopFor(actor.personId, now);
 }
 
-async function stopFor(personId: string, now: Date): Promise<void> {
+async function stopFor(personId: string, now: Date): Promise<boolean> {
+  // An erased person has nothing to stop: no row is made for them.
+  const { data: who, error: unread } = await db().from("profiles").select("id").eq("id", personId).is("erased_at", null).maybeSingle();
+  if (unread) throw new Error("The reminders could not be stopped.");
+  if (!who) return false;
   const { error } = await db().from("onboarding_reminders").upsert({ person_id: personId, off_at: now.toISOString() }, { onConflict: "person_id" });
   if (error) throw new Error("The reminders could not be stopped.");
+  return true;
 }
 
 // The stop link of the emails: one click, no sign-in (RFC 8058). The token is untrusted: signed for one person and this
@@ -132,8 +137,7 @@ export const setupReminderStopTokenValid = (token: unknown): boolean => signer.v
 export async function stopSetupRemindersByToken(token: unknown, now = new Date()): Promise<boolean> {
   const personId = signer.verify(token);
   if (personId === null) return false;
-  await stopFor(personId, now);
-  return true;
+  return stopFor(personId, now);
 }
 
 /** The reminder email to one address: number 1 after two days, number 2 after seven. `left` names the steps still open. */
@@ -151,10 +155,9 @@ export function setupReminderMail(i: { to: string; site: string; number: 1 | 2; 
   const html = ziffrEmailHtml({
     heading: subject, text: `${words}\n\n${closing}`, action, preheader: intro.slice(0, 120),
     stop: { label: "To get no more of these reminders", link: "Stop these reminders", url: stop },
-    preferences: `${site}/settings/emails`,
     sentBy: "Sent by Ziffr, because some steps to set up your account are still open.",
   });
-  return { to: i.to, subject, text: `${words}\n\nFinish setting up: ${action.url}\n\n${closing}\n\n--\nTo get no more of these reminders: ${stop}\nEmail preferences:\n<${site}/settings/emails>`, html, action, unsubscribe: stop };
+  return { to: i.to, subject, text: `${words}\n\nFinish setting up: ${action.url}\n\n${closing}\n\n--\nTo get no more of these reminders, open this link: ${stop}`, html, action, unsubscribe: stop };
 }
 
 const PER_RUN = 100;
@@ -182,7 +185,7 @@ export async function setupReminderMailJob(opts: { now?: Date; limit?: number; t
       const { data: mine, error: unclaimed } = await table().update({ emails: done ? 2 : who.mail_number, last_email_at: now.toISOString() })
         .eq("person_id", who.person_id).eq("emails", who.mail_number - 1).is("off_at", null).select("person_id");
       if (unclaimed) throw new Error("unclaimed");
-      const blocked = await personBlocked(who.person_id);
+      const blocked = (await personBlocked(who.person_id)) || (await personBlockedIn(who.person_id, who.workspace_id));
       const token = signSetupReminderStop(who.person_id);
       if (done || !mine?.length || blocked || !token || !isAddress(who.email) || neverRouted(who.email)) continue;
       try {
