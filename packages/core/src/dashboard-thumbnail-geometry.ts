@@ -1,10 +1,10 @@
 // The wireframe of a dashboard for a card (GLOSSARY: Dashboard, Widget). Pure: from each widget's template and place on
-// the 12-column grid to blocks in a fixed 16:9 box. Only geometry and the kind of widget go in and out, never a value,
+// the 12-column grid to blocks in a fixed 12:5 box. Only geometry and the kind of widget go in and out, never a value,
 // a title or a Metric, so what a card draws cannot show more than the person may see (visibility is the product).
 import { holdsRating } from "./rating-widget-kinds";
 
-/** The box the blocks are drawn in (a 16:9 viewBox) and the grid it is cut from. */
-export const THUMB = { width: 192, height: 108, columns: 12, maxRows: 16, gap: 1.5, maxBlocks: 48 } as const;
+/** The box the blocks are drawn in (a 12:5 viewBox) and the grid it is cut from. */
+export const THUMB = { width: 192, height: 80, columns: 12, maxRows: 16, gap: 1.5, maxBlocks: 48 } as const;
 
 /** The few looks a card tells apart: big numbers, charts, lists and tables, Goals and Ratings, and text or anything else. */
 export type ThumbKind = "stat" | "chart" | "list" | "goal" | "text";
