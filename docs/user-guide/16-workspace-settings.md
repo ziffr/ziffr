@@ -720,6 +720,8 @@ In a [Practice Workspace](18-installation-settings.md#practice-workspace), nothi
 - **Slack** and **Telegram:** switch the way on, then connect it below and link your own account with the code or link Ziffr gives you. Messages go to the first account you link; to use another, switch the way off and on. Messages already sent are not edited afterwards.
 - A message that was held while a way was off stays held.
 
+**Show the chat apps from your Practice Workspace:** you have a few Metrics, a Question and a Task of your own there. Switch Slack or Telegram on, link your account, then choose **Send me a sample Prompt**, **Send me a Round-up** or **Send me an Alert**. Each sends one real message to you alone. Answer the Prompt on your phone with a number (on Telegram, reply to the message itself; on Slack, reply in its thread): Ziffr confirms it with **Undo**, and the number shows on the Metric.
+
 Messages to made-up people, and to anyone else, always stay in the Outbox. **Webhooks** go to the addresses you type there; none comes from the demo or survives Start over. Anyone you give a **View Link**, a **Calendar Link** or a form link can use it as in any Workspace.
 
 ## Coming in
