@@ -18,40 +18,38 @@ test.describe("Themes", { tag: "@themes" }, () => {
     await admin.goto("/settings/appearance");
     const appLook = admin.getByRole("radiogroup", { name: "App Look" });
     await expect(appLook.getByRole("radio", { name: /^Ziffr's look/ })).toBeVisible();
-    await expect(admin.getByRole("link", { name: "Start the Workspace's look" })).toBeVisible();
+    await admin.getByRole("tab", { name: "App", exact: true }).click();
+    await expect(admin).toHaveURL(/[?&]tab=app/);
+    await expect(admin.getByRole("textbox", { name: "Menu colour as text" })).toBeVisible();
   });
 
-  test("@themes the App Content panel opens only on a click and stays closed", async ({ people }) => {
+  test("@themes the three tabs move with the arrow keys and a Guest changes nothing", async ({ people }) => {
+    const { admin, guest } = people;
+    await admin.goto("/settings/appearance");
+    // The keys work once the page has come alive in the browser.
+    await admin.waitForLoadState("networkidle");
+    await admin.getByRole("tab", { name: "User" }).click();
+    await admin.keyboard.press("ArrowRight");
+    await admin.keyboard.press("Enter");
+    await expect(admin.getByRole("tab", { name: "App", exact: true })).toHaveAttribute("aria-selected", "true");
+    await guest.goto("/settings/appearance?tab=content");
+    await expect(guest.getByRole("tab", { name: "User" })).toHaveAttribute("aria-selected", "true");
+    await expect(guest.getByRole("tab", { name: "Content" })).toHaveCount(0);
+  });
+
+  test("@themes App Content is edited in the page, saved and kept", async ({ people }) => {
     const { admin } = people;
     await admin.goto("/settings/appearance?standard=oslo");
     await admin.getByRole("button", { name: "Add to this Workspace" }).click();
     await admin.waitForURL(/[?&]id=/);
-    const panel = admin.getByRole("complementary", { name: "Edit App Content" });
-    const edit = admin.getByRole("button", { name: /^Edit App Content/ });
-    const closed = async () => { await expect(edit).toBeVisible(); await expect(panel).toBeHidden(); };
-    await closed();
-    await edit.click();
-    // Saving keeps the panel open.
-    await panel.getByRole("textbox", { name: "Name" }).fill("Oslo of our own");
-    await panel.getByRole("button", { name: "Save App Content" }).click();
-    // The list shows the new name once the saved Theme is back from the server.
-    await expect(admin.getByRole("navigation", { name: "App Content" }).getByRole("link", { name: /^Oslo of our own/ })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "Save App Content" })).toBeDisabled();
-    await expect(panel).toBeVisible();
-    await panel.getByRole("button", { name: "Close without saving" }).click();
-    await closed();
-    await edit.click();
-    await admin.keyboard.press("Escape");
-    await closed();
-    await admin.goto("/settings/appearance?panel=app-content#app-content");
-    await closed();
+    const save = admin.getByRole("button", { name: "Save App Content" });
+    await expect(save).toBeDisabled();
+    await admin.getByRole("textbox", { name: "Name" }).fill("Oslo of our own");
+    await expect(admin.getByRole("group", { name: "Preview", exact: true })).toBeVisible();
+    await save.click();
+    await expect(admin.getByRole("button", { name: "App Content: Oslo of our own" })).toBeVisible();
+    await expect(save).toBeDisabled();
     await admin.reload();
-    await closed();
-    await admin.goto("/metrics");
-    await admin.goBack();
-    await closed();
+    await expect(admin.getByRole("textbox", { name: "Name" })).toHaveValue("Oslo of our own");
   });
-
-  // Not explored yet: the App Content editor (colours, apply a theme, save as theme) has no steady selectors written down.
-  test.fixme("@themes change App Content colours and save them as a theme", async () => {});
 });

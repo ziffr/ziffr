@@ -69,7 +69,6 @@ import type { SlopeChoice } from "@ziffr/core/slope-chart";
 import { takesTagSource, withoutTagSource } from "@ziffr/core/widget-templates";
 import { combines, DISPLAY_LABEL, displayPeriodsFor, NOT_COMBINED, SHOWN_BY, type DisplayPeriod } from "@ziffr/core/display-periods";
 
-export type { FrameWidget } from "./read-only-frame";
 
 type Props = {
   widget: FrameWidget;

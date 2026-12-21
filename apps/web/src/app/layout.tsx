@@ -67,8 +67,6 @@ import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { demoLineFacts } from "@ziffr/core/demo-line";
 import { LegalFooter } from "@/components/legal-footer";
 import { QuickLookHost } from "@/components/metric-quick-look";
-import { AppLookEditHost } from "@/components/app-look-edit-host";
-import { mayEditLook } from "@/lib/app-look-draft";
 import { MetricActionsHost } from "@/components/metric-actions-panel";
 import { ServiceWorker } from "@/components/service-worker";
 import { ThemeColour } from "@/components/theme-colour";
@@ -286,7 +284,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK) && <PhoneBlockGuard />}
         <Suspense fallback={null}><QuickLookHost /><MetricActionsHost /></Suspense>
         {/* The live App Look editor (spec 0121): only for Owners and Admins, never the demo or a key; the core checks again on save. */}
-        <Suspense fallback={null}><AppLookEditHost allowed={mayEditLook(actor, Boolean(demo))} /></Suspense>
         <ServiceWorker />
       </body>
     </html>

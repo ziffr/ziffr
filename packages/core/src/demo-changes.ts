@@ -35,7 +35,6 @@ const READS: readonly string[] = [
   "access-actions:hiddenPlacementCount",
   "actions:simulateMessage",
   "setup/actions:readSetupSteps",
-  "settings-actions:readWorkspaceAppLook",
   "canvas-actions:getHistory",
   "canvas-actions:offeredPick",
   "canvas-actions:metricsWithBreakdown",

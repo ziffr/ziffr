@@ -1,6 +1,6 @@
 // The pure parts of the live App Content editor (GLOSSARY: App Content, Theme; spec 0121, ticket #3240): the colour pairs of a
 // Theme that must stay readable, the plain notes about those that are not, the one calm cause per note, and the two ways to
-// move colours: "Fix it for me" (nearest readable shade) and "keep matching colours in step" (never moves a colour the person
+// move colours: "Make readable" (nearest readable shade) and "keep matching colours in step" (never moves a colour the person
 // set by hand). Same approach as `app-look-draft.ts` for Ziffr's own screens. These notes only advise: a Theme has always
 // saved as written, and a saved Theme keeps its shape. Nothing here reads the DOM or writes a Theme; the result goes through
 // the same `saveTheme` as before, where the core cleans it again. Decks, slides and PowerPoint code are not touched.
@@ -113,7 +113,7 @@ function bestPair(t: ThemeTokens, pinned: ReadonlySet<string>, allowPinned: bool
 
 /** Moves colours until the notes are gone, one small step at a time: each round takes the single colour and shade (lighter or
  * darker, in steps of 2 %) that lowers what is missing the most, so a card turned dark brings the text and the ground behind
- * it along. With `allowPinned` false a colour set by hand never moves; true is "Fix it for me", which moves a colour the
+ * it along. With `allowPinned` false a colour set by hand never moves; true is "Make readable", which moves a colour the
  * person set only when no other can help. Returns the Theme and the labels of the colours that moved, or null when it
  * cannot be made to read. */
 function settle(t: ThemeTokens, pinned: ReadonlySet<string>, allowPinned: boolean): { tokens: ThemeTokens; moved: string[] } | null {
@@ -151,7 +151,7 @@ function settle(t: ThemeTokens, pinned: ReadonlySet<string>, allowPinned: boolea
   return allowPinned && deficit(cur) > 0 ? null : result;
 }
 
-/** "Fix it for me": the smallest changes that make every pair read, or null when none do. */
+/** "Make readable": the smallest changes that make every pair read, or null when none do. */
 export function fixContent(t: ThemeTokens, pinned: ReadonlySet<string> = new Set()): ThemeTokens | null {
   return settle(t, pinned, true)?.tokens ?? null;
 }
