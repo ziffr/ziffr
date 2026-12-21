@@ -268,6 +268,53 @@ describe("what a Practice Workspace copies of the demo's Threads, Tasks and Goal
   });
 });
 
+describe("what a Practice Workspace copies of the demo's Metrics, values, dashboards and decks", () => {
+  it("is only what the seed made, still as it made it", async () => {
+    const demo = DEMO_WORKSPACE_ID;
+    const { data: metrics } = await db().from("metrics").select("*").eq("workspace_id", demo).is("formula", null).is("total_targets", null).is("archived_at", null).order("id").throwOnError();
+    // A Metric with values, to be edited, and another to take one more value.
+    const [edited, kept] = metrics!.filter((m) => m.name === "Revenue").concat(metrics!.filter((m) => m.name !== "Revenue"));
+    const { data: widget } = await db().from("widgets").select("template, settings, owner_id").eq("workspace_id", demo).not("dashboard_id", "is", null).limit(1).single().throwOnError();
+    const { data: deck } = await db().from("decks").select("name, document, made, owner_id").eq("workspace_id", demo).limit(1).single().throwOnError();
+    // Written after the seed recorded its rows, as a visit's are.
+    await seedingDemo(async () => {
+      const like = Object.fromEntries(Object.entries(edited!).filter(([column]) => column !== "id"));
+      const { data: own } = await db().from("metrics").insert({ ...like, slug: "visitor-metric", name: "Visitor metric" }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("metrics").delete().eq("id", own!.id))));
+      await db().from("observations").insert({ workspace_id: demo, metric_id: kept!.id, period_start: "2001-01-01", value: 424242, submitter_id: widget!.owner_id, source: "web_form" }).throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("observations").delete().eq("metric_id", kept!.id).eq("period_start", "2001-01-01"))));
+      const { data: board } = await db().from("dashboards").insert({ workspace_id: demo, name: "Visitor dashboard", owner_id: widget!.owner_id }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("dashboards").delete().eq("id", board!.id))));
+      await db().from("widgets").insert({ ...widget!, workspace_id: demo, dashboard_id: board!.id, metric_ids: [own!.id], title: "Visitor tile", saved: false, x: 0, y: 0, w: 4, h: 2 }).throwOnError();
+      const { data: slides } = await db().from("decks").insert({ ...deck!, workspace_id: demo, name: "Visitor deck" }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("decks").delete().eq("id", slides!.id))));
+      await db().from("metrics").update({ description: "Visitor words" }).eq("id", edited!.id).throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("metrics").update({ description: edited!.description }).eq("id", edited!.id))));
+    });
+
+    const { actor } = await person();
+    const made = await makePracticeWorkspace(actor);
+    const names = async (table: "metrics" | "dashboards" | "decks") => {
+      const rows = (await db().from(table).select("id, name").eq("workspace_id", made).throwOnError()).data as unknown as Record<string, unknown>[];
+      // A deck's name is not sealed; the others' are.
+      return (table === "decks" ? rows : await openRows(table, made, rows)).map((r) => String(r.name));
+    };
+    const copied = await names("metrics");
+    expect(copied).toContain(kept!.name);
+    expect(copied).not.toContain("Visitor metric");
+    expect(copied).not.toContain(edited!.name);
+    expect(copied.length).toBeGreaterThan(5);
+    const boards = await names("dashboards");
+    expect(boards.length).toBeGreaterThan(2);
+    expect(boards).not.toContain("Visitor dashboard");
+    const decks = await names("decks");
+    expect(decks.length).toBeGreaterThan(0);
+    expect(decks).not.toContain("Visitor deck");
+    const values = await openRows("observations", made, (await db().from("observations").select("id, metric_id, period_start, value, value_sealed").eq("workspace_id", made).eq("period_start", "2001-01-01").throwOnError()).data as unknown as Record<string, unknown>[]);
+    expect(values.map((v) => v.value)).not.toContain(424242);
+  });
+});
+
 describe("a Practice Workspace and the limits and the erasure of its person", () => {
   it("holds at most the demo's Metric count plus a margin, whatever the plan", async () => {
     const p = await workspace("Practice", { practice: true }); cleanups.push(p.cleanup);

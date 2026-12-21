@@ -17,7 +17,6 @@ import type { WorkflowConfig, WorkflowStep } from "./types";
 import { saveWorkflow } from "./workflows";
 import { openWorkflowRows } from "./workflow-rows";
 import { demoAsRecords, type ExportLabels } from "./workspace-export";
-import { allRows, mustRead } from "./workspace-data";
 import { fillCopiedNumbers } from "./practice-fill";
 import { involvePerson } from "./practice-involve";
 import { createPlace, writeInto, type Written, type WrittenPerson } from "./workspace-import";
@@ -25,7 +24,7 @@ import { applyImportPlan } from "./workspace-import-people";
 import { setDefaultTheme } from "./workspace-themes";
 import type { HeaderRecord, WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { checkDeckDescription } from "@ziffr/pack/deck-description";
-import { madeBySeed } from "./demo-seeded-rows";
+import { rowsAsSeeded } from "./demo-seeded-rows";
 
 /** The name a Practice Workspace starts with; its Owner may change it like any Workspace's. */
 export const PRACTICE_NAME = "Practice Workspace";
@@ -128,11 +127,11 @@ async function mapsOf(labels: ExportLabels, written: Written, person: Map<string
  * counterpart is left out whole; no number is kept, only ids, headlines and the form. SECURITY: only the decks the seed made
  * are copied, never a visitor's, whose words must not reach another person's Workspace. Only the demo is read; every write
  * is to the new Workspace, owned by the person it is for. */
-async function copyDecks(actor: Actor, maps: CopyMaps): Promise<void> {
+async function copyDecks(actor: Actor, maps: CopyMaps, seeded: Seeded): Promise<void> {
   const { data, error: unread } = await db().from("decks").select("id, name, document").eq("workspace_id", DEMO_WORKSPACE_ID).eq("made", true).order("id");
   if (unread) throw new Error("The demo's decks could not be read.");
   for (const d of data ?? []) {
-    if (!(await madeBySeed("decks", d.id as number))) continue;
+    if (!seeded("decks", d.id)) continue;
     const doc = d.document as { slides?: { metrics?: unknown }[] } | null;
     const slides = (doc?.slides ?? []).flatMap((s) => {
       const metrics = ((s.metrics as number[] | undefined) ?? []).map((m) => maps.metric.get(Number(m)));
@@ -147,10 +146,10 @@ async function copyDecks(actor: Actor, maps: CopyMaps): Promise<void> {
 }
 
 /** The Shares as the demo has them, Everyone's and Editors' included, which the file does not carry. */
-async function copyShares(actor: Actor, maps: CopyMaps): Promise<void> {
-  const { data } = await db().from("shares").select("object_type, object_id, user_id, group_id, role").eq("workspace_id", DEMO_WORKSPACE_ID).order("id").limit(2000);
+async function copyShares(actor: Actor, maps: CopyMaps, seeded: Seeded): Promise<void> {
+  const { data } = await db().from("shares").select("id, object_type, object_id, user_id, group_id, role").eq("workspace_id", DEMO_WORKSPACE_ID).order("id").limit(2000);
   const things: Record<string, Map<number, number>> = { metric: maps.metric, dashboard: maps.dashboard, deck: maps.deck };
-  for (const s of data ?? []) {
+  for (const s of (data ?? []).filter((r) => seeded("shares", r.id))) {
     const object = things[String(s.object_type)]?.get(Number(s.object_id));
     const user = s.user_id ? maps.person.get(String(s.user_id)) : null;
     const group = s.group_id === null || s.group_id === undefined ? null : maps.group.get(Number(s.group_id));
@@ -165,9 +164,9 @@ async function copyShares(actor: Actor, maps: CopyMaps): Promise<void> {
 }
 
 /** Who stands in for whom, which the file does not carry. */
-async function copyStandIns(actor: Actor, maps: CopyMaps): Promise<void> {
-  const { data } = await db().from("tokens").select("metric_id, submitter_id, stand_in_id").eq("workspace_id", DEMO_WORKSPACE_ID).is("stands_in_for", null).not("stand_in_id", "is", null).limit(2000);
-  for (const t of data ?? []) {
+async function copyStandIns(actor: Actor, maps: CopyMaps, seeded: Seeded): Promise<void> {
+  const { data } = await db().from("tokens").select("id, metric_id, submitter_id, stand_in_id").eq("workspace_id", DEMO_WORKSPACE_ID).is("stands_in_for", null).not("stand_in_id", "is", null).limit(2000);
+  for (const t of (data ?? []).filter((r) => seeded("tokens", r.id))) {
     const [metric, submitter, standIn] = [maps.metric.get(Number(t.metric_id)), maps.person.get(String(t.submitter_id)), maps.person.get(String(t.stand_in_id))];
     if (metric === undefined || !submitter || !standIn) continue;
     await db().from("tokens").update({ stand_in_id: standIn }).eq("workspace_id", actor.workspaceId).eq("metric_id", metric).eq("submitter_id", submitter).is("stands_in_for", null);
@@ -190,36 +189,30 @@ async function copyWorkflowPeople(actor: Actor, maps: CopyMaps): Promise<void> {
 }
 
 /** The dashboards' introductions, and the default Theme. */
-async function copyWords(actor: Actor, maps: CopyMaps): Promise<void> {
+async function copyWords(actor: Actor, maps: CopyMaps, seeded: Seeded): Promise<void> {
   const { data } = await db().from("dashboards").select("id, intro").eq("workspace_id", DEMO_WORKSPACE_ID).order("id");
   for (const d of await openRows("dashboards", DEMO_WORKSPACE_ID, data)) {
     const id = maps.dashboard.get(Number(d.id));
     if (id !== undefined && typeof d.intro === "string" && d.intro.trim()) await saveDashboardText(actor, id, { intro: d.intro });
   }
-  const { data: chosen } = await db().from("themes").select("name").eq("workspace_id", DEMO_WORKSPACE_ID).eq("is_default", true).maybeSingle();
-  const { data: mine } = chosen ? await db().from("themes").select("id").eq("workspace_id", actor.workspaceId).eq("name", chosen.name as string).order("id", { ascending: false }).limit(1).maybeSingle() : { data: null };
+  const { data: chosen } = await db().from("themes").select("id, name").eq("workspace_id", DEMO_WORKSPACE_ID).eq("is_default", true).maybeSingle();
+  const { data: mine } = chosen && seeded("themes", chosen.id) ? await db().from("themes").select("id").eq("workspace_id", actor.workspaceId).eq("name", chosen.name as string).order("id", { ascending: false }).limit(1).maybeSingle() : { data: null };
   if (mine) await setDefaultTheme(actor, mine.id as number);
 }
 
-/** Which rows of these tables the demo's seed made, so that a visitor's own are not copied. Throws where it cannot be read
- * whole, and a row that is not listed counts as not the seed's. */
-async function seededRows(...tables: string[]): Promise<(table: string, id: unknown) => boolean> {
-  const rows = await allRows<{ table_name: string; row_key: string }>((from, to) =>
-    mustRead(db().from("demo_seeded_rows").select("table_name, row_key").in("table_name", tables).order("table_name").order("row_key").range(from, to), "The demo could not be read."));
-  const keys = new Set(rows.map((r) => `${r.table_name} ${r.row_key}`));
-  return (table, id) => keys.has(`${table} ${String(id)}`);
-}
+/** Which rows of the demo may be copied: those still as its seed made them. */
+type Seeded = Awaited<ReturnType<typeof rowsAsSeeded>>;
 
 /** The demo's dashboards that hold Goals widgets (a Goal tile, the Goals overview and the like), which the Workspace Export's
  * dashboard format does not carry, so the import leaves them out: made again here from the demo's own rows. The Rating Metrics
  * they draw were carried by the import (maps.metric). Only the demo is read; every write is to the new Workspace. */
-async function copyGoals(actor: Actor, maps: CopyMaps): Promise<void> {
+async function copyGoals(actor: Actor, maps: CopyMaps, seeded: Seeded): Promise<void> {
   const { data: dashboards } = await db().from("dashboards").select("id, name").eq("workspace_id", DEMO_WORKSPACE_ID).order("id");
-  const seeded = await seededRows("dashboards", "widgets");
   const left = (await openRows("dashboards", DEMO_WORKSPACE_ID, dashboards)).filter((d) => !maps.dashboard.has(Number(d.id)) && seeded("dashboards", d.id));
   if (!left.length) return;
   const { data: rows } = await db().from("widgets").select("dashboard_id, title, template, metric_ids, settings, x, y, w, h, id").eq("workspace_id", DEMO_WORKSPACE_ID).in("dashboard_id", left.map((d) => Number(d.id))).order("id");
-  const widgets = await openRows("widgets", DEMO_WORKSPACE_ID, (rows ?? []).filter((w) => seeded("widgets", w.id)));
+  const widgets = await openRows("widgets", DEMO_WORKSPACE_ID, // A widget that draws a Metric which is not the seed's is left out with it.
+    (rows ?? []).filter((w) => seeded("widgets", w.id) && ((w.metric_ids ?? []) as number[]).every((m) => seeded("metrics", m))));
   for (const d of left) {
     const mine = widgets.filter((w) => Number(w.dashboard_id) === Number(d.id));
     if (!mine.some((w) => /^goals?(-|$)/.test(String(w.template)))) continue;
@@ -239,9 +232,8 @@ async function copyGoals(actor: Actor, maps: CopyMaps): Promise<void> {
  * found by Metric, period, people and words: a Question the import made is kept (a Task is made a Task again), one it did not make is
  * added with its messages. People are the copy's made-up ones (maps.person), so nothing is sent to anyone: rows are written directly.
  * Only what the demo's seed made is copied; only the demo is read; every write is to the new Workspace. */
-async function copyDiscussion(actor: Actor, maps: CopyMaps): Promise<void> {
+async function copyDiscussion(actor: Actor, maps: CopyMaps, seeded: Seeded): Promise<void> {
   const { data } = await db().from("actions").select("id, metric_id, period_start, asker_id, assignee_id, question, kind, due_date, status, created_at, updated_at").eq("workspace_id", DEMO_WORKSPACE_ID).in("kind", ["question", "task"]).is("purpose", null).not("metric_id", "is", null).order("id").limit(2000);
-  const seeded = await seededRows("actions", "thread_messages");
   const wanted = (await openRows("actions", DEMO_WORKSPACE_ID, (data ?? []).filter((a) => seeded("actions", a.id)))).flatMap((a) => {
     const metric = maps.metric.get(Number(a.metric_id));
     const asker = maps.person.get(String(a.asker_id));
@@ -272,9 +264,9 @@ async function copyDiscussion(actor: Actor, maps: CopyMaps): Promise<void> {
 }
 
 /** A Snapshot of each period the demo shows one of, taken from the copy. */
-async function copySnapshots(actor: Actor, maps: CopyMaps): Promise<void> {
-  const { data } = await db().from("dashboard_snapshots").select("dashboard_id, kind, period_start, shown_at").eq("workspace_id", DEMO_WORKSPACE_ID).is("deleted_at", null).not("shown_at", "is", null).order("period_start").limit(50);
-  for (const s of data ?? []) {
+async function copySnapshots(actor: Actor, maps: CopyMaps, seeded: Seeded): Promise<void> {
+  const { data } = await db().from("dashboard_snapshots").select("id, dashboard_id, kind, period_start, shown_at").eq("workspace_id", DEMO_WORKSPACE_ID).is("deleted_at", null).not("shown_at", "is", null).order("period_start").limit(50);
+  for (const s of (data ?? []).filter((r) => seeded("dashboard_snapshots", r.id))) {
     const dashboard = maps.dashboard.get(Number(s.dashboard_id));
     if (dashboard === undefined) continue;
     try {
@@ -296,12 +288,20 @@ async function extra(what: string, run: () => Promise<unknown>): Promise<void> {
 
 /**
  * Makes a Practice Workspace for the person, still marked as being filled, and fills it with a copy of the demo. Where
- * the demo holds nothing it stays empty. `made` is told the new id as soon as there is one, so the caller can delete a
+ * the demo holds nothing it stays empty. SECURITY: only rows that are still as the demo's seed made them are copied
+ * (`rowsAsSeeded`), so nothing a visitor of the demo made or changed reaches another person's Workspace. `made` is told the new id as soon as there is one, so the caller can delete a
  * half-made one. The caller opens it for use.
  */
 export async function makeFromDemo(personId: string, made: (workspaceId: string) => void): Promise<string> {
   const owner = await demoOwner();
-  const source = owner ? await demoAsRecords(owner) : null;
+  const seeded = await rowsAsSeeded();
+  // Changed before the seed's rows were first recorded, or being reset just now: no Practice Workspace rather than one with
+  // a visitor's rows, or an empty one. The next Demo Reset records them.
+  if (owner) {
+    const { data: held, error } = await db().from("metrics").select("id").eq("workspace_id", DEMO_WORKSPACE_ID);
+    if (error || (held.length && !held.some((m) => seeded("metrics", m.id)))) throw new Error("The demo could not be read. Try again later.");
+  }
+  const source = owner ? await demoAsRecords(owner, seeded) : null;
   const first = source ? (await source.records.next()).value as HeaderRecord : null;
   const header: HeaderRecord = { ...(first ?? { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.0.0", exportedAt: "2026-01-01T00:00:00Z", workspace: { name: PRACTICE_NAME } }), workspace: { ...first?.workspace, name: PRACTICE_NAME } };
   const workspaceId = await createPlace(personId, header, personId);
@@ -318,16 +318,16 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   });
   const actor: Actor = { personId, workspaceId, role: "owner" };
   const maps = await mapsOf(source.labels, written, people, workspaceId);
-  await extra("Goals dashboards", () => copyGoals(actor, maps));
-  await extra("decks Ziffr made", () => copyDecks(actor, maps));
-  await extra("Questions and Tasks", () => copyDiscussion(actor, maps));
-  await copyShares(actor, maps);
-  await extra("Stand-ins", () => copyStandIns(actor, maps));
+  await extra("Goals dashboards", () => copyGoals(actor, maps, seeded));
+  await extra("decks Ziffr made", () => copyDecks(actor, maps, seeded));
+  await extra("Questions and Tasks", () => copyDiscussion(actor, maps, seeded));
+  await copyShares(actor, maps, seeded);
+  await extra("Stand-ins", () => copyStandIns(actor, maps, seeded));
   await extra("Workflows' people", () => copyWorkflowPeople(actor, maps));
-  await extra("introductions and Theme", () => copyWords(actor, maps));
+  await extra("introductions and Theme", () => copyWords(actor, maps, seeded));
   // What the demo lacks for year on year and annual progress, in the copy only: made up before the Snapshots keep it.
   await extra("made-up numbers", () => fillCopiedNumbers(workspaceId));
-  await extra("Snapshots", () => copySnapshots(actor, maps));
+  await extra("Snapshots", () => copySnapshots(actor, maps, seeded));
   // Before the day's messages, so that they ask the person too.
   await extra("work of their own", () => involvePerson(actor));
   // What the day would send, so the Outbox has something to read: held there, as everything of this Workspace is.

@@ -30,3 +30,12 @@ export async function refuseShowcase(actor: Pick<Actor, "workspaceId">, kind: "d
   const { data, error } = await db().rpc("demo_object_in_showcase", { kind, id_text: String(id) });
   if (error || data === true) throw new DemoShowcase();
 }
+
+/** Which rows of the demo are still as its seed made them (`demo_rows_as_seeded`): a row added or changed since is not.
+ * For what a Practice Workspace is copied from. The key is the row's id (metric_tags and group_members: their two ids
+ * joined by a colon). SECURITY: fails closed, a read that failed is an error and an unlisted row is not the seed's. */
+export async function rowsAsSeeded(): Promise<(table: string, key: unknown) => boolean> {
+  const listed = demoData(await db().rpc("demo_rows_as_seeded")) as Record<string, string[]>;
+  const sets = new Map(Object.entries(listed).map(([table, keys]) => [table, new Set(keys)] as const));
+  return (table, key) => sets.get(table)?.has(String(key)) === true;
+}

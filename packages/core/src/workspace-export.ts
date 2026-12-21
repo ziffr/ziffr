@@ -194,6 +194,10 @@ function sourceSettings(shape: SlideShape | undefined): WidgetSettings | undefin
   }
 }
 
+/** Which rows of a table are read, by id (metric_tags and group_members: their two ids joined by a colon). Only the demo's copy narrows this. */
+type Only = (table: string, key: unknown) => boolean;
+const everyRow: Only = () => true;
+
 /** What the sections of the plan share: where records and notes go, the labels handed out so far, and what was read once. */
 type Ctx = {
   actor: Actor;
@@ -218,6 +222,8 @@ type Ctx = {
   shownDashboards: number;
   /** Whether everything is read, seen by the actor or not: only for the demo, whose people are made up. */
   everything: boolean;
+  /** SECURITY: every read of a row that goes into a record asks this, so what is refused here is nowhere in the file. */
+  only: Only;
   /** What the Owner ticked, as sets; a kind that is absent means every one the Owner sees. Never widens what the actor sees: ids are only ever matched against what they see. */
   chosen?: { metrics?: Set<number>; dashboards?: Set<number>; decks?: Set<number>; workflows?: Set<number> };
   /** The Metrics the actor sees (read once). */
@@ -236,7 +242,8 @@ type Ctx = {
 /** The dashboards the file is made of: those the actor sees, or every one. */
 async function dashboardsOf(c: Ctx) {
   if (!c.everything) return visibleDashboards(c.ws, c.actor.personId);
-  const { data } = await db().from("dashboards").select("*").eq("workspace_id", c.ws).order("id");
+  const { data: all } = await db().from("dashboards").select("*").eq("workspace_id", c.ws).order("id");
+  const data = (all ?? []).filter((d) => c.only("dashboards", d.id));
   return (await openRows("dashboards", c.ws, data)) as Awaited<ReturnType<typeof visibleDashboards>>;
 }
 
@@ -244,7 +251,7 @@ async function dashboardsOf(c: Ctx) {
 async function decksOf(c: Ctx): Promise<{ id: number }[]> {
   if (!c.everything) return visibleDecks(c.ws, c.actor.personId);
   const { data } = await db().from("decks").select("id").eq("workspace_id", c.ws).order("id");
-  return (data ?? []).map((d) => ({ id: d.id as number }));
+  return (data ?? []).filter((d) => c.only("decks", d.id)).map((d) => ({ id: d.id as number }));
 }
 
 /** The header, Groups, Themes and people. */
@@ -263,7 +270,7 @@ async function groupsThemesPeople(c: Ctx): Promise<void> {
 
   // Themes: colours, fonts and slide settings; a logo and a background image stay behind.
   const { data: themeRows } = await db().from("themes").select("id, name, tokens, slides").eq("workspace_id", ws).order("id");
-  for (const t of themeRows ?? []) {
+  for (const t of (themeRows ?? []).filter((r) => c.only("themes", r.id))) {
     over.length = 0;
     const file = themeToFile(t.name, t.tokens, t.slides, false, (s, max) => fit.plain(s, max));
     const problem = exportDocumentProblem("theme", file);
@@ -328,6 +335,19 @@ async function metricsChosen(c: Ctx, visible: Metric[]): Promise<Metric[]> {
   return visible.filter((m) => keep.has(m.id));
 }
 
+/** The Tags of each Metric, of those rows alone that `only` lets through (the demo's copy; its words are never sealed). */
+async function tagsKept(ws: string, only: Only): Promise<Map<number, string[]>> {
+  const tags = await allRows<{ id: number; name: string }>((from, to) => db().from("tags").select("id, name").eq("workspace_id", ws).order("id").range(from, to));
+  const names = new Map(tags.filter((t) => only("tags", t.id)).map((t) => [t.id, t.name] as const));
+  const links = await allRows<{ metric_id: number; tag_id: number }>((from, to) => db().from("metric_tags").select("metric_id, tag_id").eq("workspace_id", ws).order("metric_id").order("tag_id").range(from, to));
+  const out = new Map<number, string[]>();
+  for (const l of links) {
+    const name = names.get(l.tag_id);
+    if (name !== undefined && only("metric_tags", `${l.metric_id}:${l.tag_id}`)) (out.get(l.metric_id) ?? out.set(l.metric_id, []).get(l.metric_id)!).push(name);
+  }
+  return out;
+}
+
 /** The Metrics the actor sees, with their documents, Tags, owners and Submitters. */
 async function metricRecords(c: Ctx): Promise<void> {
   const { actor, ws, records, skip, fit, over, allMetrics, personLabel, metricLabel, metrics } = c;
@@ -335,10 +355,10 @@ async function metricRecords(c: Ctx): Promise<void> {
   const seen = c.seen;
   const hidden = allMetrics.filter((m) => !seen.has(m.id)).length;
   if (hidden) skip("Metrics", `${hidden} Metric${hidden === 1 ? "" : "s"}`, `${hidden === 1 ? "It is" : "They are"} not in the file because ${hidden === 1 ? "it is" : "they are"} shared only with others: ask ${hidden === 1 ? "its owner" : "their owners"} to share ${hidden === 1 ? "it" : "them"} with you before you export. A Workspace Export holds what you may see.`);
-  const tags = (await tagSight(actor)).namesByMetric;
-  const { data: tokenRows } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).is("stands_in_for", null);
+  const tags = c.only === everyRow ? (await tagSight(actor)).namesByMetric : await tagsKept(ws, c.only);
+  const { data: tokenRows } = await db().from("tokens").select("id, metric_id, submitter_id").eq("workspace_id", ws).is("stands_in_for", null);
   const submittersOf = new Map<number, string[]>();
-  for (const t of tokenRows ?? []) (submittersOf.get(t.metric_id as number) ?? submittersOf.set(t.metric_id as number, []).get(t.metric_id as number)!).push(t.submitter_id as string);
+  for (const t of (tokenRows ?? []).filter((r) => c.only("tokens", r.id))) (submittersOf.get(t.metric_id as number) ?? submittersOf.set(t.metric_id as number, []).get(t.metric_id as number)!).push(t.submitter_id as string);
   const candidates = (await metricsChosen(c, allMetrics.filter((m) => seen.has(m.id)))).sort((a, b) => a.id - b.id);
   // A Metric's key is its slug when that is a key of the file; formulas name Metrics by it.
   const keyOf = new Map<number, string>();
@@ -487,7 +507,9 @@ async function dashboardWidgets(c: Ctx, dashboards: { id: number }[]) {
   if (c.widgetsOf) return c.widgetsOf;
   const { data: widgetRows }: { data: Record<string, unknown>[] | null } = dashboards.length ? await db().from("widgets").select("id, dashboard_id, template, metric_ids, settings, title, x, y, w, h").eq("workspace_id", c.ws).in("dashboard_id", dashboards.map((d) => d.id)) : { data: [] };
   const widgetsOf: NonNullable<Ctx["widgetsOf"]> = new Map();
-  for (const w of await openRows("widgets", c.ws, widgetRows)) {
+  // In the demo's copy, a widget that draws a Metric left out of the file is left out with it.
+  const drawsKept = (w: Record<string, unknown>) => c.only === everyRow || ((w.metric_ids ?? []) as number[]).every((id) => c.metricLabel.has(id));
+  for (const w of await openRows("widgets", c.ws, (widgetRows ?? []).filter((r) => c.only("widgets", r.id) && drawsKept(r)))) {
     // A pinned analysis is not carried (not a template view); the saved result of one is cut here as well, as it is its saver's own (spec 0116).
     const rest: Record<string, unknown> = { ...withoutKeptResult(w) };
     delete rest.id;
@@ -592,7 +614,7 @@ async function workflowRecords(c: Ctx): Promise<void> {
   const { actor, ws, records, skip, plainOrSkip, metricLabel, labelOf } = c;
   const { data: flowRows } = await db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", ws).order("id");
   const { data: usage } = await db().from("metrics").select("id, workflow_id").eq("workspace_id", ws).not("workflow_id", "is", null);
-  for (const w of await openWorkflowRows(ws, flowRows)) {
+  for (const w of await openWorkflowRows(ws, (flowRows ?? []).filter((r) => c.only("workflows", r.id)))) {
     if (c.wantItems) c.items.push({ kind: "workflow", id: w.id as number, name: String(w.name) });
     if (c.chosen?.workflows && !c.chosen.workflows.has(w.id as number)) continue;
     const name = plainOrSkip("Workflow", String(w.name), w.name, 80);
@@ -686,7 +708,7 @@ async function usesAndItems(c: Ctx): Promise<void> {
 }
 
 /** Reads everything but the numbers into records, as the actor, and says what does not fit. */
-async function plan(actor: Actor, everything = false, selection?: ExportSelection, wantItems = false): Promise<Plan> {
+async function plan(actor: Actor, everything = false, selection?: ExportSelection, wantItems = false, only: Only = everyRow): Promise<Plan> {
   const ws = actor.workspaceId;
   const leftOut: LeftOut[] = [];
   const skip = (what: string, name: string, why: string) => void leftOut.push({ what, name, why });
@@ -700,13 +722,16 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
     if (t === null) skip(what, name || "(unnamed)", `Left out: ${over[0]}.`);
     return t;
   };
-  const [wsName, yearStart, attainment, clock, groupsAll, rawShares, allMetrics, teamRow] = await Promise.all([workspaceName(actor), yearStartOf(ws), attainmentMethodOf(ws), workspaceClock(actor), getGroups(ws), getRawShares(ws), getMetrics(ws), db().from("workspaces").select("font_set").eq("id", ws).maybeSingle()]);
+  const [wsName, yearStart, attainment, clock, groupsRead, rawShares, metricsRead, teamRow] = await Promise.all([workspaceName(actor), yearStartOf(ws), attainmentMethodOf(ws), workspaceClock(actor), getGroups(ws), getRawShares(ws), getMetrics(ws), db().from("workspaces").select("font_set").eq("id", ws).maybeSingle()]);
   const headerName = fitsLabel(wsName, 80) ?? "Workspace";
   records.push({ kind: "header", format: WORKSPACE_EXPORT_FORMAT, ziffr: ZIFFR_VERSION, exportedAt: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"), workspace: { name: headerName, ...(/^[A-Za-z][A-Za-z0-9_+/-]{0,63}$/.test(clock.timeZone) && knownTimeZone(clock.timeZone) ? { timeZone: clock.timeZone } : {}), yearStart, attainmentMethod: attainment, ...fontsField(teamRow.data?.font_set) } });
   if (headerName !== wsName) skip("Workspace", wsName, "Its name is saved in the file as \u201cWorkspace\u201d, as it has line breaks or is too long for the file.");
+  const allMetrics = metricsRead.filter((m) => only("metrics", m.id));
+  const groupsAll = groupsRead.filter((g) => g.everyone || only("groups", g.id)).map((g) => (only === everyRow ? g : { ...g, members: g.members.filter((u) => only("group_members", `${g.id}:${u}`)) }));
   const metricLabel = new Map<number, string>();
   const metrics: Plan["metrics"] = [];
   const c: Ctx = {
+    only,
     actor, ws, records, skip, fit, over, plainOrSkip, allMetrics, yearStart, groupsAll, rawShares, metricLabel, metrics,
     groupLabel: new Map(), themeLabel: new Map(), personLabel: new Map(),
     labelOf: { dashboard: new Map(), deck: new Map(), workflow: new Map() },
@@ -764,13 +789,13 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
  * The whole demo read as the records of a Workspace Export, with which row each label stands for: what a Practice
  * Workspace is filled from (spec 0063). SECURITY: only ever the demo, whose people and numbers are made up, so it reads
  * everything (also what its Owner is not shared), asks for no sign-in and writes nothing (not even the Audit Log, which the demo's guard would refuse); any other
- * Workspace is refused. Who may copy it is decided by the caller.
+ * Workspace is refused. Who may copy it is decided by the caller, and which rows of it go along by `only`.
  */
-export async function demoAsRecords(owner: Actor): Promise<{ records: AsyncGenerator<WorkspaceExportRecord>; labels: ExportLabels; totals: Set<string> }> {
+export async function demoAsRecords(owner: Actor, only: Only): Promise<{ records: AsyncGenerator<WorkspaceExportRecord>; labels: ExportLabels; totals: Set<string> }> {
   if (owner.workspaceId !== DEMO_WORKSPACE_ID) throw new Forbidden();
-  const p = await plan(owner, true);
+  const p = await plan(owner, true, undefined, false, only);
   const totals = new Set(p.records.flatMap((r) => (r.kind === "total" ? [r.metric] : [])));
-  return { records: recordsOf(owner, p, { values: 0, leftOut: 0 }), labels: p.labels, totals };
+  return { records: recordsOf(owner, p, { values: 0, leftOut: 0 }, only), labels: p.labels, totals };
 }
 
 /** What the file will hold, apart from the numbers, and what stays out of it: for the page before the download. Owner only. */
@@ -790,12 +815,12 @@ export async function previewWorkspaceExport(actor: Actor, selection?: ExportSel
 const BATCH = 1000;
 
 /** The records of the numbers of one Metric: its Target Series, Projections and values. */
-async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: number, names: (ids: string[]) => Promise<Map<string, string>>, tally: { values: number; leftOut: number }): AsyncGenerator<TargetRecord | ProjectionRecord | ValueRecord> {
+async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: number, names: (ids: string[]) => Promise<Map<string, string>>, tally: { values: number; leftOut: number }, only: Only): AsyncGenerator<TargetRecord | ProjectionRecord | ValueRecord> {
   const ws = actor.workspaceId;
   // Series: the Target Series first, then Projections, each by period. A Target Series point is one number: the upper
   // end of the range for a Metric where lower is better, the lower end otherwise (compare.ts, targetFor).
   const series = await allRows<Record<string, unknown>>((from, to) => db().from("series_values").select("id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).order("kind").order("period_start").order("id").range(from, to));
-  for (const r of (await openRows("series_values", ws, series.map((s) => ({ ...s, metric_id: m.id })))) as unknown as { kind: string; period_start: string; value: unknown }[]) {
+  for (const r of (await openRows("series_values", ws, series.filter((s) => only("series_values", s.id)).map((s) => ({ ...s, metric_id: m.id })))) as unknown as { kind: string; period_start: string; value: unknown }[]) {
     // A Total that takes its Metrics' targets has none of its own to carry.
     if (m.noTargets && r.kind === "target") continue;
     if (typeof r.value !== "number") { tally.leftOut++; continue; }
@@ -811,12 +836,14 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
     const { data } = await db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by, submitted_by_name, entered_by_name, source, imported, created_at").eq("workspace_id", ws).eq("metric_id", m.id).gt("id", after).order("id").limit(BATCH);
     if (!data?.length) return;
     after = data[data.length - 1].id as number;
-    const rows = await openRows("observations", ws, data);
+    const rows = await openRows("observations", ws, data.filter((r) => only("observations", r.id)));
     const ids = rows.map((r) => r.id as number);
     const parts = new Map<number, { id: number; parent: number | null; label: string; value: number }[]>();
     for (let i = 0; i < ids.length; i += 200) {
       const { data: b } = await db().from("breakdown_rows").select("id, observation_id, parent_id, label, value, value_sealed, position").eq("workspace_id", ws).in("observation_id", ids.slice(i, i + 200)).order("observation_id").order("position").order("id");
-      for (const r of await openRows("breakdown_rows", ws, b)) if (typeof r.value === "number" && typeof r.label === "string") (parts.get(r.observation_id as number) ?? parts.set(r.observation_id as number, []).get(r.observation_id as number)!).push({ id: r.id as number, parent: (r.parent_id as number | null) ?? null, label: r.label, value: r.value });
+      // A Breakdown with one row refused is left off whole: its parts would not add up to the value.
+      const cut = new Set((b ?? []).filter((r) => !only("breakdown_rows", r.id)).map((r) => r.observation_id as number));
+      for (const r of await openRows("breakdown_rows", ws, (b ?? []).filter((x) => !cut.has(x.observation_id as number)))) if (typeof r.value === "number" && typeof r.label === "string") (parts.get(r.observation_id as number) ?? parts.set(r.observation_id as number, []).get(r.observation_id as number)!).push({ id: r.id as number, parent: (r.parent_id as number | null) ?? null, label: r.label, value: r.value });
     }
     const who = await names([...new Set(rows.flatMap((r) => [r.submitter_id, r.entered_by]).filter((x): x is string => typeof x === "string"))]);
     for (const r of rows) {
@@ -856,7 +883,7 @@ export function exportedBreakdown(rows: { id: number; parent: number | null; lab
 }
 
 /** Every record of the file after its header, in the order the format needs, as an async stream. */
-async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOut: number }): AsyncGenerator<WorkspaceExportRecord> {
+async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOut: number }, only: Only = everyRow): AsyncGenerator<WorkspaceExportRecord> {
   yield* p.records;
   // The names of the people who submitted values, read once each and opened; "" where one has none that fits.
   const known = new Map<string, string>();
@@ -869,7 +896,7 @@ async function* recordsOf(actor: Actor, p: Plan, tally: { values: number; leftOu
     return new Map(ids.flatMap((id) => (known.get(id) ? [[id, known.get(id)!] as const] : [])));
   };
   // Labels are compared by JavaScript code units, the order the format wants for its Target Series and Projections.
-  for (const m of [...p.metrics].sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))) yield* numbersOf(actor, m, p.yearStart, names, tally);
+  for (const m of [...p.metrics].sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))) yield* numbersOf(actor, m, p.yearStart, names, tally, only);
   // What lives inside the Workspace comes last, so a Lock is read after the values it locks.
   // The records of version 4 are held to the caps of the format here, where they are written: more of a kind than it holds,
   // or one line longer than a line may be, is left out with a notice, never a refused file.
