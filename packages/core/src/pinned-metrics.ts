@@ -1,0 +1,74 @@
+// Pinned Metrics (GLOSSARY: Pinned Metric, Home): the numbers a person keeps on Home, in the order they pinned them, at
+// most six, per person and Workspace. Every function takes the Actor first and acts on the acting person's own list only.
+// Security: a pin never grants sight. Every read and write asks `visibleMetricIds` again (Share, Group, Token, Stand-in,
+// Guest rules as the Metrics list), so a Metric the person may no longer see drops out without a word.
+import { allSeriesFor, visibleMetricIds } from "./access";
+import { Forbidden, type Actor } from "./actor";
+import { db } from "./db";
+import { refuseInDemo } from "./demo";
+import { isArchived } from "./metric-row";
+import type { Metric } from "./types";
+
+/** How many Metrics a person may pin: as many as Home shows. */
+export const MAX_PINNED_METRICS = 6;
+
+/** The refusal when the list is full, in words for the person. A plain Error, so every screen shows its message. */
+const FULL = `Home holds up to ${MAX_PINNED_METRICS} numbers. Unpin one first.`;
+
+/** A Feed Key is nobody and an Access Key has no Home. */
+function person(actor: Actor): void {
+  if (actor.key || (actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
+}
+
+/** The person's stored pins, in order. Ids only, whether or not they still see them: the caller filters by sight. */
+export async function storedMetricPins(actor: Actor): Promise<number[]> {
+  person(actor);
+  const { data } = await db().from("pinned_metrics").select("metric_id").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).order("position").order("metric_id");
+  return (data ?? []).map((r) => r.metric_id as number);
+}
+
+/** The Metrics the person may see now and Home can draw: in use and no Rating. */
+async function pinnable(actor: Actor): Promise<Set<number>> {
+  const { metrics } = await allSeriesFor(actor, { points: 1 });
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  return new Set(metrics.filter((m: Metric) => seen.has(m.id) && !isArchived(m) && m.kind !== "rating").map((m) => m.id));
+}
+
+/** Whether this Metric is on the person's Home; false for one they may not see, pinned or not. */
+export async function isMetricPinned(actor: Actor, metricId: number): Promise<boolean> {
+  person(actor);
+  if (!(await storedMetricPins(actor)).includes(metricId)) return false;
+  return (await pinnable(actor)).has(metricId);
+}
+
+/** Pins a Metric the person may see, at the end of their list. Pinning one that is pinned changes nothing. */
+export async function pinMetric(actor: Actor, metricId: number): Promise<void> {
+  person(actor);
+  if (!Number.isSafeInteger(metricId)) throw new Forbidden();
+  // The demo saves nothing: a visitor who tries gets the one sentence, also where no row would be written.
+  refuseInDemo(actor);
+  const may = await pinnable(actor);
+  if (!may.has(metricId)) throw new Forbidden();
+  // Pins of Metrics the person can no longer see are not shown, so they must not use up the places either.
+  const ids = await storedMetricPins(actor);
+  const stale = ids.filter((id) => !may.has(id));
+  if (stale.length) await db().from("pinned_metrics").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).in("metric_id", stale);
+  const kept = ids.filter((id) => may.has(id));
+  if (kept.includes(metricId)) return;
+  if (kept.length >= MAX_PINNED_METRICS) throw new Error(FULL);
+  // After the last one: unpinning leaves gaps, which only the order reads.
+  const { data: last } = await db().from("pinned_metrics").select("position").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).order("position", { ascending: false }).limit(1);
+  const position = last?.length ? (last[0].position as number) + 1 : 0;
+  const { error } = await db().from("pinned_metrics").insert({ workspace_id: actor.workspaceId, person_id: actor.personId, metric_id: metricId, position });
+  if (error?.code === "ZF451") throw new Error(FULL);
+  if (error && error.code !== "23505") throw new Error("The number could not be pinned.");
+}
+
+/** Unpins a Metric; one that is not pinned changes nothing. It only ever removes the person's own row. */
+export async function unpinMetric(actor: Actor, metricId: number): Promise<void> {
+  person(actor);
+  if (!Number.isSafeInteger(metricId)) throw new Forbidden();
+  refuseInDemo(actor);
+  const { error } = await db().from("pinned_metrics").delete().eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("metric_id", metricId);
+  if (error) throw new Error("The number could not be unpinned.");
+}

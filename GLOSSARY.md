@@ -437,8 +437,12 @@ The Metrics a Dashboard holds as the starting list for its new Widgets of many M
 _Avoid_: canvas, base set, Slot
 
 **Home**:
-The screen Ziffr will open on: what waits for the person (the one thing Ziffr counts), their key numbers, things worth a look and, while getting started, the next step. Since release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)) it shows the next step and "Waiting for you" (the Schedule's open items, counted as items, not rows), where values due together are given in one form under their row and an Approval is approved in place after it says what is approved (no Undo from Home); Key numbers and things worth a look follow.
+The screen Ziffr opens on: first the person's Key numbers, then what waits for them, things worth a look and, while getting started, the next step. Key numbers are the person's Pinned Metrics, at most six; with no pin, the Metrics they own, else those updated last. What waits for them (the Schedule's open items, counted as items, not rows) is one line on a phone, and on a wide screen at most three rows with their actions and a link to the Schedule. The count in the menu sits on Schedule.
 _Avoid_: Inbox, start page
+
+**Pinned Metric**:
+A Metric a person chose as one of the Key numbers on their Home ("Pin to Home" on the Metric's page). Pins are the person's own, per Workspace, at most six, in the order pinned. A pin never gives sight: a Metric the person may no longer see drops out without a word. In the demo nothing can be pinned, and a Guest has no Home.
+_Avoid_: Favorite, bookmark, starred, watched
 
 **Main dashboard**:
 The dashboard a person chooses to open when they enter Dashboards: set with "Set as main dashboard" in a dashboard's More menu. It was called the Home dashboard; since release 0.24 ([spec 0080](docs/specs/0080-home-the-count-and-getting-started.md)) Home is a screen of its own.

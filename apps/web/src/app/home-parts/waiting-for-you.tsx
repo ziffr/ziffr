@@ -1,4 +1,5 @@
-// Home's "Waiting for you" (GLOSSARY: Home, Schedule, Approval, Action): the person's own open items as rows, each with
+// "Waiting for you" (GLOSSARY: Home, Schedule, Approval, Action): the person's own open items as rows, on the Schedule
+// all of them and on Home's wide screens the most urgent ones, each with
 // one button that opens the screen where it is done. It draws only what the core's `waitingForYou` returned; nothing here
 // decides who may see what.
 import Link from "next/link";
@@ -68,13 +69,18 @@ function Row({ r, today, codes }: { r: WaitingRow; today: string; codes: Record<
   );
 }
 
-/** The section: a heading with the count of things, and the rows. Nothing is drawn when nothing waits. */
-export function WaitingSection({ waiting, codes }: { waiting: WaitingForYou; codes: Record<string, string> }) {
+/** The section: a heading with the count of things, and the rows. With `most`, only the first rows (late ones come first)
+ * and a link to the rest in the Schedule. Nothing is drawn when nothing waits. */
+export function WaitingSection({ waiting, codes, most, className }: { waiting: WaitingForYou; codes: Record<string, string>; most?: number; className?: string }) {
   if (!waiting.rows.length) return null;
+  const rows = most ? waiting.rows.slice(0, most) : waiting.rows;
   return (
-    <section aria-labelledby="waiting-heading" className="space-y-2 max-sm:order-1">
+    <section aria-labelledby="waiting-heading" className={cn("space-y-2", className)}>
       <h2 id="waiting-heading" className="text-base font-semibold">Waiting for you <span className="fig font-normal text-muted-foreground">{waiting.count}</span></h2>
-      <Card className="gap-0 py-0"><ul>{waiting.rows.map((r) => <Row key={`${r.kind}|${r.path}|${r.numbers.map((n) => `${n.slug}@${n.period}`).join(",")}|${r.title}`} r={r} today={waiting.today} codes={codes} />)}</ul></Card>
+      <Card className="gap-0 py-0">
+        <ul>{rows.map((r) => <Row key={`${r.kind}|${r.path}|${r.numbers.map((n) => `${n.slug}@${n.period}`).join(",")}|${r.title}`} r={r} today={waiting.today} codes={codes} />)}</ul>
+        {most && <Link href="/schedule" className="flex min-h-11 items-center justify-center border-t text-sm font-medium underline underline-offset-4">All in Schedule</Link>}
+      </Card>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The menu (spec 0080, ticket #1671; GLOSSARY: Home, Schedule): Home first with the count of what waits for the person,
-// Schedule between Metrics and Decks without a count, and the phone tab bar with Schedule first in More.
+// The menu (spec 0080, ticket #1671; GLOSSARY: Home, Schedule): Home first, Schedule between Metrics and Decks with the
+// count of what waits for the person, and the phone tab bar with Schedule in it and Search at the top.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -42,34 +42,35 @@ describe("the sidebar", () => {
     expect(r).toContain("Analyze");
   });
 
-  it("puts the count on Home alone, and Schedule has none", async () => {
+  it("puts the count on Schedule alone, and Home has none", async () => {
     await show(3);
     const home = sidebar().querySelector('a[href="/"]')!;
     const schedule = sidebar().querySelector('a[href="/schedule"]')!;
-    expect(home.getAttribute("aria-label")).toBe("Home, 3 waiting for you");
-    expect(schedule.getAttribute("aria-label")).toBeNull();
-    expect(schedule.textContent).toBe("Schedule");
+    expect(schedule.getAttribute("aria-label")).toBe("Schedule, 3 waiting for you");
+    expect(home.getAttribute("aria-label")).toBeNull();
+    expect(home.textContent).toBe("Home");
   });
 
   it("shows no count when nothing waits, and marks only Home on Home", async () => {
     await show(0);
-    expect(sidebar().querySelector('a[href="/"]')!.getAttribute("aria-label")).toBe("Home");
+    expect(sidebar().querySelector('a[href="/schedule"]')!.textContent).toBe("Schedule");
     expect([...sidebar().querySelectorAll('[aria-current="page"]')].map((e) => e.textContent)).toEqual(["Home"]);
   });
 });
 
 describe("the phone tab bar", () => {
-  it("is Home with the count, Dashboards, Metrics, Search and More", async () => {
+  it("is Home, Dashboards, Metrics, Schedule with the count, and More", async () => {
     await show(2);
-    expect([...tabs().querySelectorAll("a, button")].map((e) => e.textContent?.replace(/\d+$/, ""))).toEqual(["Home", "Dashboards", "Metrics", "Search", "More"]);
-    expect(tabs().querySelector('a[href="/"]')!.getAttribute("aria-label")).toBe("Home, 2 waiting for you");
+    expect([...tabs().querySelectorAll("a, button")].map((e) => e.textContent?.replace(/\d+$/, ""))).toEqual(["Home", "Dashboards", "Metrics", "Schedule", "More"]);
+    expect(tabs().querySelector('a[href="/schedule"]')!.getAttribute("aria-label")).toBe("Schedule, 2 waiting for you");
   });
 
-  it("lists Schedule first in More, and no guided tour row", async () => {
+  it("keeps Search at the top, and More without Schedule or a guided tour row", async () => {
     await show(0, "/schedule");
+    expect(document.querySelector('header button[aria-label="Search"]')).not.toBeNull();
     await act(async () => [...tabs().querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "More")!.click());
     const dialog = document.querySelector('[role="dialog"]')!;
-    expect(labels(dialog).slice(0, 3)).toEqual(["Schedule", "Decks", "Analyze"]);
+    expect(labels(dialog).slice(0, 2)).toEqual(["Decks", "Analyze"]);
     expect(dialog.textContent).not.toContain("Guided tour");
   });
 });

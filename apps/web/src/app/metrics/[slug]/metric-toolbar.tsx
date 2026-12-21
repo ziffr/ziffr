@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePhoneMenu } from "@/components/phone-menu";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Send, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Bell, ChartColumn, Copy, History, LayoutDashboard, PencilLine, Pin, PinOff, Send, Trash2 } from "lucide-react";
 import { createDashboardNamed } from "@/app/canvas-actions";
 import { placeWidgetAsking } from "@/lib/place-consenting";
 import { told } from "@/lib/action-toast";
@@ -15,7 +15,7 @@ import { AlertMe, type WebhookChoice } from "@/components/alerts";
 import { DeleteMetrics } from "@/components/delete-metrics";
 import { usePanel } from "@/lib/panel-param";
 import { useMedia } from "@/lib/use-media";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { EDIT_HREF } from "./edit-panel";
 import { ObjectToolbar, type ObjectToolbarProps, type MenuEntry } from "@/components/object-toolbar";
 import { askNow } from "./ask-now";
@@ -24,6 +24,7 @@ import { ArchiveMetric, useBringBack, type CountingTotal } from "./archive-metri
 import { OPEN_METRIC_DIALOG } from "./settings-danger";
 import { FillPast } from "./fill-past";
 import { RecordValue, type RecordOffer } from "./record-value";
+import { pinMetric, unpinMetric } from "@/app/metric-pin-actions";
 import type { AlertChoices, MyAlert } from "@ziffr/core/alerts";
 import type { Period } from "@ziffr/core/types";
 
@@ -32,6 +33,8 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   metric: { id: number; name: string; slug: string; description: string; calculationNote?: string | null; unit: string; period: Period };
   /** This Installation's MCP address, or null where it serves none: named in the text for an assistant. */
   mcp: string | null;
+  /** Whether it is pinned to their Home; null where they have no pin to set (a Guest, the demo, an archived Metric or a Rating). */
+  pinned?: boolean | null;
   /** Set when they submit the Metric: the form behind Record a value. */
   record: RecordOffer | null;
   askable: boolean;
@@ -69,11 +72,22 @@ export function MetricToolbar(p: MetricToolbarProps) {
     window.addEventListener(OPEN_METRIC_DIALOG, on);
     return () => window.removeEventListener(OPEN_METRIC_DIALOG, on);
   }, []);
+  const pinned = p.pinned ?? null;
+  const [pinning, setPinning] = useState(false);
+  async function flipPin() {
+    setPinning(true);
+    if (!told(await (pinned ? unpinMetric : pinMetric)(p.metric.id), pinned ? "Not unpinned" : "Not pinned")) {
+      toast.success(pinned ? "Unpinned from Home" : "Pinned to Home");
+      router.refresh();
+    }
+    setPinning(false);
+  }
   const show = (o: "archive" | "delete" | "assistant" | "fill") => () => { setTimeout(() => setOpen(o), 0); };
   const menu: MenuEntry[] = [
     ...(p.canEdit && phone ? [{ label: "Edit", icon: <PencilLine aria-hidden />, onSelect: () => router.push(EDIT_HREF, { scroll: false }) }] : []),
     // On a computer Analyze is a button of its own; the menu has it for the phone only.
     ...(phone && !hides("/analyze") ? [{ label: "Analyze", icon: <ChartColumn aria-hidden />, onSelect: () => router.push(ANALYZE_HREF(p.metric.slug)) }] : []),
+    ...(pinned !== null && phone ? [{ label: pinned ? "Unpin from Home" : "Pin to Home", icon: pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />, onSelect: () => { void flipPin(); } }] : []),
     ...(p.askable ? [{ label: "Ask me now", icon: <Send aria-hidden />, onSelect: () => { void askNow(p.metric.id); } }] : []),
     ...(p.alert ? [{ label: "Alert me…", icon: <Bell aria-hidden />, onSelect: () => { setTimeout(() => setAlertOpen(true), 0); } }] : []),
     // For someone who submits the Metric: every way to bring its past values in, in one place (paste, template, assistant, system).
@@ -106,6 +120,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
   return (
     <>
       <ObjectToolbar type="metric" id={p.id} people={p.people} share={p.share} menu={menu} lead={p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
+        {pinned !== null && <Button type="button" variant="outline" className="max-sm:hidden" disabled={pinning} onClick={() => { void flipPin(); }}>{pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />} {pinned ? "Unpin from Home" : "Pin to Home"}</Button>}
         <Link href={ANALYZE_HREF(p.metric.slug)} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><ChartColumn aria-hidden /> Analyze</Link>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}
       </ObjectToolbar>
