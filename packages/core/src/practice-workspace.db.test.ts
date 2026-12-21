@@ -358,7 +358,7 @@ describe("the demo's Pinned Metrics", () => {
     const sara = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
     const demo = await keyNumbers(sara);
     expect(demo.heading).toBe("pinned");
-    expect(demo.rows.map((r) => r.card)).toEqual(["bars", "rating", "gauge", "rating", "line", "line"]);
+    expect(demo.rows.map((r) => r.card)).toEqual(["bars", "weeks", "gauge", "rating", "line", "line"]);
     const { actor } = await person();
     const made = await makePracticeWorkspace(actor);
     const mine = await keyNumbers({ personId: actor.personId, workspaceId: made, role: "owner" });

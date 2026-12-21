@@ -437,7 +437,7 @@ The Metrics a Dashboard holds as the starting list for its new Widgets of many M
 _Avoid_: canvas, base set, Slot
 
 **Home**:
-The screen Ziffr opens on: first the person's Key numbers, then what waits for them, things worth a look and, while getting started, the next step. Key numbers are the person's Pinned Metrics, at most six; with no pin, the Metrics they own, else those updated last (numbers only, no Rating). Each card draws what fits: a trend line, bars for values that add up, a half circle for a percentage with a Target, or a Rating's Scale. What waits for them (the Schedule's open items, counted as items, not rows) is one line on a phone, and on a wide screen at most three rows with their actions and a link to the Schedule. The count in the menu sits on Schedule.
+The screen Ziffr opens on: first the person's Key numbers, then what waits for them, things worth a look and, while getting started, the next step. Key numbers are the person's Pinned Metrics, at most six; with no pin, the Metrics they own, else those updated last (numbers only, no Rating). Each card draws what fits: a trend line over its usual range, bars for values that add up, a half circle with its comparisons for a percentage with a Target, or a Rating's Scale; the first pinned Rating checked in weekly draws **Goals by week** instead, its weeks and those of up to two other weekly Goals the person may see. What waits for them (the Schedule's open items, counted as items, not rows) is one line on a phone, and on a wide screen at most three rows with their actions and a link to the Schedule. The count in the menu sits on Schedule.
 _Avoid_: Inbox, start page
 
 **Pinned Metric**:

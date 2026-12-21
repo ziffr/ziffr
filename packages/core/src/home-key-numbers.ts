@@ -1,24 +1,28 @@
 // Home's "Key numbers" (spec 0080, ticket #1673; GLOSSARY: Home, Metric Owner, Target Range, Share, Group): a few Metrics
-// with their latest value, status against the target, change and trend line. They are the Metrics the person pinned
+// with their latest value, status against the target, change and the picture that fits (usual range, Goals heatmap cells). They are the Metrics the person pinned
 // (GLOSSARY: Pinned Metric); without a pin, the ones they are Metric Owner of, or, for someone who owns none, the most
 // recently updated ones they may see. Security: every Metric comes
 // out of `allSeriesFor` (Totals worked out for this reader) and is kept only when `visibleMetricIds` lets this person see
 // it (Share, Group, Token, Stand-in, Guest rules as the Metrics list), so a Metric they may not see never shows by name,
 // value, status or count; no count of Metrics is returned at all. Only what Home draws leaves here: no Metric id, owner id,
-// description or setting beyond the unit and target fields the chip needs. Nothing comes from the browser.
+// description or setting beyond the unit and target fields the chip needs. The Goals by week card names other weekly Goals too,
+// taken from the same sight-checked list. Nothing comes from the browser.
 import { allSeriesFor, visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
 import { formatValue } from "./format";
 import { goalTileFacts, type GoalTone } from "./goal-tile";
+import { heatmapFacts, type HeatRow } from "./goals-heatmap-rollup";
 import { isArchived } from "./metric-row";
 import type { NumberStyle } from "./number-style";
-import { periodLabel } from "./periods";
+import { usualRange } from "./methods/quantiles";
+import { periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { storedMetricPins } from "./pinned-metrics";
 import { isNotApplicable } from "./rating-reader";
 import { judgeRatingTarget, ratingTargetStep, ratingTargetWords, type RatingTargetVerdict } from "./rating-target";
 import { scaleView, stepWords, type ScaleView } from "./scale-view";
+import { minimumPeriods } from "./suitability";
 import { targetInEffect } from "./target-in-effect";
 import { noValuesWords } from "./total-rules";
 import type { Metric, Point } from "./types";
@@ -35,9 +39,16 @@ const RECENT_WINDOW = 1000;
 
 /** How many check-ins back a Rating's card shows. */
 const RECENT_STEPS = 6;
+/** The Goals by week card: how many Goals and how many of the newest weeks it shows. */
+const WEEK_GOALS = 3;
+const WEEK_COLUMNS = 6;
 
-/** The picture a card draws: a trend line, bars (a Metric whose values add up), a gauge (a percentage with a Target) or a Rating's Scale. */
-export type KeyCardKind = "line" | "bars" | "gauge" | "rating";
+/** The picture a card draws: a trend line over its usual range, bars (a Metric whose values add up), a gauge (a percentage with a
+ * Target), a Rating's Scale, or Goals by week (the first pinned Rating that is checked in weekly). */
+export type KeyCardKind = "line" | "bars" | "gauge" | "rating" | "weeks";
+
+/** The Goals by week card: the newest weeks, one row for each Goal, the pinned one first. */
+export type KeyWeeks = { columns: { start: string; label: string }[]; rows: HeatRow[] };
 
 /** What a Rating's card draws beyond the figure: its Scale, the latest Step, the Target and the recent Steps. No note, no name of who checked in. */
 export type KeyRating = {
@@ -79,6 +90,12 @@ export type KeyNumber = {
   change: number | null;
   /** The last values, oldest first. */
   trend: Point[];
+  /** A trend line's usual range (the middle 80 % of the values read), null with too few values to say. */
+  usual: { low: number; high: number; words: string } | null;
+  /** A gauge's year on year: the same period a year before and the relative change on it, null without that value. */
+  yearAgo: { words: string; change: number } | null;
+  /** Set for the Goals by week card only. */
+  weeks: KeyWeeks | null;
 };
 
 /** Home's Key numbers: "pinned" are the person's pins, "mine" are Metrics the person owns, "recent" the most recently updated ones they may see. */
@@ -89,6 +106,40 @@ function cardOf(m: Metric, target: { min: number | null; max: number | null }, v
   if (m.kind === "rating") return "rating";
   if (m.aggregation === "sum") return "bars";
   return (m.unit ?? "").trim() === "%" && value !== null && (target.min !== null || target.max !== null) ? "gauge" : "line";
+}
+
+/** A trend line's usual range from the values read, by the usual range Method; nothing where it has too few to say. */
+function usualOf(m: Metric, points: Point[], style: NumberStyle): KeyNumber["usual"] {
+  const found = usualRange(points, m.period, { least: minimumPeriods("usualRange") });
+  if (!found || found.low === found.high) return null;
+  return { low: found.low, high: found.high, words: `Usual range ${formatValue(m, found.low, style)} to ${formatValue(m, found.high, style)}` };
+}
+
+/** The same period a year before the latest, and the change on it. */
+function yearAgoOf(m: Metric, points: Point[], yearStart: YearStart): KeyNumber["yearAgo"] {
+  const last = points.at(-1);
+  if (!last) return null;
+  const at = periodStart(shiftPeriod(last.period, "year", -1), m.period, yearStart);
+  const then = points.find((p) => p.period === at);
+  return then?.value ? { words: periodLabel(at, m.period, yearStart, true), change: (last.value - then.value) / Math.abs(then.value) } : null;
+}
+
+/** The Goals by week card for the pinned weekly Rating: it first, then other weekly Goals by name. `goals` are already sight-checked. */
+async function weeksOf(ws: string, pinned: Metric, goals: Metric[], series: Record<string, Point[]>, yearStart: YearStart, today: string): Promise<KeyWeeks> {
+  const others = goals.filter((m) => m.id !== pinned.id && m.period === "week" && !m.hidden_from_lists).sort((a, b) => a.name.localeCompare(b.name));
+  const shown = [pinned, ...others.slice(0, WEEK_GOALS - 1)];
+  // The series leave Not applicable out, so those weeks are read apart.
+  const na: Record<string, string[]> = {};
+  const slugs = new Map(shown.map((m) => [m.id, m.slug]));
+  for (const o of await getRecentObservations(ws, WEEK_COLUMNS, shown.map((m) => m.id))) {
+    const slug = slugs.get(o.metric_id);
+    if (slug && isNotApplicable(o.value)) (na[slug] ??= []).push(o.period_start);
+  }
+  const facts = heatmapFacts(shown, series, na, { chosen: "week", yearStart, today });
+  return {
+    columns: facts.columns.slice(-WEEK_COLUMNS),
+    rows: shown.flatMap((m) => facts.rows.filter((r) => r.id === m.id)).map((r) => ({ ...r, cells: r.cells.slice(-WEEK_COLUMNS) })),
+  };
 }
 
 /** A Rating's card, from its points (Not applicable is left out of them) and whether the latest answer was Not applicable. */
@@ -150,6 +201,9 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   // Read only for the Metrics that are shown.
   const own = chosen.length ? (await getSeriesValues(ws, chosen.map((m) => m.id))).targets : {};
   const na = await notApplicableNow(ws, chosen.filter((m) => m.kind === "rating"), series);
+  // One Goals by week card: the first pinned Rating checked in weekly. Further Ratings draw their Scale.
+  const weekly = chosen.find((m) => m.kind === "rating" && m.period === "week");
+  const weeks = weekly ? await weeksOf(ws, weekly, inUse.filter((m) => m.kind === "rating"), series, yearStart, today) : null;
   const rows = chosen.map((m): KeyNumber => {
     const pts = series[m.slug] ?? [];
     const last = pts.at(-1);
@@ -158,8 +212,12 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
     const rating = m.kind === "rating" ? ratingOf(m, pts, na.has(m.id)) : null;
     const step = rating?.view.steps.find((s) => s.value === rating.current);
     const value = rating ? rating.current : last ? last.value : null;
+    const card = m === weekly ? "weeks" : cardOf(m, target, value);
     return {
-      card: cardOf(m, target, value), rating,
+      card, rating,
+      usual: card === "line" ? usualOf(m, pts, numberStyle) : null,
+      yearAgo: card === "gauge" ? yearAgoOf(m, pts, yearStart) : null,
+      weeks: card === "weeks" ? weeks : null,
       name: m.name, slug: m.slug, decimals: m.decimals, unit: m.unit, unit_position: m.unit_position, polarity: m.polarity,
       target_min: target.min, target_max: target.max, targetWords: target.words,
       value,

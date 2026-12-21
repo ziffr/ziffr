@@ -86,6 +86,24 @@ describe("Pinned Metrics", () => {
     expect(row.rating!.view.steps).toHaveLength(5);
   });
 
+  it("draws the first pinned weekly Rating as Goals by week, naming only other weekly Goals the person may see", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const goal = (name: string, period: "week" | "month") => createMetric(w.actor(sara), { name, kind: "rating", scalePreset: "1-5", period } as never, effects);
+    const pinned = await goal("Team mood", "week");
+    const seen = await goal("Alpha confidence", "week");
+    await goal("Secret morale", "week");
+    const monthly = await goal("Monthly mood", "month");
+    for (const id of [pinned.id, seen.id, monthly.id]) await w.share(id, ann);
+    const a = w.actor(ann, "member");
+    await pinMetric(a, pinned.id);
+    const k = await keyNumbers(a);
+    expect(k.rows[0].card).toBe("weeks");
+    expect(k.rows[0].weeks!.rows.map((r) => r.name)).toEqual(["Team mood", "Alpha confidence"]);
+    expect(k.rows[0].weeks!.columns).toHaveLength(6);
+    expect(JSON.stringify(k)).not.toContain("Secret");
+  });
+
   it("saves nothing in the demo", async () => {
     const sara = { workspaceId: DEMO_WORKSPACE_ID, personId: "sara", role: "owner" } as const;
     await expect(pinMetric(sara, 1)).rejects.toEqual(expect.any(DemoReadOnly));

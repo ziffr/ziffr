@@ -1,6 +1,6 @@
 // Home's "Key numbers" (GLOSSARY: Home, Pinned Metric, Metric Owner, Target Range, Rating, Scale): up to six large cards, each a
 // Metric's latest value, how it stands against its target, the change and the picture that fits it (trend line, bars, gauge or the
-// Scale of a Rating). It draws only
+// Scale of a Rating), or Goals by week. It draws only
 // what the core's `keyNumbers` returned; nothing here decides who may see what. Three across on a wide screen, two on a
 // phone, where the status chip and the target line give their room to the figure.
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { RATING_TARGET_VERDICT_WORDS } from "@ziffr/core/rating-target";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { LinkPressed } from "@/components/link-pressed";
 import { cn } from "@/lib/utils";
+import { GoalWeeksCard } from "./goal-weeks";
 import { KeyPicture } from "./key-picture";
 
 /** The target in words: "Target 130,000 € or more", or null without one. */
@@ -61,14 +62,15 @@ function KeyCard({ r, numberStyle, length }: { r: KeyNumber; numberStyle: Number
               <p className={cn("fig", off && "max-sm:text-destructive")}>
                 {off && <span className="sm:hidden">{label}{change && ", "}</span>}
                 {/* On a phone an off-target line keeps to the status and the change, so it stays on one line. */}
-                {change ? <>{change.slice(0, change.indexOf(" on "))}<span className={cn(off && "max-sm:hidden")}>{change.slice(change.indexOf(" on "))}</span></> : <span className={cn(off && "max-sm:hidden")}>{r.periodWords}</span>}
+                {change && r.card !== "gauge" ? <>{change.slice(0, change.indexOf(" on "))}<span className={cn(off && "max-sm:hidden")}>{change.slice(change.indexOf(" on "))}</span></> : <span className={cn(off && "max-sm:hidden")}>{r.periodWords}</span>}
               </p>
-              {target && <p className="max-sm:hidden">{target}</p>}
+              {/* A gauge names its Target among the comparisons below it. */}
+              {target && r.card !== "gauge" && <p className="max-sm:hidden">{target}</p>}
             </>
           )}
         </div>
       </div>
-      <KeyPicture r={r} className="h-16 sm:h-28" />
+      <KeyPicture r={r} style={numberStyle} className="h-20 px-3 pb-3 sm:h-36 sm:px-5 sm:pb-5" />
     </li>
   );
 }
@@ -83,8 +85,8 @@ export function KeyNumbersSection({ numbers }: { numbers: KeyNumbers }) {
   return (
     <section aria-labelledby="key-numbers-heading" className="space-y-2">
       <h2 id="key-numbers-heading" className={numbers.heading === "recent" ? "text-sm font-semibold text-muted-foreground" : "sr-only"}>{numbers.heading === "recent" ? "Recently updated" : "Key numbers"}</h2>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-5">
-        {rows.map((r) => <KeyCard key={r.slug} r={r} numberStyle={numbers.numberStyle} length={length} />)}
+      <ul className="grid auto-rows-fr grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-5">
+        {rows.map((r) => (r.weeks ? <GoalWeeksCard key={r.slug} weeks={r.weeks} /> : <KeyCard key={r.slug} r={r} numberStyle={numbers.numberStyle} length={length} />))}
       </ul>
     </section>
   );
