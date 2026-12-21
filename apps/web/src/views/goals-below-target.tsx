@@ -5,6 +5,7 @@
 // untrusted). On a live dashboard the facts are asked of the server for this person; a View Link, Snapshot or deck draws the Ratings it was given with the same pure roll-up.
 // On a narrow widget "n Steps short" stands under the name, on a wide one beside it (a container query, so it follows the widget, not the screen).
 "use client";
+import { askGoals } from "@/lib/goals-ask";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
@@ -68,8 +69,7 @@ export function GoalsBelowTarget({ widget, data, forPerson }: { widget: Pick<Wid
     if (!forPerson) return;
     let live = true;
     setFailed(false);
-    fetch(`/api/canvas/goals-below-target?${key}`, { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("refused"))))
+    askGoals<BelowTargetFacts>("goals-below-target", key)
       .then((facts: BelowTargetFacts) => { if (live) setAsked({ key, facts }); })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };

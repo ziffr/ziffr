@@ -3,6 +3,7 @@
 // colour alone, and every word is drawn as text (names are untrusted). On a live dashboard the server decides which Goals and which people this person sees. A
 // Snapshot or deck draws counts only (checkInCounts): it carries no schedule and must not say who is late.
 "use client";
+import { askGoals } from "@/lib/goals-ask";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
@@ -53,8 +54,7 @@ export function GoalsCheckIns({ widget, data, forPerson }: { widget: Pick<Widget
     if (!forPerson) return;
     let live = true;
     setFailed(false);
-    fetch(`/api/canvas/goals-check-ins?${key}`, { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("refused"))))
+    askGoals<CheckInFacts>("goals-check-ins", key)
       .then((facts: CheckInFacts) => { if (live) setAsked({ key, facts }); })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };

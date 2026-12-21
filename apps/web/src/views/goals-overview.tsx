@@ -4,6 +4,7 @@
 // from the tone only, through the Design Tokens (scale-bar.tsx). On a live dashboard the roll-up is asked of the server for this person (the core decides
 // which Ratings they may see, even for "all"); a View Link, Snapshot or deck draws the Ratings it was given with the same pure roll-up.
 "use client";
+import { askGoals } from "@/lib/goals-ask";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
@@ -66,8 +67,7 @@ export function GoalsOverview({ widget, data, forPerson }: { widget: Pick<Widget
     if (!forPerson) return;
     let live = true;
     setFailed(false);
-    fetch(`/api/canvas/goals-overview?${key}`, { credentials: "same-origin" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("refused"))))
+    askGoals<GoalsOverviewFacts>("goals-overview", key)
       .then((facts: GoalsOverviewFacts) => { if (live) setAsked({ key, facts }); })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
