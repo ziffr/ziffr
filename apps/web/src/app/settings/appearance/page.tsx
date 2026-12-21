@@ -38,7 +38,7 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
             <h2 id="app-content-title" className="text-base leading-snug font-semibold">App Content</h2>
             <p className="text-sm text-muted-foreground">The look of every dashboard, deck, Snapshot, email and View Link: colours, fonts and cards. The team default applies everywhere a dashboard or deck has not picked another, and dresses the emails, the form link and View Links.</p>
           </div>
-          {shown ? <ThemesScreen key={`${std?.key ?? shown.id}-${shown.updated_at}`} data={data} current={shown} standardKey={std?.key ?? null} workspaceName={await workspaceName(actor)} /> : <p className="text-sm text-muted-foreground">No App Content yet.</p>}
+          {shown ? <ThemesScreen key={std?.key ?? shown.id} data={data} current={shown} standardKey={std?.key ?? null} workspaceName={await workspaceName(actor)} /> : <p className="text-sm text-muted-foreground">No App Content yet.</p>}
         </section>
       )}
     </FormPage>

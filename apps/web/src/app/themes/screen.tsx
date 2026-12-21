@@ -53,7 +53,8 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   const manages = data.canEditThemes;
   // A standard look is only looked at: it becomes editable once it is added to the Workspace.
   const can = manages && !standardKey;
-  const [panelOpen, setPanelOpen] = useState(can);
+  // Closed until asked for: this is one section of the Appearance page, so the panel must not cover it on a visit.
+  const [panelOpen, setPanelOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(["surfaces"]));
   // Matching colours move together while this is on; a colour set by hand is "pinned" and never moves on its own.
   const [sync, setSync] = useState(true);
@@ -93,6 +94,9 @@ export function ThemesScreen({ data, current, standardKey, workspaceName }: { da
   };
   const undo = () => { if (before) { setT(before); setBefore(null); setMoved([]); setFixNote(null); } };
   const discard = () => { setT(current.tokens); setSlides(current.slides); setName(current.name); resetMarks(); };
+  // A save or a restored Version brings a newer Theme: the draft starts again from it, and an open panel stays open.
+  const [seen, setSeen] = useState(current.updated_at);
+  if (seen !== current.updated_at) { setSeen(current.updated_at); setVersions(false); discard(); }
   const closePanel = async () => {
     if (dirty && !(await confirm({ title: "Close without saving?", description: "Your changes to this App Content are lost.", confirmLabel: "Close without saving" }))) return;
     discard(); setPanelOpen(false);

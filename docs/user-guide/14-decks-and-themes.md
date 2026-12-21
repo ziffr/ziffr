@@ -253,7 +253,7 @@ The page shows a sample slide and real Widgets drawn with the first Metrics you 
 
 ### Editing in the panel
 
-Owners and Admins edit in a panel at the side of the screen, at the bottom on a phone, that opens over the page without dimming it: the Widgets change as you change a colour, before you save. **Edit** opens the panel again after you closed it. It is the same panel as the App Look editor and works the same way:
+**Edit App Content** above the preview opens the panel; it never opens by itself. Owners and Admins edit in a panel at the side of the screen, at the bottom on a phone, that opens over the page without dimming it: the Widgets change as you change a colour, before you save. The **X**, **Close** or Escape closes it. It is the same panel as the App Look editor and works the same way:
 
 - **Groups.** The settings sit in groups that open and close: **Surfaces and text**, **Highlight and status**, **Data colours**, **On slides**, **Fonts**, **Corners and cards**, **In a dark Appearance** and **Slides**. A group with a colour to check says so beside its name.
 - **Calm contrast.** When a colour makes some text hard to read, the panel names the colour once, in plain words, and gives **Undo this change** and **Fix it for me**, which moves colours the least that makes everything read. **Details** lists each pair with its ratio. App Content has always saved as you wrote it, so this only advises: you can save anyway.
