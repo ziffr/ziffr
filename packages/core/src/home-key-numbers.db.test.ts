@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { keyNumbers } from "./home-key-numbers";
+import { pinMetric } from "./pinned-metrics";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -28,11 +29,11 @@ describe("Home's Key numbers", () => {
     expect(k.heading).toBe("mine");
     expect(k.rows).toHaveLength(1);
     const r = k.rows[0];
-    expect(r).toMatchObject({ name: "Deals won", slug: m.slug, value: 150, valueWords: "150", change: 0.5 });
-    expect(Number(r.target_min)).toBe(100);
-    expect(r.trend.map((p) => p.value)).toEqual([100, 150]);
-    // Only what the row draws: no id, no owner, no description.
-    expect(Object.keys(r).sort()).toEqual(["change", "decimals", "name", "periodWords", "polarity", "slug", "targetWords", "target_max", "target_min", "trend", "unit", "unit_position", "value", "valueWords"]);
+    expect(r).toMatchObject({ name: "Deals won", slug: m.slug, hasValue: true, widget: { metric_ids: [m.id], title: "Deals won" }, goalsByWeek: null });
+    expect(k.data.series[m.slug].map((p) => p.value)).toEqual([100, 150]);
+    // Only what the cards draw: the chosen Metrics, nothing a Dashboard also sends.
+    expect(k.data.metrics.map((x) => x.id)).toEqual([m.id]);
+    expect([k.data.templates, k.data.themes, k.data.designs, k.data.groups, k.data.submitters]).toEqual([[], [], [], [], {}]);
   });
 
   it("shows a person who owns none the Metrics they may see, and never one they may not", async () => {
@@ -85,11 +86,31 @@ describe("Home's Key numbers", () => {
     expect(await names(w.actor(sara, "owner"))).not.toContain("Elsewhere");
   });
 
+  it("sends as inputs only the Metrics a formula names whole, not ones whose address is part of another's", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const stem = `cost-${w.id.slice(0, 8)}`;
+    const short = await w.metric(sara, { name: "Cost", slug: stem });
+    const long = await w.metric(sara, { name: "Cost per order", slug: `${stem}-per-order` });
+    const derived = await w.metric(sara, { name: "Twice", formula: `{${long.slug}} * 2` });
+    expect(long.slug).toContain(short.slug);
+    await pinMetric(w.actor(sara), derived.id);
+    const k = await keyNumbers(w.actor(sara));
+    expect(k.data.metrics.map((m) => m.id).sort()).toEqual([long.id, derived.id].sort());
+  });
+
+  it("sends an Owner's name and nothing else about them", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
+    const m = await w.metric(ann, { name: "Visits" }); await w.share(m.id, sara);
+    await pinMetric(w.actor(sara), m.id);
+    const k = await keyNumbers(w.actor(sara));
+    expect(k.data.people).toEqual([{ id: ann, name: expect.any(String), role: "", color: "", slack_handle: "", email: "" }]);
+  });
+
   it("says why there is no value, and gives a Feed Key nothing", async () => {
     const w = await ws(); const sara = await w.person("owner");
     await w.metric(sara, { name: "Empty" });
     const k = await keyNumbers(w.actor(sara));
-    expect(k.rows[0]).toMatchObject({ value: null, valueWords: "–", change: null, periodWords: "No values yet" });
+    expect(k.rows[0]).toMatchObject({ hasValue: false });
     await expect(keyNumbers({ ...w.actor(sara), feed: true } as never)).rejects.toBeInstanceOf(Forbidden);
   });
 });

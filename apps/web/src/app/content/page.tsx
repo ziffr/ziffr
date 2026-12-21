@@ -1,47 +1,26 @@
 // Content (GLOSSARY: Content, Dashboard, Deck, View Link, Snapshot, Deck Template, Finding; spec 0084 part C, ticket C2): the
 // one list of what people made in the Workspace. Owners and Admins see what they may see and, per owner, how many items they
 // may not ("Private items of Ben: 3": a number, never a name); a Member's page is "My content", their own things; a Guest has
-// none. Only `listContent` reads: it sends what this viewer may see and nothing more, so nothing is filtered again here. Flat
-// rows on a thin line, a whole row is the link (44 px), one control row, the filters in a sheet. Owners and Admins
-// tick View Links to revoke them together (ticket C3) and Dashboards and Decks to hand them over, or hand over everything of
-// one person from the count row (ticket C4); archive and delete come with C5.
+// none. Only `listContent` reads: it sends what this viewer may see and nothing more, so nothing is filtered again here. One row
+// per dashboard, deck or Deck Template with its Findings, Snapshots and View Links under it (`row.tsx`), tabs by kind, one
+// control row, the filters in a sheet. Owners and Admins tick View Links to revoke them together (ticket C3) and Dashboards
+// and Decks to hand them over, or hand over everything of one person from the count row (ticket C4); archive and delete come with C5.
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { CONTENT_KINDS, listContent, type ContentItem } from "@ziffr/core/content-list";
+import { CONTENT_KINDS, listContent } from "@ziffr/core/content-list";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
-import { LinkPressed } from "@/components/link-pressed";
 import { currentActor } from "@/lib/viewer";
 import { getProfiles } from "@/lib/data";
 import { cn } from "@/lib/utils";
-import { ContentBulkBar, ContentTick } from "./bulk-bar";
+import { ContentBulkBar } from "./bulk-bar";
 import { ContentControls, type Chip } from "./controls";
 import { PrivateRow } from "./private-row";
-import { DAYS_CHOICES, KIND_LABELS, KIND_ONE, href, readParams } from "./params";
+import { ContentRowView } from "./row";
+import { ContentTabs } from "./tabs";
+import { DAYS_CHOICES, KIND_LABELS, href, readParams } from "./params";
 
 type Raw = Record<string, string | string[] | undefined>;
-
-/** Where a row opens: its own page, or the page of what it belongs to. */
-function pathOf(i: ContentItem): string {
-  if (i.kind === "dashboard") return `/dashboards/${i.id}`;
-  if (i.kind === "deck") return `/decks/${i.id}`;
-  if (i.kind === "deck_template") return "/decks";
-  if (i.kind === "snapshot") return `/dashboards/${i.parent?.id}/snapshots/${i.id}`;
-  if (i.parent) return `/${i.parent.type === "dashboard" ? "dashboards" : "decks"}/${i.parent.id}`;
-  return "/dashboards";
-}
-
-/** What a row says of its sharing or its link, only from what the core gave (it holds nothing the viewer may not see). */
-function aboutOf(i: ContentItem): string {
-  if (i.kind === "view_link" && i.link) return i.link.revoked ? "Revoked" : `Ends ${format(parseISO(i.link.expiresAt), "d MMM yyyy")}${i.link.frozen ? " · frozen" : ""}`;
-  if (i.kind === "dashboard" || i.kind === "deck") {
-    const who = i.sharedWith === 0 ? "Only the owner" : `${i.sharedWith} ${i.sharedWith === 1 ? "person" : "people"}`;
-    return i.hasViewLink ? `${who} · View Link` : who;
-  }
-  return "";
-}
 
 export default async function ContentPage({ searchParams }: { searchParams: Promise<Raw> }) {
   const actor = await currentActor();
@@ -58,8 +37,15 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
   // Members who can take things over (never a Guest or a Contact): names and ids only, for the hand-over question.
   const takers = wide ? people.filter((p) => !p.contact && p.role !== "guest").map((p) => ({ id: p.id, name: p.name })) : [];
   const owners = wide ? people.filter((p) => !p.contact).map((p) => ({ id: p.id, label: p.name })) : [];
+  // The tabs are the three kinds of row; any other choice of kinds (from the filters) is shown as a chip instead.
+  const rowKinds = ["dashboard", "deck", "deck_template"] as const;
+  const tabbed = kinds.length === 1 && (rowKinds as readonly string[]).includes(kinds[0]);
+  const tabs = [
+    { label: "All", count: list.counts.all, href: href(sp, { kinds: "" }), active: kinds.length === 0 },
+    ...rowKinds.map((k) => ({ label: KIND_LABELS[k], count: list.counts[k], href: href(sp, { kinds: k }), active: tabbed && kinds[0] === k })),
+  ];
   const chips: Chip[] = [
-    ...(kinds.length ? [{ key: "kinds", label: kinds.map((k) => KIND_LABELS[k]).join(", "), removeHref: href(sp, { kinds: "" }) }] : []),
+    ...(kinds.length && !tabbed ? [{ key: "kinds", label: kinds.map((k) => KIND_LABELS[k]).join(", "), removeHref: href(sp, { kinds: "" }) }] : []),
     ...(query ? [{ key: "q", label: `Search: ${query}`, removeHref: href(sp, { q: "" }) }] : []),
     ...(filters.ownerId ? [{ key: "owner", label: `Owner: ${ownerName(filters.ownerId)}`, removeHref: href(sp, { owner: "" }) }] : []),
     ...(filters.shared ? [{ key: "shared", label: filters.shared === "private" ? "Only the owner" : "Shared with other people", removeHref: href(sp, { shared: "" }) }] : []),
@@ -67,11 +53,12 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
     ...(filters.hasViewLink ? [{ key: "link", label: "Has a View Link", removeHref: href(sp, { link: "" }) }] : []),
   ];
   const last = Math.max(1, Math.ceil(list.total / list.pageSize));
-  const narrowed = chips.length > 0;
+  const narrowed = chips.length > 0 || kinds.length > 0;
   return (
     <>
       <PageHeader title={wide ? "Content" : "My content"} sub={wide ? "Everything people made in this Workspace that you may see" : "Everything you made in this Workspace"} />
       <div className="layout-reading space-y-4">
+        <ContentTabs tabs={tabs} />
         <ContentControls
           q={query} kinds={kinds.join(",")} owner={sp.owner ?? ""} shared={sp.shared ?? ""} days={sp.days ?? ""} link={sp.link ?? ""}
           kindOptions={CONTENT_KINDS.map((k) => ({ id: k, label: KIND_LABELS[k] }))}
@@ -101,25 +88,9 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           <>
             <p className="text-xs text-muted-foreground" aria-live="polite">{list.total} {list.total === 1 ? "item" : "items"}</p>
             <ul className="border-t border-[var(--border)]">
-              {list.items.map((i) => (
-                <li key={`${i.kind}:${i.id}`} className="flex items-center border-b border-[var(--border)]">
-                  {/* Owners and Admins tick View Links to revoke them together; the core checks every id again. */}
-                  {wide && (i.kind === "dashboard" || i.kind === "deck" || i.kind === "deck_template" || (i.kind === "view_link" && !i.link?.revoked)) && <ContentTick id={i.id} kind={i.kind} name={i.name || KIND_ONE[i.kind]} />}
-                  {wide && !(i.kind === "dashboard" || i.kind === "deck" || i.kind === "deck_template" || (i.kind === "view_link" && !i.link?.revoked)) && <span aria-hidden className="size-11 shrink-0" />}
-                  <Link href={pathOf(i)} className="relative flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2.5 hover:bg-[var(--muted)]">
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium [overflow-wrap:anywhere]">{i.name || KIND_ONE[i.kind]}</span>
-                      <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                        {[KIND_ONE[i.kind], wide ? ownerName(i.ownerId) : "", aboutOf(i), `Changed ${format(parseISO(i.changedAt), "d MMM yyyy")}`].filter(Boolean).join(" · ")}
-                      </span>
-                    </span>
-                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground/40" />
-                    <LinkPressed />
-                  </Link>
-                </li>
-              ))}
+              {list.items.map((row) => <ContentRowView key={`${row.kind}:${row.id}`} row={row} wide={wide} searching={!!query} ownerName={ownerName} />)}
             </ul>
-            {wide && <ContentBulkBar list={`${page}:${list.items.length}`} takers={takers} />}
+            {wide && <ContentBulkBar list={`${JSON.stringify(sp)}:${list.items.length}`} takers={takers} />}
           </>
         )}
 

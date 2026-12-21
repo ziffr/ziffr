@@ -361,6 +361,10 @@ On a phone, **⋯** stays beside the Metric's name when you may neither change n
 
 On the **Settings** tab, an **Accepted values** block shows the range in words to everyone who sees the Metric, how many recorded values are outside it ("3 recorded values are outside the allowed range") and, to the Metric Owner, a note when nobody else could approve a value they send outside it. A Guest does not see the range. Programs read it as `allowed_range` through the API, with the numbers only for a key that may read values.
 
+## Pin to Home
+
+On a Metric's page, **Pin to Home** (on a phone, in the **⋯** menu) makes the number one of the [Key numbers](07-getting-started.md#home) on your own Home; **Unpin from Home** takes it off again. You can pin up to six in each Workspace; with six pinned, Ziffr asks you to unpin one first. Pins are yours alone and give nobody sight of anything: a Metric you may no longer see leaves your Home without a message. A Rating can be pinned where your plan includes Goals; a Rating you pinned earlier stays on Home if the plan changes. Archived Metrics, Guests and the demo have no pin button (the demo shows a set of pins already, which you cannot change).
+
 ## The Overview tab
 
 The tab is one column: the numbers that matter (the latest value, the change against the period before, and the target with how far you are from it, or **Set a target** where there is none), the open questions and tasks when there are any, the chart with its forecast, the Comparisons, and the Breakdown. Before there is anything to compare, a figure says what it waits for, such as "Shows from the second value." The full list of values is on the History tab.

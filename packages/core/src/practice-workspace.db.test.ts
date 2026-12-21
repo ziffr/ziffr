@@ -5,7 +5,7 @@ import { createAlert, deleteAlert, listMyAlerts, updateAlert } from "./alerts";
 import { worthALook } from "./home-worth-a-look";
 import { runAccountDeletion } from "./account-deletion";
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { readDeck } from "./deck-read";
 import { db, seedingDemo } from "./db";
@@ -17,8 +17,10 @@ import { getMetrics } from "./workspace-data";
 import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceAtSignIn, practiceWorkspaceState, practiceWorkspaceStatus, startOverPracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { keyNumbers } from "./home-key-numbers";
 import { openRows } from "./sealed-columns";
 import { DemoReadOnly } from "./demo";
+import { assertFeature, FeatureUnavailable } from "./feature-access";
 import { correctValueNote, periodValueNotes, removeValueNote, writeValueNote } from "./value-notes";
 import { workspaceToday } from "./workspace-clock";
 
@@ -27,7 +29,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeAll(async () => {
   process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
   // The demo as supabase/seed.sql leaves it, whatever an earlier file in the shard did to it (the order changes with the shards): the copy is checked against it.
-  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_alerts", "prototype_seed_showcase"]) {
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_home_pins", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_alerts", "prototype_seed_showcase"]) {
     expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
   }
   await markDemoSeedDone(Number((await readDemoState())?.generation));
@@ -62,6 +64,31 @@ async function demoCounts(): Promise<Record<string, number>> {
   return { ...counts, metrics: counts.metrics - uncarried };
 }
 const count = async (table: string, ws: string) => (await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0;
+
+// Hosted Ziffr: Ziffr Cloud's key is set, so a person's plan decides (the other tests run without it, where every feature is on).
+describe("making a Practice Workspace where plans apply", () => {
+  beforeEach(() => { process.env.ZIFFR_CLOUD_KEY = "k".repeat(40); });
+  afterEach(() => { delete process.env.ZIFFR_CLOUD_KEY; vi.restoreAllMocks(); });
+
+  it("makes and starts over the whole copy for a person with no plan, and opens no gate elsewhere", async () => {
+    const { actor, id, w } = await person();
+    const errors = vi.spyOn(console, "error");
+    const ratings = async (ws: string) => (await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "rating")).count;
+    const tiles = async (ws: string) => (await db().from("widgets").select("id", { count: "exact", head: true }).eq("workspace_id", ws).like("template", "goal%")).count;
+    const whole = async (made: string) => {
+      expect(await ratings(made)).toBe(await ratings(DEMO_WORKSPACE_ID));
+      expect(await tiles(made)).toBe(await tiles(DEMO_WORKSPACE_ID));
+      // Every part that is added after the import logs its failure and is left out: none may.
+      expect(errors.mock.calls.map((c) => c.join(" ")).filter((l) => /Practice Workspace|could not be|not part of your plan/.test(l))).toEqual([]);
+      await expect(assertFeature({ personId: id, workspaceId: made, role: "owner" }, "goals_ratings")).resolves.toBeTruthy();
+    };
+    const made = await makePracticeWorkspace(actor);
+    await whole(made);
+    await whole(await startOverPracticeWorkspace(actor, made));
+    // The person's ordinary Workspace still follows their plan.
+    await expect(assertFeature({ personId: id, workspaceId: w.id, role: "owner" }, "goals_ratings")).rejects.toBeInstanceOf(FeatureUnavailable);
+  });
+});
 
 describe("making a Practice Workspace", () => {
   it("is for the person's own only, never for a Guest, a made-up person or someone with no sign-in", async () => {
@@ -348,6 +375,21 @@ describe("the demo's Alerts", () => {
     expect((await worthALook({ personId: actor.personId, workspaceId: made, role: "owner" })).items.filter((i) => i.kind === "alert")).toHaveLength(1);
     expect((await db().from("deliveries").select("id").eq("workspace_id", made).eq("kind", "alert").throwOnError()).data).toEqual([]);
     expect((await db().from("webhook_sends").select("id").eq("workspace_id", made).throwOnError()).data).toEqual([]);
+  });
+});
+
+describe("the demo's Pinned Metrics", () => {
+  it("are six, seeded once, two of them Ratings, and become the new person's own in a Practice Workspace", async () => {
+    expect((await db().rpc("prototype_seed_home_pins")).error).toBeNull();
+    const sara = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
+    const demo = await keyNumbers(sara);
+    expect(demo.heading).toBe("pinned");
+    expect(demo.rows.map((r) => r.widget.template)).toEqual(["bars", "goals-heatmap", "gauge", "goal", "control", "control"]);
+    const { actor } = await person();
+    const made = await makePracticeWorkspace(actor);
+    const mine = await keyNumbers({ personId: actor.personId, workspaceId: made, role: "owner" });
+    expect(mine.heading).toBe("pinned");
+    expect(mine.rows.map((r) => [r.name, r.widget.template])).toEqual(demo.rows.map((r) => [r.name, r.widget.template]));
   });
 });
 

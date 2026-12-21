@@ -43,7 +43,7 @@ export function GoalTile({ metric, data, nameInFrame = false }: { metric: Metric
   );
   const beforeLine = before && <span className="break-words widget-text-xs text-muted-foreground">Last {said(before.period, metric, data)}: {beforeStep ? stepWords(view, beforeStep) : before.label}</span>;
   return (
-    <div className={`flex h-full min-w-0 flex-col justify-center @[40rem]:items-center @[40rem]:text-center widget-text-sm gap-1.5 p-3`} data-testid="goal-tile" {...(nameInFrame ? { role: "group", "aria-label": metric.name } : {})}>
+    <div className={`flex h-full min-w-0 flex-col justify-center @[40rem]:items-center @[40rem]:text-center widget-text-sm gap-1.5 p-3 in-data-compact:justify-start in-data-compact:pt-1`} data-testid="goal-tile" {...(nameInFrame ? { role: "group", "aria-label": metric.name } : {})}>
       <div className={`flex min-w-0 items-center gap-2 ${nameInFrame && !words ? "hidden" : ""}`}>
         {nameInFrame ? null : <span className="min-w-0 flex-1 break-words font-semibold text-foreground">{metric.name}</span>}
         {words && (

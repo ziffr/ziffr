@@ -4,7 +4,8 @@
 // line opens in place. The core merges the three readers (`scheduleTimeline`), so the person sees only what they may:
 // this page cuts what it gives into groups and adds no reading of its own, and sends the browser only the words and the
 // one address each line needs. The old addresses (?view=…, ?q=…) still open the Schedule; the Actions page redirects here.
-// Home's "Waiting for you" is what is the person's own to do now; this page keeps the Share Proposals waiting for
+// On top, unfiltered, is "Waiting for you": what is the person's own to do now, with the same actions in place as Home and
+// the same count as the menu badge (the core's `waitingForYou`). This page also keeps the Share Proposals waiting for
 // confirmation and the Calendar Link (ticket #243).
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -14,6 +15,9 @@ import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
 import { listShareProposals } from "@ziffr/core/share-proposals";
 import { listDeckMails } from "@ziffr/core/deck-mails";
+import { codesFor } from "@/app/home-parts/sections";
+import { WaitingSection } from "@/app/home-parts/waiting-for-you";
+import { waitingForYouOnce } from "@/lib/request-reads";
 import { format, parseISO } from "date-fns";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
@@ -63,6 +67,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const sp: Params = { workflow: workflowId ? String(workflowId) : "", metric: metricId ? String(metricId) : "", mine: mine ? "" : "0" };
   const address = href(sp, {});
 
+  // Filtering by Workflow or Metric is a look at the Schedule itself, so what waits is left out then.
+  const waiting = workflowId || metricId ? null : await waitingForYouOnce(actor);
+  const waits = waiting && waiting.rows.length > 0 ? waiting : null;
+  const codes = waits ? await codesFor(actor, waits.rows) : {};
   const rows = [...first.rows, ...(second?.rows ?? [])];
   // Only mine: what needs the person and what they asked of others; off adds what happened on the Workflows they may see.
   const coming = rows.filter((r) => r.day !== null && r.day >= today && (!mine || r.group !== "activity"));
@@ -80,7 +88,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       fillIn: r.fillIn ? `${periodRecordUrl(r.fillIn.slug, r.fillIn.period)}#fill-in` : null,
     };
   };
-  const groups = lookAhead(today, first.pinned, coming).map((g) => ({ id: g.id, label: g.label, late: g.late, items: g.rows.map(toItem) }));
+  // What waits above is not listed a second time as a late line.
+  const late = waits ? first.pinned.filter((r) => r.group !== "needs") : first.pinned;
+  const groups = lookAhead(today, late, coming).map((g) => ({ id: g.id, label: g.label, late: g.late, items: g.rows.map(toItem) }));
   const idsNow = new Set([...first.pinned, ...coming].filter((r) => needNow(today, [r]) === 1).map((r) => r.id));
   const nowIds = groups.flatMap((g) => g.items.filter((i) => idsNow.has(i.id)).map((i) => i.id));
   const workflows = first.workflows.map((w) => ({ id: String(w.id), label: w.name }));
@@ -100,7 +110,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         )}
       </PageHeader>
       <div className="layout-reading">
+        {waits && <WaitingSection waiting={waits} codes={codes} className="mb-9" />}
         <ScheduleView
+          headline={!waits}
           nowIds={nowIds} groups={groups} past={happened.map(toItem)} today={today}
           mine={mine} mineHref={href(sp, { mine: mine ? "0" : "" })} hidden={{ mine: sp.mine ?? "" }}
           workflows={workflows} metrics={metrics} workflow={sp.workflow ?? ""} metric={sp.metric ?? ""} filtered={filtered} openAtStart={openAtStart}

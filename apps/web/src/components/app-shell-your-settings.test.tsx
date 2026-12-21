@@ -80,15 +80,15 @@ describe("a Guest's menu", () => {
   it("has Dashboards and Decks, no Home, Metrics or Analyze, and no Schedule while nothing waits", async () => {
     await show("/dashboards", guest);
     expect(side()).toEqual(["/dashboards", "/decks"]);
-    expect(tabs()).toEqual(["Dashboards", "Decks", "Search", "More"]);
+    expect(tabs()).toEqual(["Dashboards", "Decks", "More"]);
     const dialog = await more();
     expect(["/schedule", "/analyze", "/metrics", "/"].filter((h) => dialog.querySelector(`a[href="${h}"]`))).toEqual([]);
   });
 
-  it("has Schedule in the sidebar and in More when something waits", async () => {
+  it("has Schedule in the sidebar and the tab bar when something waits", async () => {
     await show("/dashboards", guest, false, 2);
     expect(side()).toEqual(["/dashboards", "/schedule", "/decks"]);
-    expect((await more()).querySelector('a[href="/schedule"]')).not.toBeNull();
+    expect(tabs().map((t) => t?.replace(/\d+$/, ""))).toEqual(["Dashboards", "Decks", "Schedule", "More"]);
   });
 
   it("leaves a Member's menu as it was", async () => {

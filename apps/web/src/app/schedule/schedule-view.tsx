@@ -47,6 +47,8 @@ function Line({ item, open, toggle }: { item: Item; open: boolean; toggle: () =>
 
 /** The page body: headline and button, the quiet controls, the groups and, if asked for, what happened. */
 export function ScheduleView(props: {
+  /** False when Waiting for you stands above: its count is then the one the page says. */
+  headline?: boolean;
   nowIds: string[]; groups: ViewGroup[]; past: Item[]; today: string;
   mine: boolean; mineHref: string; hidden: Record<string, string>;
   workflows: Option[]; metrics: Option[]; workflow: string; metric: string; filtered: boolean; openAtStart: string[];
@@ -64,7 +66,7 @@ export function ScheduleView(props: {
   const link = "h-auto min-h-11 min-w-11 justify-center rounded-none px-0 font-normal hover:bg-transparent text-[13px] text-muted-foreground underline underline-offset-[3px] decoration-[var(--input)] hover:text-foreground";
   const empty = !props.groups.length;
   // Nothing at all and no filter: a calm card instead of a headline that says nothing, then the switches below it.
-  const bare = empty && !props.filtered && n === 0;
+  const bare = empty && !props.filtered && n === 0 && props.headline !== false;
   return (
     <>
       {bare && (
@@ -76,7 +78,8 @@ export function ScheduleView(props: {
           {props.mine && <p className="mt-3 text-sm"><Link href={props.mineHref} className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-[3px]">Include what others have scheduled</Link></p>}
         </div>
       )}
-      {!bare && <>
+      {!bare && props.headline === false && <h2 className="text-base font-semibold">Coming up</h2>}
+      {!bare && props.headline !== false && <>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
         <p className="text-2xl font-semibold tracking-tight max-md:w-full md:text-[26px]">{n === 0 ? "Nothing needs you now" : n === 1 ? "1 thing needs you now" : `${n} things need you now`}</p>
         {n > 0 && <Button type="button" onClick={openThem} className="h-11 px-5 max-md:w-full">Open {n === 1 ? "it" : "them"}</Button>}
@@ -85,7 +88,7 @@ export function ScheduleView(props: {
       </>}
 
       {!bare && <>
-      <div className="mt-7 flex flex-wrap items-center gap-x-5 text-[13px] text-muted-foreground">
+      <div className={cn(props.headline === false ? "mt-1" : "mt-7", "flex flex-wrap items-center gap-x-5 text-[13px] text-muted-foreground")}>
         <Link href={props.mineHref} role="switch" aria-checked={props.mine} className="inline-flex min-h-11 items-center gap-2.5">
           <span aria-hidden className={cn("relative h-5 w-[34px] flex-none rounded-full border", props.mine ? "border-foreground bg-foreground" : "border-[var(--input)]")}>
             <span className={cn("absolute top-[2px] size-[14px] rounded-full", props.mine ? "left-4 bg-background" : "left-0.5 bg-[var(--input)]")} />

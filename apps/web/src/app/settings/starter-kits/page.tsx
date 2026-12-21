@@ -14,7 +14,7 @@ import { offeredItems } from "@ziffr/core/pack-updates";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { getProfileMap } from "@/lib/data";
 import { ListPage } from "@/components/page-templates";
-import { listIncludedPacks } from "@ziffr/core/included-packs";
+import { listIncludedPackCards } from "@ziffr/core/included-pack-cards";
 import { PacksScreen } from "./screen";
 import { ImportFromFile } from "./import-file";
 import { DesktopOnly } from "@/components/desktop-only";
@@ -37,7 +37,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   // is never held for long; or, while the connection is off, Ziffr's own Packs, from the bundled files only.
   const [found, included, updates] = await Promise.all([
     market ? findPacks(actor, "") : null,
-    manages && !market ? listIncludedPacks(actor) : [],
+    manages && !market ? listIncludedPackCards(actor) : [],
     market ? marketplaceUpdates(actor) : [],
   ]);
   // "Report this Pack" on installed Marketplace Packs, for everyone who sees them, while the connection is on.
@@ -52,7 +52,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const drafts = !demo && mayHavePackDrafts(actor) ? await listPackDrafts(actor) : null;
   const publishing = !!drafts?.length && (await packPublishing(actor)) === "on";
   return (
-    <ListPage title="Starter Kits" sub="Ready-made dashboards, decks and Workflows for your kind of work."
+    <ListPage title="Starter Kits" sub="Ready-made for your kind of work."
       actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}>
       <DesktopOnly path="/settings/starter-kits" />
       <PacksScreen

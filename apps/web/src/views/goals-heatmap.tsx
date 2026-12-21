@@ -71,7 +71,7 @@ export function GoalsHeatmapFactsView({ facts }: { facts: GoalsHeatmapFacts }) {
             {facts.columns.map((c, i) => {
               const h = shortHeader(c.start, c.label, facts.period, facts.columns[i - 1]?.start);
               // Short words on the page; the full words in the name a screen reader and a hover give.
-              return <span key={c.start} data-heat-head role="img" aria-label={c.label} title={c.label} className="flex w-[calc(2rem*var(--widget-scale,1))] shrink-0 snap-start flex-col items-center text-center text-[10px] leading-4 text-muted-foreground"><span className="whitespace-nowrap">{h.top}</span><span className="h-4 whitespace-nowrap">{h.year}</span></span>;
+              return <span key={c.start} data-heat-head role="img" aria-label={c.label} title={c.label} className="flex w-[calc(2rem*var(--widget-scale,1))] shrink-0 snap-start flex-col items-center text-center text-[10px] leading-4 text-muted-foreground">{/* A compact card: day over month, so neighbours never run together, and no year. */}<span className="whitespace-nowrap in-data-compact:w-min in-data-compact:whitespace-normal">{h.top}</span><span className="h-4 whitespace-nowrap in-data-compact:hidden">{h.year}</span></span>;
             })}
           </div>
           {facts.rows.map((r) => (
@@ -86,7 +86,7 @@ export function GoalsHeatmapFactsView({ facts }: { facts: GoalsHeatmapFacts }) {
           ))}
         </div>
       </div>
-      <p className="widget-text-xs text-muted-foreground">Dashed cell: no check-in. Grey: not applicable.{facts.other ? ` ${facts.other} Goal${facts.other === 1 ? "" : "s"} you can see check in at another rhythm and ${facts.other === 1 ? "is" : "are"} not shown here.` : ""}{facts.more ? ` ${facts.more} more Goals are not shown.` : ""}</p>
+      <p className="widget-text-xs text-muted-foreground in-data-compact:hidden">Dashed cell: no check-in. Grey: not applicable.{facts.other ? ` ${facts.other} Goal${facts.other === 1 ? "" : "s"} you can see check in at another rhythm and ${facts.other === 1 ? "is" : "are"} not shown here.` : ""}{facts.more ? ` ${facts.more} more Goals are not shown.` : ""}</p>
     </div>
   );
 }

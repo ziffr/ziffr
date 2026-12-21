@@ -11,14 +11,12 @@ import type { WaitingForYou } from "@ziffr/core/waiting-for-you";
 import { ownFormCodes } from "@ziffr/core/schedule";
 import { keyNumbers } from "@ziffr/core/home-key-numbers";
 import { stuckWithOthers } from "@ziffr/core/home-stuck";
-import { worthALook } from "@ziffr/core/home-worth-a-look";
+import type { worthALook } from "@ziffr/core/home-worth-a-look";
 import { tipsQuestionDue } from "@ziffr/core/tips";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
-import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Bone } from "@/components/skeleton";
-import { cn } from "@/lib/utils";
 import { AnswerOfferButtons } from "@/app/organisation/billing/buttons";
 import { DemoTourCard } from "./demo-tour-card";
 import { KeyNumbersSection } from "./key-numbers";
@@ -27,6 +25,9 @@ import { TipsCard } from "./tips-card";
 import { WaitingSection } from "./waiting-for-you";
 import { StuckWithOthersSection } from "./stuck-with-others";
 import { WorthALookSection } from "./worth-a-look";
+
+/** What Worth a look read for this person. */
+type WorthALook = Awaited<ReturnType<typeof worthALook>>;
 
 /** The day under Home's title, from the same read as Waiting for you (the Workspace's today); the page starts that read once. */
 export async function TodayLine({ waiting }: { waiting: Promise<WaitingForYou> }) {
@@ -51,23 +52,42 @@ export async function TipsBlock({ actor }: { actor: Actor }) {
   return (await tipsQuestionDue(actor).catch(() => false)) ? <TipsCard /> : null;
 }
 
-/** Waiting for you, and the line that says nothing needs the person when nothing does. */
+/** The most urgent rows Home shows on a wide screen. */
+const HOME_ROWS = 3;
+
+/** The signed-in person's own form link codes, for the rows that ask for one number: "Give it" goes straight to the form. */
+export async function codesFor(actor: Actor, rows: WaitingForYou["rows"]): Promise<Record<string, string>> {
+  const single = rows.filter((r) => r.kind === "values" && r.numbers.length === 1 && r.items === 1).map((r) => r.numbers[0].slug);
+  return Object.fromEntries(single.length ? await ownFormCodes(actor, single).catch(() => new Map<string, string>()) : []);
+}
+
+/** The line above the numbers: how much waits and how much of it is late, linking to the Schedule, and how many things
+ * are worth a look. On a phone it is all Home says about what waits. */
+export async function StatusLine({ waiting: read, worth }: { waiting: Promise<WaitingForYou>; worth: Promise<WorthALook | null> }) {
+  const [waiting, looked] = await Promise.all([read, worth]);
+  const late = waiting.rows.filter((r) => r.overdue).reduce((n, r) => n + r.items, 0);
+  const link = "inline-flex min-h-11 items-center font-medium underline underline-offset-4 decoration-[var(--input)] sm:min-h-0";
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 border-b pb-1 text-sm sm:pb-4">
+      {waiting.count > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-2">
+          <span aria-hidden className="size-2 rounded-full bg-[var(--ring)]" />
+          <Link href="/schedule" className={link}><span className="fig">{waiting.count}</span>&nbsp;waiting<span className="max-sm:hidden">&nbsp;for you</span></Link>
+          {late > 0 && <span className="font-medium text-bad"><span className="fig">{late}</span> late</span>}
+        </p>
+      ) : (
+        <p>Nothing needs you now. <Link href="/schedule" className={link}>Open Schedule</Link></p>
+      )}
+      {looked && looked.items.length > 0 && <a href="#worth-a-look" className={link}>{looked.items.length} worth a look</a>}
+    </div>
+  );
+}
+
+/** The most urgent things that wait, with their actions in place, on a wide screen. */
 export async function WaitingBlock({ waiting: read, actor }: { waiting: Promise<WaitingForYou>; actor: Actor }) {
   const waiting = await read;
-  // The signed-in person's own form link codes, for the rows that ask for one number: "Give it" goes straight to the form.
-  const single = waiting.rows.filter((r) => r.kind === "values" && r.numbers.length === 1 && r.items === 1).map((r) => r.numbers[0].slug);
-  const codes = single.length ? await ownFormCodes(actor, single).catch(() => new Map<string, string>()) : new Map<string, string>();
-  return (
-    <>
-      <WaitingSection waiting={waiting} codes={Object.fromEntries(codes)} />
-      {!waiting.rows.length && (
-        <Card className="items-start gap-3 p-4 max-sm:order-1 sm:flex-row sm:items-center sm:justify-between">
-          <p>Nothing needs you now.</p>
-          <Link href="/schedule" className={cn(buttonVariants({ variant: "outline" }), "max-sm:h-11 max-sm:w-full")}>Open Schedule</Link>
-        </Card>
-      )}
-    </>
-  );
+  const codes = await codesFor(actor, waiting.rows.slice(0, HOME_ROWS));
+  return <WaitingSection waiting={waiting} codes={codes} most={HOME_ROWS} className="max-sm:hidden" />;
 }
 
 /** Key numbers; nothing when the read fails or there is nothing to show. */
@@ -82,10 +102,10 @@ export async function StuckBlock({ actor, readOnly }: { actor: Actor; readOnly: 
   return stuck ? <StuckWithOthersSection rows={stuck.rows} more={stuck.more} readOnly={readOnly} /> : null;
 }
 
-/** Worth a look; nothing when the read fails. */
-export async function WorthALookBlock({ actor, readOnly }: { actor: Actor; readOnly: boolean }) {
-  const worth = await worthALook(actor).catch(() => null);
-  return worth ? <WorthALookSection items={worth.items} readOnly={readOnly} /> : null;
+/** Worth a look; nothing when the read fails. The page reads it once, for the status line too. */
+export async function WorthALookBlock({ worth: read, readOnly }: { worth: Promise<WorthALook | null>; readOnly: boolean }) {
+  const worth = await read;
+  return worth ? <div id="worth-a-look" className="scroll-mt-20"><WorthALookSection items={worth.items} readOnly={readOnly} /></div> : null;
 }
 
 /** A section's place while it reads: a heading and a card of rows, so the page does not jump when it arrives. */

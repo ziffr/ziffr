@@ -126,7 +126,7 @@ export function PackCardPicture({ name, drawing, viewer, numberStyle, tile }: { 
 
 // How a card answers the pointer and the keyboard: an edge and a deeper shadow, nothing that moves (a card or button that
 // shifts under a press loses the click). `.stock` is unlayered CSS and sets box-shadow itself, hence the `!`.
-const CARD_LIT = "outline-1 outline-transparent transition-[box-shadow,outline-color] duration-[var(--dur-short)] motion-reduce:transition-none "
+export const CARD_LIT = "outline-1 outline-transparent transition-[box-shadow,outline-color] duration-[var(--dur-short)] motion-reduce:transition-none "
   + "hover:outline-primary/60 hover:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]! "
   + "has-focus-visible:outline-primary/60 has-focus-visible:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]!";
 
@@ -136,7 +136,8 @@ function OpenButton({ name, pending, onOpen, className }: { name: string; pendin
   return <Button type="button" aria-haspopup="dialog" variant="ghost" size="text" className={cn("font-medium hover:bg-transparent after:absolute after:inset-0 after:z-10 aria-disabled:after:cursor-progress", className)} aria-disabled={pending || undefined} onClick={() => { if (!pending) onOpen(); }}>{name}</Button>;
 }
 
-const InstalledMark = () => <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>;
+/** The mark on a card of a Pack the Workspace has. */
+export const InstalledMark = () => <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>;
 
 /** Who made a community Pack, and whether that creator is new; nothing for one of Ziffr's. */
 function Creator({ listing: l }: { listing: MarketplaceListing }) {

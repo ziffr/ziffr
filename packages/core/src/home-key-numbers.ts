@@ -1,59 +1,98 @@
-// Home's "Key numbers" (spec 0080, ticket #1673; GLOSSARY: Home, Metric Owner, Target Range, Share, Group): a few Metrics
-// with their latest value, status against the target, change and trend line. They are the Metrics the person is Metric
-// Owner of, or, for someone who owns none, the most recently updated ones they may see. Security: every Metric comes
-// out of `allSeriesFor` (Totals worked out for this reader) and is kept only when `visibleMetricIds` lets this person see
-// it (Share, Group, Token, Stand-in, Guest rules as the Metrics list), so a Metric they may not see never shows by name,
-// value, status or count; no count of Metrics is returned at all. Only what Home draws leaves here: no Metric id, owner id,
-// description or setting beyond the unit and target fields the chip needs. Nothing comes from the browser.
-import { allSeriesFor, visibleMetricIds } from "./access";
+// Home's "Key numbers" (spec 0080, ticket #1673; GLOSSARY: Home, Metric Owner, Widget, Share, Group): a few Metrics, each
+// drawn by the same Widget a Dashboard draws. Home only chooses the View a Metric gets; it styles nothing of its own. They
+// are the Metrics the person pinned (GLOSSARY: Pinned Metric); without a pin, the ones they are Metric Owner of, or, for
+// someone who owns none, the most recently updated ones they may see. Security: every Metric comes out of `allSeriesFor`
+// and is kept only when `visibleMetricIds` lets this person see it (Share, Group, Token, Stand-in, Guest rules as the
+// Metrics list), so a Metric they may not see never shows by name, value, status or count; no count of Metrics is
+// returned. The data is the Dashboard's own read (`getCanvasData`, which leaves out what this viewer may not get) cut down
+// to the chosen Metrics. The Goals by week card names other weekly Goals too, taken from the same sight-checked list.
+// Nothing comes from the browser.
+import { allSeriesFor, getCanvasData, visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { yearStartOf } from "./fiscal-year";
-import { formatValue } from "./format";
+import { formulaInputs } from "./formula";
+import { heatmapFacts, type GoalsHeatmapFacts } from "./goals-heatmap-rollup";
+import { controlFigures } from "./methods/control-chart";
 import { isArchived } from "./metric-row";
-import type { NumberStyle } from "./number-style";
-import { periodLabel } from "./periods";
-import { targetInEffect } from "./target-in-effect";
-import { noValuesWords } from "./total-rules";
-import type { Metric, Point } from "./types";
+import type { YearStart } from "./periods";
+import { storedMetricPins } from "./pinned-metrics";
+import { isNotApplicable } from "./rating-reader";
+import type { CanvasData, Metric, Point, Widget } from "./types";
 import { workspaceToday } from "./workspace-clock";
-import { getSeriesValues } from "./workspace-data";
-import { numberStyleOf } from "./workspace-settings";
+import { getRecentObservations } from "./workspace-data";
 
 /** The most Metrics Home shows. */
 const KEY_NUMBERS_MOST = 6;
-/** How many recent values a trend line draws. */
-const TREND_POINTS = 12;
 /** How many of the newest recorded values are looked at to tell which Metrics were updated last. */
 const RECENT_WINDOW = 1000;
+/** The Goals by week card: how many Goals and how many of the newest weeks it shows. */
+const WEEK_GOALS = 3;
+const WEEK_COLUMNS = 5;
 
-/** One row: only what the row draws. */
+/** One card: the Dashboard Widget to draw for one Metric. */
 export type KeyNumber = {
   name: string;
-  /** The Metric's address, which the row links to. */
+  /** The Metric's address, which the card links to. */
   slug: string;
-  decimals: Metric["decimals"];
-  unit: Metric["unit"];
-  unit_position: Metric["unit_position"];
-  polarity: Metric["polarity"];
-  /** The Target Range in effect for the latest value's period (the status chip reads these). */
-  target_min: number | null;
-  target_max: number | null;
-  targetWords: string;
-  /** The latest value, null before the first one. */
-  value: number | null;
-  /** The latest value written as the Workspace writes numbers, or a dash. */
-  valueWords: string;
-  /** The period of the latest value in a few words, or why there is none. */
-  periodWords: string;
-  /** Relative change against the period before, null when there is none to compare. */
-  change: number | null;
-  /** The last values, oldest first. */
-  trend: Point[];
+  /** False before the first value. */
+  hasValue: boolean;
+  widget: Pick<Widget, "template" | "metric_ids" | "settings" | "title">;
+  /** Set for the Goals by week card only: the Goals heatmap, already read for this person. */
+  goalsByWeek: GoalsHeatmapFacts | null;
 };
 
-/** Home's Key numbers: "mine" are Metrics the person owns, "recent" the most recently updated ones they may see. */
-export type KeyNumbers = { heading: "mine" | "recent"; rows: KeyNumber[]; numberStyle: NumberStyle };
+/** Home's Key numbers: "pinned" are the person's pins, "mine" are Metrics the person owns, "recent" the most recently updated ones they may see. `data` is what the Widgets draw from. */
+export type KeyNumbers = { heading: "pinned" | "mine" | "recent"; rows: KeyNumber[]; data: CanvasData };
+
+/** The View that fits a Metric: a Rating's Goal tile, bars for values that add up, a gauge for a percentage with a Target, else
+ * the control chart (the line with its usual range) where there are enough values for one, else the plain line. */
+function viewOf(m: Metric, points: Point[], data: CanvasData): Widget["template"] {
+  if (m.kind === "rating") return "goal";
+  if (m.aggregation === "sum") return "bars";
+  const targeted = m.target_min !== null || m.target_max !== null || !!data.targets[m.id]?.length;
+  if ((m.unit ?? "").trim() === "%" && points.length && targeted) return "gauge";
+  return controlFigures(m.name, points, m.period, { style: data.numberStyle, yearStart: data.yearStart }).ok ? "control" : "line";
+}
+
+/** The Goals by week card for the pinned weekly Rating: it first, then other weekly Goals by name. `goals` are already sight-checked. */
+async function weeksOf(ws: string, pinned: Metric, goals: Metric[], series: Record<string, Point[]>, yearStart: YearStart, today: string): Promise<GoalsHeatmapFacts> {
+  const others = goals.filter((m) => m.id !== pinned.id && m.period === "week" && !m.hidden_from_lists).sort((a, b) => a.name.localeCompare(b.name));
+  const shown = [pinned, ...others.slice(0, WEEK_GOALS - 1)];
+  // The series leave Not applicable out, so those weeks are read apart.
+  const na: Record<string, string[]> = {};
+  const slugs = new Map(shown.map((m) => [m.id, m.slug]));
+  for (const o of await getRecentObservations(ws, WEEK_COLUMNS, shown.map((m) => m.id))) {
+    const slug = slugs.get(o.metric_id);
+    if (slug && isNotApplicable(o.value)) (na[slug] ??= []).push(o.period_start);
+  }
+  const facts = heatmapFacts(shown, series, na, { chosen: "week", yearStart, today });
+  return {
+    ...facts,
+    columns: facts.columns.slice(-WEEK_COLUMNS),
+    rows: shown.flatMap((m) => facts.rows.filter((r) => r.id === m.id)).map((r) => ({ ...r, cells: r.cells.slice(-WEEK_COLUMNS) })),
+  };
+}
+
+/** The Dashboard's data for these Metrics only: definitions (with the inputs a formula names, which the Widgets check),
+ * their series and targets, and the names (only the names, never an address) of their Owners. Everything a Dashboard also sends but no card draws is dropped. */
+function only(data: CanvasData, ids: ReadonlySet<number>): CanvasData {
+  const chosen = data.metrics.filter((m) => ids.has(m.id));
+  // Whole references only: "cost" is not an input of a formula that reads {cost-per-order}.
+  const read = new Set(chosen.flatMap((c) => (c.formula ? formulaInputs(c.formula) : [])));
+  const metrics = data.metrics.filter((m) => ids.has(m.id) || read.has(m.slug));
+  const pick = <T,>(of: Record<number, T> | undefined) => Object.fromEntries(Object.entries(of ?? {}).filter(([id]) => ids.has(Number(id)))) as Record<number, T>;
+  const owners = new Set(chosen.map((m) => m.owner_id));
+  return {
+    ...data,
+    metrics,
+    people: data.people.filter((p) => owners.has(p.id)).map((p) => ({ id: p.id, name: p.name, role: "", color: "", slack_handle: "", email: "" })),
+    breakdowns: pick(data.breakdowns), targets: pick(data.targets), projections: pick(data.projections), condensed: pick(data.condensed),
+    ...(data.pending ? { pending: pick(data.pending) } : {}), ...(data.soFar ? { soFar: pick(data.soFar) } : {}), ...(data.locked ? { locked: pick(data.locked) } : {}),
+    ...(data.goals ? { goals: pick(data.goals) } : {}),
+    openActions: {}, submitters: {}, templates: [], designs: [], themes: [], groups: [],
+  };
+}
 
 /** The Metrics ordered by when a value was last recorded, newest first; those not seen in the newest values come last, by name. */
 async function byRecency(ws: string, metrics: Metric[]): Promise<Metric[]> {
@@ -64,33 +103,38 @@ async function byRecency(ws: string, metrics: Metric[]): Promise<Metric[]> {
   return [...metrics].sort((a, b) => (last.get(b.id) ?? "").localeCompare(last.get(a.id) ?? "") || a.name.localeCompare(b.name));
 }
 
-/** The person's Key numbers: up to six Metrics in use that they own and may see, newest update first; else the six most
- * recently updated Metrics they may see. A Feed Key is nobody and has none. */
+/** The person's Key numbers: their pinned Metrics in pin order; else up to six Metrics in use that they own and may see,
+ * newest update first; else the six most recently updated Metrics they may see. A Feed Key is nobody and has none. */
 export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   if ((actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
   const ws = actor.workspaceId;
-  const [{ metrics, series, targets: aimed }, yearStart, numberStyle, today] = await Promise.all([allSeriesFor(actor, { points: 30 }), yearStartOf(ws), numberStyleOf(ws), workspaceToday(ws)]);
+  const [{ metrics, series }, yearStart, today] = await Promise.all([allSeriesFor(actor, { points: 30 }), yearStartOf(ws), workspaceToday(ws)]);
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
-  // A Rating's Steps are no figure to draw as a number with a line, so a Rating is no key number.
-  const usable = metrics.filter((m) => seen.has(m.id) && !isArchived(m) && m.kind !== "rating");
+  const inUse = metrics.filter((m) => seen.has(m.id) && !isArchived(m));
+  // Without a pin only numbers are picked; a Rating is a Key number when the person pinned it. A pinned Rating stays after a
+  // plan lapse, as a Goal tile does (GLOSSARY: Rating); pinning one asks the plan (pinned-metrics.ts).
+  const usable = inUse.filter((m) => m.kind !== "rating");
+  // Pins are filtered through the same sight as everything else here, so a Metric no longer shared drops out. A Guest
+  // or key without pins reads an empty list.
+  const byId = new Map(inUse.map((m) => [m.id, m]));
+  const pins = actor.key ? [] : (await storedMetricPins(actor)).flatMap((id) => byId.get(id) ?? []);
   const mine = usable.filter((m) => m.owner_id === actor.personId);
-  const chosen = (await byRecency(ws, mine.length ? mine : usable)).slice(0, KEY_NUMBERS_MOST);
-  // Read only for the Metrics that are shown.
-  const own = chosen.length ? (await getSeriesValues(ws, chosen.map((m) => m.id))).targets : {};
+  const chosen = pins.length ? pins.slice(0, KEY_NUMBERS_MOST) : (await byRecency(ws, mine.length ? mine : usable)).slice(0, KEY_NUMBERS_MOST);
+  const ids = chosen.map((m) => m.id);
+  const data = only(await getCanvasData(ws, actor.personId, { seriesOf: ids }), new Set(ids));
+  // One Goals by week card: the first pinned Rating checked in weekly. Further Ratings draw their Goal tile.
+  const weekly = chosen.find((m) => m.kind === "rating" && m.period === "week");
+  const goalsByWeek = weekly ? await weeksOf(ws, weekly, inUse.filter((m) => m.kind === "rating"), series, yearStart, today) : null;
   const rows = chosen.map((m): KeyNumber => {
-    const pts = series[m.slug] ?? [];
-    const last = pts.at(-1);
-    const prev = pts.at(-2);
-    const target = targetInEffect(m, { latest: last?.period, today, yearStart }, (m.total?.targets === "parts" ? aimed : own)[m.id], numberStyle);
+    const points = data.series[m.slug] ?? [];
+    const weeks = m === weekly;
     return {
-      name: m.name, slug: m.slug, decimals: m.decimals, unit: m.unit, unit_position: m.unit_position, polarity: m.polarity,
-      target_min: target.min, target_max: target.max, targetWords: target.words,
-      value: last ? last.value : null,
-      valueWords: last ? formatValue(m, last.value, numberStyle) : "–",
-      periodWords: last ? periodLabel(last.period, m.period, yearStart, true) : noValuesWords(m),
-      change: last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null,
-      trend: pts.slice(-TREND_POINTS),
+      name: m.name,
+      slug: m.slug,
+      hasValue: points.length > 0,
+      widget: { template: weeks ? "goals-heatmap" : viewOf(m, points, data), metric_ids: [m.id], settings: {}, title: weeks ? "Goals by week" : m.name },
+      goalsByWeek: weeks ? goalsByWeek : null,
     };
   });
-  return { heading: mine.length ? "mine" : "recent", rows, numberStyle };
+  return { heading: pins.length ? "pinned" : mine.length ? "mine" : "recent", rows, data };
 }

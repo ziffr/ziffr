@@ -301,6 +301,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
       yourLimits: (await list("preferences", "person_settable_limits", "person_id")).map((r) => ({ alertMessages: r.alert_messages_per_person, overdueDaysBack: r.overdue_days_back, calendarDaysBack: r.calendar_days_back, calendarDaysAhead: r.calendar_days_ahead })),
       headsUps: (await list("preferences", "heads_up_settings", "person_id")).map((r) => ({ shown: r.show, byMessage: r.by_message })),
       pinnedDashboards: (await list("preferences", "pinned_dashboards", "dashboard_id")).map((r) => sight?.dashboards.get(r.dashboard_id as number)).filter(Boolean),
+      pinnedMetrics: (await list("preferences", "pinned_metrics", "metric_id")).map((r) => metric(r.metric_id)).filter(Boolean),
     },
     alerts: alerts.map((r) => (openAlerts.has(r.id) ? { created: r.created_at, metric: metric(r.metric_id), kind: r.kind, level: openAlerts.get(r.id)!.level, delivery: r.delivery } : hidden(r.created_at, "You set up an alert."))),
     values: [...(await values("observations", "created_at", "You submitted a value.")), ...(await values("observation_history", "recorded_at", "You submitted a value that was later changed."))],

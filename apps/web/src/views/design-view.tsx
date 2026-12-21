@@ -205,6 +205,8 @@ export function DesignView({ design, widget, metrics, data, onPointContext }: Pr
     // With room to spare, what does not grow is centred rather than pinned to the top (#778).
     // A design with nothing that grows (a number without its sparkline) is centred both ways (#789).
     <div className={cn("flex h-full flex-col", design.kind === "analysis" && "gap-2", v.roomy && "justify-center", v.roomy && !growing(design.parts, v) && "items-center text-center")}>
+      {/* A compact card (Home) says the latest value above bars and the usual range, as other value widgets do. */}
+      {headed(design.parts) && <div className={cn(STYLE.value, "mt-0 hidden in-data-compact:block")} data-testid="compact-value">{textValue("latest.value", v)}</div>}
       {design.parts.map((p, i) => <PartView key={i} part={p} v={v} ctx={ctx} />)}
       {!v.behind && <TakeawayWords v={v} drivers={false} />}
       {host?.mode === "panel" && <TakeawayPanel v={v} host={host} title={m.name} />}
@@ -261,6 +263,9 @@ const drawn = (when: Flag[] | undefined, v: DesignValues) => (when ?? []).every(
 
 /** Whether any part drawn takes the free space: a plot, a gauge, a polar plot, a radar, a tree or rows. */
 const growing = (parts: Part[], v: DesignValues): boolean => parts.some((p) => drawn(p.when, v) && (p.mark === "group" ? growing(p.parts, v) : p.mark === "plot" || p.mark === "gauge" || p.mark === "rows" || p.mark === "polar" || p.mark === "radar" || p.mark === "tree" || p.mark === "scoreboard" || p.mark === "range" || p.mark === "bridge" || p.mark === "progress" || p.mark === "bullet" || p.mark === "stacked" || p.mark === "pareto" || p.mark === "slope" || p.mark === "cumulative" || p.mark === "bump" || p.mark === "heatmap" || p.mark === "histogram" || p.mark === "control" || p.mark === "funnel" || p.mark === "cohort"));
+
+/** Whether a design draws bars or the usual range: those show no value of their own. */
+const headed = (parts: Part[]): boolean => parts.some((p) => p.mark === "control" || (p.mark === "plot" && p.marks.some((x) => x.mark === "bar")));
 
 function PartView({ part, v, ctx }: { part: Part; v: DesignValues; ctx?: (period: string) => void }): ReactNode {
   if (!drawn(part.when, v)) return null;
@@ -368,7 +373,8 @@ function TextView({ style, pieces, v }: { style?: TextStyle; pieces: Piece[]; v:
     );
   });
   if (style === "headline") return <div className="flex items-baseline gap-2"><span className={STYLE.headline}>{body}</span></div>;
-  if (style === "body" || style === "note") return <p className={STYLE[style]}>{body}</p>;
+  // A compact card leaves a design's footnote to the Metric page.
+  if (style === "body" || style === "note") return <p className={cn(STYLE[style], style === "note" && "in-data-compact:hidden")}>{body}</p>;
   // A value under a gauge that fills a large card grows with the card's width, so it stays in proportion (#778).
   if (style === "value" && v.roomy) return <div className={cn(STYLE.value, ROOMY_VALUE)}>{body}</div>;
   return <div className={style ? STYLE[style] : undefined}>{body}</div>;

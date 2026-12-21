@@ -18,7 +18,7 @@ A Workflow can have **checklist items to tick off** (see [Workflows](11-workflow
 
 ## Where Actions show up
 
-**Home** lists the Questions and Tasks given to you among the other things waiting for you, and the **Schedule** shows them in its look-ahead. The old address of the Actions page, `/actions`, opens the Schedule. The number in the menu is on [Home](07-getting-started.md#home), not on Schedule: it counts what is waiting for you.
+The **Schedule** lists the Questions and Tasks given to you under **Waiting for you**, among the other things waiting for you; **Home** shows the most urgent of these on a wide screen. The old address of the Actions page, `/actions`, opens the Schedule. The number beside **Schedule** in the menu counts what is waiting for you.
 
 ## Share Proposals: sharing an assistant prepared
 
@@ -84,7 +84,7 @@ Three quiet controls sit under the headline. **Only mine** is on by default: it 
 
 Asked by me lines say who you asked. Answered ones wait for you to close them, so they are under **Late**. See [The Schedule and your calendar](17-your-settings.md#the-schedule-and-your-calendar).
 
-What is yours to do now is also on **Home**, under **Waiting for you**. The Schedule adds **Waiting for your confirmation**, the Share Proposals prepared for you, and at its bottom the folded **Add to your calendar** with your Calendar Link. The old views (`?view=asked`, `?view=timeline`) and the old Actions page, `/actions`, open the Schedule.
+What is yours to do now stands first, under **Waiting for you**, with its buttons ([Home](07-getting-started.md#home) describes them); what comes later follows under **Coming up**. The Schedule adds **Waiting for your confirmation**, the Share Proposals prepared for you, and at its bottom the folded **Add to your calendar** with your Calendar Link. The old views (`?view=asked`, `?view=timeline`) and the old Actions page, `/actions`, open the Schedule.
 
 ## An Action and its Thread
 
@@ -118,7 +118,7 @@ Only the asker, the Assignee and the Metric Owner can reply. Everyone else who m
 
 Who is asked: the Metric Owner, or, for the Metric Owner's own values, a Workspace Owner who sees the Metric. The Metric Owner sets the range with **Lowest accepted** and **Highest accepted** under [Edit details](10-metrics.md#description); a person's spreadsheet import is held like any other value, and the demo stays inside its ranges.
 
-When two or more values of one Metric wait because they are outside its [allowed range](10-metrics.md), Home shows them as one row, "Satisfaction: 3 values outside the allowed range", with the range and **Show the values** (period, who sent it, value). **Approve all** asks once more and approves every value listed; **Reject all** asks what they should check and sends them all back with your words. Each value is checked again: one that was changed or already decided since you looked is skipped, and the answer says how many. You cannot approve a value you sent, and people who may not see the Metric see no range and no values.
+When two or more values of one Metric wait because they are outside its [allowed range](10-metrics.md), Waiting for you shows them as one row, "Satisfaction: 3 values outside the allowed range", with the range and **Show the values** (period, who sent it, value). **Approve all** asks once more and approves every value listed; **Reject all** asks what they should check and sends them all back with your words. Each value is checked again: one that was changed or already decided since you looked is skipped, and the answer says how many. You cannot approve a value you sent, and people who may not see the Metric see no range and no values.
 
 On an Approval waiting for you, the Action shows the value, its period, the period before it with the change, who submitted it and the period's [Value Notes](10-metrics.md#value-notes), with three buttons, placed above the chart. On a phone the buttons are large, stacked so **Approve** comes first, and the chart stays hidden until you tap **Show chart**. **Approve** accepts the value. **Send back** asks what the submitter should check and returns it with your reason. **Correct the value** takes a number and an optional reason and proposes it as a [Correction](#corrections); the Metric's Owner accepts it, and the new value is approved again. You cannot approve your own value, nor a value you entered for someone, nor one entered for you (see [Filling in a value for someone](10-metrics.md#filling-in-a-value-for-someone)), and only the Approver named on the Action sees the buttons. The words "reply approve" belong to chat messages and do not show here. **Hand over approval** gives it to someone else, where you may (see [When the Approver is not there](11-workflows.md#when-the-approver-is-not-there)).
 
