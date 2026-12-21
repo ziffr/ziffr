@@ -42,14 +42,13 @@ import { kindFromParam, MADE_HERE, metricMatchesSearch, offeredChoices, originFr
 import { metricOrigins } from "@ziffr/core/metric-origins";
 import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 import { metricListMarksOnce } from "@/lib/request-reads";
+import { asksYouWords, waitingForWords, yourValueWords } from "@ziffr/core/metric-list-words";
 import type { MetricListMark } from "@ziffr/core/metric-list-marks";
-import { format, parseISO } from "date-fns";
 import { AnonymousStandingCards } from "./anonymous-standing-card";
 import { Input } from "@/components/ui/input";
 import { PhoneAwareLink } from "@/components/phone-menu";
 
 // What the chip says: "Late" for a value past its Due Date, "Due today", else "Due 4 Dec".
-const dueWords = (d: { date: string; late: boolean }, today: string) => (d.late ? "Late" : d.date === today ? "Due today" : `Due ${format(parseISO(d.date), "d MMM")}`);
 
 // A filter chip of the row above the list: 44 px tall to tap on a phone, small beside a pointer.
 const chip = (on: boolean) => cn("inline-flex max-w-full items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-xs no-underline [overflow-wrap:anywhere] max-md:min-h-11 max-md:min-w-11 max-md:px-3.5 max-md:text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11", on ? "stock border-[var(--foreground)] font-medium" : "border-border text-muted-foreground hover:bg-muted");
@@ -434,20 +433,19 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   );
 }
 
-/** The chips under a Metric's name: when its value is due (or late) and how many Questions and Tasks are open on it. Waits for
- * the marks apart from the list, so the list is on screen first; the same words and the same Schedule as before. */
+/** The chips under a Metric's name: whose value is due (or late), who asks the person something and how many other Questions
+ * and Tasks are open on it. Waits for the marks apart from the list, so the list is on screen first. The core has already
+ * decided who may be named (metricListMarks). */
 async function RowMarks({ marks, id, today, inline }: { marks: Promise<Map<number, MetricListMark>>; id: number; today: string; inline?: boolean }) {
   const mark = (await marks).get(id);
-  if (!mark || !(mark.due || mark.othersDue || mark.openActions)) return null;
+  if (!mark || !(mark.due || mark.othersDue || mark.asks || mark.openActions)) return null;
+  const chip = (late: boolean) => cn("inline-flex max-w-full items-center rounded-full border px-2 py-0.5 font-medium whitespace-normal", late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]");
   return (
     <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs max-sm:text-sm", !inline && "mt-1")}>
-      {mark.due && (
-        <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 font-medium", mark.due.late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]")}>{dueWords(mark.due, today)}</span>
-      )}
-      {/* Asked of somebody else: only the Metric's owner and Owners and Admins get it, and it names nobody. */}
-      {mark.othersDue && !mark.due && (
-        <span className={cn("inline-flex items-center rounded-full border px-2 py-0.5 font-medium", mark.othersDue.late ? "border-[var(--destructive)] text-[var(--destructive)]" : "border-border text-[var(--foreground)]")}>{dueWords(mark.othersDue, today)}, asked of someone else</span>
-      )}
+      {mark.due && <span className={chip(mark.due.late)}>{yourValueWords(mark.due, today)}</span>}
+      {/* Somebody else owes it: only the Metric's owner and Owners and Admins get this. */}
+      {mark.othersDue && !mark.due && <span className={chip(mark.othersDue.late)}>{waitingForWords(mark.othersDue, today)}</span>}
+      {mark.asks && <span className={chip(false)}>{asksYouWords(mark.asks)}</span>}
       {mark.openActions ? <span className="text-muted-foreground">{mark.openActions} open {mark.openActions === 1 ? "action" : "actions"}</span> : null}
     </div>
   );

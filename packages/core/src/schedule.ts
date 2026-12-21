@@ -1,11 +1,12 @@
 // The Schedule (spec 0027, ticket #240; GLOSSARY: Schedule, Due Date, Stand-in, Away, Approval, Task, Question,
 // Escalation): what one person has to do in a Workspace, day by day. The API, the MCP Server, the My schedule page and
 // the Calendar Link all read this one function and add no rules of their own.
+import { firstName } from "./metric-list-words";
 import { effectiveLimit } from "./limits";
 import { openWorkflowRows } from "./workflow-rows";
 import { addDays, differenceInCalendarDays, format, isValid, isWeekend, parseISO } from "date-fns";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
-import { getGroups, threadReader, visibleMetricIds } from "./access";
+import { getGroups, threadReader, visibleMetricIds, peopleFor } from "./access";
 import { db } from "./db";
 import { workspaceSettingsOf } from "./workspace-row";
 import { audit } from "./audit-log";
@@ -257,19 +258,33 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
 }
 
 /** For the Metrics list (spec 0080, #1764): per Metric, the earliest day a value is due or late from somebody OTHER than
- * the actor, within the 90 days back and `daysAhead` days ahead of today, as `{ date, late }` and nothing else, so it
- * names nobody. One read for all Metrics. Only an Owner or Admin (every Metric they see) or a Metric Owner (their own
+ * the actor, within the 90 days back and `daysAhead` days ahead of today, with the first name of who owes that earliest
+ * one and how many more people owe one (`more`). One read for all Metrics. Naming them shows nothing new: whoever is told
+ * here sees the Metric, whose page lists who submits it; the name comes through `peopleFor`, and is null ("another
+ * person") where that does not give it. Only the first name and a number leave, never an id. Only an Owner or Admin (every Metric they see) or a Metric Owner (their own
  * Metrics) is told; a Guest, a key and a Feed get nothing. Archived and calculated Metrics ask for nothing, and people
  * who are no longer in the Workspace owe nothing. `now` is for tests. */
-export async function othersValuesDue(actor: Actor, daysAhead: number, now = new Date(), shared?: { all: Metric[]; seen: Set<number> }): Promise<Map<number, { date: string; late: boolean }>> {
-  const out = new Map<number, { date: string; late: boolean }>();
+export async function othersValuesDue(actor: Actor, daysAhead: number, now = new Date(), shared?: { all: Metric[]; seen: Set<number> }): Promise<Map<number, OthersDue>> {
+  const out = new Map<number, OthersDue>();
   const { asked, today } = await othersAsked(actor, daysAhead, now, "list", shared);
-  for (const { m, due } of asked) {
-    const had = out.get(m.id);
-    if (!had || due < had.date) out.set(m.id, { date: due, late: due < today });
+  if (!asked.length) return out;
+  const names = new Map((await peopleFor(actor)).map((p) => [p.id, firstName(p.name)]));
+  // Per Metric, each person's earliest Due Date.
+  const byMetric = new Map<number, Map<string, string>>();
+  for (const { m, t, due } of asked) {
+    const people = byMetric.get(m.id) ?? byMetric.set(m.id, new Map()).get(m.id)!;
+    const had = people.get(t.submitter_id);
+    if (!had || due < had) people.set(t.submitter_id, due);
+  }
+  for (const [id, people] of byMetric) {
+    const [[who, date]] = [...people].sort(([a, x], [b, y]) => x.localeCompare(y) || (names.get(a) ?? "").localeCompare(names.get(b) ?? ""));
+    out.set(id, { date, late: date < today, who: names.get(who) || null, more: people.size - 1 });
   }
   return out;
 }
+
+/** A value of one Metric that others owe: the earliest day, whether it has passed, who owes that one and how many more do. */
+export type OthersDue = { date: string; late: boolean; who: string | null; more: number };
 
 /** What Home's "Stuck with others" shows (spec 0080, #1678): values of Metrics the actor is Metric Owner of that somebody
  * else is asked for and is late with or owes today, with who and the Due Date. Only an Owner or Admin gets anything, and
