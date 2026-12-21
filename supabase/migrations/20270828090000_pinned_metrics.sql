@@ -15,6 +15,8 @@ create index pinned_metrics_person_idx on pinned_metrics (workspace_id, person_i
 create index pinned_metrics_metric_idx on pinned_metrics (metric_id);
 alter table pinned_metrics enable row level security;
 select attach_demo_guard('pinned_metrics');
+insert into demo_closed_tables (table_name, reason) values
+  ('pinned_metrics', 'A person''s own pins on Home; the demo''s people are shared by every visitor.');
 
 -- At most 6 per person and Workspace, also when two are pinned at once (the core checks first, with words of its own).
 create or replace function pinned_metrics_max() returns trigger
@@ -22,7 +24,7 @@ language plpgsql set search_path = public as $$
 begin
   perform pg_advisory_xact_lock(hashtext('pinned_metrics:' || new.workspace_id::text || ':' || new.person_id));
   if (select count(*) from pinned_metrics p where p.workspace_id = new.workspace_id and p.person_id = new.person_id) >= 6 then
-    raise exception using errcode = 'ZF451', message = 'At most 6 Metrics can be pinned';
+    raise exception using errcode = 'ZF542', message = 'At most 6 Metrics can be pinned';
   end if;
   return new;
 end;

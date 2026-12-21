@@ -60,7 +60,7 @@ export async function pinMetric(actor: Actor, metricId: number): Promise<void> {
   const { data: last } = await db().from("pinned_metrics").select("position").eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).order("position", { ascending: false }).limit(1);
   const position = last?.length ? (last[0].position as number) + 1 : 0;
   const { error } = await db().from("pinned_metrics").insert({ workspace_id: actor.workspaceId, person_id: actor.personId, metric_id: metricId, position });
-  if (error?.code === "ZF451") throw new Error(FULL);
+  if (error?.code === "ZF542") throw new Error(FULL);
   if (error && error.code !== "23505") throw new Error("The number could not be pinned.");
 }
 
