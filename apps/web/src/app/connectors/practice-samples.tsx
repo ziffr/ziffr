@@ -5,14 +5,14 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
-import { sendPracticeSample, showPracticeMe } from "@/app/connector-actions";
+import { sendPracticeSample, showPracticeMe, showPracticeMeInOwn } from "@/app/connector-actions";
 
 const SAMPLES = [["prompt", "Send me a sample Prompt"], ["roundup", "Send me a Round-up"], ["alert", "Send me an Alert"]] as const;
 
 const SHOWS = [["task", "Give me a Task"], ["question", "Ask me a Question"], ["approval", "Send me a value to approve"], ["submitted", "Tell me someone submitted"], ["alert", "Fire an Alert"]] as const;
 
 /** The buttons, with the outcome said as a toast. */
-export function PracticeSamples() {
+export function PracticeSamples({ ownWorkspaceId }: { ownWorkspaceId?: string } = {}) {
   const [pending, start] = useTransition();
   const send = (kind: string) => start(async () => {
     try {
@@ -28,7 +28,7 @@ export function PracticeSamples() {
   // A made-up person does it to you ("Show me"); it arrives on the way you switched on.
   const show = (kind: string) => start(async () => {
     try {
-      const done = unwrap(await showPracticeMe(kind));
+      const done = unwrap(ownWorkspaceId ? await showPracticeMeInOwn(ownWorkspaceId, kind) : await showPracticeMe(kind));
       const app = done.way === "slack" ? "Slack" : "Telegram";
       if (done.state === "sent" || done.state === "queued") toast.success(`${done.by ? `${done.by}: ` : ""}${done.what} Look in ${app}.`);
       else toast.error(done.note ?? "It was not sent.");
@@ -38,9 +38,9 @@ export function PracticeSamples() {
   });
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
+      {!ownWorkspaceId && <div className="flex flex-wrap gap-2">
         {SAMPLES.map(([kind, label]) => <Button key={kind} variant="outline" size="sm" className="min-h-11 sm:min-h-8" disabled={pending} onClick={() => send(kind)}>{label}</Button>)}
-      </div>
+      </div>}
       <div>
         <p className="mb-2 text-sm text-muted-foreground">Show me: a made-up person does it, and you see it arrive. Ask a made-up person something yourself and they answer after a moment.</p>
         <div className="flex flex-wrap gap-2">

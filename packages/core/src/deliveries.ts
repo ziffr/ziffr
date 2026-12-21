@@ -132,9 +132,11 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   if (input.kind === "question" || input.kind === "task") await announceNewAction(input.actionId, input.source ?? FROM_APP);
   const { data: found } = await db().from("actions").select("id, kind, question, period_start, due_date, workspace_id, metric_id, workflow_id, purpose, assignee_id").eq("id", input.actionId).single();
   if (!found) return;
-  // Nobody gets a message about their own doing, except in their own Practice Workspace: there asking oneself is how the
-  // person tries the whole flow (owner decision 2026-12-21). Everywhere else this stays as it was.
-  if (input.senderId === input.recipientId && (await practiceFor(found.workspace_id as string)) !== input.recipientId) return;
+  // Nobody gets a message about their own doing. The one exception: a Question or Task the person asks of themself in their
+  // own Practice Workspace, where asking oneself is how they try the whole flow (owner decision 2026-12-21). It counts
+  // against the limit for messages to oneself, below. A reply, a reminder or anything else to oneself is still not sent.
+  const toSelf = input.senderId === input.recipientId;
+  if (toSelf && !((input.kind === "question" || input.kind === "task") && (await practiceFor(found.workspace_id as string)) === input.recipientId)) return;
   const [a] = await openRows("actions", found.workspace_id, [found]);
   // A question that does not open (changed in the database, or under a destroyed key) is not sent at all.
   if (a.question === null) return;
@@ -147,6 +149,13 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", a.workspace_id).eq("user_id", recipient.id).maybeSingle();
   const sender: Profile = member?.role === "guest" ? { ...named, name: "Someone" } : named;
   const via = input.via && (a.workspace_id === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : await connectorFor(a.workspace_id, recipient.id, input.kind, a.id);
+  if (toSelf) {
+    if (via !== "email" && via !== "slack" && via !== "telegram") return;
+    // Loaded here: self-send reads ask-now, which reads this file.
+    const { claimSelfSend } = await import("./internal/self-send");
+    const claim = await claimSelfSend(a.workspace_id, recipient.id, via, "Not sent.").catch(() => null);
+    if (!claim?.ok) return;
+  }
   const c = CONNECTORS[via];
   // The Metric's name is sealed, so it is read on its own and opened rather than embedded in the Action. A Checklist Task
   // (spec 0045) has no Metric: it is about its Workflow and period, and the message says so where a Metric's name would be.
@@ -317,9 +326,9 @@ async function keepNotSent(n: { metric: { id: number; name: string; slug: string
 
 /** A plain notice through someone's Connector, not about a question or task (e.g. an access request). A null sender
  * is Ziffr itself, such as when an automatic Snapshot is ready to write up. */
-export async function deliverNotice(ws: string, input: { recipientId: string; senderId: string | null; subject: string; text: string; /** Null for a message with nothing to open. */ link: string | null; via?: ConnectorId; /** Waits for the recipient's Quiet Hours to end, as a reminder does. */ quiet?: boolean }) {
-  // Not to oneself, except in one's own Practice Workspace (owner decision 2026-12-21; practice.ts still guards the send).
-  if (input.senderId !== null && input.recipientId === input.senderId && (await practiceFor(ws)) !== input.recipientId) return;
+export async function deliverNotice(ws: string, input: { recipientId: string; senderId: string | null; subject: string; text: string; /** Null for a message with nothing to open. */ link: string | null; via?: ConnectorId; /** Waits for the recipient's Quiet Hours to end, as a reminder does. */ quiet?: boolean; /** Set only by Show me, after it took a slot of the limit for messages to oneself: a made-up person's notice to the person of their own Practice Workspace. */ shownInPractice?: true }) {
+  // Not to oneself; only Show me, in the person's own Practice Workspace, may (owner decision 2026-12-21; practice.ts still guards the send).
+  if (input.senderId !== null && input.recipientId === input.senderId && !(input.shownInPractice && (await practiceFor(ws)) === input.recipientId)) return;
   await deliverPlain(ws, "notice", input);
 }
 

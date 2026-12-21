@@ -123,7 +123,7 @@ Whoever runs the server can give these pages an **Admin Address**, such as `http
 
 At the Admin Address a change is accepted only from its own pages, and every page there tells browsers not to keep it, not to index it and not to show it inside another site. Typing a wrong name to confirm something is refused after ten tries in an hour; each refusal is a line in the Audit.
 
-In your own Practice Workspace, made-up people answer when you ask them something (a ready-made reply after a moment), and **Show me** on the Connections page makes one give you a Task, ask you a Question, send you a value to approve, tell you someone submitted a value, or fire an Alert, all on the way you switched on under Send to yourself.
+In your own Practice Workspace, made-up people answer when you ask them something (a ready-made reply after a moment), and **Show me** on the Connections page makes one give you a Task, ask you a Question, send you a value to approve, tell you someone submitted a value, or fire an Alert, all on the way you switched on under Send to yourself. The same buttons are in the Practice Workspace section of Your settings.
 
 A Practice Workspace made or started over at the Admin Address opens on Ziffr's ordinary address: choose it in the Workspace switcher.
 

@@ -7,8 +7,9 @@ import { db } from "./db";
 import { markDemoSeedDone, readDemoState } from "./demo-reset";
 import { PracticeRefused } from "./practice";
 import { runPracticeAnswers, scheduleMadeUpAnswer, cannedAnswer } from "./practice-responsive";
-import { showPracticeMe } from "./practice-show";
-import { ask } from "./questions";
+import { showPracticeMe, showPracticeMeInOwn } from "./practice-show";
+import { ask, reply } from "./questions";
+import { saveWorkflow } from "./workflows";
 import { deliverNotice } from "./deliveries";
 import { switchPracticeWay } from "./practice-ways";
 import { makePracticeWorkspace } from "./practice-workspace";
@@ -16,6 +17,13 @@ import { setTelegramEnabled } from "./telegram-connection";
 import { linkTelegramByCode, startTelegramLink } from "./telegram-people";
 import { fakeTelegram } from "./test/fake-telegram";
 import { workspace } from "./test/db-fixtures";
+
+// A lookup that fails at one chosen call, to see that asking never depends on the made-up answer.
+const lookup = vi.hoisted(() => ({ calls: 0, failAt: 0 }));
+vi.mock("./practice", async (orig) => {
+  const real = await orig<typeof import("./practice")>();
+  return { ...real, isPracticeWorkspace: async (ws: string) => { lookup.calls += 1; if (lookup.calls === lookup.failAt) throw new Error("lookup failed"); return real.isPracticeWorkspace(ws); } };
+});
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 const ENV = { ZIFFR_SITE_URL: "https://ziffr.example.test", ZIFFR_SECRETS_KEY: randomBytes(32).toString("base64") };
@@ -117,12 +125,83 @@ describe("Show me", () => {
     expect(made!.map((a) => a.kind).sort()).toEqual(["question", "task"]);
   });
 
+  it("sends the value to approve by the chosen chat way, and works from the person's other Workspace, for their own only", async () => {
+    const p = await practice();
+    const chat = await withTelegram(p);
+    const home = { personId: p.me, workspaceId: p.home.id, role: "owner" as const };
+    // The made-up person's Metric is approved by the person (the demo's own Workflows name somebody else).
+    const { metricId } = await madeUpHolder(p);
+    const wf = await saveWorkflow(p.actor, null, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [p.me], values: "every" }, { type: "publish", lock: false }] });
+    await db().from("metrics").update({ workflow_id: null }).eq("workspace_id", p.id).neq("id", metricId).throwOnError();
+    await db().from("metrics").update({ workflow_id: wf }).eq("id", metricId).throwOnError();
+    await db().from("telegram_sends").update({ sent_at: new Date(Date.now() - 5000).toISOString() }).eq("workspace_id", p.id).throwOnError();
+    const before = tg.calls.length;
+    const done = await showPracticeMeInOwn(home, p.id, "approval");
+    expect(done).toMatchObject({ way: "telegram", state: "sent" });
+    const sent = tg.calls.slice(before).filter((c) => c.method === "sendMessage");
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((c) => Number(c.params.chat_id) === chat)).toBe(true);
+    const { data: appr } = await db().from("deliveries").select("connector, recipient_id").eq("workspace_id", p.id).eq("kind", "task").order("id", { ascending: false }).limit(1);
+    expect(appr![0]).toMatchObject({ connector: "telegram", recipient_id: p.me });
+    // Another person's Practice Workspace, a key and a Workspace that is no Practice Workspace are refused.
+    const other = await practice();
+    await expect(showPracticeMeInOwn(home, other.id, "task")).rejects.toBeInstanceOf(PracticeRefused);
+    await expect(showPracticeMeInOwn(home, p.home.id, "task")).rejects.toBeInstanceOf(PracticeRefused);
+    await expect(showPracticeMeInOwn({ ...home, viaKey: true }, p.id, "task")).rejects.toBeInstanceOf(PracticeRefused);
+  });
+
+  it("asking neither fails nor repeats when the made-up lookup fails; the question is saved and sent once", async () => {
+    const p = await practice();
+    const { metricId, madeUp } = await madeUpHolder(p);
+    const count = async () => (await db().from("actions").select("*", { count: "exact", head: true }).eq("workspace_id", p.id).eq("asker_id", p.me).eq("assignee_id", madeUp)).count;
+    const input = { metricId, assigneeId: madeUp, period: "2026-01-01", text: "Hello?", kind: "question" as const };
+    lookup.calls = 0; lookup.failAt = 0;
+    await ask(p.actor, input);
+    const n = lookup.calls;
+    expect(n).toBeGreaterThan(0);
+    const before = await count();
+    lookup.calls = 0; lookup.failAt = n;
+    await expect(ask(p.actor, input)).resolves.toEqual(expect.any(Number));
+    lookup.failAt = 0;
+    expect(await count()).toBe(before! + 1);
+  });
+
+  it("tells an own question to oneself only in a Practice Workspace, within the limit, and no other message to oneself", async () => {
+    const p = await practice();
+    const chat = await withTelegram(p);
+    const { metricId } = await madeUpHolder(p);
+    const before = tg.calls.length;
+    const id = await ask(p.actor, { metricId, assigneeId: p.me, period: "2026-01-01", text: "Note to self", kind: "question", via: "telegram" });
+    const sent = () => tg.calls.slice(before).filter((c) => c.method === "sendMessage");
+    expect(sent().map((c) => Number(c.params.chat_id))).toEqual([chat]);
+    // A reply in its Thread is not sent to oneself, and a notice of one's own doing is not either.
+    await reply(p.actor, id, "A reply to myself", null);
+    await deliverNotice(p.id, { recipientId: p.me, senderId: p.me, subject: "Webhook made", text: "You made a Webhook.", link: null });
+    expect(sent()).toHaveLength(1);
+    // The slot of the limit was taken: three more press-free asks reach the limit of three per window.
+    for (let i = 0; i < 4; i++) await ask(p.actor, { metricId, assigneeId: p.me, period: "2026-01-01", text: `Again ${i}`, kind: "question", via: "telegram" });
+    expect(sent().length).toBeLessThanOrEqual(3);
+  });
+
+  it("takes the slot of the limit before it looks for anything to show", async () => {
+    const p = await practice();
+    await withTelegram(p);
+    await db().from("tokens").delete().eq("workspace_id", p.id).neq("submitter_id", p.me).throwOnError(); // nothing left that a made-up person could do
+    const used = async () => (await db().from("test_message_sends").select("*", { count: "exact", head: true }).eq("workspace_id", p.id).eq("person_id", p.me)).count;
+    const before = await used();
+    await expect(showPracticeMe(p.actor, "task")).rejects.toBeInstanceOf(PracticeRefused);
+    expect(await used()).toBe((before ?? 0) + 1);
+  });
+
   it("sends a notice to oneself in a Practice Workspace and still not in an ordinary one", async () => {
     const p = await practice();
     await withTelegram(p);
     const count = async (ws: string) => (await db().from("deliveries").select("*", { count: "exact", head: true }).eq("workspace_id", ws).eq("recipient_id", p.me).eq("kind", "notice").eq("sender_id", p.me)).count;
-    await deliverNotice(p.id, { recipientId: p.me, senderId: p.me, subject: "To myself", text: "Asked myself.", link: null });
-    await deliverNotice(p.home.id, { recipientId: p.me, senderId: p.me, subject: "To myself", text: "Asked myself.", link: null });
+    // Only Show me's own notice (it took its slot of the limit first) goes to oneself; any other notice to oneself does not.
+    await deliverNotice(p.id, { recipientId: p.me, senderId: p.me, subject: "Webhook made", text: "You made a Webhook.", link: null });
+    expect(await count(p.id)).toBe(0);
+    await deliverNotice(p.id, { recipientId: p.me, senderId: p.me, subject: "To myself", text: "Asked myself.", link: null, shownInPractice: true });
+    await deliverNotice(p.home.id, { recipientId: p.me, senderId: p.me, subject: "To myself", text: "Asked myself.", link: null, shownInPractice: true });
     expect(await count(p.id)).toBe(1);
     expect(await count(p.home.id)).toBe(0);
   });

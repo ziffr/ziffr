@@ -39,6 +39,11 @@ export async function showPracticeMe(kind: string) {
   return attempt(async () => practiceShow.showPracticeMe(await currentActor(), kind));
 }
 
+/** The same from Your settings: acts in the person's own Practice Workspace, whichever Workspace is open; the core checks it is theirs. */
+export async function showPracticeMeInOwn(workspaceId: string, kind: string) {
+  return attempt(async () => practiceShow.showPracticeMeInOwn(await currentActor(), workspaceId, kind));
+}
+
 /** Switches a way to oneself on or off in a Practice Workspace (spec 0063; the core decides who may, and checks the way). */
 export async function setPracticeWay(way: string, on: boolean) {
   return attempt(async () => {

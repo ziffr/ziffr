@@ -478,6 +478,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `switchPracticeWay` (practice-ways.ts): switching on or off at the screen what a Practice Workspace may send to its own person; a key never does
 - `switchOffPracticeWays` (practice-ways.ts): Start over switching every way off before it deletes
 - `involvePerson` (practice-involve.ts): part of copying the demo into a person's own Practice Workspace; not an operation of its own
+- `showPracticeMeInOwn` (practice-show.ts): the same buttons on Your settings, acting in the person's own Practice Workspace; a key never does it
 - `showPracticeMe` (practice-show.ts): a button at the screen that makes a made-up person of a Practice Workspace give the person a Task, Question, value to approve, notice or Alert on their own chat app; a key never does it
 - `sampleWay` (practice-samples.ts): the way a sample or Show me goes by, read for the person in their own Practice Workspace; no route of its own
 - `sendPracticeSample` (practice-samples.ts): a button at the screen that messages the person of a Practice Workspace on their own chat app; a key never sends it
