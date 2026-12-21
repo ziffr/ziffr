@@ -11,7 +11,7 @@ import { createServer } from "../src/server.js";
 // delete_metric only answers what deleting would remove (the person deletes in Ziffr); run_analysis saves nothing.
 const PINNED: string[] = [
   "delete_metric",
-  "find",
+  "find", "get_away",
   "get_dashboard",
   "get_deck",
   "get_deck_file",

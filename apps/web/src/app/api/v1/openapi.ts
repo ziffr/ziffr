@@ -295,6 +295,24 @@ const ENDPOINTS: Endpoint[] = [
     description: "The month the workspace's fiscal year starts in, which every quarterly and yearly Metric's periods start from: with April, a quarterly Metric's periods start on 1 April, 1 July, 1 October and 1 January, and its year is named FY 2026/27. And how it writes numbers (Number Style), so a program shows values as the app does.",
   },
   {
+    method: "get", path: "/away", scope: "actions:read", ok: { status: 200, name: "Away", schema: S.AwayAnswer },
+    summary: "The key creator's Away dates",
+    description: "The key's creator's own Away dates, or null, and today in the workspace's time zone.",
+    errors: [],
+  },
+  {
+    method: "post", path: "/away", scope: "actions:write", body: S.SetAway, ok: { status: 200, name: "AwayChanged", schema: S.AwayChanged },
+    summary: "Set my Away dates",
+    description: "Sets the key's creator's own Away dates, replacing any set before; nobody else's can be set. While they are away, Prompts meant for them go to their Stand-in. Email answer links of theirs end.",
+    errors: [{ status: 400, description: "Or a date that does not exist, an end before the start, dates that are over, or more than a year." }],
+  },
+  {
+    method: "delete", path: "/away", scope: "actions:write", ok: { status: 200, name: "AwayChanged", schema: S.AwayChanged },
+    summary: "Clear my Away dates",
+    description: "Clears the key's creator's own Away dates. Nothing changes when none are set.",
+    errors: [],
+  },
+  {
     method: "get", path: "/schedule", scope: "metrics:read", query: S.scheduleQuery, ok: { status: 200, name: "Schedule", schema: S.ScheduleAnswer },
     summary: "What the key's creator has to do",
     description: "The key's creator's Schedule in the workspace: values to submit by their Due Dates (a Metric without a Workflow only with its latest ended period, marked `no_due_date`), Approvals waiting for them, and the Tasks and Questions assigned to them. `overdue` lists everything late of the last 90 days whatever the span; `days` the span's days that have something; `undated` Tasks without a due date and Questions other than Escalations. While a submitter is Away on the Due Date, their value is in their Stand-in's Schedule, with `standing_in_for`. Only Metrics the key's creator sees; today is the workspace's. An Owner or Admin may name a teammate with `person_id` (from GET /people) to see their Schedule, with only the Metrics the key's creator sees too and without the words of Tasks and Questions whose Thread the key's creator may not read; no other scope is needed, the role decides. Every call is in the Access Log.",

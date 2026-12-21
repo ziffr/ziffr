@@ -13,6 +13,8 @@ import { createHash } from "node:crypto";
 import { Refused, type Actor } from "./actor";
 import type { AskProposal } from "./ask-chat";
 import { answerUnasked, forgetAmong } from "./chat-route";
+import { awayAmong, pressAway } from "./chat-away";
+import type { AwayRange } from "./away";
 import { captureValue, capturedWords, type CapturedPart } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
 import { captureAnswer } from "./capture-words";
@@ -54,15 +56,22 @@ const checkOf = (words: string) => createHash("sha256").update(words).digest("he
 const packDay = (day: string) => day.replaceAll("-", "");
 const unpackDay = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
 
+// The Undo of an Away change (chat-away.ts): the dates it made and the ones before, "0" for none.
+const AWAY = /^w:(0|\d{8}-\d{8}):(0|\d{8}-\d{8})(:de)?$/;
+const unpackRange = (r: string): AwayRange => (r === "0" ? null : { starts: unpackDay(r.slice(0, 8)), ends: unpackDay(r.slice(9)) });
+
 /** What a pressed button asks for. `metricId` is empty and `day` null where the button chooses neither. */
 export type CapturePress =
   | { kind: "undo"; metricId: number; period: string; recording: number }
   | { kind: "choice"; keptId: string; part: number; metricId: string; day: string | null; check: string }
   | { kind: "create"; keptId: string; part: number; check: string }
-  | { kind: "dismiss"; keptId: string };
+  | { kind: "dismiss"; keptId: string }
+  | { kind: "away"; now: AwayRange; before: AwayRange; language: "en" | "de" };
 
 /** Reads what a button carries, which is untrusted: null for anything that is not exactly one of these buttons. */
 export function readCapturePress(data: string): CapturePress | null {
+  const away = AWAY.exec(data);
+  if (away) return { kind: "away", now: unpackRange(away[1]), before: unpackRange(away[2]), language: away[3] ? "de" : "en" };
   const undo = UNDO.exec(data);
   if (undo) return { kind: "undo", metricId: Number(undo[1]), period: unpackDay(undo[2]), recording: Number(undo[3]) };
   const dismiss = DISMISS.exec(data);
@@ -239,6 +248,12 @@ export async function takeAmong(
   senders: Actor[], from: CaptureFrom & { /** How a Chat Proposal is shown here, for the person it is for (spec 0123); none where the app cannot confirm. */ proposal?: (actor: Actor) => AskProposal; text: string; several: string; say: (actor: Actor, replies: CaptureReply[]) => Promise<void>; quiet: () => Promise<boolean> }, effects: SubmissionEffects,
 ): Promise<CaptureTaken | null> {
   const { chat, destination, sender, text, say, quiet } = from;
+  // Away (chat-away.ts) is not a value: read before Quick add, so it works with Quick add off and is never recorded.
+  const away = await awayAmong(senders, chat, destination, text);
+  if (away) {
+    if (away.replies) await say(away.actor, away.replies);
+    return { outcome: "asked", workspaceId: away.actor.workspaceId };
+  }
   // "Forget this" comes before the Quick add and turn gates, in every Workspace of the person: no model, not counted, always possible (spec 0128).
   const forgot = await forgetAmong(senders, chat, text);
   if (forgot) {
@@ -294,6 +309,14 @@ export type CapturePressed = {
 export async function pressAmong(senders: Actor[], press: CapturePress, from: CaptureFrom, effects: SubmissionEffects): Promise<CapturePressed> {
   const { chat, destination, sender } = from;
   if (!senders.length) return { outcome: "wrong_user" };
+  if (press.kind === "away") {
+    for (const actor of senders) {
+      if (await captureBarred(actor, chat, destination)) continue;
+      const undone = await pressAway(actor, press);
+      return undone.outcome === "refused" ? { ...undone, actor } : { outcome: "undone", actor, replies: [{ text: undone.said, buttons: [] }] };
+    }
+    return { outcome: "ignored" };
+  }
   if (press.kind === "undo") {
     // The button names a Metric by its id, which belongs to one Workspace.
     for (const actor of senders) {

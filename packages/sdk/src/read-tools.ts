@@ -148,6 +148,7 @@ export function chatInputSchema(def: ReadToolDef): ToolSchema {
 /** The read tools the MCP server has and the chat does not, each with why: this is where a gap is made visible, on purpose. */
 export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   delete_metric: "MCP only: a preview of what deleting would remove; the chat never changes anything or prepares a change.",
+  get_away: "MCP only: the chat apps read /away themselves (chat-away.ts), before any model.",
   get_dashboard: "not in chat yet",
   get_deck: "not in chat yet",
   get_deck_file: "MCP only: gives a file (an export), which a chat answer cannot carry.",

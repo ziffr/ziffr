@@ -14,6 +14,7 @@ import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, capture
 import type { AskProposal } from "./ask-chat";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { answerUnasked, forgetAmong } from "./chat-route";
+import { awayAmong, pressAway } from "./chat-away";
 import { languageOf, routeWords } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
@@ -142,6 +143,14 @@ export async function takeUnaskedSlack(
       return "asked";
     }
   }
+  // Away (chat-away.ts), before the Workspace choice and Quick add: it is one for the person.
+  const proven = await senderWorkspaceOf(bot, user);
+  const theirs = proven ? [await slackSenderOf(proven, bot.teamId, user)].filter((x): x is Actor => x !== null) : await sendersAmong(bot, user);
+  const away = await awayAmong(theirs, "slack", `${bot.teamId}:${user}`, text);
+  if (away) {
+    if (away.replies) for (const reply of away.replies) await say({ ...bot, workspaceId: away.actor.workspaceId }, channel, user, reply);
+    return "asked";
+  }
   const where = await unaskedWorkspace(bot, user);
   if (!where) return null;
   if (where === "several") {
@@ -220,7 +229,8 @@ export async function pressedSlackCapture(
     // Linked in several Workspaces: the button names a Metric or a Kept Message, which belongs to one of them. Only
     // that one answers; a press that fits none is refused as from the wrong user.
     for (const a of await sendersAmong(bot, user)) {
-      const mine = press.kind === "undo" ? (await getMetrics(a.workspaceId)).some((m) => m.id === press.metricId) : (await listKeptMessages(a)).some((k) => k.id === press.keptId);
+      // An Away Undo is about the person, so any of their Workspaces answers.
+      const mine = press.kind === "away" ? true : press.kind === "undo" ? (await getMetrics(a.workspaceId)).some((m) => m.id === press.metricId) : (await listKeptMessages(a)).some((k) => k.id === press.keptId);
       if (mine) { ws = a.workspaceId; break; }
     }
   }
@@ -233,6 +243,16 @@ export async function pressedSlackCapture(
     if (!(await quiet())) await say(bot, channel, user, plainly(text));
     return outcome;
   };
+
+  if (press.kind === "away") {
+    const no = await captureBarred(actor, "slack", destination);
+    if (no) return no;
+    const undone = await pressAway(actor, press);
+    if (undone.outcome === "refused") return notice("refused", undone.notice);
+    await clear(bot, channel, ts, said);
+    await say(bot, channel, user, plainly(undone.said));
+    return "undone";
+  }
 
   if (press.kind === "undo") {
     const no = await captureBarred(actor, "slack", destination);

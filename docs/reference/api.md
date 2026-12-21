@@ -1832,6 +1832,83 @@ The month the workspace's fiscal year starts in, which every quarterly and yearl
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## The key creator's Away dates
+
+`GET /away` · scope `actions:read`
+
+The key's creator's own Away dates, or null, and today in the workspace's time zone.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `away` | object or null | yes |  |
+| `today` | string | yes | Today in the workspace's time zone. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Set my Away dates
+
+`POST /away` · scope `actions:write`
+
+Sets the key's creator's own Away dates, replacing any set before; nobody else's can be set. While they are away, Prompts meant for them go to their Stand-in. Email answer links of theirs end.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `start` | string, at most 10 characters | yes | The first day away, YYYY-MM-DD. |
+| `end` | string, at most 10 characters | yes | The last day away, YYYY-MM-DD; the same day for one day. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `away` | object or null | yes |  |
+| `previous` | object or null | yes | The dates before this call, to put them back with. |
+| `with_stand_in` | integer | yes | How many of the Metrics the key's creator sends values for have a Stand-in. |
+| `without_stand_in` | array of string | yes | Names of those without one: the key's creator is still asked for them. Empty for a key that may not read metrics. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match. Or a date that does not exist, an end before the start, dates that are over, or more than a year.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Clear my Away dates
+
+`DELETE /away` · scope `actions:write`
+
+Clears the key's creator's own Away dates. Nothing changes when none are set.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `away` | object or null | yes |  |
+| `previous` | object or null | yes | The dates before this call, to put them back with. |
+| `with_stand_in` | integer | yes | How many of the Metrics the key's creator sends values for have a Stand-in. |
+| `without_stand_in` | array of string | yes | Names of those without one: the key's creator is still asked for them. Empty for a key that may not read metrics. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## What the key's creator has to do
 
 `GET /schedule` · scope `metrics:read`
