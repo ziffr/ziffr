@@ -8,5 +8,5 @@ import { described } from "./described";
 
 /** The scatter of a pair of Metrics. */
 export function PairView({ chart: c, style, yearStart }: { chart: ScatterChart; style: NumberStyle; yearStart: YearStart }) {
-  return <ScatterView x={described(c.x, c.span)} y={described(c.y, c.span)} pairs={c.pairs} height={260} yearStart={yearStart} numberStyle={style} />;
+  return <ScatterView x={described(c.x, c.span)} y={described(c.y, c.span)} pairs={c.pairs} changes={c.changes} height={300} yearStart={yearStart} numberStyle={style} />;
 }

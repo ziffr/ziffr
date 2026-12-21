@@ -5,7 +5,7 @@ import { createAlert, deleteAlert, listMyAlerts, updateAlert } from "./alerts";
 import { worthALook } from "./home-worth-a-look";
 import { runAccountDeletion } from "./account-deletion";
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { readDeck } from "./deck-read";
 import { db, seedingDemo } from "./db";
@@ -20,6 +20,7 @@ import { workspace } from "./test/db-fixtures";
 import { keyNumbers } from "./home-key-numbers";
 import { openRows } from "./sealed-columns";
 import { DemoReadOnly } from "./demo";
+import { assertFeature, FeatureUnavailable } from "./feature-access";
 import { correctValueNote, periodValueNotes, removeValueNote, writeValueNote } from "./value-notes";
 import { workspaceToday } from "./workspace-clock";
 
@@ -63,6 +64,31 @@ async function demoCounts(): Promise<Record<string, number>> {
   return { ...counts, metrics: counts.metrics - uncarried };
 }
 const count = async (table: string, ws: string) => (await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0;
+
+// Hosted Ziffr: Ziffr Cloud's key is set, so a person's plan decides (the other tests run without it, where every feature is on).
+describe("making a Practice Workspace where plans apply", () => {
+  beforeEach(() => { process.env.ZIFFR_CLOUD_KEY = "k".repeat(40); });
+  afterEach(() => { delete process.env.ZIFFR_CLOUD_KEY; vi.restoreAllMocks(); });
+
+  it("makes and starts over the whole copy for a person with no plan, and opens no gate elsewhere", async () => {
+    const { actor, id, w } = await person();
+    const errors = vi.spyOn(console, "error");
+    const ratings = async (ws: string) => (await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("kind", "rating")).count;
+    const tiles = async (ws: string) => (await db().from("widgets").select("id", { count: "exact", head: true }).eq("workspace_id", ws).like("template", "goal%")).count;
+    const whole = async (made: string) => {
+      expect(await ratings(made)).toBe(await ratings(DEMO_WORKSPACE_ID));
+      expect(await tiles(made)).toBe(await tiles(DEMO_WORKSPACE_ID));
+      // Every part that is added after the import logs its failure and is left out: none may.
+      expect(errors.mock.calls.map((c) => c.join(" ")).filter((l) => /Practice Workspace|could not be|not part of your plan/.test(l))).toEqual([]);
+      await expect(assertFeature({ personId: id, workspaceId: made, role: "owner" }, "goals_ratings")).resolves.toBeTruthy();
+    };
+    const made = await makePracticeWorkspace(actor);
+    await whole(made);
+    await whole(await startOverPracticeWorkspace(actor, made));
+    // The person's ordinary Workspace still follows their plan.
+    await expect(assertFeature({ personId: id, workspaceId: w.id, role: "owner" }, "goals_ratings")).rejects.toBeInstanceOf(FeatureUnavailable);
+  });
+});
 
 describe("making a Practice Workspace", () => {
   it("is for the person's own only, never for a Guest, a made-up person or someone with no sign-in", async () => {
