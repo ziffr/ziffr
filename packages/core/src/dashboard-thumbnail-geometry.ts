@@ -34,15 +34,17 @@ const whole = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? Mat
 export function thumbnailBlocks(widgets: ThumbWidget[]): ThumbBlock[] {
   const { width, height, columns, maxRows, gap, maxBlocks } = THUMB;
   const col = width / columns;
-  const row = height / maxRows;
   const out: ThumbBlock[] = [];
   const placed = widgets.map((w) => ({ t: w.template, x: whole(w.x), y: whole(w.y), w: whole(w.w), h: whole(w.h) })).sort((a, b) => a.y - b.y || a.x - b.x || a.t.localeCompare(b.t) || a.w - b.w || a.h - b.h);
+  // The rows actually used (at least 4, at most maxRows) fill the box, so a short dashboard is not drawn in a mostly empty frame.
+  const used = Math.max(4, Math.min(maxRows, Math.max(0, ...placed.map((p) => Math.max(0, p.y) + Math.max(1, p.h)))));
+  const row = height / used;
   for (const p of placed) {
     const x0 = Math.max(0, Math.min(columns - 1, p.x));
     const x1 = Math.max(x0 + 1, Math.min(columns, p.x + Math.max(1, p.w)));
     const y0 = Math.max(0, p.y);
-    if (y0 >= maxRows) continue;
-    const y1 = Math.min(maxRows, y0 + Math.max(1, p.h));
+    if (y0 >= used) continue;
+    const y1 = Math.min(used, y0 + Math.max(1, p.h));
     out.push({ kind: thumbKind(p.t), x: x0 * col + gap / 2, y: y0 * row + gap / 2, w: (x1 - x0) * col - gap, h: (y1 - y0) * row - gap });
     if (out.length >= maxBlocks) break;
   }
