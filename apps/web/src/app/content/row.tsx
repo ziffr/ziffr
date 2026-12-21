@@ -47,7 +47,7 @@ function Line({ item, owner, part, children }: { item: ContentItem; owner: strin
     <>
       {children}
       <span className="min-w-0 flex-1">
-        <span className={part ? "block text-sm [overflow-wrap:anywhere]" : "block font-medium [overflow-wrap:anywhere]"}>{item.name || KIND_ONE[item.kind]}</span>
+        <span className={part ? "block text-sm [overflow-wrap:anywhere]" : "block font-medium [overflow-wrap:anywhere]"}>{item.name || "Untitled"}</span>
         <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{meta}</span>
       </span>
     </>
