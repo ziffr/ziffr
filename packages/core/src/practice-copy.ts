@@ -197,6 +197,42 @@ async function copyGoals(actor: Actor, maps: CopyMaps): Promise<void> {
   }
 }
 
+/** The demo's Questions and Tasks on Metrics, with their Threads, so every Metric of the copy shows them. The Workspace Export carries a
+ * Question as a Thread but not a Task (its kind and due date are not in the format) and holds only some of them, so the copy's own are
+ * found by Metric, period, people and words: a Question the import made is kept (a Task is made a Task again), one it did not make is
+ * added with its messages. People are the copy's made-up ones (maps.person), so nothing is sent to anyone: rows are written directly.
+ * Only the demo is read; every write is to the new Workspace. */
+async function copyDiscussion(actor: Actor, maps: CopyMaps): Promise<void> {
+  const { data } = await db().from("actions").select("id, metric_id, period_start, asker_id, assignee_id, question, kind, due_date, status, created_at, updated_at").eq("workspace_id", DEMO_WORKSPACE_ID).in("kind", ["question", "task"]).is("purpose", null).not("metric_id", "is", null).order("id").limit(2000);
+  const wanted = (await openRows("actions", DEMO_WORKSPACE_ID, data)).flatMap((a) => {
+    const metric = maps.metric.get(Number(a.metric_id));
+    const asker = maps.person.get(String(a.asker_id));
+    const assignee = maps.person.get(String(a.assignee_id));
+    return metric !== undefined && asker && assignee ? [{ a, metric, asker, assignee }] : [];
+  });
+  if (!wanted.length) return;
+  const { data: mine } = await db().from("actions").select("id, metric_id, period_start, asker_id, assignee_id, question").eq("workspace_id", actor.workspaceId).is("purpose", null).in("metric_id", [...new Set(wanted.map((x) => x.metric))]);
+  const made = await openRows("actions", actor.workspaceId, mine);
+  const tasksMade: { id: number; due: unknown }[] = [];
+  const fresh = wanted.filter(({ a, metric, asker, assignee }) => {
+    const same = made.find((m) => Number(m.metric_id) === metric && m.period_start === a.period_start && m.asker_id === asker && m.assignee_id === assignee && m.question === a.question);
+    if (same && a.kind === "task") tasksMade.push({ id: Number(same.id), due: a.due_date });
+    return !same;
+  });
+  for (const t of tasksMade) await db().from("actions").update({ kind: "task", due_date: t.due }).eq("id", t.id).eq("workspace_id", actor.workspaceId);
+  if (!fresh.length) return;
+  const created = await insertSealed("actions", actor.workspaceId, fresh.map(({ a, metric, asker, assignee }) => ({
+    metric_id: metric, period_start: a.period_start, asker_id: asker, assignee_id: assignee, question: a.question, kind: a.kind, due_date: a.due_date, status: a.status, created_at: a.created_at, updated_at: a.updated_at,
+  })));
+  const newId = new Map(fresh.map((f, i) => [Number(f.a.id), Number(created[i]!.id)]));
+  const { data: said } = await db().from("thread_messages").select("id, action_id, author_id, body, created_at").eq("workspace_id", DEMO_WORKSPACE_ID).in("action_id", [...newId.keys()]).order("id");
+  const messages = (await openRows("thread_messages", DEMO_WORKSPACE_ID, said)).flatMap((m) => {
+    const author = maps.person.get(String(m.author_id));
+    return author ? [{ action_id: newId.get(Number(m.action_id)), author_id: author, body: m.body, created_at: m.created_at }] : [];
+  });
+  await insertSealed("thread_messages", actor.workspaceId, messages);
+}
+
 /** A Snapshot of each period the demo shows one of, taken from the copy. */
 async function copySnapshots(actor: Actor, maps: CopyMaps): Promise<void> {
   const { data } = await db().from("dashboard_snapshots").select("dashboard_id, kind, period_start, shown_at").eq("workspace_id", DEMO_WORKSPACE_ID).is("deleted_at", null).not("shown_at", "is", null).order("period_start").limit(50);
@@ -245,6 +281,7 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   const actor: Actor = { personId, workspaceId, role: "owner" };
   const maps = await mapsOf(source.labels, written, people, workspaceId);
   await extra("Goals dashboards", () => copyGoals(actor, maps));
+  await extra("Questions and Tasks", () => copyDiscussion(actor, maps));
   await copyShares(actor, maps);
   await extra("Stand-ins", () => copyStandIns(actor, maps));
   await extra("Workflows' people", () => copyWorkflowPeople(actor, maps));

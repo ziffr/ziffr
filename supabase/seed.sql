@@ -7,4 +7,6 @@ select prototype_seed_fill_in();
 select prototype_seed_calculation_notes();
 select prototype_seed_metric_words();
 select prototype_seed_goals();
+select prototype_seed_dashboard_intros();
+select prototype_seed_metric_threads();
 select prototype_seed_showcase();
