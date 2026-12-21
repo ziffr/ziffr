@@ -305,8 +305,8 @@ async function copyValueNotes(actor: Actor, maps: CopyMaps): Promise<void> {
 
 /** The demo Owner's Alerts, as the person's own, under this Workspace's Data Key, each in the state its level has on the
  * copy's own latest value. The demo takes no Alerts (refuseInDemo), so every one there is the seed's. NOTHING IS SENT: the
- * rows are written as they stand, with no Delivery and no Webhook, and whatever a later value makes them say is held in the
- * Outbox like every message of a Practice Workspace. */
+ * rows are written as they stand, with no Delivery and no Webhook. A later value can message the person themselves, only
+ * by a way they switched on in this Workspace (the Practice Workspace's sending rules). */
 async function copyAlerts(actor: Actor, maps: CopyMaps, demoOwnerId: string): Promise<void> {
   const ws = actor.workspaceId;
   const { data } = await db().from("alerts").select("id, metric_id, kind, level, state, fired_at").eq("workspace_id", DEMO_WORKSPACE_ID).eq("person_id", demoOwnerId).is("source_workspace_id", null).order("id").limit(10);
