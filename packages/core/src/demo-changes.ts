@@ -614,6 +614,7 @@ const OPEN: readonly string[] = [
   "template-actions:renameTemplate",
   "theme-actions:deleteTheme",
   "theme-actions:saveTheme",
+  "theme-actions:saveThemeLogo",
   "theme-actions:setDashboardFontSet",
   "theme-actions:setDashboardTheme",
   "theme-actions:setDeckFontSet",

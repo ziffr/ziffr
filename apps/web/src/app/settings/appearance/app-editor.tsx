@@ -3,14 +3,14 @@
 // Ziffr's own screens, edited in the page beside a live picture. SECURITY: the draft reaches only the preview, as the custom
 // properties `appLookVars` writes out for a look that passed `validateAppLook` (hex colours, known fonts, px lengths,
 // canonical shadows); a draft that fails keeps the last good one and its reasons are shown as text. The core checks who may
-// save, again, on the server. The logo is the team default App Content's, so it is saved through `saveTheme`.
+// save, again, on the server. The logo is the team default App Content's, so it is saved through `saveThemeLogo`.
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AppWindow, Baseline, ChartColumn, CircleCheck, Ellipsis, FileDown, Image as ImageIcon, ImagePlus, MousePointerClick, PanelLeft, Rows3, Sparkles, SquareRoundCorner, Trash2, Type, Upload } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { saveWorkspaceAppLook } from "@/app/settings-actions";
-import { saveTheme } from "@/app/theme-actions";
+import { saveThemeLogo } from "@/app/theme-actions";
 import { DEFAULT_APP_LOOK, resolveAppLook, validateAppLook, type AppLook } from "@ziffr/core/app-look";
 import type { Theme } from "@ziffr/core/types";
 import { LOOK_GROUPS, checkDraft, fixLook, groupCauses, keepInStep, type LookVariable } from "@/lib/app-look-draft";
@@ -99,7 +99,7 @@ export function AppEditor({ workspace, mayEdit, demo, theme, mayEditTheme, works
   const save = () => start(async () => {
     try {
       if (lookDirty) unwrap(await saveWorkspaceAppLook(inputOf(f)));
-      if (logoDirty && theme) unwrap(await saveTheme(theme.id, theme.name, theme.tokens, { ...theme.slides, logo: logo.url, logo_ratio: logo.ratio ?? theme.slides.logo_ratio }));
+      if (logoDirty && theme) unwrap(await saveThemeLogo(theme.id, logo.url, logo.ratio));
       toast.success("App saved");
       router.refresh();
     } catch (err) { toast.error("Not saved", { description: shown(err) }); }
