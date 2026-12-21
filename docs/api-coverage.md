@@ -294,6 +294,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 
 Acts as the person, with their own sign-in, Slack or Telegram account or email address.
 
+- `restoreMyAway` (away.ts): the Undo of a chat command about one's own Away dates; a program sets the dates again
+- `pressAway` (chat-away.ts): the Undo button itself, pressed in the person's own chat
+- `setAway` (workflows.ts): the app's form, also for an Owner or Admin setting someone else's dates; a program or chat sets one's own only, through setMyAway (away.ts)
 - `setHeadsUpSettings` (heads-up-state.ts): a person's own Heads-up choices (spec 0041, ticket 14); the Heads-up list is for the app until the API is built for it
 - `markNotUseful` (heads-up-state.ts): a person's own Not useful on a Heads-up (spec 0041, ticket 14); the Heads-up list is for the app until the API is built for it
 - `muteMetric` (heads-up-state.ts): a person's own mute of a Metric for Heads-ups (spec 0041, ticket 14); the Heads-up list is for the app until the API is built for it
@@ -740,7 +743,6 @@ To come through the API only, behind a scope of their own, never ticked by defau
 - `decideCorrection` (submissions.ts): deciding a proposed Correction is an approval, #427
 - `lockPeriod` (workflows.ts): locking a period, #427
 - `setStandIn` (workflows.ts): Stand-ins decide who approves, #427
-- `setAway` (workflows.ts): being away hands approvals to a Stand-in, #427
 - `handOverApproval` (approval-hand-over.ts): choosing who approves is a person's decision, never a program's (spec 0094), #2273
 - `approvalTakers` (approval-hand-over.ts): the choice list of that hand-over (spec 0094), #2273
 - `handOverOffer` (approval-hand-over.ts): whether a screen offers that hand-over (spec 0094), #2273
