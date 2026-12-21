@@ -6,6 +6,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { emailOptedOut } from "@ziffr/core/email-opt-out";
 import { practiceWays } from "@ziffr/core/practice-ways";
+import { PracticeChatNotice } from "@/components/practice-chat-notice";
 import { isDemo } from "@/lib/auth";
 import { appsView } from "./apps-data";
 import { APP_LABEL, TAP, type ChannelId } from "./channel-row";
@@ -28,6 +29,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
     <div className="layout-reading space-y-3">
       <p className="text-sm text-muted-foreground">Where Ziffr reaches you and your team.</p>
       {toYourself && <p className="max-w-prose text-sm text-muted-foreground">Nothing from a Practice Workspace reaches anyone but you; each way is off until you switch it on.</p>}
+      {toYourself && <PracticeChatNotice />}
       {toYourself && <PracticeSamples />}
       {optedOut && <OptedOutNote />}
       {apps.length === 0 && <p className="text-sm text-muted-foreground">No chat channel is set up for you here. Messages that Ziffr sends you appear in the Outbox.</p>}
