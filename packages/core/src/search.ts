@@ -65,13 +65,18 @@ function matching(metrics: readonly Metric[], terms: readonly string[]): Metric[
   return scored.sort((a, b) => Number(Boolean(a.m.archived_at)) - Number(Boolean(b.m.archived_at)) || a.score - b.score || a.m.name.localeCompare(b.m.name)).map((s) => s.m);
 }
 
+/** The Workspace's Metrics and the parsed query, read together. */
+async function readQuery(ws: string, query: unknown) {
+  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
+  return { metrics, yearStart, today, q: parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst) };
+}
+
 /** Finds Metrics, dashboards, decks, Workflows, people and Groups the person may see by name, "Metric + period" when
  * the words include a period, and the forms of the Metrics they submit; at most MAX_BY_KIND of each, the period
  * results first. A Guest sees only themselves, their own Groups and the Workflows of Metrics shared with them. */
 export async function search(actor: Actor, query: unknown): Promise<SearchResult[]> {
   const ws = actor.workspaceId;
-  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
-  const q = parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst);
+  const { metrics, q, yearStart, today } = await readQuery(ws, query);
   if (!q.all.length) return [];
   // One read of Shares, Groups, dashboards and decks decides all three; the Tag sight and the people are read beside it, once.
   const [{ seen: visible, dashboards, decks }, everyone] = await Promise.all([visibleSight(ws, actor.personId, metrics), peopleIn(ws)]);
@@ -214,8 +219,7 @@ export type Found = { slug: string; name: string; archived: boolean; period: str
 export async function findMetrics(actor: Actor | KeyActor, query: unknown): Promise<Found[]> {
   assertScope(actor, "metrics:read");
   const ws = actor.workspaceId;
-  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
-  const q = parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst);
+  const { metrics, q, yearStart, today } = await readQuery(ws, query);
   if (!q.all.length) return [];
   // A key is a program, served as outside the members: a closed calculated Metric is not even listed to it.
   const visible = actor.key ? await visibleToPrograms(ws, actor.personId, metrics) : await visibleMetricIds(ws, actor.personId, metrics);
