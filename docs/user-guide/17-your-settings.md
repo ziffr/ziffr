@@ -193,7 +193,7 @@ Anyone who has the address sees what it shows, like a View Link. A link ends whe
 
 Open **Your settings** and choose **Profile**. Your profile is how others see you in every Workspace you belong to: a change shows in all of them.
 
-The page has one card for each matter, each with its own **Save** where something can be saved: **Name and colour**, **Email**, **Sign out**, then [In this Workspace](#in-this-workspace) and [Your limits](#your-limits).
+Your own [Practice Workspace](18-installation-settings.md#practice-workspace) has a card here too: open it, start over or delete it. The page has one card for each matter, each with its own **Save** where something can be saved: **Name and colour**, **Email**, **Sign out**, then [In this Workspace](#in-this-workspace) and [Your limits](#your-limits).
 
 | Option | What it does |
 | --- | --- |

@@ -352,6 +352,7 @@ const CASES: Record<string, Case> = {
   "installation-actions:revokeUsageKey": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:makePracticeWorkspace": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:startOverPracticeWorkspace": { outside: "the Installation, not the demo Workspace" },
+  "installation-actions:deletePracticeWorkspace": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:startReplyTest": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:replyTestStatus": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:telegramTestStatus": { outside: "the Installation, not the demo Workspace" },

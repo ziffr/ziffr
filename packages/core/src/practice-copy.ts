@@ -7,9 +7,9 @@ import { randomUUID } from "node:crypto";
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { sendDueReminders, askForMissingValues } from "./questions";
-import { saveDashboardText } from "./dashboards";
+import { createDashboard, saveDashboardText } from "./dashboards";
 import { scanWorkspace } from "./heads-ups";
-import { openNames, openRows } from "./sealed-columns";
+import { insertSealed, openNames, openRows } from "./sealed-columns";
 import { showSnapshot, takeSnapshot } from "./snapshots";
 import { setGroupMember } from "./team";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -174,6 +174,29 @@ async function copyWords(actor: Actor, maps: CopyMaps): Promise<void> {
   if (mine) await setDefaultTheme(actor, mine.id as number);
 }
 
+/** The demo's dashboards that hold Goals widgets (a Goal tile, the Goals overview and the like), which the Workspace Export's
+ * dashboard format does not carry, so the import leaves them out: made again here from the demo's own rows. The Rating Metrics
+ * they draw were carried by the import (maps.metric). Only the demo is read; every write is to the new Workspace. */
+async function copyGoals(actor: Actor, maps: CopyMaps): Promise<void> {
+  const { data: dashboards } = await db().from("dashboards").select("id, name").eq("workspace_id", DEMO_WORKSPACE_ID).order("id");
+  const left = (await openRows("dashboards", DEMO_WORKSPACE_ID, dashboards)).filter((d) => !maps.dashboard.has(Number(d.id)));
+  if (!left.length) return;
+  const { data: rows } = await db().from("widgets").select("dashboard_id, title, template, metric_ids, settings, x, y, w, h").eq("workspace_id", DEMO_WORKSPACE_ID).in("dashboard_id", left.map((d) => Number(d.id))).order("id");
+  const widgets = await openRows("widgets", DEMO_WORKSPACE_ID, rows);
+  for (const d of left) {
+    const mine = widgets.filter((w) => Number(w.dashboard_id) === Number(d.id));
+    if (!mine.some((w) => /^goals?(-|$)/.test(String(w.template)))) continue;
+    const id = await createDashboard(actor, String(d.name));
+    maps.dashboard.set(Number(d.id), id);
+    await insertSealed("widgets", actor.workspaceId, mine.map((w) => ({
+      title: w.title, template: w.template, settings: w.settings, x: w.x, y: w.y, w: w.w, h: w.h,
+      // A Metric with no counterpart is left out, never kept as the demo's.
+      metric_ids: ((w.metric_ids as number[] | null) ?? []).flatMap((m) => maps.metric.get(Number(m)) ?? []),
+      owner_id: actor.personId, dashboard_id: id, saved: false,
+    })));
+  }
+}
+
 /** A Snapshot of each period the demo shows one of, taken from the copy. */
 async function copySnapshots(actor: Actor, maps: CopyMaps): Promise<void> {
   const { data } = await db().from("dashboard_snapshots").select("dashboard_id, kind, period_start, shown_at").eq("workspace_id", DEMO_WORKSPACE_ID).is("deleted_at", null).not("shown_at", "is", null).order("period_start").limit(50);
@@ -221,6 +244,7 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   });
   const actor: Actor = { personId, workspaceId, role: "owner" };
   const maps = await mapsOf(source.labels, written, people, workspaceId);
+  await extra("Goals dashboards", () => copyGoals(actor, maps));
   await copyShares(actor, maps);
   await extra("Stand-ins", () => copyStandIns(actor, maps));
   await extra("Workflows' people", () => copyWorkflowPeople(actor, maps));

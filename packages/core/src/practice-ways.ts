@@ -95,9 +95,10 @@ async function off(actor: Actor, way: SelfWay): Promise<void> {
 export async function switchPracticeWay(actor: Actor, way: unknown, on: boolean): Promise<void> {
   refuseInDemo(actor);
   if (!isWay(way) || !(await itsPerson(actor))) throw new Forbidden("Only the person a Practice Workspace was made for switches this.");
-  // Acts only on the person's own Practice Workspace, which carries no second-factor assurance: the Installation Admin
-  // requirement stays, the aal2 check of the Installation pages does not apply here.
-  if (!(await isInstallationAdmin({ personId: actor.personId }))) throw new Forbidden("Only the person a Practice Workspace was made for switches this.");
+  // Acts only on the person's own Practice Workspace, which carries no second-factor assurance: switching ON still needs an
+  // Installation Admin (messages to oneself stay an Admin matter), the aal2 check of the Installation pages does not apply.
+  // Switching OFF is for the person whatever they are now, so a Practice Workspace can always be deleted (spec 0063).
+  if (on && !(await isInstallationAdmin({ personId: actor.personId }))) throw new Forbidden("Only the person a Practice Workspace was made for switches this.");
   if (!on) {
     await off(actor, way);
   } else {

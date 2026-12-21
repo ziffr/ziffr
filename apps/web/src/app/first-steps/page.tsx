@@ -13,7 +13,7 @@ import { trialWelcome } from "@ziffr/core/trial-welcome";
 import { importOffered } from "@ziffr/core/workspace-import";
 import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
-import { currentActor, myWorkspaces } from "@/lib/viewer";
+import { currentActor, myRealWorkspaces } from "@/lib/viewer";
 import { cleanSlate } from "./clean";
 import { FirstStepsFlow } from "./flow";
 import type { FirstStepsContext } from "./screens/types";
@@ -32,7 +32,7 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
 
   let workspace: FirstStepsContext["workspace"] = null;
   let clean: FirstStepsContext["clean"] = null;
-  if (query.another !== "1" && (await myWorkspaces(personId)).length) {
+  if (query.another !== "1" && (await myRealWorkspaces(personId)).length) {
     const actor = await currentActor();
     // First Steps is the Owner's; an ended trial has only the screen that says so.
     if (actor.role !== "owner" || (await trialEnded(actor.workspaceId))) redirect("/");
@@ -57,7 +57,7 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
     trial: (workspace ? await trialEndsAt(workspace.id) : offer && !offer.refused && offer.words) ? await trialWelcome() : null,
     // Which Organisation the new Workspace joins (names and counts of the person's own Organisations only); makes no Workspace, the server checks a choice again.
     placement: workspace ? null : await newWorkspacePlacement(personId),
-    hasWorkspace: workspace !== null || (await myWorkspaces(personId)).length > 0,
+    hasWorkspace: workspace !== null || (await myRealWorkspaces(personId)).length > 0,
     importOffered: !workspace && importOffered(),
     unsaved: query.unsaved === "1",
   };
