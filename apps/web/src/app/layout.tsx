@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { getPeopleIn, getProfiles } from "@/lib/data";
 import { waitingForYouOnce, pinnedDashboardsOnce, switchableDashboardsOnce, chosenHomeIdOnce } from "@/lib/request-reads";
-import { currentActor, currentWorkspaceId, myWorkspaces, practiceBeingMade, viewerId } from "@/lib/viewer";
+import { currentActor, currentWorkspaceId, myWorkspaces, practiceBeingMade, viewerId, WORKSPACE_COOKIE } from "@/lib/viewer";
 import { isDemo, personFor, sessionUser, SHOWCASE_COOKIE, showcaseVisit } from "@/lib/auth";
 import { showcaseLine, showcaseName, showcasePeople } from "@ziffr/core/showcase-visit";
 import { ShowcaseBar } from "@/components/showcase-bar";
@@ -137,9 +137,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const workspaces = person ? await myWorkspaces(person) : [];
   const asks = await headers();
   const atFirstSteps = asks.get("x-ziffr-first-steps");
-  const starting = startsAWorkspace(user, person, atFirstSteps, workspaces.length);
+  // The same rule as currentWorkspaceId: a Practice Workspace is a Workspace to show only when the person chose it. Counting it
+  // here sent a person who has only that one to the shell, which sent them to /welcome, to First Steps and round again.
+  const chosenWorkspace = (await cookies()).get(WORKSPACE_COOKIE)?.value;
+  const usable = workspaces.filter((w) => !w.practice || w.id === chosenWorkspace);
+  const starting = startsAWorkspace(user, person, atFirstSteps, usable.length);
   if (starting) return <StartPage person={starting}>{children}</StartPage>;
-  if (!demo && !workspaces.length) {
+  if (!demo && !usable.length) {
     // Signed in without a Workspace yet: the Installation's lines still show (the same read as the shell, nothing of a person).
     const lines = user ? fromInstallation(await activeInstallationAnnouncements({ demo: false })) : [];
     return (
