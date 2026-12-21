@@ -43,6 +43,31 @@ describe("the slide editor", () => {
     expect(title()).toBe("1. Summary");
   });
 
+  it("scrolls the strip to the whole selected slide, once it has a size and on Next, not the page", async () => {
+    let resized = () => {};
+    vi.stubGlobal("ResizeObserver", class { constructor(run: () => void) { resized = run; } observe() {} disconnect() {} });
+    // A strip 300 wide with slides 130 apart, which has no size until `laidOut`.
+    let laidOut = false;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const rail = this.closest<HTMLElement>("[data-rail]")!;
+      const left = this === rail ? 0 : [...rail.querySelectorAll("li button")].indexOf(this) * 130 - rail.scrollLeft;
+      return laidOut ? new DOMRect(left, 0, this === rail ? 300 : 120, 0) : new DOMRect();
+    });
+    await show("sl_3");
+    const rail = host.querySelector<HTMLElement>("[data-rail]")!;
+    expect(rail.scrollLeft).toBe(0);
+    laidOut = true;
+    resized();
+    expect(rail.scrollLeft).toBe(260 + 120 - 300 + 8);
+    await press(button("Previous"));
+    await press(button("Previous"));
+    // A browser stops at 0; here the margin goes past it.
+    expect(rail.scrollLeft).toBeLessThanOrEqual(0);
+    expect(window.scrollX).toBe(0);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it("leaves the arrow keys to a field that has focus, and marks a hidden slide", async () => {
     await show("sl_2");
     await key(headline(), "ArrowRight");

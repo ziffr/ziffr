@@ -39,16 +39,24 @@ export function SlideEditor({ slides, edits, drawing, start, partForms, onChange
     window.history.replaceState(window.history.state, "", url);
   };
 
-  // The rail scrolls inside itself to the selected slide; the page stays where it is.
+  // The rail scrolls inside itself to show all of the selected slide; the page stays where it is. It looks again when
+  // the rail or its list changes size, as neither may have its size yet when the page loads with ?slide=.
   useEffect(() => {
     const item = current.current;
     const rail = item?.closest<HTMLElement>("[data-rail]");
     if (!item || !rail) return;
-    const [i, r] = [item.getBoundingClientRect(), rail.getBoundingClientRect()];
-    if (i.top < r.top) rail.scrollTop -= r.top - i.top + 8;
-    else if (i.bottom > r.bottom) rail.scrollTop += i.bottom - r.bottom + 8;
-    if (i.left < r.left) rail.scrollLeft -= r.left - i.left + 8;
-    else if (i.right > r.right) rail.scrollLeft += i.right - r.right + 8;
+    const show = () => {
+      const [i, r] = [item.getBoundingClientRect(), rail.getBoundingClientRect()];
+      if (i.top < r.top) rail.scrollTop -= r.top - i.top + 8;
+      else if (i.bottom > r.bottom) rail.scrollTop += i.bottom - r.bottom + 8;
+      if (i.left < r.left) rail.scrollLeft -= r.left - i.left + 8;
+      else if (i.right > r.right) rail.scrollLeft += i.right - r.right + 8;
+    };
+    show();
+    const sized = new ResizeObserver(show);
+    sized.observe(rail);
+    if (rail.firstElementChild) sized.observe(rail.firstElementChild);
+    return () => sized.disconnect();
   }, [at]);
 
   useEffect(() => {

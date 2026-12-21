@@ -296,7 +296,7 @@ export function tableCardsProblem({ cards, repeat }: TableSlideOptions, count: n
 
 /** What is wrong with a chart of `count` Metrics under these options: its Metrics are one each of up to 2 charts, or
  * those of one chart with a filled part or a reference line. */
-export function chartMetricsProblem({ part, reference, form, side, lead, rest, ask, reads, leadLast, bridge }: ChartSlideOptions, count: number): { field: "options.part" | "options.side" | "metrics"; message: string } | null {
+export function chartMetricsProblem({ part, reference, form, side, lead, rest, ask, reads, leadLast, bridge }: ChartSlideOptions, count: number): { field: "options.part" | "options.reference" | "options.side" | "metrics"; message: string } | null {
   if (bridge) {
     if (part || reference || (form !== undefined && form !== "columns") || side !== undefined || lead || rest !== undefined) return { field: "options.side", message: "cannot be set with “bridge”, which draws columns under its own cards." };
     return count >= 3 && count <= L.cards ? null : { field: "metrics", message: `must list 3 to ${L.cards} Metrics: the one bridged, those added and the one taken away.` };
@@ -311,6 +311,7 @@ export function chartMetricsProblem({ part, reference, form, side, lead, rest, a
     return count === wanted ? null : { field: "metrics", message: `must list ${wanted} Metrics: the chart's, its part if it has one, then those beside it, then those only read.` };
   }
   if (part && (form !== undefined && form !== "columns")) return { field: "options.part", message: "needs columns: a line has no part to fill." };
+  if (reference && (form === "ranked" || form === "shares")) return { field: "options.reference", message: "needs columns or a line: a chart of one period has no reference line." };
   const extra = Number(part ?? false) + Number(reference ?? false);
   if (!extra && count > 2) return { field: "metrics", message: "lists at most 2 Metrics, a chart each, unless “part” or “reference” is on." };
   if (extra && count !== 1 + extra) return { field: "metrics", message: `must list ${1 + extra} Metrics: the chart's, then its part and its reference as the options say.` };
