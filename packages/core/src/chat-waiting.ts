@@ -83,10 +83,20 @@ export async function waitingAnswer(actor: Actor, language: Language): Promise<C
   ].join("\n"));
 }
 
+/** The plain refusals the core's changes give (tasks, replies, closing, approving, sending back); a message not matching one is never sent on. */
+const KNOWN_REFUSALS: RegExp[] = [
+  /^That task is not open, or it is not yours\.$/,
+  /^You have (?:asked|closed) \d+ questions and tasks today(?: this way)?; try again tomorrow\.$/,
+  /^An Approval is closed by deciding it: approve it or send it back\.$/,
+  /^A checklist task is closed by its Assignee ticking it off\.$/,
+  /^Only the people on this thread can reply\.$/,
+];
+
 /** A refusal of the core in plain words; anything unexpected becomes one fixed sentence (nothing of the fault leaves). */
 function refusalWords(e: unknown, language: Language): string {
   if (e instanceof Forbidden && e.message === "Forbidden") return say(language, "That is not yours to change, or it is done.", "Das darfst du nicht ändern, oder es ist schon erledigt.");
-  if (e instanceof Refused || (e instanceof Error && e.constructor === Error)) return e.message;
+  // Only messages the core is known to give for these changes are passed on; anything else is the generic sentence below.
+  if ((e instanceof Refused || (e instanceof Error && e.constructor === Error)) && KNOWN_REFUSALS.some((k) => k.test(e.message))) return e.message;
   return say(language, "That did not work. Nothing was changed; check it in Ziffr.", "Das hat nicht geklappt. Es wurde nichts geändert; prüfe es in Ziffr.");
 }
 
@@ -114,11 +124,17 @@ export async function actOnWaiting(actor: Actor, app: ActingChat, text: string, 
   if ("body" in cmd) {
     const body = plainWords(cmd.body).trim().slice(0, cmd.verb === "send_back" ? MAX_REASON : 1000);
     if (!body) return wrong("Add the words after the number.", "Schreib deine Worte hinter die Nummer.");
-    if (cmd.verb === "reply") {
-      if (item.kind === "approval") return wrong("An approval is decided with approve or send back.", "Eine Freigabe entscheidest du mit genehmigen oder zurückgeben.");
-      return run(() => reply(actor, item.actionId, body, null, source), "Replied", "Geantwortet");
+    if (cmd.verb === "reply" && item.kind === "approval") return wrong("An approval is decided with approve or send back.", "Eine Freigabe entscheidest du mit genehmigen oder zurückgeben.");
+    if (cmd.verb === "send_back" && item.kind !== "approval") return wrong("Only an approval can be sent back.", "Nur eine Freigabe kannst du zurückgeben.");
+    // Words go only after a yes. The yes carries the Action id and the exact words (nothing is kept in between), and the act goes to
+    // THAT Action: a number the list has shifted under is never re-read, and the item must still be on this person's list.
+    if (!cmd.confirmed) {
+      const en = cmd.verb === "reply" ? "Reply to" : "Send back";
+      const de = cmd.verb === "reply" ? "Antworten auf" : "Zurückgeben:";
+      const verb = cmd.verb === "reply" ? "reply" : "send back";
+      return plain(say(language, `${en} "${item.words}" with: ${body}\nSend "yes ${verb} ${item.actionId} ${body}" to do it.`, `${de} "${item.words}" mit: ${body}\nSchick "ja ${verb} ${item.actionId} ${body}", um es zu tun.`));
     }
-    if (item.kind !== "approval") return wrong("Only an approval can be sent back.", "Nur eine Freigabe kannst du zurückgeben.");
+    if (cmd.verb === "reply") return run(() => reply(actor, item.actionId, body, null, source, false), "Replied", "Geantwortet");
     return run(() => sendValueBack(actor, item.actionId, body, source), "Sent back", "Zurückgegeben");
   }
   if (cmd.verb === "done") {

@@ -17,7 +17,7 @@ const at = (text: string) => { const r = route(text); return r.step === 3 ? r.ki
 describe("routeMessage", () => {
   it.each([
     ["undo", "2:undo"], ["help", "2:help"], ["hilfe", "2:help"], ["/help", "2:help"], ["stop", "2:stop"],
-    ["what is waiting for me", "2:waiting"], ["my tasks", "2:waiting"], ["was wartet auf mich", "2:waiting"], ["done 2", "2:act"], ["reply 1 on it", "2:act"], ["send back 3 check the date", "2:act"], ["yes approve 4711", "2:act"], ["round-up", "2:round_up"], ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
+    ["what is waiting for me", "2:waiting"], ["my tasks", "2:waiting"], ["was wartet auf mich", "2:waiting"], ["done 2", "2:act"], ["reply 1 on it", "2:act"], ["send back 3 check the date", "2:act"], ["yes approve 4711", "2:act"], ["yes reply 4711 it was the price", "2:act"], ["ja send back 4711 check the date", "2:act"], ["round-up", "2:round_up"], ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
     ["how can you help me", "2:help"], ["How can you help me?", "2:help"], ["what can you do", "2:help"], ["was kannst du", "2:help"], ["Was kannst du?", "2:help"], ["wie kannst du mir helfen", "2:help"],
     ["which metrics do i have", "2:my_metrics"], ["list my metrics", "2:my_metrics"], ["my metrics", "2:my_metrics"], ["welche Metriken habe ich?", "2:my_metrics"], ["meine Metriken", "2:my_metrics"],
     ["forget this", "2:forget"], ["Forget that!", "2:forget"], ["forget everything", "2:forget"], ["forget our conversation.", "2:forget"], ["start over", "2:forget"],

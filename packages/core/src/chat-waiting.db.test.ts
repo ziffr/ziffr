@@ -80,9 +80,24 @@ describe("acting on waiting items from chat", () => {
     expect((await db().from("actions").select("status").eq("id", task).single()).data?.status).toBe("open");
     expect(await said(actor, `yes done ${task}`, "telegram")).toMatch(/Marked done: .*Send the report/);
     expect((await db().from("actions").select("status").eq("id", task).single()).data?.status).not.toBe("open");
-    expect(await said(actor, "reply 1 yes, it is right")).toMatch(/Replied: .*Is this right\?/);
+    expect(await said(actor, "reply 1 yes, it is right")).toMatch(/Reply to .*Is this right\?.*yes reply \d+ yes, it is right/s);
     // the Task is no longer waiting, so a stale confirm is refused in plain words
     expect(await said(actor, `yes done ${task}`)).toContain("not on your list any more");
+  });
+
+  it("asks for a yes before reply words go out, acts on the Action id even when the list shifts, and never as another person", async () => {
+    const { w, ann, sara, revenue } = await scene();
+    const q = await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Why did churn jump?", kind: "question" });
+    const actor = w.actor(ann, "member");
+    const confirm = await said(actor, "reply 1 it was the price change");
+    expect(confirm).toContain(`yes reply ${q} it was the price change`);
+    // a new item arrives first, so number 1 now names another item; the yes still goes to the first one
+    await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Send the report", kind: "task" });
+    expect(await said(actor, "waiting")).toMatch(/1\. .*Send the report/);
+    expect(await said(w.actor(sara, "owner"), `yes reply ${q} sneaky`)).toContain("not on your list any more");
+    expect(await said(actor, `yes reply ${q} it was the price change`)).toMatch(/Replied: .*Why did churn jump\?/);
+    // another person's yes, and an id that is no longer waiting, are refused
+    expect(await said(actor, `yes reply 999999 hello`)).toContain("not on your list any more");
   });
 
   it("refuses a number that names nothing, a wrong verb for the item and an id that is not on the person's list", async () => {

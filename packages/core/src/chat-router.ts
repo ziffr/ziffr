@@ -141,7 +141,8 @@ export const isGreeting = (text: string): boolean => text !== "" && text.length 
 export type ActCommand =
   | { verb: "done" | "close" | "approve"; n: number; confirmed: false }
   | { verb: "done" | "close" | "approve"; id: number; confirmed: true }
-  | { verb: "reply" | "send_back"; n: number; body: string };
+  | { verb: "reply" | "send_back"; n: number; body: string; confirmed: false }
+  | { verb: "reply" | "send_back"; id: number; body: string; confirmed: true };
 
 const VERBS: [RegExp, ActCommand["verb"]][] = [
   [/^(?:done|erledigt)$/i, "done"],
@@ -151,6 +152,9 @@ const VERBS: [RegExp, ActCommand["verb"]][] = [
 /** Reads the fixed words of an act on the waiting list ("done 2", "close 3", "approve 1", "reply 2 text", "send back 1 text", "yes done 4711"), or null. Pure. */
 export function readActCommand(text: string): ActCommand | null {
   const t = clean(text).slice(0, 700);
+  // "yes reply 4711 <words>": the confirm carries the Action id and the exact words, so nothing is kept between the two messages.
+  const yesWords = /^(?:yes|ja)\s+(?:(reply|antworten?)|(send back|zur(?:ü|ue)ckgeben|zur(?:ü|ue)ckschicken))\s+(\d{1,15})\s+([\s\S]{1,500})$/i.exec(t);
+  if (yesWords) return { verb: yesWords[1] ? "reply" : "send_back", id: Number(yesWords[3]), body: yesWords[4].trim(), confirmed: true };
   const yes = /^(?:yes|ja)\s+(\S+)\s+(\d{1,15})[\s!.]*$/i.exec(t);
   if (yes) {
     const verb = VERBS.find(([re]) => re.test(yes[1]))?.[1];
@@ -162,7 +166,7 @@ export function readActCommand(text: string): ActCommand | null {
     if (verb === "done" || verb === "close" || verb === "approve") return { verb, n: Number(one[2]), confirmed: false };
   }
   const words = /^(?:(reply|antworten?)|(send back|zur(?:ü|ue)ckgeben|zur(?:ü|ue)ckschicken))\s+(\d{1,3})\s+([\s\S]{1,500})$/i.exec(t);
-  if (words) return { verb: words[1] ? "reply" : "send_back", n: Number(words[3]), body: words[4].trim() };
+  if (words) return { verb: words[1] ? "reply" : "send_back", n: Number(words[3]), body: words[4].trim(), confirmed: false };
   return null;
 }
 
