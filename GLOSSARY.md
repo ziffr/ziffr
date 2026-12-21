@@ -385,7 +385,7 @@ A starting point for a new dashboard: its widgets with their views, settings, wo
 _Avoid_: Preset, blueprint, starter dashboard
 
 **Content**:
-Everything people made in a Workspace, seen in one list on the Content page (Dashboards, Decks, View Links, Snapshots, Deck Templates, Findings), with bulk changes: revoke View Links, hand over, delete Decks and Deck Templates after downloading a record first. It gives nobody more to see: what the person may not see is only counted per owner. A Member opens "My content", only their own. Not a file store, and not Metrics.
+Everything people made in a Workspace, seen in one list on the Content page (Dashboards, Decks, View Links, Snapshots, Deck Templates, Findings), one row per dashboard, deck or Deck Template with its Findings, Snapshots and View Links under it, with bulk changes: revoke View Links, hand over, delete Decks and Deck Templates after downloading a record first. It gives nobody more to see: what the person may not see is only counted per owner. A Member opens "My content", only their own. Not a file store, and not Metrics.
 _Avoid_: Assets, library items, objects
 
 **Deck Template**:
