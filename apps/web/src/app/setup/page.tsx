@@ -1,6 +1,5 @@
-// The Setup Guide's page (spec 0052, spec 0067; GLOSSARY: Setup Guide, Business Function): a Member's two steps, About
-// you and Ways in and out. Owners and Admins have none and are sent on to where the step they asked for lives now; a Guest
-// and the demo go to the app. Only the viewer's own steps and what they may answer are read: the Workspace's answers
+// The Setup Guide's page (spec 0052, spec 0067; GLOSSARY: Setup Guide, Business Function): the steps for every role: About
+// you, Ways in and out and Connect a chat app. A Guest and the demo go to the app. Only the viewer's own steps and what they may answer are read: the Workspace's answers
 // read-only, and never another person's function.
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -14,7 +13,8 @@ import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { myBusinessFunction } from "@ziffr/core/business-function";
 import { INDUSTRY_LABEL, REVENUE_LABEL, SEGMENT_LABEL, type WorkspaceProfile } from "@ziffr/core/workspace-profile";
 import { waysInAndOut } from "@ziffr/core/ways-in-and-out";
-import { managersSetupTarget } from "@/lib/home-redirect";
+import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
+import { ChatStep } from "./chat-step";
 import { StepBar } from "./step-bar";
 import { STEP_INFO } from "./step-info";
 import { AboutYouMember } from "./about-you";
@@ -41,8 +41,8 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   if (await isDemo()) redirect("/");
   const actor = await currentActor();
   const asked = (await searchParams).step;
-  // Owners and Admins have no guide. The address is only compared with two fixed words: nothing from it is followed.
-  if (actor.role === "owner" || actor.role === "admin") redirect(managersSetupTarget(asked));
+  // The address is only compared with fixed words: nothing from it is followed. The team page lives on its own.
+  if (asked === "team" && (actor.role === "owner" || actor.role === "admin")) redirect("/team");
   const guide = await setupGuide(actor);
   // A Guest has none; so does anyone for whom the core says there is no guide.
   if (!guide) redirect("/");
@@ -50,21 +50,25 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   await markSetupGuideSeen(actor);
   const ids = guide.steps.map((s) => s.id);
   const current: SetupStepId = (SETUP_STEPS as readonly string[]).includes(asked ?? "") ? (asked as SetupStepId) : (guide.next ?? ids[0]);
+  // The first-numbers step lives on its own page: a Owner who asks for it goes there.
+  if (current === "numbers") redirect(FIRST_STEPS_PATH);
   const info = STEP_INFO[current];
 
   let body: React.ReactNode;
   if (current === "about") {
     const [fn, profile] = await Promise.all([myBusinessFunction(actor), workspaceProfile(actor)]);
     body = <AboutYouMember answers={answersOf(profile)} businessFunction={fn} following="ways" />;
+  } else if (current === "chat") {
+    body = <ChatStep manager={actor.role === "owner" || actor.role === "admin"} />;
   } else {
-    body = <WaysInAndOutStep data={await waysInAndOut(actor)} following={null} />;
+    body = <WaysInAndOutStep data={await waysInAndOut(actor)} following="chat" />;
   }
 
   // The phone note comes once, before step 1, for someone who has not done or skipped About you yet.
   const first = current === "about" && guide.steps.some((s) => s.id === "about" && !s.ticked && !s.skipped);
   return (
     <PhoneNoteGate first={first}>
-      <PageHeader title="Set up your account" keepOnPhone sub="Two short steps. Each can be skipped, and you can go to Ziffr at any time.">
+      <PageHeader title="Set up your account" keepOnPhone sub="A few short steps. Each can be skipped, and you can go to Ziffr at any time.">
         <Link href="/" className={buttonVariants({ variant: "outline", size: "sm" })}>Go to Ziffr</Link>
       </PageHeader>
       <div className="layout-reading">

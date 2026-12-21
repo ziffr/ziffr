@@ -121,7 +121,7 @@ Set these where the app runs. `.env.example` has them all with a comment each.
 | `ZIFFR_ORGANISATION_ADMIN` | `true` to switch on the Organisation Admin screens; meant for hosted Ziffr, off unless set, and a License cannot switch it on; or choose on the Installation settings page |
 | `ZIFFR_BILLING_AT_ORGANISATION` | `true` to let the Organisation's Billing Owner pay for the Plan and tell the other Organisation Admins about problems; meant for hosted Ziffr, off unless set; or choose on the Installation settings page |
 | `ZIFFR_TIPS` | `true` to offer Tips by email to people who say yes; off unless set; or choose on the Installation settings page |
-| `ZIFFR_WELCOME_MAIL` | `true` to send one welcome email to each new person; off unless set; meant for hosted Ziffr (it links Ziffr's own guide and YouTube channel); or choose on the Installation settings page |
+| `ZIFFR_WELCOME_MAIL` | `true` to send one welcome email to each new person; off unless set; meant for hosted Ziffr (it links Ziffr's own guide and YouTube channel; it also sends the two reminder emails to finish setting up, after 2 and 7 days); or choose on the Installation settings page |
 | `ZIFFR_TRIAL_SUMMARY` | hosted Ziffr only: `true` to email the Installation Admins a daily summary of new trials; off unless set; or choose on the Installation settings page |
 | `ZIFFR_FEEDBACK_PER_DAY` | The most feedback the whole Installation takes in 24 hours, central version (ziffr.net) only; 20 to 100,000, `200` unless set; or choose on the Installation settings page |
 | `ZIFFR_USER_GUIDE_URL` | Where the app's "User guide" link leads, if your team keeps its guide elsewhere; without it, Ziffr's own guide at `/guide` ([user guide](../user-guide/README.md)) |
@@ -417,7 +417,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_TIPS` | Tips by email | `true`, `false` | Offered: Home asks each Owner, Admin and Member once, after their first value, and the Emails page has the switch. Only a person's own yes counts, unless Tips are on by default in trials; never the demo, Guests or Contacts. Empty: off. |
 | `ZIFFR_TIPS_DEFAULT_FOR_TRIALS` | Tips on by default in trials | `true`, `false` | Meant for hosted Ziffr, and only while Tips are offered. On by default: Owners, Admins and Members of a running trial get Tips unless they said no or stopped Ziffr's emails; the sign-in and joining pages say so. Check what your law asks first. Empty: only after a yes. |
 | `ZIFFR_TIPS_MAIL_FROM` | Sender of Tips | `Ziffr Tips <tips@example.com>` | An address only for Tips, so that a complaint about one does not hurt the emails that ask for numbers. Your mail server must be allowed to send as it. Empty: the usual sender. |
-| `ZIFFR_WELCOME_MAIL` | Welcome email | `true`, `false` | Meant for hosted Ziffr: it links Ziffr's own user guide and YouTube channel. Sent: one email to each new Owner, Admin and Member who signs up from now on, never to people who are already here, the demo or Guests. Empty: off. |
+| `ZIFFR_WELCOME_MAIL` | Welcome email | `true`, `false` | Meant for hosted Ziffr: it links Ziffr's own user guide and YouTube channel. Sent: one email to each new Owner, Admin and Member who signs up from now on, never to people who are already here, the demo or Guests. It also switches on the two reminder emails to finish setting up (after 2 and 7 days, each with a stop link). Empty: off. |
 
 **Organisations**
 

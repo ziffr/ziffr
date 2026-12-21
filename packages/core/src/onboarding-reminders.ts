@@ -21,8 +21,9 @@ import { unsubscribeSigner } from "./unsubscribe-token";
 import { welcomeMailSwitchedOn } from "./welcome-mail-switch";
 
 const DAY = 86_400_000;
-/** The app reminds from this many days after the sign-in, and at most this many times. */
+/** The app reminds from this many days after the sign-in. */
 export const REMIND_FROM_DAYS = 2;
+/** And at most this many times in all. */
 export const REMIND_AT_MOST = 3;
 /** A new reminder comes at least this long after the last; within the shorter window it still counts as the same visit. */
 const NEW_AFTER_MS = 20 * 3_600_000;
