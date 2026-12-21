@@ -138,7 +138,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           </section>
         )}
 
-        <div className="mt-9"><CalendarLink link={link} demo={demo} /></div>
+        {(groups.length > 0 || filtered) && <div className="mt-9"><CalendarLink link={link} demo={demo} /></div>}
       </div>
     </>
   );

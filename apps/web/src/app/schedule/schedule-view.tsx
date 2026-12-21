@@ -73,6 +73,7 @@ export function ScheduleView(props: {
           <p className="font-medium">Nothing is scheduled for you</p>
           <p className="mx-auto mt-1 max-w-prose text-sm text-muted-foreground">Requests for values, and what you asked of others, appear here as they come up, soonest first.</p>
           <Link href="/metrics" className={buttonVariants({ variant: "outline", className: "mt-4 min-h-11" })}>See your Metrics</Link>
+          {props.mine && <p className="mt-3 text-sm"><Link href={props.mineHref} className="inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-[3px]">Include what others have scheduled</Link></p>}
         </div>
       )}
       {!bare && <>
@@ -83,7 +84,8 @@ export function ScheduleView(props: {
       <p className="mt-2.5 text-[13px] text-muted-foreground">The rest is what is coming, soonest first.</p>
       </>}
 
-      <div className={cn("flex flex-wrap items-center gap-x-5 text-[13px] text-muted-foreground", bare ? "mt-4" : "mt-7")}>
+      {!bare && <>
+      <div className="mt-7 flex flex-wrap items-center gap-x-5 text-[13px] text-muted-foreground">
         <Link href={props.mineHref} role="switch" aria-checked={props.mine} className="inline-flex min-h-11 items-center gap-2.5">
           <span aria-hidden className={cn("relative h-5 w-[34px] flex-none rounded-full border", props.mine ? "border-foreground bg-foreground" : "border-[var(--input)]")}>
             <span className={cn("absolute top-[2px] size-[14px] rounded-full", props.mine ? "left-4 bg-background" : "left-0.5 bg-[var(--input)]")} />
@@ -107,6 +109,7 @@ export function ScheduleView(props: {
           <noscript><Button type="submit" variant="outline" className="min-h-11">Show</Button></noscript>
         </form>
       )}
+      </>}
 
       {showPast && (
         <section aria-label="What happened" className="mt-9">
