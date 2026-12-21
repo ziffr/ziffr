@@ -1,6 +1,6 @@
 "use client";
-// The deck page of a deck Ziffr makes (GLOSSARY: Deck, Slide, Theme; spec 0069): its slides as compact cards to show or
-// hide, give an own headline and answer, and one Look panel for the design, emphasis, App Content, fonts and footer. What a
+// The deck page of a deck Ziffr makes (GLOSSARY: Deck, Slide, Theme; spec 0069): one slide at a time in the slide editor,
+// to show or hide, give an own headline and answer, and one Look panel for the design, emphasis, App Content, fonts and footer. What a
 // Viewer sees is only the presentation, so this page is for the owner and Editors. The header has one main action,
 // Present, then Share and View links (the owner's), Export and a ⋯ menu. Words typed here are saved as they are typed
 // (after a short pause), by the same server actions as before; the owner also deletes the deck from ⋯. It sends changes,
@@ -28,8 +28,9 @@ import { shown, unwrap } from "@/lib/action-error";
 import { DOWNLOAD_KINDS, useDeckDownload } from "@/decks/file/download-deck";
 import { slideFontsHrefs } from "@/decks/slides/fonts";
 import { DESIGN_WORDS, LookPanel } from "@/decks/slides/look-panel";
-import { chartChoices, SlideCard, type ChartEdit, type SlideEdit } from "@/decks/slides/slide-card";
-import { TYPE_WORDS } from "@/decks/slides/type-words";
+import { chartChoices, type ChartEdit, type SlideEdit } from "@/decks/slides/slide-card";
+import type { PartForm } from "@ziffr/core/deck-drawing/slides/parts-chart";
+import { SlideEditor } from "@/decks/slides/slide-editor";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 import { themeFor } from "@ziffr/core/themes";
 import type { Theme } from "@ziffr/core/types";
@@ -38,7 +39,7 @@ import type { ComponentProps } from "react";
 import { MAX_OFFERED_PER_DECK } from "@ziffr/core/offered-limits";
 import { DeleteDeckDialog } from "../delete-deck";
 
-type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; tooMany?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null };
+type Props = { id: number; name: string; footer: string | null; themeId: number | null; themes: Theme[]; canAddThemes?: boolean; fontSet?: string | null; teamFontSet?: string; description: DeckDescription; drawing: DeckDrawing | null; leftOut: number; offeredGone?: number; tooMany?: number; sharing?: Sharing | null; asTemplate?: AsTemplate | null; startSlide?: string; partForms?: Record<string, PartForm[]> };
 /** What saving the deck as a Deck Template needs; sent to its owner only. */
 type AsTemplate = Pick<ComponentProps<typeof SaveMadeDeckDialog>, "metrics" | "existing">;
 
@@ -52,7 +53,7 @@ const OPENER = "inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-co
 const SAVE_AFTER_MS = 900;
 
 /** The deck as an owner or Editor sees it. */
-export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, tooMany = 0, sharing = null, asTemplate = null }: Props) {
+export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, fontSet = null, teamFontSet, description, drawing, leftOut, offeredGone = 0, tooMany = 0, sharing = null, asTemplate = null, startSlide, partForms }: Props) {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -123,7 +124,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
     const same = e.hidden === s.hidden && e.headline.trim() === (s.headline ?? "") && e.answers.every((t, i) => t.replace(/\r\n?/g, "\n").trim() === s.answers[i]!.text);
     // Of the chart only what was changed is sent.
     const stored = chartChoices(s);
-    const chart = Object.fromEntries(Object.entries(e.chart ?? {}).filter(([key, value]) => value !== stored?.[key as keyof ChartEdit]));
+    const chart = Object.fromEntries(Object.entries(e.chart ?? {}).filter(([key, value]) => value !== stored?.[key as keyof ChartEdit] && !(key === "target" && e.chart?.form === "table")));
     return same && !Object.keys(chart).length ? [] : [{ id: s.id, hidden: e.hidden, headline: e.headline.trim() || null, answers: s.answers.map((a, i) => ({ question: a.question, text: e.answers[i] ?? "" })), ...chart }];
   });
   const unsaved = slides.length > 0 || design !== description.design || emphasis !== description.emphasis || deckName.trim() !== name || deckFooter.trim() !== (footer ?? "");
@@ -255,11 +256,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
         fonts={<FontsPicker stacked value={fontSet} tokens={theme?.tokens} teamDefault={teamFontSet} onChange={(key) => redrawn(setDeckFontSet(id, key))} />}
       />
 
-      <ol className="grid gap-4 max-md:pb-20">
-        {description.slides.map((s, i) => (
-          <SlideCard key={s.id} number={i + 1} typeName={TYPE_WORDS[s.type] ?? s.type} slide={s} edit={edits[s.id]!} drawn={drawing?.slides.find((d) => d.id === s.id && !d.part) ?? null} look={drawing?.look ?? null} onChange={(change) => set(s.id, change)} />
-        ))}
-      </ol>
+      <SlideEditor slides={description.slides} edits={edits} drawing={drawing} start={startSlide} partForms={partForms} onChange={set} />
       {dialog}
       {deleting && <DeleteDeckDialog deckId={id} name={name} made onClose={() => setDeleting(false)} />}
     </div>

@@ -36,7 +36,7 @@ function rolesOf(slide: SlideSource, metrics: Metric[]) {
 function refusal(slide: SlideSource, metrics: Metric[]): string | null {
   const { part, reference, expected } = rolesOf(slide, metrics);
   if (metrics.length !== expected) return "A chart slide shows one or two Metrics, or one with a part, a reference or both.";
-  if (slide.options.part === true && slide.options.form === "line") return "A line has no part to fill: this chart needs columns.";
+  if (slide.options.part === true && slide.options.form !== undefined && slide.options.form !== "columns") return "A line has no part to fill: this chart needs columns.";
   const main = metrics[0]!;
   for (const other of [part, reference]) {
     if (!other) continue;
@@ -92,11 +92,11 @@ export const chartSlide: SlideType<ChartContent> = {
     const headline = headlineOf(subjectOf(charted), listed.data, deck.today);
     const options = { count: periodCount(slide), form: slide.options.form, target: slide.options.target !== false, change: charted.length === 1, part, reference };
     const charts = charted.map((m) => trendOf(m, listed.data, options));
-    if (charts.every((c) => !c.spec)) return { headline, source, cannot: charts.map((c) => c.empty).join(" ") };
+    if (charts.every((c) => !c.spec && !c.parts)) return { headline, source, cannot: charts.map((c) => c.empty).join(" ") };
     // Two charts have no one main figure.
     const big = charted.length === 1 ? bigNewest(charted[0]!, listed.data) : undefined;
     // A dense design writes one chart's periods out under it and what changed beside it.
-    const detail = deck.dense && charted.length === 1 ? chartDetail(charted[0]!, listed.data, options.count, options.target) : undefined;
+    const detail = deck.dense && charted.length === 1 && charts[0]!.spec ? chartDetail(charted[0]!, listed.data, options.count, options.target) : undefined;
     return { headline, source, big, content: { charts, detail } };
   },
   /** The charts side by side. */

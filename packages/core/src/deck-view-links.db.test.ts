@@ -77,6 +77,27 @@ describe("a live View Link of a made deck", () => {
     }
   });
 
+  it("sends a Breakdown chart the parts of shown Metrics only, the same whatever the chart's form", async () => {
+    const t = await setup();
+    for (const [metricId, label] of [[t.own.id, "Own region"], [t.lent.id, "Unshown region"]] as const) {
+      const value = await t.w.value(metricId, "2026-02-01", 20);
+      const { error } = await db().from("breakdown_rows").insert({ observation_id: value, label, value: 20, position: 0 });
+      if (error) throw new Error(error.message);
+    }
+    // The other Metric stands on no slide that shows, so its parts must not go out.
+    const document = (form: "columns" | "ranked") => ({ ...stored, slides: stored.slides.filter((s) => !s.metrics.includes(t.lent.id)).map((s) => (s.id === t.ownSlide ? { ...s, options: { ...s.options, form } } : s)) });
+    const stored = await t.stored();
+    for (const frozen of [false, true]) {
+      await t.store(document("columns"));
+      const plain = (await openViewLink(await t.link(frozen)))!;
+      await t.store(document("ranked"));
+      const ranked = (await openViewLink(await t.link(frozen)))!;
+      expect(ranked.data.breakdowns).toEqual(plain.data.breakdowns);
+      expect(JSON.stringify(ranked)).toContain("Own region");
+      expect(JSON.stringify(ranked)).not.toContain("Unshown region");
+    }
+  });
+
   it("leaves a slide added after the link was made out, also one about an agreed Metric", async () => {
     const t = await setup();
     const token = await t.link();

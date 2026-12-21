@@ -46,6 +46,24 @@ describe("a form's change of a slide's chart", () => {
   });
 });
 
+describe("a form's change between a chart and a table", () => {
+  const by = { sees: () => true, words: (text: string) => text, today: "2026-11-30" };
+  const chart = { id: "sl_c", type: "chart" as const, metrics: [11], options: { periods: 12, target: false }, headline: null, hidden: false, answers: [] };
+  const deck = { ...made, slides: [chart] };
+  const change = (from: typeof made, form: string) => changedDescription(from, { slides: [{ id: "sl_c", form }] }, by);
+
+  it("keeps the Metrics and the periods, and drops what a table has not", () => {
+    const table = change(deck, "table");
+    expect(table.slides[0]).toMatchObject({ type: "table", metrics: [11], options: { periods: 12 } });
+    expect(table.slides[0]!.options).not.toHaveProperty("target");
+    expect(change(table, "line").slides[0]).toMatchObject({ type: "chart", metrics: [11], options: { periods: 12, form: "line" } });
+  });
+
+  it("refuses a table of a chart that draws more than charts", () => {
+    expect(() => change({ ...deck, slides: [{ ...chart, metrics: [11, 22], options: { part: true } }] }, "table")).toThrow();
+  });
+});
+
 describe("a made deck's description after a Metric's deletion", () => {
   it("is kept as it is when it passes the checks", () => {
     expect(descriptionAfterDeletion(left)).toEqual(left);
