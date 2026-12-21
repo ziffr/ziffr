@@ -13,6 +13,8 @@ create table chat_ask_drafts (
   -- The number the person sends back to say yes, taken from the id; null while a choice is waiting.
   code integer check (code is null or code between 10000 and 99999),
   -- Sealed: what is to be sent (the person, the Metric, the period, the words) or what the choice is between.
+  -- The person being asked, once known (also inside the sealed words): lets erasing that person delete the draft.
+  asked_id text references profiles(id) on delete cascade,
   args text not null check (octet_length(args) <= 20000),
   state text not null default 'open' check (state in ('open', 'sent', 'ended')),
   created_at timestamptz not null default now(),
@@ -32,3 +34,27 @@ on conflict (table_name) do nothing;
 -- Erasing a person (spec 0071) deletes their drafts; the table is left out of an export on purpose: ten minutes of sealed words, then a day.
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('chat_ask_drafts', 'person_id', 'erased', 'row');
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('chat_ask_drafts', 'asked_id', 'erased', 'row');
+
+-- Retention: the same job as the Chat Proposals deletes drafts past their day (function as it was in 20270814090000, with one more delete).
+create or replace function chat_proposals_expire() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r record;
+  v_ended jsonb := '[]'::jsonb;
+  v_deleted integer;
+begin
+  for r in select id, workspace_id, person_id, kind, state from chat_proposals where state in ('open', 'preparing') and expires_at <= now() order by expires_at for update skip locked loop
+    perform chat_proposal_give_back(r.id);
+    update chat_proposals set state = case when r.state = 'open' then 'expired' else 'not_shown' end, decided_at = now() where id = r.id;
+    v_ended := v_ended || jsonb_build_object('id', r.id, 'workspace_id', r.workspace_id, 'person_id', r.person_id, 'kind', r.kind, 'was', r.state);
+  end loop;
+  update chat_proposals set state = 'failed', decided_at = now() where state = 'running' and expires_at <= now() - interval '1 hour';
+  delete from chat_proposals where delete_after < now() and state in ('confirmed', 'declined', 'expired', 'replaced', 'refused', 'not_shown', 'failed');
+  get diagnostics v_deleted = row_count;
+  delete from chat_ask_drafts where delete_after < now();
+  return jsonb_build_object('ended', v_ended, 'deleted', v_deleted);
+end $$;
+revoke all on function chat_proposals_expire() from public, anon, authenticated;
+grant execute on function chat_proposals_expire() to service_role;

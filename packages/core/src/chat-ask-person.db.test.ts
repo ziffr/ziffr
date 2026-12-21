@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { askPersonInChat } from "./chat-ask-person";
 import { db } from "./db";
+import { expireChatProposals } from "./chat-proposal-expiry";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -72,9 +73,56 @@ describe("askPersonInChat", () => {
   it("refuses a Guest, an unknown person for a Task, and a Workspace with Chat writes off", async () => {
     const s = await setup();
     const guest = await s.w.person("guest");
-    expect(text(await askPersonInChat(s.w.actor(guest, "guest"), "slack", "ask Anna about Cost", "en"))).toContain("Guest");
+    expect(text(await askPersonInChat(s.w.actor(guest, "guest"), "slack", "give Anna a task to add a note", "en"))).toContain("can't find that person");
     expect(text(await askPersonInChat(s.actor, "slack", "give Zed a task to add a note", "en"))).toContain("can't find that person");
     await db().from("workspace_model_keys").insert({ workspace_id: s.w.id, provider: "anthropic", model_key: "x".repeat(40), last_four: "abcd", chat_writes: false });
     expect(text(await askPersonInChat(s.actor, "slack", "ask Anna about Cost", "en"))).toContain("switched off");
+  });
+
+  it("lets a message that names nobody go on to the model, also for a Guest or with Chat writes off", async () => {
+    const s = await setup();
+    const guest = await s.w.person("guest");
+    expect(await askPersonInChat(s.w.actor(guest, "guest"), "slack", "ask how revenue went", "en")).toBeNull();
+    await db().from("workspace_model_keys").insert({ workspace_id: s.w.id, provider: "anthropic", model_key: "x".repeat(40), last_four: "abcd", chat_writes: false });
+    expect(await askPersonInChat(s.actor, "slack", "ask how revenue went", "en")).toBeNull();
+    expect(text(await askPersonInChat(s.actor, "slack", "ask Anna about Cost", "en"))).toContain("switched off");
+  });
+
+  it("refuses a pick when Chat writes went off meanwhile", async () => {
+    const s = await setup();
+    expect(text(await askPersonInChat(s.actor, "slack", "ask Anna how it is going", "en"))).toContain("1. Cost");
+    await db().from("workspace_model_keys").insert({ workspace_id: s.w.id, provider: "anthropic", model_key: "x".repeat(40), last_four: "abcd", chat_writes: false });
+    expect(text(await askPersonInChat(s.actor, "slack", "pick 1", "en"))).toContain("switched off");
+  });
+
+  it("answers try again, not many requests, when two requests cross", async () => {
+    const s = await setup();
+    const both = await Promise.all([1, 2, 3, 4].map(() => askPersonInChat(s.actor, "slack", "ask Anna about Cost", "en")));
+    const words = both.map(text);
+    expect(words.some((w) => w.includes("many requests"))).toBe(false);
+    for (const w of words) expect(w).toMatch(/yes send|try again/i);
+    const { count } = await db().from("chat_ask_drafts").select("id", { count: "exact", head: true }).eq("person_id", s.owner).eq("state", "open");
+    expect(count).toBe(1);
+  });
+
+  it("confirms only in the chat app the request was made in", async () => {
+    const s = await setup();
+    const c = code(text(await askPersonInChat(s.actor, "slack", "ask Anna about Cost", "en")))!;
+    expect(text(await askPersonInChat(s.actor, "telegram", `yes send ${c}`, "en"))).toContain("can't find");
+    expect(await actions(s.w.id)).toHaveLength(0);
+    expect(text(await askPersonInChat(s.actor, "slack", `yes send ${c}`, "en"))).toContain("Sent to");
+  });
+
+  it("deletes drafts past their day with the Chat Proposals job, and marks the asked person for erasing", async () => {
+    const s = await setup();
+    await askPersonInChat(s.actor, "slack", "ask Anna about Cost", "en");
+    const { data: row } = await db().from("chat_ask_drafts").select("id, asked_id").eq("person_id", s.owner).single();
+    expect(row?.asked_id).toBe(s.anna);
+    await db().from("chat_ask_drafts").update({ delete_after: new Date(Date.now() - 1000).toISOString() }).eq("id", row!.id);
+    await expireChatProposals();
+    const { count } = await db().from("chat_ask_drafts").select("id", { count: "exact", head: true }).eq("id", row!.id);
+    expect(count).toBe(0);
+    const { data: refs } = await db().from("person_references").select("column_name").eq("table_name", "chat_ask_drafts");
+    expect((refs ?? []).map((r) => r.column_name).sort()).toEqual(["asked_id", "person_id"]);
   });
 });

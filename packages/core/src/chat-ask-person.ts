@@ -82,15 +82,16 @@ export async function askInChatRefusal(actor: Actor): Promise<string | null> {
 }
 
 /** Ends the person's waiting draft (if any) and stores a new one; the code is made from its id for a draft to confirm. */
-async function storeDraft(actor: Actor, app: AskChatApp, stage: "pick" | "confirm", args: unknown): Promise<{ id: string; code: number | null } | null> {
+async function storeDraft(actor: Actor, app: AskChatApp, stage: "pick" | "confirm", args: unknown, askedId: string | null = null): Promise<{ id: string; code: number | null } | "again" | null> {
   const since = new Date(now().getTime() - 3_600_000).toISOString();
   const { count } = await db().from(TABLE).select("id", { count: "exact", head: true }).eq("person_id", actor.personId).gte("created_at", since);
   if ((count ?? 0) >= MOST_DRAFTS_PER_HOUR) return null;
   const id = randomUUID();
   await db().from(TABLE).update({ state: "ended" }).eq("person_id", actor.personId).eq("state", "open");
   const code = stage === "confirm" ? confirmCode(id) : null;
-  const { error } = await db().from(TABLE).insert({ id, workspace_id: actor.workspaceId, person_id: actor.personId, app, stage, code, args: await sealArgs(actor.workspaceId, id, args) });
-  if (error) return null;
+  const { error } = await db().from(TABLE).insert({ id, workspace_id: actor.workspaceId, person_id: actor.personId, asked_id: askedId, app, stage, code, args: await sealArgs(actor.workspaceId, id, args) });
+  // The unique open draft per person: two requests at once lose to one another, so the second is told to try again.
+  if (error) return "again";
   return { id, code };
 }
 
@@ -121,7 +122,8 @@ async function settle(actor: Actor, app: AskChatApp, language: Language, p: Part
     const name = people.find((x) => x.id === p.assigneeId)?.name ?? "";
     if (!both.length) return plain(say(language, `${shown(app, name)} cannot see any Metric you can see, so there is nothing to ask about. Share one with them first.`, `${shown(app, name)} sieht keine Kennzahl, die du siehst, also gibt es nichts zu fragen. Teile zuerst eine mit der Person.`));
     const list = both.slice(0, MOST_CHOICES);
-    const stored = await storeDraft(actor, app, "pick", { ...p, choice: { of: "metric", ids: list.map((m) => m.id) } });
+    const stored = await storeDraft(actor, app, "pick", { ...p, choice: { of: "metric", ids: list.map((m) => m.id) } }, p.assigneeId);
+    if (stored === "again") return plain(tryAgain(language));
     if (!stored) return plain(tooMany(language));
     const lines = list.map((m, i) => `${i + 1}. ${shown(app, m.name)}`);
     return plain([say(language, "Which Metric is it about?", "Um welche Kennzahl geht es?"), ...lines, ...(both.length > list.length ? [say(language, `and ${both.length - list.length} more: name the one you mean in your request`, `und ${both.length - list.length} weitere: nenne die gemeinte in deiner Anfrage`)] : []), say(language, `Answer "pick 2".`, `Antworte "wähle 2".`)].join("\n"));
@@ -137,7 +139,8 @@ async function settle(actor: Actor, app: AskChatApp, language: Language, p: Part
   }
   const periodWords = periodLabel(period, metric.period, await yearStartFor(actor.workspaceId, metric.period));
   const ready: Ready = { kind: p.kind, text: p.text, due: p.due, period, periodWords, assigneeId: person.id, assigneeName: person.name, metricId: metric.id, metricName: metric.name };
-  const stored = await storeDraft(actor, app, "confirm", ready);
+  const stored = await storeDraft(actor, app, "confirm", ready, person.id);
+  if (stored === "again") return plain(tryAgain(language));
   if (!stored || stored.code === null) return plain(tooMany(language));
   const what = p.kind === "task" ? say(language, "Task", "Aufgabe") : say(language, "Question", "Frage");
   return plain([
@@ -149,6 +152,7 @@ async function settle(actor: Actor, app: AskChatApp, language: Language, p: Part
   ].join("\n"));
 }
 
+const tryAgain = (language: Language): string => say(language, "That crossed another request. Please try again.", "Das hat sich mit einer anderen Anfrage überschnitten. Bitte versuche es noch einmal.");
 const tooMany = (language: Language): string => say(language, "You have prepared many requests in the last hour. Try again later.", "Du hast in der letzten Stunde viele Anfragen vorbereitet. Versuche es später noch einmal.");
 
 /** The people the asker may ask: those they may see, not themself, not a Contact (who only submits values). */
@@ -165,6 +169,9 @@ async function begin(actor: Actor, app: AskChatApp, language: Language, c: Extra
     if (c.kind === "question") return null;
     return plain(say(language, "I can't find that person. Name someone from your Workspace.", "Diese Person finde ich nicht. Nenne jemanden aus deinem Workspace."));
   }
+  // Only now, with a person named, is a refusal in order: "ask how revenue went" names nobody and goes on to the model as before.
+  const off = await askInChatRefusal(actor);
+  if (off) return plain(off);
   const body = c.kind === "task" ? c.body ?? "" : named.rest;
   if (!body) return plain(say(language, "What should I send? Add your words after the name.", "Was soll ich schicken? Schreibe deine Worte hinter den Namen."));
   const [{ figures, metrics }, context] = await Promise.all([visibleFigures(actor), contextOf(actor.workspaceId)]);
@@ -186,12 +193,14 @@ async function begin(actor: Actor, app: AskChatApp, language: Language, c: Extra
   if (named.found.length > 1) {
     const list = named.found.slice(0, MOST_CHOICES);
     const stored = await storeDraft(actor, app, "pick", { ...partial, metricId: only?.id ?? null, choice: { of: "person", ids: list.map((p) => p.id) } });
+    if (stored === "again") return plain(tryAgain(language));
     if (!stored) return plain(tooMany(language));
     return plain([say(language, `Which ${shown(app, named.whole ? named.found[0].name : named.found[0].name.split(/\s+/)[0])} do you mean?`, `Welche Person meinst du?`), ...list.map((p, i) => `${i + 1}. ${shown(app, p.name)}`), say(language, `Answer "pick 2".`, `Antworte "wähle 2".`)].join("\n"));
   }
   if (mentioned.length > 1) {
     const list = mentioned.slice(0, MOST_CHOICES);
-    const stored = await storeDraft(actor, app, "pick", { ...partial, choice: { of: "metric", ids: list.map((m) => (m as { id: number }).id) } });
+    const stored = await storeDraft(actor, app, "pick", { ...partial, choice: { of: "metric", ids: list.map((m) => (m as { id: number }).id) } }, partial.assigneeId);
+    if (stored === "again") return plain(tryAgain(language));
     if (!stored) return plain(tooMany(language));
     return plain([say(language, "That names several Metrics. Which one?", "Das nennt mehrere Kennzahlen. Welche?"), ...list.map((m, i) => `${i + 1}. ${shown(app, m.name)}`), say(language, `Answer "pick 2".`, `Antworte "wähle 2".`)].join("\n"));
   }
@@ -201,7 +210,9 @@ async function begin(actor: Actor, app: AskChatApp, language: Language, c: Extra
 /** A number picked from the waiting choice: fills the missing piece and goes on (to the next choice or the summary). */
 async function pick(actor: Actor, app: AskChatApp, language: Language, n: number): Promise<CaptureReply[] | null> {
   const row = await openDraft(actor);
-  if (!row || row.stage !== "pick") return null;
+  if (!row || row.stage !== "pick" || row.app !== app) return null;
+  const off = await askInChatRefusal(actor);
+  if (off) return plain(off);
   const p = await openArgs<Partial>(actor.workspaceId, row.id, row.args);
   if (!p?.choice || !Array.isArray(p.choice.ids)) return plain(say(language, "That took too long. Ask me again.", "Das hat zu lange gedauert. Frag mich bitte noch einmal."));
   const chosen = p.choice.ids[n - 1];
@@ -219,7 +230,7 @@ async function pick(actor: Actor, app: AskChatApp, language: Language, n: number
 async function confirm(actor: Actor, app: AskChatApp, language: Language, code: number): Promise<CaptureReply[]> {
   const none = plain(say(language, "I can't find that. Ask me again.", "Das finde ich nicht. Frag mich bitte noch einmal."));
   const row = await openDraft(actor);
-  if (!row || row.stage !== "confirm" || row.code !== code) return none;
+  if (!row || row.stage !== "confirm" || row.code !== code || row.app !== app) return none;
   const off = await askInChatRefusal(actor);
   if (off) return plain(off);
   // Claimed once: a second yes (or a retry of the message) finds it sent and does nothing.
@@ -250,8 +261,6 @@ export async function askPersonInChat(actor: Actor, app: AskChatApp, text: strin
   if (!c) return null;
   // A "yes send" or "pick" with nothing waiting is not for here (a pick may be a Metric's own words in another rule).
   if (c.op === "pick") return pick(actor, app, language, c.n);
-  const off = await askInChatRefusal(actor);
   if (c.op === "confirm") return confirm(actor, app, language, c.code);
-  if (off) return plain(off);
   return begin(actor, app, language, c);
 }
