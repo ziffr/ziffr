@@ -80,7 +80,7 @@ export function SlideEditor({ slides, edits, drawing, start, partForms, onChange
             const chosen = i === at;
             return (
               <li key={s.id}>
-                <button ref={chosen ? current : undefined} type="button" aria-current={chosen ? "true" : undefined} onClick={() => pick(i)} className={`grid w-32 gap-1.5 rounded-[var(--radius-control)] p-1.5 text-left transition-colors lg:w-full ${chosen ? "bg-muted" : "hover:bg-muted/60"}`}>
+                <Button ref={chosen ? current : undefined} type="button" variant="ghost" aria-current={chosen ? "true" : undefined} onClick={() => pick(i)} className={`grid h-auto w-32 justify-stretch gap-1.5 p-1.5 text-left font-normal whitespace-normal lg:w-full ${chosen ? "bg-muted hover:bg-muted" : "hover:bg-muted/60"}`}>
                   <span aria-hidden className={`block overflow-hidden rounded-sm border transition-[box-shadow,border-color] ${chosen ? "border-primary ring-2 ring-primary" : "border-border"} ${hidden ? "opacity-40" : ""}`}>
                     {drawn && drawing ? <span className="pointer-events-none block [&_a]:no-underline" inert><SlideView slide={drawn} look={drawing.look} /></span> : <span className="block aspect-video bg-muted" />}
                   </span>
@@ -88,7 +88,7 @@ export function SlideEditor({ slides, edits, drawing, start, partForms, onChange
                     <span className="truncate">{i + 1}. {nameOf(s)}</span>
                     {hidden && <><EyeOff aria-hidden className="ml-auto size-3.5 shrink-0" /><span className="sr-only">Hidden</span></>}
                   </span>
-                </button>
+                </Button>
               </li>
             );
           })}
