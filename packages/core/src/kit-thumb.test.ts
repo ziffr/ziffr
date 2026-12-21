@@ -11,6 +11,8 @@ describe("kitThumb", () => {
       expect(thumb.tiles.length > 0, id).toBe(Boolean(pack.contents.dashboards?.length));
       if (pack.contents.dashboards?.length) expect(thumb.tiles.length, id).toBeGreaterThanOrEqual(2);
       expect(Boolean(thumb.slide), id).toBe(Boolean(pack.contents.decks?.length));
+      // Without a dashboard the slide must not be a page of empty boxes.
+      if (thumb.slide && !pack.contents.dashboards?.length) expect(thumb.slide.figures.length, id).toBeGreaterThanOrEqual(3);
       expect(thumb.slide?.title ?? "", id).not.toContain("{");
     }
   });

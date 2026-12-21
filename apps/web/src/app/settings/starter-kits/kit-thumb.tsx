@@ -76,13 +76,31 @@ function Box({ box, accent, rule }: { box: KitBox; accent: string; rule: string 
   );
 }
 
-function Slide({ slide, colour, className }: { slide: KitSlide; colour: string; className: string }) {
+/** The slide of a Pack without a dashboard: its key figures and the first one's chart, so it looks finished. */
+function Figures({ figures, accent, rule, numberStyle }: { figures: KitTile[]; accent: string; rule: string; numberStyle: NumberStyle }) {
+  return (
+    <div className="absolute inset-x-[5%] top-7 bottom-2 flex flex-col gap-1.5 sm:top-9 sm:bottom-3 sm:gap-2">
+      <div className="flex gap-1 sm:gap-1.5">
+        {figures.map((t) => (
+          <div key={t.label} className="min-w-0 flex-auto px-1 pt-0.5 max-[359px]:nth-3:hidden sm:py-1" style={{ border: `1px solid ${rule}`, borderTop: `2px solid ${accent}` }}>
+            <span className="block truncate text-[0.625rem] leading-3 opacity-70">{t.label}</span>
+            <span className="fig block truncate text-xs leading-4 font-semibold">{compactValue(t, t.values.at(-1)!, numberStyle)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1"><Line values={figures[0]!.values} colour={accent} /></div>
+    </div>
+  );
+}
+
+function Slide({ slide, colour, numberStyle, className }: { slide: KitSlide; colour: string; numberStyle: NumberStyle; className: string }) {
   const c = slide.colors ?? { surface: "var(--card)", ink: "var(--foreground)", accent: colour, rule: "var(--border)" };
   return (
     <div data-kit-slide className={cn("absolute overflow-hidden rounded-[var(--radius-control)] border border-border shadow-sm", className)} style={{ background: c.surface, color: c.ink }}>
       <div className="absolute inset-x-0 top-0 h-1" style={{ background: c.accent }} />
       <p className="absolute inset-x-[5%] top-2 truncate text-[0.625rem] leading-3 font-semibold sm:text-xs">{slide.title}</p>
-      {slide.boxes.map((b, i) => <Box key={i} box={b} accent={c.accent} rule={c.rule} />)}
+      {slide.figures.length ? <Figures figures={slide.figures} accent={c.accent} rule={c.rule} numberStyle={numberStyle} />
+        : slide.boxes.map((b, i) => <Box key={i} box={b} accent={c.accent} rule={c.rule} />)}
     </div>
   );
 }
@@ -95,7 +113,7 @@ export function KitThumbnail({ thumb: { tiles, slide }, turn, numberStyle }: { t
   const beside = turn % 3 === 2;
   return (
     <div className="relative h-28 overflow-hidden border-b border-border bg-[var(--muted)] sm:h-44">
-      {slide && <Slide slide={slide} colour={colour} className={tiles.length ? "top-2 right-2 h-[calc(100%-1rem)] w-[68%]" : "inset-x-[8%] inset-y-2"} />}
+      {slide && <Slide slide={slide} colour={colour} numberStyle={numberStyle} className={tiles.length ? "top-2 right-2 h-[calc(100%-1rem)] w-[68%]" : "inset-x-[8%] inset-y-2"} />}
       {head && (
         <div data-kit-dashboard className={cn(
           // A phone has the height for one row under the slide's title; from sm up it is a small grid.

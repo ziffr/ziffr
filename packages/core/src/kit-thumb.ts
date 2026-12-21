@@ -27,6 +27,8 @@ export type KitBox = { x: number; y: number; w: number; h: number; kind: "card" 
 export type KitSlide = {
   title: string;
   boxes: KitBox[];
+  /** For a Pack without a dashboard the slide is the whole picture: its key figures, drawn filled instead of the boxes. */
+  figures: KitTile[];
   colors: { surface: string; ink: string; accent: string; rule: string } | null;
 };
 
@@ -65,7 +67,7 @@ function tilesOf(widgets: Widget[], slots: Slot[], sample: Sample, turn: number)
   const head = all.find((t) => t.view === "number" && t.metric !== wide?.metric) ?? all.find((t) => t !== wide);
   const free = (t: (typeof all)[number]) => t !== wide && t.metric !== head?.metric && t.metric !== wide?.metric;
   const second = all.find((t) => (t.view === "gauge" || t.view === "progress") && free(t)) ?? all.find((t) => t.view === "number" && free(t));
-  return [head, second, wide].flatMap((t) => (t ? [{ view: t.view, label: t.metric.name, unit: t.metric.unit, unit_position: t.metric.unit_position, decimals: t.metric.decimals, values: t.values, target: t.target }] : []));
+  return [head, second, wide].flatMap((t) => (t ? [tile(t, t.view)] : []));
 }
 
 /** A slide's sentence with its `{value:n}` and `{change:n}` filled from Sample Data; null when anything else is open. */
@@ -82,6 +84,9 @@ function fillTitle(text: string, slots: number[], fills: number[][], sample: Sam
   });
   return filled.includes("{") ? null : filled;
 }
+
+const tile = ({ metric, values, target }: NonNullable<ReturnType<typeof read>>, view: KitTileView): KitTile =>
+  ({ view, label: metric.name, unit: metric.unit, unit_position: metric.unit_position, decimals: metric.decimals, values, target });
 
 const PAGE = { w: 1280, h: 720 };
 /** The boxes of a slide saved with shapes (deck templates of format 1 to 3). */
@@ -127,8 +132,11 @@ function slideOf(pack: Pack, sample: Sample, write: (m: Metric, v: number) => st
   const colors = (pack.contents.themes?.find((t) => t.key === deck.theme)?.theme as { colors?: Record<string, unknown> } | undefined)?.colors;
   const hex = (name: string) => { const v = colors?.[name]; return typeof v === "string" && HEX.test(v) ? v : null; };
   const [surface, ink, accent, rule] = [hex("surface"), hex("ink"), hex("accent"), hex("rule")];
+  // Three figures are what fits legibly; a chart under them is the first one's series.
+  const figures = pack.contents.dashboards?.length ? [] : fills.flatMap((ids) => { const got = read(sample, ids ?? []); return got ? [tile(got, "number")] : []; }).slice(0, 3);
   return {
     title,
+    figures,
     boxes: slide.shapes ? shapeBoxes(slide.shapes) : typedBoxes(slide),
     colors: surface && ink && accent && rule ? { surface, ink, accent, rule } : null,
   };
