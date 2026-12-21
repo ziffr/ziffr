@@ -6,6 +6,7 @@ import { forPeople } from "@/lib/action-result";
 import { revalidatePath } from "next/cache";
 import { Forbidden } from "@ziffr/core/actor";
 import * as admins from "@ziffr/core/installation-admins";
+import { resetSecondFactorOf } from "@ziffr/core/admin-recovery-codes";
 import * as settings from "@ziffr/core/installation-settings";
 import * as replies from "@ziffr/core/installation-replies";
 import * as mailboxTest from "@ziffr/core/mailbox-test";
@@ -83,6 +84,11 @@ export async function removeInstallationAdmin(personId: string): Promise<Result>
   const result = await run((a) => admins.removeInstallationAdmin(a, String(personId ?? "")));
   if ("ok" in result) revalidatePath("/", "layout");
   return result;
+}
+
+/** Resets another Installation Admin's second factor (they lost the app and the recovery codes); needs a fresh code of the asker. */
+export async function resetAdminSecondFactor(personId: string): Promise<Result> {
+  return run((a) => resetSecondFactorOf(a, String(personId ?? "")));
 }
 
 /** Saves the settings of one section: text sets one, null removes it. */

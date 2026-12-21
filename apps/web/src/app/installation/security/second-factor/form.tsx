@@ -5,8 +5,9 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { giveSecondFactorCode, startSecondFactor, type Enrolment } from "@/app/second-factor-actions";
+import { giveRecoveryCode, giveSecondFactorCode, makeSecondFactorRecoveryCodes, startSecondFactor, type Enrolment } from "@/app/second-factor-actions";
 import { signInAgainForSecondFactor } from "@/app/auth-actions";
 
 /** What the page needs: what the session still has to do, the factor to ask a code of, and until when a lock lasts. */
@@ -18,8 +19,13 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
+  // The recovery codes, shown once after set-up or on request; nothing keeps them readable afterwards.
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [usingRecovery, setUsingRecovery] = useState(false);
   const id = enrolment?.factorId ?? factorId;
   const enrolling = enrolment !== null;
+
+  if (codes) return <RecoveryCodes codes={codes} onDone={() => { setCodes(null); setEnrolment(null); router.replace("/installation"); router.refresh(); }} />;
 
   if (state === "ok" && !enrolling) {
     return (
@@ -31,6 +37,9 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
           <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { const r = await startSecondFactor(); if ("error" in r) { setError(r.error); router.refresh(); } else setEnrolment(r); })}>Set up an authenticator app</Button>
         )}
         {factorId && setting === "required" && <NewCode factorId={factorId} />}
+        {factorId && (
+          <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { const r = await makeSecondFactorRecoveryCodes(); if ("error" in r) setError(r.error); else { setError(null); setCodes(r.codes); } })}>Make new recovery codes</Button>
+        )}
         {error && <p role="alert" className="text-destructive">{error}</p>}
       </section>
     );
@@ -64,7 +73,15 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
             start(async () => {
               const r = await giveSecondFactorCode(id, code, enrolling);
               if ("error" in r) { setError(r.error); setCode(""); return; }
-              toast.success(enrolling ? "Second factor set up." : "Code accepted.");
+              if (enrolling) {
+                // Shown once, right away: the ten codes are the way back in when the phone is lost.
+                toast.success("Second factor set up.");
+                const made = await makeSecondFactorRecoveryCodes();
+                if ("error" in made) { setError(made.error); router.refresh(); return; }
+                setCodes(made.codes);
+                return;
+              }
+              toast.success("Code accepted.");
               router.replace("/installation");
               router.refresh();
             });
@@ -76,7 +93,53 @@ export function SecondFactorForm({ state, setting, factorId, lockedUntil, lastVe
           <Button type="submit" disabled={pending || !!lockedUntil || code.replace(/\D/g, "").length < 6}>{enrolling ? "Confirm" : "Continue"}</Button>
         </form>
       )}
+      {state === "code" && !enrolling && <RecoveryEntry open={usingRecovery} onOpen={() => setUsingRecovery(true)} locked={!!lockedUntil} />}
       {error && <p id="sf-error" role="alert" className="text-sm text-destructive">{error}</p>}
+    </section>
+  );
+}
+
+/** For someone who lost their authenticator app: a recovery code ends the old app, then they set up a new one. */
+function RecoveryEntry({ open, onOpen, locked }: { open: boolean; onOpen: () => void; locked: boolean }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  if (!open) return <Button type="button" variant="link" className="h-auto p-0 text-sm" onClick={onOpen}>Lost your authenticator app? Use a recovery code</Button>;
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        start(async () => {
+          const r = await giveRecoveryCode(code);
+          if ("error" in r) { setError(r.error); setCode(""); router.refresh(); return; }
+          toast.success("Recovery code accepted. Set up a new authenticator app now.");
+          router.refresh();
+        });
+      }}
+    >
+      <label className="min-w-0 flex-1 text-xs text-muted-foreground">Recovery code (it works once, then your old app stops working)
+        <Input value={code} onChange={(e) => { setCode(e.target.value); setError(null); }} autoComplete="off" autoCapitalize="characters" maxLength={20} spellCheck={false} placeholder="ABCD-EFGH-JKMN" className="mt-1 font-mono text-base" aria-invalid={error ? true : undefined} />
+      </label>
+      <Button type="submit" disabled={pending || locked || code.replace(/[\s-]/g, "").length < 12}>Use code</Button>
+      {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
+    </form>
+  );
+}
+
+/** The ten recovery codes, once. They are not kept in a form that can be read again, so the person writes them down first. */
+function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const [saved, setSaved] = useState(false);
+  return (
+    <section aria-labelledby="rc-heading" className="max-w-xl space-y-3 text-sm">
+      <h2 id="rc-heading" className="font-medium">Your recovery codes</h2>
+      <p className="text-muted-foreground">If you lose your authenticator app, one of these gets you back in. Each works once. Keep them somewhere offline, such as a password manager or a printout. They are shown only now.</p>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-[var(--radius-control)] border p-3 font-mono text-base" aria-label="Recovery codes">
+        {codes.map((c) => <li key={c}>{c}</li>)}
+      </ul>
+      <label className="flex items-center gap-2"><Checkbox checked={saved} onCheckedChange={(v) => setSaved(v === true)} />I have saved these codes</label>
+      <Button type="button" disabled={!saved} onClick={onDone}>Continue</Button>
     </section>
   );
 }

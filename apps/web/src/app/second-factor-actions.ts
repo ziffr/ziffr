@@ -10,6 +10,7 @@ import { authClient } from "@/lib/auth";
 import { installationActor } from "@/lib/installation";
 import { allowSecondFactorSetup, beginSecondFactorAttempt, recordSecondFactorVerified, secondFactorStatus } from "@ziffr/core/admin-second-factor";
 import { codeShape } from "@ziffr/core/admin-second-factor-rules";
+import { makeRecoveryCodes, useRecoveryCode } from "@ziffr/core/admin-recovery-codes";
 import { connectingAddress } from "@ziffr/core/installation-address";
 
 const SLOW = "Too many wrong codes. Try again in 15 minutes.";
@@ -58,6 +59,32 @@ export async function giveSecondFactorCode(factorId: string, code: string, enrol
     const { error } = await auth.mfa.challengeAndVerify({ factorId, code: digits });
     if (error) return { error: WRONG };
     await recordSecondFactorVerified(actor, address, enrolled);
+    revalidatePath("/installation", "layout");
+    return { ok: true as const };
+  });
+}
+
+/** Makes 10 new recovery codes (the old ones stop working) and answers them once; nothing keeps them readable. */
+export async function makeSecondFactorRecoveryCodes(): Promise<{ codes: string[] } | { error: string }> {
+  return attempt(async () => {
+    const actor = await installationActor();
+    if (!actor) return { error: "Sign in first." };
+    const codes = await makeRecoveryCodes(actor);
+    revalidatePath("/installation", "layout");
+    return { codes };
+  });
+}
+
+/** Gives a recovery code instead of a code of the app: a valid one ends the old authenticator app, so the person sets up a new one. */
+export async function giveRecoveryCode(code: string): Promise<{ ok: true } | { error: string }> {
+  return attempt(async () => {
+    const actor = await installationActor();
+    if (!actor) return { error: "Sign in first." };
+    const answer = await useRecoveryCode(actor, connectingAddress(await headers()), String(code ?? ""));
+    if (answer === "sign-in") return { error: AGAIN };
+    if (answer === "locked") return { error: SLOW };
+    if (answer === "address") return { error: BUSY };
+    if (answer === "wrong") return { error: "That recovery code did not work. Check it and try again." };
     revalidatePath("/installation", "layout");
     return { ok: true as const };
   });

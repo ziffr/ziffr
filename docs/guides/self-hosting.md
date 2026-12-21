@@ -657,6 +657,16 @@ psql "$DATABASE_URL" -f scripts/find-typed-figures.sql
 docker compose exec -T db psql -U postgres -h localhost -d postgres < find-typed-figures.sql
 ```
 
+## Resetting a lost second factor
+
+Each Installation Admin is shown 10 recovery codes when they set up their authenticator app, and another Installation Admin can reset their factor on the Administrators page. If neither is possible (the only admin lost the app and the codes), the person who runs the server resets it with the Installation's server key. It removes the person's authenticator apps and recovery codes and writes the audit line `second_factor.reset` (actor: Server); the person sets up a new app at their next sign-in. Nobody else can do it, and the maker of Ziffr has no way in. Write this down before you need it, and keep the key where it is kept now: it is the same `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` the app runs with.
+
+```sh
+SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/admin-reset-second-factor.mjs person@example.com
+```
+
+The script needs Node 18 or newer and no packages (run it from a checkout, or copy the one file to the server). It never prints a key. With the Docker setup, take the values from the `app` container's settings.
+
 ## Addresses that hold a secret
 
 Some addresses carry their own secret in the path, so whoever has one reads what it shows: Spreadsheet Links (`/api/spreadsheet/…`), Import Links (`/api/release-import/…`) and Calendar Links (`/cal/…`). If your reverse proxy or load balancer writes access logs, leave these paths out or shorten them, and keep the logs as closely as other secrets.
