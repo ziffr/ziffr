@@ -43,11 +43,12 @@ export type NoteEntry = {
 const COLUMNS = "id, metric_id, period_start, note_id, kind, observation_id, words, said_of, said_of_sealed, author_id, source, added_later, replaced_at, erased_at, created_at";
 const UNREAD = "The notes could not be read.";
 
-/** The entries of one Metric, of one period or of all, oldest first. A note still travelling with a proposed
+/** The entries of one Metric or of several, of one period or of all, oldest first. A note still travelling with a proposed
  * Correction is not a Value Note and is never among them. A read that fails throws: notes are never silently missing. */
-export async function noteEntries(ws: string, metricId: number, period?: string): Promise<NoteEntry[]> {
+export async function noteEntries(ws: string, metricId: number | readonly number[], period?: string): Promise<NoteEntry[]> {
   const rows = await allRows<Record<string, unknown>>((from, to) => {
-    let query = db().from("value_notes").select(COLUMNS).eq("workspace_id", ws).eq("metric_id", metricId).is("proposal", null);
+    const all = db().from("value_notes").select(COLUMNS).eq("workspace_id", ws);
+    let query = (typeof metricId === "number" ? all.eq("metric_id", metricId) : all.in("metric_id", [...metricId])).is("proposal", null);
     if (period) query = query.eq("period_start", period);
     return mustRead<Record<string, unknown>>(query.order("id").range(from, to), UNREAD);
   });

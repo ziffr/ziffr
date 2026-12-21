@@ -242,7 +242,7 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
   const due = await askedValues(ws, [...own, ...standIn], metrics, ctx, (who) => who === person);
   if (!due.length) return [];
   const others = [...new Set(due.filter(({ t }) => t.submitter_id !== person).map(({ t }) => t.submitter_id))];
-  const { data: names } = others.length ? await db().from("profiles").select("id, name").in("id", others) : { data: [] };
+  const { data: names } = others.length ? await db().from("profiles").select("id, name").in("id", others) : { data: [] as { id: string; name: string }[] };
   const nameOf = new Map((await openNames(ws, names)).map((p) => [p.id as string, p.name as string]));
   const out = new Map<string, ScheduleEntry>();
   for (const { t, m, cfg, start, due: date } of due) {
