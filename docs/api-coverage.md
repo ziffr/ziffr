@@ -86,6 +86,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
 - `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
+- `listIncludedPackCards` (included-pack-cards.ts): the pictures on the cards of Ziffr's own Packs, only for the Packs page
 - `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
 - `marketplacePackToStart` (marketplace.ts): the Marketplace
