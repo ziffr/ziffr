@@ -2,8 +2,6 @@
 // column of the History tab. They are read here; writing and correcting happen on the Period Record these lead to.
 // Server only: the core gives them to this person (@ziffr/core/value-notes), and the page draws what it got.
 import Link from "next/link";
-import { StickyNote } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
 import { ValueNoteText, type NoteNumbers } from "@/components/value-note";
 import { PageCard } from "@/components/page-templates";
 import { TableCell, TableHead, TableRow } from "@/components/ui/table";
@@ -47,14 +45,14 @@ export async function metricNotes(actor: Actor, metric: Pick<Metric, "id" | "for
 
 type Of = NoteNumbers & { metric: Pick<Metric, "slug" | "period"> };
 
-/** The newest note under the latest value, with the way to the others and the history; for who may write one and finds
- * none, the way to add it. Nothing for anyone else. */
-export function LatestNote({ notes: { latest, last }, yearStart, metric, numberStyle, addNoteBelow }: Of & { notes: MetricNotes; yearStart: YearStart; /** The Overview's figures carry the "Add note" link themselves (`addNoteLink`), so it is not drawn twice. */ addNoteBelow?: boolean }) {
+/** The newest note under the latest value, with the way to the others and the history. Nothing where there is none:
+ * the way to add one is the latest block's own quiet link (`addNoteLink`). */
+export function LatestNote({ notes: { latest, last }, yearStart, metric, numberStyle }: Of & { notes: MetricNotes; yearStart: YearStart }) {
   if (!latest || !last) return null;
   const label = periodLabel(last, metric.period, yearStart);
   const [newest, ...others] = latest.current;
   const href = notesUrl(metric.slug, last);
-  if (!newest) return latest.mayWrite && !addNoteBelow ? <div><Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}><StickyNote aria-hidden /> Add note on {label}</Link></div> : null;
+  if (!newest) return null;
   return (
     <PageCard title={`Note on ${label}`}>
       <ValueNoteText note={newest} metric={metric} numberStyle={numberStyle} />
@@ -64,7 +62,8 @@ export function LatestNote({ notes: { latest, last }, yearStart, metric, numberS
 }
 
 /** The way to add a note on the latest period, for who may write one where there is none yet; null otherwise. */
-export function addNoteLink({ latest, last }: MetricNotes, metric: Pick<Metric, "slug" | "period">, yearStart: YearStart): { href: string; label: string } | null {
+export function addNoteLink(notes: MetricNotes | null, metric: Pick<Metric, "slug" | "period">, yearStart: YearStart): { href: string; label: string } | null {
+  const { latest, last } = notes ?? {};
   if (!latest || !last || latest.current[0] || !latest.mayWrite) return null;
   return { href: notesUrl(metric.slug, last), label: periodLabel(last, metric.period, yearStart) };
 }

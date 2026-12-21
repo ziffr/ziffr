@@ -10,6 +10,7 @@ import { scaleView, stepWords, type ScaleStepView, type ScaleView } from "@ziffr
 import { ScaleBar, TONE_FILL } from "@/components/scale-bar";
 import { Card, CardContent } from "@/components/ui/card";
 import { PageCard } from "@/components/page-templates";
+import { AddNote } from "./add-note";
 import { RatingTimeline, timelineColumns } from "./rating-timeline";
 import type { Period } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,7 @@ export function ScaleSettings({ scale, polarity, target = null }: { scale: unkno
 
 /** The Rating's own "Latest": the Step (or "Not applicable", or a plain "No check-in yet"), the Scale bar with the Step ringed and the legend.
  * `checkIn` is the Check in button, only given to someone who submits it; `status` is the mark of a value not approved yet. */
-export function RatingLatest({ view, latest, before, checkIn, status, target = null }: { view: ScaleView; latest: CheckInRow | null; before: CheckInRow | null; checkIn?: ReactNode; status?: ReactNode; /** The Rating's Target (spec 0122): its Step number, words ("On track or better") and, for the latest check-in, whether it was reached (none for Not applicable). */ target?: { step: number; words: string; verdict: RatingTargetVerdict | null } | null }) {
+export function RatingLatest({ view, latest, before, checkIn, status, target = null, addNote }: { addNote?: { href: string; label: string } | null; view: ScaleView; latest: CheckInRow | null; before: CheckInRow | null; checkIn?: ReactNode; status?: ReactNode; /** The Rating's Target (spec 0122): its Step number, words ("On track or better") and, for the latest check-in, whether it was reached (none for Not applicable). */ target?: { step: number; words: string; verdict: RatingTargetVerdict | null } | null }) {
   const now = latest ? wordsOf(view, latest.value) : null;
   const ringed = now?.step?.value ?? null;
   return (
@@ -84,6 +85,7 @@ export function RatingLatest({ view, latest, before, checkIn, status, target = n
             </p>
           )}
           {before && <p data-testid="rating-before" className="mt-1 text-xs text-muted-foreground">Was {wordsOf(view, before.value).text} in {before.label}</p>}
+          {addNote && <AddNote {...addNote} />}
         </div>
         <ScaleBar view={view} current={ringed} now={now?.text} target={target} />
         <Legend view={view} current={ringed} target={target?.step ?? null} />
@@ -130,7 +132,7 @@ export function noteReadFor(metric: { kind?: string | null }, points: { period: 
 
 /** The two blocks of a Rating's Overview, drawn from its values (oldest first) and the notes the core gave this person. `mark` is the mark of a value not approved yet;
  * `offer` is the Check in button's offer, only for someone who submits the Rating. */
-export function ratingBlocks(metric: { scale?: unknown; polarity: string; period: Period; target_min?: unknown; target_max?: unknown }, words: { period: (start: string) => string; short: (start: string) => string; unapproved: (start: string) => ReactNode }, checkIns: { period: string; value: number }[] | null, notes: Record<string, { words: string }[]> | undefined, button: ReactNode): { latest: ReactNode; history: ReactNode; timeline: ReactNode } {
+export function ratingBlocks(metric: { scale?: unknown; polarity: string; period: Period; target_min?: unknown; target_max?: unknown }, words: { period: (start: string) => string; short: (start: string) => string; unapproved: (start: string) => ReactNode }, checkIns: { period: string; value: number }[] | null, notes: Record<string, { words: string }[]> | undefined, button: ReactNode, addNote: { href: string; label: string } | null = null): { latest: ReactNode; history: ReactNode; timeline: ReactNode } {
   const values = checkIns ?? [];
   const view = scaleView(metric.scale, metric.polarity);
   const row = (p: { period: string; value: number } | undefined): CheckInRow | null => (p ? { label: words.period(p.period), value: p.value, note: notes?.[p.period]?.[0]?.words ?? null } : null);
@@ -141,7 +143,7 @@ export function ratingBlocks(metric: { scale?: unknown; polarity: string; period
   // The Step's height on the timeline: its place among the Steps, worst (0) to best (1), as the dots use.
   const targetAt = target ? view.steps.findIndex((s) => s.value === target.step) / Math.max(1, view.steps.length - 1) : null;
   return {
-    latest: <RatingLatest view={view} latest={row(last)} before={row(values.at(-2))} status={last ? words.unapproved(last.period) : undefined} checkIn={button} target={target ? { ...target, verdict: judgeRatingTarget(metric, last?.value) } : null} />,
+    latest: <RatingLatest view={view} latest={row(last)} before={row(values.at(-2))} status={last ? words.unapproved(last.period) : undefined} checkIn={button} addNote={addNote} target={target ? { ...target, verdict: judgeRatingTarget(metric, last?.value) } : null} />,
     history: <RatingHistory view={view} rows={values.slice(-CHECK_INS_LISTED).reverse().map((p) => row(p)!)} />,
     // The picture of the check-ins over time: Steps by height, never the number chart (Not applicable is -1 there).
     timeline: <RatingTimeline view={view} columns={timelineColumns(view, values, metric.period, { short: words.short, long: words.period })} target={target && targetAt !== null ? { at: view.steps.length === 1 ? 0.5 : targetAt, words: target.words } : null} />,

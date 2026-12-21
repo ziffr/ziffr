@@ -246,7 +246,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const chart = chartRange(all, metric.period, sp.range === "all");
   const mark = (period: string, short?: boolean) => (soFar.includes(period) ? <SoFarMark /> : <NotApprovedMark short={short} />);
   // A Rating's Overview is its own two blocks (the latest Step with its Scale, the last check-ins), not the figures, Comparisons and Breakdown of a number.
-  const ratingParts = rating ? ratingBlocks(metric, { period: (start) => periodLabel(start, metric.period, yearStart), short: (start) => periodLabel(start, metric.period, yearStart, true), unapproved: (start) => (kind.unapproved.includes(start) ? mark(start) : undefined) }, checkIns, notes?.noted, recordOffer ? <div><RecordValue offer={recordOffer} /></div> : undefined) : null;
+  const ratingParts = rating ? ratingBlocks(metric, { period: (start) => periodLabel(start, metric.period, yearStart), short: (start) => periodLabel(start, metric.period, yearStart, true), unapproved: (start) => (kind.unapproved.includes(start) ? mark(start) : undefined) }, checkIns, notes?.noted, recordOffer ? <div><RecordValue offer={recordOffer} /></div> : undefined, addNoteLink(notes, metric, yearStart)) : null;
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
   const header = {
@@ -282,15 +282,16 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   };
 
   return (
-    <>
+    // The whole page is the reading column, so header, tabs and cards end at the same edge. History keeps the full width: its two tables stand side by side.
+    <div className={tab === "history" ? undefined : "layout-reading"}>
       {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
       <DetailPage {...header}>
 
       {tab === "overview" && (
         <div className="flat-cards flex min-w-0 flex-col gap-3">
-          {ratingParts ? ratingParts.latest : <LatestFigures addNote={notes ? addNoteLink(notes, shown, yearStart) : null} canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
+          {ratingParts ? ratingParts.latest : <LatestFigures addNote={addNoteLink(notes, shown, yearStart)} canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
-          {notes && <LatestNote addNoteBelow={!ratingParts} notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
+          {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || nothingToDraw(checkIns, points) ? (
             <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={recordOffer} />
           ) : ratingParts ? (
@@ -363,20 +364,22 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         </div>
       )}
       </DetailPage>
-    </>
+    </div>
   );
 }
 
 /** The Targets tab of a number: what its targets are, and the editor of its Target Series and Projections. */
 function NumberTargets({ metric, numberStyle, kind, targets, projections, canEdit, yearStart, today, ownerName }: { metric: ComponentProps<typeof TargetsEditor>["metric"] & ComponentProps<typeof TargetsExplained>["metric"]; numberStyle: ComponentProps<typeof TargetsEditor>["numberStyle"]; kind: { ownTargets: boolean; addedUp: ComponentProps<typeof NoOwnTargets>["addedUp"] }; targets: ComponentProps<typeof TargetsEditor>["targets"]; projections: ComponentProps<typeof TargetsEditor>["projections"]; canEdit: boolean; yearStart: ComponentProps<typeof TargetsEditor>["yearStart"]; today: ComponentProps<typeof TargetsEditor>["today"]; ownerName: string }) {
   return (
-    <PageCard title="Targets and planned values" className="layout-reading">
+    // No card around these: each of the two sections below is a card of its own.
+    <section aria-labelledby="targets-title">
+      <h2 id="targets-title" className="text-base leading-snug font-semibold">Targets and planned values</h2>
       <TargetsExplained metric={metric} style={numberStyle} />
       {!kind.ownTargets ? <NoOwnTargets addedUp={kind.addedUp} /> : (
         <TargetsEditor metric={metric} targets={targets} projections={projections} canEdit={canEdit} yearStart={yearStart} today={today} numberStyle={numberStyle} />
       )}
       {!canEdit && kind.ownTargets && <p className="mt-3 text-xs text-muted-foreground">Only {ownerName} and people it is shared with as Editor change them.</p>}
-    </PageCard>
+    </section>
   );
 }
 
