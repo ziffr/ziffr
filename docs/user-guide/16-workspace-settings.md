@@ -720,6 +720,8 @@ In a [Practice Workspace](18-installation-settings.md#practice-workspace), nothi
 - **Slack** and **Telegram:** switch the way on, then connect it below and link your own account with the code or link Ziffr gives you. Messages go to the first account you link; to use another, switch the way off and on. Messages already sent are not edited afterwards.
 - A message that was held while a way was off stays held.
 
+A line on the page says where these messages come from and [where a number typed in a chat app goes](18-installation-settings.md#practice-workspace) if the same account is linked in another Workspace.
+
 Messages to made-up people, and to anyone else, always stay in the Outbox. **Webhooks** go to the addresses you type there; none comes from the demo or survives Start over. Anyone you give a **View Link**, a **Calendar Link** or a form link can use it as in any Workspace.
 
 ## Coming in

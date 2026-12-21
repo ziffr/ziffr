@@ -5,7 +5,7 @@
 export function PracticeChatNotice() {
   return (
     <p className="max-w-prose text-sm text-muted-foreground">
-      Messages sent from here come from the practice data. Your other Workspaces keep sending you theirs. If you link Telegram here and in another Workspace, send /workspace and choose one before you type a number on your own. Until you do, nothing is recorded, unless only one of them has Quick add on: then the number goes there. A Slack that is already connected to another Workspace cannot be connected here too.
+      Messages sent from here come from the practice data. Your other Workspaces keep sending you theirs. If you link Telegram here and in another Workspace, send /workspace and choose one before you type a number on your own. Until you do, nothing is recorded, unless only one of them has Quick add switched on: then the number goes there. A Slack that is already connected to another Workspace cannot be connected here too.
     </p>
   );
 }
