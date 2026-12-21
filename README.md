@@ -12,7 +12,7 @@
 
 Ziffr is in its `0.x` releases: used and tested, but names and settings may still change between versions. See the [releases](https://github.com/ziffr/ziffr/releases) for what each version brought, and the [Preview](https://github.com/ziffr/ziffr/releases/tag/preview) for what is coming in the next one.
 
-![A dashboard in Ziffr: revenue, margin, cost and support tickets for November, marked on target, too low or too high, with a cost trend and forecast and a table of revenue by month](docs/images/dashboard.webp)
+![A dashboard in Ziffr: revenue, margin, cost and support tickets, marked on target or too high, with a cost trend, its notes and forecast and a table of revenue by month](docs/images/dashboard.webp)
 
 ## What it does
 
