@@ -1,6 +1,6 @@
 "use client";
 // Automation Templates beside the send screen (spec 0043, GLOSSARY: Automation Template, Feed, Feed Key): a right-hand slide-in
-// listing the ready n8n workflows, each with a Download button, plus the Zapier copy blocks. The person picks the Metrics
+// listing the ready n8n workflows and the Make blueprint, each with a Download button, plus the Zapier copy blocks (a switch picks the tool). The person picks the Metrics
 // and the Feed by name here; the download itself is the existing server action (the core checks who may and that the
 // Metrics are theirs to change). A new Feed Key made on the way is shown once, never written into the file. Owners and Admins only.
 import { useState, useTransition } from "react";
@@ -21,20 +21,36 @@ import { downloadFeedTemplate } from "@/app/feed-template-actions";
 /** What the list of templates shows of one (from the core's `feedTemplates`). */
 export type TemplateInfo = { id: string; label: string; reads: string; needs: string; rows: boolean };
 
+/** The tools the panel switches between. */
+type Tool = "n8n" | "make" | "zapier";
+const TOOLS: { id: Tool; label: string }[] = [{ id: "n8n", label: "n8n" }, { id: "make", label: "Make" }, { id: "zapier", label: "Zapier" }];
+
+/** Why a download cannot start yet, in plain words, or null when it can: no mute disabled button. */
+export function downloadBlocker({ ticked, feed, newName }: { ticked: number; feed: string; newName: string }): string | null {
+  if (ticked === 0) return "Tick at least one Metric.";
+  if (!feed && !newName.trim()) return "Name the new Feed.";
+  return null;
+}
+
 /** The slide-in. `currentMetricId` is the Metric picked on the page: it is ticked until the person ticks others. */
-export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, currentMetricId, defaultFeedId }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: { id: number; name: string }[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null }) {
+export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, makeTemplates, currentMetricId, defaultFeedId }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: { id: number; name: string }[]; feeds: { id: string; name: string }[]; templates: TemplateInfo[]; makeTemplates: TemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null }) {
   const [ticked, setTicked] = useState<number[] | null>(null);
   const [feed, setFeed] = useState(defaultFeedId ?? feeds[0]?.id ?? "");
   const [newName, setNewName] = useState("");
   const [makeKey, setMakeKey] = useState(false);
   const [done, setDone] = useState<Made | null>(null);
   const [pending, start] = useTransition();
-  const ids = ticked ?? (currentMetricId === null ? [] : [currentMetricId]);
+  const [tool, setTool] = useState<Tool>("n8n");
+  // A fast start: until the person ticks, the page's Metric (else the first one) is ticked.
+  const first = metrics.find((m) => m.id === currentMetricId)?.id ?? metrics[0]?.id;
+  const ids = ticked ?? (first === undefined ? [] : [first]);
+  const blocker = downloadBlocker({ ticked: ids.length, feed, newName });
+  const list = tool === "make" ? makeTemplates : templates;
   const chosen = metrics.filter((m) => ids.includes(m.id));
   const toggle = (id: number, on: boolean) => setTicked(on ? [...ids, id] : ids.filter((i) => i !== id));
   const download = (template: string) => start(async () => {
     try {
-      const r = unwrap(await downloadFeedTemplate({ template, metrics: ids, feedId: feed || null, newFeedName: newName, makeKey })) as Made;
+      const r = unwrap(await downloadFeedTemplate({ template, tool: tool === "make" ? "make" : "n8n", metrics: ids, feedId: feed || null, newFeedName: newName, makeKey })) as Made;
       save(r.fileName, r.workflow, "application/json");
       setDone(r);
     } catch (e) {
@@ -46,8 +62,13 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
       <SheetContent side="right" className="gap-3 overflow-y-auto p-4">
         <SheetHeader className="p-0 pr-10">
           <SheetTitle>Templates</SheetTitle>
-          <SheetDescription>Ready n8n workflows with this Ziffr&rsquo;s address in them. Pick the Metrics and the Feed, then download.</SheetDescription>
+          <SheetDescription>{tool === "n8n" ? "Ready n8n workflows with this Ziffr\u2019s address in them." : tool === "make" ? "A Make scenario to import, with this Ziffr\u2019s address in it." : "Text to copy into a Zapier step, with this Ziffr\u2019s address in it."} Pick the Metrics and the Feed{tool === "zapier" ? ", then fill." : ", then download."}</SheetDescription>
         </SheetHeader>
+        <div role="group" aria-label="Tool" className="flex gap-1">
+          {TOOLS.map((t) => (
+            <Button key={t.id} type="button" size="sm" variant={tool === t.id ? "default" : "outline"} aria-pressed={tool === t.id} className="min-h-11 flex-1" onClick={() => { setTool(t.id); setDone(null); }}>{t.label}</Button>
+          ))}
+        </div>
         {(
           <>
             <fieldset className="space-y-1 text-sm">
@@ -58,6 +79,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
                   <li key={m.id}><label className="flex min-h-11 items-center gap-2"><Checkbox checked={ids.includes(m.id)} onCheckedChange={(v) => toggle(m.id, v === true)} /> <span className="min-w-0 break-words">{m.name}</span></label></li>
                 ))}
               </ul>
+              {metrics.length > 0 && ids.length === 0 && <p className="text-xs text-muted-foreground" role="status">Tick at least one Metric.</p>}
             </fieldset>
             <label className="grid gap-1 text-sm"><span className="text-xs font-medium">Feed</span>
               <NativeSelect value={feed} onChange={(e) => setFeed(e.target.value)} aria-label="Feed" className="w-full">
@@ -65,11 +87,11 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
                 <NativeSelectOption value="">A new Feed…</NativeSelectOption>
               </NativeSelect>
             </label>
-            {!feed && <Input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={120} placeholder="Name of the new Feed" aria-label="Name of the new Feed" className="max-md:h-11" />}
+            {!feed && <Input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={120} placeholder="Name of the new Feed" aria-label="Name of the new Feed" className="h-11 text-base md:h-9 md:text-sm" />}
             <label className="flex min-h-11 items-start gap-2 text-sm"><Checkbox checked={makeKey} onCheckedChange={(v) => setMakeKey(v === true)} className="mt-0.5" /> Make a new Feed Key and show it once</label>
             {done && (
               <div className="space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
-                <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;. In n8n: Workflows, Import from file.</p>
+                <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;. {tool === "make" ? "In Make: create a scenario, then the three dots, Import Blueprint. Put your Feed Key after Bearer in the Authorization header, and your number where the body says REPLACE-WITH-NUMBER." : "In n8n: Workflows, Import from file."}</p>
                 {done.key && (
                   <div className="space-y-1">
                     <p>Your new Feed Key, shown this once (not in the file):</p>
@@ -79,15 +101,20 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
                 )}
               </div>
             )}
+            {tool !== "zapier" && (
+              <>
             <ul className="divide-y divide-border">
-              {templates.map((t) => (
+              {list.map((t) => (
                 <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
                   <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
-                  <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending || chosen.length === 0 || (!feed && !newName.trim())} onClick={() => download(t.id)} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>
+                  <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending || blocker !== null} onClick={() => download(t.id)} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>
                 </li>
               ))}
             </ul>
-            <FillFromZapier metrics={chosen} feeds={feeds} />
+              {blocker && metrics.length > 0 && <p className="text-xs text-muted-foreground" role="status">{blocker} Then download.</p>}
+              </>
+            )}
+            {tool === "zapier" && <FillFromZapier metrics={chosen} feeds={feeds} />}
           </>
         )}
       </SheetContent>
