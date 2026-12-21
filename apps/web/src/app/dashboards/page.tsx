@@ -71,7 +71,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
           {shared.length > 0 && <section><h2 className="mb-3 text-sm font-medium text-muted-foreground">Shared with me</h2><ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{shared.map(card)}</ul></section>}
         </div>
       )}
-      <div className="mt-8 flex flex-col items-center gap-2 text-sm text-muted-foreground"><span>Looking for ideas?</span><Link href="/gallery" className={buttonVariants({ variant: "outline", className: "max-sm:min-h-11" })}><Images aria-hidden /> Browse the Gallery</Link></div>
+      {dashboards.length > 0 && <div className="mt-8 flex justify-center"><Link href="/gallery" className={buttonVariants({ variant: "outline", className: "max-sm:min-h-11" })}><Images aria-hidden /> Browse the Gallery</Link></div>}
     </>
   );
 }
