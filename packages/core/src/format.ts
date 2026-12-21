@@ -146,6 +146,17 @@ export function formatChange(pct: number | null | undefined, style: NumberStyle,
   return writeNumber(opts.signed === false ? Math.abs(pct) : pct, 1, style, { unit: "%", side: "after", change: opts.signed !== false });
 }
 
+/** Whether a Metric's values are shares in percent, so that a change between two of them is said in points: 28 % to 27 %
+ * is 1 point down, not 3.6 % down. */
+export function changesInPoints(m: { format?: string | null; unit?: string | null }): boolean {
+  return m.format === "percent" || m.unit === "%";
+}
+
+/** A signed change in percentage points, e.g. "−28.6 pts". */
+export function formatPoints(abs: number, decimals: number, style: NumberStyle): string {
+  return writeNumber(abs, decimals, style, { unit: "pts", side: "after", change: true });
+}
+
 /** A share in percent, such as Attainment or a breakdown row's part of its total, e.g. "96.4 %". */
 export function formatPercent(v: number | null | undefined, style: NumberStyle, decimals = 1): string {
   // Stryker disable next-line StringLiteral: every side but "before" stands after (withUnit), so "" writes the same.

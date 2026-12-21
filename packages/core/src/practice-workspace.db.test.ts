@@ -1,6 +1,8 @@
 // Making a Practice Workspace, starting it over and deleting it, against the database (spec 0063; GLOSSARY: Practice
 // Workspace): every real person, only their own, one each; it holds a copy of the demo with made-up people and sends nothing; the demo is only
 // read; Start over deletes that one Workspace with its key and its people and can delete no other.
+import { createAlert, deleteAlert, listMyAlerts, updateAlert } from "./alerts";
+import { worthALook } from "./home-worth-a-look";
 import { runAccountDeletion } from "./account-deletion";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,6 +18,8 @@ import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceA
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { openRows } from "./sealed-columns";
+import { DemoReadOnly } from "./demo";
+import { correctValueNote, periodValueNotes, removeValueNote, writeValueNote } from "./value-notes";
 import { workspaceToday } from "./workspace-clock";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -23,7 +27,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeAll(async () => {
   process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
   // The demo as supabase/seed.sql leaves it, whatever an earlier file in the shard did to it (the order changes with the shards): the copy is checked against it.
-  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_showcase"]) {
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_alerts", "prototype_seed_showcase"]) {
     expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
   }
   await markDemoSeedDone(Number((await readDemoState())?.generation));
@@ -265,6 +269,85 @@ describe("what a Practice Workspace copies of the demo's Threads, Tasks and Goal
     expect(questions).not.toContain("Visitor question");
     expect(replies).not.toContain("Visitor reply");
     expect(titles).not.toContain("Visitor widget");
+  });
+});
+
+describe("the demo's Value Notes", () => {
+  const demo = DEMO_WORKSPACE_ID;
+  const notesIn = async (ws: string) => openRows("value_notes", ws, (await db().from("value_notes").select("id, metric_id, period_start, words, author_id").eq("workspace_id", ws).order("id").throwOnError()).data as unknown as Record<string, unknown>[]);
+
+  it("are seeded once, and a visit can neither write, correct nor remove one", async () => {
+    const seeded = await notesIn(demo);
+    expect(seeded.length).toBeGreaterThanOrEqual(12);
+    expect((await db().rpc("prototype_seed_value_notes")).error).toBeNull();
+    expect(await notesIn(demo)).toEqual(seeded);
+    const note = seeded[0]!;
+    const sara = { personId: "sara", workspaceId: demo, role: "owner" as const };
+    // A seeded note stands on its value, so it is read.
+    const owner = (await db().from("metrics").select("owner_id").eq("id", Number(note.metric_id)).single().throwOnError()).data!.owner_id as string;
+    const read = await periodValueNotes({ personId: owner, workspaceId: demo, role: "member" }, Number(note.metric_id), String(note.period_start));
+    expect(read!.current.map((n) => n.words)).toEqual([note.words]);
+    expect([read!.mayWrite, read!.current[0]!.mayCorrect, read!.current[0]!.mayRemove]).toEqual([false, false, false]);
+    await expect(writeValueNote(sara, { metricId: Number(note.metric_id), period: String(note.period_start), words: "Visitor note" })).rejects.toBeInstanceOf(DemoReadOnly);
+    await expect(correctValueNote(sara, Number(note.id), "Visitor words")).rejects.toBeInstanceOf(DemoReadOnly);
+    await expect(removeValueNote(sara, Number(note.id))).rejects.toBeInstanceOf(DemoReadOnly);
+    // The database itself refuses too, whatever the code asks of it.
+    await expect((async () => await db().from("value_notes").update({ words: "Visitor words" }).eq("id", Number(note.id)).throwOnError())()).rejects.toBeInstanceOf(DemoReadOnly);
+    expect(await notesIn(demo)).toEqual(seeded);
+  });
+
+  it("are copied into a Practice Workspace under its own key, on its values, by its made-up people", async () => {
+    const seeded = await notesIn(demo);
+    const { actor } = await person();
+    const made = await makePracticeWorkspace(actor);
+    const copied = await notesIn(made);
+    expect(copied.map((n) => n.words).sort()).toEqual(seeded.map((n) => n.words).sort());
+    expect(copied.filter((n) => seeded.some((d) => d.author_id === n.author_id))).toEqual([]);
+    const raw = (await db().from("value_notes").select("words").eq("workspace_id", made).throwOnError()).data!;
+    expect(raw.filter((r) => seeded.some((d) => d.words === r.words))).toEqual([]);
+    for (const note of copied) {
+      const owner = (await db().from("metrics").select("owner_id").eq("id", Number(note.metric_id)).single().throwOnError()).data!.owner_id as string;
+      const read = await periodValueNotes({ personId: owner, workspaceId: made, role: "member" }, Number(note.metric_id), String(note.period_start));
+      expect(read?.current.map((n) => n.words), String(note.words)).toEqual([note.words]);
+    }
+    const { data: charted } = await db().from("widgets").select("id").eq("workspace_id", made).eq("settings->>showNotes", "chart").throwOnError();
+    expect(charted).toHaveLength(2);
+  });
+});
+
+describe("the demo's Alerts", () => {
+  const demo = DEMO_WORKSPACE_ID;
+  const alertsIn = async (ws: string) => (await db().from("alerts").select("id, person_id, metric_id, kind, state, webhook_ids").eq("workspace_id", ws).order("id").throwOnError()).data!;
+
+  it("are seeded once, show on Home for every made-up person, send nothing, and a visit can neither make, change nor delete one", async () => {
+    const seeded = await alertsIn(demo);
+    expect((await db().rpc("prototype_seed_alerts")).error).toBeNull();
+    expect(await alertsIn(demo)).toEqual(seeded);
+    for (const personId of ["sara", "ben", "anna", "mia", "tom"]) {
+      const actor = { personId, workspaceId: demo, role: personId === "sara" ? ("owner" as const) : ("member" as const) };
+      const fired = (await listMyAlerts(actor)).filter((a) => a.state === "fired");
+      expect(fired.length, personId).toBeGreaterThanOrEqual(1);
+      expect((await worthALook(actor)).items.filter((i) => i.kind === "alert").length, personId).toBe(fired.length);
+    }
+    const sara = { personId: "sara", workspaceId: demo, role: "owner" as const };
+    const mine = (await listMyAlerts(sara))[0]!;
+    await expect(createAlert(sara, { metricId: mine.metric.id, condition: { kind: "below", value: "1" } })).rejects.toBeInstanceOf(DemoReadOnly);
+    await expect(updateAlert(sara, mine.id, { paused: true })).rejects.toBeInstanceOf(DemoReadOnly);
+    await expect(deleteAlert(sara, mine.id)).rejects.toBeInstanceOf(DemoReadOnly);
+    expect(seeded.filter((a) => a.webhook_ids.length)).toEqual([]);
+    expect((await db().from("deliveries").select("id").eq("workspace_id", demo).eq("kind", "alert").throwOnError()).data).toEqual([]);
+  });
+
+  it("of the demo's Owner become the new person's own in a Practice Workspace, one fired, nothing sent", async () => {
+    const { actor } = await person();
+    const made = await makePracticeWorkspace(actor);
+    const copied = await alertsIn(made);
+    expect(copied.map((a) => [a.person_id, a.state]).sort()).toEqual([[actor.personId, "armed"], [actor.personId, "armed"], [actor.personId, "fired"]]);
+    const mine = await listMyAlerts({ personId: actor.personId, workspaceId: made, role: "owner" });
+    expect(mine).toHaveLength(3);
+    expect((await worthALook({ personId: actor.personId, workspaceId: made, role: "owner" })).items.filter((i) => i.kind === "alert")).toHaveLength(1);
+    expect((await db().from("deliveries").select("id").eq("workspace_id", made).eq("kind", "alert").throwOnError()).data).toEqual([]);
+    expect((await db().from("webhook_sends").select("id").eq("workspace_id", made).throwOnError()).data).toEqual([]);
   });
 });
 

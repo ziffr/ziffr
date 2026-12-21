@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { memberRows } from "./workspace-data";
 import { assertStepFor, ratingValueRefusal } from "./rating-values";
 import { decideProposedNote, notesAfterValue, noteWithProposal, type NoteArriving, type NoteSaved, type NumberOnly } from "./value-note-store";
 import { announceNewAction } from "./action-state";
@@ -765,17 +766,17 @@ function askBack(a: Exclude<AnswerReading, { ok: true }>, metric: Metric, yearSt
 export async function peopleIn(ws: string, { contactDetails = false } = {}): Promise<Profile[]> {
   // The details are not even loaded unless asked for, so they cannot slip into a page.
   const columns: string = contactDetails ? "workspace_id, person_id, email, slack_handle, phone" : "workspace_id, person_id";
-  const [{ data: members }, { data: contacts }] = await Promise.all([
-    db().from("memberships").select("user_id").eq("workspace_id", ws),
+  const [members, { data: contacts }] = await Promise.all([
+    memberRows(ws),
     db().from("contacts").select(columns).eq("workspace_id", ws),
   ]);
   // A Contact's details are sealed (spec 0028): opened here, the one place they are loaded.
   const opened = contactDetails ? await openRows("contacts", ws, (contacts ?? []) as unknown as Record<string, unknown>[]) : (contacts ?? []);
   const rows = (opened as unknown as Partial<ContactRow>[]).map((c) => ({ email: null, slack_handle: null, phone: null, ...c }) as ContactRow);
-  const ids = [...(members ?? []).map((m) => m.user_id as string), ...rows.map((c) => c.person_id)];
+  const ids = [...members.map((m) => m.user_id as string), ...rows.map((c) => c.person_id)];
   if (!ids.length) return [];
   const { data } = await db().from("profiles").select("*").in("id", ids);
-  const memberIds = new Set((members ?? []).map((m) => m.user_id as string));
+  const memberIds = new Set(members.map((m) => m.user_id as string));
   // Security (AGENTS.md rule 3): pages hand these profiles to the browser, so a member's email, Slack handle and phone,
   // and the sign-in account behind them, are not loaded unless `contactDetails` asks for them (intake, Prompts).
   const named = (data ?? []).map((p) => contactDetails

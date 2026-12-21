@@ -757,6 +757,7 @@ Ticketed. MCP follows where the ticket says so.
 - `chartNotes` (chart-notes.ts): the marks a chart draws on the screen; Value Notes for programs, #1313
 - `periodValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `currentValueNotes` (value-notes.ts): Value Notes for programs, #1313
+- `currentValueNotesOfMany` (value-notes.ts): Value Notes for programs, #1313
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
 - `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `correctValueNote` (value-notes.ts): Value Notes for programs, #1313

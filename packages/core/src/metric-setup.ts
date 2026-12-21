@@ -12,6 +12,8 @@
 // escapes them). The assistant's `text` keeps Ziffr's sentences fixed and puts every word other people wrote (Metric,
 // Workflow, Feed and people's names, the unit) inside quotes, cleaned and cut by `quoted`, so it reads as data and never
 // as an instruction.
+import { tokenFacts } from "./access";
+import { metricRow } from "./workspace-data";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { listMyAlerts } from "./alerts";
 import { describeAsking } from "./asking-schedule";
@@ -58,8 +60,8 @@ const names = (all: string[]) => list(all.length > NAMES_MAX ? [...all.slice(0, 
 
 /** Who of the Metric's Submitters this person may see, by name: as the Metric's page shows them. Not their stand-ins. The caller has checked that the person sees the Metric. */
 export async function submittersSeen(actor: Actor, metric: Pick<Metric, "id">): Promise<Party[]> {
-  const { data: tokens } = await db().from("tokens").select("submitter_id").eq("metric_id", metric.id).eq("workspace_id", actor.workspaceId).is("stands_in_for", null);
-  const ids = [...new Set((tokens ?? []).map((t) => t.submitter_id as string))];
+  const tokens = (await tokenFacts(actor.workspaceId)).filter((t) => t.metric_id === metric.id && !t.stands_in_for);
+  const ids = [...new Set(tokens.map((t) => t.submitter_id as string))];
   if (!ids.length) return [];
   // A Guest is shown nobody but themselves (peopleFor), and no Feed.
   const [people, { data: feeds }] = await Promise.all([peopleFor(actor), actor.role === "guest" ? Promise.resolve({ data: [] }) : db().from("feeds").select("person_id, name").eq("workspace_id", actor.workspaceId).in("person_id", ids)]);
@@ -107,7 +109,7 @@ export async function metricSetupFor(actor: Actor | KeyActor, metricId: number):
 
   add("counted", "How often", `${metric.name} is counted ${EVERY[metric.period]}.`, `${quoted(metric.name)} is counted ${EVERY[metric.period]}.`);
 
-  const { data: row } = await db().from("metrics").select("workflow_id, retention").eq("id", metric.id).eq("workspace_id", ws).single();
+  const { data: row } = await metricRow(ws, metric.id);
   const workflowId = (row?.workflow_id as number | null) ?? null;
   const w = workflowId === null || calculated ? null : await openWorkflowRow(ws, (await db().from("workflows").select("id, name, config").eq("id", workflowId).eq("workspace_id", ws).maybeSingle()).data);
   const config = w ? (w.config as WorkflowConfig) : null;

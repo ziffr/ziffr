@@ -5,6 +5,8 @@
 // SECURITY: the demo is only read; every write is to the new Workspace named, which the caller has just made.
 import { randomUUID } from "node:crypto";
 import type { Actor } from "./actor";
+import { alertConditionOf, alertContext, latestView } from "./alert-firing";
+import { alertHolds, type AlertKind } from "./alert-rules";
 import { db } from "./db";
 import { sendDueReminders, askForMissingValues } from "./questions";
 import { createDashboard, saveDashboardText } from "./dashboards";
@@ -271,6 +273,57 @@ async function copyDiscussion(actor: Actor, maps: CopyMaps): Promise<void> {
   await insertSealed("thread_messages", actor.workspaceId, messages);
 }
 
+/** The demo's Value Notes on the copied Metrics, each on the copy's own value of that period and under this Workspace's
+ * Data Key, and the charts that name them on the chart (a dashboard file carries no such setting). The demo takes no
+ * notes (refuseInDemo, and its table is closed to visits), so every one there is the seed's and no visitor's words. */
+async function copyValueNotes(actor: Actor, maps: CopyMaps): Promise<void> {
+  const ws = actor.workspaceId;
+  const { data } = await db().from("value_notes").select("id, metric_id, period_start, words, author_id, source, created_at").eq("workspace_id", DEMO_WORKSPACE_ID).eq("kind", "written").is("replaced_at", null).is("erased_at", null).order("id").limit(200);
+  const wanted = (await openRows("value_notes", DEMO_WORKSPACE_ID, data ?? [])).flatMap((n) => {
+    const metric = maps.metric.get(Number(n.metric_id));
+    const author = maps.person.get(String(n.author_id));
+    return metric !== undefined && author ? [{ n, metric, author }] : [];
+  });
+  if (wanted.length) {
+    const { data: values } = await db().from("observations").select("id, metric_id, period_start, value, value_sealed").eq("workspace_id", ws).in("metric_id", [...new Set(wanted.map((w) => w.metric))]).in("period_start", [...new Set(wanted.map((w) => String(w.n.period_start)))]).order("created_at").order("id");
+    // The newest value of each Metric and period wins.
+    const newest = new Map((await openRows("observations", ws, values ?? [])).map((o) => [`${o.metric_id}|${o.period_start}`, o]));
+    const rows = wanted.flatMap(({ n, metric, author }) => {
+      const value = newest.get(`${metric}|${n.period_start}`);
+      return value ? [{ metric_id: metric, period_start: n.period_start, kind: "written", observation_id: value.id, words: n.words, said_of: value.value === null ? null : Number(value.value), author_id: author, source: n.source, added_later: false, created_at: n.created_at }] : [];
+    });
+    if (rows.length) await insertSealed("value_notes", ws, rows);
+  }
+  const { data: noted } = await db().from("widgets").select("dashboard_id, template, x, y").eq("workspace_id", DEMO_WORKSPACE_ID).eq("settings->>showNotes", "chart");
+  for (const w of noted ?? []) {
+    const dashboard = maps.dashboard.get(Number(w.dashboard_id));
+    if (dashboard === undefined) continue;
+    const { data: mine } = await db().from("widgets").select("id, settings").eq("workspace_id", ws).eq("dashboard_id", dashboard).eq("template", w.template).eq("x", w.x).eq("y", w.y);
+    for (const m of mine ?? []) await db().from("widgets").update({ settings: { ...(m.settings as object), showNotes: "chart" } }).eq("id", m.id).eq("workspace_id", ws);
+  }
+}
+
+/** The demo Owner's Alerts, as the person's own, under this Workspace's Data Key, each in the state its level has on the
+ * copy's own latest value. The demo takes no Alerts (refuseInDemo), so every one there is the seed's. NOTHING IS SENT: the
+ * rows are written as they stand, with no Delivery and no Webhook. A later value can message the person themselves, only
+ * by a way they switched on in this Workspace (the Practice Workspace's sending rules). */
+async function copyAlerts(actor: Actor, maps: CopyMaps, demoOwnerId: string): Promise<void> {
+  const ws = actor.workspaceId;
+  const { data } = await db().from("alerts").select("id, metric_id, kind, level, state, fired_at").eq("workspace_id", DEMO_WORKSPACE_ID).eq("person_id", demoOwnerId).is("source_workspace_id", null).order("id").limit(10);
+  if (!data?.length) return;
+  const ctx = await alertContext(ws);
+  const rows = [];
+  for (const a of await openRows("alerts", DEMO_WORKSPACE_ID, data)) {
+    const m = ctx.metrics.find((x) => x.id === maps.metric.get(Number(a.metric_id)));
+    const condition = alertConditionOf(a as { kind: AlertKind; level: string | null });
+    if (!m || !condition) continue;
+    const view = await latestView(ctx, m);
+    const fired = !!view && alertHolds(condition, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target });
+    rows.push({ person_id: actor.personId, metric_id: m.id, kind: a.kind, level: a.level, delivery: "usual", state: fired ? "fired" : "armed", fired_period: fired ? view.period : null, fired_at: fired ? a.fired_at ?? new Date().toISOString() : null });
+  }
+  await insertSealed("alerts", ws, rows);
+}
+
 /** A Snapshot of each period the demo shows one of, taken from the copy. */
 async function copySnapshots(actor: Actor, maps: CopyMaps): Promise<void> {
   const { data } = await db().from("dashboard_snapshots").select("dashboard_id, kind, period_start, shown_at").eq("workspace_id", DEMO_WORKSPACE_ID).is("deleted_at", null).not("shown_at", "is", null).order("period_start").limit(50);
@@ -327,6 +380,9 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   await extra("introductions and Theme", () => copyWords(actor, maps));
   // What the demo lacks for year on year and annual progress, in the copy only: made up before the Snapshots keep it.
   await extra("made-up numbers", () => fillCopiedNumbers(workspaceId));
+  // After the made-up numbers, so a note sits on the value the copy ends up with.
+  await extra("Value Notes", () => copyValueNotes(actor, maps));
+  await extra("Alerts", () => copyAlerts(actor, maps, owner.personId));
   await extra("Snapshots", () => copySnapshots(actor, maps));
   // Before the day's messages, so that they ask the person too.
   await extra("work of their own", () => involvePerson(actor));

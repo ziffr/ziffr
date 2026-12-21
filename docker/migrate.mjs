@@ -61,6 +61,10 @@ if (env.ZIFFR_DEMO !== "0" && demoNeedsFilling(marker, seed)) {
   const intros = res.ok ? await seedFunction("prototype_seed_dashboard_intros") : null;
   // A Thread on every Metric and a Task on about half of them, after the Metrics exist.
   const threads = res.ok ? await seedFunction("prototype_seed_metric_threads") : null;
+  // A few Value Notes where the demo's charts move, after the values they sit on.
+  if (res.ok) await seedFunction("prototype_seed_value_notes");
+  // A few Alerts of the made-up people, some fired, their levels read from the values; nothing is sent.
+  if (res.ok) await seedFunction("prototype_seed_alerts");
   // Last, so it sees everything seeded above (spec 0051).
   const showcase = res.ok ? await seedFunction("prototype_seed_showcase") : null;
   if (res.ok && !showcase?.ok) console.error("Ziffr: the demo's showcase could not be seeded.");

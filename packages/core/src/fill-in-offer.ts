@@ -3,6 +3,7 @@
 // the one rule (mayFillIn, through fillInVerdict) and keeps what that says, so a button is shown only to someone the
 // core would let fill in, or, before the Due Date, shown disabled with the reason. Rule 3: only people the viewer may
 // see by name are returned, with their names and nothing else; a Guest, an Access Key and the demo are offered nothing.
+import { tokenFacts } from "./access";
 import { isSeeingRole } from "./fill-in-rules";
 import type { Actor } from "./actor";
 import { peopleFor, visibleMetricIds } from "./access";
@@ -39,8 +40,8 @@ export async function fillInOffer(actor: Actor, metricId: number, period: string
   if (!metric || metric.formula || !(await visibleMetricIds(ws, actor.personId, metrics)).has(metric.id)) return null;
 
   // The people who submit it with a Token of their own, never the viewer and never a Feed.
-  const { data: tokens } = await db().from("tokens").select("submitter_id").eq("workspace_id", ws).eq("metric_id", metric.id).is("stands_in_for", null);
-  const ids = [...new Set((tokens ?? []).map((t) => String(t.submitter_id)).filter((id) => id !== actor.personId))];
+  const tokens = (await tokenFacts(ws)).filter((t) => t.metric_id === metric.id && !t.stands_in_for);
+  const ids = [...new Set(tokens.map((t) => String(t.submitter_id)).filter((id) => id !== actor.personId))];
   if (!ids.length) return null;
   const [feeds, shown] = await Promise.all([feedIdsAmong(ids), peopleFor(actor)]);
   const names = new Map(shown.map((p) => [p.id, p.name]));

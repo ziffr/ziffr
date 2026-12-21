@@ -9,4 +9,6 @@ select prototype_seed_metric_words();
 select prototype_seed_goals();
 select prototype_seed_dashboard_intros();
 select prototype_seed_metric_threads();
+select prototype_seed_value_notes();
+select prototype_seed_alerts();
 select prototype_seed_showcase();

@@ -9,7 +9,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { canReadThread, deckMetricIds, expandGroupShares, objectRoles, visibleMetricIdsFrom, withEveryone } from "./visibility";
 import { cleanLogo } from "./theme-look";
 import { withCurrentFonts } from "./themes";
-import { allRows, heldPeriods, mustRead, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
+import { allRows, heldPeriods, memberRows, mustRead, STRICT_WORDS, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
 import { Forbidden, type Actor } from "./actor";
 import { peopleIn, peopleToHide } from "./submissions";
 import { nameHider } from "./hide-names";
@@ -17,12 +17,16 @@ import type { Action, CanvasData, Dashboard, Group, Metric, Point, Profile, Shar
 import { yearStartOf } from "./fiscal-year";
 import { condensedFor } from "./condensed-values";
 import { seenLists, unapprovedTotals, withTotalNotes } from "./total-parts";
+import { workspaceSettingsOf } from "./workspace-row";
 import { attainmentMethodOf, numberStyleOf } from "./workspace-settings";
 import { withoutUnseenInputs } from "./formula";
 import { fontSet } from "./font-sets";
 import { teamsOffered } from "./teams-api";
 import { hiddenFromOutsiders } from "./derived-offered";
 import { DEMO_WORKSPACE_ID } from "./team";
+
+/** One person's role in a Workspace (null when not a member), from `memberRows`. */
+const roleIn = async (ws: string, person: string, strict = false) => (await memberRows(ws, strict)).find((m) => m.user_id === person)?.role ?? null;
 
 /** The Groups of a workspace with their members, Everyone filled in. */
 export async function getGroups(ws: string, strict = false): Promise<(Group & { workspace_id: string })[]> {
@@ -31,7 +35,7 @@ export async function getGroups(ws: string, strict = false): Promise<(Group & { 
     db().from("groups").select("id, name, workspace_id, everyone").eq("workspace_id", ws).order("everyone", { ascending: false }).order("name"),
     // Read page by page: a dropped row would leave someone out of a Group, or of Everyone.
     allRows<{ group_id: number; user_id: string }>((from, to) => { const q = db().from("group_members").select("group_id, user_id").eq("workspace_id", ws).order("group_id").order("user_id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
-    allRows<{ user_id: string; role: string; workspace_id: string }>((from, to) => { const q = db().from("memberships").select("user_id, role, workspace_id").eq("workspace_id", ws).order("user_id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
+    memberRows(ws, strict),
   ]);
   // `strict`: a failed read is an error, not "no Groups" (the Offers sweep must never take a miss for a loss of sight).
   if (strict && groupsError) throw new Error(STRICT_WORDS);
@@ -46,7 +50,6 @@ export async function getGroups(ws: string, strict = false): Promise<(Group & { 
 }
 
 /** What a strict read says when any part of what decides who sees what could not be read. */
-const STRICT_WORDS = "What a person sees could not be read.";
 
 /** Shares as stored: to a person or to a Group. For the Share dialog. */
 export async function getRawShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
@@ -99,10 +102,10 @@ export async function withoutHeldFigures<T extends Pick<Action, "metric_id" | "p
 
 /** The Actions this viewer may read. */
 export async function readableActions(ws: string, viewer: string, filter?: { metricId?: number }) {
-  const [actions, groups, metrics, { data: member }] = await Promise.all([getActions(ws, filter), getGroups(ws), getMetrics(ws), db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle()]);
+  const [actions, groups, metrics, role] = await Promise.all([getActions(ws, filter), getGroups(ws), getMetrics(ws), roleIn(ws, viewer)]);
   const owners = new Map(metrics.map((m) => [m.id, m.owner_id]));
-  const can = threadReader(viewer, groups, (id) => owners.get(id), ws, await visibleMetricIds(ws, viewer, metrics), member?.role as Actor["role"] | undefined);
-  return withoutHeldFigures(ws, viewer, member?.role as string | undefined, actions.filter((a) => can(a as Action & { workspace_id: string })));
+  const can = threadReader(viewer, groups, (id) => owners.get(id), ws, await visibleMetricIds(ws, viewer, metrics), (role ?? undefined) as Actor["role"] | undefined);
+  return withoutHeldFigures(ws, viewer, role ?? undefined, actions.filter((a) => can(a as Action & { workspace_id: string })));
 }
 
 /** A dashboard with the viewer's role on it. */
@@ -143,8 +146,8 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
 
 /** Every Token of a workspace with what decides whether a Stand-in's is still valid. */
 export function tokenFacts(ws: string, strict = false) {
-  return allRows<{ metric_id: number; submitter_id: string; stand_in_id: string | null; stands_in_for: string | null; expires_at: string | null; workspace_id: string }>((from, to) => {
-    const q = db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to);
+  return allRows<{ metric_id: number; submitter_id: string; stand_in_id: string | null; stands_in_for: string | null; expires_at: string | null; created_at: string; workspace_id: string }>((from, to) => {
+    const q = db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at, created_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
   });
 }
@@ -191,9 +194,7 @@ async function sightRead(ws: string, viewer: string, metrics: Metric[], strict: 
   });
   // A Guest never sees a calculated Metric over offered numbers that lack Beyond members (spec 0104 ticket 5). Only narrows; fails closed.
   if (!metrics.some((m) => m.uses_offered_inputs)) return { seen, dashboards, decks };
-  const role = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle();
-  if (role.error) throw new Error(STRICT_WORDS);
-  if (role.data?.role !== "guest") return { seen, dashboards, decks };
+  if ((await roleIn(ws, viewer, true)) !== "guest") return { seen, dashboards, decks };
   for (const id of await hiddenFromOutsiders(ws, metrics)) seen.delete(id);
   return { seen, dashboards, decks };
 }
@@ -383,18 +384,15 @@ export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData[
  * `keepNoteId` keeps each Goal note's id for the code that makes a stored copy; every other reader leaves it out. Without
  * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
 export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf; keepNoteId?: boolean } = {}): Promise<CanvasData> {
-  const [metrics, people, actions, { data: tokens }, { data: templates }, { data: themes }, { data: me }, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, { data: look }] = await Promise.all([
+  const [metrics, people, actions, tokens, { data: templates }, { data: themes }, myRole, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, look] = await Promise.all([
     getMetrics(ws), peopleIn(ws),
-    // Only the Actions still open, with the columns that decide who may read them: the canvas only counts them.
-    allRows<Pick<Action, "id" | "metric_id" | "status" | "asker_id" | "assignee_id" | "read_group_id"> & { workspace_id: string }>((from, to) =>
-      // A Checklist Task has no Metric (metric_id null) and is no open Action of any Metric: the canvas counts Metrics' only.
-      db().from("actions").select("id, metric_id, status, asker_id, assignee_id, read_group_id, workspace_id").not("metric_id", "is", null).eq("workspace_id", ws).neq("status", "closed").order("id").range(from, to),
-    ),
-    db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws),
+    // The canvas only counts the Actions still open; who may read which is decided below. A Checklist Task has no Metric and counts nowhere.
+    getActions(ws).then((all) => (all as (Action & { workspace_id: string })[]).filter((a) => a.metric_id !== null && a.status !== "closed")),
+    tokenFacts(ws),
     // Dashboard Templates stay out: a canvas never uses them, and their widgets can be large.
     db().from("team_templates").select("id, owner_id, kind, name, description, view, slots, body, w, h, updated_at, pack_install_id").eq("workspace_id", ws).in("kind", ["widget", "slide"]).order("name"),
     db().from("themes").select("id, owner_id, name, tokens, slides, is_default, updated_at").eq("workspace_id", ws).order("id"),
-    db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", viewer).maybeSingle(),
+    roleIn(ws, viewer),
     getGroups(ws),
     db().from("period_states").select("metric_id, period_start, state, so_far").eq("workspace_id", ws).in("state", ["approval", "locked", "submitted"]),
     yearStartOf(ws),
@@ -402,11 +400,11 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     attainmentMethodOf(ws),
     // The Workspace's View Designs to choose from (spec 0024): names and checked files, no values.
     db().from("view_designs").select("id, name, body").eq("workspace_id", ws).order("id"),
-    db().from("workspaces").select("font_set").eq("id", ws).maybeSingle(),
+    workspaceSettingsOf(ws),
   ]);
   const teamFontSet = fontSet(look?.font_set)?.key;
   const ids = await visibleMetricIds(ws, viewer, metrics);
-  const guest = !me || me.role === "guest";
+  const guest = !myRole || myRole === "guest";
   // A Guest is never given the Allowed range (spec 0107): cut here, so no Dashboard, Deck or Snapshot made from this carries it.
   const visible = metrics.filter((m) => ids.has(m.id)).map((m) => (guest ? withoutAllowedRange(m) : m));
   // A Guest's canvas names only themselves (peopleFor), not the Workspace.
@@ -414,7 +412,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   const wanted = opts.seriesOf === undefined ? [...ids] : typeof opts.seriesOf === "function" ? opts.seriesOf(visible) : opts.seriesOf;
   const { series, breakdowns, targets, projections, condensed, totalLists } = await seriesFor(ws, metrics, ids, wanted);
   // The Goal tiles' note lines: the first sentence of the latest standing note of each Rating the viewer sees (spec 0122), read through the sight-checked Value Notes.
-  const goals = await goalNotes({ workspaceId: ws, personId: viewer, role: guest ? "guest" : ((me?.role as Actor["role"] | undefined) ?? "member") } as Actor, visible, series);
+  const goals = await goalNotes({ workspaceId: ws, personId: viewer, role: guest ? "guest" : ((myRole as Actor["role"] | null) ?? "member") } as Actor, visible, series);
   // A Total's period is not approved yet while one of its parts' is not (spec 0058).
   const unapproved = await unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] })));
   // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
@@ -442,14 +440,14 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     ...(totalLists ? { totalLists } : {}),
     templates: guest ? [] : await underPackNames(ws, (templates ?? []) as (TeamTemplate & { pack_install_id: number | null })[]),
     // Guests place nothing; a row that no longer passes the checks is never sent.
-    designs: me && me.role !== "guest" ? (designRows ?? []).flatMap((r) => { const c = checkViewDesignValue(r.body); return c.ok ? [{ id: Number(r.id), name: String(r.name), body: c.design }] : []; }) : [],
+    designs: myRole && myRole !== "guest" ? (designRows ?? []).flatMap((r) => { const c = checkViewDesignValue(r.body); return c.ok ? [{ id: Number(r.id), name: String(r.name), body: c.design }] : []; }) : [],
     // A stored logo that fails today's logo checks is shown as no logo (never deleted): the canvas draws it in an img.
     // Font ids as they are offered today, so the Theme editor shows and saves what is drawn.
     themes: ((themes ?? []) as Theme[]).map((t) => ({ ...t, tokens: withCurrentFonts(t.tokens), ...(t.slides?.logo ? { slides: { ...t.slides, logo: cleanLogo(t.slides.logo) } } : {}) })),
     // Only a key Ziffr knows, and nothing where none is set (GLOSSARY: Font Set).
     ...(teamFontSet ? { teamFontSet } : {}),
     // Owners and admins manage themes (GLOSSARY: Workspace Role).
-    canEditThemes: me?.role === "owner" || me?.role === "admin",
+    canEditThemes: myRole === "owner" || myRole === "admin",
     // A Guest shares nothing (GLOSSARY: Workspace Role), so of the Groups they get only the ones they are in, and of
     // their members only themselves: never who else is in which (AGENTS.md rule 3).
     groups: guest ? groups.filter((g) => g.members.includes(viewer)).map((g) => ({ ...g, members: [viewer] })) : groups,
@@ -502,12 +500,9 @@ export async function metricSeriesFor(actor: Actor, slug: string) {
  * own them, don't submit to them, and they were not shared with them directly. Keys: person id, or "g<id>". */
 export async function revealedBy(ws: string, metricIds: number[], ownerId: string): Promise<Record<string, string[]>> {
   metricIds = metricIds.filter(Number.isInteger); // a malformed marker names no Metric
-  const [people, groups, raw, tokens, { data: metricRows }] = await Promise.all([
-    peopleIn(ws), getGroups(ws), getRawShares(ws), tokenFacts(ws),
-    db().from("metrics").select("id, name, owner_id").eq("workspace_id", ws).in("id", metricIds),
-  ]);
-  // A Metric's name is sealed: opened here, never read from SQL.
-  const metrics = await openRows("metrics", ws, metricRows);
+  const [people, groups, raw, tokens, all] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), tokenFacts(ws), getMetrics(ws)]);
+  // Only the ones asked about; getMetrics has opened the sealed names.
+  const metrics = all.filter((m) => metricIds.includes(m.id));
   const shares = expandGroupShares(ws, raw, groups);
   // Who sees each Metric on their own, collected once and looked up per person and Metric: searching every Token and
   // share for each pair took people × Metrics × (Tokens + shares) steps.
@@ -532,7 +527,7 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
   const table = type === "metric" ? "metrics" : type === "deck" ? "decks" : "dashboards";
   const { data: obj } = await db().from(table).select("owner_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (!obj) return null;
-  const [people, groups, raw, { data: tokens }] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", ws)]);
+  const [people, groups, raw, tokens] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), tokenFacts(ws)]);
   const how = new Map<string, string[]>(people.map((p) => [p.id, []]));
   const add = (person: string, why: string) => how.get(person)?.push(why);
   add(obj.owner_id, "owner");
