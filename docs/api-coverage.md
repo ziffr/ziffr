@@ -753,6 +753,7 @@ Ticketed. MCP follows where the ticket says so.
 
 - `setAllowedRange` (allowed-range-set.ts): the Allowed range of a Metric for programs, #2583 (spec 0107 ticket 3)
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
+- `chartNotes` (chart-notes.ts): the marks a chart draws on the screen; Value Notes for programs, #1313
 - `periodValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `currentValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313

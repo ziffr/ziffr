@@ -57,6 +57,9 @@ function LazyStoryBody(props: ComponentProps<typeof StoryBody>) {
   return mod ? <mod.StoryBody {...props} /> : <ChartSkeleton />;
 }
 
+// Only a line or columns Widget marks its points with notes; no other view of the same Metric does.
+const withoutNotes = (data: CanvasData): CanvasData => (data.chartNotes ? { ...data, chartNotes: undefined } : data);
+
 /** The quiet box that stands where a chart will be: it fills the widget, so nothing moves when the chart arrives. */
 function ChartSkeleton() {
   return <div aria-busy="true" aria-label="Loading values" className="h-full min-h-16 w-full animate-pulse rounded-[var(--radius-control)] bg-muted/40" />;
@@ -171,8 +174,8 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   // without values because a Metric it reads the target of has none to read.
   const broken = inputsProblem(m, d.metrics) ?? (d.series[m.slug]?.length ? null : targetProblem(m, d.metrics, d.targets));
   if (broken) return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{broken}</div>;
-  if (isDesignedView(widget.template)) return framed(later(<Design design={BUILT_IN_DESIGNS[widget.template]} widget={widget} metrics={mm} data={d} onPointContext={onPointContext} />));
+  if (isDesignedView(widget.template)) return framed(later(<Design design={BUILT_IN_DESIGNS[widget.template]} widget={widget} metrics={mm} data={widget.template === "line" || widget.template === "bars" ? d : withoutNotes(d)} onPointContext={onPointContext} />));
   // A Workspace's View Design: the widget's own checked copy (the core checks it on every save).
-  if (widget.template === "design") return widget.settings.design ? later(<DesignBoundary><Design design={widget.settings.design.body} widget={widget} metrics={ms} data={data} onPointContext={onPointContext} /></DesignBoundary>) : <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">This widget has no View Design.</div>;
+  if (widget.template === "design") return widget.settings.design ? later(<DesignBoundary><Design design={widget.settings.design.body} widget={widget} metrics={ms} data={withoutNotes(data)} onPointContext={onPointContext} /></DesignBoundary>) : <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">This widget has no View Design.</div>;
   return framed(later(<Story widget={{ ...widget, settings: fillSettings(widget, d) }} data={d} m={m} onRowContext={onRowContext ? (l, p) => onRowContext(m.id, l, p) : undefined} />));
 }
