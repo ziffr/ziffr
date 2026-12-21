@@ -14,7 +14,9 @@ function trendShape(values: number[], usual: KeyNumber["usual"]) {
   const all = [...values, ...(usual ? [usual.low, usual.high] : [])];
   let lo = Math.min(...all);
   let hi = Math.max(...all);
-  const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.08 || 1;
+  // A usual range gets room above and below, so it reads as a band behind the line, not as an area under it.
+  const room = usual ? 0.25 : 0.08;
+  const pad = (hi - lo) * room || Math.abs(hi) * room || 1;
   lo -= pad;
   hi += pad;
   const y = (v: number) => ((hi - v) / (hi - lo)) * 100;
