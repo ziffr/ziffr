@@ -7,7 +7,7 @@ import type { Actor } from "./actor";
 import { db } from "./db";
 import { yearStartFor } from "./fiscal-year";
 import { addSubmitters, metricEffects, setMetricSources } from "./metrics";
-import { periodStart } from "./periods";
+import { CURRENT_PERIOD, periodStart } from "./periods";
 import { ask } from "./questions";
 import type { Period, WorkflowConfig } from "./types";
 import { openWorkflowRows } from "./workflow-rows";
@@ -22,7 +22,7 @@ export async function involvePerson(actor: Actor): Promise<void> {
   const ws = actor.workspaceId;
   const today = await workspaceToday(ws);
   const { data: metrics } = await db().from("metrics").select("id, period, sources, workflow_id, owner_id").eq("workspace_id", ws).eq("kind", "number").is("formula", null).is("archived_at", null).in("period", ["week", "month"]).order("workflow_id", { nullsFirst: false }).order("id").limit(200);
-  const chosen: { id: number; period: string; sources: string[]; workflowId: number | null }[] = [];
+  const chosen: { id: number; period: string; every: Period; sources: string[]; workflowId: number | null }[] = [];
   const count: Record<string, number> = { week: 0, month: 0 };
   for (const m of metrics ?? []) {
     const period = m.period as Period;
@@ -31,7 +31,7 @@ export async function involvePerson(actor: Actor): Promise<void> {
     const { data: in_ } = await db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", start).limit(1);
     if (in_?.length) continue;
     count[period]++;
-    chosen.push({ id: m.id as number, period: start, sources: (m.sources as string[] | null) ?? [], workflowId: m.workflow_id as number | null });
+    chosen.push({ id: m.id as number, period: start, every: period, sources: (m.sources as string[] | null) ?? [], workflowId: m.workflow_id as number | null });
   }
   for (const m of chosen) {
     // The first request is made with the others of the day, after this.
@@ -55,19 +55,19 @@ async function approveToo(actor: Actor, workflowIds: Set<number>): Promise<void>
 }
 
 /** A Question and a Task for the person, from a made-up Submitter of the Metric each is about. */
-async function askThem(actor: Actor, chosen: readonly { id: number; period: string }[]): Promise<void> {
+async function askThem(actor: Actor, chosen: readonly { id: number; period: string; every: Period }[]): Promise<void> {
   const today = await workspaceToday(actor.workspaceId);
   const due = new Date(Date.parse(today) + 5 * 86400000).toISOString().slice(0, 10);
   const wanted = [
-    { kind: "question" as const, text: "Is there anything behind this month’s figure that we should know?" },
-    { kind: "task" as const, text: "Please add a short note to this number before we meet." },
+    { kind: "question" as const, text: (every: Period) => `Is there anything behind ${CURRENT_PERIOD[every]}’s figure that we should know?` },
+    { kind: "task" as const, text: () => "Please add a short note to this number before we meet." },
   ];
   for (const m of chosen) {
     const next = wanted[0];
     if (!next) return;
     const { data: from } = await db().from("tokens").select("submitter_id").eq("workspace_id", actor.workspaceId).eq("metric_id", m.id).neq("submitter_id", actor.personId).is("stands_in_for", null).limit(1).maybeSingle();
     if (!from) continue;
-    await ask({ personId: from.submitter_id as string, workspaceId: actor.workspaceId, role: "member" }, { metricId: m.id, assigneeId: actor.personId, period: m.period, text: next.text, kind: next.kind, ...(next.kind === "task" ? { due } : {}) });
+    await ask({ personId: from.submitter_id as string, workspaceId: actor.workspaceId, role: "member" }, { metricId: m.id, assigneeId: actor.personId, period: m.period, text: next.text(m.every), kind: next.kind, ...(next.kind === "task" ? { due } : {}) });
     wanted.shift();
   }
 }

@@ -8,6 +8,7 @@ import { markDemoSeedDone, readDemoState } from "./demo-reset";
 import { PracticeRefused } from "./practice";
 import { sendPracticeSample } from "./practice-samples";
 import { switchPracticeWay } from "./practice-ways";
+import { openRows } from "./sealed-columns";
 import { makePracticeWorkspace } from "./practice-workspace";
 import { setTelegramEnabled } from "./telegram-connection";
 import { linkTelegramByCode, startTelegramLink } from "./telegram-people";
@@ -56,6 +57,10 @@ describe("sample messages", () => {
     expect(new Set(prompts!.map((r) => r.metric_id)).size).toBeGreaterThanOrEqual(4);
     const { data: actions } = await db().from("actions").select("kind, asker_id").eq("workspace_id", p.id).eq("assignee_id", p.me);
     expect(actions!.map((a) => a.kind)).toEqual(expect.arrayContaining(["question", "task"]));
+    const { data: asked } = await db().from("actions").select("*").eq("workspace_id", p.id).eq("assignee_id", p.me).eq("kind", "question");
+    const [question] = await openRows("actions", p.id, asked!);
+    const { data: about } = await db().from("metrics").select("period").eq("id", asked![0]!.metric_id as number).single();
+    expect(question!.question).toContain(`this ${about!.period as string}’s figure`);
 
     await expect(sendPracticeSample(p.actor, "prompt")).rejects.toThrow("Switch on Slack or Telegram first");
     await switchPracticeWay(p.actor, "telegram", true);
@@ -77,6 +82,17 @@ describe("sample messages", () => {
     const { data: out } = await db().from("deliveries").select("recipient_id, kind, answer_source, prompt_id").eq("workspace_id", p.id).eq("mail_state", "sent");
     expect(out!.every((d) => d.recipient_id === p.me)).toBe(true);
     expect(out!.find((d) => d.kind === "prompt")).toMatchObject({ answer_source: "telegram" });
+
+    // A press that finds nothing to ask for, or comes from someone no longer an Installation Admin, uses no claim.
+    const claims = async () => (await db().from("test_message_sends").select("*", { count: "exact", head: true }).eq("person_id", p.me)).count;
+    const used = await claims();
+    const { data: theirs } = await db().from("tokens").delete().eq("workspace_id", p.id).eq("submitter_id", p.me).select();
+    await expect(sendPracticeSample(p.actor, "prompt")).rejects.toThrow("nothing to ask for");
+    await db().from("tokens").insert(theirs!).throwOnError();
+    await db().from("installation_admins").delete().eq("person_id", p.me).throwOnError();
+    await expect(sendPracticeSample(p.actor, "roundup")).rejects.toThrow("while you are an Installation Admin");
+    await db().from("installation_admins").insert({ person_id: p.me }).throwOnError();
+    expect(await claims()).toBe(used);
 
     // The limit of every message to oneself: three by one way, and nothing more leaves.
     expect(await sendPracticeSample(p.actor, "roundup")).toMatchObject({ state: "limited" });
