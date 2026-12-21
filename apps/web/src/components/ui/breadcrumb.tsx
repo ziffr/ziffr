@@ -53,7 +53,7 @@ function BreadcrumbLink({
     defaultTagName: "a",
     props: mergeProps<"a">(
       {
-        className: cn("transition-colors hover:text-foreground max-md:inline-flex max-md:items-center pointer-coarse:inline-flex pointer-coarse:items-center max-md:min-h-11 pointer-coarse:min-h-11", className),
+        className: cn("transition-colors hover:text-foreground max-md:inline-flex max-md:items-center pointer-coarse:inline-flex pointer-coarse:items-center max-md:min-h-11 pointer-coarse:min-h-11 max-md:min-w-11 pointer-coarse:min-w-11 max-md:justify-center", className),
       },
       props
     ),

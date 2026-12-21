@@ -189,7 +189,7 @@ export function SearchDialog({ className, hideButton, account, toggleSidebar }: 
 
   return (
     <>
-      {!hideButton && <Button type="button" variant="ghost" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" className={cn("gap-2 px-2 font-normal text-muted-foreground", className)}>
+      {!hideButton && <Button type="button" variant="ghost" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="Search (Ctrl+K)" className={cn("gap-2 px-2 font-normal text-muted-foreground max-md:min-w-11", className)}>
         <Search aria-hidden />
         <span className="sr-only md:not-sr-only md:hidden xl:inline">Search</span>
         <kbd aria-hidden className="hidden rounded border border-border px-1.5 text-xs md:inline">⌘K</kbd>
