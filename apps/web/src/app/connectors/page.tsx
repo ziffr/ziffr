@@ -1,6 +1,6 @@
 // Connections → Channels (specs 0021, 0095; GLOSSARY: Connection, Practice Workspace): one row per channel (Email, Slack,
 // Telegram, WhatsApp) with its status; the Workspace's setup and the person's own link are on the page behind the row.
-// In a Practice Workspace a set-up channel also carries the switch for "send my messages here"; one that is not set up
+// In a Practice Workspace a set-up channel (Slack, Teams and WhatsApp borrow the connection of the person's own Workspace) also carries the switch for "send my messages here"; one that is not set up
 // has none. Which rows exist is decided in apps-data.ts.
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -38,7 +38,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
           {apps.map((id) => {
             const isSetUp = connected(id);
             const way = toYourself?.find((w) => w.way === id);
-            return <Row key={id} id={`${id}-h`} href={`/connectors/apps/${id}`} title={APP_LABEL[id]} status={isSetUp ? "Connected" : "Not set up"} action={isSetUp ? "Manage" : "Set up"} below={isSetUp && way ? <PracticeSwitch way={way} /> : undefined} />;
+            return <Row key={id} id={`${id}-h`} href={`/connectors/apps/${id}`} title={APP_LABEL[id]} status={isSetUp ? "Connected" : "Not set up"} action={isSetUp ? "Manage" : "Set up"} below={(isSetUp || (way && (way.way === "slack" || way.way === "teams" || way.way === "whatsapp"))) && way ? <PracticeSwitch way={way} /> : undefined} />;
           })}
         </Rows>
       )}

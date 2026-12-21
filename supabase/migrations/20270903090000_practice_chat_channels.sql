@@ -9,6 +9,10 @@ alter table practice_ways drop constraint if exists practice_ways_way_check;
 alter table practice_ways add constraint practice_ways_way_check check (way in ('email', 'slack', 'telegram', 'teams', 'whatsapp'));
 alter table practice_ways add column if not exists home_workspace_id uuid references workspaces(id) on delete set null;
 
+-- Sample messages are counted by the way they go by, so the two new ways may be counted too.
+alter table test_message_sends drop constraint if exists test_message_sends_way_check;
+alter table test_message_sends add constraint test_message_sends_way_check check (way in ('email', 'slack', 'telegram', 'teams', 'whatsapp'));
+
 -- 2. What a Practice Workspace may hold. The allowances are the ones before, with the Teams and WhatsApp lines added.
 create or replace function practice_allows(p_table text, p_row jsonb) returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((

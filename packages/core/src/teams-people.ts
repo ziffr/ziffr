@@ -17,7 +17,7 @@ import { tellConnected, tellDisconnected } from "./connection-notices";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { addressIn } from "./mail";
-import { assertMayLeave, isPracticeWorkspace, PRACTICE_HELD, verifiedSignInAddress, wayClosed } from "./practice";
+import { isPracticeWorkspace, PRACTICE_HELD, PracticeRefused, verifiedSignInAddress, wayClosed } from "./practice";
 import { openNames } from "./sealed-columns";
 import { submissionForm } from "./page-data";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -214,7 +214,8 @@ async function codeFor(workspaceId: string, personId: string, kind: "member" | "
 export async function startTeamsLink(actor: Actor): Promise<{ code: string; minutes: number; open: string }> {
   await assertNotMadeUp(actor, "do that in a Showcase");
   refuseInDemo(actor);
-  await assertMayLeave(actor.workspaceId, "teams");
+  // Only the way switched on for oneself: a Practice Workspace links no one by address or form (spec 0063).
+  if (await wayClosed(actor.workspaceId, "teams", actor.personId)) throw new PracticeRefused(PRACTICE_HELD);
   if (!(await isMember(actor.workspaceId, actor.personId))) throw new Forbidden("Only members can link their account here.");
   if (!(await teamsTenantOf(actor.workspaceId))) throw new Error("Teams is not connected here.");
   const app = await teamsAppNow();

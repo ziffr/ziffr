@@ -13,7 +13,7 @@ An Owner or Admin works on the **Connections** page of the Workspace. The last c
 
 ## Trying the chat apps from your Practice Workspace
 
-A [Practice Workspace](../user-guide/18-installation-settings.md#practice-workspace) reaches nobody but you, so you can show Slack and Telegram from it without messaging a real person. **Microsoft Teams cannot be used from a Practice Workspace yet** (its connection is made for a whole organisation, which is not safe there; the Connections page shows no Teams box); show Teams from an ordinary Workspace of your own instead.
+A [Practice Workspace](../user-guide/18-installation-settings.md#practice-workspace) reaches nobody but you, so you can show Slack, Microsoft Teams, Telegram and WhatsApp from it without messaging a real person. Slack, Teams and WhatsApp use the connection your real Workspace already has (you must be its Owner or Admin); nothing is connected again, and nobody but your own linked account is ever reached.
 
 On a laptop Installation, once:
 
@@ -23,8 +23,8 @@ On a laptop Installation, once:
 
 Then, as the person the Practice Workspace was made for (an Installation Admin):
 
-1. Open **Connections**, **Channels**, and switch **Send my messages here** on for Slack, Telegram, or both.
-2. Connect it below: **Add to Slack**, or turn Telegram on, then link your own account with the code or link Ziffr shows. Messages go only to the account you linked first.
+1. Open **Connections**, **Channels**, and switch **Send my messages here** on for any of Slack, Microsoft Teams, Telegram and WhatsApp.
+2. Link your own account with the code Ziffr shows (for Telegram, turn it on first). There is no address lookup and no organisation-wide connect in a Practice Workspace. Messages go only to the account you linked first.
 3. Ask for something that sends to you, such as a Prompt for a Metric you submit, or a Test Message from the Outbox.
 
-What is safe to show: your own Prompts, questions, tasks and answers, in your own chat. The made-up people have no linked account and `.invalid` addresses, so nothing they are asked reaches anyone; it stays in the Outbox. Do not invite colleagues to the Practice Workspace or into the bot's chat for the demo: that is what a real Workspace is for. **Start over** switches both ways off and ends the links.
+What is safe to show: your own Prompts, questions, tasks and answers, in your own chat. The made-up people have no linked account and `.invalid` addresses, so nothing they are asked reaches anyone; it stays in the Outbox. Do not invite colleagues to the Practice Workspace or into the bot's chat for the demo: that is what a real Workspace is for. **Start over** switches every way off and ends the links.

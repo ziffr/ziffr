@@ -75,7 +75,7 @@ const code = (r: { error: { code?: string } | null }) => r.error?.code;
 describe("the switches", () => {
   it("are off by default, and the person's own alone", async () => {
     const p = await practice();
-    expect((await practiceWays(p.actor))!.map((s) => [s.way, s.on])).toEqual([["email", false], ["slack", false], ["telegram", false]]);
+    expect((await practiceWays(p.actor))!.map((s) => [s.way, s.on])).toEqual([["email", false], ["slack", false], ["telegram", false], ["teams", false], ["whatsapp", false]]);
     expect((await queue(p, p.me)).mail_state).toBe("outbox");
     expect(await practiceWays(p.w.actor(p.ann, "member"))).toBeNull();
     await expect(switchPracticeWay(p.w.actor(p.ann, "member"), "email", true)).rejects.toBeInstanceOf(Forbidden);

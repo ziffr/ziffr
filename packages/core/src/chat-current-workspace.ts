@@ -78,7 +78,10 @@ export async function chatWorkspacesOf(actor: Actor, place: ChatPlace): Promise<
   if (practices.length) {
     const more = await db().from("memberships").select("workspace_id, created_at, workspaces!inner(id, name, organisation_id, slack_used_at, organisations!inner(implicit))").eq("user_id", actor.personId).in("role", ["owner", "admin"]).in("workspace_id", practices).is("workspaces.importing_at", null).is("workspaces.closed_by_admin_at", null).order("created_at").order("workspace_id");
     if (more.error) throw new Error("The Workspaces could not be read.");
-    data = [...(data ?? []), ...(more.data ?? [])];
+    // Once each, and after the real Workspaces whatever order they were made in, so a real one stays the default.
+    const rows = [...(data ?? []), ...(more.data ?? [])];
+    data = [...rows.filter((r) => !practices.includes(r.workspace_id as string)), ...rows.filter((r) => practices.includes(r.workspace_id as string))]
+      .filter((r, i, all) => all.findIndex((x) => x.workspace_id === r.workspace_id) === i);
   }
   const out: ChatWorkspace[] = [];
   for (const m of data ?? []) {
