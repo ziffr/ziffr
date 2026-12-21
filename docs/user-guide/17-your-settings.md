@@ -314,6 +314,18 @@ If you set nothing, you follow the Workspace's default, if its Owners or Admins 
 
 Under **Away**, pick the first and the last day you are **Away**. The page names your **Stand-ins** and the Metrics each one covers (only Metrics you can see; a Guest is told no names). While you are away, Prompts meant for you go to your **Stand-in**, and the Metric Owner and the Workflow's owner may enter a value for you (marked as entered by them; you are told through your Delivery Preference, and Quiet Hours hold the message). You can replace it with your own until the period is locked. An Approval waiting for you [moves to someone else](11-workflows.md#when-the-approver-is-not-there). The dates are saved as soon as both are set; **Clear** removes them. Owners and Admins can also set your Away dates on **Members and Groups**.
 
+You can also set your own Away dates from your chat with Ziffr in Slack or Telegram, without opening the app. Send one of these as the whole message:
+
+| You write | What happens |
+| --- | --- |
+| `/away` | Shows your Away dates. |
+| `/away tomorrow`, `/away until Friday`, `/away 24 Dec to 2 Jan`, "away until 2 Jan" | Sets them. |
+| `/back`, "I'm back", "I am back", "back again", "I'm available again", "not away anymore", "I'm in the office again" | Clears them. |
+
+In Slack, write `/ziffr away …` and `/ziffr back` instead of `/away` and `/back`: Slack keeps `/away` for your Slack status and does not pass it on. German words work too (`/away bis Freitag`, "bin wieder da"). The answer names the dates, says whether your Stand-ins are asked meanwhile and names the Metrics that have none, and has an **Undo** button. A message that only contains such words, or a reply to one of Ziffr's messages, is read as before. Dates that are unclear or past change nothing.
+
+An assistant connected to Ziffr can read your own dates if it may **Read your questions and tasks**, and set and clear them only if you also tick **Set and clear my Away dates** for it. That permission is never ticked for you, and connections and Access Keys made earlier do not have it.
+
 ### Send a value
 
 Under **Send numbers to Ziffr**, **Send a value** opens the page for sending a value without being asked (see [Sending a value unasked](10-metrics.md#sending-a-value-unasked)). The Schedule has the same button. It appears where the Workspace has **Quick add** on. You can also send a value unasked in your private chat with the Ziffr app in Slack, Telegram or Teams (see [Quick add](16-workspace-settings.md#quick-add)).

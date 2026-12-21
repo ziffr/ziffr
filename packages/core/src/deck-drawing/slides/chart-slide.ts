@@ -36,7 +36,7 @@ function rolesOf(slide: SlideSource, metrics: Metric[]) {
 function refusal(slide: SlideSource, metrics: Metric[]): string | null {
   const { part, reference, expected } = rolesOf(slide, metrics);
   if (metrics.length !== expected) return "A chart slide shows one or two Metrics, or one with a part, a reference or both.";
-  if (slide.options.part === true && slide.options.form === "line") return "A line has no part to fill: this chart needs columns.";
+  if (slide.options.part === true && slide.options.form !== undefined && slide.options.form !== "columns") return "A line has no part to fill: this chart needs columns.";
   const main = metrics[0]!;
   for (const other of [part, reference]) {
     if (!other) continue;
@@ -71,7 +71,7 @@ export const chartSlide: SlideType<ChartContent> = {
       const others = beside.slice(beside.length - side);
       const shown = (slide.options.leadLast === true ? [...others, ...own] : [...own, ...others]).slice(0, 2);
       const headline = headlineOf(subjectOf(charted.slice(0, 1)), listed.data, deck.today);
-      if (!trendOf(metric, listed.data, { count: 2, line: false, target: false }).spec) return { headline, source, cannot: `No value of ${nameOf(metric)} to chart yet.` };
+      if (!trendOf(metric, listed.data, { count: 2, target: false }).spec) return { headline, source, cannot: `No value of ${nameOf(metric)} to chart yet.` };
       const cards = shown.map((m) => ({ name: nameOf(m), standing: standingOf(m, listed.data) }));
       return { headline, source, content: { charts: [], board: { slide, data: listed.data, metric, part, cards } } };
     }
@@ -79,7 +79,7 @@ export const chartSlide: SlideType<ChartContent> = {
     if (slide.options.bridge === true && metrics.length > 2) {
       const [metric, ...moves] = metrics as [Metric, ...Metric[]];
       const headline = headlineOf(subjectOf([metric]), listed.data, deck.today);
-      if (!trendOf(metric, listed.data, { count: 2, line: false, target: false }).spec) return { headline, source, cannot: `No value of ${nameOf(metric)} to chart yet.` };
+      if (!trendOf(metric, listed.data, { count: 2, target: false }).spec) return { headline, source, cannot: `No value of ${nameOf(metric)} to chart yet.` };
       const cards = [
         ...moves.map((m, i) => ({ name: `${i === moves.length - 1 ? "Minus" : "Plus"}: ${nameOf(m)}`, standing: standingOf(m, listed.data) })),
         { name: nameOf(metric), standing: standingOf(metric, listed.data) },
@@ -90,13 +90,13 @@ export const chartSlide: SlideType<ChartContent> = {
     if (why) return { headline: cannotHeadline("chart", nameOf(metrics[0]!)), source, cannot: why };
     const { charted, part, reference } = rolesOf(slide, metrics);
     const headline = headlineOf(subjectOf(charted), listed.data, deck.today);
-    const options = { count: periodCount(slide), line: slide.options.form === "line", target: slide.options.target !== false, change: charted.length === 1, part, reference };
+    const options = { count: periodCount(slide), form: slide.options.form, target: slide.options.target !== false, change: charted.length === 1, part, reference };
     const charts = charted.map((m) => trendOf(m, listed.data, options));
-    if (charts.every((c) => !c.spec)) return { headline, source, cannot: charts.map((c) => c.empty).join(" ") };
+    if (charts.every((c) => !c.spec && !c.parts)) return { headline, source, cannot: charts.map((c) => c.empty).join(" ") };
     // Two charts have no one main figure.
     const big = charted.length === 1 ? bigNewest(charted[0]!, listed.data) : undefined;
     // A dense design writes one chart's periods out under it and what changed beside it.
-    const detail = deck.dense && charted.length === 1 ? chartDetail(charted[0]!, listed.data, options.count, options.target) : undefined;
+    const detail = deck.dense && charted.length === 1 && charts[0]!.spec ? chartDetail(charted[0]!, listed.data, options.count, options.target) : undefined;
     return { headline, source, big, content: { charts, detail } };
   },
   /** The charts side by side. */

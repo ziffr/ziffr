@@ -158,7 +158,9 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
     // through another bot or a command is not.
     // /ziffr, /ziffr week and /ziffr my week are the one command that is taken as words (spec 0119): the router answers them.
     const ziffr = routed.step === 2 && (routed.command === "round_up" || routed.command === "my_week") && /^\/ziffr(?:@\w{1,64})?(?:\s|$)/i.test(text);
-    if (ziffr || ownWords(msg, text)) {
+    // /away and /back are taken as words too (chat-away.ts), typed by the person themselves and replying to nothing.
+    const away = /^\/(?:away|back)(?:@\w{1,64})?(?:\s|$)/i.test(text) && ownWords(msg, "away");
+    if (ziffr || away || ownWords(msg, text)) {
       const taken = await takeUnaskedTelegram({ userId, chatId, messageId: Number(msg.message_id) || undefined, text, quiet: () => quiet(userId) }, effects.submission);
       if (taken) return taken;
     }

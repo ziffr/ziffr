@@ -1,15 +1,20 @@
 // What may become of a made deck's description (GLOSSARY: Deck Description, Slide Type; spec 0069): the changes a
 // person's form makes, clearing the answers, and the slides made from a list of Metrics. Pure: deck-write.ts decides who
 // may do it and stores the result. A form sends changes, never a whole document, so a browser can name no Metric.
-import { checkDeckDescription, isTypedLine, SLIDE_TYPE_RULES, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type DeckEmphasis, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
+import { checkDeckDescription, isTypedLine, SLIDE_TYPE_RULES, DECK_DESCRIPTION_FORMAT, DECK_DESCRIPTION_LIMITS as LIMITS, type DeckDescription, type DeckDesign, type DeckEmphasis, type SlideChartForm, type SlideDescription, type SlideType } from "@ziffr/pack/deck-description";
 import { Forbidden, Refused } from "./actor";
+import { canBeChart, canBeTable } from "./deck-drawing/chart-form";
 
 /** What a form changes of a made deck. A field left out stays; an empty headline means Ziffr's own. */
 export type DeckChange = {
   design?: DeckDesign;
   emphasis?: DeckEmphasis;
-  slides?: { id: string; hidden?: boolean; headline?: string | null; answers?: { question: string; text: string }[] }[];
+  slides?: ({ id: string; hidden?: boolean; headline?: string | null; answers?: { question: string; text: string }[] } & SlideChartChange)[];
 };
+
+/** What a form changes of the chart on a chart or summary slide, or of a plain table. The form "table" makes a chart
+ * slide a table of the same Metrics, and any other form makes that table charts again. A null form or periods means Ziffr picks. */
+export type SlideChartChange = { form?: SlideChartForm | "table" | null; target?: boolean; periods?: number | null };
 
 /** Who changes it: the slides they are sent, how their words are taken, and the day written. */
 export type DeckWriter = { sees: (slide: SlideDescription) => boolean; words: (text: string) => string; today: string };
@@ -43,6 +48,28 @@ function answersFrom(value: unknown, slide: SlideDescription, by: DeckWriter): S
   });
 }
 
+/** A slide's type and options with the form's change to its chart. What is left at Ziffr's own choice is not stored. */
+function chartOptionsFrom({ form, target, periods }: Record<string, unknown>, slide: SlideDescription): Pick<SlideDescription, "type" | "options"> {
+  const table = canBeChart(slide);
+  if ((slide.type !== "chart" && slide.type !== "summary" && !table) || (target !== undefined && typeof target !== "boolean")) throw new Refused(UNREADABLE);
+  // To or from a table only the periods are carried over: the other Slide Type knows none of the rest.
+  const toTable = form === "table" && slide.type === "chart";
+  if (toTable && !canBeTable(slide)) throw new Refused(UNREADABLE);
+  const toChart = table && form !== undefined && form !== "table";
+  const type = toTable ? "table" : toChart ? "chart" : slide.type;
+  const stored = slide.options as Record<string, unknown>;
+  const options: Record<string, unknown> = type === slide.type ? { ...stored } : stored.periods === undefined ? {} : { periods: stored.periods };
+  // The values themselves are held to the format's choices and limits by the check of the whole description.
+  if (periods !== undefined) options.periods = periods;
+  if (type !== "table") {
+    if (form !== undefined) options.form = form;
+    if (target !== undefined) options.target = target;
+  }
+  for (const key of ["form", "periods"]) if (options[key] === null) delete options[key];
+  if (options.target === true) delete options.target;
+  return { type, options } as Pick<SlideDescription, "type" | "options">;
+}
+
 /** A description that passes its checks, or a refusal in plain words. */
 function checked(description: unknown): DeckDescription {
   const result = checkDeckDescription(description);
@@ -57,12 +84,13 @@ export function changedDescription(stored: DeckDescription, change: unknown, by:
   if (!Array.isArray(slides) || slides.length > LIMITS.slides) throw new Refused(UNREADABLE);
   const changed = new Map<string, unknown>();
   for (const entry of slides) {
-    const { id, hidden, headline, answers } = only(entry, ["id", "hidden", "headline", "answers"]);
+    const { id, hidden, headline, answers, ...chart } = only(entry, ["id", "hidden", "headline", "answers", "form", "target", "periods"]);
     if (typeof id !== "string" || changed.has(id)) throw new Refused(UNREADABLE);
     const slide = stored.slides.find((s) => s.id === id);
     if (!slide || !by.sees(slide)) throw new Forbidden();
     changed.set(id, {
       ...slide,
+      ...(Object.keys(chart).length ? chartOptionsFrom(chart, slide) : {}),
       ...(hidden === undefined ? {} : { hidden }),
       ...(headline === undefined ? {} : { headline: headline === null ? null : typed(headline, by.words) || null }),
       ...(answers === undefined ? {} : { answers: answersFrom(answers, slide, by) }),

@@ -24,6 +24,46 @@ describe("a form's change of a made deck", () => {
   });
 });
 
+describe("a form's change of a slide's chart", () => {
+  const by = { sees: () => true, words: (text: string) => text, today: "2026-11-30" };
+  const index = made.slides.findIndex((s) => s.type === "chart" || s.type === "summary");
+  const { id } = made.slides[index]!;
+  const options = (description: typeof made, change: object) => changedDescription(description, { slides: [{ id, ...change }] }, by).slides[index]!.options;
+
+  it("keeps a chosen form, number of periods and hidden target, and drops them again", () => {
+    const chosen = changedDescription(made, { slides: [{ id, form: "line", periods: 12, target: false }] }, by);
+    expect(chosen.slides[index]!.options).toMatchObject({ form: "line", periods: 12, target: false });
+    const back = options(chosen, { form: null, periods: null, target: true });
+    for (const key of ["form", "periods", "target"]) expect(back).not.toHaveProperty(key);
+  });
+
+  it("refuses a form or a number of periods outside the format, and a slide without a chart", () => {
+    expect(() => options(made, { form: "pie" })).toThrow();
+    expect(() => options(made, { periods: 500 })).toThrow();
+    expect(() => options(made, { target: "no" })).toThrow();
+    const other = made.slides.find((s) => s.type !== "chart" && s.type !== "summary")!;
+    expect(() => changedDescription(made, { slides: [{ id: other.id, form: "line" }] }, by)).toThrow();
+  });
+});
+
+describe("a form's change between a chart and a table", () => {
+  const by = { sees: () => true, words: (text: string) => text, today: "2026-11-30" };
+  const chart = { id: "sl_c", type: "chart" as const, metrics: [11], options: { periods: 12, target: false }, headline: null, hidden: false, answers: [] };
+  const deck = { ...made, slides: [chart] };
+  const change = (from: typeof made, form: string) => changedDescription(from, { slides: [{ id: "sl_c", form }] }, by);
+
+  it("keeps the Metrics and the periods, and drops what a table has not", () => {
+    const table = change(deck, "table");
+    expect(table.slides[0]).toMatchObject({ type: "table", metrics: [11], options: { periods: 12 } });
+    expect(table.slides[0]!.options).not.toHaveProperty("target");
+    expect(change(table, "line").slides[0]).toMatchObject({ type: "chart", metrics: [11], options: { periods: 12, form: "line" } });
+  });
+
+  it("refuses a table of a chart that draws more than charts", () => {
+    expect(() => change({ ...deck, slides: [{ ...chart, metrics: [11, 22], options: { part: true } }] }, "table")).toThrow();
+  });
+});
+
 describe("a made deck's description after a Metric's deletion", () => {
   it("is kept as it is when it passes the checks", () => {
     expect(descriptionAfterDeletion(left)).toEqual(left);

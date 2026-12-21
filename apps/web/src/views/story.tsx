@@ -37,8 +37,10 @@ export function storyDefaults(widget: W, data: CanvasData, m: Metric) {
   const name = m.name.toLowerCase();
   const b = storyBreakdown(widget, data, m);
   const when = b.period ? periodLabel(b.period, m.period, data.yearStart) : "";
-  const via = m.sources.filter((s) => s !== "teams" || data.teamsOffered).map((s) => SOURCE_LABEL[s]).join(" and ") || "derived from other metrics";
-  const source = `Source: ${m.name} in Ziffr, reported via ${via}${when ? `, ${when}` : ""}`;
+  const via = m.sources.filter((s) => s !== "teams" || data.teamsOffered).map((s) => SOURCE_LABEL[s]).join(" and ") || (m.formula ? "derived from other metrics" : "");
+  // A Metric with no Source that is not calculated names no way.
+  const reported = `Source: ${m.name} in Ziffr${via ? `, reported via ${via}` : ""}`;
+  const source = `${reported}${when ? `, ${when}` : ""}`;
   const h = b.highlight;
   switch (widget.template) {
     case "story": {
@@ -87,7 +89,7 @@ export function storyDefaults(widget: W, data: CanvasData, m: Metric) {
       return {
         headline: last ? `${m.name} ${ch >= 0 ? "rose" : "fell"} ${formatPercent(Math.abs(ch), data.numberStyle, 0)} in ${span}` : `${m.name} has no values yet`,
         subline: last ? `${m.name}, ${periodLabel(first.period, m.period, data.yearStart, true)} to ${periodLabel(last.period, m.period, data.yearStart, true)}` : "",
-        source: `Source: ${m.name} in Ziffr, reported via ${via}`,
+        source: reported,
       };
     }
   }

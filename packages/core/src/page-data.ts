@@ -20,7 +20,7 @@ import { ownWays } from "./own-ways";
 import { withoutRound } from "./approval-takers";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
-import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, withoutHeldFigures } from "./access";
+import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, withoutHeldFigures, type DashboardAccess } from "./access";
 import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { LAST_NOTE_MAX } from "./value-notes";
 import { firstSentence } from "./goal-tile";
@@ -356,8 +356,9 @@ export async function deckDocuments(actor: Actor) {
 }
 
 /** The widgets of a dashboard the actor sees, in reading order; Forbidden otherwise. */
-export async function dashboardWidgets(actor: Actor, dashboardId: number): Promise<Widget[]> {
-  const dash = (await visibleDashboards(actor.workspaceId, actor.personId)).find((d) => d.id === dashboardId);
+export async function dashboardWidgets(actor: Actor, dashboardId: number, known?: readonly DashboardAccess[]): Promise<Widget[]> {
+  // `known`: this actor's own switchableDashboards, when the caller has them already (a page reads them once, not per check).
+  const dash = (known ?? (await visibleDashboards(actor.workspaceId, actor.personId))).find((d) => d.id === dashboardId);
   if (!dash) throw new Forbidden();
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("dashboard_id", dashboardId).order("y").order("x");
   // A widget of "all Metrics tagged X" draws what this viewer sees on their own, not what the dashboard's Share opens (spec 0038).

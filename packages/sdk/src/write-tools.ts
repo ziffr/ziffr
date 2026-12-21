@@ -160,6 +160,8 @@ const settings = "Never in chat: what grants or takes away access or changes set
 
 /** The write tools the MCP server has and the chat does not, each with risk class and why: a new MCP write tool must be added here or shared above. */
 export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException>> = {
+  set_away: later("undoable", "Later: the chat apps read the same words themselves (chat-away.ts), before any model."),
+  clear_away: later("undoable", "Later: the chat apps read the same words themselves (chat-away.ts), before any model."),
   mark_task_done: later("undoable", "Later: needs the Task number typed in this turn, a check whether marking it done tells the person who asked, a way back (Reopen) and only the person's own open Task (spec 0123)."),
   reply_to_action: later("reaches_people", "Later: a message another person reads, so it needs the most safeguards (spec 0123); it keeps the class reaches_people and is the one owner-approved exception when it comes."),
   set_action_status: later("undoable", "Later: reopening another person's Action is not \"mine\"; needs its own look (spec 0123)."),

@@ -74,7 +74,7 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 |---|---|
 | **Cover** | The deck's name, the period and an agenda made from the headlines. |
 | **Summary** | Up to four figures and one chart ([Compact](#compact): up to seven). |
-| **Chart** | One or two Metrics as columns or a line, with the target. |
+| **Chart** | One or two Metrics as [columns or a line](#how-a-chart-is-drawn), with the target. |
 | **Table** | Every figure: the latest period, the one before, the change, the trend, and whether it is on target. |
 | **Gap table** | Two Breakdowns, or a Total and its parts, with the difference. |
 | **Bridge** | The change since the period before, a step for each part. |
@@ -84,6 +84,12 @@ Each part becomes one slide, drawn as a chart or a table, with the part's title 
 | **Definitions** | Each Metric and how it is defined. |
 | **About** | **About these slides**: always last, and it cannot be changed, hidden or moved. |
 
+#### How a chart is drawn
+
+Unless you choose, Ziffr picks for each Metric. **Columns** for amounts that add up over periods, such as sales or sign-ups. A **line** for levels, rates and percentages: a Metric in %, a Rating, or one whose periods are combined as an average, as the last value or not at all (satisfaction, uptime, headcount). A line also where the chart shows more than 16 periods. A chart with a filled part, a reference line or figure cards beside it stays columns. This holds for decks you made earlier too, unless the deck says which to draw.
+
+Where a Metric has a Breakdown, you can choose a chart of its parts in the newest period instead: **Ranked bars** shows the largest parts as bars, largest first; **Part of the whole** shows one bar cut into its shares, with a list of the parts. Smaller parts are summed as **Other** where the Metric's values add up. Both are offered only where every Metric of the chart has parts that fit, and neither shows a target.
+
 **In the charts**, a Metric with a target shows it: a thin line across the columns, stepping up or down where it changes (a dashed line beside a line chart), named at the end with the newest figure. The newest period is in the deck's colour, earlier ones in a soft shade of it. A slide with one chart says the newest change over it, on the same period a year before where the chart shows that period, else on the period before; a change of nothing is not noted. Without a target, a dashed average appears only where the values go up and down around a level. Bridges, driver trees and tables name the target too; a mosaic shows shares, so it has none.
 
 You cannot add or reorder slides yet. Ziffr writes each headline from the numbers and never claims a cause. While the newest period is still running, the headline speaks of it too, with "so far", so it names the same period as the figures under it. A table shows the latest value in bold, colours a change for the better or worse, and shades a row that is off target. A long table goes on to another slide. A slide reads only the Metrics it was made with, each time it is shown; where the numbers can no longer carry it, it says so.
@@ -92,23 +98,27 @@ You cannot add or reorder slides yet. Ziffr writes each headline from the number
 
 ## Changing a made deck
 
-The deck's page is a form beside the slides.
+The deck's page has its name as the title (type in it to rename the deck), one dark **Present** button, and a quiet row after it: **Share** and **View links** for the owner, an **Export** menu with the downloads, **Print or PDF** and **Save as Deck Template…**, and a **⋯** menu with **Clear answers** and, for the owner, **Delete deck…**. Under the title a small line says **Saved**, **Saving…** or **Unsaved changes**. Below it, a **Look** panel holds the settings of the whole deck, and then the slide editor. It shows one slide large, with its fields beside it (under it on a narrow screen), and a strip of all slides in small to pick from; a hidden slide is faded and marked there. **Previous** and **Next** step through the slides, and so do the left and right arrow keys while no field has the cursor. The address keeps the selected slide, so reloading the page returns to it.
 
 | Field | What it does |
 |---|---|
-| **Name** | The deck's name. |
-| **Design** | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. **Compact** is dense: the sections as tabs, and [more figures on a slide](#compact). Applies at once. |
-| **Emphasis** | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure; **Compact**: the rule above the foot) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
-| **Theme** | Colours, fonts, logo and footer words. The first choice is the team default. Applies at once. |
-| **Fonts** | **From the Theme (…)**, or **Team default (…)** where the team has one, picks no fonts of the deck's own. Any other choice is a [Font Set](#fonts-of-a-deck). Applies at once. |
-| **Footer** | A footer for this deck only. Empty uses the Theme's footer. |
+| **Name** | The deck's name, the title of the page. |
+| **Design** (in **Look**) | **Band** puts the headline in a top band; **Column left** and **Column right** add a side column; **Takeaway bar** names the sections on top, with the so-what in a bottom bar; **Editorial** rules off large headlines and names the section top right; **Open** has no filled area, the so-what in columns underneath; **Big number** sets one figure large at the left: the slide's own, or how many of its Metrics are on target. Slides with neither use the width. **Compact** is dense: the sections as tabs, and [more figures on a slide](#compact). Applies at once. |
+| **Emphasis** (in **Look**) | **Strong** fills that area (**Open**: the bottom rule; **Big number**: the rule above the figure; **Compact**: the rule above the foot) with the Theme's cover colour; **Quiet** keeps it pale. A plain download is always plain. |
+| **App Content** (in **Look**) | The Theme: colours, logo and footer words of every slide. The first choice is the team default. Owners and Admins change the App Content itself, behind **Edit App Content**. Applies at once. |
+| **Fonts** (in **Look**) | **From the Theme (…)**, or **Team default (…)** where the team has one, picks no fonts of the deck's own. Any other choice is a [Font Set](#fonts-of-a-deck). Applies at once. |
+| **Footer** (in **Look**) | A footer for this deck only. Empty uses the Theme's footer. |
 | **Show** (on a slide) | Untick to leave the slide out of the presentation, the print and the downloads. The cover and the last slide are always shown. |
-| **Own headline** (on a slide) | Your headline, up to 140 characters. Empty means Ziffr writes it. |
+| **Enlarge** (on a slide) | Shows the slide larger in a window. Escape or **Close** shuts it. |
+| **Headline** (on a slide) | Your own headline, up to 140 characters, as typed: it has no placeholders. Empty means Ziffr writes it. |
+| **Type** (under **Chart**, on a chart, summary or table slide) | **Automatic**, **Columns**, **Line**, **Ranked bars**, **Part of the whole** or **Table**: see [How a chart is drawn](#how-a-chart-is-drawn). Only the choices that fit the slide's Metrics are offered. **Table** turns a chart slide into a table slide and back, with the same Metrics. Not offered where the chart can only be columns. |
+| **Periods in the chart** (on a chart or summary slide) | How many periods the chart shows, the newest last. Automatic is 8. Not offered for Ranked bars and Part of the whole. |
+| **Show target** (on a chart or summary slide) | Draws the target, where the Metric has one. On by default. Not offered for Ranked bars, Part of the whole and Table. |
 | A question's box | Your answer, up to 400 characters in at most four lines. The questions come with the template. |
 
-Choose **Save changes**, in the bar below the slides and the form, which does not stay on screen as you scroll. **Present** and **Print or PDF** show the saved deck: with unsaved changes Ziffr asks before leaving. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.
+There is no Save button: the page saves a moment after you stop typing, and at once when you pick a design, emphasis, App Content or Fonts. If a save is refused, the line says **Not saved** with **Try again**. **Present** and **Print or PDF** show the saved deck: if something has not saved yet, Ziffr asks before leaving. An answer shows the day it was written once a newer period has begun. **Clear answers** empties and saves all answers at once, ready for the next meeting.
 
-The deck's owner also finds **Share**, **View links** and **Delete…** here. Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers.
+Editors change the form; Viewers only present and download. If a slide uses a Metric you cannot see, the page says "1 slide is left out: it shows a Metric you cannot see." (or how many), and nothing of that slide reaches you, neither its headline nor its answers. You cannot add or reorder slides on this page.
 
 ### Fonts of a deck
 
@@ -122,7 +132,7 @@ A made deck has no Versions panel yet and is not carried by a [Workspace Export]
 
 ### Saving a made deck as a Deck Template
 
-On a deck of your own, choose **Save as Deck Template…** at the top, after saving your changes. Every Metric becomes a Slot, one for each however many slides show it. Name the Slots; the whole team reads these names. The template keeps the design, the slides that show, their questions and the deck's Theme and Fonts. It keeps no number, no answer and no hidden slide. Your own headlines, and numbers, Metric names and Breakdown row names typed into other words, are left out unless you tick to keep them. The footer is not carried. You can do this only when you see every Metric of the deck, hidden slides included. A [Starter Kit](19-starter-kits.md) can take a made deck, and then keeps none of the typed words.
+On a deck of your own, choose **Export** → **Save as Deck Template…** once your changes show **Saved**. Every Metric becomes a Slot, one for each however many slides show it. Name the Slots; the whole team reads these names. The template keeps the design, the slides that show, their questions and the deck's Theme and Fonts. It keeps no number, no answer and no hidden slide. Your own headlines, and numbers, Metric names and Breakdown row names typed into other words, are left out unless you tick to keep them. The footer is not carried. You can do this only when you see every Metric of the deck, hidden slides included. A [Starter Kit](19-starter-kits.md) can take a made deck, and then keeps none of the typed words.
 
 ### Compact
 

@@ -5,7 +5,8 @@ import { runAccountDeletion } from "./account-deletion";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
-import { db } from "./db";
+import { readDeck } from "./deck-read";
+import { db, seedingDemo } from "./db";
 import { markDemoSeedDone, readDemoState } from "./demo-reset";
 import { PRACTICE_HELD } from "./practice";
 import { madeUpPeriods } from "./practice-numbers";
@@ -14,6 +15,7 @@ import { getMetrics } from "./workspace-data";
 import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceAtSignIn, practiceWorkspaceState, practiceWorkspaceStatus, startOverPracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { openRows } from "./sealed-columns";
 import { workspaceToday } from "./workspace-clock";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
@@ -21,7 +23,7 @@ const saved = process.env.ZIFFR_SECRETS_KEY;
 beforeAll(async () => {
   process.env.ZIFFR_SECRETS_KEY ??= randomBytes(32).toString("base64");
   // The demo as supabase/seed.sql leaves it, whatever an earlier file in the shard did to it (the order changes with the shards): the copy is checked against it.
-  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_showcase", "prototype_seed_goals"]) {
+  for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_showcase"]) {
     expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
   }
   await markDemoSeedDone(Number((await readDemoState())?.generation));
@@ -52,9 +54,8 @@ async function demoCounts(): Promise<Record<string, number>> {
   // such a Metric out: it is not a Metric the copy is expected to hold.
   const { data: formulas } = await db().from("metrics").select("formula").eq("workspace_id", DEMO_WORKSPACE_ID).not("formula", "is", null);
   const uncarried = (formulas ?? []).filter((m) => /\b(?:change|prev)\s*\(/.test(String(m.formula))).length;
-  // Nor can it carry a deck Ziffr made (a Workspace Export leaves it out); a demo reset leaves every demo deck so.
-  const { count: madeDecks } = await db().from("decks").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID).eq("made", true);
-  return { ...counts, decks: counts.decks - (madeDecks ?? 0), metrics: counts.metrics - uncarried };
+  // A deck Ziffr made is not in the file (a Workspace Export leaves it out); the copy makes it again (practice-copy.ts).
+  return { ...counts, metrics: counts.metrics - uncarried };
 }
 const count = async (table: string, ws: string) => (await db().from(table).select("*", { count: "exact", head: true }).eq("workspace_id", ws)).count ?? 0;
 
@@ -126,6 +127,10 @@ describe("making a Practice Workspace", () => {
     expect(counts.observations).toBeGreaterThan(demo.observations * 0.9);
     for (const t of ["dashboards", "decks", "workflows", "memberships"]) expect([t, counts[t]]).toEqual([t, demo[t]]);
     expect(counts.shares).toBeGreaterThan(0);
+    // Every deck of the copy is one Ziffr makes, and opens for its owner with slides (the file carries none: practice-copy.ts makes them).
+    const copiedDecks = (await db().from("decks").select("id, made").eq("workspace_id", made)).data ?? [];
+    expect(copiedDecks.every((d) => d.made === true)).toBe(true);
+    for (const d of copiedDecks) expect((await readDeck({ personId: me, workspaceId: made, role: "owner" }, d.id as number)).deck.description.slides.length).toBeGreaterThan(1);
 
     // The demo's Goals: its Rating Metrics and the Goals dashboard with all its widgets come along.
     const goalsOf = async (ws: string) => {
@@ -137,6 +142,36 @@ describe("making a Practice Workspace", () => {
     const demoGoals = await goalsOf(DEMO_WORKSPACE_ID);
     expect(demoGoals).toEqual({ dashboard: true, widgets: expect.any(Number), ratings: 5 });
     expect(await goalsOf(made)).toEqual(demoGoals);
+
+    // Every demo dashboard explains itself, and the copy carries each introduction over.
+    const introsOf = async (ws: string) => {
+      const { data } = await db().from("dashboards").select("id, name, intro").eq("workspace_id", ws).order("name");
+      return Object.fromEntries((await openRows("dashboards", ws, data)).map((d) => [String(d.name), String(d.intro ?? "")]));
+    };
+    const demoIntros = await introsOf(DEMO_WORKSPACE_ID);
+    for (const [name, intro] of Object.entries(demoIntros)) expect(intro.trim().length, name).toBeGreaterThan(20);
+    expect(await introsOf(made)).toEqual(demoIntros);
+
+    // Every Metric, Ratings included, shows a Thread and about half a Task, in the demo and in the copy, by made-up people only, and nothing is sent.
+    const discussion = async (ws: string) => {
+      const { data: metrics } = await db().from("metrics").select("id").eq("workspace_id", ws);
+      const { data: acts } = await db().from("actions").select("metric_id, kind, due_date, status, asker_id, assignee_id").eq("workspace_id", ws).is("purpose", null).not("metric_id", "is", null);
+      const threads = new Set((acts ?? []).filter((x) => x.kind === "question").map((x) => Number(x.metric_id)));
+      const tasks = (acts ?? []).filter((x) => x.kind === "task");
+      const withValues = new Set(((await db().from("observations").select("metric_id").eq("workspace_id", ws)).data ?? []).map((o) => Number(o.metric_id)));
+      const bare = (metrics ?? []).filter((m) => withValues.has(Number(m.id)) && !threads.has(Number(m.id))).length;
+      return { bare, tasks: tasks.length, open: tasks.filter((x) => x.status === "open" && x.due_date).length, threads: threads.size, people: new Set((acts ?? []).flatMap((x) => [String(x.asker_id), String(x.assignee_id)])) };
+    };
+    const demoTalk = await discussion(DEMO_WORKSPACE_ID);
+    const copyTalk = await discussion(made);
+    expect(demoTalk.bare).toBe(0);
+    expect(demoTalk.tasks).toBeGreaterThan(5);
+    expect(copyTalk.bare).toBe(0);
+    // One open Task more than the demo: the one addressed to the person themself (practice-involve).
+    expect(copyTalk).toMatchObject({ threads: demoTalk.threads, tasks: demoTalk.tasks + 1, open: demoTalk.open + 1 });
+    const { data: strangers } = await db().from("profiles").select("id, made_up_in").in("id", [...copyTalk.people]);
+    // Only made-up people and the person the Workspace is for (whose messages stay in the Outbox, below).
+    for (const p of strangers ?? []) if (p.id !== me) expect(p.made_up_in, String(p.id)).toBe(made);
 
     // Annual progress works in the copy: from the start of the previous fiscal year, with targets to the end of this one.
     const today = await workspaceToday(made);
@@ -196,6 +231,40 @@ describe("making a Practice Workspace", () => {
     expect(await count("metrics", fresh)).toBe(demo.metrics);
     expect([await count("webhooks", fresh), await count("practice_ways", fresh)]).toEqual([0, 0]);
     expect(await demoCounts()).toEqual(demo);
+  });
+});
+
+describe("what a Practice Workspace copies of the demo's Threads, Tasks and Goals", () => {
+  it("is only what the seed made", async () => {
+    const demo = DEMO_WORKSPACE_ID;
+    const { data: seededThread } = await db().from("thread_messages").select("action_id, author_id").eq("workspace_id", demo).order("id").limit(1).single().throwOnError();
+    const { data: asked } = await db().from("actions").select("metric_id, period_start, asker_id, assignee_id").eq("id", seededThread!.action_id).single().throwOnError();
+    const { data: goals } = await db().from("dashboards").select("id").eq("workspace_id", demo).eq("name", "Goals").single().throwOnError();
+    const { data: widget } = await db().from("widgets").select("template, metric_ids, settings, owner_id").eq("dashboard_id", goals!.id).limit(1).single().throwOnError();
+    const own = { workspace_id: demo, metric_id: asked!.metric_id, period_start: asked!.period_start, asker_id: asked!.asker_id, assignee_id: asked!.assignee_id };
+    // Added after the seed recorded its rows, so not listed, as a visit's own are not.
+    await seedingDemo(async () => {
+      const { data: question } = await db().from("actions").insert({ ...own, question: "Visitor question", kind: "question", status: "open" }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("actions").delete().eq("id", question!.id))));
+      const { data: reply } = await db().from("thread_messages").insert({ workspace_id: demo, action_id: seededThread!.action_id, author_id: seededThread!.author_id, body: "Visitor reply" }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("thread_messages").delete().eq("id", reply!.id))));
+      const { data: added } = await db().from("widgets").insert({ ...widget!, workspace_id: demo, dashboard_id: goals!.id, title: "Visitor widget", saved: false, x: 0, y: 99, w: 4, h: 2 }).select("id").single().throwOnError();
+      cleanups.push(() => seedingDemo(async () => void (await db().from("widgets").delete().eq("id", added!.id))));
+    });
+
+    const { actor } = await person();
+    const made = await makePracticeWorkspace(actor);
+    const read = async (table: "actions" | "thread_messages" | "widgets", columns: string) =>
+      openRows(table, made, (await db().from(table).select(columns).eq("workspace_id", made).throwOnError()).data as unknown as Record<string, unknown>[]);
+    const questions = (await read("actions", "id, question")).map((a) => String(a.question));
+    const replies = (await read("thread_messages", "id, body")).map((m) => String(m.body));
+    const titles = (await read("widgets", "id, title")).map((w) => String(w.title));
+    expect(questions.length).toBeGreaterThan(5);
+    expect(replies.length).toBeGreaterThan(5);
+    expect(titles.length).toBeGreaterThan(5);
+    expect(questions).not.toContain("Visitor question");
+    expect(replies).not.toContain("Visitor reply");
+    expect(titles).not.toContain("Visitor widget");
   });
 });
 
