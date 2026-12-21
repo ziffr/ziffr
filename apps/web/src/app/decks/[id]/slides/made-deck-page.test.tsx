@@ -215,3 +215,20 @@ describe("the stored deck changes under the form", () => {
     expect(calls.save.mock.calls[0]![1]).toMatchObject({ slides: [{ id: "sl_1", hidden: true, headline: "Mine" }] });
   });
 });
+
+describe("the chart of a chart slide", () => {
+  const charted: DeckDescription = { ...description(""), slides: [{ id: "sl_2", type: "chart", metrics: [1], options: {}, headline: null, hidden: false, answers: [] }] };
+
+  it("starts as Automatic and saves only what was chosen", async () => {
+    vi.useFakeTimers();
+    await show(charted);
+    const [form] = [...host.querySelectorAll<HTMLSelectElement>("select")].filter((s) => s.textContent!.startsWith("AutomaticColumns"));
+    expect(form!.value).toBe("");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(form), "value")!.set!.call(form, "line");
+      form!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await saved();
+    expect(calls.save).toHaveBeenCalledWith(5, { slides: [{ id: "sl_2", hidden: false, headline: null, answers: [], form: "line" }] });
+  });
+});

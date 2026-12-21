@@ -28,7 +28,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { DOWNLOAD_KINDS, useDeckDownload } from "@/decks/file/download-deck";
 import { slideFontsHrefs } from "@/decks/slides/fonts";
 import { DESIGN_WORDS, LookPanel } from "@/decks/slides/look-panel";
-import { SlideCard, type SlideEdit } from "@/decks/slides/slide-card";
+import { chartChoices, SlideCard, type ChartEdit, type SlideEdit } from "@/decks/slides/slide-card";
 import { TYPE_WORDS } from "@/decks/slides/type-words";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 import { themeFor } from "@ziffr/core/themes";
@@ -66,7 +66,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
   const [emphasis, setEmphasis] = useState(description.emphasis);
   const [deckName, setDeckName] = useState(name);
   const [deckFooter, setDeckFooter] = useState(footer ?? "");
-  const [edits, setEdits] = useState<Record<string, SlideEdit>>(() => Object.fromEntries(description.slides.map((s) => [s.id, { hidden: s.hidden, headline: s.headline ?? "", answers: s.answers.map((a) => a.text) }])));
+  const [edits, setEdits] = useState<Record<string, SlideEdit>>(() => Object.fromEntries(description.slides.map((s) => [s.id, { hidden: s.hidden, headline: s.headline ?? "", answers: s.answers.map((a) => a.text), chart: chartChoices(s) }])));
   const set = (slideId: string, change: Partial<SlideEdit>) => setEdits((all) => ({ ...all, [slideId]: { ...all[slideId]!, ...change } }));
   // Whether the last save was refused, and which state of the form it was: the page does not send the same refused state
   // again by itself, a Try again or another change does.
@@ -102,10 +102,16 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
     setEdits((cur) => Object.fromEntries(description.slides.map((s) => {
       const o = old.description.slides.find((x) => x.id === s.id);
       const e = cur[s.id];
-      if (!e || !o) return [s.id, { hidden: s.hidden, headline: s.headline ?? "", answers: s.answers.map((a) => a.text) }];
+      if (!e || !o) return [s.id, { hidden: s.hidden, headline: s.headline ?? "", answers: s.answers.map((a) => a.text), chart: chartChoices(s) }];
+      const [was, now] = [chartChoices(o), chartChoices(s)];
       return [s.id, {
         hidden: e.hidden === o.hidden ? s.hidden : e.hidden,
         headline: e.headline.trim() === (o.headline ?? "") ? (s.headline ?? "") : e.headline,
+        chart: now && e.chart && was ? {
+          form: e.chart.form === was.form ? now.form : e.chart.form,
+          target: e.chart.target === was.target ? now.target : e.chart.target,
+          periods: e.chart.periods === was.periods ? now.periods : e.chart.periods,
+        } : now,
         answers: s.answers.map((a, i) => (e.answers[i] ?? "").replace(/\r\n?/g, "\n").trim() === (o.answers[i]?.text ?? "") ? a.text : (e.answers[i] ?? "")),
       }];
     })));
@@ -115,7 +121,10 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
   const slides = description.slides.flatMap((s) => {
     const e = edits[s.id]!;
     const same = e.hidden === s.hidden && e.headline.trim() === (s.headline ?? "") && e.answers.every((t, i) => t.replace(/\r\n?/g, "\n").trim() === s.answers[i]!.text);
-    return same ? [] : [{ id: s.id, hidden: e.hidden, headline: e.headline.trim() || null, answers: s.answers.map((a, i) => ({ question: a.question, text: e.answers[i] ?? "" })) }];
+    // Of the chart only what was changed is sent.
+    const stored = chartChoices(s);
+    const chart = Object.fromEntries(Object.entries(e.chart ?? {}).filter(([key, value]) => value !== stored?.[key as keyof ChartEdit]));
+    return same && !Object.keys(chart).length ? [] : [{ id: s.id, hidden: e.hidden, headline: e.headline.trim() || null, answers: s.answers.map((a, i) => ({ question: a.question, text: e.answers[i] ?? "" })), ...chart }];
   });
   const unsaved = slides.length > 0 || design !== description.design || emphasis !== description.emphasis || deckName.trim() !== name || deckFooter.trim() !== (footer ?? "");
 
