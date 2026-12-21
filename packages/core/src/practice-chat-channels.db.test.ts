@@ -222,6 +222,24 @@ describe("WhatsApp to oneself in a Practice Workspace", () => {
     expect((await claim(t.real.id, 1, null)).data).toMatchObject({ r: "cap" });
   });
 
+  it("tells the home's Owners and Admins when the shared cap is reached, whoever hit it", async () => {
+    const t = await ready();
+    await switchPracticeWay(t.inPractice, "whatsapp", true);
+    await t.say(phone(), codeOf((await startWhatsAppLink(t.inPractice)).url));
+    await db().from("whatsapp_connections").update({ monthly_cap: 0 }).eq("workspace_id", t.real.id).throwOnError();
+    const noticesBefore = ((await db().from("deliveries").select("id").eq("workspace_id", t.real.id).eq("recipient_id", t.me).eq("kind", "notice")).data ?? []).length;
+    const d = await queue(t.practice.id, t.me, "whatsapp");
+    const practiceBefore = ((await db().from("deliveries").select("id").eq("workspace_id", t.practice.id).eq("recipient_id", t.me).eq("kind", "notice")).data ?? []).length;
+    await sendWhatsAppDelivery(d.id);
+    const month = new Date().toISOString().slice(0, 7) + "-01";
+    expect((await db().from("whatsapp_month_counts").select("cap_told_at").eq("workspace_id", t.real.id).eq("month", month).single()).data?.cap_told_at).not.toBeNull();
+    expect((await db().from("whatsapp_month_counts").select("cap_told_at").eq("workspace_id", t.practice.id).eq("month", month).maybeSingle()).data).toBeNull();
+    // The subject is sealed: the notice is found by who it is for and where it is kept.
+    const noticesTo = async (ws: string) => (await db().from("deliveries").select("id").eq("workspace_id", ws).eq("recipient_id", t.me).eq("kind", "notice")).data ?? [];
+    expect((await noticesTo(t.real.id)).length).toBe(1 + noticesBefore);
+    expect((await noticesTo(t.practice.id)).length).toBe(practiceBefore);
+  });
+
   it("switching off removes the practice link and keeps the real Workspace's connection", async () => {
     const t = await ready();
     await switchPracticeWay(t.inPractice, "whatsapp", true);
@@ -388,6 +406,27 @@ describe("A home that is closed, importing or has blocked the person lends nothi
     const t = await setup();
     await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString() }).eq("id", t.real.id).throwOnError();
     expect(await practiceHome(t.practice.id, "slack")).toBeNull();
+  });
+  it("is no home once its trial ended or it was closed for a cancelled plan", async () => {
+    const t = await setup();
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() - 86_400_000).toISOString() }).eq("id", t.real.id).throwOnError();
+    expect(await practiceHome(t.practice.id, "slack")).toBeNull();
+    await db().from("workspaces").update({ trial_ends_at: null }).eq("id", t.real.id).throwOnError();
+    expect(await practiceHome(t.practice.id, "slack")).toBe(t.real.id);
+    await db().from("workspaces").update({ trial_closed_at: new Date().toISOString() }).eq("id", t.real.id).throwOnError();
+    expect(await practiceHome(t.practice.id, "slack")).toBeNull();
+    await db().from("workspaces").update({ trial_closed_at: null, trial_ends_at: new Date(Date.now() - 1000).toISOString(), closed_because: "cancelled" }).eq("id", t.real.id).throwOnError();
+    expect(await practiceHome(t.practice.id, "slack")).toBeNull();
+  });
+  it("switching the practice way off never disconnects the home's Slack, even when the home is closed or blocks the person", async () => {
+    const t = await setup();
+    await db().from("slack_links").insert({ workspace_id: t.real.id, person_id: t.me, team_id: "TABCDEF12", slack_user_id: "U1ABCDEF1", matched_by: "code" }).throwOnError();
+    await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString() }).eq("id", t.real.id).throwOnError();
+    expect(await practiceHome(t.practice.id, "slack")).toBeNull();
+    await switchPracticeWay(t.inPractice, "slack", false);
+    expect(await wayRow(t.practice.id, "slack")).toBeNull();
+    expect((await db().from("slack_installations").select("revoked_at").eq("workspace_id", t.real.id).single()).data?.revoked_at).toBeNull();
+    expect((await db().from("slack_links").select("slack_user_id").eq("workspace_id", t.real.id)).data).toHaveLength(1);
   });
   it("is no home while importing", async () => {
     const t = await setup();

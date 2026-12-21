@@ -16,8 +16,12 @@ export type HomedWay = "slack" | "teams" | "whatsapp";
 async function mayBeHome(homeId: string, personId: string): Promise<boolean> {
   if ((await practiceFor(homeId)) !== null || (await isShowcaseWorkspace(homeId))) return false;
   // Not a closed or importing Workspace, and not one the person is blocked in (an Organisation Block, spec 0114).
-  const { data: home } = await db().from("workspaces").select("importing_at, closed_by_admin_at").eq("id", homeId).maybeSingle();
-  if (!home || home.importing_at || home.closed_by_admin_at || (await personBlockedIn(personId, homeId))) return false;
+  // Nor one whose trial ended or that was closed for a cancelled plan. Fails closed where any of it cannot be read.
+  const { data: home, error } = await db().from("workspaces").select("importing_at, closed_by_admin_at, trial_ends_at, trial_closed_at, closed_because").eq("id", homeId).maybeSingle();
+  if (error || !home) return false;
+  if (home.importing_at || home.closed_by_admin_at || home.trial_closed_at || home.closed_because) return false;
+  if (home.trial_ends_at && new Date(String(home.trial_ends_at)) <= new Date()) return false;
+  if (await personBlockedIn(personId, homeId).catch(() => true)) return false;
   const { data } = await db().from("memberships").select("role").eq("workspace_id", homeId).eq("user_id", personId).maybeSingle();
   return data?.role === "owner" || data?.role === "admin";
 }

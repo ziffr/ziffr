@@ -107,6 +107,11 @@ async function noteSent(workspaceId: string): Promise<void> {
 
 /** Tells the Owners and Admins, once a calendar month, that messages wait because the monthly cap is reached. */
 async function tellCapReached(workspaceId: string, cap: number): Promise<void> {
+  // A Practice Workspace counts under the home whose connection it borrows, so it is that home's cap that is reached: the
+  // notice is claimed for, sent from and told to the Owners and Admins of the home, never swallowed by the Practice Workspace.
+  const counted = await db().rpc("whatsapp_counted_under", { p_workspace: workspaceId });
+  if (counted.error) return;
+  workspaceId = (counted.data as string | null) ?? workspaceId;
   const { data: first } = await db().rpc("claim_whatsapp_cap_notice", { p_workspace: workspaceId });
   if (first !== true) return;
   const { data: members } = await db().from("memberships").select("user_id, role").eq("workspace_id", workspaceId).in("role", ["owner", "admin"]);

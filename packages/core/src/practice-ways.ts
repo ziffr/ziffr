@@ -11,7 +11,7 @@ import { refuseInDemo } from "./demo";
 import { isInstallationAdmin } from "./installation-admins";
 import { addressIn, mailboxKey, mailOn } from "./mail";
 import { asDestination, PRACTICE_HELD, PracticeRefused, practiceFor, SELF_WAYS, verifiedSignInAddress, type SelfWay } from "./practice";
-import { homesOf, practiceHome } from "./practice-homes";
+import { homesOf } from "./practice-homes";
 import { slackOn } from "./slack-api";
 import { disconnectSlack, slackBot } from "./slack-connection";
 import { telegramOn } from "./telegram-api";
@@ -117,9 +117,14 @@ async function hold(workspaceId: string, way: SelfWay): Promise<void> {
 /** Switches a way off: its connection first, while it can still be ended, then the switch, then what waited. */
 async function off(actor: Actor, way: SelfWay): Promise<void> {
   if (way === "slack") {
-    // A borrowed install is not this Workspace's to disconnect: only the person's own link and code go.
-    if (await practiceHome(actor.workspaceId, "slack")) for (const table of ["slack_link_codes", "slack_links"]) await db().from(table).delete().eq("workspace_id", actor.workspaceId);
-    else await disconnectSlack(actor);
+    // The person's own link and code always go. A borrowed install is not this Workspace's to disconnect, and whether it is
+    // borrowed is read from the stored way, never from the home's present state: a closed or blocked home must not turn a
+    // switch-off into the Organisation-wide disconnect of its Slack.
+    for (const table of ["slack_link_codes", "slack_links"]) await db().from(table).delete().eq("workspace_id", actor.workspaceId);
+    const { data: stored, error: readError } = await db().from("practice_ways").select("home_workspace_id").eq("workspace_id", actor.workspaceId).eq("way", "slack").maybeSingle();
+    if (readError) throw new Error("The way could not be switched off.");
+    const { count } = await db().from("slack_installations").select("workspace_id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
+    if (!stored?.home_workspace_id && (count ?? 0) > 0) await disconnectSlack(actor);
   }
   if (way === "teams") for (const table of ["teams_link_codes", "teams_links", "teams_connections"]) await db().from(table).delete().eq("workspace_id", actor.workspaceId);
   if (way === "whatsapp") for (const table of ["whatsapp_link_codes", "whatsapp_opt_outs", "whatsapp_links"]) await db().from(table).delete().eq("workspace_id", actor.workspaceId);
