@@ -251,7 +251,7 @@ One pure function reads every text reply, for single and Combined Prompts.
 #### Approval, Correction and other values
 
 - Approval is unchanged. Notes are never read as "approve", "send back" or "confirm"; those belong to Tasks.
-- The words of a send-back or a proposed Correction stay in the Thread, which may be limited to a Group. They are **never copied** into a Value Note. Accepting a Correction offers the owner a note field.
+- The words of a send-back or a proposed Correction stay in the Thread, which may be limited to a Group. They are **never copied** into a Value Note. Accepting a Correction offers the owner a note field. On any other reply, including in a Group-limited Thread, a person who may write the note may copy it deliberately, with the warning of who will read it.
 - A Self-check's page has the note field.
 - A message about a Filled-in Value shows its note to the Submitter.
 - Imports (a Feed's history) may carry notes and are never asked.

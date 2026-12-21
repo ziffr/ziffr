@@ -112,7 +112,7 @@ Only the asker, the Assignee and the Metric Owner can reply. Everyone else who m
 | **Mark done** | For the Assignee of an open Task: says the Task is carried out, with the words in the box as a note when there are any. Its status becomes **Done** (**Closed** for a Checklist Task). Programs and assistants can do the same with `POST /api/v1/actions/{id}/done` and `mark_task_done`, with an optional `note` of at most 2,000 characters. If the Task is no longer open or no longer yours, the reason shows next to the button. Not on a Task that asks for Approval or for checking your own value. |
 | **Close Action** | For the asker: ends the Action. The Assignee hears that it was closed. Not offered on an open Approval: that ends when the Approver approves it or sends it back. |
 
-**Add as note.** On an Action about a Metric's period, each reply in the Thread has **Add as note** for whoever may write a [Value Note](10-metrics.md#value-notes) there. It opens the reply's words, which you can edit before **Save note**. Everyone who sees the Metric reads a note, also where the Thread is limited to a Group; the window warns you then. Nothing is copied by itself.
+**Add as note.** On an Action about a Metric's period, each reply in the Thread has **Add as note** for whoever may write a [Value Note](10-metrics.md#value-notes) there, except the words of a send-back or of a proposed Correction, which stay in the Thread. It opens the reply's words, which you can edit before **Save note**. Everyone who sees the Metric reads a note, also where the Thread is limited to a Group; the window warns you then. Nothing is copied by itself.
 
 ### Approving a value
 

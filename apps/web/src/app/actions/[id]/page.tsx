@@ -10,6 +10,7 @@ import { formatDate, formatValue } from "@ziffr/core/format";
 import { decideCorrection, replyToAction, setActionStatus } from "@/app/actions";
 import { markTaskDone } from "@/app/canvas-actions";
 import { AnsweredButton } from "@/components/answered-form";
+import { replyMayBecomeNote } from "@/lib/reply-as-note";
 import { AddAsNote } from "@/components/add-as-note";
 import { ActionChart } from "./action-chart";
 import { LinkUsed } from "./link-used";
@@ -62,8 +63,8 @@ async function addAsNoteFor(actor: Actor, m: { id: number; name: string; period:
   const notes = loaded ?? await periodValueNotes(actor, m.id, a.period_start, { currentOnly: true });
   if (!notes?.mayWrite) return none;
   const periodName = periodLabel(a.period_start, m.period, yearStart);
-  return function addAsNote(body: string) {
-    return body.trim() ? <AddAsNote metricId={m.id} metricName={m.name} period={a.period_start} periodName={periodName} reply={body} limited={a.read_group_id != null} /> : null;
+  return function addAsNote(reply: ThreadMessage) {
+    return replyMayBecomeNote(reply) ? <AddAsNote metricId={m.id} metricName={m.name} period={a.period_start} periodName={periodName} reply={reply.body} limited={a.read_group_id != null} /> : null;
   };
 }
 
@@ -171,7 +172,7 @@ export default async function ActionPage({ params, searchParams }: { params: Pro
             <div className="min-w-0 flex-1">
               <div className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{people[t.author_id]?.name}</span>{t.via && <> via {t.via}</>}, {formatDistanceToNow(new Date(t.created_at), { addSuffix: true })}</div>
               <p className="mt-0.5 text-sm whitespace-pre-wrap">{t.body}</p>
-              {asNote(t.body)}
+              {asNote(t)}
               {t.correction_value !== null && m && (
                 <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-dashed p-2 text-sm">
                   <PencilLine className="size-4 text-primary" />
