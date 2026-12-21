@@ -37,11 +37,16 @@ async function withMember() {
 const firstMetricId = async (ws: string) => (await db().from("setup_guides").select("first_metric_id").eq("workspace_id", ws).single()).data!.first_metric_id as number | null;
 
 describe("who has a guide", () => {
-  it("is a Member's only: no Owner, Admin or Guest has one, and never the demo", async () => {
+  it("is for an Owner, Admin and Member alike: one list; a Guest and the demo have none", async () => {
     const { w, o, member } = await withMember();
     await startSetupGuide(o);
-    expect((await setupGuide(member))!.steps.map((s) => s.id)).toEqual(["about", "ways"]);
-    for (const a of [o, w.actor(await w.person("admin"), "admin"), w.actor(await w.person("guest"), "guest")]) {
+    const admin = w.actor(await w.person("admin"), "admin");
+    for (const a of [member, admin, o]) expect((await setupGuide(a))!.steps.map((s) => s.id)).toEqual(["about", "ways", "chat"]);
+    // A link in a chat app ticks Connect a chat app, the person's own only.
+    await db().from("telegram_links").insert({ workspace_id: w.id, person_id: member.personId, telegram_user_id: 4242, chat_id: 4242 });
+    expect((await setupGuide(member))!.steps.find((s) => s.id === "chat")!.ticked).toBe(true);
+    expect((await setupGuide(admin))!.steps.find((s) => s.id === "chat")!.ticked).toBe(false);
+    for (const a of [w.actor(await w.person("guest"), "guest")]) {
       expect(await setupGuide(a)).toBeNull();
       expect(await setupGuidePending(a)).toBe(false);
       expect(await setupLine(a)).toEqual({ applies: false, shown: false, done: 0, total: 0, next: null });
@@ -113,15 +118,15 @@ describe("the first Metric", () => {
 });
 
 describe("skips, hiding and opening", () => {
-  it("a Member skips only the guide's two steps, on their own row", async () => {
+  it("a Member skips only the guide's steps, on their own row", async () => {
     const { w, member } = await withMember();
     const other = w.actor(await w.person("member"), "member");
     await skipSetupStep(member, "about");
     await skipSetupStep(member, "about");
     await expect(skipSetupStep(member, "team")).rejects.toBeInstanceOf(Forbidden);
     await expect(skipSetupStep(member, "nowhere")).rejects.toBeInstanceOf(Forbidden);
-    expect((await setupGuide(member))!.steps.map((s) => s.skipped)).toEqual([true, false]);
-    expect((await setupGuide(other))!.steps.map((s) => s.skipped)).toEqual([false, false]);
+    expect((await setupGuide(member))!.steps.map((s) => s.skipped)).toEqual([true, false, false]);
+    expect((await setupGuide(other))!.steps.map((s) => s.skipped)).toEqual([false, false, false]);
     expect((await db().from("setup_guides").select("skipped").eq("workspace_id", w.id)).data ?? []).toEqual([]);
     // Step names only: no person, address or Metric (details may be sealed where the Workspace has a key).
     const { data: log } = await db().from("audit_events").select("details").eq("workspace_id", w.id).eq("kind", "setup.step_skipped");
@@ -260,6 +265,6 @@ describe("the move of the Trial Guide's state", () => {
     // The other Workspace has its own row for the same person: nothing was hidden there.
     const b = { ...a, workspaceId: second.id };
     await startSetupGuide({ ...b, role: "owner" });
-    expect(await setupLine(b)).toMatchObject({ shown: true, total: 2 });
+    expect(await setupLine(b)).toMatchObject({ shown: true, total: 3 });
   });
 });

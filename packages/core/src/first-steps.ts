@@ -176,6 +176,16 @@ async function resumeAt(workspaceId: string): Promise<FirstStepsResume> {
   return "value";
 }
 
+/** For the Setup Guide's step about an Owner's numbers: whether First Steps are finished in a Workspace they made, or null
+ * where First Steps did not make it (then the guide has no such step). Never refuses. */
+export async function firstStepsDoneFor(actor: Actor): Promise<boolean | null> {
+  const ours = await ownersFirstSteps(actor).catch((e: unknown) => {
+    if (e instanceof Forbidden) return false;
+    throw e;
+  });
+  return ours ? (await resumeAt(actor.workspaceId)) === "finished" : null;
+}
+
 /** Where the Owner resumes and the answers as the Workspace has them, or null when First Steps did not make this
  * Workspace. Refuses everyone but its Owner. */
 export async function firstStepsState(actor: Actor): Promise<{ resume: FirstStepsResume; answers: FirstStepsAnswers } | null> {

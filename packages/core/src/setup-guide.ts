@@ -1,5 +1,5 @@
-// The Setup Guide's state through the core (spec 0052, spec 0067; GLOSSARY: Setup Guide, Business Function): the two
-// steps of a Member. Owners and Admins have none: a new Owner has First Steps. The Workspace has one row, made with the
+// The Setup Guide's state through the core (spec 0052, spec 0067; GLOSSARY: Setup Guide, Business Function): one list of
+// steps for an Owner, Admin and Member (a Guest has none). The Workspace has one row, made with the
 // Workspace or with its first Metric to send a value for; each person's side (first seen, hidden, own skips) is theirs.
 // Steps are ticked from what the viewer has (setup-steps.ts), never from a stored flag; only skipping a step is stored.
 // A Guest has no guide, the demo never has one, and what is returned is the viewer's own steps.
@@ -25,9 +25,9 @@ export type SetupGuide = SetupSteps & {
   lineShown: boolean;
 };
 
-/** Whether this actor may have a guide at all: a Member, not through a key, not in the demo. */
+/** Whether this actor may have a guide at all: an Owner, Admin or Member, not through a key, not in the demo. */
 function hasGuide(actor: Actor): boolean {
-  return !actor.key && actor.workspaceId !== DEMO_WORKSPACE_ID && stepsFor(actor.role).length > 0;
+  return !actor.key && actor.workspaceId !== DEMO_WORKSPACE_ID && stepsFor(actor.role, { firstStepsDone: null }).length > 0;
 }
 
 /** Makes the Workspace's guide row when it has none, for an Owner or Admin: it holds the first Metric picked. Never for
@@ -43,11 +43,15 @@ async function readFacts(actor: Actor): Promise<SetupFacts> {
   const ws = actor.workspaceId;
   const me = actor.personId;
   const head = { count: "exact" as const, head: true };
-  const [bf, pref, here, test] = await Promise.all([
+  const [bf, pref, here, test, chat, firstStepsDone] = await Promise.all([
     db().from("business_functions").select("person_id", head).eq("workspace_id", ws).eq("person_id", me),
     ownWays(ws, me, ["reminder"]),
     whatWorksHere(actor),
     db().from("deliveries").select("id", head).eq("workspace_id", ws).eq("recipient_id", me).eq("kind", "test").eq("mail_state", "sent"),
+    // A link in any chat app the person's own: Slack, Teams, Telegram or WhatsApp (never someone else's).
+    Promise.all(["slack_links", "teams_links", "telegram_links", "whatsapp_links"].map((t) => db().from(t).select("person_id", head).eq("workspace_id", ws).eq("person_id", me))),
+    // First Steps imports this file, so it is loaded when needed, not at the top.
+    actor.role === "owner" ? import("./first-steps").then((f) => f.firstStepsDoneFor(actor)) : Promise.resolve(null),
   ]);
   // A stored ticket system choice counts as not set, as it does when sending (deliveries.ts).
   const first = pref.map((r) => r.connector as string).find(choosable);
@@ -55,6 +59,8 @@ async function readFacts(actor: Actor): Promise<SetupFacts> {
     preferenceReal: Boolean(first) && here.some((x) => x.way === first && x.state === "real"),
     testMessageSent: (test.count ?? 0) > 0,
     businessFunctionSet: (bf.count ?? 0) > 0,
+    chatLinked: chat.some((c) => (c.count ?? 0) > 0),
+    firstStepsDone,
   };
 }
 
@@ -96,7 +102,8 @@ function assertGuide(actor: Actor): void {
 /** Skips one of the actor's own steps. The Audit Log records the step's name only. */
 export async function skipSetupStep(actor: Actor, step: unknown): Promise<void> {
   assertGuide(actor);
-  const known = stepsFor(actor.role).find((s) => s === step);
+  // "numbers" is not skipped: First Steps has its own way to wait.
+  const known = stepsFor(actor.role, { firstStepsDone: null }).find((s) => s === step);
   if (!known) throw new Forbidden();
   const { data, error } = await db().rpc("setup_guide_person_skip", { p_workspace: actor.workspaceId, p_person: actor.personId, p_step: known });
   if (error) throw new Error("The step could not be skipped.");
@@ -137,6 +144,8 @@ export async function setupLine(actor: Actor): Promise<SetupLine> {
   const none = { applies: false, shown: false, done: 0, total: 0, next: null };
   if (!hasGuide(actor)) return none;
   const quiet = { ...none, applies: true };
+  // An Owner with First Steps open has its own line at the top: one line, not two.
+  if (actor.role === "owner" && (await import("./first-steps").then((f) => f.openFirstSteps(actor)).catch(() => null))) return quiet;
   const [row, person] = await Promise.all([guideRow(actor.workspaceId), guidePerson(actor)]);
   if (!row || row.finished || person.hidden) return quiet;
   const guide = await setupGuide(actor);
