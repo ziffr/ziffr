@@ -15,7 +15,7 @@ describe("listIncludedPackCards", () => {
     const as = w.actor(owner, "owner");
     const cards = await listIncludedPackCards(as);
     expect(cards.map((c) => c.id)).toEqual((await listIncludedPacks(as)).map((c) => c.id));
-    expect(cards.filter((c) => !c.drawing.picture).map((c) => c.id)).toEqual([]);
+    expect(cards.filter((c) => !c.thumb.tiles.length && !c.thumb.slide).map((c) => c.id)).toEqual([]);
     expect(await listIncludedPackCards(w.actor(member, "member"))).toEqual([]);
     expect(await listIncludedPackCards(w.actor(guest, "guest"))).toEqual([]);
   });

@@ -14,7 +14,8 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import { PackUpdate } from "./marketplace";
 import { useOpenPackPreview } from "./preview-view";
 import { useAfterInstall } from "./after-install";
-import { CARD_LIT, cardTiles, InstalledMark, PackCardPicture } from "./marketplace-card";
+import { CARD_LIT, InstalledMark } from "./marketplace-card";
+import { KitThumbnail } from "./kit-thumb";
 import { cn } from "@/lib/utils";
 import { packSetUpPath, setsUp } from "@/app/use-pack/paths";
 
@@ -62,7 +63,6 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
     } catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
   const sorted = [...packs].sort((a, b) => place(a.id) - place(b.id));
-  const tiles = cardTiles(sorted.map((p) => p.drawing));
   return (
     <section aria-labelledby="included-packs" className="space-y-3">
       <div>
@@ -76,28 +76,24 @@ export function IncludedPacks({ packs, viewer, numberStyle }: { packs: IncludedP
           const chips = metrics?.names.slice(0, CHIPS) ?? [];
           return (
             <li key={p.id} className={cn("stock relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", !p.installed && CARD_LIT)}>
-              {p.drawing.picture ? (
-                // A picture only: nothing in it is read out, focused or pressed.
-                <div aria-hidden inert>
-                  <PackCardPicture name={p.id} drawing={p.drawing} viewer={viewer} numberStyle={numberStyle} tile={tiles[i]} />
-                </div>
-              ) : (
-                <div aria-hidden className="flex h-55.5 items-center justify-center border-b border-border bg-[var(--muted)]"><Icon className="size-10 text-muted-foreground" /></div>
-              )}
-              <div className="flex flex-1 flex-col gap-2 p-3">
+              {/* A picture only: nothing in it is read out, focused or pressed. */}
+              <div aria-hidden inert>
+                <KitThumbnail thumb={p.thumb} turn={i} numberStyle={numberStyle} />
+              </div>
+              <div className="flex flex-1 flex-col gap-1.5 p-2.5 sm:gap-2 sm:p-3">
                 <div className="flex items-center gap-2">
-                  <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-muted"><Icon className="size-4.5" /></span>
+                  <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-muted sm:size-9"><Icon className="size-4.5" /></span>
                   <h3 className="min-w-0 flex-1 text-base leading-snug font-medium [overflow-wrap:anywhere]">{p.name}</h3>
                   {p.installed && <InstalledMark />}
                 </div>
-                <p className="line-clamp-2 leading-snug text-muted-foreground">{p.drawing.line ?? p.summary}</p>
+                <p className="line-clamp-2 leading-snug text-muted-foreground">{p.line ?? p.summary}</p>
                 {chips.length > 0 && (
-                  <ul aria-label="Some of its Metrics" className="flex flex-wrap gap-1">
+                  <ul aria-label="Some of its Metrics" className="flex flex-wrap gap-1 max-sm:hidden">
                     {chips.map((n) => <li key={n} className="max-w-full truncate rounded-full border border-border px-2 py-0.5 text-xs">{n}</li>)}
                     {metrics!.count > chips.length && <li className="px-1 py-0.5 text-xs text-muted-foreground">+{metrics!.count - chips.length}<span className="sr-only"> more</span></li>}
                   </ul>
                 )}
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1">
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:gap-y-2 sm:pt-1">
                   <ul aria-label="What it brings" className="flex gap-3 text-xs text-muted-foreground">
                     {p.brings.map((b) => {
                       const CountIcon = COUNT_ICONS[b.kind as keyof typeof COUNT_ICONS];
