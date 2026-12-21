@@ -12,7 +12,8 @@ import { deckFileName, downloadedWords } from "./file-name";
 import { rasterise } from "./rasterise";
 import type { DeckFileKind } from "./write-deck-file";
 
-const KINDS: { kind: DeckFileKind; words: string; hint?: string }[] = [
+/** The kinds of file a deck is downloaded as. */
+export const DOWNLOAD_KINDS: { kind: DeckFileKind; words: string; hint?: string }[] = [
   { kind: "powerpoint", words: "PowerPoint or Keynote" },
   { kind: "google", words: "Google Slides" },
   { kind: "plain", words: "Plain, for your own template", hint: "No logo or Theme, so you can apply your own design." },
@@ -27,8 +28,9 @@ function save(bytes: Uint8Array, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
-/** The button that downloads a deck. */
-export function DownloadDeck({ id, className }: { id: number; className?: string }) {
+/** What downloads a deck: `download` writes one kind of file in the browser, `busy` says it is at it. Used by the Download
+ * button and by the Export menu of the deck page. */
+export function useDeckDownload(id: number) {
   const [busy, setBusy] = useState(false);
   const download = async (kind: DeckFileKind) => {
     setBusy(true);
@@ -45,6 +47,12 @@ export function DownloadDeck({ id, className }: { id: number; className?: string
       setBusy(false);
     }
   };
+  return { busy, download };
+}
+
+/** The button that downloads a deck. */
+export function DownloadDeck({ id, className }: { id: number; className?: string }) {
+  const { busy, download } = useDeckDownload(id);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger disabled={busy} className={cn("inline-flex min-h-11 items-center gap-2 text-sm font-medium disabled:opacity-50", className)}>
@@ -52,7 +60,7 @@ export function DownloadDeck({ id, className }: { id: number; className?: string
         {busy ? "Preparing…" : "Download"}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
-        {KINDS.map(({ kind, words, hint }) => (
+        {DOWNLOAD_KINDS.map(({ kind, words, hint }) => (
           <DropdownMenuItem key={kind} onClick={() => download(kind)} className="min-h-11 flex-col items-start justify-center gap-0 text-base md:text-sm">
             {words}
             {hint && <span className="text-xs text-muted-foreground">{hint}</span>}

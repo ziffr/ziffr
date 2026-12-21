@@ -30,10 +30,10 @@ function Mark({ b }: { b: ThumbBlock }) {
   }
 }
 
-/** The thumbnail: the box of 16:9 with a block for each widget (`blocks` from the core's `thumbnailBlocks`). */
+/** The thumbnail: the box of 12:5 with a block for each widget (`blocks` from the core's `thumbnailBlocks`). */
 export function DashboardThumbnail({ blocks, className = "" }: { blocks: ThumbBlock[]; className?: string }) {
   return (
-    <svg aria-hidden focusable="false" viewBox={`0 0 ${THUMB.width} ${THUMB.height}`} className={`block aspect-video w-full rounded-md bg-[var(--muted)] ${className}`} preserveAspectRatio="xMidYMid meet">
+    <svg aria-hidden focusable="false" viewBox={`0 0 ${THUMB.width} ${THUMB.height}`} className={`block aspect-[12/5] w-full rounded-md bg-[var(--muted)] ${className}`} preserveAspectRatio="xMidYMid meet">
       {blocks.length === 0 && <rect x={THUMB.width * 0.3} y={THUMB.height * 0.35} width={THUMB.width * 0.4} height={THUMB.height * 0.3} rx={4} fill="none" stroke="var(--border)" strokeDasharray="3 3" />}
       {blocks.map((b, i) => (
         <g key={i}>

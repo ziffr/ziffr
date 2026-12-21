@@ -57,6 +57,10 @@ if (env.ZIFFR_DEMO !== "0" && demoNeedsFilling(marker, seed)) {
   const words = res.ok ? await seedFunction("prototype_seed_metric_words") : null;
   // The demo's Ratings and its dashboard "Goals" (#3386), after the people the history seeds.
   const goals = res.ok ? await seedFunction("prototype_seed_goals") : null;
+  // An introduction on every demo dashboard, after the dashboards exist.
+  const intros = res.ok ? await seedFunction("prototype_seed_dashboard_intros") : null;
+  // A Thread on every Metric and a Task on about half of them, after the Metrics exist.
+  const threads = res.ok ? await seedFunction("prototype_seed_metric_threads") : null;
   // Last, so it sees everything seeded above (spec 0051).
   const showcase = res.ok ? await seedFunction("prototype_seed_showcase") : null;
   if (res.ok && !showcase?.ok) console.error("Ziffr: the demo's showcase could not be seeded.");
@@ -67,6 +71,8 @@ if (env.ZIFFR_DEMO !== "0" && demoNeedsFilling(marker, seed)) {
   if (res.ok && !notes?.ok) console.error("Ziffr: how the demo's Metrics are calculated could not be seeded.");
   if (res.ok && !words?.ok) console.error("Ziffr: the demo's Tags could not be seeded.");
   if (res.ok && !goals?.ok) console.error("Ziffr: the demo's Goals could not be seeded.");
+  if (res.ok && !intros?.ok) console.error("Ziffr: the demo's dashboard introductions could not be seeded.");
+  if (res.ok && !threads?.ok) console.error("Ziffr: the demo's Threads and Tasks could not be seeded.");
   if (!res.ok) {
     // The demo is not worth stopping the Installation for; the next start tries again, as does the nightly job.
     console.error(`Ziffr: the demo could not be filled in (${res.status}): ${(await res.text()).slice(0, 300)}`);
