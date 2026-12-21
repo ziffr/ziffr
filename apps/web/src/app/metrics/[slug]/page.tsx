@@ -37,6 +37,7 @@ import { OffersSection } from "./offers-section";
 import { offersOfMetricPage, settingsReads } from "./offers-read";
 import { canEditMetric } from "@ziffr/core/metrics";
 import { isMetricPinned } from "@ziffr/core/pinned-metrics";
+import { featureAccess } from "@ziffr/core/feature-access";
 import { readingOnce } from "@ziffr/core/sharing";
 import { otherNamesOfMetrics } from "@ziffr/core/submitted-names";
 import { firstAsksFor } from "@ziffr/core/first-asks";
@@ -131,10 +132,11 @@ async function notesOnChart(actor: Actor, tab: string, metricId: number, points:
 }
 
 /** Whether the person pinned the Metric (GLOSSARY: Pinned Metric), or null where no pin is offered: a Guest has no Home,
- * the demo keeps no pins, a Rating and an archived Metric are not offered. */
+ * the demo keeps no pins and an archived Metric is not offered. A Rating not yet pinned is offered only where the plan
+ * includes Goals (pinMetric asks again). */
 function pinState(actor: Actor, metric: { id: number; archived_at?: unknown }, demo: boolean, rating: unknown): Promise<boolean | null> {
-  if (demo || rating || actor.role === "guest" || metric.archived_at) return Promise.resolve(null);
-  return isMetricPinned(actor, metric.id).catch(() => null);
+  if (demo || actor.role === "guest" || metric.archived_at) return Promise.resolve(null);
+  return isMetricPinned(actor, metric.id).then(async (pinned) => (pinned || !rating || (await featureAccess(actor, "goals_ratings")).value ? pinned : null)).catch(() => null);
 }
 
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {

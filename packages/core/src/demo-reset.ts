@@ -100,6 +100,8 @@ export async function resetDemoWorkspace(opts: { onlyWhenNeeded?: boolean; openT
   await ok("no Tags or Metric descriptions", () => db().rpc("prototype_seed_metric_words"));
   // Five Ratings with their check-ins and the dashboard "Goals" (#3386), after the history, whose people they use.
   await ok("no Goals", () => db().rpc("prototype_seed_goals"));
+  // The demo Owner's six pins on Home, after the Metrics and Ratings they name.
+  await ok("no Pinned Metrics", () => db().rpc("prototype_seed_home_pins"));
   // An introduction on each demo dashboard that has none yet, once all of them exist.
   await ok("no dashboard introductions", () => db().rpc("prototype_seed_dashboard_intros"));
   // A Thread on every Metric and a Task on about half of them, once all Metrics exist.

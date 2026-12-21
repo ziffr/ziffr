@@ -324,6 +324,20 @@ async function copyAlerts(actor: Actor, maps: CopyMaps, demoOwnerId: string): Pr
   await insertSealed("alerts", ws, rows);
 }
 
+/** The demo Owner's Pinned Metrics, as the person's own, in the same order. The demo's table is closed to visits, so every pin
+ * there is the seed's. Written directly: a pinned Rating is shown like the Goals dashboard's tiles, whatever the plan. */
+async function copyPins(actor: Actor, maps: CopyMaps, demoOwnerId: string): Promise<void> {
+  const { data, error } = await db().from("pinned_metrics").select("metric_id, position").eq("workspace_id", DEMO_WORKSPACE_ID).eq("person_id", demoOwnerId).order("position").limit(6);
+  if (error) throw new Error("The demo's pins could not be read.");
+  const rows = (data ?? []).flatMap((p) => {
+    const metric = maps.metric.get(Number(p.metric_id));
+    return metric === undefined ? [] : [{ workspace_id: actor.workspaceId, person_id: actor.personId, metric_id: metric, position: p.position }];
+  });
+  if (!rows.length) return;
+  const { error: failed } = await db().from("pinned_metrics").insert(rows);
+  if (failed) throw new Error("The numbers could not be pinned.");
+}
+
 /** A Snapshot of each period the demo shows one of, taken from the copy. */
 async function copySnapshots(actor: Actor, maps: CopyMaps): Promise<void> {
   const { data } = await db().from("dashboard_snapshots").select("dashboard_id, kind, period_start, shown_at").eq("workspace_id", DEMO_WORKSPACE_ID).is("deleted_at", null).not("shown_at", "is", null).order("period_start").limit(50);
@@ -383,6 +397,7 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   // After the made-up numbers, so a note sits on the value the copy ends up with.
   await extra("Value Notes", () => copyValueNotes(actor, maps));
   await extra("Alerts", () => copyAlerts(actor, maps, owner.personId));
+  await extra("Pinned Metrics", () => copyPins(actor, maps, owner.personId));
   await extra("Snapshots", () => copySnapshots(actor, maps));
   // Before the day's messages, so that they ask the person too.
   await extra("work of their own", () => involvePerson(actor));

@@ -5,6 +5,7 @@ import { Forbidden } from "./actor";
 import { db } from "./db";
 import { DemoReadOnly } from "./demo";
 import { keyNumbers } from "./home-key-numbers";
+import { createMetric } from "./metrics";
 import { isMetricPinned, MAX_PINNED_METRICS, pinMetric, storedMetricPins, unpinMetric } from "./pinned-metrics";
 import { share } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -70,6 +71,19 @@ describe("Pinned Metrics", () => {
     await db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", ids[0]);
     await pinMetric(a, ids[MAX_PINNED_METRICS]);
     expect((await storedMetricPins(a)).length).toBe(MAX_PINNED_METRICS);
+  });
+
+  it("pins a Rating, whose card carries the Scale, the latest Step and the Target but no note or name", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const a = w.actor(sara);
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const rating = await createMetric(a, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, effects);
+    await db().from("metrics").update({ target_min: 4 }).eq("id", rating.id).throwOnError();
+    // Without a pin a Rating is no Key number.
+    expect((await keyNumbers(a)).rows).toEqual([]);
+    await pinMetric(a, rating.id);
+    const [row] = (await keyNumbers(a)).rows;
+    expect(row).toMatchObject({ card: "rating", value: null, change: null, previousWords: null, trend: [], rating: { current: null, target: { step: 4 }, verdict: null, recent: [] } });
+    expect(row.rating!.view.steps).toHaveLength(5);
   });
 
   it("saves nothing in the demo", async () => {

@@ -1,18 +1,21 @@
-// Home's "Key numbers" (GLOSSARY: Home, Pinned Metric, Metric Owner, Target Range): up to six large cards, each a
-// Metric's latest value, how it stands against its target, the change and the trend over the target band. It draws only
+// Home's "Key numbers" (GLOSSARY: Home, Pinned Metric, Metric Owner, Target Range, Rating, Scale): up to six large cards, each a
+// Metric's latest value, how it stands against its target, the change and the picture that fits it (trend line, bars, gauge or the
+// Scale of a Rating). It draws only
 // what the core's `keyNumbers` returned; nothing here decides who may see what. Three across on a wide screen, two on a
 // phone, where the status chip and the target line give their room to the figure.
 import Link from "next/link";
 import type { KeyNumber, KeyNumbers } from "@ziffr/core/home-key-numbers";
-import { formatChange, formatValue, health, targetLabel, targetStatus } from "@ziffr/core/format";
+import { formatChange, formatValue, targetLabel, targetStatus } from "@ziffr/core/format";
+import { RATING_TARGET_VERDICT_WORDS } from "@ziffr/core/rating-target";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { LinkPressed } from "@/components/link-pressed";
 import { cn } from "@/lib/utils";
-import { KeyTrend } from "./key-trend";
+import { KeyPicture } from "./key-picture";
 
 /** The target in words: "Target 130,000 € or more", or null without one. */
 function targetLine(r: KeyNumber, style: NumberStyle): string | null {
   const word = (v: number) => formatValue(r, v, style);
+  if (r.rating) return r.rating.target && `Target: ${r.rating.target.words}`;
   if (r.target_min === null && r.target_max === null) return null;
   if (r.target_max === null) return `Target ${word(r.target_min!)} or more`;
   if (r.target_min === null) return `Target ${word(r.target_max)} or less`;
@@ -21,6 +24,7 @@ function targetLine(r: KeyNumber, style: NumberStyle): string | null {
 
 /** The figure without its unit, which stands beside it smaller. */
 function figureOf(r: KeyNumber, style: NumberStyle): string {
+  if (r.rating) return r.valueWords;
   return r.value === null ? "–" : formatValue({ unit: "", unit_position: r.unit_position, decimals: r.decimals }, r.value, style);
 }
 
@@ -30,12 +34,11 @@ function figureLength(r: KeyNumber, style: NumberStyle): number {
 }
 
 function KeyCard({ r, numberStyle, length }: { r: KeyNumber; numberStyle: NumberStyle; length: number }) {
-  const tone = health({ target_min: r.target_min, target_max: r.target_max }, r.value);
-  const status = targetStatus(r, r.value);
-  const label = status ? targetLabel(r.polarity, status) : null;
-  const off = status !== null && status !== "on";
+  const status = r.rating ? r.rating.verdict : targetStatus(r, r.value);
+  const label = r.rating ? (r.rating.verdict && RATING_TARGET_VERDICT_WORDS[r.rating.verdict]) : status ? targetLabel(r.polarity, status as NonNullable<ReturnType<typeof targetStatus>>) : null;
+  const off = status !== null && status !== "on" && status !== "met";
   const figure = figureOf(r, numberStyle);
-  const unit = r.value === null ? "" : (r.unit ?? "").trim();
+  const unit = r.value === null || r.rating ? "" : (r.unit ?? "").trim();
   const prefix = r.unit_position === "before";
   const change = r.change === null || !r.previousWords ? null : `${formatChange(r.change * 100, numberStyle)} on ${r.previousWords}`;
   const target = targetLine(r, numberStyle);
@@ -53,7 +56,7 @@ function KeyCard({ r, numberStyle, length }: { r: KeyNumber; numberStyle: Number
           {prefix && unitEl}<span>{figure}</span>{!prefix && unitEl}
         </div>
         <div className="space-y-0.5 text-xs text-muted-foreground sm:text-[13px]">
-          {r.value === null ? <p>{r.periodWords}</p> : (
+          {r.value === null && !(r.rating && r.valueWords !== "–") ? <p>{r.periodWords}</p> : (
             <>
               <p className={cn("fig", off && "max-sm:text-destructive")}>
                 {off && <span className="sm:hidden">{label}{change && ", "}</span>}
@@ -65,7 +68,7 @@ function KeyCard({ r, numberStyle, length }: { r: KeyNumber; numberStyle: Number
           )}
         </div>
       </div>
-      <KeyTrend points={r.trend} min={r.target_min} max={r.target_max} tone={tone} className="h-16 sm:h-28" />
+      <KeyPicture r={r} className="h-16 sm:h-28" />
     </li>
   );
 }

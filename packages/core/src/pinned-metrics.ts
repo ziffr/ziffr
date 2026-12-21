@@ -6,6 +6,7 @@ import { allSeriesFor, visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
+import { assertFeature } from "./feature-access";
 import { isArchived } from "./metric-row";
 import type { Metric } from "./types";
 
@@ -27,11 +28,11 @@ export async function storedMetricPins(actor: Actor): Promise<number[]> {
   return (data ?? []).map((r) => r.metric_id as number);
 }
 
-/** The Metrics the person may see now and Home can draw: in use and no Rating. */
-async function pinnable(actor: Actor): Promise<Set<number>> {
+/** The Metrics the person may see now and Home can draw: the ones in use, by id, with whether each is a Rating. */
+async function pinnable(actor: Actor): Promise<Map<number, boolean>> {
   const { metrics } = await allSeriesFor(actor, { points: 1 });
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
-  return new Set(metrics.filter((m: Metric) => seen.has(m.id) && !isArchived(m) && m.kind !== "rating").map((m) => m.id));
+  return new Map(metrics.filter((m: Metric) => seen.has(m.id) && !isArchived(m)).map((m) => [m.id, m.kind === "rating"]));
 }
 
 /** Whether this Metric is on the person's Home; false for one they may not see, pinned or not. */
@@ -49,6 +50,8 @@ export async function pinMetric(actor: Actor, metricId: number): Promise<void> {
   refuseInDemo(actor);
   const may = await pinnable(actor);
   if (!may.has(metricId)) throw new Forbidden();
+  // A Rating is a paid feature: a new pin asks the plan, as a new Goal tile does. One already pinned stays.
+  if (may.get(metricId)) await assertFeature(actor, "goals_ratings");
   // Pins of Metrics the person can no longer see are not shown, so they must not use up the places either.
   const ids = await storedMetricPins(actor);
   const stale = ids.filter((id) => !may.has(id));

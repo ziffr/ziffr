@@ -363,7 +363,7 @@ On the **Settings** tab, an **Accepted values** block shows the range in words t
 
 ## Pin to Home
 
-On a Metric's page, **Pin to Home** (on a phone, in the **⋯** menu) makes the number one of the [Key numbers](07-getting-started.md#home) on your own Home; **Unpin from Home** takes it off again. You can pin up to six in each Workspace; with six pinned, Ziffr asks you to unpin one first. Pins are yours alone and give nobody sight of anything: a Metric you may no longer see leaves your Home without a message. Ratings, archived Metrics, Guests and the demo have no pin.
+On a Metric's page, **Pin to Home** (on a phone, in the **⋯** menu) makes the number one of the [Key numbers](07-getting-started.md#home) on your own Home; **Unpin from Home** takes it off again. You can pin up to six in each Workspace; with six pinned, Ziffr asks you to unpin one first. Pins are yours alone and give nobody sight of anything: a Metric you may no longer see leaves your Home without a message. A Rating can be pinned where your plan includes Goals; a Rating you pinned earlier stays on Home if the plan changes. Archived Metrics, Guests and the demo have no pin button (the demo shows a set of pins already, which you cannot change).
 
 ## The Overview tab
 

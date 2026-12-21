@@ -33,7 +33,7 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   metric: { id: number; name: string; slug: string; description: string; calculationNote?: string | null; unit: string; period: Period };
   /** This Installation's MCP address, or null where it serves none: named in the text for an assistant. */
   mcp: string | null;
-  /** Whether it is pinned to their Home; null where they have no pin to set (a Guest, the demo, an archived Metric or a Rating). */
+  /** Whether it is pinned to their Home; null where they have no pin to set (a Guest, the demo, an archived Metric, or a Rating where the plan has no Goals). */
   pinned?: boolean | null;
   /** Set when they submit the Metric: the form behind Record a value. */
   record: RecordOffer | null;
