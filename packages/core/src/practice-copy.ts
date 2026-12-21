@@ -5,6 +5,8 @@
 // SECURITY: the demo is only read; every write is to the new Workspace named, which the caller has just made.
 import { randomUUID } from "node:crypto";
 import type { Actor } from "./actor";
+import { alertConditionOf, alertContext, latestView } from "./alert-firing";
+import { alertHolds, type AlertKind } from "./alert-rules";
 import { db } from "./db";
 import { sendDueReminders, askForMissingValues } from "./questions";
 import { createDashboard, saveDashboardText } from "./dashboards";
@@ -301,6 +303,27 @@ async function copyValueNotes(actor: Actor, maps: CopyMaps): Promise<void> {
   }
 }
 
+/** The demo Owner's Alerts, as the person's own, under this Workspace's Data Key, each in the state its level has on the
+ * copy's own latest value. The demo takes no Alerts (refuseInDemo), so every one there is the seed's. NOTHING IS SENT: the
+ * rows are written as they stand, with no Delivery and no Webhook. A later value can message the person themselves, only
+ * by a way they switched on in this Workspace (the Practice Workspace's sending rules). */
+async function copyAlerts(actor: Actor, maps: CopyMaps, demoOwnerId: string): Promise<void> {
+  const ws = actor.workspaceId;
+  const { data } = await db().from("alerts").select("id, metric_id, kind, level, state, fired_at").eq("workspace_id", DEMO_WORKSPACE_ID).eq("person_id", demoOwnerId).is("source_workspace_id", null).order("id").limit(10);
+  if (!data?.length) return;
+  const ctx = await alertContext(ws);
+  const rows = [];
+  for (const a of await openRows("alerts", DEMO_WORKSPACE_ID, data)) {
+    const m = ctx.metrics.find((x) => x.id === maps.metric.get(Number(a.metric_id)));
+    const condition = alertConditionOf(a as { kind: AlertKind; level: string | null });
+    if (!m || !condition) continue;
+    const view = await latestView(ctx, m);
+    const fired = !!view && alertHolds(condition, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target });
+    rows.push({ person_id: actor.personId, metric_id: m.id, kind: a.kind, level: a.level, delivery: "usual", state: fired ? "fired" : "armed", fired_period: fired ? view.period : null, fired_at: fired ? a.fired_at ?? new Date().toISOString() : null });
+  }
+  await insertSealed("alerts", ws, rows);
+}
+
 /** A Snapshot of each period the demo shows one of, taken from the copy. */
 async function copySnapshots(actor: Actor, maps: CopyMaps): Promise<void> {
   const { data } = await db().from("dashboard_snapshots").select("dashboard_id, kind, period_start, shown_at").eq("workspace_id", DEMO_WORKSPACE_ID).is("deleted_at", null).not("shown_at", "is", null).order("period_start").limit(50);
@@ -359,6 +382,7 @@ export async function makeFromDemo(personId: string, made: (workspaceId: string)
   await extra("made-up numbers", () => fillCopiedNumbers(workspaceId));
   // After the made-up numbers, so a note sits on the value the copy ends up with.
   await extra("Value Notes", () => copyValueNotes(actor, maps));
+  await extra("Alerts", () => copyAlerts(actor, maps, owner.personId));
   await extra("Snapshots", () => copySnapshots(actor, maps));
   // Before the day's messages, so that they ask the person too.
   await extra("work of their own", () => involvePerson(actor));
