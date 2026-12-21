@@ -716,13 +716,13 @@ The two **Run now** buttons sit in a dashed **Demo controls** box; using them sa
 
 ### Send your messages to yourself in a Practice Workspace
 
-In a [Practice Workspace](18-installation-settings.md#practice-workspace), nothing reaches anyone but you or an address you enter yourself. On **Connections → Channels**, a channel that is set up (Email, Slack or Telegram) has a switch, **Send my messages here**; a channel that is not set up has none. Each is off until you switch it on, and off again after Start over.
+In a [Practice Workspace](18-installation-settings.md#practice-workspace), nothing reaches anyone but you or an address you enter yourself. On **Connections → Channels**, Email, Slack, Microsoft Teams, Telegram and WhatsApp each have a switch, **Send my messages here**. Each is off until you switch it on, and off again after Start over.
 
 - **Email** goes to the address you sign in with, the one Ziffr has verified. If you change that address, nothing is sent until you switch email off and on again. These emails have no reply address: answer through the form link.
-- **Slack** and **Telegram:** switch the way on, then connect it below and link your own account with the code or link Ziffr gives you. Messages go to the first account you link; to use another, switch the way off and on. Messages already sent are not edited afterwards.
+- **Slack**, **Microsoft Teams**, **Telegram** and **WhatsApp:** switch the way on, then link your own account with the code Ziffr gives you. Slack, Teams and WhatsApp use the connection of your real Workspace, where you must be an Owner or Admin; if you stop being one, they stop. Nobody is looked up by address. Messages go to the first account you link; to use another, switch the way off and on. Messages already sent are not edited afterwards.
 - A message that was held while a way was off stays held.
 
-**Show the chat apps from your Practice Workspace:** you have a few Metrics, a Question and a Task of your own there. Switch Slack or Telegram on, link your account, then choose **Send me a sample Prompt**, **Send me a Round-up** or **Send me an Alert**. Each sends one real message to you alone. Answer the Prompt on your phone with a number (on Telegram, reply to the message itself; on Slack, reply in its thread): Ziffr confirms it with **Undo**, and the number shows on the Metric.
+**Show the chat apps from your Practice Workspace:** you have a few Metrics, a Question and a Task of your own there. Switch a chat app on, link your account, then choose **Send me a sample Prompt**, **Send me a Round-up** or **Send me an Alert**. Each sends one real message to you alone. Answer the Prompt on your phone with a number (on Telegram, reply to the message itself; on Slack, reply in its thread): Ziffr confirms it with **Undo**, and the number shows on the Metric.
 
 A line on the page says where these messages come from and [where a number typed in a chat app goes](18-installation-settings.md#practice-workspace) if the same account is linked in another Workspace.
 
