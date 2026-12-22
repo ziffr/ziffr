@@ -130,6 +130,8 @@ export function MetricChart({
       if (same) Object.assign(same, { fc: f.value, band: [f.lo, f.hi] });
       else rows.push({ period: f.period, fc: f.value, band: [f.lo, f.hi] });
     }
+    // A period before a given forecast may only now have its row.
+    rows.sort((a, b) => a.period.localeCompare(b.period));
   }
   // The axis follows what was recorded, the forecast line and the Target Range, never the forecast's range: that fans out wide from few points and
   // would squash the real values into a line. The range is clipped to the axis below.

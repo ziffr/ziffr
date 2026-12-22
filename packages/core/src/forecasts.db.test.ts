@@ -2,8 +2,11 @@
 // begun only where it is set to, up to 8 periods ahead; the value is marked and is no actual.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { forecastsFor } from "./access";
+import { submitObservation } from "./api-submissions";
 import { db } from "./db";
 import { updateMetricDetails } from "./metrics";
+import { exportMetricValues } from "./metric-values-export";
+import { previewValues } from "./paste-values";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { recordOwnValue } from "./record-own-value";
 import { addCorrectedValue } from "./replace-value";
@@ -151,6 +154,24 @@ describe("forecasts", () => {
     expect(await flag()).toBe(false);
     await s.record("9", 0).then((r) => expect(r).toMatchObject({ ok: false }), () => {});
     expect(await valuesOf(s.m.id)).toHaveLength(1);
+  });
+
+  it("are refused through the API and a paste unless the Metric accepts them, and marked in a download", async () => {
+    const { w, sara, ann, m } = await setUp();
+    const actor = w.actor(ann, "member");
+    const send = () => submitObservation(actor, m.slug, { value: 5, period: ahead(1) }, effects());
+    const paste = async () => {
+      const r = await previewValues(actor, { text: `Pipeline\t${ahead(1)}\t5`, metricId: m.id });
+      return JSON.stringify(r);
+    };
+    expect(await send()).toMatchObject({ ok: false });
+    expect(await paste()).toContain("has not begun yet");
+    expect(await valuesOf(m.id)).toEqual([]);
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
+    expect(await paste()).not.toContain("has not begun yet");
+    expect(await send()).toMatchObject({ ok: true });
+    const { csv } = await exportMetricValues(actor, [m.slug]);
+    expect(csv.trim().split("\r\n")[1]).toContain('"Forecast"');
   });
 
   it("can only be switched on by someone who may edit the Metric", async () => {
