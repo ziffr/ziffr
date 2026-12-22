@@ -342,6 +342,9 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4D3` | demo_showcase |
 | `ZF4D4` | demo_words |
 | `ZF4H1` | This Hierarchy changed meanwhile |
+| `ZF4H2` | Too many Hierarchies |
+| `ZF4H3` | Too many items |
+| `ZF4H4` | Too many places |
 | `ZF4P0` | practice_mark_is_fixed |
 | `ZF4P1` | practice_sends_nothing |
 | `ZF4P2` | practice_refused:; practice_refused:memberships; practice_refused:practice_replies; practice_refused:practice_ways; practice_refused:profiles |
