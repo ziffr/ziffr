@@ -34,7 +34,7 @@ export type DeleteChoices = { dashboards: boolean; decks: boolean; viewLinks: bo
 
 /** One picked Metric in the preview: whether it can be deleted with the ticks given, why not, and whether the actor
  * may archive it instead. */
-export type PlannedMetric = { id: number; name: string; archived: boolean; archivable: boolean; deletable: boolean; reasons: string[];
+export type PlannedMetric = { id: number; name: string; slug: string; archived: boolean; archivable: boolean; deletable: boolean; reasons: string[];
   /** How many Workspaces it is offered to now (spec 0088): their people lose it with the Metric. Only its Metric Owner is told, as a count. */
   offeredTo: number };
 
@@ -268,7 +268,7 @@ function planFrom(actor: Actor, f: Facts, choices: DeleteChoices): DeletePlan {
     const own = [...hard.get(m.id)!, ...soft.get(m.id)!];
     const reasons = going.has(m.id) ? [] : [...own, ...(m.owner_id === actor.personId && !demo ? becauseRead(f, m.id, readers, picked, going, !own.length) : [])];
     const archivable = !demo && !isArchived(m) && actor.role !== "guest" && (m.owner_id === actor.personId || ((actor.role === "owner" || actor.role === "admin") && f.visible.has(m.id)));
-    return { id: m.id, name: m.name, archived: isArchived(m), archivable, deletable: going.has(m.id), reasons, offeredTo: 0 };
+    return { id: m.id, name: m.name, slug: m.slug, archived: isArchived(m), archivable, deletable: going.has(m.id), reasons, offeredTo: 0 };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const nameOf = (id: number) => f.picked.find((m) => m.id === id)!.name;
   return {

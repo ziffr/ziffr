@@ -103,6 +103,13 @@ export const SHARED_READ_TOOLS: readonly ReadToolDef[] = [
     mcp: { description: "Say the judgement_line once with them. Read only." },
   },
   {
+    name: "metric_flow",
+    description: "Where one Metric's numbers come from and everything that uses it (calculated Metrics, dashboards, decks, Alerts, Offers). Ask before changing, hiding, archiving or deleting it. A box marked unseen is something you may not read: say only its kind and count.",
+    properties: { metric: slug },
+    required: ["metric"],
+    mcp: { description: "Read only." },
+  },
+  {
     name: "list_heads_ups",
     description: "What Ziffr noticed that the person asking may want to know, strongest first: two Metrics that started or stopped moving together, a trend that turned, a target out of reach, a value unusual for its season. Each as a Takeaway. Only about Metrics they see, and not the ones they marked Not useful.",
     properties: {},

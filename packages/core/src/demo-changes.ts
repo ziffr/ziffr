@@ -27,6 +27,8 @@ export type DemoClass =
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
   "connector-actions:channelTestStatus",
+  // Writes a line in the Organisation Log when it answers, and it never answers in the demo.
+  "metrics/[slug]/where-used-actions:showStructure",
   "approval-hand-over-actions:approvalTakers",
   "settings/release-lists/actions:previewAddMetric",
   "settings/export/actions:checkExportSelection",
@@ -114,6 +116,7 @@ const OUTSIDE: readonly string[] = [
   "auth-actions:signInAgainForExport",
   "auth-actions:signInAgainForMyData",
   "auth-actions:signInAgainForSecondFactor",
+  "auth-actions:signInAgainForStructure",
   "auth-actions:signInWith",
   "auth-actions:signOut",
   "auth-actions:switchWorkspace",

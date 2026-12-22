@@ -785,6 +785,67 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Read where a Metric is used
+
+`GET /metrics/{slug}/flow` · scope `metrics:read`
+
+Where the Metric's numbers come from and everything that uses it, as its Where used tab shows the key's creator: boxes (`nodes`) in five columns, joined by `edges`, and the boxes left out of the chart in `left`. A box the key may not read carries a kind and a count only (`unseen`). Dashboards are named only with `dashboards:read`, decks with `decks:read`, Alerts with `alerts:write`, and a number offered by another Workspace is never named to a key. Guests and keys that record a Feed's values get nothing.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `slug` | path | string | yes | The Metric's slug. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `nodes` | array of object | yes |  |
+| `nodes[].id` | string | yes |  |
+| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `nodes[].column` | integer, 1 to 5 | yes |  |
+| `nodes[].step` | integer | no |  |
+| `nodes[].count` | integer | yes |  |
+| `nodes[].unseen` | boolean | no |  |
+| `nodes[].elsewhere` | boolean | no |  |
+| `nodes[].workspaceName` | string | no |  |
+| `nodes[].name` | string | no |  |
+| `nodes[].link` | object | no |  |
+| `nodes[].link.id` | number or string | yes |  |
+| `nodes[].link.slug` | string | no |  |
+| `nodes[].hidden` | boolean | no |  |
+| `nodes[].widgets` | array of string | no |  |
+| `edges` | array of object | yes |  |
+| `edges[].from` | string | yes |  |
+| `edges[].to` | string | yes |  |
+| `more` | integer | yes |  |
+| `left` | array of object | yes |  |
+| `left[].id` | string | yes |  |
+| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `left[].column` | integer, 1 to 5 | yes |  |
+| `left[].step` | integer | no |  |
+| `left[].count` | integer | yes |  |
+| `left[].unseen` | boolean | no |  |
+| `left[].elsewhere` | boolean | no |  |
+| `left[].workspaceName` | string | no |  |
+| `left[].name` | string | no |  |
+| `left[].link` | object | no |  |
+| `left[].link.id` | number or string | yes |  |
+| `left[].link.slug` | string | no |  |
+| `left[].hidden` | boolean | no |  |
+| `left[].widgets` | array of string | no |  |
+| `truncated` | boolean | no |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. A Metric the key's creator does not see; the answer is the same whether it exists or not.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Read what Ziffr knows about a Metric
 
 `GET /metrics/{slug}/takeaways` · scope `metrics:read`

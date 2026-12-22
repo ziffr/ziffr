@@ -127,7 +127,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
       {(p.record || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: Boolean(p.record), system: Boolean(p.record) }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}
       {p.record && <AssistantPrompt metric={{ ...p.metric, mcpUrl: p.mcp }} open={open === "assistant"} onOpenChange={(o) => setOpen(o ? "assistant" : null)} />}
       {p.alert && <AlertMe metric={p.metric} mine={p.alert.mine} choices={p.alert.choices} webhooks={p.alert.webhooks} controlled />}
-      {p.archive.allowed && !p.archive.archived && <ArchiveMetric metricId={p.metric.id} name={p.metric.name} totals={p.archive.totals} open={open === "archive"} onOpenChange={(o) => setOpen(o ? "archive" : null)} />}
+      {p.archive.allowed && !p.archive.archived && <ArchiveMetric metricId={p.metric.id} slug={p.metric.slug} name={p.metric.name} totals={p.archive.totals} open={open === "archive"} onOpenChange={(o) => setOpen(o ? "archive" : null)} />}
       {p.canDelete && (
         <DeleteMetrics ids={[p.metric.id]} open={open === "delete"} onOpenChange={(o) => setOpen((was) => (o ? "delete" : was === "delete" ? null : was))} onDeleted={() => router.push("/metrics")}
           onArchive={p.archive.allowed && !p.archive.archived ? show("archive") : undefined} />

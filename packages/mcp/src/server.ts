@@ -1094,6 +1094,12 @@ function registerAnalysisTools(server: McpServer, ziffr: Ziffr): void {
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, (input) => guarded(async () => answer({ ...(await ziffr.analyses.takeaways((input as { metric: string }).metric)) })));
 
+  server.registerTool("metric_flow", {
+    title: "Where a Metric is used",
+    ...shared("metric_flow"),
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, (input) => guarded(async () => answer({ ...(await ziffr.metrics.flow((input as { metric: string }).metric)) })));
+
   server.registerTool("list_heads_ups", {
     title: "List my Heads-ups",
     ...shared("list_heads_ups"),
