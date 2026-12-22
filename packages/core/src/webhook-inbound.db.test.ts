@@ -367,6 +367,9 @@ describe("done, reply, answer and reopen", () => {
     expect(await c.call(c.todo, { op: "reopen", ref })).toEqual({ changed: false, status: "open" });
     const updates = await c.rows(id, "action.updated");
     expect(updates.map((r) => [r.webhook_id, r.source_type, r.source_webhook_id])).toEqual([[c.planner.id, "webhook", c.todo.id]]);
+    // One line for the one change, and none for the two calls that changed nothing.
+    const { data: said } = await db().from("thread_messages").select("via, status_line").eq("action_id", id);
+    expect(said).toEqual([{ via: "To Do", status_line: true }]);
   });
 
   it("does not reopen a Question, a Task closed by the asker, or a Task the system closed", async () => {
