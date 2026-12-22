@@ -39,6 +39,13 @@ const DEMO_AT_ONCE = 10;
 const DEMO_PER_MINUTE = 300;
 const paces = new Map<string, Pace>();
 
+/** Asked too often; `retryAfter` is the seconds to wait. The page shows the words, the API answers 429 `rate_limited`. */
+export class FlowLimit extends Refused {
+  constructor(message: string, readonly retryAfter: number) {
+    super(message);
+  }
+}
+
 /** What one ask counts against. In the demo every visitor acts as the same made-up people, so each visit has its own pace
  * (only the visit's hash is kept), under one ceiling for the whole demo. */
 export function flowPaces(actor: Pick<Actor, "workspaceId" | "personId">, visit?: string | null): PaceLimit[] {
@@ -46,6 +53,13 @@ export function flowPaces(actor: Pick<Actor, "workspaceId" | "personId">, visit?
   const own = (key: string): PaceLimit => ({ key, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 });
   if (actor.workspaceId !== DEMO_WORKSPACE_ID || !visit) return [own(person)];
   return [own(`${person} ${visitKey(visit)}`), { key: "demo", atOnce: DEMO_AT_ONCE, perMinute: DEMO_PER_MINUTE, busyRetry: 2 }];
+}
+
+/** What one ask of an Access Key counts against: the key's own pace, apart from its creator's, so a looping program does not
+ * block the creator's page. In the demo also the ceiling of the whole demo. */
+function keyPaces(actor: KeyActor): PaceLimit[] {
+  const own = { key: `key ${actor.key.id}`, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 };
+  return actor.workspaceId === DEMO_WORKSPACE_ID ? [own, { key: "demo", atOnce: DEMO_AT_ONCE, perMinute: DEMO_PER_MINUTE, busyRetry: 2 }] : [own];
 }
 
 /** One box of the chart. `id` means nothing outside this answer. */
@@ -172,7 +186,7 @@ export function boundFlow(nodes: CutNode[], edges: [string, string][], far: CutN
 export async function metricFlow(actor: Actor, metricId: number, visit?: string | null): Promise<MetricFlow> {
   if (actor.key || actor.viaKey || !Number.isSafeInteger(metricId)) throw new Forbidden();
   const pace = admitPaced(paces, flowPaces(actor, visit), Date.now());
-  if (!pace.ok) throw new Refused(pace.message);
+  if (!pace.ok) throw new FlowLimit(pace.message, pace.retryAfter);
   try {
     return await asked(actor, metricId);
   } finally {
@@ -181,13 +195,13 @@ export async function metricFlow(actor: Actor, metricId: number, visit?: string 
 }
 
 /** The same answer for a person's Access Key (the API and MCP): the creator's own cut, within what the key may read. It needs the
- * scope "metrics:read". Offered inputs are never named to a key, and Dashboards, decks and Alerts are named only with the
- * scope that reads them (`dashboards:read`, `decks:read`, `alerts:write`); without it they stay boxes of a kind and a count. */
+ * scope "metrics:read" and is paced per key. A key is sent no Access Key names, no offered inputs and no Workspace an Offer goes
+ * to, and Dashboards, decks and Alerts are named only with the scope that reads them (`dashboards:read`, `decks:read`, `alerts:write`); without it they stay boxes of a kind and a count. */
 export async function metricFlowWithKey(actor: KeyActor, slug: unknown): Promise<MetricFlow> {
   assertScope(actor, "metrics:read");
   const creator = creatorOf(actor);
-  const pace = admitPaced(paces, flowPaces(creator), Date.now());
-  if (!pace.ok) throw new Refused(pace.message);
+  const pace = admitPaced(paces, keyPaces(actor), Date.now());
+  if (!pace.ok) throw new FlowLimit(pace.message, pace.retryAfter);
   try {
     const metric = (await getMetrics(creator.workspaceId)).find((m) => m.slug === slug);
     // A Metric that is missing is refused the same way as one the creator does not see.
@@ -235,15 +249,16 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   const { metrics, centre, seen } = sight;
   const own = (n: GatheredNode) => n.workspaceId === ws;
 
-  // Offers: a target is named only to those the Offers list names it to.
-  const offers = await offerTargetsTold(actor, graph.nodes.flatMap((n) => (n.kind === "offer" ? [n.ref as string] : [])), { metrics, seen });
+  // Offers: a target is named only to those the Offers list names it to, and never to a key: not on its box, nor on the boxes there.
+  const offers = sight.forKey ? new Map<string, string>() : await offerTargetsTold(actor, graph.nodes.flatMap((n) => (n.kind === "offer" ? [n.ref as string] : [])), { metrics, seen });
   // Offered inputs: named, with their Workspace, to whoever is served the offered number.
   // Never read for a key: the number it would name belongs to another Workspace.
   const elsewhere = sight.forKey ? [] : [...graph.nodes, ...graph.far].filter((n) => n.kind === "metric" && n.column === 1 && !own(n)).map((n) => n.ref as number);
   const offered: Awaited<ReturnType<typeof readOfferedNames>> = {};
   for (let at = 0; at < elsewhere.length; at += 200) Object.assign(offered, await readOfferedNames(actor, elsewhere.slice(at, at + 200)));
   const feeds = new Map((await feedChoices(actor)).map((f) => [f.id, f.name]));
-  const keys = graph.nodes.some((n) => n.kind === "access-key") ? await submittingKeyNames(actor, centre.id) : {};
+  // A key is never told the names of Access Keys.
+  const keys = !sight.forKey && graph.nodes.some((n) => n.kind === "access-key") ? await submittingKeyNames(actor, centre.id) : {};
   const workflow = graph.nodes.some((n) => n.kind === "workflow") ? (await workflowFacts(actor, centre)).workflow : null;
 
   // Widget titles only for the Dashboards the person sees.
@@ -379,7 +394,7 @@ export async function metricFlowStructure(actor: Actor, metricId: number, option
   const recent = (at: Date | null | undefined) => Boolean(at) && Date.now() - at!.getTime() <= SIGN_IN_WINDOW_MS;
   if (!recent(options.sessionStartedAt) || !recent(await lastSignIn(actor.personId))) throw new Refused(STRUCTURE_SIGN_IN);
   const pace = admitPaced(paces, flowPaces(actor, visit), Date.now());
-  if (!pace.ok) throw new Refused(pace.message);
+  if (!pace.ok) throw new FlowLimit(pace.message, pace.retryAfter);
   try {
     // First the record, then the answer: a log that cannot be written refuses the ask.
     await writeOrganisationLog({ organisationId, kind: "Where used structure viewed", actorId: actor.personId, workspaceId });

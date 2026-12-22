@@ -789,7 +789,7 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 
 `GET /metrics/{slug}/flow` · scope `metrics:read`
 
-Where the Metric's numbers come from and everything that uses it, as its Where used tab shows the key's creator: boxes (`nodes`) in five columns, joined by `edges`, and the boxes left out of the chart in `left`. A box the key may not read carries a kind and a count only (`unseen`). Dashboards are named only with `dashboards:read`, decks with `decks:read`, Alerts with `alerts:write`, and a number offered by another Workspace is never named to a key. Guests and keys that record a Feed's values get nothing.
+Where the Metric's numbers come from and everything that uses it, as its Where used tab shows the key's creator: boxes (`nodes`) in five columns, joined by `edges`, and the boxes left out of the chart in `left`. A box the key may not read carries a kind and a count only (`unseen`). Dashboards are named only with `dashboards:read`, decks with `decks:read`, Alerts with `alerts:write`, and a number offered by another Workspace is never named to a key. A key is sent no Access Key names and no Workspace an Offer goes to: those boxes carry a kind and a count only. Each key may ask 30 times a minute, then `rate_limited` (429) with `Retry-After`. Guests and keys that record a Feed's values get nothing.
 
 **Parameters**
 

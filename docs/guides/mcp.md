@@ -111,7 +111,7 @@ Four tools read Analyze ([spec 0041](../specs/0041-analysis-in-plain-words.md)),
 
 ## Where used
 
-`metric_flow` answers where one Metric's numbers come from and everything that uses it, as the Where used tab of its page shows the key's creator ([spec 0120](../specs/0120-where-a-metric-is-used.md)). It needs `metrics:read` and changes nothing. Dashboards are named only with `dashboards:read`, decks with `decks:read` and Alerts with `alerts:write`; a number offered by another Workspace is never named to a key. A box the key may not read carries a kind and a count only.
+`metric_flow` answers where one Metric's numbers come from and everything that uses it, as the Where used tab of its page shows the key's creator ([spec 0120](../specs/0120-where-a-metric-is-used.md)). It needs `metrics:read` and changes nothing. Dashboards are named only with `dashboards:read`, decks with `decks:read` and Alerts with `alerts:write`; a number offered by another Workspace is never named to a key. A key is sent no Access Key names and no Workspace an Offer goes to (neither on the Offer box nor on boxes in that Workspace). A box the key may not read carries a kind and a count only. Each key may ask 30 times a minute; over that the tool says how long to wait.
 
 ## Starters
 

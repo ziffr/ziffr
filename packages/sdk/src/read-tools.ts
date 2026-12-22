@@ -103,13 +103,6 @@ export const SHARED_READ_TOOLS: readonly ReadToolDef[] = [
     mcp: { description: "Say the judgement_line once with them. Read only." },
   },
   {
-    name: "metric_flow",
-    description: "Where one Metric's numbers come from and everything that uses it (calculated Metrics, dashboards, decks, Alerts, Offers). Ask before changing, hiding, archiving or deleting it. A box marked unseen is something you may not read: say only its kind and count.",
-    properties: { metric: slug },
-    required: ["metric"],
-    mcp: { description: "Read only." },
-  },
-  {
     name: "list_heads_ups",
     description: "What Ziffr noticed that the person asking may want to know, strongest first: two Metrics that started or stopped moving together, a trend that turned, a target out of reach, a value unusual for its season. Each as a Takeaway. Only about Metrics they see, and not the ones they marked Not useful.",
     properties: {},
@@ -181,6 +174,7 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   list_view_links: "MCP only: View Links are secrets of the Workspace, which the chat never shows (spec 0119).",
   list_workflow_templates: "MCP only: set-up templates for an assistant that creates things; the chat is read only.",
   list_workflows: "not in chat yet",
+  metric_flow: "MCP only: Where used is not in chat yet; the chat has no way to run it.",
   list_workspaces: "MCP only: a connection of several Workspaces; a chat person has one.",
   set_workspace: "MCP only: a connection of several Workspaces; a chat person has one.",
 };

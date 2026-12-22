@@ -503,13 +503,30 @@ describe("with a person's Access Key", () => {
   const key = async (s: Awaited<ReturnType<typeof setup>>, personId: string, role: Actor["role"], scopes: Scope[]) =>
     (await actorForSecret((await createAccessKey(s.actor(personId, role), { name: "Program", scopes, expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) })).secret)) as KeyActor;
 
-  it("answers as the page does for the same person", async () => {
+  it("answers as the page does for the same person, but for the names a key is never sent", async () => {
     const s = await setup();
     const all: Scope[] = ["metrics:read", "dashboards:read", "decks:read", "alerts:write"];
     for (const [id, role] of [[s.owner, "owner"], [s.member, "member"]] as const) {
       const page = await metricFlow(s.actor(id, role), s.centre.id);
-      expect(await metricFlowWithKey(await key(s, id, role, all), s.centre.slug)).toEqual(page);
+      const flow = await metricFlowWithKey(await key(s, id, role, all), s.centre.slug);
+      const names = (f: MetricFlow) => [...f.nodes, ...f.left].filter((n) => n.name && n.kind !== "access-key" && n.kind !== "offer").map((n) => n.name).sort();
+      expect(names(flow)).toEqual(names(page));
     }
+  });
+
+  it("sends a Workspace Owner's metrics:read key no Access Key names and no Workspace an Offer goes to", async () => {
+    const s = await setup();
+    const sender = await createAccessKey(s.actor(s.owner, "owner"), { name: "Secret sender", scopes: ["values:submit"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    await must(db().from("observations").insert({ workspace_id: s.src.id, metric_id: s.centre.id, period_start: "2026-01-01", value: 1, source: "api", access_key_id: sender.id }));
+    const page = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(of(page, "access-key").map((n) => n.name)).toContain("Secret sender");
+    expect(of(page, "offer").map((n) => n.name)).toContain("Company");
+    const flow = await metricFlowWithKey(await key(s, s.owner, "owner", ["metrics:read"]), s.centre.slug);
+    const text = JSON.stringify(flow);
+    for (const secret of ["Secret sender", "Company"]) expect(text).not.toContain(secret);
+    for (const n of [...of(flow, "access-key"), ...of(flow, "offer")]) expect(n).toEqual({ id: n.id, kind: n.kind, column: n.column, count: n.count, unseen: true, ...(n.kind === "offer" ? { elsewhere: true } : {}) });
+    expect(of(flow, "access-key").length).toBeGreaterThan(0);
+    expect(of(flow, "offer").length).toBeGreaterThan(0);
   });
 
   it("names no dashboard or deck without the scope to read them", async () => {
