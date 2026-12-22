@@ -53,6 +53,8 @@ insert into demo_closed_tables (table_name, reason) values
   ('scheduled_export_tags', 'part of a Scheduled Export')
 on conflict do nothing;
 create trigger practice_refuses before insert or update on scheduled_exports for each row execute function practice_refuses();
+create trigger practice_refuses before insert or update on scheduled_export_metrics for each row execute function practice_refuses();
+create trigger practice_refuses before insert or update on scheduled_export_tags for each row execute function practice_refuses();
 
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('scheduled_exports', 'created_by', 'erased', 'value')
