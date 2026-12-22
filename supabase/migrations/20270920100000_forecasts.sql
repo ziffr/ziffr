@@ -35,7 +35,8 @@ revoke all on table public.forecast_settled from public, anon, authenticated;
 grant select, insert, delete on table public.forecast_settled to service_role;
 
 -- Marks the period wherever a Correction or an Approval is written, whichever way it came. A Correction of a period that has
--- begun is a real value, so the figure stops being a forecast. An Approval task is no value and changes no figure.
+-- begun is a real value, so the figure stops being a forecast with the write of that value. An Approval task is no value, and
+-- an accepted proposal writes none yet (it may still be refused): neither changes a figure.
 create function public.settle_forecast() returns trigger language plpgsql security definer set search_path = public as $$
 declare v_metric int; v_period date;
 begin
@@ -56,7 +57,7 @@ begin
   insert into forecast_settled (metric_id, period_start) values (v_metric, v_period) on conflict do nothing;
   update observations o set given_ahead = false
     from metrics m join workspaces w on w.id = m.workspace_id
-    where tg_table_name <> 'actions' and m.id = v_metric and o.metric_id = v_metric and o.period_start = v_period and o.given_ahead
+    where tg_table_name not in ('actions', 'thread_messages') and m.id = v_metric and o.metric_id = v_metric and o.period_start = v_period and o.given_ahead
       and o.period_start <= (now() at time zone w.time_zone)::date;
   return new;
 end $$;
@@ -179,6 +180,10 @@ begin
                and (summary_part is not null or (write_id is not null and write_id <> id))) then
       raise exception 'The period''s raw records changed meanwhile.' using errcode = 'ZF409';
     end if;
+  end if;
+  -- A set taken out of a period that holds only forecasts (spec 0131) leaves a forecast: no real value arrived.
+  if coalesce((p_set->>'keep_forecast')::boolean, false) then
+    update observations set given_ahead = true where id = v_id and metric_id = p_metric and period_start = p_period;
   end if;
   insert into raw_records (id, workspace_id, metric_id, period_start, value, value_sealed, state, source, summary_part, write_id, feed_id, set_fingerprint)
     overriding system value
@@ -362,4 +367,38 @@ begin
     on conflict (metric_id, period_start) do update set unapproved = true,
       so_far = case when v_add and s.state not in ('submitted', 'approval') then true else s.so_far end,
       state = case when s.state = 'approval' then s.state else 'submitted' end, updated_at = now();
+end $$;
+
+-- decide_range_hold as before (20270701090000), except for the state an approved forecast is left in.
+create or replace function public.decide_range_hold(p_action int, p_by text, p_decision text, p_reject_note text default null, p_hand_back boolean default false) returns text
+language plpgsql security definer set search_path = public as $$
+declare a record; s record; v_latest bigint;
+begin
+  select metric_id, period_start, held_recording_id, held_value_mark, status, assignee_id into a from actions where id = p_action;
+  if not found or a.held_recording_id is null or a.status <> 'open' or a.assignee_id <> p_by then return 'not_yours'; end if;
+  perform pg_advisory_xact_lock(a.metric_id, hashtext('add_to_observation:' || a.period_start::text));
+  select state, held_for_range, approval_action_id into s from period_states where metric_id = a.metric_id and period_start = a.period_start for update;
+  if not found or s.state <> 'approval' or not s.held_for_range or s.approval_action_id is distinct from p_action then return 'not_waiting'; end if;
+  select r.id into v_latest from value_recordings r where r.metric_id = a.metric_id and r.period_start = a.period_start and r.undone_at is null order by r.id desc limit 1;
+  if v_latest is distinct from a.held_recording_id then return 'changed'; end if;
+  -- The approval is tied to the VALUE the task showed: a Correction keeps the recording, so the value's own mark (the history of
+  -- the period's values, read under this lock) must be the one the task was made at. A task with no mark never decides.
+  if a.held_value_mark is distinct from public.range_value_mark(a.metric_id, a.period_start) then return 'changed'; end if;
+  if p_decision = 'approve' then
+    update value_recordings set approved_at = now() where metric_id = a.metric_id and period_start = a.period_start and undone_at is null and sender_id <> p_by;
+    -- Where the Metric has a Workflow, the range approval alone must not publish: the period stays waiting (state approval, no
+    -- longer held for the range) and the Workflow's own check and Approvers judge the value next (p_hand_back).
+    update period_states set state = case when p_hand_back then 'approval'
+        -- A forecast (spec 0131) is not published: the approval ends its hold, in this same step, so no newer state is overwritten.
+        when (select o.given_ahead from observations o where o.metric_id = a.metric_id and o.period_start = a.period_start order by o.created_at desc, o.id desc limit 1) then 'submitted'
+        else 'published' end, held_for_range = false, approval_step = null, approval_action_id = null, note = null, lock_waits = false,
+      outside_approved_by = p_by, outside_approved_at = now(), outside_approved_recording_id = v_latest, updated_at = now()
+      where metric_id = a.metric_id and period_start = a.period_start;
+    return 'approved';
+  elsif p_decision = 'reject' then
+    update period_states set state = 'submitted', rejected = true, approval_step = null, approval_action_id = null, note = p_reject_note, updated_at = now()
+      where metric_id = a.metric_id and period_start = a.period_start;
+    return 'rejected';
+  end if;
+  raise exception 'Unknown decision %', p_decision;
 end $$;

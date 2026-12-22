@@ -11,7 +11,7 @@ import { assertPeriodTaken } from "./period-taken";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { recordOwnValue } from "./record-own-value";
 import { addCorrectedValue } from "./replace-value";
-import type { SubmissionEffects } from "./submissions";
+import { decideCorrection, type SubmissionEffects } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
 import { approve, judgeUnapproved, onValue, runWorkflows } from "./workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
@@ -140,6 +140,26 @@ describe("forecasts", () => {
     await db().from("observations").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: ahead(1), value: 6, original_value: 5, submitter_id: s.ann, source: "web_form" }).throwOnError();
     await s.record("9", 1);
     expect(await s.figures()).toEqual([6]);
+  });
+
+  it("stays a forecast while its Correction is only proposed or refused", async () => {
+    const s = await ruled("reject");
+    await s.record("5", 1);
+    await db().from("observations").update({ period_start: thisMonth() }).eq("metric_id", s.m.id).throwOnError();
+    const marks = async () => (await db().from("observations").select("given_ahead").eq("metric_id", s.m.id).throwOnError()).data;
+    // A Correction is claimed as accepted before it is written, and released again where the write is refused.
+    const { data } = await db().from("actions").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: thisMonth(), kind: "question", status: "closed", question: "?", asker_id: s.ann, assignee_id: s.sara }).select("id").single().throwOnError();
+    await accepted(s.w, (data as { id: number }).id, s.ann);
+    expect(await marks()).toEqual([{ given_ahead: true }]);
+  });
+
+  it("has its Correction decided by someone other than whoever entered it", async () => {
+    const s = await ruled("reject");
+    await s.record("5", 1);
+    await db().from("observations").update({ entered_by: s.sara }).eq("metric_id", s.m.id).throwOnError();
+    const { data: task } = await db().from("actions").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: ahead(1), kind: "question", status: "open", question: "?", asker_id: s.ann, assignee_id: s.sara }).select("id").single().throwOnError();
+    const { data: msg } = await db().from("thread_messages").insert({ workspace_id: s.w.id, action_id: (task as { id: number }).id, author_id: s.ann, body: "Late.", correction_value: 6, correction_status: "proposed" }).select("id").single().throwOnError();
+    await expect(decideCorrection(s.w.actor(s.sara, "owner"), (msg as { id: number }).id, false, { notifyDecision: vi.fn(async () => {}), afterValue: vi.fn(async () => []) })).rejects.toThrow("You entered this value");
   });
 
   it("keeps the rule after an Approval", async () => {

@@ -506,4 +506,19 @@ describe("a State Feed over a forecast (spec 0131)", () => {
     expect((await submitFeedObservations(a.feed, now, quiet()))[0].status).toBe("recorded");
     expect(await latest()).toEqual([10, false]);
   });
+
+  it("leaves a forecast a forecast when a Feed takes its set out after the period began", { timeout: 120_000 }, async () => {
+    const a = await feedOn("state", { in_period_aggregation: "sum" });
+    const b = await feedOn("state", {}, a.m);
+    await db().from("metrics").update({ accepts_future: true }).eq("id", a.m.id).throwOnError();
+    const later = shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", 1);
+    await submitFeedObservations(a.feed, [{ metric: a.m.slug, period: later, value: 10 }], quiet());
+    await submitFeedObservations(b.feed, [{ metric: a.m.slug, period: later, value: 20 }], quiet());
+    const running = periodStart(new Date(), "month", JANUARY);
+    for (const table of ["observations", "raw_records", "feed_set_marks", "value_recordings"] as const) await db().from(table).update({ period_start: running }).eq("metric_id", a.m.id).throwOnError();
+    await submitFeedObservations(a.feed, [{ metric: a.m.slug, period: running, empty: true }], quiet());
+    const { data } = await db().from("observations").select("id, value, value_sealed, given_ahead").eq("metric_id", a.m.id).order("created_at", { ascending: false }).limit(1);
+    const [row] = await opened("observations", a.w.id, data);
+    expect([Number(row.value), data![0].given_ahead]).toEqual([20, true]);
+  });
 });

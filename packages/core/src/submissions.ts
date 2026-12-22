@@ -927,7 +927,8 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // A Filled-in Value's Correction is not decided, either way, by the person who entered it: someone else decides, so a
   // Correction cannot be declined to keep their number (spec 0046, ticket #800).
   if (target !== null) {
-    const { data: entered } = await db().from("observations").select("entered_by").eq("id", target).eq("workspace_id", actor.workspaceId).maybeSingle();
+    const { data: entered, error } = await db().from("observations").select("entered_by").eq("id", target).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (error) throw new Error("The Correction could not be saved. Try again in a moment.");
     if (entered?.entered_by && entered.entered_by === actor.personId) throw new Error("You entered this value, so someone else decides its Correction: hand the Metric over to someone else first.");
   }
   // Refused before the message is claimed: a Correction puts no value on a period the Metric does not take (spec 0131).

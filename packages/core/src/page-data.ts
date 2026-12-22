@@ -473,7 +473,7 @@ async function lateForOwner(ws: string, metric: { id: number; submission_rule: M
     return [m.id, { refused, change: apply === "add" ? afterAdding(latest, Number(m.correction_value), m.author_id) : null }];
   }));
   // Where all values are kept, a figure proposed in this Thread replaces none of them, so none is shown beside it.
-  return { current: metric.submission_rule === "keep_both" ? null : (latest?.value ?? null), accepting };
+  return { current: metric.submission_rule === "keep_both" ? null : (latest?.given_ahead ? null : (latest?.value ?? null)), accepting };
 }
 
 /** The note line of a form link holder's own last check-in, for the link's page, which has no signed-in person. Security: `token` must already be a

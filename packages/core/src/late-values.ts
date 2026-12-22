@@ -55,21 +55,22 @@ export function readKeptRows(stored: unknown): BreakdownInput[] | null {
 }
 
 /** The period's latest value as it is now. */
-export type LatestValue = { id: number; value: number | null; entered_by: string | null; submitter_id: string | null };
+export type LatestValue = { id: number; value: number | null; entered_by: string | null; submitter_id: string | null; given_ahead: boolean };
 
 /** The latest value of one Metric's period, opened, or null when it has none. Callers check who may be told it. */
 export async function latestOfPeriod(ws: string, metricId: number, period: string): Promise<LatestValue | null> {
-  const { data, error } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("given_ahead", false).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+  const { data, error } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
   if (error) throw new Error("The value could not be read. Try again in a moment.");
   const [row] = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[]);
   if (!row) return null;
-  return { id: Number(row.id), value: typeof row.value === "number" ? row.value : null, entered_by: (row.entered_by as string | null) ?? null, submitter_id: (row.submitter_id as string | null) ?? null };
+  return { id: Number(row.id), value: typeof row.value === "number" ? row.value : null, entered_by: (row.entered_by as string | null) ?? null, submitter_id: (row.submitter_id as string | null) ?? null, given_ahead: row.given_ahead === true };
 }
 
 /** What accepting a late addition makes of the period's value, as record-value.ts will: added to what is there, or in
  * place of it where there is none or it was filled in for the sender (spec 0046). Null when the value there does not open. */
 export function afterAdding(latest: LatestValue | null, late: number, authorId: string): { before: number | null; after: number } | null {
-  if (!latest) return { before: null, after: late };
+  // A forecast is replaced, never added to (spec 0131): to an addition the period holds no value.
+  if (!latest || latest.given_ahead) return { before: null, after: late };
   if (latest.value === null) return null;
   const replaces = Boolean(latest.entered_by) && latest.submitter_id === authorId;
   return { before: latest.value, after: replaces ? late : addUp(latest.value, late) };
