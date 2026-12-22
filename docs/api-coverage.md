@@ -636,6 +636,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 
 Reads for a screen that also note that something was seen or logged; the API has its own reads.
 
+- `metricFlow` (metric-flow.ts): Where used (spec 0120), a chart drawn on a Metric's page for the person who is signed in; a key gets nothing from it
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `forecastsFor` (access.ts): a Metric's page draws its forecasts; a program reads them, marked, with the Metric's values through the API
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API

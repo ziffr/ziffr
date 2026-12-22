@@ -550,6 +550,7 @@ const FeedItem = z.object({
   value: z.number().optional().describe("The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true."),
   empty: z.boolean().optional().describe("State mode only: true says this Feed's set for the Metric and period is empty, so its earlier set is removed. Without it a set of no values is refused."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per region."),
+  note: z.string().max(4000).nullish().describe("A Value Note on this value, at most 1,000 characters, such as \"Approximate: filed 3 days late, read as it stood on 2026-03-28\". A longer one is not saved and the result says so; the value stands. Not for a Feed that updates as state."),
 }).strict().superRefine((it, ctx) => {
   // A value is required unless the item says the period is empty (state mode): a missing number stays a 400 that names the field.
   if (it.value === undefined && it.empty !== true) ctx.addIssue({ code: "custom", path: ["value"], message: "Required: send the value, or empty: true to say the period is empty." });
@@ -566,6 +567,7 @@ const FeedItemResult = z.object({
   imported: z.boolean().optional().describe("An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval."),
   code: z.string().optional().describe("Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token."),
   detail: z.string(),
+  note: z.object({ saved: z.boolean(), cut: z.boolean().optional(), reason: z.string().optional() }).optional().describe("Only for an item that sent a note: whether it was saved, and why not (only about its own words)."),
 });
 
 /** POST /api/v1/feed/observations answers this. */

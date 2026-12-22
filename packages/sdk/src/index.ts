@@ -485,11 +485,11 @@ export type PeriodStatus = {
 };
 
 /** One value in a Feed's batch; `period` is the period's first day, the current period if left out. */
-export type FeedItem = { metric: string; period?: string; value: number; breakdown?: BreakdownRow[] };
+export type FeedItem = { metric: string; period?: string; value: number; breakdown?: BreakdownRow[]; /** A Value Note on the value, at most 1,000 characters; not for a Feed that updates as state. A longer one is not saved and the result says so; the value stands. */ note?: string | null };
 
 /** What became of one item of a batch. `imported` marks an Import: a past period that had no value, recorded
  * without the Unusual Value check. `code` says why an item was refused. */
-export type FeedItemResult = { metric: string; period: string | null; status: "recorded" | "awaiting_approval" | "locked" | "refused"; imported?: boolean; code?: string; detail: string };
+export type FeedItemResult = { metric: string; period: string | null; status: "recorded" | "awaiting_approval" | "locked" | "refused"; imported?: boolean; code?: string; detail: string; /** Only for an item that sent a note: whether it was kept, and why not. */ note?: { saved: boolean; cut?: boolean; reason?: string } };
 
 /** At most this many items in one batch. */
 export const FEED_BATCH_MAX = 500;

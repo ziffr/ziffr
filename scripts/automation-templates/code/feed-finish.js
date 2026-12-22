@@ -6,7 +6,7 @@
 //    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what
 //    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;
 //  - the key is made from the figures alone, so a retried run records nothing twice.
-// Only { metric, period, value } leaves: no other field of a row is read.
+// Only { metric, period, value, note } leaves: no other field of a row is read.
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const NUMBER = /^-?\d+(\.\d+)?$/;
@@ -36,7 +36,9 @@ rows.forEach((r, n) => {
   if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }
   seen.add(at);
   if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }
-  items.push(period === '' ? { metric, value: Number(raw) } : { metric, period, value: Number(raw) });
+  // A Value Note (such as a late snapshot's "Approximate: filed 4 days late ...") goes with the value, at most 1,000 characters; a State Feed takes none.
+  const note = @@NOTES@@ && typeof r.note === 'string' ? r.note.trim().slice(0, 1000) : '';
+  items.push({ metric, ...(period === '' ? {} : { period }), value: Number(raw), ...(note !== '' ? { note } : {}) });
 });
 if (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));
 
