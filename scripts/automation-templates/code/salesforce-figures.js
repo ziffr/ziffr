@@ -7,7 +7,8 @@
 //  - 0 is sent when Salesforce showed opportunities and this figure's own add up to nothing. When Salesforce showed no group at all (for the
 //    team, or for that owner), nothing is sent: that is more often a missing right or a wrong id than a real nothing, and a wrong 0 would stay.
 // In an org with several currencies Salesforce gives these totals in the org's default currency.
-// A user id is written in lower case in the figure text (every figure text is); with 18 characters it is exact, with 15 it is the first 15 of an id.
+// A user id is written with 18 characters, in lower case in the figure text (every figure text is). Salesforce's 15-character form is case sensitive and
+// is never matched by its start: the checksum of the 18-character form tells upper from lower case, so two ids that differ only in case stay two.
 // A run with nothing to do (every period already has a value) ends here quietly; a run that has something to tell fails with the report.
 // Only the rows are sent to Ziffr: no opportunity, name or owner id leaves n8n.
 @@PERIODS@@
@@ -25,7 +26,7 @@ const groupsOf = (answer, key) => {
     const c = r.ForecastCategory;
     if (key === 'open' && c !== null && c !== undefined && !KNOWN.includes(c)) throw new Error('Salesforce named a forecast category this template does not know: ' + String(c).slice(0, 40) + '. No figure was sent.');
     const unpriced = Math.max(0, Number(r.dealCount || 0) - Number(r.pricedCount || 0));
-    return { owner: String(r.OwnerId ?? '').toLowerCase(), category: key === 'open' ? (c === 'Forecast' ? 'commit' : c === 'BestCase' || c === 'MostLikely' ? 'upside' : '') : '', amount, unpriced };
+    return { raw: String(r.OwnerId ?? ''), owner: String(r.OwnerId ?? '').toLowerCase(), category: key === 'open' ? (c === 'Forecast' ? 'commit' : c === 'BestCase' || c === 'MostLikely' ? 'upside' : '') : '', amount, unpriced };
   });
 };
 const byKey = new Map();
@@ -38,10 +39,14 @@ for (const j of picked.jobs) {
   const won = name === 'pipeline' ? [] : byKey.get('won|' + j.from + '|' + j.to) ?? [];
   const open = (byKey.get('open') ?? []).filter((g) => name === 'pipeline' || (CATEGORIES[name] ?? []).includes(g.category));
   const owner = j.figure.args.owner;
-  // An id of 15 characters says who it is by its first 15; one of 18 is compared whole.
-  const same = (g) => (owner.length === 15 ? g.owner.slice(0, 15) === owner : g.owner === owner);
+  const same = (g) => g.owner === owner;
   const groups = [...won, ...open];
   const own = owner === undefined ? groups : groups.filter(same);
+  // One id must name one owner: if the answers hold two different ids that read alike, nothing is sent rather than the wrong total.
+  if (owner !== undefined && new Set(own.map((g) => g.raw)).size > 1) {
+    mine.push({ metric: j.metric, why: 'The owner id in this figure fits more than one owner in the answers: nothing is sent. Use the 18-character id.' });
+    continue;
+  }
   if (own.length === 0) {
     mine.push({ metric: j.metric, why: owner === undefined ? 'Salesforce showed no opportunity at all for this figure: nothing is sent for the team (not 0). Check that the login may see the opportunities.' : 'Salesforce showed no opportunity of that owner for this figure: nothing is sent for them (not 0). Check the owner id of its figure.' });
     continue;

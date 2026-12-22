@@ -314,8 +314,8 @@ describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", 
     ]);
     expect(JSON.stringify(r.sent)).not.toMatch(/SECRET|005000000000/);
   });
-  it("adds closed and the open forecast categories for commit and best case, for the team and for one owner of 15 or 18 characters", async () => {
-    const r = await go([month("c", "commit"), month("b", "bestcase"), month("c-ana", `commit:owner=${ana}`), month("b-ben", `bestcase:owner=${BEN.toLowerCase().slice(0, 15)}`), month("p-ben", `pipeline:owner=${BEN.toLowerCase()}`)]);
+  it("adds closed and the open forecast categories for commit and best case, for the team and for one owner by the 18-character id", async () => {
+    const r = await go([month("c", "commit"), month("b", "bestcase"), month("c-ana", `commit:owner=${ana}`), month("b-ben", `bestcase:owner=${BEN.toLowerCase()}`), month("p-ben", `pipeline:owner=${BEN.toLowerCase()}`)]);
     expect(by(r)).toEqual({ c: 1350.25, b: 1650.25, "c-ana": 350.25, "b-ben": 1300, "p-ben": 700 });
   });
   it("files the open pipeline of an ended period with a note that says it is approximate once the closing days are over, and none inside them", async () => {
@@ -327,10 +327,10 @@ describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", 
     expect((await go([month("c", "closed")])).items[0].note).toBeUndefined();
   });
   it("takes the figure text as data: one with a quote, a semicolon or an id that is not letters and digits is skipped and never reaches a question", async () => {
-    const bad = ["closed:owner=1'", "closed;drop", "closed:owner=abc", "closed:owner=00500000000000'", "closed:stage=won", "forecast", "closed:owner=005000000000001aaa' or Id != '", "bestCase", "closed:owner=005000000000001aaaa"];
+    const bad = ["closed:owner=1'", "closed;drop", "closed:owner=abc", "closed:owner=00500000000000'", "closed:stage=won", "forecast", "closed:owner=005000000000001aaa' or Id != '", "bestCase", "closed:owner=005000000000001aaaa", "closed:owner=005000000000001", "closed:owner=005000000000001aa"];
     const r = await go([month("good", "closed"), ...bad.map((f, i) => month(`bad${i}`, f))]);
     expect(r.items.map((i) => i.metric)).toEqual(["good"]);
-    expect(r.picked.skipped.map((s) => s.metric).sort()).toEqual(bad.map((_, i) => `bad${i}`));
+    expect(r.picked.skipped.map((s) => s.metric).sort()).toEqual(bad.map((_, i) => `bad${i}`).sort());
     expect(JSON.stringify(r.questions)).not.toMatch(/drop|owner=|abc|' or|!=|005000000000001/);
   });
   it("keeps the old settings as the fallback: the slugs in the Settings and the table Owners name the figure of a Metric that has none", async () => {
@@ -342,6 +342,23 @@ describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", 
     await expect(go([month("a")], { settings: { closedMetric: "Not A Slug" } })).rejects.toThrow(/closedMetric/);
     // A figure the Feed names wins over the Settings.
     expect(by(await go([month("closed-team", "pipeline")], { settings: { closedMetric: "closed-team" } }))).toEqual({ "closed-team": 925 });
+  });
+  it("never matches an owner by the start of a 15-character id: two ids that differ only in case stay two, and a text that fits both sends nothing", async () => {
+    const A = "005AbcdefghijkLIAQ", B = "005abcdefghijklAAA";
+    const answer = () => ({ done: true, records: [total(A, 10), total(B, 20)] });
+    const r = await go([month("a", `closed:owner=${A.toLowerCase()}`), month("b", `closed:owner=${B.toLowerCase()}`), month("short", "closed:owner=005abcdefghijkl")], { answer });
+    expect(by(r)).toEqual({ a: 10, b: 20 });
+    expect(r.picked.skipped.map((s) => s.metric)).toEqual(["short"]);
+    // Should the answers ever hold two ids that read alike, nothing is sent for the figure.
+    const clash = await go([month("a", `closed:owner=${A.toLowerCase()}`), month("t", "closed")], { answer: () => ({ done: true, records: [total(A, 10), total(A.toLowerCase(), 20)] }) });
+    expect(by(clash)).toEqual({ t: 30 });
+  });
+  it("makes a 15-character id of the Owners table 18 characters long from its own case, and takes no other", async () => {
+    const A = "005AbcdefghijkLIAQ", B = "005abcdefghijklAAA";
+    const answer = () => ({ done: true, records: [total(A, 10), total(B, 20)] });
+    const r = await go([month("a"), month("b")], { answer, owners: [{ owner: A.slice(0, 15), closed: "a" }, { owner: B, closed: "b" }] });
+    expect(by(r)).toEqual({ a: 10, b: 20 });
+    await expect(go([month("a")], { owners: [{ owner: "005abc", closed: "a" }] })).rejects.toThrow(/not a Salesforce user id/);
   });
   it("ends quietly when every period already has a value, and fails with the reason when nothing can be read", async () => {
     expect((await go([month("m", "closed", { filled: ["2026-09-01"] })])).sent).toEqual([]);

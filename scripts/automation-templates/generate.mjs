@@ -658,8 +658,8 @@ const SALESFORCE_FORECAST = {
   figures: WITH_CATEGORIES, ownerHelp: "the Salesforce User id of the opportunity owner, 15 or 18 characters starting with 005", ownerExample: "005000000000001AAA",
   own: [["instanceUrl", "https://REPLACE-WITH-YOUR-DOMAIN.my.salesforce.com"]], check: SALESFORCE_CHECK,
 };
-/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as 15 or 18 letters and digits (written in lower case, as every figure text is), get any further. */
-const SALESFORCE_OWNER = "^[a-z0-9]{15}([a-z0-9]{3})?$";
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as 18 letters and digits (written in lower case, as every figure text is), get any further. */
+const SALESFORCE_OWNER = "^[a-z0-9]{18}$";
 const SALESFORCE_FIGURES = {
   closed: { kind: "range", keys: { owner: SALESFORCE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
   commit: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } }, bestcase: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
@@ -679,7 +679,16 @@ const SALESFORCE_FALLBACK = `(() => {
   const table = $('Owners').first().json.owners;
   if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
   table.forEach((line, i) => {
-    const owner = String(line?.owner ?? '').trim().toLowerCase();
+    let owner = String(line?.owner ?? '').trim();
+    if (FIGURES.every(([setting]) => String(line?.[setting] ?? '').trim() === '')) return;
+    // Salesforce's 15-character id is case sensitive: it is made 18 characters long with the checksum of its case, then written in lower case, so two ids that differ only in case stay two.
+    if (/^[A-Za-z0-9]{15}$/.test(owner)) {
+      let sum = '';
+      for (let c = 0; c < 3; c++) { let v = 0; for (let k = 0; k < 5; k++) if (/[A-Z]/.test(owner[c * 5 + k])) v += 1 << k; sum += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345'[v]; }
+      owner += sum;
+    }
+    if (!/^[A-Za-z0-9]{18}$/.test(owner)) throw new Error('Owners, line ' + (i + 1) + ': owner is not a Salesforce user id (15 or 18 letters and digits).');
+    owner = owner.toLowerCase();
     for (const [setting, name] of FIGURES) put(line?.[setting], 'Owners, line ' + (i + 1) + ': ' + setting, name + ':owner=' + owner);
   });
   return out;
@@ -693,7 +702,7 @@ const salesforceForecast = () => feedFlow({
   ...SALESFORCE_FORECAST, key: SALESFORCE_FORECAST.id, pagedReader: true,
   figures: fill(code("salesforce-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(WITH_CATEGORIES, SALESFORCE_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id in lower case>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id of 18 characters, in lower case>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: SALESFORCE_FORECAST.ownerHelp, EXAMPLE: SALESFORCE_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
   pickNode(w, x + 220, y, { figures: SALESFORCE_FIGURES, fallbackCode: SALESFORCE_FALLBACK });
