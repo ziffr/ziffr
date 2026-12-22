@@ -155,9 +155,10 @@ export async function setupLine(actor: Actor): Promise<SetupLine> {
 }
 
 /** Whether the actor's home should lead to the guide by itself: the Workspace has a guide row, the actor is a Member
- * outside the demo, and they have not opened it yet. False for everyone else. */
+ * outside the demo, and they have not opened it yet. False for everyone else: an Owner or Admin sees the one line on Home
+ * (an Owner whose Workspace First Steps made has First Steps leading), never a push. */
 export async function setupGuidePending(actor: Actor): Promise<boolean> {
-  if (!hasGuide(actor)) return false;
+  if (actor.role !== "member" || !hasGuide(actor)) return false;
   const [row, person] = await Promise.all([guideRow(actor.workspaceId), guidePerson(actor)]);
   return row !== null && !person.seen;
 }
