@@ -10,7 +10,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "access_requests", "actions", "alert_day_counts",
   "alerts", "analysis_canvas", "ask_again_claims", "audit_events",
   "breakdown_history", "breakdown_rows", "business_functions",
-  "capture_mails", "capture_turns", "chat_ask_drafts", "catalog_metrics", "combined_form_links",
+  "capture_mails", "capture_turns", "chat_act_state", "chat_ask_drafts", "catalog_metrics", "combined_form_links",
   "condensed_values", "dashboard_snapshots", "dashboards", "deck_file_uses", "deck_print_passes", "decks",
   "deleted_metric_readers", "deleted_metrics", "deliveries", "delivery_approvals",
   "delivery_preferences", "delivery_prompts", "email_opt_out_notices", "email_opt_outs",

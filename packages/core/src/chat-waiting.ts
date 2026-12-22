@@ -8,13 +8,16 @@
 // identity is the linked person's own Actor; every change goes through the core functions of the web (`markTaskDone`,
 // `reply`, `setActionStatus`, `approveValue`, `sendValueBack`), which check who may (the assignee, the asker, the Approver,
 // never one's own value). A change from chat is allowed only where `chatProposalRefusal` allows a chat to change things (the
-// Chat writes switch, the Model Key rules, member, not blocked, trial). A number is read against the list as it is NOW, and
-// a confirm ("yes done 4711") carries the Action id and is read against the list as it is now too, so a stale or foreign id
-// is refused. The words a person types are cleaned and cut; the answer names the item it acted on. Only words of
+// Chat writes switch, the Model Key rules, member, not blocked, trial). Nothing a person types holds an id or a code: the "waiting"
+// answer keeps the list as shown (chat-act-state.ts), and a number names the item of THAT list, so a list that shifted never hits the
+// wrong item. A change then shows what it will do (an approval: Metric, period, value, sender, reasons) and waits for a plain "yes",
+// which confirms only this person's latest waiting change in this chat app, and only while what would be shown now hashes the same
+// as what was shown; otherwise it is shown again. Any other message cancels it. The item must still be on the person's list when
+// the yes comes. The words a person types are cleaned and cut; the answer names the item it acted on. Only words of
 // the person's own list and links leave here.
-import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { actionsAskedByMe } from "./actions-overview";
+import { cancelChange, keepChange, keepList, pendingChange, shownHash, shownList, useChange, type PendingChange } from "./chat-act-state";
 import { siteOf, visibleFigures } from "./chat-answers";
 import { chatProposalRefusal } from "./chat-proposals";
 import { readActCommand } from "./chat-router";
@@ -65,9 +68,11 @@ export async function waitingItems(actor: Actor, known?: Schedule): Promise<{ it
 }
 
 /** The numbered list a person sees for "what is waiting for me", with what they may say next. */
-export async function waitingAnswer(actor: Actor, language: Language): Promise<CaptureReply[]> {
+export async function waitingAnswer(actor: Actor, app: ActingChat, language: Language): Promise<CaptureReply[]> {
   const [{ items, total }, site] = await Promise.all([waitingItems(actor), siteOf()]);
   if (!items.length) return plain(say(language, `Nothing is waiting for you.\n${site}/schedule`, `Auf dich wartet nichts.\n${site}/schedule`));
+  // The numbers stay what was shown here: a later "approve 1" reads this list, not the list as it is then.
+  await keepList(actor, app, items.map(({ n, kind, actionId }) => ({ n, kind, actionId }))).catch(() => undefined);
   const lines = items.map((i) => `${i.n}. ${i.kind === "answered" ? `${say(language, "Answered", "Beantwortet")}: ` : ""}${i.words}`);
   const kinds = new Set(items.map((i) => i.kind));
   const how: string[] = [];
@@ -102,84 +107,107 @@ function refusalWords(e: unknown, language: Language): string {
   return say(language, "That did not work. Nothing was changed; check it in Ziffr.", "Das hat nicht geklappt. Es wurde nichts geändert; prüfe es in Ziffr.");
 }
 
-/** What an Approver is shown of an approval and the short code that binds a yes to exactly that: the code is a hash of the shown Metric, period, value, sender and reasons, so a value that changed meanwhile no longer matches. Null where the value cannot be shown (then nothing is approved or sent back in chat). Read through `approvalToConfirm`, which shows only what the Approver may see. */
-async function shownApproval(actor: Actor, actionId: number, language: Language): Promise<{ code: string; text: string } | null> {
+/** What an Approver is shown of an approval, for the confirm and for its hash. Null where the value cannot be shown (then nothing is approved or sent back in chat). Read through `approvalToConfirm`, which shows only what the Approver may see. */
+async function shownApproval(actor: Actor, actionId: number, language: Language): Promise<{ parts: string[]; text: string; sender: string } | null> {
   const a = await approvalToConfirm(actor, actionId).catch(() => null);
   if (!a) return null;
-  const code = createHash("sha256").update(JSON.stringify([actionId, a.metric, a.period, a.value, a.submittedBy, a.reason])).digest("hex").slice(0, 6);
   const text = say(language,
     `${short(a.metric)}, ${short(a.period)}: ${short(a.value)}\nSent by: ${short(a.submittedBy)}${a.reason ? `\nWhy it is held: ${short(a.reason)}` : ""}`,
     `${short(a.metric)}, ${short(a.period)}: ${short(a.value)}\nGesendet von: ${short(a.submittedBy)}${a.reason ? `\nWarum es wartet: ${short(a.reason)}` : ""}`);
-  return { code, text };
+  return { parts: [a.metric, a.period, a.value, a.submittedBy, a.reason ?? ""], text, sender: short(a.submittedBy) };
+}
+
+/** Cancels this person's waiting change unless the message is a plain yes (called for every message of a linked person; never fails the message). */
+export async function cancelWaitingChange(actor: Actor, app: ActingChat, text: string): Promise<void> {
+  if (readActCommand(text)?.verb === "yes") return;
+  await cancelChange(actor, app).catch(() => undefined);
 }
 
 /** What a person may do from chat to an item of their list, read from their words; the changes go through the core as the person. Returns null where the words are no such command. */
-export async function actOnWaiting(actor: Actor, app: ActingChat, text: string, language: Language): Promise<CaptureReply[] | null> {
+export async function actOnWaiting(actor: Actor, app: ActingChat, text: string, said: Language): Promise<CaptureReply[] | null> {
   const cmd = readActCommand(text);
   if (!cmd) return null;
+  // The command word itself says German ("genehmigen 1", "ja"); a yes answers in the language the change was shown in.
+  let language: Language = /^\s*(?:ja|genehmigen|freigeben|erledigt|schlie(?:ß|ss)en|zur(?:ü|ue)ck\w*|antworte\w*)\b/i.test(text) ? "de" : said;
   const site = await siteOf();
   const inZiffr = say(language, `Do it in Ziffr: ${site}/schedule`, `Mach es in Ziffr: ${site}/schedule`);
   // The same gate as every change from chat: where it is off, a person is told, never silently ignored.
   const refusal = await chatProposalRefusal(actor).catch(() => "Ask Ziffr is switched off.");
   if (refusal) return plain(say(language, `${refusal} ${inZiffr}`, `Das geht im Chat gerade nicht. ${inZiffr}`));
   const { items } = await waitingItems(actor);
-  const item = "id" in cmd ? items.find((i) => i.actionId === cmd.id) : items.find((i) => i.n === cmd.n);
-  if (!item) return plain(say(language, "That is not on your list any more. Send \"waiting\" for the list as it is now.", "Das steht nicht mehr auf deiner Liste. Schick \"waiting\" für die aktuelle Liste."));
   const source = { type: app } as const;
   const wrong = (en: string, de: string) => plain(say(language, en, de));
-  const run = async (work: () => Promise<unknown>, doneEn: string, doneDe: string): Promise<CaptureReply[]> => {
+  const notThere = () => wrong("That is not on your list any more. Send \"waiting\" for the list as it is now.", "Das steht nicht mehr auf deiner Liste. Schick \"waiting\" für die aktuelle Liste.");
+  const openZiffr = (verb: string) => wrong(`I cannot show this value here, so I will not ${verb} it from chat. Open it in Ziffr: ${site}/schedule`, `Ich kann diesen Wert hier nicht zeigen und ${verb === "approve" ? "genehmige" : "gebe"} ihn deshalb nicht im Chat${verb === "approve" ? "" : " zurück"}. Öffne ihn in Ziffr: ${site}/schedule`);
+  const run = async (item: WaitingItem, work: () => Promise<unknown>, doneEn: string, doneDe: string): Promise<CaptureReply[]> => {
     try { await work(); } catch (e) { return plain(refusalWords(e, language)); }
     const left = (await waitingItems(actor).catch(() => ({ total: 0 }))).total;
     return plain(`${say(language, doneEn, doneDe)}: ${item.words}\n${left ? say(language, `${left} still waiting. Send "waiting" for the list.`, `${left} warten noch. Schick "waiting" für die Liste.`) : say(language, "Nothing else is waiting for you.", "Sonst wartet nichts auf dich.")}`);
   };
-  const confirm = (verb: "done" | "close", en: string, de: string): CaptureReply[] =>
-    plain(say(language, `${en}: ${item.words}\nSend "yes ${verb} ${item.actionId}" to do it.`, `${de}: ${item.words}\nSchick "ja ${verb} ${item.actionId}", um es zu tun.`));
+  const yesOrNot = (en: string, de: string) => say(language, `Reply "yes" ${en}, or anything else to cancel.`, `Antworte mit "ja" ${de}, oder mit etwas anderem, um abzubrechen.`);
+
+  /** What a change shows before it is done, and the hash of exactly that; null where an approval's value cannot be shown. */
+  const preview = async (item: WaitingItem, change: PendingChange): Promise<{ text: string; hash: string } | null> => {
+    const { verb, body } = change;
+    if (verb === "approve" || verb === "send_back") {
+      const a = await shownApproval(actor, item.actionId, language);
+      if (!a) return null;
+      const hash = shownHash([item.actionId, verb, body, ...a.parts]);
+      if (verb === "approve") return { hash, text: `${say(language, "Approve this value?", "Diesen Wert genehmigen?")}\n${a.text}\n${yesOrNot("to approve", "um zu genehmigen")}` };
+      return { hash, text: `${say(language, "Send this value back", "Diesen Wert zurückgeben")} (${a.sender}) ${say(language, "with", "mit")}: ${body}\n${a.text}\n${yesOrNot(`to send it back to ${a.sender}`, `um ihn an ${a.sender} zurückzugeben`)}` };
+    }
+    const hash = shownHash([item.actionId, verb, body, item.words]);
+    if (verb === "reply") return { hash, text: `${say(language, "Reply to", "Antworten auf")} "${item.words}" ${say(language, "with", "mit")}: ${body}\n${yesOrNot("to send it", "um es zu senden")}` };
+    if (verb === "done") return { hash, text: `${say(language, "Mark this task done?", "Diese Aufgabe als erledigt markieren?")} ${item.words}\n${yesOrNot("to mark it done", "um sie zu erledigen")}` };
+    return { hash, text: `${say(language, "Close this? You can open it again in Ziffr.", "Das schließen? In Ziffr kannst du es wieder öffnen.")} ${item.words}\n${yesOrNot("to close it", "um es zu schließen")}` };
+  };
+
+  if (cmd.verb === "yes") {
+    const waiting = await pendingChange(actor, app);
+    if (!waiting) return wrong("There is nothing to confirm. Send \"waiting\" for the list.", "Es gibt nichts zu bestätigen. Schick \"waiting\" für die Liste.");
+    const { change } = waiting;
+    language = change.language;
+    const item = items.find((i) => i.actionId === change.actionId);
+    if (!item) { await cancelChange(actor, app); return notThere(); }
+    const now = await preview(item, change);
+    if (!now) { await cancelChange(actor, app); return openZiffr(change.verb === "approve" ? "approve" : "send"); }
+    if (now.hash !== waiting.hash) {
+      // What would be shown now is not what was shown: nothing is done, it is shown again and the next yes is for this.
+      await keepChange(actor, app, change, now.hash);
+      return plain(`${say(language, "The value changed since I showed it. Here it is again:", "Der Wert hat sich geändert, seit ich ihn gezeigt habe. Hier ist er noch einmal:")}\n${now.text}`);
+    }
+    // Used once, in one statement: two yes at once act once.
+    if (!(await useChange(waiting.id))) return wrong("There is nothing to confirm. Send \"waiting\" for the list.", "Es gibt nichts zu bestätigen. Schick \"waiting\" für die Liste.");
+    switch (change.verb) {
+      case "done": return run(item, () => markTaskDone(actor, change.actionId, source), "Marked done", "Als erledigt markiert");
+      case "close": return run(item, () => setActionStatus(actor, change.actionId, "closed", source), "Closed", "Geschlossen");
+      case "approve": return run(item, () => approveValue(actor, change.actionId, source, ""), "Approved", "Genehmigt");
+      case "reply": return run(item, () => reply(actor, change.actionId, change.body, null, source, false), "Replied", "Geantwortet");
+      default: return run(item, () => sendValueBack(actor, change.actionId, change.body, source), "Sent back", "Zurückgegeben");
+    }
+  }
+
+  // A number names the item of the list this person was last shown in this chat app, not of the list as it is now.
+  const shown = await shownList(actor, app);
+  if (!shown) return wrong("Send \"waiting\" first, so I know which numbers you mean.", "Schick zuerst \"waiting\", damit ich weiß, welche Nummern du meinst.");
+  const listed = shown.find((i) => i.n === cmd.n);
+  const item = listed ? items.find((i) => i.actionId === listed.actionId) : undefined;
+  if (!item) return wrong("That number is not on the list I showed you. Send \"waiting\" for the list as it is now.", "Diese Nummer steht nicht auf der Liste, die ich dir gezeigt habe. Schick \"waiting\" für die aktuelle Liste.");
+  let change: PendingChange;
   if ("body" in cmd) {
     const body = plainWords(cmd.body).trim().slice(0, cmd.verb === "send_back" ? MAX_REASON : 1000);
     if (!body) return wrong("Add the words after the number.", "Schreib deine Worte hinter die Nummer.");
     if (cmd.verb === "reply" && item.kind === "approval") return wrong("An approval is decided with approve or send back.", "Eine Freigabe entscheidest du mit genehmigen oder zurückgeben.");
     if (cmd.verb === "send_back" && item.kind !== "approval") return wrong("Only an approval can be sent back.", "Nur eine Freigabe kannst du zurückgeben.");
-    // Words go only after a yes. The yes carries the Action id and the exact words (nothing is kept in between), and the act goes to
-    // THAT Action: a number the list has shifted under is never re-read, and the item must still be on this person's list.
-    // An approval's value is shown first and the yes carries its code (the first word of the yes words), so what is sent back is what was shown.
-    let words = body;
-    let shown: { code: string; text: string } | null = null;
-    if (cmd.verb === "send_back") {
-      shown = await shownApproval(actor, item.actionId, language);
-      if (!shown) return plain(say(language, `I cannot show this value here, so I will not send it back from chat. Open it in Ziffr: ${site}/schedule`, `Ich kann diesen Wert hier nicht zeigen und gebe ihn deshalb nicht im Chat zurück. Öffne ihn in Ziffr: ${site}/schedule`));
-      if (cmd.confirmed) {
-        const [code, ...rest] = body.split(/\s+/);
-        words = rest.join(" ").trim();
-        if (code !== shown.code) return plain(say(language, `The value changed since you were shown it. Send "waiting" and look again.`, `Der Wert hat sich geändert, seit du ihn gesehen hast. Schick "waiting" und sieh noch einmal nach.`));
-        if (!words) return wrong("Add the words after the number.", "Schreib deine Worte hinter die Nummer.");
-      }
-    }
-    if (!cmd.confirmed) {
-      const en = cmd.verb === "reply" ? "Reply to" : "Send back";
-      const de = cmd.verb === "reply" ? "Antworten auf" : "Zurückgeben:";
-      const verb = cmd.verb === "reply" ? "reply" : "send back";
-      const code = shown ? `${shown.code} ` : "";
-      const value = shown ? `${shown.text}\n` : "";
-      return plain(say(language, `${en} "${item.words}" with: ${body}\n${value}Send "yes ${verb} ${item.actionId} ${code}${body}" to do it.`, `${de} "${item.words}" mit: ${body}\n${value}Schick "ja ${verb} ${item.actionId} ${code}${body}", um es zu tun.`));
-    }
-    if (cmd.verb === "reply") return run(() => reply(actor, item.actionId, body, null, source, false), "Replied", "Geantwortet");
-    return run(() => sendValueBack(actor, item.actionId, words, source), "Sent back", "Zurückgegeben");
+    change = { actionId: item.actionId, verb: cmd.verb, body, language };
+  } else {
+    if (cmd.verb === "done" && item.kind !== "task") return wrong("Only a task can be marked done.", "Nur eine Aufgabe kannst du als erledigt markieren.");
+    if (cmd.verb === "close" && item.kind !== "answered") return wrong("Only a question or task you asked, that was answered, can be closed.", "Nur eine beantwortete Frage oder Aufgabe von dir kannst du schließen.");
+    if (cmd.verb === "approve" && item.kind !== "approval") return wrong("Only an approval can be approved.", "Nur eine Freigabe kannst du genehmigen.");
+    change = { actionId: item.actionId, verb: cmd.verb, body: "", language };
   }
-  if (cmd.verb === "done") {
-    if (item.kind !== "task") return wrong("Only a task can be marked done.", "Nur eine Aufgabe kannst du als erledigt markieren.");
-    return cmd.confirmed ? run(() => markTaskDone(actor, item.actionId, source), "Marked done", "Als erledigt markiert") : confirm("done", "Mark this task done?", "Diese Aufgabe als erledigt markieren?");
-  }
-  if (cmd.verb === "close") {
-    if (item.kind !== "answered") return wrong("Only a question or task you asked, that was answered, can be closed.", "Nur eine beantwortete Frage oder Aufgabe von dir kannst du schließen.");
-    return cmd.confirmed ? run(() => setActionStatus(actor, item.actionId, "closed", source), "Closed", "Geschlossen") : confirm("close", "Close this? You can open it again in Ziffr.", "Das schließen? In Ziffr kannst du es wieder öffnen.");
-  }
-  if (item.kind !== "approval") return wrong("Only an approval can be approved.", "Nur eine Freigabe kannst du genehmigen.");
-  // The value is shown first; the yes must carry the code of what was shown, or nothing is approved.
-  const shown = await shownApproval(actor, item.actionId, language);
-  if (!shown) return plain(say(language, `I cannot show this value here, so I will not approve it from chat. Open it in Ziffr: ${site}/schedule`, `Ich kann diesen Wert hier nicht zeigen und genehmige ihn deshalb nicht im Chat. Öffne ihn in Ziffr: ${site}/schedule`));
-  if (!cmd.confirmed) {
-    return plain(say(language, `Approve this value?\n${shown.text}\nSend "yes approve ${item.actionId} ${shown.code}" to do it.`, `Diesen Wert genehmigen?\n${shown.text}\nSchick "ja approve ${item.actionId} ${shown.code}", um es zu tun.`));
-  }
-  if (cmd.code !== shown.code) return plain(say(language, `The value changed since you were shown it, or the yes does not carry its code. Send "waiting" and look again.`, `Der Wert hat sich geändert, seit du ihn gesehen hast, oder dem Ja fehlt sein Code. Schick "waiting" und sieh noch einmal nach.`));
-  return run(() => approveValue(actor, item.actionId, source, ""), "Approved", "Genehmigt");
+  const p = await preview(item, change);
+  if (!p) { await cancelChange(actor, app); return openZiffr(change.verb === "approve" ? "approve" : "send"); }
+  await keepChange(actor, app, change, p.hash);
+  return plain(p.text);
 }

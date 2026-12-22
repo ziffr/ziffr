@@ -1,7 +1,7 @@
 // The router's ladder, row by row from spec 0119 (no database, no model).
 import { describe, expect, it } from "vitest";
 import type { CaptureContext, CaptureFigure } from "./capture-reading";
-import { cannotAnswerHere, languageOf, readsAsQuestion, routeMessage, type Routed } from "./chat-router";
+import { cannotAnswerHere, languageOf, readActCommand, readsAsQuestion, routeMessage, type Routed } from "./chat-router";
 
 const context: CaptureContext = { style: "1,234.5", today: "2026-11-18", languages: ["en", "de"], yearStartOf: () => 1 };
 let next = 0;
@@ -17,7 +17,7 @@ const at = (text: string) => { const r = route(text); return r.step === 3 ? r.ki
 describe("routeMessage", () => {
   it.each([
     ["undo", "2:undo"], ["help", "2:help"], ["hilfe", "2:help"], ["/help", "2:help"], ["stop", "2:stop"],
-    ["what is waiting for me", "2:waiting"], ["my tasks", "2:waiting"], ["was wartet auf mich", "2:waiting"], ["done 2", "2:act"], ["reply 1 on it", "2:act"], ["send back 3 check the date", "2:act"], ["yes approve 4711", "2:act"], ["yes approve 4711 a1b2c3", "2:act"], ["yes reply 4711 it was the price", "2:act"], ["ja send back 4711 check the date", "2:act"], ["round-up", "2:round_up"], ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
+    ["what is waiting for me", "2:waiting"], ["my tasks", "2:waiting"], ["was wartet auf mich", "2:waiting"], ["done 2", "2:act"], ["reply 1 on it", "2:act"], ["send back 3 check the date", "2:act"], ["yes", "2:act"], ["ja", "2:act"], ["ok", "2:act"], ["yes approve", "2:act"], ["ja genehmigen", "2:act"], ["round-up", "2:round_up"], ["week", "2:round_up"], ["month", "2:round_up"], ["/ziffr", "2:round_up"], ["/ziffr week", "2:round_up"], ["my week", "2:my_week"], ["/ziffr my week", "2:my_week"],
     ["how can you help me", "2:help"], ["How can you help me?", "2:help"], ["what can you do", "2:help"], ["was kannst du", "2:help"], ["Was kannst du?", "2:help"], ["wie kannst du mir helfen", "2:help"],
     ["which metrics do i have", "2:my_metrics"], ["list my metrics", "2:my_metrics"], ["my metrics", "2:my_metrics"], ["welche Metriken habe ich?", "2:my_metrics"], ["meine Metriken", "2:my_metrics"],
     ["forget this", "2:forget"], ["Forget that!", "2:forget"], ["forget everything", "2:forget"], ["forget our conversation.", "2:forget"], ["start over", "2:forget"],
@@ -101,3 +101,16 @@ describe("forget this, language", () => {
   });
 });
 
+
+describe("acting on the waiting list reads numbers and a plain yes, never an id or a code", () => {
+  it("reads a number, a plain yes in both languages and the words after a number", () => {
+    expect(readActCommand("approve 2")).toEqual({ verb: "approve", n: 2 });
+    expect(readActCommand("genehmigen 1")).toEqual({ verb: "approve", n: 1 });
+    expect(readActCommand("send back 2 please check the VAT")).toEqual({ verb: "send_back", n: 2, body: "please check the VAT" });
+    expect(readActCommand("antworten 3 ja, stimmt")).toEqual({ verb: "reply", n: 3, body: "ja, stimmt" });
+    for (const y of ["yes", "Yes!", "ja", "ok", "okay.", "yes approve", "ja genehmigen", "yes send back"]) expect(readActCommand(y)).toEqual({ verb: "yes" });
+  });
+  it("reads no typed id, hash or code", () => {
+    for (const t of ["yes approve 4711", "yes 4711", "ja done 4711", "yes approve 4711 a1b2c3", "yes approve a1b2c3", "yes reply 4711 words", "yes send back 4711 a1b2c3 check", "approve 4711 a1b2c3", "done 12345"]) expect(readActCommand(t)).toBeNull();
+  });
+});

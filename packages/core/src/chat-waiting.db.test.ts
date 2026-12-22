@@ -70,73 +70,98 @@ describe("what is waiting for me", () => {
 });
 
 describe("acting on waiting items from chat", () => {
-  it("marks a Task done only after a yes that carries its id, replies to a Question at once, and names what it did", async () => {
+  const status = async (id: number) => (await db().from("actions").select("status").eq("id", id).single()).data?.status;
+
+  it("marks a Task done only after a plain yes, replies to a Question after a plain yes, and names what it did; no id or code is ever typed or shown", async () => {
     const { w, ann, sara, revenue } = await scene();
     const task = await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Send the report", kind: "task" });
     await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Is this right?", kind: "question" });
     const actor = w.actor(ann, "member");
+    expect(await said(actor, "waiting")).toContain("1. ");
     const asked = await said(actor, "done 1");
-    expect(asked).toContain(`yes done ${task}`);
-    expect((await db().from("actions").select("status").eq("id", task).single()).data?.status).toBe("open");
-    expect(await said(actor, `yes done ${task}`, "telegram")).toMatch(/Marked done: .*Send the report/);
-    expect((await db().from("actions").select("status").eq("id", task).single()).data?.status).not.toBe("open");
-    expect(await said(actor, "reply 1 yes, it is right")).toMatch(/Reply to .*Is this right\?.*yes reply \d+ yes, it is right/s);
-    // the Task is no longer waiting, so a stale confirm is refused in plain words
-    expect(await said(actor, `yes done ${task}`)).toContain("not on your list any more");
+    expect(asked).toContain('Reply "yes"');
+    expect(asked).not.toMatch(new RegExp(`${task}|[0-9a-f]{6}`));
+    expect(await status(task)).toBe("open");
+    expect(await said(actor, "yes", "telegram")).toContain("nothing to confirm"); // another chat app has nothing pending
+    expect(await said(actor, "yes")).toMatch(/Marked done: .*Send the report/);
+    expect(await status(task)).not.toBe("open");
+    // the yes was used up: a second one confirms nothing
+    expect(await said(actor, "yes")).toContain("nothing to confirm");
+    await said(actor, "waiting");
+    const r = await said(actor, "reply 1 yes, it is right");
+    expect(r).toMatch(/Reply to .*Is this right\?.*Reply "yes"/s);
+    expect(r).not.toMatch(/yes reply/);
+    expect(await said(actor, "ja")).toMatch(/Replied: .*Is this right\?/);
   });
 
-  it("asks for a yes before reply words go out, acts on the Action id even when the list shifts, and never as another person", async () => {
+  it("reads numbers against the list as it was shown, so a list that shifted never hits another item", async () => {
     const { w, ann, sara, revenue } = await scene();
     const q = await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Why did churn jump?", kind: "question" });
     const actor = w.actor(ann, "member");
-    const confirm = await said(actor, "reply 1 it was the price change");
-    expect(confirm).toContain(`yes reply ${q} it was the price change`);
-    // a new item arrives first, so number 1 now names another item; the yes still goes to the first one
+    expect(await said(actor, "reply 1 x")).toContain("Send \"waiting\" first");
+    expect(await said(actor, "waiting")).toMatch(/1\. .*Why did churn jump\?/);
+    // a new item arrives first, so number 1 would now be another item; the shown number still names the first
     await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Send the report", kind: "task" });
-    expect(await said(actor, "waiting")).toMatch(/1\. .*Send the report/);
-    expect(await said(w.actor(sara, "owner"), `yes reply ${q} sneaky`)).toContain("not on your list any more");
-    expect(await said(actor, `yes reply ${q} it was the price change`)).toMatch(/Replied: .*Why did churn jump\?/);
-    // another person's yes, and an id that is no longer waiting, are refused
-    expect(await said(actor, `yes reply 999999 hello`)).toContain("not on your list any more");
+    const confirm = await said(actor, "reply 1 it was the price change");
+    expect(confirm).toContain("Why did churn jump?");
+    expect(await said(w.actor(sara, "owner"), "yes")).toContain("nothing to confirm"); // never another person's pending change
+    expect(await said(actor, "yes")).toMatch(/Replied: .*Why did churn jump\?/);
+    expect(q).toBeGreaterThan(0);
   });
 
-  it("refuses a number that names nothing, a wrong verb for the item and an id that is not on the person's list", async () => {
+  it("cancels a waiting change on any other message, and refuses an expired one", async () => {
     const { w, ann, sara, revenue } = await scene();
-    const q = await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Is this right?", kind: "question" });
+    const task = await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Send the report", kind: "task" });
     const actor = w.actor(ann, "member");
-    expect(await said(actor, "done 7")).toContain("not on your list any more");
+    await said(actor, "waiting"); await said(actor, "done 1");
+    await said(actor, "thanks a lot");
+    expect(await said(actor, "yes")).toContain("nothing to confirm");
+    await said(actor, "done 1");
+    await db().from("chat_act_state").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", ann).eq("kind", "confirm");
+    expect(await said(actor, "yes")).toContain("nothing to confirm");
+    expect(await status(task)).toBe("open");
+    // a list that ran out names nothing
+    await db().from("chat_act_state").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("person_id", ann).eq("kind", "list");
+    expect(await said(actor, "done 1")).toContain("Send \"waiting\" first");
+  });
+
+  it("refuses a number that names nothing and a wrong verb for the item", async () => {
+    const { w, ann, sara, revenue } = await scene();
+    await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Is this right?", kind: "question" });
+    const actor = w.actor(ann, "member");
+    await said(actor, "waiting");
+    expect(await said(actor, "done 7")).toContain("not on the list I showed you");
     expect(await said(actor, "done 1")).toContain("Only a task can be marked done");
     expect(await said(actor, "approve 1")).toContain("Only an approval can be approved");
     expect(await said(actor, "close 1")).toContain("Only a question or task you asked");
-    // another person's list never holds ann's item
-    expect(await said(w.actor(sara, "owner"), `yes done ${q}`)).toContain("not on your list any more");
   });
 
-  it("lets the asker close an answered Question after a yes, and nobody else", async () => {
+  it("lets the asker close an answered Question after a plain yes, and nobody else", async () => {
     const { w, ann, sara, revenue } = await scene();
     const q = await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Is this right?", kind: "question" });
     await reply(w.actor(ann, "member"), q, "Yes it is", null);
     const asker = w.actor(sara, "owner");
     expect(await said(asker, "waiting")).toMatch(/1\. Answered: .*Is this right\?/);
-    expect(await said(asker, "close 1")).toContain(`yes close ${q}`);
-    expect(await said(asker, `yes close ${q}`)).toMatch(/Closed: /);
-    expect((await db().from("actions").select("status").eq("id", q).single()).data?.status).toBe("closed");
+    expect(await said(asker, "close 1")).toContain('Reply "yes"');
+    expect(await said(w.actor(ann, "member"), "yes")).toContain("nothing to confirm");
+    expect(await said(asker, "yes")).toMatch(/Closed: /);
+    expect(await status(q)).toBe("closed");
   });
 
   it("changes nothing where chat changes are off, and says where to do it", async () => {
     const { w, ann, sara, revenue } = await scene();
     const task = await ask(w.actor(sara, "owner"), { metricId: revenue.id, period: month, assigneeId: ann, text: "Send the report", kind: "task" });
-    gate.refusal = "Ask Ziffr is switched off.";
     const actor = w.actor(ann, "member");
-    expect(await said(actor, `yes done ${task}`)).toMatch(/switched off.*Do it in Ziffr/);
+    await said(actor, "waiting"); await said(actor, "done 1");
+    gate.refusal = "Ask Ziffr is switched off.";
+    expect(await said(actor, "yes")).toMatch(/switched off.*Do it in Ziffr/);
     expect(await said(actor, "reply 1 hello")).toMatch(/switched off/);
-    expect((await db().from("actions").select("status").eq("id", task).single()).data?.status).toBe("open");
-    // the list itself needs no switch and no model key
+    expect(await status(task)).toBe("open");
     expect(await said(actor, "waiting")).toContain("1 thing is waiting for you");
   });
 });
 
-describe("approving and sending back from chat shows the value first", () => {
+describe("approving and sending back from chat shows the value first and waits for a plain yes", () => {
   async function approval() {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner"); const ben = await w.person("member");
@@ -150,52 +175,64 @@ describe("approving and sending back from chat shows the value first", () => {
   }
   const status = async (id: number) => (await db().from("actions").select("status").eq("id", id).single()).data?.status;
 
-  it("shows Metric, value, sender and reasons, and approves only on a yes that carries the shown code", async () => {
+  it("shows Metric, value, sender and reasons, asks in plain words, and approves only on a plain yes", async () => {
     const a = await approval();
+    await said(a.actor, "waiting");
     const asked = await said(a.actor, "approve 1");
     expect(asked).toMatch(/Cost/);
     expect(asked).toMatch(/1[.,]?200/);
     expect(asked).toContain("Sent by:");
-    const yes = /Send "(yes approve \d+ [0-9a-f]{6})"/.exec(asked)?.[1];
-    expect(yes).toBeTruthy();
+    expect(asked).toContain('Reply "yes" to approve, or anything else to cancel.');
+    expect(asked).not.toMatch(new RegExp(`${a.id}|[0-9a-f]{6}`));
     expect(await status(a.id)).toBe("open");
-    // no code, a wrong code and a German ask all leave it open
-    expect(await said(a.actor, `yes approve ${a.id}`)).toContain("look again");
-    expect(await said(a.actor, `yes approve ${a.id} 000000`)).toContain("look again");
-    expect(await status(a.id)).toBe("open");
-    expect(await said(a.actor, yes!)).toMatch(/Approved: /);
+    expect(await said(a.actor, "yes")).toMatch(/Approved: /);
     expect(await status(a.id)).not.toBe("open");
   });
 
-  it("refuses a yes whose code was made for another value", async () => {
+  it("shows the German prompt and takes a German yes", async () => {
     const a = await approval();
-    const yes = /Send "(yes approve \d+ [0-9a-f]{6})"/.exec(await said(a.actor, "approve 1"))![1];
-    // the value on the Approval changes after it was shown
-    await db().from("actions").update({ question: "Approve Cost: 9.999 €, 40 % above the usual. Reply to approve." }).eq("id", a.id);
-    await db().from("observations").update({ value: 9999 }).eq("id", a.obs);
-    expect(await said(a.actor, yes)).toContain("look again");
-    expect(await status(a.id)).toBe("open");
+    await said(a.actor, "was wartet auf mich");
+    const asked = await said(a.actor, "genehmigen 1");
+    expect(asked).toContain("Diesen Wert genehmigen?");
+    expect(asked).toContain("Gesendet von:");
+    expect(asked).toContain('Antworte mit "ja" um zu genehmigen');
+    expect(await said(a.actor, "ja")).toMatch(/Genehmigt: /);
+    expect(await status(a.id)).not.toBe("open");
   });
 
-  it("shows the value before sending back, and sends back only with its code", async () => {
+  it("refuses a yes when the value changed since it was shown, shows it again, and the next yes confirms the new one", async () => {
     const a = await approval();
-    const asked = await said(a.actor, "send back 1 check the date");
-    expect(asked).toMatch(/1[.,]?200/);
-    const yes = /Send "(yes send back \d+ [0-9a-f]{6} check the date)"/.exec(asked)?.[1];
-    expect(yes).toBeTruthy();
-    expect(await said(a.actor, `yes send back ${a.id} check the date`)).toContain("look again");
+    await said(a.actor, "waiting"); await said(a.actor, "approve 1");
+    await db().from("actions").update({ question: "Approve Cost: 9.999 €, 40 % above the usual. Reply to approve." }).eq("id", a.id);
+    await db().from("observations").update({ value: 9999 }).eq("id", a.obs);
+    const again = await said(a.actor, "yes");
+    expect(again).toContain("The value changed since I showed it. Here it is again:");
+    expect(again).toMatch(/9[.,]?999/);
     expect(await status(a.id)).toBe("open");
-    expect(await said(a.actor, yes!)).toMatch(/Sent back: /);
+    expect(await said(a.actor, "yes")).toMatch(/Approved: /);
+  });
+
+  it("shows what will be sent back and to whom, then sends back on a plain yes", async () => {
+    const a = await approval();
+    await said(a.actor, "waiting");
+    const asked = await said(a.actor, "send back 1 please check the VAT");
+    expect(asked).toMatch(/1[.,]?200/);
+    expect(asked).toContain("please check the VAT");
+    expect(asked).toContain("to send it back to");
+    expect(asked).not.toMatch(new RegExp(`${a.id}|[0-9a-f]{6}`));
+    expect(await status(a.id)).toBe("open");
+    expect(await said(a.actor, "yes send back")).toMatch(/Sent back: /);
     expect(await status(a.id)).not.toBe("open");
   });
 
   it("will not approve or send back when the value cannot be shown", async () => {
     const a = await approval();
+    await said(a.actor, "waiting");
     await db().from("actions").update({ observation_id: null }).eq("id", a.id);
     await db().from("observations").update({ value: null }).eq("id", a.obs);
     expect(await said(a.actor, "approve 1")).toMatch(/cannot show this value.*Open it in Ziffr/);
-    expect(await said(a.actor, `yes approve ${a.id} abcdef`)).toMatch(/cannot show this value/);
     expect(await said(a.actor, "send back 1 why")).toMatch(/cannot show this value/);
+    expect(await said(a.actor, "yes")).toContain("nothing to confirm");
     expect(await status(a.id)).toBe("open");
   });
 });

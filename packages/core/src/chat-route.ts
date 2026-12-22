@@ -14,7 +14,7 @@ import { askInChat, type AskProposal } from "./ask-chat";
 import { helpText, myMetricsAnswer, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
 import { askPersonInChat } from "./chat-ask-person";
 import { homeAnswer } from "./chat-home";
-import { actOnWaiting, waitingAnswer } from "./chat-waiting";
+import { actOnWaiting, cancelWaitingChange, waitingAnswer, type ActingChat } from "./chat-waiting";
 import { forgetDialog, rememberTurn } from "./ask-dialog";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
@@ -42,6 +42,8 @@ export async function forgetAmong(actors: readonly Actor[], chat: CaptureChat | 
  * as today). A question is never taken as a value. */
 export async function answerUnasked(actor: Actor, chat: CaptureChat | "whatsapp", text: string, later?: (replies: CaptureReply[]) => Promise<void>, proposal?: AskProposal): Promise<CaptureReply[] | null> {
   const startedAt = new Date();
+  // A change waiting for a plain yes (spec 0119) is cancelled by any other message.
+  await cancelWaitingChange(actor, chat as ActingChat, text);
   const replies = await answerByRules(actor, chat, text, later, proposal);
   // A turn a rule answered about one named Metric is remembered too (spec 0128); a Round-up, week or owed list names its Metrics nowhere, so it is not (fail closed). Not a greeting, thanks, help, a list, an
   // undo, "forget this", a Quick add question or the model's own answer (the loop remembers that itself).
@@ -108,7 +110,7 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
     }
     if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
     if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
-    if (routed.command === "waiting") return asks(HOW)(await waitingAnswer(actor, language));
+    if (routed.command === "waiting") return asks(HOW)(await waitingAnswer(actor, chat as ActingChat, language));
     if (routed.command === "act") return (await actOnWaiting(actor, chat, routed.argument, language)) ?? plain(cannotAnswerHere(language));
     return plain(cannotAnswerHere(language));
   }

@@ -137,37 +137,30 @@ export function languageOf(text: string): "en" | "de" {
 /** Whether a message is only a greeting or a call for help (spec 0076: the Teams app answers it with what it does). */
 export const isGreeting = (text: string): boolean => text !== "" && text.length <= 80 && GREETING.test(text);
 
-/** What a person may do to an item of their waiting list from chat. `n` is the number the list showed; `id` the Action of a "yes". */
+/** What a person may do to an item of their waiting list from chat. `n` is the number the list showed them; "yes" confirms the one change
+ * waiting for a yes. Nothing a person types holds an id or a code: the server remembers what was shown. */
 export type ActCommand =
-  | { verb: "done" | "close" | "approve"; n: number; confirmed: false }
-  | { verb: "done" | "close" | "approve"; id: number; confirmed: true; code?: string }
-  | { verb: "reply" | "send_back"; n: number; body: string; confirmed: false }
-  | { verb: "reply" | "send_back"; id: number; body: string; confirmed: true };
+  | { verb: "done" | "close" | "approve"; n: number }
+  | { verb: "reply" | "send_back"; n: number; body: string }
+  | { verb: "yes" };
 
 const VERBS: [RegExp, ActCommand["verb"]][] = [
   [/^(?:done|erledigt)$/i, "done"],
   [/^(?:close|schlie(?:ß|ss)en)$/i, "close"],
   [/^(?:approve|genehmigen|freigeben)$/i, "approve"],
 ];
-/** Reads the fixed words of an act on the waiting list ("done 2", "close 3", "approve 1", "reply 2 text", "send back 1 text", "yes done 4711"), or null. Pure. */
+/** Reads the fixed words of an act on the waiting list ("done 2", "close 3", "approve 1", "reply 2 text", "send back 1 text", and a plain "yes"), or null. Pure. */
 export function readActCommand(text: string): ActCommand | null {
   const t = clean(text).slice(0, 700);
-  // "yes reply 4711 <words>": the confirm carries the Action id and the exact words, so nothing is kept between the two messages.
-  const yesWords = /^(?:yes|ja)\s+(?:(reply|antworten?)|(send back|zur(?:ü|ue)ckgeben|zur(?:ü|ue)ckschicken))\s+(\d{1,15})\s+([\s\S]{1,500})$/i.exec(t);
-  if (yesWords) return { verb: yesWords[1] ? "reply" : "send_back", id: Number(yesWords[3]), body: yesWords[4].trim(), confirmed: true };
-  // "yes approve 4711 a1b2c3": an approval's yes also carries the short code of the value that was shown (chat-waiting.ts).
-  const yes = /^(?:yes|ja)\s+(\S+)\s+(\d{1,15})(?:\s+([0-9a-f]{6}))?[\s!.]*$/i.exec(t);
-  if (yes) {
-    const verb = VERBS.find(([re]) => re.test(yes[1]))?.[1];
-    return verb === "done" || verb === "close" || verb === "approve" ? { verb, id: Number(yes[2]), confirmed: true, ...(yes[3] ? { code: yes[3].toLowerCase() } : {}) } : null;
-  }
+  // A plain yes (with the verb it confirms, if one is said): it holds no number and no code.
+  if (/^(?:yes|ja|ok|okay)(?:\s+(?:approve|done|close|send back|reply|genehmigen|freigeben|erledigt|schlie(?:ß|ss)en|zur(?:ü|ue)ckgeben|antworten?))?[\s!.]*$/i.test(t)) return { verb: "yes" };
   const one = /^(\S+)\s+(\d{1,3})[\s!.]*$/.exec(t);
   if (one) {
     const verb = VERBS.find(([re]) => re.test(one[1]))?.[1];
-    if (verb === "done" || verb === "close" || verb === "approve") return { verb, n: Number(one[2]), confirmed: false };
+    if (verb === "done" || verb === "close" || verb === "approve") return { verb, n: Number(one[2]) };
   }
   const words = /^(?:(reply|antworten?)|(send back|zur(?:ü|ue)ckgeben|zur(?:ü|ue)ckschicken))\s+(\d{1,3})\s+([\s\S]{1,500})$/i.exec(t);
-  if (words) return { verb: words[1] ? "reply" : "send_back", n: Number(words[3]), body: words[4].trim(), confirmed: false };
+  if (words) return { verb: words[1] ? "reply" : "send_back", n: Number(words[3]), body: words[4].trim() };
   return null;
 }
 
@@ -199,7 +192,7 @@ function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Rou
   if (bare === "month" || bare === "monat") return at("round_up", "", "month");
   if (ROUND_UP.test(t)) return at("round_up");
   if (WAITING.test(t) && !startsWithName(t, figures)) return at("waiting");
-  // "done 2", "reply 3 ...", "yes done 4711": acting on an item of the waiting list; the words are read in chat-waiting.ts.
+  // "done 2", "reply 3 ...", "yes": acting on an item of the waiting list; the words are read in chat-waiting.ts.
   if (readActCommand(t) && !startsWithName(t, figures)) return at("act", t.slice(0, 700));
   if (MY_WEEK.test(t)) return at("my_week");
   if (THANKS.test(t)) return at("thanks");
