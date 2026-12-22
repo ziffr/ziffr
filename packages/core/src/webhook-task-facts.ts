@@ -51,6 +51,8 @@ export async function taskFacts(ws: string, task: { actionId: number; metricId: 
   // leave by no Webhook (spec 0104).
   const sight = personId === undefined ? null : await visibleToPrograms(ws, personId, ctx.metrics);
   if (sight ? !sight.has(m.id) : (await hiddenFromOutsiders(ws, ctx.metrics)).has(m.id)) return out;
+  // A Workspace Webhook gives no reader, so a Total, and a formula over one, has no series at all: it may carry only what
+  // every Member sees, and no sum of parts is judged for them. Only a Personal Webhook's person has sums worked out.
   const aims: Record<number, Point[]> = {};
   const series = (await getSeriesOf(ws, ctx.metrics, [m.id], {}, sight && restsOnTotal(m) ? { sees: (id) => sight.has(id), aims } : undefined))[m.slug] ?? [];
   // Read after the values, so a value that arrived in between is judged by the state it came with. Fail closed.

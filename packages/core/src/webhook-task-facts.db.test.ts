@@ -90,4 +90,17 @@ describe("taskFacts", () => {
     expect(f.value).toBeNull();
     expect(f.history.map((h) => h.period)).not.toContain("2026-04-01");
   });
+
+  it("gives a Workspace Webhook no numbers that rest on a Total with a part not shared with Everyone", async () => {
+    const { w, owner, m, id } = await setup();
+    const other = await w.metric(owner, { name: "Churn elsewhere" });
+    await w.value(other.id, PERIOD, 7, owner);
+    const total = await w.metric(owner, { name: "Churn in all", sources: [], formula: "{-}", total_targets: "own" });
+    await db().from("total_parts").insert([m, other].map((p) => ({ total_id: total.id, part_id: p.id, workspace_id: w.id, first_period: "2026-01-01" }))).throwOnError();
+    const over = await w.metric(owner, { name: "Twice churn in all", formula: `{${total.slug}} * 2`, sources: [], inputs_checked: true });
+    for (const metric of [total, over]) {
+      const f = await taskFacts(w.id, { actionId: id, metricId: metric.id, period: PERIOD, due: null, purpose: null });
+      expect(f).toMatchObject({ value: null, target: null, figures: null, history: [] });
+    }
+  });
 });
