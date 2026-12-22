@@ -584,6 +584,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "hierarchy-actions:previewTree",
     "hierarchy-actions:createTree",
     "hierarchy-actions:changeTree",
+    "hierarchy-actions:addNumber",
+    "hierarchy-actions:changeItemAccess",
     "series-actions:handOverMetricTo",
     "series-actions:setAskNoteForMetrics",
     "submitter-actions:removeSubmitter",

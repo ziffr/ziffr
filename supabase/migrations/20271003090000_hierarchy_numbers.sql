@@ -240,7 +240,7 @@ begin
     when 'hierarchy_items' then key := 'id'; cols := array['name']; scope := 'workspace_id = $1';
     when 'hierarchy_numbers' then key := 'id'; cols := array['name']; scope := 'workspace_id = $1';
     -- A Scheduled Export's storage login (spec 0132), named by the export.
-    when 'export_destinations' then key := 'export_id'; cols := array['access_key_id', 'secret_key']; scope := 'workspace_id = $1';
+    when 'export_destinations' then key := 'export_id'; cols := array['access_key_id', 'secret_key', 'sftp_account', 'sftp_password', 'sftp_key', 'sftp_passphrase']; scope := 'workspace_id = $1';
     else raise exception 'Not a table with sealed columns: %', p_table;
   end case;
 end;
