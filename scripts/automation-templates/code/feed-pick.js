@@ -1,9 +1,9 @@
 // Pick periods (spec 0130): for every Metric of the Feed, the last ended period that is still empty (and, with lookback, the ones before it),
 // and how its figure is read. The Feed's Metrics come from "What is filled", every page of GET /api/v1/feed.
 @@PERIODS@@
+const s = $('Settings').first().json;
 const FIGURES = @@FIGURES@@;
 const FALLBACK = @@FALLBACK@@;
-const s = $('Settings').first().json;
 const pages = $('What is filled').all().map((i) => i.json);
 const metrics = pages.flatMap((p) => (p && p.metrics && Array.isArray(p.metrics.items) ? p.metrics.items : []));
 const year = pages.length > 0 && pages[0] ? Number(pages[0].year_start_month) : 1;

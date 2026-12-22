@@ -87,8 +87,9 @@
       "label": "Salesforce forecast",
       "file": "salesforce-forecast-feed.json",
       "guide": "salesforce-forecast-feed.md",
-      "reads": "Opportunity totals, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson.",
-      "needs": "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n."
+      "reads": "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
+      "needs": "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n.",
+      "usesFeedSchedule": true
     },
     {
       "id": "pipedrive-forecast",

@@ -329,7 +329,8 @@ function feedFlow(s, reads) {
   w.timezone = "UTC"; // "at 9" and "the month that has just ended" are both read in UTC, whatever zone the n8n server is set to
   w.settings(s.settings, 220, 300);
   // 100 is the most GET /feed hands out in one page; asking for more is refused, so no template may (a test says so).
-  w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
+  // A template on the period helper reads every page of the Feed's Metrics (its daily run may serve more than 100); the others read one page.
+  if (s.pagedReader) feedReader(w, 440, 300); else w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
   const names = reads(w, 660, 300);
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
@@ -650,21 +651,56 @@ const SALESFORCE_CHECK = `// The Salesforce login is sent to this address, so on
 if (!${SALESFORCE_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new Error('Settings: instanceUrl is your Salesforce address, such as https://yourcompany.my.salesforce.com.');
 `;
 const SALESFORCE_FORECAST = {
-  id: "salesforce-forecast", system: "salesforce", crm: "Salesforce", label: "Salesforce forecast", file: "salesforce-forecast-feed.json", guide: "salesforce-forecast-feed.md",
-  reads: "Opportunity totals, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson.",
+  id: "salesforce-forecast", system: "salesforce", crm: "Salesforce", label: "Salesforce forecast", file: "salesforce-forecast-feed.json", guide: "salesforce-forecast-feed.md", usesFeedSchedule: true,
+  reads: "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
   needs: "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n.",
-  fillIn: "your Salesforce address, your time zone and which Metric each figure is for", credLabel: "Salesforce OAuth2", readNames: ["Read won totals", "Read open totals"],
+  fillIn: "your Salesforce address, your time zone and which Metric each figure is for", credLabel: "Salesforce OAuth2", readNames: ["Read totals"],
   figures: WITH_CATEGORIES, ownerHelp: "the Salesforce User id of the opportunity owner, 15 or 18 characters starting with 005", ownerExample: "005000000000001AAA",
   own: [["instanceUrl", "https://REPLACE-WITH-YOUR-DOMAIN.my.salesforce.com"]], check: SALESFORCE_CHECK,
 };
-/** One grouped query. Only dates the node "Week" worked out go into it: nothing typed into the Settings or read from the CRM. */
-const salesforceQuery = (w, name, soql, x, y) => w.http(name, "GET", `={{ ${SALESFORCE_ADDRESS}.test(${SALESFORCE_INSTANCE}) ? ${SALESFORCE_INSTANCE}.replace(/\\/+$/, '') : '' }}/services/data/v62.0/query`, ["predefined", "salesforceOAuth2Api", "Salesforce account"], x, y, { query: [["q", `={{ ${soql} }}`]] });
-const salesforceForecast = () => crmFeed(SALESFORCE_FORECAST, (w, x, y) => {
-  const sums = "SUM(Amount) amountSum, COUNT(Id) dealCount, COUNT(Amount) pricedCount FROM Opportunity";
-  const between = (to) => `" AND CloseDate >= " + ${WEEK}.quarterFirst + " AND CloseDate <= " + ${WEEK}.${to}`;
-  salesforceQuery(w, "Read won totals", `"SELECT OwnerId, ${sums} WHERE IsWon = true" + ${between("wonLast")} + " GROUP BY OwnerId"`, x, y);
-  salesforceQuery(w, "Read open totals", `"SELECT OwnerId, ForecastCategory, ${sums} WHERE IsClosed = false" + ${between("quarterLast")} + " GROUP BY OwnerId, ForecastCategory"`, x + 220, y);
-  return ["Read won totals", "Read open totals"];
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as 15 or 18 letters and digits (written in lower case, as every figure text is), get any further. */
+const SALESFORCE_OWNER = "^[a-z0-9]{15}([a-z0-9]{3})?$";
+const SALESFORCE_FIGURES = {
+  closed: { kind: "range", keys: { owner: SALESFORCE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
+  commit: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } }, bestcase: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
+};
+/** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
+const SALESFORCE_FALLBACK = `(() => {
+  const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+  const out = {};
+  const put = (value, where, text) => {
+    const v = String(value ?? '').trim();
+    if (v === '' || v.startsWith('REPLACE-WITH-')) return;
+    if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
+    out[v] = text;
+  };
+  const FIGURES = [['closed', 'closed'], ['pipeline', 'pipeline'], ['commit', 'commit'], ['bestCase', 'bestcase']];
+  for (const [setting, name] of FIGURES) put(s[setting + 'Metric'], 'Settings: ' + setting + 'Metric', name);
+  const table = $('Owners').first().json.owners;
+  if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
+  table.forEach((line, i) => {
+    const owner = String(line?.owner ?? '').trim().toLowerCase();
+    for (const [setting, name] of FIGURES) put(line?.[setting], 'Owners, line ' + (i + 1) + ': ' + setting, name + ':owner=' + owner);
+  });
+  return out;
+})()`;
+/** One grouped SOQL question asked as written by the node "Questions", once for each item it hands over. Only days the helper worked out and checked words go into it: nothing typed into the Settings or read from the CRM. Reads can be retried: nothing is changed by asking again. */
+const salesforceRead = (w, x, y) => {
+  const n = w.http("Read totals", "GET", `={{ ${SALESFORCE_ADDRESS}.test(${SALESFORCE_INSTANCE}) ? ${SALESFORCE_INSTANCE}.replace(/\\/+$/, '') : '' }}/services/data/v62.0/query`, ["predefined", "salesforceOAuth2Api", "Salesforce account"], x, y, { query: [["q", "={{ $json.query }}"]] });
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+};
+const salesforceForecast = () => feedFlow({
+  ...SALESFORCE_FORECAST, key: SALESFORCE_FORECAST.id, pagedReader: true,
+  figures: fill(code("salesforce-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: crmSettings(WITH_CATEGORIES, SALESFORCE_FORECAST.own),
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id in lower case>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  w.code("Owners", fill(code("crm-owners"), { OWNER: SALESFORCE_FORECAST.ownerHelp, EXAMPLE: SALESFORCE_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
+  pickNode(w, x + 220, y, { figures: SALESFORCE_FIGURES, fallbackCode: SALESFORCE_FALLBACK });
+  w.code("Questions", fill(code("salesforce-questions"), { CHECK: SALESFORCE_FORECAST.check.trimEnd() }), x + 440, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  salesforceRead(w, x + 660, y);
+  return ["Owners", "Pick periods", "Questions", "Read totals"];
 });
 
 const PIPEDRIVE_FORECAST = {
@@ -879,11 +915,15 @@ function feedReader(w, x, y) {
   read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.metrics.next }}", limitPagesFetched: true, maxRequests: 50 } } };
   return read.name;
 }
-/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods" (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table, `fallback` its old slug settings. */
-function periodNodes(w, x, y, { figures = {}, fallback = {} } = {}) {
+/** The "Pick periods" node alone (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table; `fallback` the old slug settings as data, or `fallbackCode` as an expression of the node (it may read the Settings: `s`). */
+function pickNode(w, x, y, { figures = {}, fallback = {}, fallbackCode = null } = {}) {
+  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: fallbackCode ?? JSON.stringify(fallback) }), x, y);
+  return "Pick periods";
+}
+/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods". */
+function periodNodes(w, x, y, opts = {}) {
   const reader = feedReader(w, x, y);
-  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: JSON.stringify(fallback) }), x + 220, y);
-  return [reader, "Pick periods"];
+  return [reader, pickNode(w, x + 220, y, opts)];
 }
 /** The closing node: the run's report, which fails a run that sent nothing and skipped nothing with a reason. */
 function reportNode(w, x, y) { return w.code("Run report", fill(code("feed-report"), { PERIODS: PERIODS_HELPER }), x, y).name; }
@@ -916,7 +956,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
-  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
+  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),
     "feed-templates.json": JSON.stringify(index, null, 2) + "\n",
