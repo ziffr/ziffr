@@ -556,6 +556,22 @@ describe("what a cut must not give away", () => {
     expect(flow.edges.filter((e) => over.has(e.to))).toEqual([]);
   });
 
+  it("draws no line from the Metric into one it reads, when the two go round in a circle", async () => {
+    const s = await setup();
+    // Company's Metric reads the centre by an Offer not the Member's to know, and the centre reads it back by one they are told of.
+    await must(db().from("memberships").insert({ workspace_id: s.target, user_id: s.member, role: "member" }));
+    const middle = await made(s.target, s.member, [{ id: s.centre.id, offer: s.offer }]);
+    await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", s.src.id));
+    const back = await offered(s, s.target, s.src.id, middle.id, s.member);
+    await s.src.patchMetric(s.centre.id, { formula: `{offered:${middle.id}}`, uses_offered_inputs: true, offered_inputs: [{ metric: middle.id, offer: back }] });
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const centre = flow.nodes.find((n) => n.name === "Pipeline")!.id;
+    const inputs = new Set(of(flow, "metric").filter((n) => n.column === 1).map((n) => n.id));
+    expect(inputs.size).toBe(1);
+    expect(flow.edges.filter((e) => e.to === centre && inputs.has(e.from))).toHaveLength(1);
+    expect(flow.edges.filter((e) => e.from === centre && inputs.has(e.to))).toEqual([]);
+  });
+
   it("draws no way down that leaves this Workspace by an Offer not told back into it", async () => {
     const s = await setup();
     const { middle, x } = await roundTrip(s);
@@ -673,6 +689,16 @@ describe("the limits", () => {
     );
     expect(got.nodes.map((n) => [n.key, n.count])).toEqual([["m", 1], ["a", 2], ["c", 1], ["d", 1]]);
     expect(got.edges).toEqual([["m", "a"], ["m", "d"]]);
+  });
+
+  it("counts a half and a merged box holding its other half once", () => {
+    const seen = collapseUnseen(
+      [box("p", { name: "P" }), box("q", { name: "Q" }), box("a#t", { unseen: true, of: "a" }), box("b", { unseen: true }), box("a#u", { unseen: true, of: "a" })],
+      [["p", "a#t"], ["p", "b"], ["q", "a#u"]],
+    );
+    // The other half is listed after the merged box.
+    const half = seen.nodes.filter((n) => n.key === "a#u");
+    expect(boundFlow(seen.nodes.filter((n) => n.key !== "a#u"), seen.edges, half, 2).left.map((n) => Object.keys(n).concat(String(n.count)))).toEqual([["id", "kind", "column", "count", "unseen", "2"]]);
   });
 
   it("orders unseen boxes by kind and count, after the named ones", () => {

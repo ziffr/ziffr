@@ -99,11 +99,12 @@ export type FlowNode = {
  * `truncated`: the search stopped early, so there is more than that. */
 export type MetricFlow = { nodes: FlowNode[]; edges: { from: string; to: string }[]; more: number; left: FlowNode[]; truncated?: true };
 
-/** A box as it is cut, still carrying its gathering key, and, for a half of a split box, the key of the box it was split from. */
-export type CutNode = Omit<FlowNode, "id"> & { key: string; of?: string };
+/** A box as it is cut, still carrying its gathering key; for a half of a split box, the key of the box it was split from; and for a
+ * merged box, every box behind it with its count. None of the three leaves the core. */
+export type CutNode = Omit<FlowNode, "id"> & { key: string; of?: string; behind?: ReadonlyMap<string, number> };
 
 /** The boxes behind a box, each with its count, so that two halves of one are not counted twice. */
-const originals = (box: CutNode) => new Map([[box.of ?? box.key, box.count]]);
+const originals = (box: CutNode) => new Map(box.behind ?? [[box.of ?? box.key, box.count]]);
 const total = (counts: Map<string, number>) => [...counts.values()].reduce((sum, n) => sum + n, 0);
 
 /** Puts unseen boxes of one kind with the same lines into one box with a count, until nothing more merges. */
@@ -123,6 +124,7 @@ export function collapseUnseen(nodes: CutNode[], edges: [string, string][]): { n
       if (!kept) { first.set(like, n); continue; }
       const counts = behind.get(kept.key)!;
       for (const [of, count] of behind.get(n.key)!) counts.set(of, count);
+      kept.behind = counts;
       kept.count = total(counts);
       into.set(n.key, kept.key);
     }
@@ -251,6 +253,7 @@ const numbered = (box: CutNode, id: string): FlowNode => {
   const n: Omit<CutNode, "key"> & { key?: string } = { ...box };
   delete n.key;
   delete n.of;
+  delete n.behind;
   return { id, ...n };
 };
 
@@ -471,11 +474,12 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     }
   };
 
-  // Lines up are drawn again from the permitted ones; a line between calculated Metrics starts before the last step.
+  // Lines up are drawn again from the permitted ones, so no gathered line into a Metric on the way up stays: in a circle, one from the
+  // Metric itself would say it was offered there. A line between calculated Metrics starts before the last step.
   const column = new Map(graph.nodes.map((n) => [n.key, n.column]));
   const drawn = new Set(near.map((n) => n.key));
   let edges: [string, string][] = [
-    ...graph.edges.filter(([from, to]) => !(column.get(from) === 1 && column.get(to)! < 3 && up.has(from)) && !(column.get(to) === 3 && (down.get(from) ?? 0) >= FLOW_STEPS)),
+    ...graph.edges.filter(([from, to]) => !(column.get(from) === 1 && column.get(to)! < 3 && up.has(from)) && !(column.get(to) === 1 && from.startsWith("metric:")) && !(column.get(to) === 3 && (down.get(from) ?? 0) >= FLOW_STEPS)),
     ...graph.upstream.flatMap((l): [string, string][] => ((!l.offer || offers.has(l.offer)) && (up.get(l.to) ?? FLOW_STEPS) < FLOW_STEPS ? [[l.from, l.to]] : [])),
   ];
   edges = [...new Map(edges.map((e) => [e.join(">"), e])).values()];
