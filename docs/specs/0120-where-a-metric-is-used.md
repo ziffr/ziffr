@@ -1,6 +1,6 @@
 # 0120: Where a Metric comes from and where it is used, as a flow
 
-**Status:** draft, 2026-12-16. Nothing is built; no tickets yet. Questions for the owner are at the end.
+**Status:** approved, 2026-12-22 (drafted 2026-12-16). The owner's answers are at the end.
 
 ## Why
 
@@ -68,10 +68,17 @@ Other rules:
 2. The chart on the Metric page, desktop and phone.
 3. The `structure` view for admins; links from archive, delete and hide refusals; API and MCP; user guide chapter; release note.
 
-## Open questions for the owner
+## Decided by the owner, 2026-12-22
 
-1. **Names for the whole picture:** should the Installation Admin and the Organisation Admin see names too (that would end "admins never read content"), or only kind, Workspace and count (proposed)? A person who needs the names asks the Workspace Owner, who sees them.
-2. **A gap in the line:** is "a dashboard in another Workspace you cannot see" acceptable to show, so that the path stays whole? Offer pages already show counts.
-3. **Direction of "comes from":** show the Source column (people asked, a Feed, a Connector) as boxes, or only the Metrics a calculated Metric reads? Proposed: both.
-4. **Scope:** one Metric only (proposed), or also a whole-Workspace map later?
-5. **Name:** "Where used" for the tab, "Where it comes from and where it goes" for the chart title.
+1. **Admins:** the whole picture shows kind, Workspace name and count, never a content name.
+2. **Gaps:** a thing the person may not see stays as a grey, nameless box, so the path is whole.
+3. **Comes from:** both the ways values arrive and the Metrics a calculated Metric reads.
+4. **Scope:** one Metric only.
+5. **Names:** the tab is "Where used", the chart title "Where it comes from and where it goes".
+
+## Checked against `main`, 2026-12-22
+
+- Spec 0119 (hidden from lists) is built; the "Hidden" mark applies.
+- A widget by Tag (`tag-widgets.ts`) holds no Metric ids, so `widgetMetricIds` finds nothing in it. A dashboard with a widget whose Tag the Metric carries draws the Metric and is a use.
+- Widgets added since (Ratings, Goals, streak, variance table, overdue board, what changed) count like any other; ticket 1 checks for each how it names its Metrics, including those that name none and draw all that match.
+- A person's pins on Home are their own and are not shown.
