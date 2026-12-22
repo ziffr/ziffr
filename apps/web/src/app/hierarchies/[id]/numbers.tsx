@@ -7,11 +7,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { addNumber, changeItemAccess } from "@/app/hierarchy-actions";
+import { addNumber, changeItemAccess, changeNumber, dropNumber } from "@/app/hierarchy-actions";
 import { PHONE_BUTTON, PHONE_BUTTON_SM } from "@/app/setup/phone";
 import { isActionError } from "@/lib/action-error";
 
-type Num = { id: string; name: string; rule: "added_up" | "own"; period: string; unit: string };
+type Num = { id: string; name: string; rule: "added_up" | "own"; kind: "number" | "rating"; period: string; unit: string };
 type Grant = { itemId: string; personId: string | null; groupId: number | null };
 
 const RULES = { added_up: "Added up from the items below", own: "Each item's own value only" } as const;
@@ -43,6 +43,59 @@ function useChange() {
   return { error, pending, run };
 }
 
+/** One attached number, with its change form and the question before it is removed. */
+function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string; number: Num; canChange: boolean }) {
+  const [open, setOpen] = useState<"change" | "remove" | null>(null);
+  const [name, setName] = useState(n.name);
+  const [rule, setRule] = useState<string>(n.rule);
+  const [period, setPeriod] = useState(n.period);
+  const [unit, setUnit] = useState(n.unit);
+  const { error, pending, run } = useChange();
+  const show = (next: "change" | "remove" | null) => {
+    setName(n.name); setRule(n.rule); setPeriod(n.period); setUnit(n.unit); setOpen(next);
+  };
+  return (
+    <li className="space-y-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="min-w-0 break-words"><span className="font-medium">{n.name}</span> <span className="text-muted-foreground">{[n.unit, PERIODS[n.period as keyof typeof PERIODS], RULES[n.rule]].filter(Boolean).join(" · ")}</span></span>
+        <span className="flex gap-2">
+          {canChange && <Button type="button" variant="outline" className={PHONE_BUTTON_SM} aria-label={`Change ${n.name}`} onClick={() => show(open === "change" ? null : "change")}>Change</Button>}
+          <Button type="button" variant="outline" className={PHONE_BUTTON_SM} aria-label={`Remove ${n.name}`} onClick={() => show(open === "remove" ? null : "remove")}>Remove</Button>
+        </span>
+      </div>
+      {open === "change" && (
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor={`name-${n.id}`}>Name of the number</Label>
+            <Input id={`name-${n.id}`} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
+          </div>
+          {n.kind !== "rating" && (
+            <div className="space-y-1">
+              <Label htmlFor={`unit-${n.id}`}>Unit (optional)</Label>
+              <Input id={`unit-${n.id}`} value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
+            </div>
+          )}
+          <Choice id={`rule-${n.id}`} label="Up the tree" value={rule} set={setRule} options={Object.entries(RULES)} />
+          <Choice id={`period-${n.id}`} label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
+          <p className="text-muted-foreground">The period can only change while nothing is recorded for this number.</p>
+          {error && <p role="alert" className="text-destructive">{error}</p>}
+          <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run(() => changeNumber({ hierarchyId, numberId: n.id, name, rule, period, unit }), () => setOpen(null))}>Save the change</Button>
+        </div>
+      )}
+      {open === "remove" && (
+        <div className="space-y-3">
+          <p>Remove {n.name} from every item? Its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. You cannot undo this here.</p>
+          {error && <p role="alert" className="text-destructive">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="destructive" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(() => dropNumber({ hierarchyId, numberId: n.id }), () => setOpen(null))}>Remove the number</Button>
+            <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => show(null)}>Keep it</Button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
 /** The numbers attached to the Hierarchy, and the form for another one. */
 export function NumbersCard({ hierarchyId, numbers, canAdd }: { hierarchyId: string; numbers: Num[]; canAdd: boolean }) {
   const [name, setName] = useState("");
@@ -58,10 +111,8 @@ export function NumbersCard({ hierarchyId, numbers, canAdd }: { hierarchyId: str
         {numbers.length === 0
           ? <p className="text-sm text-muted-foreground">No numbers yet. Every item gets one of each number you add.</p>
           : (
-            <ul className="space-y-1 text-sm">
-              {numbers.map((n) => (
-                <li key={n.id} className="break-words"><span className="font-medium">{n.name}</span> <span className="text-muted-foreground">{[n.unit, PERIODS[n.period as keyof typeof PERIODS], RULES[n.rule]].filter(Boolean).join(" · ")}</span></li>
-              ))}
+            <ul className="divide-y text-sm">
+              {numbers.map((n) => <NumberRow key={n.id} hierarchyId={hierarchyId} number={n} canChange={canAdd} />)}
             </ul>
           )}
         {canAdd && numbers.length < 10 && (

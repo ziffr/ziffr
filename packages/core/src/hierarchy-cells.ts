@@ -5,12 +5,15 @@
  * leave it out), is left out of ordinary Metric lists, and is shared only through the Hierarchy.
  */
 import { randomBytes } from "node:crypto";
+import { closeActions } from "./action-state";
 import { Forbidden, assertCan, type Actor } from "./actor";
+import { holdQueuedPrompts } from "./archived-metrics";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { ASK_NOTE_DEFAULT } from "./ask-note";
 import { SOURCES } from "./metric-choices";
 import { defaultRetentionFor } from "./retention-setting";
+import { stopWaiting } from "./lock-wait";
 import { openRows, reserveIds, sealRow } from "./sealed-columns";
 import type { Aggregation, Period } from "./types";
 
@@ -31,6 +34,68 @@ async function all<T>(query: (from: number, to: number) => PromiseLike<{ data: u
   }
 }
 
+const cellName = (number: string, item: string) => `${number}, ${item}`.slice(0, 120);
+
+function assertCells(actor: Actor): void {
+  refuseInDemo(actor);
+  assertCan(actor, "create");
+  if (actor.key || actor.viaKey || !actor.personId || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only an Owner or an Admin can change Hierarchies.");
+}
+
+type Cell = { id: number; hierarchy_item_id: string; archived_at: string | null };
+const cellsOf = (ws: string, numberId: string) => all<Cell>((a, b) => db().from("metrics").select("id, hierarchy_item_id, archived_at").eq("workspace_id", ws).eq("hierarchy_number_id", numberId).order("id").range(a, b));
+
+/** Whether any cell of this number holds something kept by period: a value, a condensed one, or a target or projection. */
+export async function numberHoldsValues(actor: Actor, numberId: string): Promise<boolean> {
+  assertCells(actor);
+  const ids = (await cellsOf(actor.workspaceId, numberId)).map((c) => c.id);
+  for (let from = 0; from < ids.length; from += BATCH) {
+    for (const table of ["observations", "condensed_values", "series_values"] as const) {
+      const { data, error } = await db().from(table).select("metric_id").eq("workspace_id", actor.workspaceId).in("metric_id", ids.slice(from, from + BATCH)).limit(1);
+      if (error) throw new Error("The Hierarchy could not be read.");
+      if (data?.length) return true;
+    }
+  }
+  return false;
+}
+
+/** Writes a number's changed name, unit or period into its cells. Safe to run again. */
+export async function rewriteCells(actor: Actor, numberId: string, change: { name: string; unit: string; period: Period }): Promise<void> {
+  assertCells(actor);
+  const ws = actor.workspaceId;
+  const cells = await cellsOf(ws, numberId);
+  for (let from = 0; from < cells.length; from += BATCH) {
+    const batch = cells.slice(from, from + BATCH);
+    const { data, error } = await db().from("hierarchy_items").select("id, name").eq("workspace_id", ws).in("id", batch.map((c) => c.hierarchy_item_id));
+    if (error) throw new Error("The Hierarchy could not be read.");
+    const names = new Map(((await openRows("hierarchy_items", ws, data ?? [])) as { id: string; name: string }[]).map((i) => [i.id, i.name]));
+    const written = await Promise.all(batch.map(async (c) => {
+      const name = cellName(change.name, names.get(c.hierarchy_item_id) ?? "");
+      const sealed = await sealRow("metrics", ws, { id: c.id, name });
+      return db().from("metrics").update({ name: sealed.name, unit: change.unit, period: change.period }).eq("workspace_id", ws).eq("id", c.id);
+    }));
+    if (written.some((w) => w.error)) throw new Error("Not every item's number could be changed. Save the change again.");
+  }
+}
+
+/** Archives every cell of a number (GLOSSARY: Archived Metric): values and history stay, nothing is asked for and no
+ * value is taken any more. Safe to run again. */
+export async function archiveCells(actor: Actor, numberId: string): Promise<void> {
+  assertCells(actor);
+  const ws = actor.workspaceId;
+  const ids = (await cellsOf(ws, numberId)).filter((c) => !c.archived_at).map((c) => c.id);
+  for (let from = 0; from < ids.length; from += BATCH) {
+    const batch = ids.slice(from, from + BATCH);
+    await stopWaiting(batch);
+    const { error } = await db().from("metrics").update({ archived_at: new Date().toISOString(), archived_by: actor.personId }).eq("workspace_id", ws).in("id", batch).is("archived_at", null);
+    if (error) throw new Error("Not every item's number could be removed. Remove the number again.");
+    for (const id of batch) {
+      await holdQueuedPrompts(ws, id);
+      await closeActions(ws, { metricId: id, statuses: ["open", "answered"] }, { type: "system" }, "metric_archived");
+    }
+  }
+}
+
 /** Makes every cell a Hierarchy is missing: each item that still holds a place from this month on, times each number. Safe to
  * run again; a cell that exists is never made twice (the database holds that too). Returns how many were made. */
 export async function createMissingCells(actor: Actor, hierarchyId: string): Promise<number> {
@@ -40,7 +105,7 @@ export async function createMissingCells(actor: Actor, hierarchyId: string): Pro
   const ws = actor.workspaceId;
   const month = `${new Date().toISOString().slice(0, 7)}-01`;
   const [numbers, items, places, cells] = await Promise.all([
-    all<NumberRow>((a, b) => db().from("hierarchy_numbers").select("id, name, kind, scale, period, aggregation, format, unit, unit_position, polarity, decimals").eq("workspace_id", ws).eq("hierarchy_id", hierarchyId).order("id").range(a, b)),
+    all<NumberRow>((a, b) => db().from("hierarchy_numbers").select("id, name, kind, scale, period, aggregation, format, unit, unit_position, polarity, decimals").eq("workspace_id", ws).eq("hierarchy_id", hierarchyId).is("removed_at", null).order("id").range(a, b)),
     all<{ id: string; name: string; owner_id: string | null }>((a, b) => db().from("hierarchy_items").select("id, name, owner_id").eq("workspace_id", ws).eq("hierarchy_id", hierarchyId).order("id").range(a, b)),
     all<{ item_id: string; last_month: string | null }>((a, b) => db().from("hierarchy_memberships").select("item_id, last_month").eq("workspace_id", ws).eq("hierarchy_id", hierarchyId).order("id").range(a, b)),
     all<{ hierarchy_item_id: string; hierarchy_number_id: string }>((a, b) => db().from("metrics").select("hierarchy_item_id, hierarchy_number_id").eq("workspace_id", ws).not("hierarchy_item_id", "is", null).order("id").range(a, b)),
@@ -59,7 +124,7 @@ export async function createMissingCells(actor: Actor, hierarchyId: string): Pro
       const batch = missing.slice(from, from + BATCH);
       const ids = await reserveIds("metrics", batch.length);
       const rows = await Promise.all(batch.map(async (item, n) => {
-        const name = `${number.name}, ${item.name}`.slice(0, 120);
+        const name = cellName(number.name, item.name);
         const words = await sealRow("metrics", ws, { id: ids[n], name, description: "", calculation_note: "", other_names: [], target_min: null, target_max: null });
         return {
           id: ids[n], workspace_id: ws, owner_id: item.owner_id ?? actor.personId, slug: `${slugify(name) || "number"}-${randomBytes(4).toString("hex")}`,

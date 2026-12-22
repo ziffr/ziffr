@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
-import { addItem, attachNumber, createHierarchy, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, type TreeInput } from "@ziffr/ee-hierarchies";
+import { addItem, attachNumber, createHierarchy, editNumber, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, type TreeInput } from "@ziffr/ee-hierarchies";
 
 /** What the file would make, without making anything. */
 export async function previewTree(input: TreeInput) {
@@ -37,6 +37,24 @@ export async function changeTree(input: { change: "add" | "move" | "end"; hierar
 export async function addNumber(input: { hierarchyId: string; name: string; rule: string; period: string; aggregation: string; unit: string }) {
   return attempt(async () => {
     await attachNumber(await currentActor(), input);
+    revalidatePath(`/hierarchies/${input.hierarchyId}`);
+    return { done: true };
+  });
+}
+
+/** Changes a number's name, rule, unit or period. */
+export async function changeNumber(input: { hierarchyId: string; numberId: string; name: string; rule: string; period: string; unit: string }) {
+  return attempt(async () => {
+    await editNumber(await currentActor(), input);
+    revalidatePath(`/hierarchies/${input.hierarchyId}`);
+    return { done: true };
+  });
+}
+
+/** Takes a number off a Hierarchy; its recorded values are kept. */
+export async function dropNumber(input: { hierarchyId: string; numberId: string }) {
+  return attempt(async () => {
+    await removeNumber(await currentActor(), input);
     revalidatePath(`/hierarchies/${input.hierarchyId}`);
     return { done: true };
   });

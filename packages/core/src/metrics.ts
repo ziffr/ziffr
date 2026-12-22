@@ -470,7 +470,7 @@ export async function editableMetric(actor: Actor, metricId: number, what = "it"
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
   if (!m) throw new Forbidden();
   if (m.owner_id === actor.personId) return m;
-  const editor = actor.role !== "guest" && (await getShares(actor.workspaceId)).some((s) =>
+  const editor = actor.role !== "guest" && (await getShares(actor.workspaceId, false, actor.personId)).some((s) =>
     s.workspace_id === actor.workspaceId && s.object_type === "metric" && s.object_id === metricId && s.user_id === actor.personId && s.role === "editor");
   if (!editor) throw new Forbidden(`Only the Metric's owner and its Editors change ${what}.`);
   return m;

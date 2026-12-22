@@ -112,6 +112,8 @@ export const AUDIT_KINDS = {
   "hierarchy.item_moved": "moved a Hierarchy Item",
   "hierarchy.item_ended": "ended a Hierarchy Item",
   "hierarchy.number_added": "added a number to a Hierarchy",
+  "hierarchy.number_changed": "changed a number of a Hierarchy",
+  "hierarchy.number_removed": "removed a number from a Hierarchy",
   "hierarchy.access_given": "gave access to a Hierarchy Item",
   "hierarchy.access_removed": "removed access to a Hierarchy Item",
   "metric.deleted": "deleted the Metric",

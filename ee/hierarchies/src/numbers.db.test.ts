@@ -2,7 +2,12 @@
 // that nothing above or beside the item is seen, that cells are shared no other way and count against no limit.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
-import { visibleMetricIds } from "@ziffr/core/access";
+import { getShares, visibleMetricIds } from "@ziffr/core/access";
+import { cellValueHidden } from "@ziffr/core/cell-sight";
+import { handOverMetric } from "@ziffr/core/metric-owner";
+import { submissionForm } from "@ziffr/core/page-data";
+import { valueOutlook } from "@ziffr/core/workflow-engine";
+import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { accessWays } from "@ziffr/core/access-ways";
 import { db } from "@ziffr/core/db";
 import { assertOutsidersMayReceive } from "@ziffr/core/derived-offered";
@@ -12,7 +17,7 @@ import { workspace } from "@ziffr/core/test/db-fixtures";
 import { visibleMetricIdsFrom } from "@ziffr/core/visibility";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { addItem, createHierarchy, getHierarchy, moveItem, previewHierarchy } from "./hierarchies";
-import { attachNumber, giveItemAccess, listItemAccess, listNumbers, removeItemAccess } from "./numbers";
+import { attachNumber, editNumber, giveItemAccess, listItemAccess, listNumbers, removeItemAccess, removeNumber } from "./numbers";
 
 type Ws = Awaited<ReturnType<typeof workspace>>;
 let ws: Ws, other: Ws, owner: Actor, member: Actor, guest: Actor, hierarchy: string, sales: string;
@@ -119,5 +124,65 @@ describe("Item Access", () => {
     expect(item.error?.code).toBe("ZF4H6");
     const release = await db().from("releases").insert({ workspace_id: ws.id, list_id: list, metric_id: cell, version: 1, metric_name: "Revenue", format: "number", period_start: "2026-01-01", value: 1, reason: "test" });
     expect(release.error?.code).toBe("ZF4H6");
+  });
+});
+
+describe("what a cell gives away", () => {
+  it("tells the holder of a form link only that another's value is there", async () => {
+    const cell = await cellOf("Nordics");
+    const submitter = ws.actor(await ws.person("member"), "member");
+    const code = await ws.token(cell, submitter.personId!);
+    const ownerCode = await ws.token(cell, owner.personId!);
+    await submitValue({ source: "web_form", sender: ownerCode, text: "41" }, { notifyCorrection: async () => {}, afterValue: async () => [] });
+    const form = await submissionForm(code);
+    expect(form && "currentHidden" in form && { current: form.current, hidden: form.currentHidden }).toEqual({ current: null, hidden: true });
+    const answer = await submitValue({ source: "web_form", sender: code, text: "43" }, { notifyCorrection: async () => {}, afterValue: async () => [] });
+    expect(JSON.stringify(answer)).not.toContain("41");
+    const metric = (await getMetrics(ws.id)).find((m) => m.id === cell)!;
+    const period = form && "period" in form ? String(form.period) : "";
+    expect(await cellValueHidden(ws.id, metric, owner.personId, period)).toBe(false);
+  });
+
+  it("answers for one person's access the same as for everyone's", async () => {
+    await giveItemAccess(owner, { itemId: items.get("DACH"), personId: member.personId });
+    const mine = (await getShares(ws.id, false, member.personId!)).filter((s) => s.user_id === member.personId).map((s) => s.object_id).sort();
+    const all = (await getShares(ws.id)).filter((s) => s.user_id === member.personId).map((s) => s.object_id).sort();
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine).toEqual(all);
+    await removeItemAccess(owner, { itemId: items.get("DACH"), personId: member.personId });
+  });
+
+  it("takes no Workflow whose named Approver cannot see the number, and no hand-over", async () => {
+    const cell = await cellOf("Austria");
+    const wf = await saveWorkflow(owner, null, "Check", { steps: [{ type: "approve", id: "approve-step-aaaa", approvers: [member.personId], values: "every" }, { type: "publish", lock: true }] } as never);
+    await expect(setMetricWorkflow(owner, cell, wf)).rejects.toThrow("cannot see this number");
+    await expect(handOverMetric(owner, cell, member.personId!)).rejects.toThrow("not handed over");
+    // Named while they saw it, passed over once they no longer do.
+    await giveItemAccess(owner, { itemId: items.get("DACH"), personId: member.personId });
+    await setMetricWorkflow(owner, cell, wf);
+    expect((await valueOutlook(cell, owner.personId!))?.approver).toBe(member.personId);
+    await removeItemAccess(owner, { itemId: items.get("DACH"), personId: member.personId });
+    expect((await valueOutlook(cell, owner.personId!))?.approver).not.toBe(member.personId);
+    await setMetricWorkflow(owner, cell, null);
+  });
+});
+
+describe("changing and removing a number", () => {
+  it("renames every cell, holds the period once a value is there, and keeps values on removal", async () => {
+    const input = { hierarchyId: hierarchy, numberId: sales, name: "Turnover", rule: "own", unit: "EUR", period: "month" };
+    await expect(editNumber(member, input)).rejects.toThrow(Forbidden);
+    await expect(removeNumber(member, input)).rejects.toThrow(Forbidden);
+    await editNumber(owner, input);
+    const cells = (await getMetrics(ws.id)).filter((m) => m.hierarchy_item_id);
+    expect(cells.every((m) => m.name.startsWith("Turnover, ") && m.unit === "EUR")).toBe(true);
+    await expect(editNumber(owner, { ...input, period: "week" })).rejects.toThrow("already recorded");
+
+    const before = (await db().from("observations").select("id").eq("workspace_id", ws.id).throwOnError()).data!.length;
+    await removeNumber(owner, input);
+    expect(await listNumbers(owner, hierarchy)).toEqual([]);
+    expect((await db().from("observations").select("id").eq("workspace_id", ws.id).throwOnError()).data).toHaveLength(before);
+    expect((await getMetrics(ws.id)).filter((m) => m.hierarchy_item_id).every((m) => m.archived_at)).toBe(true);
+    // The name is free again, and its cells are new ones.
+    await attachNumber(owner, { hierarchyId: hierarchy, name: "Turnover", rule: "own" });
   });
 });

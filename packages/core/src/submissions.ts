@@ -32,6 +32,7 @@ import { Forbidden, type Actor } from "./actor";
 import { deliver } from "./deliveries";
 import { markLeftOut, onValue, waitsForWorkflow } from "./workflow-engine";
 import { settlePrompts } from "./prompt-ways";
+import { cellValueHidden } from "./cell-sight";
 import { audit } from "./audit-log";
 import { ownerFillStage, standInFillStage, standInLateRefusal, type Filled } from "./fill-in-check";
 import { enteredByWords, settleFilled } from "./fill-in-tell";
@@ -337,7 +338,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (limited) return log({ ...base, ok: false, ...limited });
   // A Guest is never told a number nobody has vouched for: when the period waits for approval or was rejected, the answer
   // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
-  const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId]);
+  const hideEarlier = (await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId])) || (await cellValueHidden(workspaceId, metric, filled?.by ?? senderId, period));
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.

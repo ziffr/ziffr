@@ -3,7 +3,7 @@
 import { withoutAllowedRange } from "./outsider-cut";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
-import { getItemShares } from "./hierarchy-access";
+import { cellsAmong, getItemShares } from "./hierarchy-access";
 import { checkViewDesignValue } from "./view-design";
 import { tokenValid } from "./tokens";
 import { widgetMetricIds } from "./widget-metrics";
@@ -61,10 +61,18 @@ export async function getRawShares(ws: string, strict = false): Promise<(Share &
 }
 
 /** Shares per person: a share with a Group counts for each of its members (the stronger role wins). Item Access on
- * Hierarchy cells counts here as viewer Shares (hierarchy-access.ts). */
-export async function getShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
-  const [raw, byItem, groups] = await Promise.all([getRawShares(ws, strict), getItemShares(ws, strict), getGroups(ws, strict)]);
-  return expandGroupShares(ws, [...raw, ...byItem], groups);
+ * Hierarchy cells counts here as viewer Shares (hierarchy-access.ts). A caller that asks about one `person` says so:
+ * Item Access is then worked out for them alone, and the result holds no other person's Item Access. */
+export async function getShares(ws: string, strict = false, person?: string): Promise<(Share & { workspace_id: string })[]> {
+  const groups = getGroups(ws, strict);
+  const [raw, byItem, members] = await Promise.all([getRawShares(ws, strict), getItemShares(ws, strict, person === undefined ? undefined : { person, groups }), groups]);
+  return expandGroupShares(ws, [...raw, ...byItem], members);
+}
+
+/** `getShares` for a question about dashboards and decks only: Item Access gives neither, so it is not worked out. */
+export async function getBoardShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
+  const [raw, groups] = await Promise.all([getRawShares(ws, strict), getGroups(ws, strict)]);
+  return expandGroupShares(ws, raw, groups);
 }
 
 /** Periods per Metric in one state (awaiting approval, locked). */
@@ -124,7 +132,7 @@ export async function visibleDashboards(ws: string, viewer: string, shares?: Exp
   // Read page by page: above 1,000 dashboards a dropped row would hide one the viewer sees. `strict`: a failed page throws.
   const [dashboards, all] = await Promise.all([
     allRows<Dashboard & { workspace_id: string }>((from, to) => { const q = db().from("dashboards").select("*").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
-    shares ?? getShares(ws, strict),
+    shares ?? getBoardShares(ws, strict),
   ]);
   const roles = objectRoles(ws, viewer, "dashboard", dashboards, all);
   // Only the introductions of dashboards the viewer sees are opened (they are sealed with the Workspace Key, spec 0028).
@@ -141,7 +149,7 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
   // updated_at would move a deck between pages), then newest first in memory; `strict`: a failed page throws.
   const [decks, all] = await Promise.all([
     allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
-    shares ?? getShares(ws, strict),
+    shares ?? getBoardShares(ws, strict),
   ]);
   const roles = objectRoles(ws, viewer, "deck", decks, all);
   // Newest first; the id breaks a tie so the order is the same on every read.
@@ -179,7 +187,7 @@ export async function visibleSight(ws: string, viewer: string, metrics: Metric[]
 
 async function sightRead(ws: string, viewer: string, metrics: Metric[], strict: boolean): Promise<{ seen: Set<number>; dashboards: DashboardAccess[]; decks: DeckAccess[] }> {
   // Shares are read, and Groups expanded, once for the Metrics, dashboards and decks alike.
-  const [tokens, shares] = await Promise.all([tokenFacts(ws, strict), getShares(ws, strict)]);
+  const [tokens, shares] = await Promise.all([tokenFacts(ws, strict), getShares(ws, strict, viewer)]);
   const [dashboards, decks] = await Promise.all([visibleDashboards(ws, viewer, shares, strict), visibleDecks(ws, viewer, shares, strict)]);
   // Owned and shared alike: an owner sees every Metric on their own dashboard or deck (#2949).
   const sharedDash = dashboards.map((d) => d.id);
@@ -531,7 +539,7 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
   const table = type === "metric" ? "metrics" : type === "deck" ? "decks" : "dashboards";
   const { data: obj } = await db().from(table).select("owner_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (!obj) return null;
-  const [people, groups, stored, byItem, tokens] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), getItemShares(ws), tokenFacts(ws)]);
+  const [people, groups, stored, byItem, tokens] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), type === "metric" ? getItemShares(ws, false, { metricId: id }) : [], tokenFacts(ws)]);
   const raw = [...stored, ...byItem];
   const how = new Map<string, string[]>(people.map((p) => [p.id, []]));
   const add = (person: string, why: string) => how.get(person)?.push(why);
@@ -545,7 +553,8 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
       for (const u of g?.members ?? []) add(u, `${roleWord(s.role)} through ${g!.name}`);
     }
   }
-  if (type === "metric") {
+  // A Token, a dashboard or a deck gives no sight of a Hierarchy cell (visibility.ts), so none of them is named for one.
+  if (type === "metric" && !(await cellsAmong(ws, [id])).has(id)) {
     for (const t of tokens ?? []) if (t.metric_id === id && tokenValid(t, tokens ?? [])) add(t.submitter_id, t.stands_in_for ? "stand-in" : "submits values");
     // Dashboards and decks that show it, and whoever they are shared with.
     // Page by page in id order: a plain read stops at 1,000 rows, and a missing row would make a person look as if they had less access.

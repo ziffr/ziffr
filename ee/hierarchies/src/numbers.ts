@@ -8,7 +8,7 @@ import { getGroups } from "@ziffr/core/access";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
-import { createMissingCells } from "@ziffr/core/hierarchy-cells";
+import { archiveCells, createMissingCells, numberHoldsValues, rewriteCells } from "@ziffr/core/hierarchy-cells";
 import { AGGREGATIONS, FORMATS, PERIODS, POLARITIES } from "@ziffr/core/metric-choices";
 import { otherNameKey } from "@ziffr/core/other-names";
 import { scaleFromChoice } from "@ziffr/core/rating-scale";
@@ -39,7 +39,7 @@ async function assertHierarchy(actor: Actor, id: unknown): Promise<string> {
 }
 
 async function numberRows(workspaceId: string, hierarchyId: string) {
-  const { data } = await db().from("hierarchy_numbers").select("id, name, rule, kind, period, aggregation, unit").eq("workspace_id", workspaceId).eq("hierarchy_id", hierarchyId).order("created_at").throwOnError();
+  const { data } = await db().from("hierarchy_numbers").select("id, name, rule, kind, period, aggregation, unit").eq("workspace_id", workspaceId).eq("hierarchy_id", hierarchyId).is("removed_at", null).order("created_at").throwOnError();
   return (await openRows("hierarchy_numbers", workspaceId, data)) as HierarchyNumber[];
 }
 
@@ -81,6 +81,47 @@ export async function attachNumber(actor: Actor, input: { hierarchyId: unknown; 
   await record(actor, "hierarchy.number_added", { hierarchy: hierarchyId, number: id });
   await createMissingCells(actor, hierarchyId);
   return { id };
+}
+
+/** The number of this Workspace's Hierarchy, or "not found". */
+async function assertNumber(actor: Actor, hierarchyId: unknown, numberId: unknown): Promise<{ hierarchyId: string; number: HierarchyNumber; numbers: HierarchyNumber[] }> {
+  const id = await assertHierarchy(actor, hierarchyId);
+  const numbers = await numberRows(actor.workspaceId, id);
+  const number = numbers.find((n) => n.id === numberId);
+  if (!number) throw new Refused("That number was not found.");
+  return { hierarchyId: id, number, numbers };
+}
+
+/** Changes a number's name, rule, unit or period, in the number and in every item's cell. The period changes only while
+ * no item holds a value, target or projection, which are kept by period. Owners and Admins only. */
+export async function editNumber(actor: Actor, input: { hierarchyId: unknown; numberId: unknown; name: unknown; rule: unknown; unit: unknown; period: unknown }): Promise<void> {
+  const { hierarchyId, number, numbers } = await assertNumber(actor, input.hierarchyId, input.numberId);
+  await assertFeature(actor, "hierarchies");
+  const named = hierarchyName(input.name, "the number");
+  if ("error" in named) throw new Refused(named.error);
+  const { name } = named;
+  if (numbers.some((n) => n.id !== number.id && otherNameKey(n.name) === otherNameKey(name))) throw new Refused(`There is already a number called ${name}.`);
+  if (input.rule !== "added_up" && input.rule !== "own") throw new Refused("Choose whether the number is added up.");
+  if (input.rule === "added_up" && number.kind === "rating") throw new Refused("A Rating cannot be added up.");
+  if (input.rule === "added_up" && number.aggregation === "none") throw new Refused("A number whose values are never summed cannot be added up.");
+  const period = one(input.period, PERIODS, number.period as (typeof PERIODS)[number]);
+  const unit = number.kind === "rating" || typeof input.unit !== "string" ? number.unit : input.unit.slice(0, 20);
+  if (period !== number.period && (await numberHoldsValues(actor, number.id))) throw new Refused("The period cannot be changed: values, targets or projections are already recorded for it. Add a new number with the period you want.");
+  const words = await sealRow("hierarchy_numbers", actor.workspaceId, { id: number.id, name });
+  await db().from("hierarchy_numbers").update({ name: words.name, rule: input.rule, unit, period }).eq("workspace_id", actor.workspaceId).eq("id", number.id).throwOnError();
+  await record(actor, "hierarchy.number_changed", { hierarchy: hierarchyId, number: number.id });
+  await rewriteCells(actor, number.id, { name, unit, period });
+  await createMissingCells(actor, hierarchyId);
+}
+
+/** Takes a number off a Hierarchy. Its cells are archived, not deleted: every recorded value is kept. Not held back by
+ * the plan, so a number can always be removed. Owners and Admins only. */
+export async function removeNumber(actor: Actor, input: { hierarchyId: unknown; numberId: unknown }): Promise<void> {
+  const { hierarchyId, number } = await assertNumber(actor, input.hierarchyId, input.numberId);
+  // The cells first: if this stops half way, the number is still listed and can be removed again.
+  await archiveCells(actor, number.id);
+  await db().from("hierarchy_numbers").update({ removed_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).eq("id", number.id).throwOnError();
+  await record(actor, "hierarchy.number_removed", { hierarchy: hierarchyId, number: number.id });
 }
 
 /** The item, if it is one of this Workspace's. */

@@ -20,6 +20,7 @@ import { targetFor } from "./compare";
 import { dueDate, unusualReasons, workingPeriod } from "./workflow-rules";
 import { localTime } from "./workspace-clock";
 import { visibleMetricIds } from "./access";
+import { cellsAmong } from "./hierarchy-access";
 import { getMetrics } from "./workspace-data";
 import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./types";
 import { recordAudit } from "./audit-log";
@@ -454,12 +455,18 @@ async function seesMetric(ctx: Ctx, person: string): Promise<boolean> {
  * leaves nobody (the submitter is the only Approver), the Metric's owner approves instead, else the Workflow's owner,
  * but only someone who sees the Metric: the Approval task shows its value, and neither of those two may be one of the
  * above. With nobody else at all, the step's choice decides (onValue): a Self-check by the submitter, or counting it
- * without Approval, never an Approval by the submitter nor by who entered it. A step that names nobody holds nothing back. */
+ * without Approval, never an Approval by the submitter nor by who entered it. A step that names nobody holds nothing back.
+ * On a Hierarchy cell a named Approver must see it too: only Item Access shows its value (spec 0131), and naming
+ * someone on a Workflow is not giving them that. */
 async function approversFor(ctx: Ctx, step: Extract<WorkflowStep, { type: "approve" }> | undefined, from: string, enteredBy: string | null = null): Promise<string[]> {
   if (!step?.approvers.length) return [];
   const left = (a: string | null | undefined) => Boolean(a) && a !== from && a !== enteredBy;
   // Named Approvers are chosen by the Workflow's owner for this purpose; only the fallback must already see the Metric.
-  const named = step.approvers.filter(left);
+  let named = step.approvers.filter(left);
+  if (named.length && (await cellsAmong(ctx.ws, [ctx.m.id])).size) {
+    const sees = await Promise.all(named.map((person) => seesMetric(ctx, person)));
+    named = named.filter((_, i) => sees[i]);
+  }
   if (named.length) return named;
   for (const candidate of [ctx.m.owner_id, ctx.wf.owner_id]) {
     if (!left(candidate)) continue;

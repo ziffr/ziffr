@@ -15,8 +15,8 @@ const ws = () => currentWorkspaceId();
 export const getGroups = cache(async () => access.getGroups(await ws()));
 /** Shares as stored, for the Share dialog. */
 export const getRawShares = cache(async () => access.getRawShares(await ws()));
-/** Shares per person, Groups expanded. */
-const getShares = cache(async () => access.getShares(await ws()));
+/** Shares per person, Groups expanded, for dashboards and decks. */
+const getShares = cache(async () => access.getBoardShares(await ws()));
 /** The Actions this viewer may read. */
 export const readableActions = async (viewer: string, filter?: { metricId?: number }) => access.readableActions(await ws(), viewer, filter);
 /** Dashboards the viewer owns or that were shared with them. */

@@ -7,7 +7,7 @@
 // may gain the right given here.
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
-import { getShares } from "./access";
+import { getBoardShares } from "./access";
 import { objectRoles } from "./visibility";
 import { refuseInDemo } from "./demo";
 import { audit } from "./audit-log";
@@ -53,7 +53,7 @@ export async function listWorkspaceViewLinks(actor: Actor): Promise<WorkspaceVie
     // A link to a deleted Snapshot no longer opens anything.
     .filter((l) => !l.dashboard_snapshots?.deleted_at);
   if (!links.length) return [];
-  const shares = await getShares(ws);
+  const shares = await getBoardShares(ws);
   const objects = new Map<string, Item>();
   const seen = new Set<string>();
   for (const type of ["dashboard", "deck"] as const) {

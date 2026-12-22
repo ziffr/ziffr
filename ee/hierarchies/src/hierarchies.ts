@@ -233,8 +233,13 @@ export async function addItem(actor: Actor, input: { hierarchyId: unknown; versi
   const id = randomUUID();
   await apply(actor, h, [{ id, name, ownerId }], id, [{ itemId: id, parentId: parentIn(h, input.parentId), from, last: null }], (i) => (i === id ? name : nameOf(i)));
   // The new item gets a cell for every number the Hierarchy has.
-  await createMissingCells(actor, h.id);
+  // Recorded first: the item exists now, whatever becomes of its numbers.
   await record(actor, "hierarchy.item_added", { hierarchy: h.id, item: id, from });
+  try {
+    await createMissingCells(actor, h.id);
+  } catch {
+    throw new Refused("The item was added, but not every number could be made for it. They are made the next time you add or change a number of this Hierarchy.");
+  }
   return { id };
 }
 

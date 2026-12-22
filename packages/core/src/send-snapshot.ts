@@ -14,7 +14,7 @@
 import { NEEDS_COMPUTER, withComputerNote } from "./computer-note";
 import { addDays, format, parseISO } from "date-fns";
 import type { Actor } from "./actor";
-import { getShares, visibleDashboards } from "./access";
+import { getBoardShares, visibleDashboards } from "./access";
 import { recordAudit } from "./audit-log";
 import { workflowPeriod } from "./checklist-rules";
 import { db } from "./db";
@@ -175,7 +175,7 @@ async function sendFinishedSnapshot(ws: string, wf: Workflow, period: string, to
  * people not sent to by reason: they may not open the dashboard, they are over today's limit, or they are past the step's
  * limit of people. `counts` is filled as it goes. */
 async function sendLinks(ws: string, wf: Workflow, step: Step, what: { dashboardId: number; dashboardName: string; snapshotId: number; label: string; counts: { sent: number; skipped: number } }): Promise<Record<"open" | "today" | "limit", string[]>> {
-  const shares = await getShares(ws);
+  const shares = await getBoardShares(ws);
   const left: Record<"open" | "today" | "limit", string[]> = { open: [], today: [], limit: [] };
   const skip = (why: "open" | "today" | "limit", person: string) => { left[why].push(person); what.counts.skipped++; };
   // A step sends to TELL_PEOPLE_PER_STEP people at most: the rest are named to the owner, not dropped in silence.
