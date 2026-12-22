@@ -34,8 +34,6 @@ const IN_WORKSPACE = core([
   "metrics", "metrics-from-file-run",
   // The Setup Reminder mail asks both answers before it sends to a person in a Workspace.
   "onboarding-reminders",
-  // A Practice Workspace borrows a real Workspace's connection only while the person is not blocked in that home; a failed check counts as blocked.
-  "practice-inbox",
 ]);
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
