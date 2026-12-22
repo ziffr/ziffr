@@ -721,7 +721,9 @@ A Feed is listed with the word "Feed". The owner and Editors see **Remove** next
 
 A Metric's Who submits has no n8n or Zapier buttons. To have n8n or Zapier send values, use **Fill from n8n** or **Fill from Zapier** on the page after [Set up](19-starter-kits.md#set-up-with-positions): they make the Feed and its key and give you the workflow or the copy blocks. The Feed then appears here, and you add or remove it like any other.
 
-**Values from a Feed** (for the owner and Editors) adds one of the Workspace's Feeds as a Submitter: pick it and choose **Add**. Its values arrive through the API, so the **API and Feeds** Source is turned on by itself. Owners and Admins create Feeds (see [Connecting Ziffr](04-connecting.md#feeds-numbers-from-other-systems)); a Feed is never sent Prompts. The choice only appears when there is a Feed not yet on the list.
+**Values from a Feed** (for the owner and Editors) adds one of the Workspace's Feeds as a Submitter: pick it and choose **Add**. Its values arrive through the API, so the **API and Feeds** Source is turned on by itself. Owners and Admins create Feeds (see [Connecting Ziffr](04-connecting.md#feeds-numbers-from-other-systems)); a Feed is never sent Prompts. With no Feed left to add, the choice gives way to **Create a Feed…** for an Owner or Admin: name it, and it is made and added to this Metric at once; its key is made next under Connections, Coming in, Feeds. Everyone else is told to ask an Owner or Admin to make a Feed. With Feeds left, **Create a Feed…** sits beside **Add**.
+
+**Add a person** works the same way: with nobody left to add, an Owner or Admin sees **Invite someone…**, which opens Members and Groups, where Members and Guests are invited; once they have joined, come back and add them here. Others are told to ask an Owner or Admin. In a Practice Workspace, a Showcase Workspace or the demo nobody can be invited and no Feed can be made, and the box says so.
 
 #### When someone unsubscribes
 
