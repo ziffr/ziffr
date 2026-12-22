@@ -9,7 +9,9 @@ import { workspaceToday } from "./workspace-clock";
 /** Refuses a period later than the Metric takes values for: after the running one, or for a Metric that accepts future
  * periods more than 8 ahead. Callers have checked that the person may see the Metric; the words carry nothing of it. */
 export async function assertPeriodTaken(ws: string, metricId: number, period: string): Promise<void> {
-  const { data: m } = await db().from("metrics").select("period, accepts_future").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  const { data: m, error } = await db().from("metrics").select("period, accepts_future").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  // Unread is no permission: the rule cannot be checked, so the period is not taken.
+  if (error) throw new Error("The period could not be checked. Try again in a moment.");
   if (!m) return;
   const span = m.period as Span;
   const current = periodStart(await workspaceToday(ws), span, await yearStartFor(ws, span));

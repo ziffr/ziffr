@@ -369,11 +369,11 @@ A value for a later period is a **forecast**:
 
 - You give it as you give any value: in the app, through a Feed, the API or an assistant, or by naming the period in a reply or on a form link. Give it again to replace it; the earlier one stays in the history.
 - It is marked **Forecast** on the Metric's chart (a dotted line, "Given forecast" in the legend), in the list of latest values, on the period's page and in downloads.
-- Until its period is over it is not judged against the target and does not count in dashboards or calculations. You are still asked for the period's value as usual.
+- It is never an actual: it is not judged against the target and does not count in dashboards or calculations, also once its period is over. You are still asked for the period's value as usual.
 - A forecast starts no Workflow, check, Alert, Tell step or Webhook, needs no Approval and is never published or locked. Those follow the actual.
 - The first value you give once the period has begun, also after it has ended, replaces the forecast, whatever the Metric does with a second value. A locked period stays locked.
 - A period that only has a forecast still counts as missing its value: it is asked for and reminded, and a missing-value Alert applies. Feeds and the file for pasting history still ask for it.
-- A forecast that is never replaced is shown and counted as the period's value once the period is over.
+- A forecast that is never replaced stays marked **Forecast** and counts nowhere.
 - A Question, a Correction or a corrected value can name a later period only where forecasts are accepted, and no more than 8 periods ahead.
 - A Workspace Export marks forecasts, and an import restores them as forecasts. It leaves out, and counts, any other value of a period that has not begun.
 - The form opened from a link does not show a forecast as the period's value.

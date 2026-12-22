@@ -113,7 +113,7 @@ const ApiObservation = z.object({
   source: z.string().nullable().describe("The Source it arrived through, such as web_form, mail, slack, telegram or api; null for a Derived Metric."),
   entered_by: z.string().nullable().optional().describe("Read only: the id of the person who entered the value for its submitter (a Filled-in Value, see GLOSSARY), null when the submitter entered it. Always null when the key's creator is a Guest. Values cannot be entered for someone else through the API."),
   entered_by_name: z.string().nullable().optional().describe("Their name; null with `entered_by`."),
-  forecast: z.literal(true).optional().describe("Only on a forecast: given before its period began, which is not over yet. It is no actual and is not judged against the target."),
+  forecast: z.literal(true).optional().describe("Only on a forecast: given before its period began, and not yet replaced by an actual value, also once the period is over. It is no actual and is not judged against the target."),
   so_far: z.literal(true).optional().describe("Only on a running total that is not final yet (GLOSSARY: Submission Rule): a Metric that adds up all values, before the period's Due Date. The number can still grow."),
   target_min: z.number().nullable().describe("The low end of the target that applied to this period: its Target Series value where it has one (for a Metric where lower is better, that value is the high end instead), else the Metric's Target Range. null: none. Always null on a Condensed Value."),
   target_max: z.number().nullable().describe("The high end of the target that applied to this period, as target_min says."),

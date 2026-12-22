@@ -13,6 +13,7 @@ import { aggregationOf, isOpenForecast, NOT_A_STEP_CODE, written, type ForecastR
 import { ratingRowOf } from "./rating-values";
 import { scaleOf, takesValue } from "./rating-scale";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
+import { workspaceToday } from "./workspace-clock";
 import { figureOfBlocks, orderBlocks, partsOf, setBlocksOf, summaryOf, type Summary } from "./raw-fold";
 
 /** The most values one State call may hold (all sets of the call together): a set is one write, so it may be larger than an Events batch. */
@@ -49,6 +50,13 @@ export async function liveSetFingerprint(workspaceId: string, metricId: number, 
 export async function lastSetFingerprint(metricId: number, period: string, feedId: string): Promise<string | null> {
   const { data } = await db().from("feed_set_marks").select("fingerprint").eq("feed_id", feedId).eq("metric_id", metricId).eq("period_start", period).maybeSingle();
   return (data?.fingerprint as string | undefined) ?? null;
+}
+
+/** Whether the period's figure is still one given ahead (spec 0131), so no actual has been recorded for it. */
+export async function onlyGivenAhead(workspaceId: string, metricId: number, period: string): Promise<boolean> {
+  const { data, error } = await db().from("observations").select("given_ahead").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+  if (error) throw new Error("The value could not be read. Try again in a moment.");
+  return data?.[0]?.given_ahead === true;
 }
 
 /** What a Feed is told when a person changed the period and its changed set was not used. Holds no number and no value. */
@@ -132,7 +140,9 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       // A forecast given by itself is replaced by the set, not added to (spec 0131).
       const forecast = await isOpenForecast(workspaceId, metric, period, latest);
       const loose = rawRows.filter((r) => r.feed === null && !forecast && !(replacePeople && r.person));
-      const others = setBlocksOf(rawRows.filter((r) => r.feed !== feedId));
+      // The actual of a begun period is not added to what other Feeds gave ahead either: their sets leave with it.
+      const actual = forecast && set !== null && period <= (await workspaceToday(workspaceId));
+      const others = setBlocksOf(rawRows.filter((r) => r.feed !== feedId && !(actual && r.feed !== null)));
       const older = summaryOf(loose.filter((r) => r.part !== null));
       // A value that does not open, or a summary that is not whole, is not trusted: the period is left as it is.
       if (older === undefined || others === undefined || !rawRows.every((r) => typeof r.value === "number")) return { data: null, error: { message: "The period's values did not open." } };
@@ -154,7 +164,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
         p_metric: metric.id, p_period: period, p_op: op, p_new_id: newId, p_value: obs.value, p_value_sealed: obs.value_sealed, p_submitter: row.submitter_id, p_source: row.source,
         p_access_key: row.access_key_id, p_imported: imported, p_expect_id: latest?.id ?? null, p_expect_count: earlier, p_expect_value: latest ? asStored(latest) : null,
         p_expect_rows: null, p_rows: [], p_entered_by: row.entered_by ?? null, p_hold: check.hold, p_fits: check.fits,
-        p_set: { feed_id: feedId, fingerprint: set?.fingerprint ?? null, id: ids[0], expect_live: rawRows.length, expect_max: rawRows.length ? rawRows[rawRows.length - 1].id : 0, parts, ...(replacePeople ? { replace_people: true } : {}), ...(forecast ? { replace_forecast: true } : {}) },
+        p_set: { feed_id: feedId, fingerprint: set?.fingerprint ?? null, id: ids[0], expect_live: rawRows.length, expect_max: rawRows.length ? rawRows[rawRows.length - 1].id : 0, parts, ...(replacePeople ? { replace_people: true } : {}), ...(forecast ? { replace_forecast: true } : {}), ...(actual ? { replace_feeds: true } : {}) },
       });
       wish.replaced = replacePeople && rawRows.some((r) => r.person);
       if (error?.code === CONFLICT) { await new Promise((r) => setTimeout(r, 5 + Math.random() * 15 * (attempt + 1))); continue; }

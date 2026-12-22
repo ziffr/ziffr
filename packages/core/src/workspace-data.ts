@@ -118,15 +118,8 @@ export async function getLastValues(ws: string, metricId: number, n: number, opt
   const held = opts.forGuest ? await heldPeriods(ws, metricId) : null;
   const { data } = await db().from("observations").select("*").eq("workspace_id", ws).eq("metric_id", metricId)
     .order("period_start", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(n);
-  const marked = await forecastIds(ws, metricId, data ?? []);
+  const marked = new Set<unknown>((data ?? []).filter(isForecastValue).map((r) => r.id));
   return (await openObservations(ws, data, true)).filter((o) => !held?.has(o.period_start)).map((o) => (marked.has(o.id) ? { ...o, forecast: true } : o)).reverse();
-}
-
-/** Which of these rows of one Metric are forecasts today; the Metric is only read where a row was given ahead. */
-export async function forecastIds(ws: string, metricId: number, rows: readonly Record<string, unknown>[]): Promise<Set<unknown>> {
-  if (!rows.some((r) => r.given_ahead === true)) return new Set();
-  const [{ data: metric }, today] = await Promise.all([metricRow(ws, metricId), workspaceToday(ws)]);
-  return new Set(rows.filter((r) => metric && isForecastValue(r as { given_ahead?: unknown; period_start: string }, metric.period, today)).map((r) => r.id));
 }
 
 /** The periods of one Metric that wait for approval or were rejected: their values stay in the record, and in no number. */

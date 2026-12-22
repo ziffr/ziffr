@@ -12,11 +12,9 @@ describe("forecasts", () => {
     expect(latestPeriodTaken({ period: "month", accepts_future: true }, "2026-03-01")).toBe("2026-11-01");
   });
 
-  it("is a forecast until its period is over, and only if it was given ahead", () => {
-    const row = { given_ahead: true, period_start: "2026-03-01" };
-    expect(isForecastValue(row, "month", "2026-03-31")).toBe(true);
-    expect(isForecastValue(row, "month", "2026-04-01")).toBe(false);
-    expect(isForecastValue({ ...row, given_ahead: false }, "month", "2026-02-01")).toBe(false);
+  it("is a forecast only if it was given ahead, also once its period is over", () => {
+    expect(isForecastValue({ given_ahead: true })).toBe(true);
+    expect(isForecastValue({ given_ahead: false })).toBe(false);
   });
 
   it("marks the point of a longer span that holds a forecast", () => {

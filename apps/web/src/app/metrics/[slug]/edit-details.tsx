@@ -175,7 +175,7 @@ export function EditDetails({ rating = false, metric, otherNames, fixed, money, 
                 <NativeCheckbox name="accepts_future" defaultChecked={metric.accepts_future === true} className="size-5 sm:size-4" />
                 Accepts forecasts for future periods
               </label>
-              <p className="text-xs text-muted-foreground">People and programs can give a value up to 8 periods ahead and change it later. It is marked as a forecast and not judged against the target until its period is over.</p>
+              <p className="text-xs text-muted-foreground">People and programs can give a value up to 8 periods ahead and change it later. It is marked as a forecast and not judged against the target until an actual value replaces it.</p>
             </div>
           )}
           </div>

@@ -5,7 +5,6 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
-import { workspaceToday } from "./workspace-clock";
 import { isForecastValue } from "./forecasts";
 import { closeForSystem } from "./system-closes";
 import { sendWebhooksNow } from "./webhook-send";
@@ -22,7 +21,7 @@ import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { NOT_FINAL_STATES, valueStateWords } from "./value-state";
 import { allRows, mustRead } from "./workspace-data";
-import type { Aggregation, Period } from "./types";
+import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { daysSetting, hostedByCloud } from "./installation-days";
 import { remindKeptTrials } from "./trial-kept-reminders";
@@ -421,7 +420,6 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   // A Condensed Value (spec 0033) is one line for its span: `period` is the span's kind, `period_start` its first day,
   // `period_end` its last, `condensed_from` how many of the Metric's periods it was made from; both are empty on a value.
   const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state"].map(cell).join(sep)];
-  const today = await workspaceToday(workspaceId);
   const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number), UNREAD);
   for (const m of metrics) {
     const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at, given_ahead").eq("workspace_id", workspaceId).eq("metric_id", m.id).order("period_start").order("id").range(from, to), UNREAD));
@@ -432,7 +430,7 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
     // A Guest's download leaves out a period waiting for approval or rejected (AGENTS.md rule 3, spec 0107); everyone else keeps the record with its state.
     const held = new Set(opts.hideHeld ? states.filter((s) => s.state === "approval" || s.rejected).map((s) => s.period_start) : []);
     // A period a Condensed Value stands for is written once, as it, even while its originals are not deleted yet.
-    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !held.has(String(x.period_start)) && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(isForecastValue({ given_ahead: r.given_ahead, period_start: String(r.period_start) }, m.period as Period, today) ? "Forecast" : valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
+    for (const r of (await openRows("observations", workspaceId, rows)).filter((x) => typeof x.value === "number" && !held.has(String(x.period_start)) && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(isForecastValue(r) ? "Forecast" : valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
     for (const c of condensed[m.id as number] ?? []) {
       const value = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
       // Only finished periods are ever condensed (a Retention holds the others back), so a Condensed Value is final.

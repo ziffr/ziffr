@@ -152,6 +152,15 @@ async function latestValue(ws: string, metricId: number, period: string) {
   return row && typeof row.value === "number" ? (row as { id: number; value: number; submitter_id: string | null; /** Who entered it, when it is a Filled-in Value (spec 0046). */ entered_by: string | null }) : null;
 }
 
+/** The stored latest value of a period, a forecast included: who may not decide an Approval comes from it, so a decision
+ * is refused when it cannot be read. What gets judged is `latestValue`'s to say. */
+async function storedValue(ws: string, metricId: number, period: string) {
+  const { data, error } = await db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, given_ahead").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+  const [row] = error ? [] : await openRows("observations", ws, (data ?? []) as Record<string, unknown>[]);
+  if (!row || typeof row.value !== "number") throw new Error("This approval cannot be decided: the value could not be read. Try again.");
+  return row as { id: number; value: number; submitter_id: string | null; entered_by: string | null; given_ahead: boolean };
+}
+
 /** Whether a period with no state and no value was over before anyone could be asked for it: its Due Date is before the
  * day, in the Workspace's time zone, on which the Metric was made or last began following a Workflow. Such a period gets
  * nothing: no Prompt, reminder, Escalation or missing-value Alert. One somebody was asked for anyway ("ask now") is not. */
@@ -894,8 +903,8 @@ export async function claimTask(ws: string, actionId: number, by: string, source
 export async function confirmSelfCheck(ws: string, actionId: number, by: string, source: ChangeSource = FROM_APP): Promise<string> {
   const { a, ctx } = await openSelfCheck(ws, actionId, by);
   const step = ctx.wf.config.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve");
-  const latest = await latestValue(ws, a.metric_id, a.period_start);
-  if ((await approversFor(ctx, step, by, latest?.entered_by ?? null)).length) {
+  const latest = await storedValue(ws, a.metric_id, a.period_start);
+  if ((await approversFor(ctx, step, by, latest.entered_by)).length) {
     // onValue closes this task and asks the Approver: the value is checked as a new round.
     const log = await onValue(a.metric_id, a.period_start, by, { finish: true });
     return `Someone else can approve it now: ${log.join("; ")}.`;
@@ -962,15 +971,15 @@ const approveStep = (wf: Workflow) => wf.config.steps.find((s): s is Extract<Wor
 
 /** What a waiting Approval's round is, for the rules of who may take it (approval-takers.ts). */
 async function roundOf(ctx: Ctx, state: PeriodState, task: { asker_id: string; earlier_approvers?: string[] | null }): Promise<{ round: ApprovalRound; about: string; value: number }> {
-  const latest = await latestValue(ctx.ws, ctx.m.id, ctx.period);
-  const about: string = state.approval_for ?? latest?.submitter_id ?? task.asker_id;
+  const latest = await storedValue(ctx.ws, ctx.m.id, ctx.period);
+  const about: string = state.approval_for ?? latest.submitter_id ?? task.asker_id;
   const step = approveStep(ctx.wf);
-  const enteredBy: string | null = latest?.entered_by ?? null;
+  const enteredBy: string | null = latest.entered_by;
   return {
-    about, value: Number(latest?.value),
+    about, value: Number(latest.value),
     round: {
       ws: ctx.ws, metricId: ctx.m.id, metrics: await getMetrics(ctx.ws), step, named: await approversFor(ctx, step, about, enteredBy), index: state.approval_step ?? 0,
-      from: [about, latest?.submitter_id].filter((p): p is string => Boolean(p)), enteredBy, earlier: task.earlier_approvers ?? [],
+      from: [about, latest.submitter_id].filter((p): p is string => Boolean(p)), enteredBy, earlier: task.earlier_approvers ?? [],
     },
   };
 }
@@ -1165,21 +1174,27 @@ async function tellPreviousApprover(ctx: Ctx, oldActionId: number, previous: str
 /** Approves or rejects a task of the Allowed range: the people it must not be (sender, whoever entered it) come from the period. */
 async function decideByRange(ws: string, a: { id: number; metric_id: number; period_start: string; asker_id: string }, by: string, decision: "approve" | "reject", comment: string, source: ChangeSource, batch?: SentBackBatch): Promise<string> {
   // comment: the reason given with the decision (optional on an approval, required on a send-back); kept in the Thread only.
-  const [state, value] = await Promise.all([getState(a.metric_id, a.period_start), latestValue(ws, a.metric_id, a.period_start)]);
-  const sender = state?.approval_for ?? value?.submitter_id ?? null;
-  // With a Workflow behind the Metric, the range approval alone never publishes: the value goes on to the Workflow's own check and Approvers.
-  const handBack = decision === "approve" && Boolean(await metricCtx(a.metric_id, a.period_start));
-  const words = await decideRangeTask(ws, a, by, decision, comment, { sender, enteredBy: value?.entered_by ?? null }, source, handBack, batch);
+  const [state, value] = await Promise.all([getState(a.metric_id, a.period_start), storedValue(ws, a.metric_id, a.period_start)]);
+  const sender = state?.approval_for ?? value.submitter_id;
+  // With a Workflow behind the Metric, the range approval alone never publishes: the value goes on to the Workflow's own check and
+  // Approvers. A forecast goes to no Workflow (spec 0131): the approval only ends its hold, and the actual is judged when it comes.
+  const followed = decision === "approve" && Boolean(await metricCtx(a.metric_id, a.period_start));
+  const handBack = followed && !value.given_ahead;
+  let words = await decideRangeTask(ws, a, by, decision, comment, { sender, enteredBy: value.entered_by }, source, handBack, batch);
+  if (followed && value.given_ahead) {
+    await setState(a.metric_id, a.period_start, { state: "submitted" });
+    words = "Approved.";
+  }
   if (handBack) {
     // The Workflow could not take the value on (an error, or it wrote nothing): the range hold and its task come back, so the
     // period never waits with nobody asked.
     let failed: unknown = null;
     try { await workflowStep(a.metric_id, a.period_start, sender ?? by, { rangeApprovedBy: by }); } catch (e) { failed = e; }
-    if (value) await restoreHold(ws, a.metric_id, a.period_start, sender, value.entered_by, Number(value.value)).catch((e) => console.error("The range hold could not be restored:", e instanceof Error ? e.message : e));
+    await restoreHold(ws, a.metric_id, a.period_start, sender, value.entered_by, Number(value.value)).catch((e) => console.error("The range hold could not be restored:", e instanceof Error ? e.message : e));
     if (failed) throw new Error("The approval was given, but the value could not be passed on to the Workflow. It waits for approval again.", { cause: failed });
   }
   // Approved: a value that waited is now one Alerts may look at, checked as if it had just arrived.
-  if (decision === "approve") { await checkAlerts(a.metric_id, { period: a.period_start }); await checkTells(a.metric_id, { period: a.period_start }); }
+  if (decision === "approve" && !value.given_ahead) { await checkAlerts(a.metric_id, { period: a.period_start }); await checkTells(a.metric_id, { period: a.period_start }); }
   return words;
 }
 
@@ -1194,11 +1209,11 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   if (!ctx || state?.state !== "approval" || state.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");
   // Whoever holds the task now (a successor's tasks are handed over when someone leaves) must not be the one the
   // value is from.
-  const value = await latestValue(ws, a.metric_id, a.period_start);
-  const from = state.approval_for ?? value?.submitter_id ?? a.asker_id;
+  const value = await storedValue(ws, a.metric_id, a.period_start);
+  const from = state.approval_for ?? value.submitter_id ?? a.asker_id;
   if (by === from) throw new Error("Nobody approves their own value. Ask someone else to approve it.");
   // Nor a value one entered for someone else (spec 0046, GLOSSARY: Filled-in Value).
-  if (value?.entered_by && by === value.entered_by) throw new Error("Nobody approves a value they entered. Ask someone else to approve it.");
+  if (value.entered_by && by === value.entered_by) throw new Error("Nobody approves a value they entered. Ask someone else to approve it.");
   await mayStillDecide(ctx, state, a, by);
   // An Approval by somebody else ends the sender's Undo (GLOSSARY: Undo). Marked first: an Undo that comes before this
   // closes the task, so the claim below fails; one that comes after finds the mark.
@@ -1213,15 +1228,15 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   if (!(await changeActionState(ws, actionId, { to: "closed", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Approved." }]);
   // Here, not in the Actor's wrapper: approvals also arrive as replies through a Connector (threads.ts).
-  await recordAudit(ws, by, { kind: "approval.given", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, step: (state.approval_step ?? 0) + 1, entered_by: value?.entered_by ?? null } });
+  await recordAudit(ws, by, { kind: "approval.given", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, step: (state.approval_step ?? 0) + 1, entered_by: value.entered_by ?? null } });
   // The same people, in the same order, as when the round started: skipping the one the round is about (also when
   // it began with an accepted Correction), not whoever submitted the latest value.
-  const approvers = await approversFor(ctx, approveStep(ctx.wf), from, value?.entered_by ?? null);
+  const approvers = await approversFor(ctx, approveStep(ctx.wf), from, value.entered_by ?? null);
   const next = (state.approval_step ?? 0) + 1;
   if (next < approvers.length) {
     // A round whose task was not asked by the one it is about withholds the value from them to the end.
     const asked = await askApproval(ctx, approvers[next],
-      (round) => requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value), a.asker_id !== from, { ...round, row: { earlier_approvers: [...(a.earlier_approvers ?? []), by] } }),
+      (round) => requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value.value), a.asker_id !== from, { ...round, row: { earlier_approvers: [...(a.earlier_approvers ?? []), by] } }),
       async (nextAction) => { await setState(a.metric_id, a.period_start, { state: "approval", approval_step: next, approval_action_id: nextAction, approval_for: from, note: state.note }); return true; });
     return `Approved; ${asked.holder} approves next.`;
   }

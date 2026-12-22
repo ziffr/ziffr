@@ -19,7 +19,7 @@ import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
-import { FEED_STATE_MAX, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
+import { FEED_STATE_MAX, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, onlyGivenAhead, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
 import { figureOfWithSummary } from "./period-aggregation";
@@ -467,7 +467,8 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   // An empty answer with no live set to remove does not forget the mark: where a person's value stands in the set's place, the Feed's resend of its
   // old set after an empty answer would otherwise count beside that value (spec 0110, "A person's value stands").
   if (g.empty) { if (live === null) return { metric: g.slug, period, status: "unchanged", detail: "The period had no set from this Feed." }; }
-  else if (last !== null && fingerprints.includes(last)) return { metric: g.slug, period, status: "unchanged", detail: "The set is the one this Feed sent before." };
+  // Over a forecast of a begun period the same numbers are news: they are the actual now (spec 0131).
+  else if (last !== null && fingerprints.includes(last) && !(period <= day && await onlyGivenAhead(feed.workspaceId, metric.id, period))) return { metric: g.slug, period, status: "unchanged", detail: "The set is the one this Feed sent before." };
   // A locked period has no raw records left to put a set among, so a set has no figure to propose: it is answered locked and nothing is proposed, sent or written (a Feed's value for a locked period is a proposal only in Events mode; spec 0110 note).
   if (await isLocked(metric.id, period)) return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   // The Feed's set was sent before but none of its rows is live: a person's value or a Correction stands in its place, so a changed set would be

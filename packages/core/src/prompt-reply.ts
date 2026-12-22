@@ -128,7 +128,7 @@ async function valueIn(ws: string, person: string, prompt: PromptRow, rule: Metr
   const stands = prompt.stands_in_for;
   const guest = stands ? (await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle()).data?.role === "guest" : false;
   const theirs = (o: { submitter_id?: unknown; entered_by?: unknown }) => (!stands || guest ? o.submitter_id === person : o.submitter_id === stands && o.entered_by === person);
-  const { data, error } = await db().from("observations").select("id, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", prompt.metric_id).eq("period_start", prompt.period_start).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(500);
+  const { data, error } = await db().from("observations").select("id, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", prompt.metric_id).eq("period_start", prompt.period_start).eq("given_ahead", false).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(500);
   if (error) throw new Error("The values could not be read.");
   const rows = data ?? [];
   const open = async (table: "observations" | "observation_history", row: Record<string, unknown>) => {

@@ -1,5 +1,5 @@
 -- Numbers that accept future periods (GLOSSARY: Forecast, Metric, Observation; spec 0131, ticket #3507). A Metric with
--- accepts_future takes a value for a period that has not begun. Such a value is a forecast until its period is over: the
+-- accepts_future takes a value for a period that has not begun. Such a value is a forecast until a real value replaces it, also once its period is over: the
 -- loaders below leave it out unless the caller asks (p_with_forecasts), so no chart, Derived Metric, Total, Alert, Method,
 -- Snapshot or export takes it as an actual by accident. Add-only; nothing here touches demo rows.
 
@@ -11,7 +11,7 @@ comment on column public.metrics.accepts_future is 'People and programs may give
 -- Metric that accepts future periods; a row replaced or put back in place is decided by the dates alone, so that an Undo
 -- never turns a forecast into an actual where the setting was switched off meanwhile.
 alter table public.observations add column given_ahead boolean not null default false;
-comment on column public.observations.given_ahead is 'Given before its period began: a forecast until the period is over.';
+comment on column public.observations.given_ahead is 'Given before its period began: a forecast, never an actual, until a real value replaces it.';
 
 create function public.mark_given_ahead() returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -34,8 +34,8 @@ alter table public.forecast_settled enable row level security;
 revoke all on table public.forecast_settled from public, anon, authenticated;
 grant select, insert, delete on table public.forecast_settled to service_role;
 
--- Marks the period wherever a Correction or an Approval is written, whichever way it came. A period that has begun also stops
--- being a forecast at once; a later one stays marked as a forecast, since it is no actual yet.
+-- Marks the period wherever a Correction or an Approval is written, whichever way it came. A Correction of a period that has
+-- begun is a real value, so the figure stops being a forecast. An Approval task is no value and changes no figure.
 create function public.settle_forecast() returns trigger language plpgsql security definer set search_path = public as $$
 declare v_metric int; v_period date;
 begin
@@ -56,7 +56,7 @@ begin
   insert into forecast_settled (metric_id, period_start) values (v_metric, v_period) on conflict do nothing;
   update observations o set given_ahead = false
     from metrics m join workspaces w on w.id = m.workspace_id
-    where m.id = v_metric and o.metric_id = v_metric and o.period_start = v_period and o.given_ahead
+    where tg_table_name <> 'actions' and m.id = v_metric and o.metric_id = v_metric and o.period_start = v_period and o.given_ahead
       and o.period_start <= (now() at time zone w.time_zone)::date;
   return new;
 end $$;
@@ -67,30 +67,20 @@ create trigger actions_settle_forecast after insert on public.actions for each r
 create trigger observations_settle_forecast after insert or update of original_value, original_value_sealed on public.observations for each row execute function public.settle_forecast();
 create trigger raw_records_settle_forecast after insert on public.raw_records for each row execute function public.settle_forecast();
 
--- Whether a value is a forecast now: given ahead, and its period is not over on the Workspace's day.
-create function public.is_forecast(p_metric integer, p_period date, p_ahead boolean) returns boolean language sql stable set search_path = public as $$
-  select p_ahead and exists (
-    select 1 from metrics m join workspaces w on w.id = m.workspace_id
-    where m.id = p_metric
-      and (p_period + case m.period when 'day' then interval '1 day' when 'week' then interval '7 days' when 'month' then interval '1 month'
-        when 'quarter' then interval '3 months' else interval '1 year' end)::date > (now() at time zone w.time_zone)::date)
-$$;
-revoke execute on function public.is_forecast(integer, date, boolean) from public, anon, authenticated;
-grant execute on function public.is_forecast(integer, date, boolean) to service_role;
-
+-- A value given ahead (given_ahead) is no actual, also once its period is over: a real value replaces it first.
 drop function public.latest_observations(uuid, integer[], date, date, boolean);
 create function public.latest_observations(p_workspace uuid, p_metric_ids integer[] default null, p_from date default null, p_to date default null, p_with_held boolean default false, p_with_forecasts boolean default false)
 returns jsonb language sql stable set search_path = public as $$
   select coalesce(jsonb_agg(to_jsonb(o) order by o.metric_id, o.period_start), '[]'::jsonb)
   from (
-    select distinct on (metric_id, period_start) id, metric_id, period_start, value, value_sealed, submitter_id, source, original_value, original_value_sealed, access_key_id, created_at, (given_ahead and is_forecast(metric_id, period_start, given_ahead)) as forecast
+    select distinct on (metric_id, period_start) id, metric_id, period_start, value, value_sealed, submitter_id, source, original_value, original_value_sealed, access_key_id, created_at, given_ahead as forecast
     from observations ob
     where workspace_id = p_workspace
       and (p_metric_ids is null or metric_id = any (p_metric_ids))
       and (p_from is null or period_start >= p_from)
       and (p_to is null or period_start <= p_to)
       and (p_with_held or not exists (select 1 from period_states s where s.metric_id = ob.metric_id and s.period_start = ob.period_start and (s.state = 'approval' or s.rejected)))
-      and (p_with_forecasts or not (ob.given_ahead and is_forecast(ob.metric_id, ob.period_start, ob.given_ahead)))
+      and (p_with_forecasts or not ob.given_ahead)
     order by metric_id, period_start, created_at desc, id desc
   ) o
 $$;
@@ -106,7 +96,7 @@ returns jsonb language sql stable set search_path = public as $$
       from observations ob
       where workspace_id = p_workspace and (p_metric_ids is null or metric_id = any (p_metric_ids))
         and (p_with_held or not exists (select 1 from period_states s where s.metric_id = ob.metric_id and s.period_start = ob.period_start and (s.state = 'approval' or s.rejected)))
-        and not (ob.given_ahead and is_forecast(ob.metric_id, ob.period_start, ob.given_ahead))
+        and not ob.given_ahead
       order by metric_id, period_start, created_at desc, id desc
     ) l
   ) r
@@ -127,7 +117,7 @@ returns jsonb language sql stable set search_path = public as $$
       and (p_to is null or o.period_start <= p_to)
       and exists (select 1 from breakdown_rows b where b.observation_id = o.id and b.workspace_id = p_workspace)
       and (p_with_held or not exists (select 1 from period_states s where s.metric_id = o.metric_id and s.period_start = o.period_start and (s.state = 'approval' or s.rejected)))
-      and not (o.given_ahead and is_forecast(o.metric_id, o.period_start, o.given_ahead))
+      and not o.given_ahead
     order by o.metric_id, o.period_start, o.created_at desc, o.id desc
   ) x
 $$;
@@ -164,6 +154,13 @@ begin
   if coalesce((p_set->>'replace_forecast')::boolean, false) then
     update raw_records set state = 'superseded', left_at_write = v_write
       where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id is null;
+  end if;
+  -- The actual of a period that has begun also replaces what other Feeds gave ahead. Their marks go too, so that the next set
+  -- each sends is taken even when its numbers are the ones it gave ahead.
+  if coalesce((p_set->>'replace_feeds')::boolean, false) then
+    delete from feed_set_marks where metric_id = p_metric and period_start = p_period and feed_id <> p_set->>'feed_id';
+    update raw_records set state = 'superseded', left_at_write = v_write
+      where metric_id = p_metric and period_start = p_period and state = 'live' and feed_id <> p_set->>'feed_id';
   end if;
   -- Feed wins over other channels (spec 0110): where a person's value or Correction stands in the Feed's place and the Feed's switch is on, core asks
   -- (replace_people) for the people's live rows to be superseded by this same write, so Undo of the write brings them back with the Feed's earlier set.

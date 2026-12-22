@@ -49,7 +49,7 @@ export function MetricWorkspace({
   forecastNote?: string | null;
   /** Planned values (GLOSSARY: Projection) of this Metric, drawn as a dashed line after the last actual value. */
   planned?: Point[];
-  /** Values given for periods not yet over (GLOSSARY: Forecast): marked, never judged. */
+  /** Values given ahead that no actual has replaced (GLOSSARY: Forecast): marked, never judged. */
   given?: Point[];
   markers: string[];
   /** Value Notes of the drawn periods, as this person may read them. */

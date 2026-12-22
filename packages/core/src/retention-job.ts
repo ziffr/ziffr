@@ -118,16 +118,17 @@ async function sameAsBefore(ws: string, metric: Metric, point: CondensedPoint, y
   const from = windows.reduce((a, w) => (w.from < a ? w.from : a), point.period);
   const to = windows.reduce((a, w) => (w.to > a ? w.to : a), point.periodEnd);
   const [valuesRead, targetsRead, beside] = await Promise.all([
-    allRows<Record<string, unknown>>((a, b) => db().from("observations").select("id, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metric.id).gte("period_start", from).lte("period_start", to).order("period_start").order("created_at").order("id").range(a, b)),
+    allRows<Record<string, unknown>>((a, b) => db().from("observations").select("id, period_start, value, value_sealed, given_ahead").eq("workspace_id", ws).eq("metric_id", metric.id).gte("period_start", from).lte("period_start", to).order("period_start").order("created_at").order("id").range(a, b)),
     allRows<Record<string, unknown>>((a, b) => db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metric.id).eq("kind", "target").gte("period_start", from).lte("period_start", to).order("period_start").order("id").range(a, b)),
     condensedBetween(ws, metric.id, from, to),
   ]);
   // Values are sealed with the Workspace Key (spec 0028). One that does not open cannot be shown to equal itself: the
   // span is not the same as before, and nothing of it is removed.
-  const [values, targets] = await Promise.all([openRows("observations", ws, valuesRead), openRows("series_values", ws, targetsRead)]) as [{ period_start: string; value: unknown }[], { period_start: string; value: unknown }[]];
+  const [values, targets] = await Promise.all([openRows("observations", ws, valuesRead), openRows("series_values", ws, targetsRead)]) as [{ period_start: string; value: unknown; given_ahead?: boolean }[], { period_start: string; value: unknown }[]];
   if ([...values, ...targets].some((r) => typeof r.value !== "number")) return { same: false, originals: 0 };
   const toPoint = (r: { period_start: string; value: unknown }): Point => ({ period: String(r.period_start), value: Number(r.value) });
-  const series = values.map(toPoint);
+  // A forecast is in no number (spec 0131). It still counts among the originals the removal holds to.
+  const series = values.filter((v) => !v.given_ahead).map(toPoint);
   const allTargets = targets.map(toPoint);
   const outside = allTargets.filter((t) => t.period < point.period || t.period > point.periodEnd);
   const others = beside.filter((c) => c.period !== point.period);

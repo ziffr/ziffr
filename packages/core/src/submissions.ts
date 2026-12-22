@@ -717,7 +717,7 @@ function closedTo(metric: Metric, source: SourceId): { outcome: string; detail: 
 /** What recording would answer for a value under its Metric's In-period Aggregation, read without writing (the rules of
  * record-value.ts). For the demo, which saves nothing. */
 const previewObservation: Recording = async (workspaceId, metric, period, value) => {
-  const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false });
+  const { data } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("given_ahead", false).order("created_at", { ascending: false }).order("id", { ascending: false });
   const found = await openRows("observations", workspaceId, (data ?? []) as Record<string, unknown>[]);
   if (!found.length) return { data: { observation_id: 0, outcome: "recorded", before: null, after: value, earlier: 0 }, error: null };
   const before = Number(found[0].value);

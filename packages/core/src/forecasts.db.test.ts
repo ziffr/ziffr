@@ -13,7 +13,7 @@ import { recordOwnValue } from "./record-own-value";
 import { addCorrectedValue } from "./replace-value";
 import type { SubmissionEffects } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
-import { judgeUnapproved, onValue, runWorkflows } from "./workflow-engine";
+import { approve, judgeUnapproved, onValue, runWorkflows } from "./workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { getLatestObservations } from "./workspace-data";
 
@@ -73,7 +73,7 @@ describe("forecasts", () => {
     expect((await valuesOf(m.id)).map((o) => Number(o.value))).toEqual([9]);
   });
 
-  it.each(["corrected", "approved"] as const)("no longer replaces a %s figure whatever the rule, once its period runs", async (how) => {
+  it.each(["corrected", "approved"] as const)("holds a %s figure to the rule only if it is an actual, once its period runs", async (how) => {
     const { w, sara, ann, m, record } = await setUp();
     await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
     await db().from("metrics").update({ submission_rule: "reject" }).eq("id", m.id).throwOnError();
@@ -88,9 +88,11 @@ describe("forecasts", () => {
     } else {
       await db().from("actions").insert({ workspace_id: w.id, metric_id: m.id, period_start: thisMonth(), kind: "task", purpose: "approval", status: "closed", question: "Approve?", asker_id: ann, assignee_id: sara }).throwOnError();
     }
-    await record("9", 0).then((r) => expect(r).toMatchObject({ ok: false }), () => {});
+    // An Approval task is no value: the figure stays a forecast, and the actual replaces it.
+    if (how === "approved") expect(await flag()).toBe(true);
+    await record("9", 0).then((r) => expect(r).toMatchObject({ ok: how === "approved" }), () => {});
     expect((await valuesOf(m.id)).length).toBe(1);
-    expect((await getLatestObservations(w.id, { metricIds: [m.id], withForecasts: true })).map((o) => o.value)).toEqual([how === "corrected" ? 6 : 5]);
+    expect((await getLatestObservations(w.id, { metricIds: [m.id], withForecasts: true })).map((o) => o.value)).toEqual([how === "corrected" ? 6 : 9]);
   });
 
   // A Metric that would refuse or keep a later value by its rule, never replace with it.
@@ -219,6 +221,48 @@ describe("a forecast is no actual", () => {
     await record("95", -1);
     const { data: state } = await db().from("period_states").select("unapproved").eq("metric_id", m.id).eq("period_start", ahead(-1)).single();
     expect(state).toEqual({ unapproved: true });
+  });
+
+  it("counts nowhere once its period ended unapproved, where an Approval is needed", async () => {
+    const { w, sara, ann, bo, m } = await setUp();
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
+    const wf = await saveWorkflow(w.actor(sara, "owner"), null, "Close", { dueWorkingDays: 1, steps: [{ type: "approve", approvers: [bo], values: "every" }] });
+    await setMetricWorkflow(w.actor(sara, "owner"), m.id, wf);
+    const before = new Date(Date.parse(ahead(-1)) - 86_400_000 * 10).toISOString();
+    await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: ahead(-1), value: 100, submitter_id: ann, source: "web_form", created_at: before }).throwOnError();
+    expect(await getLatestObservations(w.id, { metricIds: [m.id] })).toEqual([]);
+    expect((await getLatestObservations(w.id, { metricIds: [m.id], withForecasts: true })).map((o) => o.forecast)).toEqual([true]);
+  });
+
+  it("counts nowhere once its period ended, without an Approval step", async () => {
+    const { w, ann, m } = await setUp();
+    const before = new Date(Date.parse(ahead(-1)) - 86_400_000 * 10).toISOString();
+    await db().from("metrics").update({ accepts_future: true }).eq("id", m.id).throwOnError();
+    await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: ahead(-1), value: 100, submitter_id: ann, source: "web_form", created_at: before }).throwOnError();
+    expect(await getLatestObservations(w.id, { metricIds: [m.id] })).toEqual([]);
+  });
+
+  it("is approved outside the Allowed range without reaching the Workflow, never by its own sender", async () => {
+    const { w, sara, ann, bo, m, record } = await setUp();
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
+    const wf = await saveWorkflow(w.actor(sara, "owner"), null, "Close", { dueWorkingDays: 1, steps: [{ type: "approve", approvers: [bo], values: "every" }] });
+    await setMetricWorkflow(w.actor(sara, "owner"), m.id, wf);
+    await db().from("metrics").update({ allowed_max: 10 }).eq("id", m.id).throwOnError();
+    await record("50", 1);
+    const { data: task } = await db().from("actions").select("id, assignee_id").eq("metric_id", m.id).eq("purpose", "approval").single().throwOnError();
+    expect(task!.assignee_id).not.toBe(ann);
+    await expect(approve(w.id, task!.id, ann)).rejects.toThrow();
+    // Nor by whoever entered it for its sender.
+    await db().from("observations").update({ entered_by: sara }).eq("metric_id", m.id).throwOnError();
+    if (task!.assignee_id === sara) await expect(approve(w.id, task!.id, sara)).rejects.toThrow();
+    else await db().from("observations").update({ entered_by: bo }).eq("metric_id", m.id).throwOnError().then(async () => expect(approve(w.id, task!.id, bo)).rejects.toThrow());
+    await db().from("observations").update({ entered_by: null }).eq("metric_id", m.id).throwOnError();
+    await approve(w.id, task!.id, task!.assignee_id);
+    const { data: tasks } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval").eq("status", "open");
+    expect(tasks).toEqual([]);
+    const { data: state } = await db().from("period_states").select("state").eq("metric_id", m.id).eq("period_start", ahead(1)).single();
+    expect(state).toEqual({ state: "submitted" });
+    expect(await getLatestObservations(w.id, { metricIds: [m.id] })).toEqual([]);
   });
 
   it("cannot be added further ahead by a Correction", async () => {

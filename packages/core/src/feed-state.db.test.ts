@@ -483,3 +483,27 @@ describe("a Rating (spec 0122)", () => {
     expect((await raw(m.id)).length).toBe(0);
   });
 });
+
+describe("a State Feed over a forecast (spec 0131)", () => {
+  it("replaces every Feed's forecast set with the actual, also with the same numbers", { timeout: 120_000 }, async () => {
+    const a = await feedOn("state", { in_period_aggregation: "sum" });
+    const b = await feedOn("state", {}, a.m);
+    await db().from("metrics").update({ accepts_future: true }).eq("id", a.m.id).throwOnError();
+    const later = shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", 1);
+    const at = (v: number): FeedItem[] => [{ metric: a.m.slug, period: later, value: v }];
+    await submitFeedObservations(a.feed, at(10), quiet());
+    await submitFeedObservations(b.feed, at(20), quiet());
+    const latest = async () => {
+      const { data } = await db().from("observations").select("id, value, value_sealed, given_ahead, period_start").eq("metric_id", a.m.id).order("created_at", { ascending: false }).limit(1);
+      const [row] = await opened("observations", a.w.id, data);
+      return [Number(row.value), data![0].given_ahead];
+    };
+    expect(await latest()).toEqual([30, true]);
+    // The period has begun since: move what was given ahead into the running one.
+    const running = periodStart(new Date(), "month", JANUARY);
+    for (const table of ["observations", "raw_records", "feed_set_marks", "value_recordings"] as const) await db().from(table).update({ period_start: running }).eq("metric_id", a.m.id).throwOnError();
+    const now: FeedItem[] = [{ metric: a.m.slug, period: running, value: 10 }];
+    expect((await submitFeedObservations(a.feed, now, quiet()))[0].status).toBe("recorded");
+    expect(await latest()).toEqual([10, false]);
+  });
+});

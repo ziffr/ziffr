@@ -10,10 +10,10 @@ export function latestPeriodTaken(metric: { period: Span; accepts_future?: boole
   return metric.accepts_future ? shiftPeriod(current, metric.period, FORECAST_PERIODS) : current;
 }
 
-/** Whether a stored value is a forecast today: it was given before its period began (`given_ahead`) and that period is not
- * over. The same test as the database's `is_forecast`, for the reads that take rows as stored. */
-export function isForecastValue(row: { given_ahead?: unknown; period_start: string }, period: Span, today: string): boolean {
-  return row.given_ahead === true && shiftPeriod(row.period_start, period, 1) > today;
+/** Whether a stored value is a forecast: it was given before its period began (`given_ahead`). It stays one, never an
+ * actual, also once the period is over, until a real value replaces it. The same rule as the database's loaders. */
+export function isForecastValue(row: { given_ahead?: unknown }): boolean {
+  return row.given_ahead === true;
 }
 
 /** Whether a forecast goes into the point of the period starting at `period`: its own forecast, or, for a Derived Metric

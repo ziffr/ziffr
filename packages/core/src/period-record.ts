@@ -9,7 +9,6 @@ import { allRows, getMetrics, getSeriesOf, heldPeriods } from "./workspace-data"
 import { openRows } from "./sealed-columns";
 import { yearStartOf } from "./fiscal-year";
 import { periodStart } from "./periods";
-import { workspaceToday } from "./workspace-clock";
 import { isForecastValue } from "./forecasts";
 import { SOURCE_LABEL } from "./format";
 import { fillInOffer, type FillInOffer } from "./fill-in-offer";
@@ -280,7 +279,6 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // A Derived Metric has no values of its own: its value for the period is computed from its inputs.
   if (metric.formula) value = (await getSeriesOf(ws, metrics, [metric.id]))[metric.slug]?.find((p) => p.period === period)?.value ?? null;
   const { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position } = metric;
-  const newest = obs[obs.length - 1] as { given_ahead?: boolean } | undefined;
-  const forecast = newest?.given_ahead === true && isForecastValue({ given_ahead: true, period_start: period }, span, await workspaceToday(ws));
+  const forecast = isForecastValue((obs[obs.length - 1] ?? {}) as { given_ahead?: unknown });
   return { ...(forecast ? { forecast: true as const } : {}), metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note, steps, threads, fillIn };
 }

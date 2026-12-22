@@ -61,7 +61,7 @@ export function MetricChart({
   targetLine?: Point[];
   /** Planned values (GLOSSARY: Projection) for periods after the last actual value: a dashed line, never judged. */
   planned?: Point[];
-  /** Forecasts given for periods not yet over (GLOSSARY: Forecast): a dotted line, never judged. */
+  /** Forecasts given ahead that no actual has replaced (GLOSSARY: Forecast): a dotted line, never judged. */
   given?: Point[];
   /** Draw a period that has no value as a gap in the line. */
   gaps?: boolean;

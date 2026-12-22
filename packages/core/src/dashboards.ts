@@ -11,7 +11,8 @@ import { insertSealed, openOne, openRows, sealedPatch, sealRow } from "./sealed-
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { funnelListProblem } from "./funnel-figures";
 import { visibleDashboards, readableActions, visibleMetricIds, seriesFor } from "./access";
-import { getMetrics, heldPeriods, forecastIds } from "./workspace-data";
+import { getMetrics, heldPeriods } from "./workspace-data";
+import { isForecastValue } from "./forecasts";
 import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { readOfferedMetrics } from "./offered-metrics";
@@ -669,7 +670,7 @@ export async function metricHistory(actor: Actor, metricId: number) {
   // approval or rejected, and their superseded values, stay out of what is sent to them. Members see the whole record.
   const held = actor.role === "guest" ? await heldPeriods(ws, metricId) : null;
   const notHeld = <T extends Record<string, unknown>>(rows: T[]) => (held ? rows.filter((r) => !held.has(String(r.period_start))) : rows);
-  const forecasts = await forecastIds(ws, metricId, obs ?? []);
+  const forecasts = new Set<unknown>((obs ?? []).filter(isForecastValue).map((o) => o.id));
   const observations = notHeld(openedObs).map((o) => (forecasts.has((o as { id?: unknown }).id) ? { ...o, forecast: true } : o));
   const history = notHeld(openedHistory);
   // A Guest does not see who submitted a value or who entered it for them (GLOSSARY: Guest): both ids go together.
