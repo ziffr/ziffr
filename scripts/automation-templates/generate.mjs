@@ -302,7 +302,7 @@ const DAILY = { name: "Every day at 9", rule: { interval: [{ triggerAtHour: 9 }]
 const MONTHLY = { name: "On the 1st at 9", rule: { interval: [{ field: "months", triggerAtDayOfMonth: 1, triggerAtHour: 9 }] }, when: "on the 1st of every month at 9, for the month that has just ended" };
 /** The node every Feed template shares (feed-finish.js): checks the rows, leaves out what is filled, makes the key. */
 const finishFor = (system, sendPast = false) => {
-  const text = fill(code("feed-finish"), { SYSTEM: system });
+  const text = fill(code("feed-finish"), { SYSTEM: system, NOTES: String(!sendPast) });
   if (!sendPast) return text;
   // A State Feed rebuilds the figure of a quarter that has ended on every run (a deal changed later corrects it): an identical figure
   // changes nothing in Ziffr, a changed one replaces it, a locked period answers "locked" (a proposed correction). So no past period is held back here.
