@@ -65,6 +65,7 @@ export const AUDIT_KINDS = {
   "feed.schedule_changed": "changed how often the Feed runs",
   "feed.deleted": "deleted the Feed",
   "feed.figure_set": "set the figure a Feed brings in for a Metric of",
+  "feed.check_run": "ran Check my setup for",
   "feed.key_created": "created a Feed Key for",
   "feed.key_revoked": "revoked a Feed Key of",
   "feed.template_downloaded": "downloaded an automation template for",

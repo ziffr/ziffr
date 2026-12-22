@@ -152,6 +152,17 @@ You sent a batch and never saw the answer. Did Ziffr take it?
 3. **Or ask the status.** `GET /api/v1/idempotency/{key}` with the Feed Key answers `{ "state": "running" | "done", "items_total", "items_done", "results", "updated_at" }`. It needs no scope and sees only batches that key sent: an unknown key, one older than 24 hours and another key's key all answer 404. Write a key with `/` or `#` in it percent-encoded.
 4. **Never make a new key for the same numbers.** A new key is a new batch, and its values are recorded again.
 
+## Check my setup
+
+On **Connections → Coming in → Feeds**, **Check my setup** under a Feed opens a panel (full screen on a phone) for Owners and Admins. It reads and sends no value and says in plain words what is ready and what is missing:
+
+- **Metrics.** The Metrics the Feed should fill (those it submits to, and those the latest downloaded file was made for) and for each: ready, not linked (open the Metric, then **Who submits**, and add the Feed), the API source is off, the Metric is Derived (it takes no values), or its slug is one the templates refuse. A Metric the person may not change is counted ("2 more belong to this Feed that you may not change"), never named. The **figure** of each Metric is shown; when some have one and others do not, the check says the template then looks them up by the slug settings in its flow. When the latest download was a template that reads a table of figures (the forecast templates), a Metric whose figure is not one of that table is marked not ready ("the figure is not one the template reads"); the server keeps only the template's id for this, and a template without such a table, Make, Zapier or an older download skips the check.
+- **Keys.** Each Feed Key with its name, its first twelve characters, its end date, whether it has ended or was revoked, when it was last used and how its last call was answered. A key never used says: "Key last used: never. n8n has not reached Ziffr yet. Check the credential and the Ziffr address."
+- **Last call.** How it ended. A refused batch is kept under its `Idempotency-Key` for 24 hours and answered the same way even after the cause is fixed: the check says so, and that the way out is to change the batch (a new or salted key) or wait 24 hours.
+- **Schedule.** When the automation should run, and that a file downloaded before a change keeps the old schedule.
+
+**Is this key right?** Paste the whole Feed Key into the field to learn whether it is one of this Feed's keys: "This is the key “Nightly”, valid until …", revoked, ended, or "not one of this Feed's keys". Ziffr compares it once with what it stores of the Feed's keys; the key is not saved, logged, audited or shown again, and the field is emptied as soon as the answer is back. A key that is not this Feed's gets the same answer whatever Feed it belongs to. Running the check is limited to 30 a minute per person, and wrong keys to 10 an hour per person and 30 an hour per Workspace. Each check is recorded as "ran Check my setup for" with the Feed's id only.
+
 ## Limits
 
 - About 60 calls a minute and 10,000 values a day per Feed, counted over all its keys. Every value sent counts, refused ones too. A batch that would go over the day's limit is refused as a whole with 429 and `Retry-After`.

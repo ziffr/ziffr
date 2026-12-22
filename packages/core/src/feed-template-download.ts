@@ -172,7 +172,7 @@ type FeedChoice = Omit<TemplateDownloadInput, "template">;
 
 /** Checks the address and the Metrics, then does what both ways need: the Feed (made if named), its place among the
  * Metrics' Submitters and, if asked, a new key. `label` names a new Feed left unnamed, `keyName` the new key. */
-async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string) {
+async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string, templateId: string | null) {
   if (!ADDRESS.test(siteUrl) || !plainHttpIsLocal(siteUrl)) throw new Error("This Ziffr cannot make this; its address is not set, or is not https (set ZIFFR_SITE_URL).");
   const asked = Array.isArray(input.metrics) ? input.metrics.map(Number) : [];
   if (!asked.length || asked.length > DOWNLOAD_METRICS_MAX || asked.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(asked).size !== asked.length) {
@@ -208,15 +208,33 @@ async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: 
     key = { secret: (await createFeedKey(actor, feed.id, { name: keyName, expiresOn })).secret, expiresOn };
   }
 
-  await rememberExpectedMetrics(actor, feed.id, metrics.map((m) => m.id));
+  await rememberExpectedMetrics(actor, feed.id, metrics.map((m) => m.id), templateId);
   return { metrics, feed, key };
 }
 
 /** Keeps, on the server only, the Metrics this Feed was meant to fill when its latest download was made (spec 0130: what
  * "Check my setup" compares against). Not in the file. The Metrics were checked as the person's to change just before. */
-async function rememberExpectedMetrics(actor: Actor, feedId: string, metricIds: number[]) {
+async function rememberExpectedMetrics(actor: Actor, feedId: string, metricIds: number[], templateId: string | null) {
   await db().from("feed_expected_metrics").delete().eq("workspace_id", actor.workspaceId).eq("feed_id", feedId).throwOnError();
-  await db().from("feed_expected_metrics").insert(metricIds.map((metric_id) => ({ workspace_id: actor.workspaceId, feed_id: feedId, metric_id }))).throwOnError();
+  await db().from("feed_expected_metrics").insert(metricIds.map((metric_id) => ({ workspace_id: actor.workspaceId, feed_id: feedId, metric_id, template_id: templateId }))).throwOnError();
+}
+
+/** The names of the figures a shipped n8n template reads, in small letters (a figure is written in small letters only): the table
+ * `const FIGURES = ...` in its Code node, the one place they are written (an object of figures, or a list of names); empty for a
+ * template that reads none, or for an id that is not one. Used by "Check my setup". */
+export function templateFigureNames(templateId: string): string[] {
+  const entry = TEMPLATES.find((t) => t.id === templateId);
+  const file = entry ? WORKFLOWS[entry.file] : undefined;
+  if (!file) return [];
+  for (const n of file.nodes) {
+    const code = n.parameters.jsCode;
+    if (typeof code !== "string") continue;
+    const obj = /\nconst FIGURES = (\{[\s\S]*?\});\n/.exec(code);
+    if (obj) { try { return Object.keys(JSON.parse(obj[1]) as Record<string, unknown>).map((k) => k.toLowerCase()); } catch { return []; } }
+    const list = /\nconst FIGURES = \[([\s\S]*?)\];\n/.exec(code);
+    if (list) return [...list[1].replace(/\/\/[^\n]*/g, "").matchAll(/'([A-Za-z0-9_.-]{1,80})'/g)].map((x) => x[1].toLowerCase());
+  }
+  return [];
 }
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
@@ -228,7 +246,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   if (tool === "make") {
     const t = typeof input?.template === "string" ? MAKE_TEMPLATES.find((x) => x.id === input.template) : undefined;
     if (!t) throw new Error("Pick one of the templates offered.");
-    const { metrics, feed, key } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`);
+    const { metrics, feed, key } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`, null);
     // The address is checked by feedFor; the slugs by the slug rule; the key is never part of the file.
     const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug), steps: makeStartHere(feed.name) });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
@@ -238,7 +256,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   if (!template) throw new Error("Pick one of the templates offered.");
   const workflow = WORKFLOWS[template.file];
   if (!workflow) throw new Error("This Ziffr cannot make the file.");
-  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`);
+  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`, template.id);
 
   // The file: the template as shipped, with this Ziffr's address in its Settings node. Nothing else is changed, and
   // nothing the browser sent is written into it.
@@ -285,7 +303,7 @@ export type ZapierBlocks = {
  * Feed Key, if asked for, is in the Authorization block and nowhere else: it is shown this once. */
 export async function zapierBlocksFor(actor: Actor, siteUrl: string, input: FeedChoice): Promise<ZapierBlocks> {
   assertManagesFeeds(actor);
-  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, "Zapier", "Zapier");
+  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, "Zapier", "Zapier", null);
   const entries = metrics.map((m) => `  { "metric": "${m.slug}", "value": [number for ${m.slug}] }`);
   await audit(actor, { kind: "feed.zapier_blocks_made", object: { type: "feed", id: feed.id, name: feed.name }, details: { metrics: metrics.length, key: key !== null } });
   return {

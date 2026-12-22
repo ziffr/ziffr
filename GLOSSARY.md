@@ -1205,6 +1205,10 @@ _Avoid_: Active Workspace, context
 **Connected assistants**:
 The page under You where a person sees the assistants they connected to Ziffr by its address, what each may do in each Workspace, when it was last used and until when, and disconnects them.
 
+**Feed Check**:
+A panel on a Feed in Connections, Coming in, Feeds, called "Check my setup", for Owners and Admins. It says in plain words whether the Feed is ready: which Metrics it should fill and which it does (a Metric not linked, not open to the API, or Derived says what to open and change), which figure each has, which Feed Keys it has and when each was last used, how the last call ended (a refused batch is replayed for 24 hours), and when its automation should run. The person may paste a whole Feed Key to learn whether it is one of this Feed's keys; the key is compared once and kept nowhere, and any key that is not this Feed's gets the same answer. It reads and sends no value, shows no Metric the person may not change by name, and is limited to 30 checks a minute per person, with a stricter limit on wrong keys.
+_Avoid_: Test connection, Diagnose, Health check
+
 **Feed figure**:
 A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from small letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction.
 _Avoid_: Mapping, field mapping, selector

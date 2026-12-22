@@ -119,6 +119,8 @@ describe("the n8n template for some Metrics and a Feed", () => {
       const r = await automationTemplateFor(w.actor(sara), SITE, { template: t.id, metrics: [m.id], feed: { id }, makeKey: false });
       expect(JSON.parse(r.workflow).nodes.length).toBeGreaterThan(3);
       expect(r.startSheet !== null).toBe(t.rows);
+      const { data: kept } = await db().from("feed_expected_metrics").select("template_id").eq("feed_id", id);
+      expect(kept).toEqual([{ template_id: t.id }]);
     }
   });
 });
