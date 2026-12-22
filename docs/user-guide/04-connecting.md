@@ -182,13 +182,12 @@ To check how Ziffr reaches you, send yourself a **Test Message** by email, Slack
 
 ### Check that a channel works
 
-Next to each channel on **Connections** (and on **Your channels** in your settings) is a button, **Send a test message**. Ziffr sends you one short message through that channel and asks you to reply. When your reply arrives, the row shows a green **Works** check mark, and Ziffr answers once with "Thank you, this channel works." The page updates by itself while it waits, so you do not need to reload it.
+Each channel on **Connections** and **Your channels** has a **Send a test message** button. Ziffr sends you one short message there and asks you to reply. When your reply arrives, the row shows a green **Works** check mark. The page updates by itself.
 
 - Any short answer counts, such as "ok". It is never taken as a number.
-- By email, the reply must come from the address Ziffr sent to, and your mail provider must vouch for it. A reply from another address shows **Reply not counted** and a reply that could not be checked shows **Reply not verified**; the right reply still counts afterwards.
-- In Slack, reply in the thread of the message or just write to Ziffr in the same chat. In Telegram, Teams and WhatsApp, reply to the message or write a line soon after it.
-- A test waits for 24 hours. **Send again** or **Test again** sends a new one. A channel that is not set up shows a disabled button and **Available once the channel is connected.**
-- The test goes only to you, counts towards the same limits as test messages, and is held back like any message in a Practice Workspace. Owners and Admins see in the Audit Log that a test was sent and confirmed, never an address.
+- By email, the reply must come from the address Ziffr sent to, and your mail provider must vouch for it. Otherwise the row says **Reply not counted** or **Reply not verified**, and the right reply still counts afterwards.
+- In Slack, reply in the thread or write in the same chat. In Telegram, Teams and WhatsApp, reply to the message or write soon after it.
+- A test waits 24 hours. It goes only to you and counts towards the limits of test messages.
 
 ## How numbers go out
 
