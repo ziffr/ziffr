@@ -14,7 +14,7 @@ export type S3Problem = "unreachable" | "refused" | "no_bucket" | "redirect" | "
 
 /** Each problem in words that say what to do and nothing about the server or its network. */
 export const S3_PROBLEM_WORDS: Record<S3Problem, string> = {
-  unreachable: "Ziffr could not reach the storage. Check the endpoint address and that the storage is running.",
+  unreachable: "Ziffr could not reach the storage. Check the address and port, and that the storage is running.",
   refused: "The storage refused the login. Check the access key and the secret, and that they may write to the bucket.",
   no_bucket: "The storage did not find the bucket. Check its name.",
   redirect: "The storage pointed somewhere else, which Ziffr does not follow. Check the endpoint and the region.",
