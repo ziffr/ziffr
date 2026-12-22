@@ -32,10 +32,25 @@ async function pick(id: string) {
 }
 
 describe("adding a Submitter", () => {
-  it("shows the picker and Add disabled when there is nobody to add", async () => {
-    await mount(<AddSubmitter metric={metric} choices={[]} />);
-    expect(host.querySelector("select")?.disabled).toBe(true);
-    expect(host.textContent).toContain("Nobody left to add");
+  it("with nobody left says so, and offers Invite someone only to who may", async () => {
+    await mount(<AddSubmitter metric={metric} choices={[]} invite="may" />);
+    expect(host.querySelector("select")).toBeNull();
+    expect(host.textContent).toContain("nobody else is left to add");
+    expect(host.querySelector<HTMLAnchorElement>('a[href="/team"]')?.textContent).toBe("Invite someone…");
+    act(() => root.unmount()); host.remove();
+    await mount(<AddSubmitter metric={metric} choices={[]} invite="ask" />);
+    expect(host.textContent).toContain("Ask an Owner or Admin to invite someone.");
+    expect(host.querySelector("a")).toBeNull();
+    act(() => root.unmount()); host.remove();
+    await mount(<AddSubmitter metric={metric} choices={[]} invite="closed" />);
+    expect(host.textContent).toContain("Nobody can be invited from this Workspace.");
+    expect(host.querySelector("a")).toBeNull();
+  });
+
+  it("with people to add keeps the picker and adds Invite someone beside it", async () => {
+    await mount(<AddSubmitter metric={metric} choices={choices} invite="may" />);
+    expect(host.querySelector("select")?.disabled).toBe(false);
+    expect(host.querySelector('a[href="/team"]')).not.toBeNull();
   });
 
   it("says what a Contact gets and asks now only when left ticked", async () => {

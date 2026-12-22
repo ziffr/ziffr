@@ -17,6 +17,8 @@ import { StandInSelect } from "./stand-in-select";
 import { StoppedActions } from "./stopped-actions";
 import { AddSubmitter, RemoveSubmitter } from "./submitter-controls";
 import { removingWords } from "./submitter-words";
+import { isPracticeOrShowcase } from "@ziffr/core/practice";
+import { can } from "@ziffr/core/actor";
 import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
 
 /** A Token as the Metric's page may show it. */
@@ -60,6 +62,10 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
   // An Editor, not the owner: the core offers and takes only people who see the Metric already.
   const editor = metric.owner_id !== actor.personId;
   const choices = changes ? await submitterChoices(actor, metric.id) : [];
+  // Nothing leaves a Practice or Showcase Workspace and the demo lets nobody in or out: no Invitation or Feed is offered there.
+  const closed = demo || (canEdit && await isPracticeOrShowcase(actor.workspaceId));
+  const invite = closed ? "closed" : can(actor, "manage-members") ? "may" : "ask";
+  const makeFeed = closed ? "closed" : actor.role === "owner" || actor.role === "admin" ? "may" : "ask";
   const webForm = metric.sources.includes("web_form");
   return (
     <section id="who-submits" className="scroll-mt-20 min-w-0 text-sm">
@@ -95,7 +101,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
         ))}
         {!tokens.some((t) => !t.feed && !t.stands_in_for) && <li className="text-muted-foreground">Nobody yet.</li>}
       </ul>
-      {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: offeredWays(metric.sources, await teamsOffered(actor.workspaceId)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} />}
+      {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: offeredWays(metric.sources, await teamsOffered(actor.workspaceId)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} invite={invite} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}
       {(canEdit || tokens.some((t) => t.feed)) && (
         <div className="mt-5 border-t border-border pt-4">
@@ -110,7 +116,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
             ))}
             {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}
           </ul>
-      {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} />}
+      {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} make={makeFeed} />}
         </div>
       )}
     </section>
