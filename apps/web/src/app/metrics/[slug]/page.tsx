@@ -78,6 +78,7 @@ import { Person } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { MetricWorkspace } from "./workspace";
 import { MetricToolbar } from "./metric-toolbar";
+import { WhereUsedTab } from "./where-used-tab";
 import { recordingOffer } from "@ziffr/core/record-own-value";
 import { lastCheckInNote } from "@ziffr/core/value-notes";
 import { ratingCheckIn } from "@ziffr/ee-goals";
@@ -106,6 +107,7 @@ const TABS = [
   { id: "overview", label: "Overview" },
   { id: "targets", label: "Targets" },
   { id: "history", label: "History" },
+  { id: "where-used", label: "Where used" },
   { id: "settings", label: "Settings" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -157,8 +159,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   if (!metric || !visible.has(metric.id)) notFound();
   // A Rating's Targets tab holds its one Target, a Step to reach (spec 0122), not targets by period.
   const rating = metric.kind === "rating";
-  const tabs = TABS;
-  const tab = asked;
+  // A Guest gets no Where used tab (spec 0120; the core refuses them too).
+  const tabs = actor.role === "guest" ? TABS.filter((t) => t.id !== "where-used") : TABS;
+  const tab: Tab = tabs.some((t) => t.id === asked) ? asked : "overview";
   // Links inside a tab keep the tab; everything else about the page is in its own parameter.
   const at = (extra: Record<string, string> = {}) => `?${new URLSearchParams({ ...(tab === "overview" ? {} : { tab }), ...extra })}`;
   const peopleById = Object.fromEntries(people.map((p) => [p.id, p]));
@@ -306,7 +309,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
   return (
     // The whole page is the reading column, so header, tabs and cards end at the same edge. History keeps the full width: its two tables stand side by side.
-    <div className={tab === "history" ? undefined : "layout-reading"}>
+    <div className={tab === "history" || tab === "where-used" ? undefined : "layout-reading"}>
       {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} />}
       <DetailPage {...header}>
 
@@ -341,6 +344,12 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       {tab === "targets" && (rating
         ? <RatingTargetCard metricId={metric.id} scale={metric.scale} polarity={metric.polarity} targetMin={metric.target_min} targetMax={metric.target_max} canEdit={canEdit} ownerName={ownerName} />
         : <NumberTargets metric={shown} numberStyle={numberStyle} kind={kind} targets={tSeries} projections={pSeries} canEdit={canEdit} yearStart={yearStart} today={today} ownerName={ownerName} />)}
+
+      {tab === "where-used" && (
+        <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>
+          <WhereUsedTab actor={actor} metricId={metric.id} slug={metric.slug} />
+        </Suspense>
+      )}
 
       {tab === "history" && (
         <Suspense fallback={<div className="stock h-80 rounded-[var(--radius-card)]" aria-hidden />}>

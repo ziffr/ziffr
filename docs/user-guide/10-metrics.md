@@ -320,7 +320,7 @@ A Rating asks "How is this going, and what changed?" once a week unless you chos
 
 The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description, with [the buttons](#the-buttons-at-the-top) beside them. Under it, **How it is defined** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula.
 
-Then come four tabs: **Overview**, **Targets**, **History** and **Settings**. On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
+Then come five tabs: **Overview**, **Targets**, **History**, **Where used** and **Settings** (a Guest sees no **Where used**). On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
 
 A Metric with no values says so where its chart would be. If you submit it on the web form, the page says "The line appears after your first value." and offers **Record today's value** (**Record a value** for a Metric that is not daily).
 
@@ -535,6 +535,20 @@ The question never says why it is asked.
 | **Record a value**, **Fill in for …** | Under the result, in the panel | Type, then **Save note** |
 
 A message with several numbers asks one question for all of them: reply "1: your words" with the number of the one you mean. "no", "thanks" or "-" alone saves nothing and closes the question. The field under a form's result takes one note, for a day, on the value just sent; if that value has been replaced meanwhile, your words are filed in the history under it. For a locked period your words travel with the proposed Correction and become the note only if it is accepted. Programs, Feeds and pasted values are never asked.
+
+## The Where used tab
+
+**Where used** shows one chart, **Where it comes from and where it goes**, so you can see what depends on a number before you change, hide, archive or delete it. Read it from left to right:
+
+1. **Where its numbers come from:** how values arrive (people are asked, a Feed, a Connection, an Import, an Access Key, a Workflow) and, for a calculated Metric, the Metrics it is calculated from. **Show its inputs** under one of them goes a step further back.
+2. The Metric itself.
+3. The Metrics calculated from it, up to four steps on.
+4. Where it is shown: Dashboards with the widgets that draw it, analyses, your Alerts and your Analysis Canvas, Heads-ups.
+5. Decks that draw it, and Offers to other Workspaces.
+
+Click a box to open it. On a phone the same chart is a list from top to bottom, indented step by step; a box further on says what it is fed by.
+
+You see names only for what you may see. Anything else stays as a grey box with its kind (and how many there are), so the path is never broken; it says "in another Workspace" where that applies. A Metric that is hidden from lists is marked **Hidden**. A very large chart stops at 200 boxes and says how many more there are, with links to the lists of Metrics, Dashboards and Decks. You can open the tab 30 times a minute; after that it asks you to slow down a little.
 
 ## The Settings tab
 
