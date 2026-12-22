@@ -75,3 +75,12 @@ export function placesUntil(own: Place[], month: string): Place[] {
   const before = monthBefore(month);
   return own.filter((p) => p.from < month).map((p) => (p.last === null || p.last > before ? { ...p, last: before } : p));
 }
+
+/** The items of a tree in a month, each under its parent, siblings by name, with its level (1 is the top). */
+export function treeIn<I extends { id: string; name: string }>(tree: { items: I[]; places: Place[] }, month: string): { item: I; level: number }[] {
+  const parents = new Map(placesIn(tree.places, month).map((p) => [p.itemId, p.parentId]));
+  const byName = tree.items.filter((i) => parents.has(i.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const under = (parent: string | null, level: number): { item: I; level: number }[] =>
+    byName.filter((i) => parents.get(i.id) === parent).flatMap((item) => [{ item, level }, ...under(item.id, level + 1)]);
+  return under(null, 1);
+}

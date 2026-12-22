@@ -1,0 +1,67 @@
+// One Hierarchy as it stands in a month (spec 0131; GLOSSARY: Hierarchy, Hierarchy Item), with adding, moving and ending
+// items from a month on. Only an Owner or Admin finds the page; the core decides again on every read and change.
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FormPage } from "@/components/page-templates";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PHONE_BUTTON_SM } from "@/app/setup/phone";
+import { isDemo } from "@/lib/auth";
+import { currentActor } from "@/lib/viewer";
+import { Refused } from "@ziffr/core/actor";
+import { featureAccess } from "@ziffr/core/feature-access";
+import { getHierarchy, hierarchyPeople, mayUseHierarchies, monthOf, treeIn } from "@ziffr/ee-hierarchies";
+import { ChangeTree } from "./change";
+
+export default async function HierarchyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ month?: string }> }) {
+  const [demo, actor, { id }, query] = await Promise.all([isDemo(), currentActor(), params, searchParams]);
+  if (demo || !mayUseHierarchies(actor)) notFound();
+  const [h, people, access] = await Promise.all([
+    getHierarchy(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
+    hierarchyPeople(actor),
+    featureAccess(actor, "hierarchies"),
+  ]);
+  // The month asked for, else this month, else the first month the tree has.
+  const first = h.places.map((p) => p.from).sort()[0];
+  const now = new Date().toISOString().slice(0, 8) + "01";
+  const month = monthOf(query.month) ?? (first && first > now ? first : now);
+  const rows = treeIn(h, month);
+  return (
+    <FormPage title={h.name} keepOnPhone sub={<Link href="/hierarchies" className="inline-flex min-h-11 items-center underline sm:min-h-0">All Hierarchies</Link>}>
+      <Card>
+        <CardContent className="space-y-4">
+          <form className="flex flex-wrap items-end gap-2">
+            <div className="space-y-1">
+              <Label htmlFor="month">As it stands in</Label>
+              <Input id="month" name="month" type="month" defaultValue={month.slice(0, 7)} />
+            </div>
+            <Button type="submit" variant="outline" className={PHONE_BUTTON_SM}>Show</Button>
+          </form>
+          {rows.length === 0
+            ? <p className="text-sm text-muted-foreground">No items in that month.</p>
+            : (
+              <ul className="space-y-1 text-sm">
+                {rows.map((r) => (
+                  <li key={r.item.id} style={{ paddingLeft: `${(r.level - 1) * 0.75}rem` }} className="break-words">
+                    <span className="font-medium">{r.item.name}</span> <span className="text-muted-foreground">{r.item.ownerName ?? "no owner"}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+        </CardContent>
+      </Card>
+      {access.value !== false && (
+        <ChangeTree
+          key={`${h.version}-${month}`}
+          hierarchy={{ id: h.id, version: h.version }}
+          month={month.slice(0, 7)}
+          items={rows.map((r) => ({ id: r.item.id, name: r.item.name }))}
+          people={people.map((p) => ({ id: p.id, name: p.name }))}
+          me={actor.personId!}
+        />
+      )}
+    </FormPage>
+  );
+}

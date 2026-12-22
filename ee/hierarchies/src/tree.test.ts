@@ -1,6 +1,6 @@
 // The rules of a Hierarchy's tree and of a tree file (GLOSSARY: Hierarchy, Hierarchy Item; spec 0131).
 import { describe, expect, it } from "vitest";
-import { HIERARCHY_LIMITS, monthOf, placesFrom, placesIn, placesUntil, treeProblem, type Place } from "./tree";
+import { HIERARCHY_LIMITS, monthOf, placesFrom, placesIn, placesUntil, treeIn, treeProblem, type Place } from "./tree";
 import { readTreeFile, TREE_FILE_TEMPLATE } from "./tree-file";
 
 const at = (itemId: string, parentId: string | null, from = "2026-01-01", last: string | null = null): Place => ({ itemId, parentId, from, last });
@@ -50,5 +50,13 @@ describe("a tree file", () => {
     expect(error("Item,Parent\nA,Z")).toContain("no row of its own");
     expect(error("Item,Parent\n" + Array.from({ length: 1001 }, (_, i) => `i${i},`).join("\n"))).toContain("at most 1,000 items");
     expect(error("Name\nA")).toContain("Item and Parent");
+  });
+});
+
+describe("a tree in a month", () => {
+  it("lists each item under its parent, siblings by name", () => {
+    const items = ["g", "z", "a", "c"].map((id) => ({ id, name: id }));
+    const places = [at("g", null), at("z", "g"), at("a", "g"), at("c", "z", "2026-05-01")];
+    expect(treeIn({ items, places }, "2026-01-01").map((r) => [r.item.id, r.level])).toEqual([["g", 1], ["a", 2], ["z", 2]]);
   });
 });
