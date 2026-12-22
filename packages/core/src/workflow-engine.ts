@@ -19,7 +19,8 @@ import { approvalWay } from "./approval-way";
 import { targetFor } from "./compare";
 import { dueDate, unusualReasons, workingPeriod } from "./workflow-rules";
 import { localTime } from "./workspace-clock";
-import { visibleMetricIds } from "./access";
+import { visibleMetricIds, visibleMetricIdsStrict } from "./access";
+import { cellValueHidden } from "./cell-sight";
 import { cellsAmong } from "./hierarchy-access";
 import { getMetrics } from "./workspace-data";
 import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./types";
@@ -456,17 +457,13 @@ async function seesMetric(ctx: Ctx, person: string): Promise<boolean> {
  * but only someone who sees the Metric: the Approval task shows its value, and neither of those two may be one of the
  * above. With nobody else at all, the step's choice decides (onValue): a Self-check by the submitter, or counting it
  * without Approval, never an Approval by the submitter nor by who entered it. A step that names nobody holds nothing back.
- * On a Hierarchy cell a named Approver must see it too: only Item Access shows its value (spec 0131), and naming
- * someone on a Workflow is not giving them that. */
+ * On a Hierarchy cell this is who is named, in place: who of them may be asked is `eligible`'s answer, so that a step
+ * keeps its position when somebody loses sight mid-round (spec 0131). */
 async function approversFor(ctx: Ctx, step: Extract<WorkflowStep, { type: "approve" }> | undefined, from: string, enteredBy: string | null = null): Promise<string[]> {
   if (!step?.approvers.length) return [];
   const left = (a: string | null | undefined) => Boolean(a) && a !== from && a !== enteredBy;
   // Named Approvers are chosen by the Workflow's owner for this purpose; only the fallback must already see the Metric.
-  let named = step.approvers.filter(left);
-  if (named.length && (await cellsAmong(ctx.ws, [ctx.m.id])).size) {
-    const sees = await Promise.all(named.map((person) => seesMetric(ctx, person)));
-    named = named.filter((_, i) => sees[i]);
-  }
+  const named = step.approvers.filter(left);
   if (named.length) return named;
   for (const candidate of [ctx.m.owner_id, ctx.wf.owner_id]) {
     if (!left(candidate)) continue;
@@ -475,6 +472,24 @@ async function approversFor(ctx: Ctx, step: Extract<WorkflowStep, { type: "appro
   }
   return [];
 }
+
+/** Which of these may be asked now. On a Hierarchy cell only who sees it: the task shows its value, and only Item Access
+ * gives that (naming someone on a Workflow does not). A failed read throws rather than pass anybody over. */
+async function eligible(ctx: Ctx, people: string[]): Promise<string[]> {
+  if (!people.length || !(await cellsAmong(ctx.ws, [ctx.m.id])).size) return people;
+  const metrics = await getMetrics(ctx.ws);
+  const sees = await Promise.all(people.map(async (p) => (await visibleMetricIdsStrict(ctx.ws, p, metrics)).has(ctx.m.id)));
+  return people.filter((_, i) => sees[i]);
+}
+
+/** Someone who no longer sees a Hierarchy cell decides nothing about its value (spec 0131). */
+async function assertStillSeesCell(ws: string, metricId: number, by: string): Promise<void> {
+  if (!(await cellsAmong(ws, [metricId])).size) return;
+  if (!(await visibleMetricIdsStrict(ws, by, await getMetrics(ws))).has(metricId)) throw new Error("You do not see this number any more. Ask for access on its item of the Hierarchy.");
+}
+
+/** The note of a period that waits because no named Approver of a cell sees it: never counted without one (spec 0131). */
+const NO_SIGHT_NOTE = "Waits for Approval: no Approver can see this number. Give one access on its item of the Hierarchy, then enter the value again.";
 
 /** Whether a period is history for a Workflow as of today: before the period it works on (the last one that ended),
  * in the workspace's own time zone. */
@@ -547,7 +562,7 @@ export async function valueOutlook(metricId: number, submitterId: string, entere
     check,
     every: approve?.values === "every",
     approves,
-    approver: approves ? ((await approversFor(ctx, approve, submitterId, enteredBy))[0] ?? null) : null,
+    approver: approves ? ((await eligible(ctx, await approversFor(ctx, approve, submitterId, enteredBy)))[0] ?? null) : null,
     working: workingPeriod(today, ctx.m.period, ctx.yearStart),
     yearStart: ctx.yearStart,
     ...(ctx.m.submission_rule === "add" ? { soFar: (period: string) => stillRunning(ctx.m, ctx.wf, period, today) } : {}),
@@ -679,10 +694,18 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     const t = targetFor(ctx.m, period, targets.filter((x) => typeof x.value === "number").map((x) => ({ period: x.period_start, value: x.value as number })));
     reasons = unusualReasons(ctx.m, Number(value.value), prev ? Number(prev.value) : undefined, before, check, ctx.yearStart, ctx.numberStyle, t);
   }
+  // A sender of a Hierarchy cell is told no number they may not see: no Self-check over a total others are in, and
+  // no reasons (they name an earlier value or a Target).
+  if (ctx.m.hierarchy_item_id) {
+    const blind = !(await eligible(ctx, [submitterId])).length;
+    const withheld = opts.withheld || (blind && reasons.length > 0) || (await cellValueHidden(ctx.ws, ctx.m, submitterId, period));
+    opts = { ...opts, withheld, withoutDetails: opts.withoutDetails || blind };
+  }
   // A step stored without the choice holds back Unusual Values only, as before the choice existed.
   const every = approve?.values === "every" && (!opts.imported || !(await beforeWorkingPeriod(ctx, period)));
   // Asked only when a value needs Approval: who sees the Metric is not cheap to work out.
-  const approvers = reasons.length || every ? await approversFor(ctx, approve, submitterId, value.entered_by) : [];
+  const named = reasons.length || every ? await approversFor(ctx, approve, submitterId, value.entered_by) : [];
+  const approvers = await eligible(ctx, named);
   // Read before the look for an Undo, so that a task its second look asks for is not among them.
   const earlier = await roundTasks(ctx);
   // Looked at again right before the tasks: none is closed or asked for a value that was undone meanwhile. The state is
@@ -690,6 +713,10 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   if (await undone()) return null;
   // A new value restarts approval: approval and Self-check tasks from an earlier round can no longer decide anything.
   await closeActions(ctx.ws, { ids: earlier }, { type: "workflow" }, "closed");
+  if (named.length && !approvers.length) {
+    if (!(await write({ state: "approval", approval_step: null, approval_action_id: null, approval_for: submitterId, note: NO_SIGHT_NOTE }))) return null;
+    return ["waits for approval: no Approver can see this number"];
+  }
   // Approval is needed, but the submitter is the only person who could give it. Never an Approval by them: the step
   // says whether they check it themselves (a Self-check, the default) or it counts without Approval, said in a note.
   if ((reasons.length || every) && approve?.approvers.length && !approvers.length) {
@@ -756,7 +783,7 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
       const next = await askApproval(ctx, approvers[1],
         (round) => requestApproval(ctx, approvers[1], submitterId, reasons, Number(value.value), opts.withheld, { ...round, row: { earlier_approvers: [by] } }),
         async (actionId) => {
-          return (await setStateIfSameValue(metricId, period, undos, approvedRecording, by, { state: "approval", approval_step: 1, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })) === "written";
+          return (await setStateIfSameValue(metricId, period, undos, approvedRecording, by, { state: "approval", approval_step: named.indexOf(approvers[1]), approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })) === "written";
         });
       if (!next.holder) return withdraw(next.actionId);
       await audit();
@@ -767,7 +794,7 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     // An Unusual Value waits for Approval: the Webhooks that chose it hear of the Metric and period, never of the value.
     const asked = await askApproval(ctx, approvers[0],
       (round) => requestApproval(ctx, approvers[0], submitterId, reasons, Number(value.value), opts.withheld, round),
-      async (actionId) => Boolean(await write({ state: "approval", approval_step: 0, approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })));
+      async (actionId) => Boolean(await write({ state: "approval", approval_step: named.indexOf(approvers[0]), approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })));
     if (!asked.holder) return withdraw(asked.actionId);
     // Queued after the state is set, so a send can never see the value as published.
     if (reasons.length) await queueWebhookEvent(ctx.ws, "value.unusual", { type: "workflow" }, { metricId, period });
@@ -1182,6 +1209,7 @@ async function decideByRange(ws: string, a: { id: number; metric_id: number; per
 export async function approve(ws: string, actionId: number, by: string, source: ChangeSource = FROM_APP, reason = "") {
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
+  await assertStillSeesCell(ws, a.metric_id, by);
   // A task of the Allowed range (no Workflow behind it) is decided by range-hold.ts, in one step under the period's lock.
   if (a.held_recording_id != null) return decideByRange(ws, a, by, "approve", String(reason ?? ""), source);
   const state = await getState(a.metric_id, a.period_start);
@@ -1195,6 +1223,12 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   // Nor a value one entered for someone else (spec 0046, GLOSSARY: Filled-in Value).
   if (value?.entered_by && by === value.entered_by) throw new Error("Nobody approves a value they entered. Ask someone else to approve it.");
   await mayStillDecide(ctx, state, a, by);
+  // The same people, in the same order, as when the round started: skipping the one the round is about (also when
+  // it began with an accepted Correction), not whoever submitted the latest value. Read before anything is written.
+  const named = await approversFor(ctx, approveStep(ctx.wf), from, value?.entered_by ?? null);
+  const done = [...(a.earlier_approvers ?? []), by];
+  const later = named.slice((state.approval_step ?? 0) + 1).filter((p) => !done.includes(p));
+  const approver = (await eligible(ctx, later))[0];
   // An Approval by somebody else ends the sender's Undo (GLOSSARY: Undo). Marked first: an Undo that comes before this
   // closes the task, so the claim below fails; one that comes after finds the mark.
   const { error: unmarked } = await db().from("value_recordings").update({ approved_at: new Date().toISOString() })
@@ -1209,16 +1243,17 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Approved." }]);
   // Here, not in the Actor's wrapper: approvals also arrive as replies through a Connector (threads.ts).
   await recordAudit(ws, by, { kind: "approval.given", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, step: (state.approval_step ?? 0) + 1, entered_by: value?.entered_by ?? null } });
-  // The same people, in the same order, as when the round started: skipping the one the round is about (also when
-  // it began with an accepted Correction), not whoever submitted the latest value.
-  const approvers = await approversFor(ctx, approveStep(ctx.wf), from, value?.entered_by ?? null);
-  const next = (state.approval_step ?? 0) + 1;
-  if (next < approvers.length) {
+  if (approver) {
     // A round whose task was not asked by the one it is about withholds the value from them to the end.
-    const asked = await askApproval(ctx, approvers[next],
-      (round) => requestApproval(ctx, approvers[next], from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value), a.asker_id !== from, { ...round, row: { earlier_approvers: [...(a.earlier_approvers ?? []), by] } }),
-      async (nextAction) => { await setState(a.metric_id, a.period_start, { state: "approval", approval_step: next, approval_action_id: nextAction, approval_for: from, note: state.note }); return true; });
+    const asked = await askApproval(ctx, approver,
+      (round) => requestApproval(ctx, approver, from, (state.note ?? "").split("; ").filter(Boolean), Number(value?.value), a.asker_id !== from, { ...round, row: { earlier_approvers: done } }),
+      async (nextAction) => { await setState(a.metric_id, a.period_start, { state: "approval", approval_step: named.indexOf(approver), approval_action_id: nextAction, approval_for: from, note: state.note }); return true; });
     return `Approved; ${asked.holder} approves next.`;
+  }
+  // Later steps exist and nobody of them sees the cell: it waits, rather than counting with fewer Approvals.
+  if (later.length) {
+    await setState(a.metric_id, a.period_start, { state: "approval", approval_step: null, approval_action_id: null, approval_for: from, note: NO_SIGHT_NOTE });
+    return "Approved; it still waits, because no other Approver can see this number.";
   }
   const published = await publishDecided(ctx, actionId);
   if (!published) return "Approved; a newer value came in, and it is checked instead.";
@@ -1236,6 +1271,7 @@ export async function sendBack(ws: string, actionId: number, by: string, comment
   if (!comment) throw new Error("Say what they should check.");
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
+  await assertStillSeesCell(ws, a.metric_id, by);
   if (a.held_recording_id != null) return void (await decideByRange(ws, a, by, "reject", comment, source, batch));
   const current = await getState(a.metric_id, a.period_start);
   if (current?.state !== "approval" || current.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");

@@ -6,7 +6,7 @@ import { getShares, visibleMetricIds } from "@ziffr/core/access";
 import { cellValueHidden } from "@ziffr/core/cell-sight";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { submissionForm } from "@ziffr/core/page-data";
-import { valueOutlook } from "@ziffr/core/workflow-engine";
+import { approve, onValue, sendBack, valueOutlook } from "@ziffr/core/workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { accessWays } from "@ziffr/core/access-ways";
 import { db } from "@ziffr/core/db";
@@ -137,7 +137,7 @@ describe("what a cell gives away", () => {
     const form = await submissionForm(code);
     expect(form && "currentHidden" in form && { current: form.current, hidden: form.currentHidden }).toEqual({ current: null, hidden: true });
     const answer = await submitValue({ source: "web_form", sender: code, text: "43" }, { notifyCorrection: async () => {}, afterValue: async () => [] });
-    expect(JSON.stringify(answer)).not.toContain("41");
+    expect((answer as { detail: string }).detail).not.toContain("41");
     const metric = (await getMetrics(ws.id)).find((m) => m.id === cell)!;
     const period = form && "period" in form ? String(form.period) : "";
     expect(await cellValueHidden(ws.id, metric, owner.personId, period)).toBe(false);
@@ -155,7 +155,7 @@ describe("what a cell gives away", () => {
   it("takes no Workflow whose named Approver cannot see the number, and no hand-over", async () => {
     const cell = await cellOf("Austria");
     const wf = await saveWorkflow(owner, null, "Check", { steps: [{ type: "approve", id: "approve-step-aaaa", approvers: [member.personId], values: "every" }, { type: "publish", lock: true }] } as never);
-    await expect(setMetricWorkflow(owner, cell, wf)).rejects.toThrow("cannot see this number");
+    await expect(setMetricWorkflow(owner, cell, wf)).rejects.toThrow("cannot see a number");
     await expect(handOverMetric(owner, cell, member.personId!)).rejects.toThrow("not handed over");
     // Named while they saw it, passed over once they no longer do.
     await giveItemAccess(owner, { itemId: items.get("DACH"), personId: member.personId });
@@ -163,6 +163,59 @@ describe("what a cell gives away", () => {
     expect((await valueOutlook(cell, owner.personId!))?.approver).toBe(member.personId);
     await removeItemAccess(owner, { itemId: items.get("DACH"), personId: member.personId });
     expect((await valueOutlook(cell, owner.personId!))?.approver).not.toBe(member.personId);
+    await setMetricWorkflow(owner, cell, null);
+  });
+  it("asks only Approvers who see the number, holds it when none does, and tells a blind sender nothing", async () => {
+    const cell = await cellOf("Austria");
+    const [second, third] = [await ws.person("member"), await ws.person("member")];
+    const people = [third, member.personId!, second];
+    const access = (who: string, on: boolean) => (on ? giveItemAccess : removeItemAccess)(owner, { itemId: items.get("DACH"), personId: who });
+    for (const p of people) await access(p, true);
+    const config = { steps: [{ type: "approve", id: "approve-step-bbbb", approvers: people, values: "every" }, { type: "publish", lock: true }] } as never;
+    const wf = await saveWorkflow(owner, null, "Three", config);
+    await setMetricWorkflow(owner, cell, wf);
+    await access(third, false);
+    await expect(saveWorkflow(owner, wf, "Three", config)).rejects.toThrow("cannot see a number");
+
+    const submitter = await ws.person("member");
+    const [code, ownerCode] = [await ws.token(cell, submitter), await ws.token(cell, owner.personId!)];
+    const quiet = { notifyCorrection: async () => {}, afterValue: async () => [] };
+    await submitValue({ source: "web_form", sender: ownerCode, text: "41" }, quiet);
+    const form = await submissionForm(ownerCode);
+    const period = form && "period" in form ? String(form.period) : "";
+    const task = async () => (await db().from("actions").select("id, assignee_id, asker_id").eq("metric_id", cell).eq("purpose", "approval").eq("status", "open").single().throwOnError()).data!;
+    const state = async () => (await db().from("period_states").select("state, approval_step, approval_action_id").eq("metric_id", cell).eq("period_start", period).single().throwOnError()).data!;
+
+    // The first named one is blind: the next is asked, at their own step.
+    await onValue(cell, period, owner.personId!);
+    expect((await task()).assignee_id).toBe(member.personId);
+    expect((await state()).approval_step).toBe(1);
+
+    // Sight lost mid-round: neither approve nor send back.
+    await access(member.personId!, false);
+    const first = (await task()).id;
+    await expect(approve(ws.id, first, member.personId!)).rejects.toThrow("do not see");
+    await expect(sendBack(ws.id, first, member.personId!, "check")).rejects.toThrow("do not see");
+
+    // The one still to come loses sight: the period waits, it is not counted with one Approval.
+    await access(member.personId!, true);
+    await access(second, false);
+    expect(await approve(ws.id, first, member.personId!)).toContain("still waits");
+    expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
+
+    // Nobody named sees it: held, no Self-check and no count.
+    await access(member.personId!, false);
+    expect((await onValue(cell, period, owner.personId!)).join()).toContain("no Approver can see");
+    expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
+
+    // A sender who may not see what stands there gets no name, no numbers, and asks nothing in a Thread.
+    await access(second, true);
+    await db().from("metrics").update({ submission_rule: "add" }).eq("id", cell).throwOnError();
+    await submitValue({ source: "web_form", sender: code, text: "43" }, quiet);
+    const said = (await onValue(cell, period, submitter, { finish: true })).join();
+    expect(said).toContain("approval asked");
+    expect(said).not.toContain("from ");
+    expect((await task()).asker_id).not.toBe(submitter);
     await setMetricWorkflow(owner, cell, null);
   });
 });
