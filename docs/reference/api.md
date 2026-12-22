@@ -677,7 +677,7 @@ The Metric's values for the periods from `from` to `to` (first days, both includ
 | `items[].source` | string or null | yes | The Source it arrived through, such as web_form, mail, slack, telegram or api; null for a Derived Metric. |
 | `items[].entered_by` | string or null | no | Read only: the id of the person who entered the value for its submitter (a Filled-in Value, see GLOSSARY), null when the submitter entered it. Always null when the key's creator is a Guest. Values cannot be entered for someone else through the API. |
 | `items[].entered_by_name` | string or null | no | Their name; null with `entered_by`. |
-| `items[].forecast` | boolean | no | Only on a forecast: given before its period began, which is not over yet. It is no actual and is not judged against the target. |
+| `items[].forecast` | boolean | no | Only on a forecast: given before its period began, and not yet replaced by an actual value, also once the period is over. It is no actual and is not judged against the target. |
 | `items[].so_far` | boolean | no | Only on a running total that is not final yet (GLOSSARY: Submission Rule): a Metric that adds up all values, before the period's Due Date. The number can still grow. |
 | `items[].target_min` | number or null | yes | The low end of the target that applied to this period: its Target Series value where it has one (for a Metric where lower is better, that value is the high end instead), else the Metric's Target Range. null: none. Always null on a Condensed Value. |
 | `items[].target_max` | number or null | yes | The high end of the target that applied to this period, as target_min says. |
