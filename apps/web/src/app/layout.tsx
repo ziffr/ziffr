@@ -229,7 +229,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const organisationNames = demo ? null : await organisationNamesOfWorkspaces(workspaces).catch(() => null);
   // The person's own Practice Workspace while it is still being made: left out of the list above, so the switcher says so (their own only).
   const practiceMaking = await practiceBeingMade(person, demo, visit);
-  const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
+  const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(w.practice ? { practice: true } : {}), ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
   // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
   const showcase = await showcaseShell(visit);
   const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };

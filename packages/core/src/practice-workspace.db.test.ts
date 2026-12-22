@@ -148,7 +148,7 @@ describe("making a Practice Workspace", () => {
     const { actor, id: me, w } = await person();
     const made = await makePracticeWorkspace(actor);
     const { data: row } = await db().from("workspaces").select("name, practice_for, importing_at").eq("id", made).single();
-    expect(row).toEqual({ name: "Practice Workspace", practice_for: me, importing_at: null });
+    expect(row).toEqual({ name: "Nordwind Demo", practice_for: me, importing_at: null });
     expect((await practiceWorkspaceState(actor)).workspace).toMatchObject({ id: made, ready: true });
     await expect(makePracticeWorkspace(actor)).rejects.toThrow(/already/);
 

@@ -79,9 +79,10 @@ export async function checkChosenOrganisation(personId: string, organisationId: 
 }
 
 /** For the Workspace switcher: the Organisation name of each of the person's Workspaces, but only when they are in more than one
- * Organisation (else null: the switcher shows no name). A Guest's Workspace is left out, as a Guest may not read it. */
-export async function organisationNamesOfWorkspaces(workspaces: { id: string; role: string }[]): Promise<Map<string, string> | null> {
-  const ids = workspaces.filter((w) => w.role !== "guest").map((w) => w.id);
+ * Organisation that holds a real Workspace (else null: the switcher shows no name). A Practice Workspace and its personal
+ * Organisation never count and get no name. A Guest's Workspace is left out, as a Guest may not read it. */
+export async function organisationNamesOfWorkspaces(workspaces: { id: string; role: string; practice?: boolean }[]): Promise<Map<string, string> | null> {
+  const ids = workspaces.filter((w) => w.role !== "guest" && !w.practice).map((w) => w.id);
   if (ids.length < 2 || !(await installationIsHosted())) return null;
   const { data, error } = await db().from("workspaces").select("id, organisations(id, name, implicit)").in("id", ids);
   if (error) return null;

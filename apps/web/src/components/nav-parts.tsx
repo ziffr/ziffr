@@ -1,9 +1,9 @@
 "use client";
 // What the sidebar and its phone sheet share (spec 0036; GLOSSARY: Workspace, Demo Mode): the main destinations, the
-// person's own pages, the Workspace list with the demo, and the phone sheet's account row.
+// person's own pages, the Workspace list, and the phone sheet's account row.
 import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
-import { ArrowLeftRight, Building2, ChevronRight, FlaskConical, LogOut, Plus } from "lucide-react";
+import { ArrowLeftRight, Building2, ChevronRight, LogOut, Plus } from "lucide-react";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { MenuRow } from "@/components/ui/tab-bar";
 import { Spinner } from "@/components/ui/spinner";
@@ -36,11 +36,8 @@ export const YOU: NavItem[] = [
 
 /** The signed-in person; null in the demo, where `demo` holds its controls instead. `installationAdmin` adds the
  * Installation settings to their menu (spec 0025), `plan` adds Plan and billing (Owners and Admins); the pages check again. `demo` is true where this Ziffr offers the
- * demo: it is then listed under their workspaces, set apart by a line, as one more place to switch to. */
-export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string }[]; current: string; practiceMaking?: boolean; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean; plan?: boolean; showcase?: { name: string; people: { id: string; name: string; role: string; workspace: string }[]; current: string } };
-
-/** The shared, read-only demo, as it is named under a person's workspaces. */
-const DEMO_ENTRY = { href: "/demo", label: "The demo", hint: "read-only, shared" };
+ * demo (the switcher does not list it: every person has a Practice Workspace; /demo still opens it). */
+export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string; practice?: boolean }[]; current: string; practiceMaking?: boolean; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean; plan?: boolean; showcase?: { name: string; people: { id: string; name: string; role: string; workspace: string }[]; current: string } };
 
 /** The Installation's page, for Installation Admins only. */
 export const INSTALLATION: NavItem = { href: "/installation", label: "Installation settings" };
@@ -57,12 +54,12 @@ export function GuideLink({ href, className, children }: { href: string; classNa
 export function PracticeMakingRow() {
   return (
     <MenuRow icon={<Spinner />} disabled aria-disabled="true">
-      <span className="min-w-0 text-left leading-tight"><span className="block truncate">Practice Workspace</span><span className="block truncate text-xs text-muted-foreground">Being set up, a few moments</span></span>
+      <span className="min-w-0 text-left leading-tight"><span className="block truncate">Nordwind Demo</span><span className="block truncate text-xs text-muted-foreground">Being set up, a few moments</span></span>
     </MenuRow>
   );
 }
 
-/** The phone More sheet's Workspace row: shows the current Workspace and opens the list to switch to another, the demo where offered, or start a new one. */
+/** The phone More sheet's Workspace row: shows the current Workspace and opens the list to switch to another, or start a new one. */
 export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -79,8 +76,6 @@ export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
             <li key={w.id}><MenuRow icon={pending && opening === w.id ? <Spinner /> : <ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => { setOpening(w.id); start(async () => { told(await switchWorkspace(w.id)); }); }}>{pending && opening === w.id ? <span role="status" className="truncate">Opening {w.name}…</span> : <span className="truncate">{w.name}</span>}{w.organisation && !(pending && opening === w.id) && <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{w.organisation}</span>}</MenuRow></li>
           ))}
           {account.practiceMaking && <li><PracticeMakingRow /></li>}
-          {/* The demo is not one of their workspaces, but it is switched to the same way. */}
-          {account.demo && !account.showcase && <li><MenuRow render={<a href={DEMO_ENTRY.href} />} icon={<FlaskConical aria-hidden />}>{DEMO_ENTRY.label}<span className="ml-auto text-xs text-muted-foreground">{DEMO_ENTRY.hint}</span></MenuRow></li>}
           {/* A plain link: one more Workspace gets a frame without this one's names (spec 0093), so the page is loaded anew. */}
           {!account.showcase && <li><MenuRow render={<a href="/first-steps?another=1" />} icon={<Plus aria-hidden />}>New workspace</MenuRow></li>}
         </ul>
@@ -104,10 +99,11 @@ export function PhoneSignOut({ showcase }: { showcase?: Account["showcase"] } = 
   return <li className="mt-2 border-t border-border pt-2"><MenuRow icon={<LogOut aria-hidden />} disabled={pending} onClick={() => start(() => signOut())}>Sign out</MenuRow></li>;
 }
 
-/** The Workspace list of a menu: pick one to switch to it, and under a line the demo where this Ziffr offers it; then a
- * line before what follows. Nothing when there is only one Workspace and no demo. */
+/** The Workspace list of a menu: pick one to switch to it; then a line before what follows. Organisation names stand above
+ * their Workspaces only when the person is in more than one Organisation with a real Workspace; the Practice Workspace comes
+ * last with no name above it. Nothing when there is only one Workspace. */
 export function WorkspaceChoices({ account, start, onOpening }: { account: Account; start: (action: () => Promise<void>) => void; onOpening?: (name: string) => void }) {
-  if (account.workspaces.length <= 1 && !account.demo && !account.practiceMaking) return null;
+  if (account.workspaces.length <= 1 && !account.practiceMaking) return null;
   return (
     <>
       <DropdownMenuGroup>
@@ -116,22 +112,14 @@ export function WorkspaceChoices({ account, start, onOpening }: { account: Accou
           {account.workspaces.map((w, i) => (
             <Fragment key={w.id}>
               {/* The Organisation's name above its Workspaces, only for a person in more than one Organisation. */}
+              {/* The Practice Workspace is a group of its own: a line sets it apart from Organisations that have a name above them. */}
+              {w.practice && account.workspaces[i - 1]?.organisation && <DropdownMenuSeparator />}
               {w.organisation && w.organisation !== account.workspaces[i - 1]?.organisation && <p className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{w.organisation}</p>}
               <DropdownMenuRadioItem value={w.id}>{w.name}</DropdownMenuRadioItem>
             </Fragment>
           ))}
         </DropdownMenuRadioGroup>
-        {account.practiceMaking && <DropdownMenuItem disabled className="min-h-11"><Spinner /><span className="min-w-0 leading-tight"><span className="block truncate">Practice Workspace</span><span className="block truncate text-xs text-muted-foreground">Being set up, a few moments</span></span></DropdownMenuItem>}
-        {/* The demo is not one of their workspaces: a line sets it apart, but it is switched to the same way. */}
-        {account.demo && !account.showcase && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem render={<a href={DEMO_ENTRY.href} />}>
-              <span>{DEMO_ENTRY.label}</span>
-              <span className="ml-auto text-xs text-muted-foreground">{DEMO_ENTRY.hint}</span>
-            </DropdownMenuItem>
-          </>
-        )}
+        {account.practiceMaking && <DropdownMenuItem disabled className="min-h-11"><Spinner /><span className="min-w-0 leading-tight"><span className="block truncate">Nordwind Demo</span><span className="block truncate text-xs text-muted-foreground">Being set up, a few moments</span></span></DropdownMenuItem>}
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
     </>
