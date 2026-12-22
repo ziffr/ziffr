@@ -27,7 +27,8 @@
       "ignore": ["src/components/ui/**", "public/fonts/*/font.css"],
       // eslint-config-next is loaded by name through FlatCompat (eslint.config.mjs); flag-icons is the source of the
       // flags copied into public/flags (NOTICE), kept so its version and licence stay on record.
-      "ignoreDependencies": ["eslint-config-next", "flag-icons"]
+      // ssh2 is the core's (sftp-put.ts); next.config.ts leaves it out of the bundle, so the app must resolve it itself.
+      "ignoreDependencies": ["eslint-config-next", "flag-icons", "ssh2"]
     },
     "apps/docs": {
       // The docs site (#551): scripts/sync.mjs reads landing.mdx as text and copies it into the content folder.
