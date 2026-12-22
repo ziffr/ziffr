@@ -2,17 +2,19 @@
 // it, cut to the person who asks. The graph is gathered whole (metric-flow-gather.ts) and cut HERE, before anything leaves the core: a box
 // the person may not see carries a kind and a count, no name, no id and no link, and box ids are made up for each answer. Who may see each
 // kind is decided by the functions that decide it elsewhere; there is no second rule.
-import { Forbidden, type Actor } from "./actor";
+import { randomInt } from "node:crypto";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { visibleSight } from "./access";
 import { submittingKeyNames } from "./access-keys";
 import { workflowFacts } from "./api-metric-workflow";
 import { db } from "./db";
 import { feedChoices } from "./feeds";
+import { admitPaced, type Pace } from "./form-pace";
 import { SOURCE_LABEL } from "./format";
 import { listHeadsUps } from "./heads-ups";
 import { gatherFlow, type FlowKind, type Gathered, type GatheredNode } from "./metric-flow-gather";
 import { readOfferedNames } from "./offered-metrics";
-import { listOffersOfMetric } from "./offers";
+import { offerTargetsTold } from "./offers";
 import { openRows } from "./sealed-columns";
 import type { WidgetSettings } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
@@ -22,6 +24,12 @@ export { FLOW_STEPS, type FlowKind } from "./metric-flow-gather";
 
 /** The most boxes one answer holds. */
 export const FLOW_BOXES = 200;
+
+/** How often one person may ask in a minute, in one process: each ask reads a whole Organisation. */
+export const FLOW_PER_MINUTE = 30;
+/** How many of one person's asks may be under way at once. */
+const FLOW_AT_ONCE = 2;
+const paces = new Map<string, Pace>();
 
 /** One box of the chart. `id` means nothing outside this answer. */
 export type FlowNode = {
@@ -48,8 +56,9 @@ export type FlowNode = {
   widgets?: string[];
 };
 
-/** A Metric's Where used: boxes, the lines between them, and how many boxes the limits left out. */
-export type MetricFlow = { nodes: FlowNode[]; edges: { from: string; to: string }[]; more: number };
+/** A Metric's Where used: boxes, the lines between them, and how many boxes the limits left out. `truncated`: the search stopped
+ * early, so there is more than `more` counts. */
+export type MetricFlow = { nodes: FlowNode[]; edges: { from: string; to: string }[]; more: number; truncated?: true };
 
 /** A box as it is cut, still carrying its gathering key. */
 export type CutNode = Omit<FlowNode, "id"> & { key: string };
@@ -59,9 +68,13 @@ export function collapseUnseen(nodes: CutNode[], edges: [string, string][]): { n
   for (;;) {
     const into = new Map<string, string>();
     const first = new Map<string, CutNode>();
+    const before = new Map<string, string[]>();
+    const after = new Map<string, string[]>();
+    const index = (map: Map<string, string[]>, at: string, other: string) => { const list = map.get(at); if (list) list.push(other); else map.set(at, [other]); };
+    for (const [from, to] of edges) { index(before, to, from); index(after, from, to); }
     for (const n of nodes) {
       if (!n.unseen) continue;
-      const like = JSON.stringify([n.column, n.step, n.kind, n.elsewhere, n.workspaceName, edges.filter(([, to]) => to === n.key).map(([from]) => from).sort(), edges.filter(([from]) => from === n.key).map(([, to]) => to).sort()]);
+      const like = JSON.stringify([n.column, n.step, n.kind, n.elsewhere, n.workspaceName, before.get(n.key)?.sort() ?? [], after.get(n.key)?.sort() ?? []]);
       const kept = first.get(like);
       if (!kept) { first.set(like, n); continue; }
       kept.count += n.count;
@@ -73,45 +86,74 @@ export function collapseUnseen(nodes: CutNode[], edges: [string, string][]): { n
   }
 }
 
-/** Keeps the boxes nearest the Metric, up to `FLOW_BOXES`, numbers them, and counts what was left out. */
+/** Keeps the boxes nearest the Metric, up to `FLOW_BOXES`, numbers them, and counts what was left out. Within a column and step,
+ * named boxes come first and unseen ones by kind, count and what feeds them, never by the order of their database ids. */
 export function boundFlow(nodes: CutNode[], edges: [string, string][], beyond: number, limit = FLOW_BOXES): MetricFlow {
   const near = [2, 1, 3, 4, 5];
-  const ordered = [...nodes].sort((a, b) => near.indexOf(a.column) - near.indexOf(b.column) || (a.step ?? 0) - (b.step ?? 0));
+  const place = (a: CutNode, b: CutNode) => near.indexOf(a.column) - near.indexOf(b.column) || (a.step ?? 0) - (b.step ?? 0) || Number(Boolean(a.unseen)) - Number(Boolean(b.unseen));
+  const before = new Map<string, string[]>();
+  for (const [from, to] of edges) before.set(to, [...(before.get(to) ?? []), from]);
+  // Unseen boxes are shuffled first, so what still ties after sorting says nothing either.
+  const shuffled = nodes.filter((n) => n.unseen);
+  for (let i = shuffled.length - 1; i > 0; i--) { const j = randomInt(i + 1); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+  const ordered = [...nodes.filter((n) => !n.unseen), ...shuffled].sort(place);
+  const at = new Map<string, number>();
+  // One group at a time, so that what feeds a box is mostly placed already.
+  for (let start = 0, end = 0; start < ordered.length; start = end) {
+    while (end < ordered.length && !place(ordered[start], ordered[end])) end++;
+    if (ordered[start].unseen) {
+      const fed = (n: CutNode) => (before.get(n.key) ?? []).map((k) => at.get(k) ?? ordered.length).sort((a, b) => a - b).join();
+      const group = ordered.slice(start, end).sort((a, b) => a.kind.localeCompare(b.kind) || a.count - b.count || fed(a).localeCompare(fed(b)));
+      ordered.splice(start, group.length, ...group);
+    }
+    for (let i = start; i < end; i++) at.set(ordered[i].key, i);
+  }
   const kept = ordered.slice(0, limit);
-  const id = new Map(kept.map((n, i) => [n.key, `n${i + 1}`]));
+  const lines = edges.flatMap(([a, b]) => { const from = at.get(a), to = at.get(b); return from !== undefined && to !== undefined && from < limit && to < limit ? [[from, to]] : []; });
   return {
-    nodes: kept.map(({ key, ...n }) => ({ id: id.get(key)!, ...n })),
-    edges: edges.flatMap(([a, b]) => (id.has(a) && id.has(b) ? [{ from: id.get(a)!, to: id.get(b)! }] : [])),
+    nodes: kept.map((box, i) => {
+      const n: Omit<CutNode, "key"> & { key?: string } = { ...box };
+      delete n.key;
+      return { id: `n${i + 1}`, ...n };
+    }),
+    edges: lines.sort(([a, b], [c, d]) => a - c || b - d).map(([a, b]) => ({ from: `n${a + 1}`, to: `n${b + 1}` })),
     more: beyond + ordered.slice(limit).reduce((sum, n) => sum + n.count, 0),
   };
 }
 
 /** Where a Metric's numbers come from and where it is used, as this person may see it. For a Member, Admin or Owner signed in as
- * themselves who may see the Metric (or set its Hidden switch). A Guest, an Access Key and anything acting through one get nothing, and
- * every refusal reads the same, naming nothing. */
+ * themselves who may see the Metric. A Guest, an Access Key and anything acting through one get nothing, and every refusal reads
+ * the same, naming nothing. Paced per person (`FLOW_PER_MINUTE`). */
 export async function metricFlow(actor: Actor, metricId: number): Promise<MetricFlow> {
   if (actor.key || actor.viaKey || !Number.isSafeInteger(metricId)) throw new Forbidden();
+  const pace = admitPaced(paces, [{ key: `${actor.workspaceId} ${actor.personId}`, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 }], Date.now());
+  if (!pace.ok) throw new Refused(pace.message);
+  try {
+    return await asked(actor, metricId);
+  } finally {
+    pace.done();
+  }
+}
+
+async function asked(actor: Actor, metricId: number): Promise<MetricFlow> {
   const ws = actor.workspaceId;
   const me = actor.personId;
   // The role as it is stored now, never as the Actor claims it.
   const role = (await memberRows(ws, true)).find((m) => m.user_id === me)?.role;
   if (role !== "owner" && role !== "admin" && role !== "member") throw new Forbidden();
   const metrics = await getMetrics(ws);
-  const centre = metrics.find((m) => m.id === metricId);
-  if (!centre) throw new Forbidden();
+  // Sight first, so a Metric that is missing and one the person does not see take the same path.
   const { seen, dashboards, decks } = await visibleSight(ws, me, metrics);
-  // A hidden Metric is also shown to those who may set its switch (spec 0119).
-  const sees = (m: (typeof metrics)[number]) => seen.has(m.id) || (Boolean(m.hidden_from_lists) && (role === "owner" || m.owner_id === me));
-  if (!sees(centre)) throw new Forbidden();
+  const centre = metrics.find((m) => m.id === metricId);
+  if (!centre || !seen.has(centre.id)) throw new Forbidden();
   const graph = await gatherFlow(metricId);
   if (!graph) throw new Forbidden();
-  return cut(actor, role, graph, { metrics, centre, sees, seen, dashboards, decks });
+  return cut(actor, role, graph, { metrics, centre, seen, dashboards, decks });
 }
 
 type Sight = {
   metrics: Awaited<ReturnType<typeof getMetrics>>;
   centre: Awaited<ReturnType<typeof getMetrics>>[number];
-  sees: (m: Awaited<ReturnType<typeof getMetrics>>[number]) => boolean;
   seen: Set<number>;
   dashboards: Awaited<ReturnType<typeof visibleSight>>["dashboards"];
   decks: Awaited<ReturnType<typeof visibleSight>>["decks"];
@@ -124,32 +166,24 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   const own = (n: GatheredNode) => n.workspaceId === ws;
 
   // Offers: a target is named only to those the Offers list names it to.
-  const offers = new Map<string, string>();
-  const targets = new Map<string, string>();
-  for (const n of graph.nodes) {
-    if (n.kind !== "metric" || !own(n) || !seen.has(n.ref as number)) continue;
-    for (const o of await listOffersOfMetric(actor, n.ref as number)) {
-      offers.set(o.id, o.targetName);
-      const box = graph.nodes.find((x) => x.kind === "offer" && x.ref === o.id);
-      if (box) targets.set(box.workspaceId, o.targetName);
-    }
-  }
+  const offers = await offerTargetsTold(actor, graph.nodes.flatMap((n) => (n.kind === "offer" ? [n.ref as string] : [])), { metrics, seen });
   // Offered inputs: named, with their Workspace, to whoever is served the offered number.
   const elsewhere = graph.nodes.filter((n) => n.kind === "metric" && n.column === 1 && !own(n)).map((n) => n.ref as number);
-  const offered = elsewhere.length ? await readOfferedNames(actor, elsewhere) : {};
+  const offered: Awaited<ReturnType<typeof readOfferedNames>> = {};
+  for (let at = 0; at < elsewhere.length; at += 200) Object.assign(offered, await readOfferedNames(actor, elsewhere.slice(at, at + 200)));
   const feeds = new Map((await feedChoices(actor)).map((f) => [f.id, f.name]));
-  const keys = seen.has(centre.id) && graph.nodes.some((n) => n.kind === "access-key") ? await submittingKeyNames(actor, centre.id) : {};
+  const keys = graph.nodes.some((n) => n.kind === "access-key") ? await submittingKeyNames(actor, centre.id) : {};
   const workflow = graph.nodes.some((n) => n.kind === "workflow") ? (await workflowFacts(actor, centre)).workflow : null;
 
   // Widget titles only for the Dashboards the person sees.
   const titled = graph.nodes.filter((n) => (n.kind === "dashboard" || n.kind === "analysis") && own(n));
   const widgetIds = titled.flatMap((n) => (n.kind === "analysis" ? [n.ref as number] : sight.dashboards.some((d) => d.id === n.ref) ? n.widgets ?? [] : []));
   type WidgetRow = { id: number; dashboard_id: number; title: string | null; metric_ids: number[] | null; settings: WidgetSettings | null };
-  let rows: WidgetRow[] = [];
-  if (widgetIds.length) {
-    const { data, error } = await db().from("widgets").select("id, dashboard_id, title, metric_ids, settings").eq("workspace_id", ws).in("id", widgetIds);
+  const rows: WidgetRow[] = [];
+  for (let at = 0; at < widgetIds.length; at += 200) {
+    const { data, error } = await db().from("widgets").select("id, dashboard_id, title, metric_ids, settings").eq("workspace_id", ws).in("id", widgetIds.slice(at, at + 200));
     if (error) throw new Error("Where this Metric is used could not be read. Try again in a moment.");
-    rows = (await openRows("widgets", ws, data)) as WidgetRow[];
+    rows.push(...((await openRows("widgets", ws, data)) as WidgetRow[]));
   }
   const widgets = new Map(rows.map((w) => [w.id, w]));
   // A title is free text and may name what the widget draws, so it is shown only when the person sees every Metric the widget names.
@@ -157,6 +191,10 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     const w = widgets.get(id);
     return w?.title && widgetMetricIds(w.metric_ids ?? [], w.settings ?? {}).every((m) => seen.has(m)) ? w.title : fallback;
   };
+
+  // A widget that names no Metric is a use only where it draws one the person sees: otherwise its line would tell them the Tag, Rating
+  // or period of a Metric they do not see.
+  const draws = (widget: number) => graph.byMatch.get(widget)?.some((id) => seen.has(id)) ?? true;
 
   const show = (n: GatheredNode): Partial<FlowNode> | null => {
     switch (n.kind) {
@@ -166,7 +204,7 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
           return named ? { name: named.name, workspaceName: named.source } : null;
         }
         const m = metrics.find((x) => x.id === n.ref);
-        return m && sight.sees(m) ? { name: m.name, link: { id: m.id, slug: m.slug }, ...(m.hidden_from_lists ? { hidden: true as const } : {}) } : null;
+        return m && seen.has(m.id) ? { name: m.name, link: { id: m.id, slug: m.slug }, ...(m.hidden_from_lists ? { hidden: true as const } : {}) } : null;
       }
       case "asked": return { name: "People are asked" };
       case "import": return { name: "Imported" };
@@ -179,7 +217,7 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
       case "workflow": return workflow && workflow.id === n.ref ? { name: workflow.name, link: { id: workflow.id } } : null;
       case "dashboard": {
         const d = own(n) ? sight.dashboards.find((x) => x.id === n.ref) : undefined;
-        return d ? { name: d.name, link: { id: d.id }, widgets: (n.widgets ?? []).map((id) => titleOf(id, "Widget")) } : null;
+        return d ? { name: d.name, link: { id: d.id }, widgets: (n.widgets ?? []).filter(draws).map((id) => titleOf(id, "Widget")) } : null;
       }
       case "analysis": {
         const dashboard = widgets.get(n.ref as number)?.dashboard_id;
@@ -199,26 +237,38 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     }
   };
 
+  // Lines from a Tag or "all" widget stay only from Metrics the person sees; a box left with nothing leading to it goes too.
+  let edges = graph.edges.filter(([a, b]) => !graph.matched.has(`${a}>${b}`) || seen.has(Number(a.slice("metric:".length))));
+  const gone = new Set<string>();
+  const drawn = new Set(graph.edges.map(([, to]) => to));
+  for (let size = -1; size !== gone.size; ) {
+    size = gone.size;
+    const led = new Set(edges.map(([, to]) => to));
+    for (const n of graph.nodes) if ((n.kind === "dashboard" || n.kind === "analysis" || n.kind === "deck") && drawn.has(n.key) && !led.has(n.key)) gone.add(n.key);
+    edges = edges.filter(([a]) => !gone.has(a));
+  }
+
   const nodes: CutNode[] = [];
   for (const n of graph.nodes) {
+    if (gone.has(n.key)) continue;
     // Another person's Analysis Canvas is their private working set: no box at all, not even a grey one.
     if (n.kind === "analysis-canvas" && !(own(n) && n.personId === me)) continue;
     const shown = show(n);
-    const away = !own(n) ? { elsewhere: true as const, ...(targets.has(n.workspaceId) ? { workspaceName: targets.get(n.workspaceId) } : {}) } : {};
+    // A box of another Workspace says which only when it was reached through an Offer the person is told about.
+    const told = n.via?.find((id) => offers.has(id));
+    const away = !own(n) ? { elsewhere: true as const, ...(told === undefined ? {} : { workspaceName: offers.get(told) }) } : {};
     nodes.push({ key: n.key, kind: n.kind, column: n.column, ...(n.step === undefined ? {} : { step: n.step }), count: 1, ...away, ...(shown ?? { unseen: true as const }) });
   }
   const kept = new Set(nodes.map((n) => n.key));
-  const edges = graph.edges.filter(([a, b]) => kept.has(a) && kept.has(b));
+  edges = edges.filter(([a, b]) => kept.has(a) && kept.has(b));
 
   // Heads-ups are worked out per person, so only the person's own are gathered, here.
-  if (seen.has(centre.id)) {
-    const heads = (await listHeadsUps(actor)).filter((h) => (h.metrics as number[]).includes(centre.id));
-    if (heads.length) {
-      nodes.push({ key: "heads-up", kind: "heads-up", column: 4, count: heads.length, name: "Heads-ups" });
-      edges.push([`metric:${centre.id}`, "heads-up"]);
-    }
+  const heads = (await listHeadsUps(actor)).filter((h) => (h.metrics as number[]).includes(centre.id));
+  if (heads.length) {
+    nodes.push({ key: "heads-up", kind: "heads-up", column: 4, count: heads.length, name: "Heads-ups" });
+    edges.push([`metric:${centre.id}`, "heads-up"]);
   }
 
   const collapsed = collapseUnseen(nodes, edges);
-  return boundFlow(collapsed.nodes, collapsed.edges, graph.beyond);
+  return { ...boundFlow(collapsed.nodes, collapsed.edges, graph.beyond), ...(graph.truncated ? { truncated: true as const } : {}) };
 }

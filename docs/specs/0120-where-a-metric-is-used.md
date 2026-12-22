@@ -45,7 +45,10 @@ So everyone sees the full shape of the path ("this Metric reaches a deck through
 Other rules:
 
 - Guests, View Links, Access Keys and Personal Webhooks get no page chart; the API and MCP answer for a person's Access Key with the same cut (`GET /api/v1/metrics/{slug}/flow`, MCP `metric_flow`).
-- Hidden Metrics (spec 0119) appear for the people who may open them or set the switch, marked "Hidden".
+- Hidden Metrics (spec 0119) appear only for the people who may see them; being a Workspace Owner is not enough. They are marked "Hidden".
+- Other people's analysis canvases are left out entirely. Personal Webhooks record no values and unstored Takeaways get no box.
+- A widget that draws by Tag or "all" joins only the Metrics the person sees. A Workspace is named only on what is reached through an Offer the person is told about. An Offer nobody stands behind is not shown.
+- The search stops four steps past the shown limit and says there is more (`truncated`); each person may ask 30 times a minute.
 - A static test fails if anything but `metricFlow` imports `gatherFlow`, and a test fails if the browser payload holds the name of a box the person may not see.
 
 ## How it is built

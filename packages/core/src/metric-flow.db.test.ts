@@ -2,9 +2,9 @@
 // given of it.
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
-import { boundFlow, collapseUnseen, metricFlow, type CutNode, type FlowNode, type MetricFlow } from "./metric-flow";
+import { boundFlow, collapseUnseen, FLOW_PER_MINUTE, metricFlow, type CutNode, type FlowNode, type MetricFlow } from "./metric-flow";
 import { gatherFlow } from "./metric-flow-gather";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
@@ -197,6 +197,71 @@ describe("what is one person's own", () => {
   });
 });
 
+describe("what a cut must not give away", () => {
+  const shape = (f: MetricFlow) => [f.nodes.map((n) => [n.kind, n.column, n.count, Boolean(n.unseen)].join()).sort(), f.edges.length];
+  const board = (s: Awaited<ReturnType<typeof setup>>, workspace: string, name: string) => insert("dashboards", { name, owner_id: s.owner, workspace_id: workspace });
+
+  it("does not open a hidden Metric to a Workspace Owner who does not see it", async () => {
+    const s = await setup();
+    const theirs = await s.src.metric(s.member, { name: "Hidden draft", formula: `{${s.centre.slug}} * 3`, hidden_from_lists: true });
+    const owner = s.actor(s.owner, "owner");
+    await expect(metricFlow(owner, theirs.id)).rejects.toBeInstanceOf(Forbidden);
+    expect(JSON.stringify(await metricFlow(owner, s.centre.id))).not.toContain("Hidden draft");
+  });
+
+  it("leaves out a widget by Tag that draws only Metrics the person does not see", async () => {
+    const s = await setup();
+    const member = s.actor(s.member, "member");
+    const before = shape(await metricFlow(member, s.centre.id));
+    const tag = randomUUID();
+    await must(db().from("tags").insert({ id: tag, workspace_id: s.src.id, name: "t", name_index: tag }));
+    await must(db().from("metric_tags").insert({ metric_id: s.calculated.id, tag_id: tag, workspace_id: s.src.id }));
+    await insert("widgets", { owner_id: s.owner, dashboard_id: await board(s, s.src.id, "By tag"), workspace_id: s.src.id, template: "line", metric_ids: [], settings: { tagSource: { id: tag } } });
+    expect(shape(await metricFlow(member, s.centre.id))).toEqual(before);
+    expect(of(await metricFlow(s.actor(s.owner, "owner"), s.centre.id), "dashboard").map((n) => n.name)).toContain("By tag");
+  });
+
+  it("joins an \"all\" widget only to the Metrics the person sees", async () => {
+    const s = await setup();
+    await insert("widgets", { owner_id: s.owner, dashboard_id: await board(s, s.src.id, "All"), workspace_id: s.src.id, template: "what-changed", metric_ids: [], settings: { metricSource: "all" } });
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const kind = new Map(flow.nodes.map((n) => [n.id, n.kind]));
+    const unseen = new Set(flow.nodes.filter((n) => n.unseen && n.kind === "metric").map((n) => n.id));
+    expect(flow.edges.filter((e) => unseen.has(e.from) && kind.get(e.to) !== "metric")).toEqual([]);
+  });
+
+  it("names a target only on what is reached through an Offer the person is told about", async () => {
+    const s = await setup();
+    await s.src.patchMetric(s.calculated.id, { owner_id: s.member });
+    await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: s.calculated.id, created_by: s.member }));
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const from = (name: string) => flow.nodes.find((n) => n.name === name)!.id;
+    const to = (id: string) => flow.edges.filter((e) => e.from === id).map((e) => flow.nodes.find((n) => n.id === e.to)!);
+    const away = (name: string) => to(from(name)).filter((n) => n.elsewhere);
+    // The centre's own Offer is not this person's to know: neither its box nor what is reached through it says where.
+    expect(away("Pipeline").length).toBeGreaterThan(0);
+    for (const n of away("Pipeline")) expect(n.workspaceName).toBeUndefined();
+    expect(away("Secret forecast")).toEqual([expect.objectContaining({ kind: "offer", name: "Company", workspaceName: "Company" })]);
+  });
+
+  it("does not show an Offer nobody stands behind any more, and writes nothing", async () => {
+    const s = await setup();
+    await must(db().from("offers").delete().eq("id", s.offer));
+    await insert("offers", { source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: s.centre.id, created_by: s.guest });
+    const flow = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(of(flow, "offer")).toEqual([]);
+    expect(flow.nodes.some((n) => n.elsewhere)).toBe(false);
+    expect(await must(db().from("offers").select("withdrawn_at").eq("source_workspace_id", s.src.id).single())).toEqual({ withdrawn_at: null });
+  });
+
+  it("holds back a person who asks without end", async () => {
+    const s = await setup();
+    const member = s.actor(s.member, "member");
+    for (let i = 0; i < FLOW_PER_MINUTE; i++) await metricFlow(member, 0).catch(() => null);
+    await expect(metricFlow(member, s.centre.id)).rejects.toBeInstanceOf(Refused);
+  });
+});
+
 describe("the limits", () => {
   const box = (key: string, over: Partial<CutNode> = {}): CutNode => ({ key, kind: "deck", column: 5, count: 1, ...over });
 
@@ -207,6 +272,11 @@ describe("the limits", () => {
     );
     expect(got.nodes.map((n) => [n.key, n.count])).toEqual([["m", 1], ["a", 2], ["c", 1], ["d", 1]]);
     expect(got.edges).toEqual([["m", "a"], ["m", "d"]]);
+  });
+
+  it("orders unseen boxes by kind and count, after the named ones", () => {
+    const got = boundFlow([box("u2", { unseen: true, count: 2 }), box("uo", { unseen: true, kind: "offer" }), box("u1", { unseen: true }), box("n", { name: "Named" })], [], 0);
+    expect(got.nodes.map((n) => [n.name ?? n.kind, n.count])).toEqual([["Named", 1], ["deck", 1], ["deck", 2], ["offer", 1]]);
   });
 
   it("holds 200 boxes, nearest first, and says how many more there are", () => {
