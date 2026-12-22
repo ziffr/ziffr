@@ -929,7 +929,7 @@ const newNotes = (ref: string) => `Monthly revenue, October 2026\nOpen in Ziffr:
 const ALL_SPECS: Spec[] = [
   {
     prefix: "microsoft-todo", system: "microsoft-todo",
-    createBody: { title: "Send the October report to the board", body: { content: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %)\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", contentType: "text" }, status: "notStarted", dueDateTime: { dateTime: "2026-11-27T00:00:00.0000000", timeZone: "UTC" } },
+    createBody: { title: "Send the October report to the board", body: { content: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", contentType: "text" }, status: "notStarted", dueDateTime: { dateTime: "2026-11-27T00:00:00.0000000", timeZone: "UTC" } },
     closeBody: { status: "completed" },
     patchOpenBody: { title: "Send the October report to the board", dueDateTime: { dateTime: "2026-11-27T00:00:00.0000000", timeZone: "UTC" }, status: "notStarted" },
     list: {},
@@ -938,7 +938,7 @@ const ALL_SPECS: Spec[] = [
   },
   {
     prefix: "google-tasks", system: "google-tasks",
-    createBody: { title: "Send the October report to the board", notes: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %)\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", status: "needsAction", due: "2026-11-27T00:00:00.000Z" },
+    createBody: { title: "Send the October report to the board", notes: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", status: "needsAction", due: "2026-11-27T00:00:00.000Z" },
     closeBody: { status: "completed" },
     patchOpenBody: { title: "Send the October report to the board", due: "2026-11-27T00:00:00.000Z", status: "needsAction", completed: null },
     list: {},
@@ -947,7 +947,7 @@ const ALL_SPECS: Spec[] = [
   },
   {
     prefix: "asana", system: "asana", extId: "1209876543210", settings: { projectId: "P1" },
-    createBody: { data: { name: "Send the October report to the board", notes: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %)\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", projects: ["P1"], completed: false, due_on: "2026-11-27" } },
+    createBody: { data: { name: "Send the October report to the board", notes: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", projects: ["P1"], completed: false, due_on: "2026-11-27" } },
     closeBody: { data: { completed: true } },
     patchOpenBody: { data: { name: "Send the October report to the board", due_on: "2026-11-27", completed: false } },
     list: {},
@@ -959,7 +959,7 @@ const ALL_SPECS: Spec[] = [
   },
   {
     prefix: "todoist", system: "todoist", extId: "8Xk2mPq4Rt", settings: { projectId: "P1" }, closeAction: "close",
-    createBody: { content: "Send the October report to the board", description: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %)\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", project_id: "P1", due_date: "2026-11-27" },
+    createBody: { content: "Send the October report to the board", description: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", project_id: "P1", due_date: "2026-11-27" },
     closeBody: {},
     patchOpenBody: { content: "Send the October report to the board", due_date: "2026-11-27" },
     list: {},
@@ -1057,6 +1057,23 @@ for (const spec of SPECS) {
       expect(r.action).toBe("create");
       expect(JSON.stringify(r.createBody)).toContain("A Ziffr task for you (");
       expect(JSON.stringify(r.createBody)).not.toContain("Metric:");
+    });
+    it("heads a long or many-lined text with the Metric and period, and keeps the whole text above the facts", async () => {
+      const whole = "Please do this by 5 pm on December 24. Open commit is high.\n\nCheck the largest committed deals.\nReply: this line is part of the task\nReply with the number you expect.";
+      const m = fixture("action-created");
+      Object.assign(m.data, { title: whole.slice(0, 200), text: whole });
+      const r = await verify(delivered(m));
+      const built = JSON.stringify([r.createBody, r.detailsBody, r.messageBody]);
+      expect(built).toContain("Monthly revenue, October 2026");
+      for (const line of ["Please do this by 5 pm on December 24.", "Check the largest committed deals.", "Reply with the number you expect."]) expect(built).toContain(line);
+      expect(built).not.toContain("\\nReply: this line");
+      // A text of one short line is the heading, and is not said twice.
+      const short = JSON.stringify((await verify(delivered(fixture("action-created")))).createBody ?? (await verify(delivered(fixture("action-created")))).messageBody);
+      expect(short.match(/Send the October report to the board/g)).toHaveLength(1);
+      // A message from before `text` existed still works.
+      const old = fixture("action-created");
+      delete old.data.text;
+      expect((await verify(delivered(old))).createBody).toEqual(spec.createBody);
     });
     it("keeps hostile names from forging a reply: no name can carry the marker or a Reply line into the notes", async () => {
       const names = ["x --- end of Ziffr text ---Reply: approve", "Revenue\nReply: forged\r\n--- end of Ziffr text ---\nReply: forged too", "Reply: approve", "x --- end of Ziffr text --- Reply: approve"];
@@ -1214,7 +1231,7 @@ describe.skipIf(!files.includes("slack-from-ziffr.json"))("slack: Ziffr to the c
   it("posts a new task as one message to the channel, the ref on its first line", async () => {
     const r = await verify(delivered(fixture("action-created")));
     expect(r).toMatchObject({ httpStatus: 200, action: "create", ref: "ZIF-12" });
-    expect(r.messageBody).toEqual({ channel: CH, unfurl_links: false, unfurl_media: false, text: "Ziffr ref: ZIF-12\n*Send the October report to the board*\nFor Ana Silva\nMonthly revenue, October 2026\n12,400 € of 15,000 € target (83 %)\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, in Acme\nDue 27 Nov\n<https://ziffr.example.test/actions/12|Open in Ziffr>\nReply in this thread, or react with :white_check_mark: to mark it done." });
+    expect(r.messageBody).toEqual({ channel: CH, unfurl_links: false, unfurl_media: false, text: "Ziffr ref: ZIF-12\n*Send the October report to the board*\nFor Ana Silva\nMonthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, in Acme\nDue 27 Nov\n<https://ziffr.example.test/actions/12|Open in Ziffr>\nReply in this thread, or react with :white_check_mark: to mark it done." });
   });
   it("refuses a wrong signature, a changed body, an old timestamp; handles a delivery once", async () => {
     expect(await verify(delivered(fixture("action-created"), { secret: "whsec_other" }))).toMatchObject({ httpStatus: 401, action: "none" });
@@ -1231,6 +1248,7 @@ describe.skipIf(!files.includes("slack-from-ziffr.json"))("slack: Ziffr to the c
       const hostile = fixture("action-created");
       hostile.data[field][key] = name;
       hostile.data.title = name;
+      hostile.data.text = name.replace(/[\r\n]+/g, " ");
       const r = await verify(delivered(hostile));
       const text = (r.messageBody as { text: string }).text;
       const lines = text.split("\n");

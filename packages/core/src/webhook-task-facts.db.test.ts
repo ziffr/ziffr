@@ -31,6 +31,7 @@ describe("taskFacts", () => {
     expect(f).toMatchObject({ periodLabel: "October 2026", dueLabel: "27 Nov", value: "5" });
     expect(f.history.map((h) => [h.period, h.value])).toEqual([["2026-09-01", "4"], ["2026-08-01", "3"], ["2026-07-01", "2"]]);
     expect(f.workspaceName).not.toBe("");
+    expect(f.valueUpdated?.date).toBe(new Date().toISOString().slice(0, 10));
   });
 
   it("leaves out a number that waits for Approval or was asked for again", async () => {
@@ -41,6 +42,7 @@ describe("taskFacts", () => {
     const f = await facts();
     expect(f.value).toBeNull();
     expect(f.figures).toBeNull();
+    expect(f.valueUpdated).toBeNull();
     expect(f.history.map((h) => h.period)).toEqual(["2026-07-01", "2026-06-01"]);
   });
 
@@ -65,7 +67,7 @@ describe("taskFacts", () => {
     const { w, m, id } = await setup();
     const bo = await w.person("member");
     const f = await taskFacts(w.id, { actionId: id, metricId: m.id, period: PERIOD, due: null, purpose: null }, bo);
-    expect(f).toMatchObject({ value: null, target: null, figures: null, history: [] });
+    expect(f).toMatchObject({ value: null, target: null, figures: null, valueUpdated: null, history: [] });
   });
 
   it("gives no numbers calculated over offered ones that may not leave the members", async () => {
