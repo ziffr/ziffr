@@ -258,6 +258,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "feed-actions:setFeedFigure",
     "feed-actions:setFeedSchedule",
     "feed-actions:setFeedWinsOverPeople",
+    "feed-check-actions:checkFeedSetupAction",
     "feed-template-actions:downloadFeedTemplate",
     "feed-template-actions:makeZapierBlocks",
     "feedback-actions:myFeedback",
