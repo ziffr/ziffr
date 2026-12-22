@@ -57,14 +57,39 @@ describe("where a new Workspace goes (#2105)", () => {
     const first = await made(person, "First");
     const second = await createOrganisation({ personId: person }, "Second org");
     cleanups.push(async () => { await db().from("organisations").delete().eq("id", second.id); });
+    await made(person, "Real second", second.id);
     const p = await newWorkspacePlacement(person);
     expect(p.kind).toBe("pick");
     if (p.kind !== "pick") return;
     expect(p.preselected).toBe(await orgOf(first));
     expect(p.organisations.map((o) => o.id)).toContain(second.id);
-    expect(p.organisations.find((o) => o.id === second.id)?.workspaces).toBe(0);
+    // Names only: no Workspace counts go to the browser.
+    expect(Object.keys(p.organisations[0]).sort()).toEqual(["id", "name"]);
     const chosen = await made(person, "Chosen", second.id);
     expect(await orgOf(chosen)).toBe(second.id);
+  });
+
+  it("leaves out an Organisation that holds only a Practice Workspace when there is another choice", async () => {
+    await hostedMode();
+    const person = await somebody();
+    const real = await orgOf(await made(person, "Real"));
+    const personal = await createOrganisation({ personId: person }, "Personal org");
+    cleanups.push(async () => { await db().from("organisations").delete().eq("id", personal.id); });
+    const practice = randomUUID();
+    await db().from("workspaces").insert({ id: practice, name: "Practice", organisation_id: personal.id, practice_for: person }).throwOnError();
+    cleanups.push(async () => { await db().from("workspaces").delete().eq("id", practice); });
+    const p = await newWorkspacePlacement(person);
+    expect(p).toEqual({ kind: "one", organisation: { id: real, name: expect.any(String) } });
+  });
+
+  it("keeps empty Organisations when none holds a real Workspace", async () => {
+    await hostedMode();
+    const person = await somebody();
+    const a = await createOrganisation({ personId: person }, "Empty A");
+    const b = await createOrganisation({ personId: person }, "Empty B");
+    cleanups.push(async () => { await db().from("organisations").delete().in("id", [a.id, b.id]); });
+    const p = await newWorkspacePlacement(person);
+    expect(p.kind).toBe("pick");
   });
 
   it("refuses an Organisation the person does not administer, in plain words, and makes nothing", async () => {
@@ -89,7 +114,7 @@ describe("where a new Workspace goes (#2105)", () => {
     await expect(checkChosenOrganisation(person, data!.id as string)).rejects.toThrow(NOT_YOUR_ORGANISATION);
   });
 
-  it("counts a Trial Workspace in the picker", async () => {
+  it("keeps an Organisation with only a Trial Workspace in the picker", async () => {
     await hostedMode();
     const person = await somebody();
     const first = await made(person, "First");
@@ -100,7 +125,8 @@ describe("where a new Workspace goes (#2105)", () => {
     const p = await newWorkspacePlacement(person);
     expect(p.kind).toBe("pick");
     if (p.kind === "pick") {
-      expect(p.organisations.find((o) => o.id === second.id)?.workspaces).toBe(1);
+      // A Trial Workspace is a real one, so its Organisation is not left out.
+      expect(p.organisations.map((o) => o.id)).toContain(second.id);
     }
     void first;
   });
