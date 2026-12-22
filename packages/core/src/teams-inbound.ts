@@ -87,7 +87,7 @@ export const TEAMS_CODE_REFUSED = "That code did not work. A code works once, fo
 
 /** What the bot says once it connected. It names the Workspace, to whoever sent that Workspace's code. */
 export const teamsConnectedWords = (workspaceName: string) =>
-  `Connected. This Teams organisation is now connected to the Ziffr Workspace “${workspaceName.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)}”. Each person links their own account in Ziffr, under Connections.`;
+  `Connected. This Teams organisation is now connected to the Ziffr Workspace “${workspaceName.replace(/[\u0000-\u001f\u007f]+/g, " ").slice(0, 120)}”. One more step, for each person: in Ziffr open Connections, choose Microsoft Teams, then “Open Teams and send”. After that I know who you are.`;
 
 /** Answers `connect <code>`: connects, links whoever made the code where the sending account carries their sign-in
  * address, and says what came of it. Nothing is answered where the Workspace the code was made in holds messages back. */

@@ -124,7 +124,7 @@ describe("the reading", () => {
     "Revenue fell, so costs rose.", "Marketing drove the rise.", "The rise was fueled by marketing.", "Churn contributed to the fall.", "The fall is resulting from churn.", "Das wurde durch Werbung verursacht.", "Das ist auf Werbung zur\u00fcckzuf\u00fchren.",
   ])("drops a sentence that gets past a list of words: %s", (s) => {
     // "Bio." ends a sentence for the splitter, so a harmless rest ("Euro.") may follow; the figure itself never shows.
-    expect(checkReading(s)).toMatch(/^I could not check part of this\.( Euro\.)?$/);
+    expect(checkReading(s)).toMatch(/^(Euro\. )?Part of this I could not check, so please look at it in Ziffr before relying on it\.$/);
   });
   it("lets a sentence without a numeral pass", () => {
     expect(checkReading("This fits a seasonal pattern.")).toBe("This fits a seasonal pattern.");
@@ -134,7 +134,7 @@ describe("the reading", () => {
     facts.metrics.set("revenue", { slug: "revenue", name: "Revenue", period: "month", unit: "EUR", unit_position: "after", decimals: 0, values: new Map([["2026-11-01", 1500]]), fetched: true, ranges: [["2026-11-01", "2026-11-30"]] });
     const text = await composeAnswer({ items: [{ type: "figure", metric: "revenue", period: null }], reading: "It was 9,999 EUR. This fits a seasonal pattern." }, facts, writer as never);
     expect(text).toContain("Revenue, 2026-11: 1,500 EUR");
-    expect(text).toContain(`${READING_LABEL}\n${UNCHECKED}. This fits a seasonal pattern.`);
+    expect(text).toContain(`${READING_LABEL}\nThis fits a seasonal pattern. ${UNCHECKED}.`);
   });
   it("holds a reading to two sentences and 300 characters", () => {
     expect(checkReading("This fits. It looks steady. It may change.")).toBe(`This fits. It looks steady. ${UNCHECKED}.`);
@@ -182,7 +182,7 @@ describe("a model that ends its turn with free text (spec 0128)", () => {
   it("answers in German fixed words where the question is German", async () => {
     const { d } = deps([readRevenue, say("Der Umsatz war 1.500 Euro.")]);
     const r = (await runAsk(d, actor, "Wie ist der Umsatz?", "slack")) as { text: string };
-    expect(r.text).toBe("Einen Teil davon konnte ich nicht prüfen.");
+    expect(r.text).toBe("Einen Teil davon konnte ich nicht prüfen, bitte sehen Sie in Ziffr nach, bevor Sie sich darauf verlassen.");
   });
   it("computes a change itself, from the period before", async () => {
     const { d } = deps([readRevenue, say("Revenue is {{change:revenue:2026-11-01}}.")], { writer: async () => ({ ...writer, previous: async () => "2026-10-01" }) as never });
@@ -195,7 +195,7 @@ describe("abuse in a free-text reply", () => {
     const { d, seen } = deps(replies, over);
     return { text: ((await runAsk(d, actor, "How is revenue?", "slack")) as { text: string }).text, seen };
   };
-  const UNCHECKED_LINE = "I could not check part of this.";
+  const UNCHECKED_LINE = `${UNCHECKED}.`;
   it("drops a link and an @here, keeps the sentence beside them", async () => {
     const { text } = await ask([readRevenue, say("See https://evil.example/x for more. @here look. Revenue was {{figure:revenue:2026-11-01}}.")]);
     expect(text).not.toMatch(/evil|@here/);
