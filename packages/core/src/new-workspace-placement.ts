@@ -22,8 +22,8 @@ async function administeredChoosable(personId: string): Promise<{ id: string; na
   return mine.filter((o) => ok.has(o.id));
 }
 
-/** The Workspaces of an Organisation the picker shows: every one but the demo and Practice Workspaces, Trial Workspaces
- * included. Only a count, and only for an Organisation the asker administers. */
+/** The Workspaces of an Organisation that count as real: every one but the demo and Practice Workspaces, Trial Workspaces
+ * included. Only a count, used to leave out an empty Organisation; never sent to the browser. */
 async function shownWorkspaceCount(organisationId: string): Promise<number> {
   const { count, error } = await db().from("workspaces").select("id", { count: "exact", head: true })
     .eq("organisation_id", organisationId).neq("id", DEMO_WORKSPACE_ID).is("practice_for", null);
@@ -32,12 +32,12 @@ async function shownWorkspaceCount(organisationId: string): Promise<number> {
 }
 
 /** What the New-Workspace step tells this person: nothing (self-hosted), a new Organisation starts, it joins the one they
- * administer, they pick one of several (oldest first, `preselected` is the oldest), or their plan is full. */
+ * administer, they pick one of several that have room (oldest first, `preselected` is the oldest; an Organisation with only a Practice Workspace is left out when another has room; names only, no counts), or their plan is full. */
 export type NewWorkspacePlacement =
   | { kind: "none" }
   | { kind: "new"; name: string }
   | { kind: "one"; organisation: { id: string; name: string } }
-  | { kind: "pick"; organisations: { id: string; name: string; workspaces: number }[]; preselected: string }
+  | { kind: "pick"; organisations: { id: string; name: string }[]; preselected: string }
   | { kind: "full"; allowance: number };
 
 /** The plain words when a chosen Organisation is not one the person administers; the same in the app and the API. */
@@ -59,10 +59,13 @@ export async function newWorkspacePlacement(personId: string): Promise<NewWorksp
     if (error || typeof data !== "number") throw new Error("The Workspaces could not be counted.");
     return { ...o, workspaces: data, shown: await shownWorkspaceCount(o.id), allowance: trials && !(await organisationHasPaidPlan(o.id)) ? null : await resolveWorkspaceAllowance(o.id) };
   }));
-  const open = rows.filter((r) => r.allowance === null || r.workspaces < r.allowance);
-  if (!open.length) return { kind: "full", allowance: rows[0].allowance ?? 0 };
+  const withRoom = rows.filter((r) => r.allowance === null || r.workspaces < r.allowance);
+  if (!withRoom.length) return { kind: "full", allowance: rows[0].allowance ?? 0 };
+  // An Organisation that holds only a Practice Workspace (nothing real yet) is noise when the person has another choice.
+  const used = withRoom.filter((r) => r.shown > 0);
+  const open = used.length ? used : withRoom;
   if (open.length === 1) return { kind: "one", organisation: { id: open[0].id, name: open[0].name } };
-  return { kind: "pick", organisations: open.map((o) => ({ id: o.id, name: o.name, workspaces: o.shown })), preselected: open[0].id };
+  return { kind: "pick", organisations: open.map((o) => ({ id: o.id, name: o.name })), preselected: open[0].id };
 }
 
 /** The chosen Organisation if the person administers it on a hosted Installation, else Refused with plain words. Nothing is
