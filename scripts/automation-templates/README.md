@@ -32,6 +32,8 @@ A flow that fills "the last ended period" of any Metric (day, week, month, quart
 
 `node scripts/automation-templates/generate.mjs` also writes `fixtures/period-test-flow.json` (a flow made only for the test, never a template). Sending the note with a value needs the Feed's batch item to accept one; today it does not, so a template keeps `note` on the row and leaves it out of the batch.
 
+The HubSpot template (`hubspotForecast` in `generate.mjs`, `code/hubspot-forecast-figures.js`, `code/crm-hubspot-questions.js`) is on the same pattern, with `closed`, `pipeline`, `commit` and `best-case`. A search cannot be summed, so `Questions` writes one search for the won deals of all periods and one for the open deals, the two reads run page by page, and `Figures` sorts the deals into periods and owners.
+
 ## What a crash looks like
 
 Ziffr dies half way through a batch of 40 values, after taking 34.

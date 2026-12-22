@@ -60,6 +60,17 @@ Use the slugs of your own Metrics (the last part of a Metric's address), such as
 
 One Feed fills at most 100 Metrics with these templates: with four figures each, the team and 24 salespeople. For more, import the template a second time with a second Feed.
 
+## How a consultant adds a figure
+
+The HubSpot template is built on the figure table pattern (spec 0130): the Feed tells it which figure each Metric is, and the template looks that up in one table. To add a figure, for example "deals lost in the period":
+
+1. In the node **Pick periods**, add one entry to the table `FIGURES` (name, `range` or `snapshot`, and which keys it allows, such as `owner` with a pattern of digits). A range figure is read for the period's own days, a snapshot figure as it stands now.
+2. In **Questions** make sure the searches read what it needs, and in **Figures** add the line that turns the deals into a number.
+3. Run the fixture test (`pnpm --filter @ziffr/core exec vitest run src/automation-templates.test.ts src/crm-feed-templates.test.ts`) and add a case with your figure to the HubSpot describe block.
+4. Regenerate with `node scripts/automation-templates/generate.mjs` and import the new file next to the old flow in n8n; compare the figures and switch when they match.
+
+Figure text is data: only digits for ids and listed names are allowed, and a text with a quote or semicolon is skipped and never reaches a search.
+
 ## Set up, the part in Ziffr
 
 1. Install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.

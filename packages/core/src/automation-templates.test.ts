@@ -755,7 +755,21 @@ describe("every Feed template meets the same contract", () => {
     bigquery: { items: [{ json: { metric: "m-a", value: "1", period: { value: "2025-10-01" } } }, { json: { METRIC: "m-b", VALUE: 2 } }], past: "2025-10-01" },
     snowflake: { items: [{ json: { METRIC: "m-a", VALUE: "1", PERIOD: "2025-10-01T00:00:00.000Z" } }, { json: { METRIC: "m-b", VALUE: 2 } }], past: "2025-10-01" },
     hubspot: { nodes: { Settings: [{ json: { dealsWonMetric: "m-a", newContactsMetric: "m-b" } }], "Count deals won": [{ json: { total: 7 } }], "Count new contacts": [{ json: { total: 9 } }] }, past: "2025-10-01" },
-    "hubspot-forecast": crm({ "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7" } }] } }], "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }], "Read forecast categories": [{ json: {} }] }),
+    // The HubSpot template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, the days Questions made of them, and the deals the searches answered.
+    "hubspot-forecast": {
+      nodes: {
+        Settings: [{ json: {} }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "closed", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "pipeline", kind: "snapshot", args: {} }, mode: "now" },
+        ] } }],
+        Questions: [{ json: { windows: { "2025-10-01|2025-10-31": [Date.UTC(2025, 9, 1), Date.UTC(2025, 10, 1)] }, needWon: true, needOpen: true } }],
+        "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7", closedate: String(Date.UTC(2025, 9, 2)) } }] } }],
+        "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }],
+        "Read forecast categories": [{ json: {} }],
+      },
+      past: "2025-10-01",
+    },
     "salesforce-forecast": crm({ "Read won totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }], "Read open totals": [{ json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }] }),
     "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
     "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),

@@ -329,7 +329,8 @@ function feedFlow(s, reads) {
   w.timezone = "UTC"; // "at 9" and "the month that has just ended" are both read in UTC, whatever zone the n8n server is set to
   w.settings(s.settings, 220, 300);
   // 100 is the most GET /feed hands out in one page; asking for more is refused, so no template may (a test says so).
-  w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
+  // A template on the period helper reads every page of the Feed's Metrics (its daily run may serve more than 100); the others read one page.
+  if (s.pagedReader) feedReader(w, 440, 300); else w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
   const names = reads(w, 660, 300);
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
@@ -615,31 +616,60 @@ function crmFeed(s, reads) {
 }
 
 const HUBSPOT_FORECAST = {
-  id: "hubspot-forecast", system: "hubspot", crm: "HubSpot", label: "HubSpot forecast", file: "hubspot-forecast-feed.json", guide: "hubspot-forecast-feed.md",
-  reads: "Deal amounts, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson.",
+  id: "hubspot-forecast", system: "hubspot", crm: "HubSpot", label: "HubSpot forecast", file: "hubspot-forecast-feed.json", guide: "hubspot-forecast-feed.md", usesFeedSchedule: true,
+  reads: "Deal amounts, read only: deals won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
   needs: "A HubSpot service key or private app token that can read deals and nothing else.",
   fillIn: "your time zone and which Metric each figure is for", credLabel: "HubSpot App Token", readNames: ["Read won deals", "Read open deals"],
   figures: WITH_CATEGORIES, ownerHelp: "HubSpot's owner id of the deal owner (the property hubspot_owner_id), a number", ownerExample: "1234567",
 };
 const HUBSPOT_CREDENTIAL = ["predefined", "hubspotAppToken", "HubSpot App Token"];
-/** Every page of one deal search: 200 deals a page, under 5 searches a second, and no further than the 10,000 it gives. */
-function hubspotSearch(w, name, filters, x, y) {
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as digits, get any further. */
+const HUBSPOT_FIGURE_NAMES = { closed: "closed", pipeline: "pipeline", commit: "commit", bestCase: "best-case" }; // a figure text is lower case, so best case is "best-case"
+const HUBSPOT_FIGURES = Object.fromEntries(Object.values(HUBSPOT_FIGURE_NAMES).map((f) => [f, { kind: f === "closed" ? "range" : "snapshot", keys: { owner: "^[0-9]{1,30}$" } }]));
+/** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
+const HUBSPOT_FALLBACK = `(() => {
+  const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+  const FIGURES = ${JSON.stringify(HUBSPOT_FIGURE_NAMES).replaceAll('"', "'")};
+  const out = {};
+  const put = (value, where, text) => {
+    const v = String(value ?? '').trim();
+    if (v === '' || v.startsWith('REPLACE-WITH-')) return;
+    if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
+    out[v] = text;
+  };
+  for (const f of Object.keys(FIGURES)) put(s[f + 'Metric'], 'Settings: ' + f + 'Metric', FIGURES[f]);
+  const table = $('Owners').first().json.owners;
+  if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
+  table.forEach((line, i) => {
+    const owner = String(line?.owner ?? '').trim().toLowerCase();
+    for (const f of Object.keys(FIGURES)) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, FIGURES[f] + ':owner=' + owner);
+  });
+  return out;
+})()`;
+/** Every page of one deal search: 200 deals a page, under 5 searches a second, and no further than the 10,000 it gives. The search itself is written by the node "Questions". */
+function hubspotSearch(w, name, which, x, y) {
   const n = w.http(name, "POST", "https://api.hubapi.com/crm/objects/2026-09/deals/search", HUBSPOT_CREDENTIAL, x, y, {
-    body: `={{ JSON.stringify({ filterGroups: [{ filters: [${filters}] }], properties: ['amount', 'amount_in_home_currency', 'deal_currency_code', 'hubspot_owner_id', 'hs_manual_forecast_category'], limit: 200 }) }}`,
+    body: `={{ JSON.stringify($('Questions').first().json.${which}) }}`,
   });
   n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "after", value: "={{ $pageCount ? $response.body.paging.next.after : 0 }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.paging || !$response.body.paging.next }}", limitPagesFetched: true, maxRequests: 50, requestInterval: 300 } } };
   return n;
 }
-const hubspotForecast = () => crmFeed(HUBSPOT_FORECAST, (w, x, y) => {
-  const is = (prop, value) => `{ propertyName: '${prop}', operator: 'EQ', value: '${value}' }`;
-  const between = (to) => `{ propertyName: 'closedate', operator: 'GTE', value: String(${WEEK}.fromMs) }, { propertyName: 'closedate', operator: 'LT', value: String(${WEEK}.${to}) }`;
-  hubspotSearch(w, "Read won deals", `${is("hs_is_closed_won", "true")}, ${between("wonBeforeMs")}`, x, y);
-  hubspotSearch(w, "Read open deals", `${is("hs_is_closed", "false")}, ${between("beforeMs")}`, x + 220, y).executeOnce = true; // asked once, not once a page of the read before
+const hubspotForecast = () => feedFlow({
+  ...HUBSPOT_FORECAST, key: HUBSPOT_FORECAST.id, system: HUBSPOT_FORECAST.id, pagedReader: true,
+  figures: fill(code("hubspot-forecast-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: crmSettings(WITH_CATEGORIES, HUBSPOT_FORECAST.own),
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"best-case\", or for one salesperson \"closed:owner=<HubSpot owner id>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Pipeline, commit and best case use what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  w.code("Owners", fill(code("crm-owners"), { OWNER: HUBSPOT_FORECAST.ownerHelp, EXAMPLE: HUBSPOT_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
+  pickNode(w, x + 220, y, { figures: HUBSPOT_FIGURES, fallbackCode: HUBSPOT_FALLBACK });
+  w.code("Questions", code("crm-hubspot-questions"), x + 440, y);
+  hubspotSearch(w, "Read won deals", "won", x + 660, y);
+  hubspotSearch(w, "Read open deals", "open", x + 880, y).executeOnce = true; // asked once, not once a page of the read before
   // Which forecast categories this portal has; needed for commit and best case only, so a failure here stops nothing else.
-  const options = w.http("Read forecast categories", "GET", "https://api.hubapi.com/crm/properties/2026-09/deals/hs_manual_forecast_category", HUBSPOT_CREDENTIAL, x + 440, y);
+  const options = w.http("Read forecast categories", "GET", "https://api.hubapi.com/crm/properties/2026-09/deals/hs_manual_forecast_category", HUBSPOT_CREDENTIAL, x + 1100, y);
   options.executeOnce = true;
   options.onError = "continueRegularOutput";
-  return ["Read won deals", "Read open deals", "Read forecast categories"];
+  return ["Owners", "Pick periods", "Questions", "Read won deals", "Read open deals", "Read forecast categories"];
 });
 
 // The Salesforce login is sent to the address of the Settings, so only a Salesforce one is taken: checked in the node
@@ -879,11 +909,15 @@ function feedReader(w, x, y) {
   read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.metrics.next }}", limitPagesFetched: true, maxRequests: 50 } } };
   return read.name;
 }
-/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods" (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table, `fallback` its old slug settings. */
-function periodNodes(w, x, y, { figures = {}, fallback = {} } = {}) {
+/** The "Pick periods" node alone (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table; `fallback` the old slug settings as data, or `fallbackCode` as an expression of the node (it may read the Settings: `s`). */
+function pickNode(w, x, y, { figures = {}, fallback = {}, fallbackCode = null } = {}) {
+  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: fallbackCode ?? JSON.stringify(fallback) }), x, y);
+  return "Pick periods";
+}
+/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods". */
+function periodNodes(w, x, y, opts = {}) {
   const reader = feedReader(w, x, y);
-  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: JSON.stringify(fallback) }), x + 220, y);
-  return [reader, "Pick periods"];
+  return [reader, pickNode(w, x + 220, y, opts)];
 }
 /** The closing node: the run's report, which fails a run that sent nothing and skipped nothing with a reason. */
 function reportNode(w, x, y) { return w.code("Run report", fill(code("feed-report"), { PERIODS: PERIODS_HELPER }), x, y).name; }
@@ -916,7 +950,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
-  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
+  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),
     "feed-templates.json": JSON.stringify(index, null, 2) + "\n",

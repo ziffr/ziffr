@@ -1,19 +1,35 @@
 # HubSpot sales forecast to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that adds up your HubSpot deals every Monday and sends the week's **Closed this quarter** and **Pipeline value**, and if you like **Commit** and **Best case**, to Ziffr through a [Feed](../guides/feeds.md). It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Read [what the CRM forecast templates have in common](crm-forecast-feeds.md) for the figures, the week, reruns and salespeople.
+One n8n workflow that adds up your HubSpot deals every day and sends the **Closed**, **Pipeline** and, if you like, **Commit** and **Best case** figures of any Metric to Ziffr through a [Feed](../guides/feeds.md). It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. It follows the Feed's schedule (when you get it from Ziffr, the Schedule node has the timing you set there) and fills the **last ended period** of each Metric the Feed may fill: a day, week, month, quarter or year. Read [what the CRM forecast templates have in common](crm-forecast-feeds.md) for reruns and salespeople.
 
-**Tried against a real n8n and HubSpot:** not yet — owner to try. The requests are written after HubSpot's API documentation (2026-09), and the workflow's code is tested against made-up answers.
+**Tried against a real n8n and HubSpot:** not yet. Nobody has run this form. The requests are written after HubSpot's API documentation (2026-09), and the workflow's code is tested against made-up answers.
 
 | File | Direction | What it does |
 |---|---|---|
-| [`hubspot-forecast-feed.json`](hubspot-forecast-feed.json) | HubSpot to Ziffr | Every Monday at 12 (UTC): asks Ziffr which weeks are filled, searches the quarter's won and open deals (read only, every page), adds them up per team and owner, sends the figures to the Feed endpoint, and fails the run if Ziffr refuses one. |
+| [`hubspot-forecast-feed.json`](hubspot-forecast-feed.json) | HubSpot to Ziffr | Every day (or as the Feed says): asks Ziffr which Metrics the Feed may fill and which periods hold a value, picks the ended, still empty periods, searches the won deals of those periods and the open deals (read only, every page), adds them up per team and owner, sends the figures to the Feed endpoint, and fails the run if Ziffr refuses one. A run with nothing to do ends quietly. |
+
+## The figures
+
+The Feed tells the template which figure each Metric is. In Ziffr you set it on the Metric's Feed line as the **figure text**; it is data, never code.
+
+| Figure text | Kind | What is added up |
+|---|---|---|
+| `closed` | range | Deals won in the period (their close date falls in it). Exact however late it is filed. |
+| `pipeline` | snapshot | All open deals as they stand when the run reads them. Filed as it is within `closingDays` after the period ended; after that still filed, with a Value Note that it is approximate. |
+| `commit` | snapshot | `closed`, plus the open deals in the forecast category Commit. |
+| `best-case` | snapshot | `closed`, plus the open deals in Commit, Best case and Most likely. |
+| `closed:owner=<id>` and so on | as above | The same for one salesperson. `<id>` is HubSpot's owner id (digits only). |
+
+Anything else (an unknown name, an id that is not digits, a text with a quote or semicolon) is skipped with its reason in the run report and never reaches a search: the owner id is not put into a search at all; the template reads the deals and picks the owner's itself.
+
+A Metric the Feed gives no figure text is looked up in the old settings: the slugs `closedMetric`, `pipelineMetric`, `commitMetric`, `bestCaseMetric` in **Settings** and the table in the **Owners** node. That keeps a template you set up before working.
 
 ## How HubSpot is read
 
 | What | How |
 |---|---|
-| Won | Deals with `hs_is_closed_won` and a close date from the quarter's first day to the week's end. |
-| Open | Deals that are not closed (`hs_is_closed` is false) with a close date in the quarter. |
+| Won | Deals with `hs_is_closed_won` and a close date in the period (all periods asked about are read in one search). |
+| Open | Deals that are not closed (`hs_is_closed` is false) whatever their close date (a snapshot). |
 | Amount | `amount_in_home_currency`: the amount in your company currency, converted by HubSpot. A deal in another currency without it stops the run. |
 | Owner | `hubspot_owner_id`. |
 | Category | `hs_manual_forecast_category`: `COMMIT` is commit; `BEST_CASE` and `MOST_LIKELY` are added for best case. |
@@ -27,12 +43,12 @@ Forecast categories can differ between accounts. When commit or best case is ask
 1. In HubSpot, make a **service key** (or a private app, which HubSpot now calls a legacy app) with the one scope **`crm.objects.deals.read`**. Copy its token.
 2. Do [the part in Ziffr](crm-forecast-feeds.md#set-up-the-part-in-ziffr).
 3. In n8n, import `hubspot-forecast-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address in it (**Fill from n8n**).
-4. **Settings** node: your Ziffr address, your time zone, and the slugs of the Metrics. After setting up the Pack they are usually `closed-this-quarter`, `pipeline-value`, `commit` and `best-case`; check each Metric's address. Leave commit and best case as they are to skip them.
+4. **Settings** node: your Ziffr address and your time zone. In Ziffr, give each Metric its figure text on the Feed (see [The figures](#the-figures)). The old slugs in **Settings** still work as the fallback; leave commit and best case as they are to skip them.
 5. Add the credential for the token in n8n (**HubSpot App Token**; newer n8n versions call it **HubSpot Service Key**) and choose it in **Read won deals**, **Read open deals** and **Read forecast categories**.
-6. For salespeople with their own Metrics, fill in the **Owners** node. The id is HubSpot's owner id. A first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.
+6. For a salesperson's own Metric use `closed:owner=<their HubSpot owner id>`. (The **Owners** table still works.) A first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.
 
 ## Limits
 
-- A search hands out at most **10,000 deals**. With more won or open deals in a quarter, the run fails and sends nothing.
+- A search hands out at most **10,000 deals**. With more won deals in the periods asked about, or more open deals, the run fails and sends nothing.
 - HubSpot's search can lag a few moments behind a change.
 - The token can read every deal of the account. It stays in n8n; revoke it in HubSpot if it leaks.
