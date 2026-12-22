@@ -917,3 +917,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `waitingItems` (chat-waiting.ts): the numbered list of what waits for the person in chat (spec 0119), as the person; the API lists the same Actions with `listActionsWithKey`
 - `waitingAnswer` (chat-waiting.ts): the chat text of that list, called only by `answerUnasked`
 - `actOnWaiting` (chat-waiting.ts): done, reply, close, approve and send back from chat (spec 0119), as the linked person, called only by `answerUnasked`; each change is the same core function the API and the web call, behind the chat changes switch
+- `cancelWaitingChange` (chat-waiting.ts): drops a pending chat confirmation when the next message is not a plain yes, called only by `answerUnasked`
+- `keepList`, `shownList`, `keepChange`, `pendingChange`, `cancelChange` (chat-act-state.ts): the server-side state of the chat list and confirmation (person and chat app), used only by chat-waiting.ts
