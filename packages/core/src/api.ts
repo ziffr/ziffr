@@ -8,7 +8,7 @@ import { apiAllowedRange, type ApiAllowedRange } from "./allowed-range-view";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isPeriodWord } from "./period-words";
 import { wordedPeriod } from "./worded-period";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms, withoutHeldFigures } from "./access";
+import { forecastApprovalThreads, getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms, withoutHeldFigures } from "./access";
 import { inCondensed, partOfCondensed, valueOfParts, type CondensedPoint } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { restsOnTotal } from "./totals";
@@ -373,7 +373,9 @@ export async function getThreads(actor: Actor | KeyActor, slug: string, period: 
     period = worded.period;
   }
   if (!isDay(period)) return { metric: metric.slug, period: String(period), threads: [] };
-  const actions = await withoutHeldFigures(ws, actor.personId, actor.role, (await readableThreads(actor, metric, [period])).slice(0, MAX_THREADS));
+  const found = (await readableThreads(actor, metric, [period])).slice(0, MAX_THREADS);
+  const ahead = forecastApprovalThreads(actor.role, found);
+  const actions = await withoutHeldFigures(ws, actor.personId, actor.role, found);
   if (!actions.length) return { metric: metric.slug, period, threads: [] };
   const { data } = await db().from("thread_messages").select("*").eq("workspace_id", ws).in("action_id", actions.map((a) => a.id)).order("created_at").order("id");
   const messages = await openRows("thread_messages", ws, data as { action_id: number; author_id: string; body: string; created_at: string; correction_value: number | null; correction_status: "proposed" | "accepted" | "declined" | null }[] | null);
@@ -388,7 +390,7 @@ export async function getThreads(actor: Actor | KeyActor, slug: string, period: 
       const shown = all.slice(-MAX_THREAD_MESSAGES);
       return {
         kind: a.kind, status: a.status, asked_by: a.asker_id, asked_by_name: names.get(a.asker_id) ?? null, asked_at: a.created_at, question: hideSystem(a.question, Boolean(a.purpose)),
-        messages: shown.map((m) => ({ author: m.author_id, author_name: names.get(m.author_id) ?? null, sent_at: m.created_at, words: m.body, correction: !hideValues && m.correction_status && m.correction_value !== null ? { value: Number(m.correction_value), status: m.correction_status } : null })),
+        messages: shown.map((m) => ({ author: m.author_id, author_name: names.get(m.author_id) ?? null, sent_at: m.created_at, words: m.body, correction: !hideValues && !ahead.has(a.id) && m.correction_status && m.correction_value !== null ? { value: Number(m.correction_value), status: m.correction_status } : null })),
         truncated: shown.length < all.length,
       };
     }),

@@ -4,7 +4,7 @@
 // where they may read the Thread (GLOSSARY: Thread). Words are opened (sealed columns); nothing else is sent.
 import { db } from "./db";
 import type { Actor } from "./actor";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds, withoutHeldFigures } from "./access";
+import { forecastApprovalThreads, getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds, withoutHeldFigures } from "./access";
 import { allRows, getMetrics, getForecastSeries, getSeriesOf, heldPeriods } from "./workspace-data";
 import { openRows } from "./sealed-columns";
 import { yearStartOf } from "./fiscal-year";
@@ -134,6 +134,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // Threads this person may read, and no others: what is not theirs to read is left out whole, with its Corrections.
   const can = threadReader(actor.personId, groups, (id) => metrics.find((x) => x.id === id)?.owner_id, ws, visible);
   const opened = (await openRows("actions", ws, (actionRows ?? []) as Record<string, unknown>[])) as unknown as Action[];
+  const unvouched = forecastApprovalThreads(actor.role, opened);
   const readable = await withoutHeldFigures(ws, actor.personId, actor.role, opened.filter((a) => can(a as Action & { workspace_id: string })));
   const ids = readable.map((a) => a.id);
   const messages = (ids.length ? await openRows("thread_messages", ws, (await db().from("thread_messages").select("id, action_id, author_id, body, correction_value, correction_value_sealed, correction_status, created_at").eq("workspace_id", ws).in("action_id", ids).order("created_at").order("id")).data) : []) as unknown as Message[];
@@ -221,7 +222,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
     if (m.correction_value === null || m.correction_value === undefined) continue;
     const value = Number(m.correction_value);
     // The proposal and its decision stay in the story; the figure does not where values are hidden.
-    const shown = hideValues ? null : value;
+    const shown = hideValues || unvouched.has(m.action_id) ? null : value;
     const self = m.correction_status === "accepted" && events.some((x) => x.kind === "self_check.corrected" && !used.has(x.id) && x.actor_id === m.author_id && (x.details?.action_id === undefined || x.details.action_id === m.action_id));
     if (self) {
       const e = decided(["self_check.corrected"], m.author_id, m.action_id);

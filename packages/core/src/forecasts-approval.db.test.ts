@@ -8,6 +8,8 @@ import { setAllowedRange } from "./allowed-range-set";
 import { sendApprovalDigests, takeApprovalsReply } from "./approval-digest";
 import { db } from "./db";
 import { updateMetricDetails } from "./metrics";
+import { actionThread } from "./page-data";
+import { periodRecord } from "./period-record";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { recordOwnValue } from "./record-own-value";
 import type { SubmissionEffects } from "./submissions";
@@ -66,5 +68,20 @@ describe("a held forecast", () => {
     const code = "f".repeat(43);
     await db().from("action_links").insert({ workspace_id: w.id, person_id: sara, action_id: await task(), purpose: "approval", step: null, code_hash: createHash("sha256").update(code).digest("hex"), code_prefix: "test0000", expires_at: new Date(Date.now() + 3_600_000).toISOString(), created_by: sara }).throwOnError();
     expect(await openActionLink(code, ADDR)).toEqual({ status: "gone" });
+  });
+
+  it("keeps its Correction from a Guest, also once the period has its value", async () => {
+    const { w, sara, m, task } = await held();
+    const guest = await w.person("guest");
+    await w.share(m.id, guest);
+    const id = await task();
+    await db().from("thread_messages").insert({ workspace_id: w.id, action_id: id, author_id: sara, body: "Should it not be this?", correction_value: 4321, correction_status: "proposed" }).throwOnError();
+    await db().from("actions").update({ asker_id: guest }).eq("id", id).throwOnError();
+    await w.value(m.id, next(), 50, sara);
+    const as = w.actor(guest, "guest");
+    const seen = JSON.stringify([await actionThread(as, id), await periodRecord(as, "pipeline", next())]);
+    expect(seen).toContain("Should it not be this?");
+    expect(seen).not.toContain("4321");
+    expect(JSON.stringify(await actionThread(w.actor(sara), id))).toContain("4321");
   });
 });

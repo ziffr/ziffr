@@ -94,6 +94,12 @@ export function threadReader(viewer: string, groups: (Group & { workspace_id: st
  * outlives the hold (approved, rejected, replaced), so it is known by its own words. */
 export const namesForecastFigure = (question: string | null): boolean => Boolean(question?.includes(" (a forecast): "));
 
+/** The Threads whose Corrections a Guest is never shown, whatever came since: the Approvals of a held forecast. Its
+ * Correction stays a forecast nobody vouched for after the period has its actual, when `heldPeriods` no longer holds it.
+ * Takes the Actions as stored: `withoutHeldFigures` replaces the words these are known by. */
+export const forecastApprovalThreads = (role: string | undefined, actions: readonly Pick<Action, "id" | "purpose" | "question">[]): Set<number> =>
+  new Set(role === "guest" ? actions.filter((a) => a.purpose === "approval" && namesForecastFigure(a.question)).map((a) => a.id) : []);
+
 /** A Guest is shown no figure of a period waiting for approval or rejected (spec 0107). Ziffr's own question of an
  * Approval or Self-check states one, so it is said without it (a forecast's Approval always); a Guest's own Self-check keeps it, since they are asked to
  * confirm that value. Anyone else gets the list unchanged. */
