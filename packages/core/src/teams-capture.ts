@@ -14,6 +14,7 @@
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
+import { cancelWaitingAmong } from "./chat-waiting";
 import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
@@ -100,6 +101,8 @@ function proposalOf(request: TeamsRequest, actor: Actor, from: TeamsFrom, source
 export async function takeUnaskedTeams(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, links: TeamsLink[], activityKey: string, effects: SubmissionEffects): Promise<boolean> {
   if (!event.own) return false;
   let senders = await sendersOf(links, event);
+  // Before the Workspace is narrowed: a waiting change lapses in every Workspace of the person.
+  await cancelWaitingAmong(senders, "teams", event.text);
   // An account in several Workspaces sends to the one the person chose with /workspace (spec 0112); none chosen, none guessed.
   let where: string | null = null;
   if (senders.length > 1 && ofOnePerson(senders).length) {
@@ -135,6 +138,7 @@ export async function pressedTeamsCapture(request: TeamsRequest, event: Extract<
 export async function takeWorkspaceCommandTeams(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, links: TeamsLink[], activityKey: string, argument: string): Promise<boolean> {
   const senders = ofOnePerson(await sendersOf(links, event));
   if (!senders.length) return false;
+  await cancelWaitingAmong(await sendersOf(links, event), "teams", "workspace");
   if (await teamsToldEnough(activityKey, event)) return true;
   const answered = await chatWorkspaceAnswer(senders[0], { app: "teams", within: senders.map((a) => a.workspaceId) }, argument);
   await answer(request, senders[0], event, [{ text: answered.text, buttons: [] }]);

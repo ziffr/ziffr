@@ -119,7 +119,9 @@ export async function takeUnaskedSlack(
   // The word `workspace` (Slack swallows a slash typed in a message): read before anything is routed or recorded, only
   // for a person proven in several Workspaces here; the answer names only those and goes to them alone.
   // The router (chat-router.ts) reads the words, as for Teams.
-  await cancelWaitingAmong(await sendersAmong(bot, user), "slack", text);
+  // Resolved as the away and forget branches do, so the cancel reaches the same actors they do.
+  const earlyProven = await senderWorkspaceOf(bot, user);
+  await cancelWaitingAmong(earlyProven ? [await slackSenderOf(earlyProven, bot.teamId, user)].filter((x): x is Actor => x !== null) : await sendersAmong(bot, user), "slack", text);
   const routedWords = routeWords("slack", text, false);
   const command = routedWords.step === 2 && routedWords.command === "workspace" ? routedWords : null;
   if (command && !(await senderWorkspaceOf(bot, user))) {
