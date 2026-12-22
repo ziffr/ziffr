@@ -11,6 +11,11 @@ import type { ChangeSource, DoneReason } from "./webhook-events";
 
 /** Longest title of an Action in a message, in characters. */
 export const TITLE_MAX = 200;
+/** Longest whole text of an Action in a message (field `text`, line breaks kept), in characters: an Action holds at most
+ * 2,000, and a key's "(via …)" is added to it. */
+export const TEXT_MAX = 2_500;
+/** The same in UTF-8 bytes, so that a message with everything else in it stays under WEBHOOK_MESSAGE_MAX_BYTES. */
+export const TEXT_BYTES_MAX = 6_144;
 /** Longest reply text in a message, in characters. */
 export const REPLY_MAX = 1_000;
 /** Longest Thread comment text in a message, in characters. */
@@ -44,14 +49,23 @@ export type WebhookMessage = { id: string; type: string; created_at: string; wor
 export const sourceOf = (s: ChangeSource) => (s.type === "webhook" ? { type: s.type, webhook_id: s.webhookId } : { type: s.type });
 
 const cut = (text: string, max: number) => (text.length > max ? `${Array.from(text).slice(0, max - 1).join("")}…` : text);
+// Control characters other than the line break and the tab say nothing and take six bytes each in JSON.
+// eslint-disable-next-line no-control-regex
+const plain = (text: string) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
+const cutText = (text: string) => {
+  let out = cut(plain(text), TEXT_MAX);
+  // Measured as it is sent: quotes, backslashes and line breaks grow when written as JSON.
+  while (Buffer.byteLength(JSON.stringify(out)) > TEXT_BYTES_MAX) out = cut(out, Math.floor(Array.from(out).length * 0.9));
+  return out;
+};
 const person = (p: PersonFacts) => ({ id: p.id, name: p.name, email: p.email });
 
 // The wire form of the facts: what is absent is left out.
 const factsData = (f: TaskFacts) => ({
   workspace_name: f.workspaceName, period_label: f.periodLabel, ...(f.dueLabel ? { due_label: f.dueLabel } : {}),
-  ...(f.value !== null ? { value: f.value } : {}), ...(f.target !== null ? { target: f.target } : {}), ...(f.figures !== null ? { figures: f.figures } : {}),
+  ...(f.value !== null ? { value: f.value } : {}), ...(f.value !== null && f.valueUpdated ? { value_updated: f.valueUpdated.date, value_updated_label: f.valueUpdated.label } : {}), ...(f.target !== null ? { target: f.target } : {}), ...(f.figures !== null ? { figures: f.figures } : {}),
   ...(f.history.length ? { history: f.history } : {}),
-  ...(f.comment ? { comment: { author: f.comment.author, text: cut(f.comment.text, COMMENT_MAX) } } : {}),
+  ...(f.comment ? { comment: { author: f.comment.author, text: cut(plain(f.comment.text), COMMENT_MAX) } } : {}),
 });
 
 /** An Action event. Redacted, it has the structure only (ref, kind, status, due, assignee, updated_at, link) with
@@ -61,7 +75,7 @@ export function buildActionMessage(type: "action.created" | "action.updated" | "
   const structure = { ref: a.ref, kind: a.kind, status: a.status, due: a.due, assignee: person(a.assignee), link: a.link, updated_at: a.updatedAt, source: sourceOf(env.source), external_ids: env.externalIds, ...(type === "action.done" && env.reason ? { reason: env.reason } : {}) };
   const data = hearing === "redacted"
     ? { ...structure, redacted: true }
-    : { ...structure, title: cut(a.title, TITLE_MAX), metric: a.metric, period: a.period, asker: { name: a.askerName }, ...(a.facts ? factsData(a.facts) : {}), ...(env.replyText ? { reply: { text: cut(env.replyText, REPLY_MAX) } } : {}) };
+    : { ...structure, title: cut(plain(a.title), TITLE_MAX), text: cutText(a.title), metric: a.metric, period: a.period, asker: { name: a.askerName }, ...(a.facts ? factsData(a.facts) : {}), ...(env.replyText ? { reply: { text: cut(plain(env.replyText), REPLY_MAX) } } : {}) };
   return { id: env.eventId, type, created_at: env.createdAt, workspace: { id: env.workspaceId }, data };
 }
 
@@ -99,7 +113,7 @@ const source_ = { type: "object", required: ["type"], properties: { type: { enum
 const external_ = { type: "object", required: ["system", "external_id", "url"], properties: { system: str, external_id: str, url: nullable(str) }, additionalProperties: false } as const;
 
 const factsSchema = {
-  workspace_name: str, period_label: str, due_label: str, value: str, target: str, figures: str,
+  workspace_name: str, period_label: str, due_label: str, value: str, value_updated: str, value_updated_label: str, target: str, figures: str,
   history: { type: "array", maxItems: 3, items: { type: "object", required: ["period", "label", "value", "target"], properties: { period: str, label: str, value: str, target: nullable(str) }, additionalProperties: false } },
   comment: { type: "object", required: ["author", "text"], properties: { author: str, text: { type: "string", maxLength: COMMENT_MAX } }, additionalProperties: false },
 } as const;
@@ -110,7 +124,7 @@ const actionData = (full: boolean) => ({
   properties: {
     ref: { type: "string", pattern: "^ZIF-[0-9]+$" }, kind: { enum: ["task", "question"] }, status: { enum: ["open", "answered", "closed"] }, due: nullable(str),
     assignee: person_, link: str, updated_at: str, source: source_, external_ids: { type: "array", maxItems: 10, items: external_ }, reason: { enum: [...DONE_REASONS] },
-    ...(full ? { title: { type: "string", maxLength: TITLE_MAX }, metric: metric_, period: str, asker: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false }, ...factsSchema, reply: { type: "object", required: ["text"], properties: { text: { type: "string", maxLength: REPLY_MAX } }, additionalProperties: false } } : { redacted: { const: true } }),
+    ...(full ? { title: { type: "string", maxLength: TITLE_MAX }, text: { type: "string", maxLength: TEXT_MAX }, metric: metric_, period: str, asker: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false }, ...factsSchema, reply: { type: "object", required: ["text"], properties: { text: { type: "string", maxLength: REPLY_MAX } }, additionalProperties: false } } : { redacted: { const: true } }),
   },
   additionalProperties: false,
 });
