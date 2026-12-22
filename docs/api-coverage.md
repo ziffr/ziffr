@@ -554,6 +554,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `updateScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `deleteScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `runScheduledExportNow` (export-runs.ts): Run now is a button of an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `setExportDestination` (export-destinations.ts): where a Scheduled Export sends its files is set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `confirmExportHostKey` (export-destinations.ts): an Owner or Admin confirms the host key of the SFTP server in the app, never with an Access Key (spec 0132)
+- `removeExportDestination` (export-destinations.ts): where a Scheduled Export sends its files is set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `testExportDestination` (export-destinations.ts): where a Scheduled Export sends its files is set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `readExportRunFile` (export-runs.ts): the download of a run's files through the API is ticket #3517 of spec 0132, for Access Keys made for it
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)

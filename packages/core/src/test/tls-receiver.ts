@@ -16,12 +16,13 @@ export const hasOpenssl = (() => { try { execFileSync("openssl", ["version"]); r
 export type Received = { path: string; headers: IncomingMessage["headers"]; body: string };
 
 /** Starts the receiver on localhost and returns its port, what it saw, and how to stop it. */
-export async function startReceiver(): Promise<{ port: number; seen: Received[]; stop: () => void }> {
+export async function startReceiver(/** A status below zero: never answer. */
+  statusFor: (path: string) => number = () => 200): Promise<{ port: number; seen: Received[]; stop: () => void }> {
   const dir = mkdtempSync(join(tmpdir(), "ziffr-receiver-"));
   execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost", "-keyout", join(dir, "key.pem"), "-out", join(dir, "cert.pem")], { stdio: "ignore" });
   const cert = readFileSync(join(dir, "cert.pem"), "utf8");
   const seen: Received[] = [];
-  const reply = (_q: IncomingMessage, res: ServerResponse) => { res.statusCode = 200; res.end("ok"); };
+  const reply = (q: IncomingMessage, res: ServerResponse) => { const status = statusFor(q.url ?? ""); if (status < 0) return; res.statusCode = status; res.end("ok"); };
   const server = createServer({ key: readFileSync(join(dir, "key.pem")), cert }, (req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c: Buffer) => chunks.push(c));
@@ -29,5 +30,5 @@ export async function startReceiver(): Promise<{ port: number; seen: Received[];
   });
   await new Promise<void>((r) => server.listen(0, "localhost", () => r()));
   outboundTls.ca = cert;
-  return { port: (server.address() as AddressInfo).port, seen, stop: () => { outboundTls.ca = undefined; server.close(); } };
+  return { port: (server.address() as AddressInfo).port, seen, stop: () => { outboundTls.ca = undefined; server.closeAllConnections(); server.close(); } };
 }

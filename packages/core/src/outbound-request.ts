@@ -47,13 +47,19 @@ export function outboundUrlProblem(raw: string, opts: { allowPrivate?: boolean; 
 /** Headers that decide where a request goes or how it is framed; only Ziffr sets them. */
 const FORBIDDEN_HEADERS = new Set(["host", "content-length", "transfer-encoding", "connection", "upgrade", "te", "trailer", "expect", "proxy-authorization"]);
 
+/** The longest an upload may take. */
+export const UPLOAD_MAX_MS = 240_000;
+
 /** What a request takes besides its address. */
 export type OutboundInit = {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "PUT";
   body?: string;
   headers?: Record<string, string>;
   maxBytes: number;
   deadlineMs?: number;
+  /** For sending a large body (PUT only): the whole request may take this long, up to UPLOAD_MAX_MS. A pause of
+   * OUTBOUND_TIMEOUT_MS still ends it. */
+  uploadDeadlineMs?: number;
   /** Ends the request at once (the connection is destroyed and the call rejects with "aborted"): for work that must stop by a time of the caller's. */
   signal?: AbortSignal;
   /** Lets every address through (a server's own switch, as the Marketplace has); never set from a Workspace. */
@@ -84,7 +90,7 @@ export function outboundRequest(url: URL, init: OutboundInit): Promise<OutboundA
     const done = (f: () => void) => { if (!settled) { settled = true; clearTimeout(deadline); f(); } };
     // The whole request, not only a pause between bytes (Node's `timeout` below): an answer that trickles in ends here.
     const live: { req?: ClientRequest } = {};
-    const deadline = setTimeout(() => { live.req?.destroy(); done(() => reject(new Error("timeout"))); }, Math.min(init.deadlineMs ?? OUTBOUND_TIMEOUT_MS, OUTBOUND_TIMEOUT_MS));
+    const deadline = setTimeout(() => { live.req?.destroy(); done(() => reject(new Error("timeout"))); }, init.method === "PUT" && init.uploadDeadlineMs ? Math.min(init.uploadDeadlineMs, UPLOAD_MAX_MS) : Math.min(init.deadlineMs ?? OUTBOUND_TIMEOUT_MS, OUTBOUND_TIMEOUT_MS));
     const req = live.req = request(url, {
       method: init.method,
       headers: { ...headers, "user-agent": `Ziffr/${ZIFFR_VERSION}`, ...(init.body ? { "content-length": Buffer.byteLength(init.body) } : {}) },
