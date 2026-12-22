@@ -13,6 +13,9 @@ describe("Add as note on a Thread reply", () => {
     expect(replyMayBecomeNote({ body: "It was 47, one order was missing.", correction_value: 47 })).toBe(false);
     expect(replyMayBecomeNote({ body: "Zero in fact.", correction_value: 0 })).toBe(false);
   });
+  it("is not offered on a status line", () => {
+    expect(replyMayBecomeNote({ body: "Closed.", correction_value: null, status_line: true })).toBe(false);
+  });
   it("is not offered on an empty reply", () => {
     expect(replyMayBecomeNote({ body: "  ", correction_value: null })).toBe(false);
   });

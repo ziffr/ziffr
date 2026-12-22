@@ -194,7 +194,7 @@ describe("ticking off", () => {
     await markTaskDone(as(s, s.ann, "member"), t.id as number, undefined, "Matched, one open item of 12 €.");
     expect((await given(s))[0].status).toBe("closed");
     const msgs = await opened("thread_messages", s.w.id, (await db().from("thread_messages").select("*").eq("action_id", t.id as number).order("id")).data);
-    expect(msgs.at(-1)).toMatchObject({ author_id: s.ann, body: "Matched, one open item of 12 €." });
+    expect(msgs.at(-1)).toMatchObject({ author_id: s.ann, body: "Marked done: Matched, one open item of 12 €." });
     expect((await rows(s, s.sara, "reply")).length).toBe(1);
     // Again is not an error of the engine, only "not open".
     await expect(markTaskDone(as(s, s.ann, "member"), t.id as number)).rejects.toThrow(/not open/);
@@ -211,7 +211,7 @@ describe("ticking off", () => {
     await reply(as(s, s.ann, "member"), t.id as number, "done: All matched.", null);
     expect((await given(s))[0].status).toBe("closed");
     const msgs = await opened("thread_messages", s.w.id, (await db().from("thread_messages").select("*").eq("action_id", t.id as number).order("id")).data);
-    expect(msgs.map((m) => m.body)).toEqual(["Working on it, bank file is late.", "Done? Not yet, one file is missing.", "done with the first half", "All matched."]);
+    expect(msgs.map((m) => m.body)).toEqual(["Working on it, bank file is late.", "Done? Not yet, one file is missing.", "done with the first half", "Marked done: All matched."]);
   });
 
   it("is ticked off by a reply that came back through a Connector for the Task's message", async () => {
@@ -236,7 +236,7 @@ describe("ticking off", () => {
     const done = await markDoneWithKey(await key(s, s.ann, "member", ["actions:write"]), id, { type: "mcp" }, "Done through my assistant.");
     expect(done).toMatchObject({ status: "closed", purpose: "checklist", metric: null, workflow: { id: s.flow, name: "Month-end close" } });
     const msgs = await opened("thread_messages", s.w.id, (await db().from("thread_messages").select("*").eq("action_id", id).order("id")).data);
-    expect(msgs.at(-1)!.body).toBe("Done through my assistant.");
+    expect(msgs.at(-1)!.body).toBe("Marked done: Done through my assistant.");
   });
 
   it("keeps a program's reply as words: it never ticks the Task off", async () => {

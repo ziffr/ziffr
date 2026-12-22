@@ -640,7 +640,6 @@ const OPEN: readonly string[] = [
   "version-actions:nameVersion",
   // Ticket 11: Metrics (archive and restore of a visitor's own, their details and Sources), Targets and Projections removed, Tags,
   // Groups of a visitor's own, a made-up person's preferred channel, and the Threads' status and access requests decided.
-  "actions:setActionStatus",
   "connector-actions:setPreference",
   "series-actions:archiveMetric",
   "series-actions:removeSeriesRows",
@@ -732,6 +731,7 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   // Ticket 11: `thread_messages`.
   thread_messages: [
     "actions:replyToAction",
+    "actions:setActionStatus",
     "canvas-actions:markTaskDone",
     "home-waiting-actions:answerOnHome",
     "connector-actions:recordSimulatedReply",

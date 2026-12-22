@@ -96,7 +96,7 @@ export async function taskFacts(ws: string, task: { actionId: number; metricId: 
 // The newest words of the Task's Thread and who wrote them, by name only. A proposed Correction names a value nobody has
 // accepted, so such a message is passed over.
 async function latestComment(ws: string, actionId: number): Promise<TaskFacts["comment"]> {
-  const { data } = await db().from("thread_messages").select("id, author_id, body").eq("action_id", actionId).is("correction_status", null).order("id", { ascending: false }).limit(1);
+  const { data } = await db().from("thread_messages").select("id, author_id, body").eq("action_id", actionId).is("correction_status", null).eq("status_line", false).order("id", { ascending: false }).limit(1);
   if (!data?.length) return null;
   const [message] = await openRows("thread_messages", ws, data as Record<string, unknown>[]);
   if (typeof message?.body !== "string" || !message.body.trim()) return null;

@@ -1105,7 +1105,7 @@ export async function moveApproval(ws: string, actionId: number, to: string, why
   // The race with a decision: both close the task in one conditional update, so only one of them happens. The new task
   // and the state follow while it is held; if they fail, the old task is open again.
   const { changed } = await changeActionState(ws, actionId, {
-    to: "closed", from: ["open"], reason: "closed", guard: { purpose: "approval", assigneeId: previous },
+    to: "closed", from: ["open"], reason: "closed", guard: { purpose: "approval", assigneeId: previous }, line: by ? { by } : undefined,
     whileHeld: async () => {
       const next = await requestApproval(ctx, to, about, (state.note ?? "").split("; ").filter(Boolean), value, a.asker_id !== about, {
         row: { earlier_approvers: round.earlier, moved_from: previous, moved_by: by, moved_from_action: actionId },

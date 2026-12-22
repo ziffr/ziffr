@@ -217,6 +217,8 @@ export type ThreadMessage = {
   body: string;
   correction_value: number | null;
   correction_status: "proposed" | "accepted" | "declined" | null;
+  /** A line saying who changed the Action's state, not a reply. */
+  status_line?: boolean;
   /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
   correction_apply?: "add" | "keep_both" | null;
   created_at: string;

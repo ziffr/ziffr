@@ -20,7 +20,7 @@ import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { refFor } from "./deliveries";
 import { changeActionState } from "./action-state";
-import { insertSealed, openNames, openRows, sealRow } from "./sealed-columns";
+import { openNames, openRows, sealRow } from "./sealed-columns";
 import { finishTask, postReply } from "./threads";
 import { workspaceCipher } from "./workspace-keys";
 import { getMetrics } from "./workspace-data";
@@ -178,11 +178,6 @@ const THREAD_PER_HOUR = 10;
 const busy = async (ws: string, actionId: number, webhookId: string) =>
   ((await db().from("thread_messages").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("action_id", actionId).eq("via_webhook_id", webhookId).gt("created_at", new Date(Date.now() - 3_600_000).toISOString())).count ?? 0) >= THREAD_PER_HOUR;
 
-/** A line in the Thread saying which Webhook did something that has no text of its own ("Marked done in To Do"). */
-async function note(ws: string, row: ActionRow, by: string, text: string, via: string, viaWebhookId: string): Promise<void> {
-  await insertSealed("thread_messages", ws, [{ action_id: row.id, author_id: by, body: text, correction_value: null, correction_status: null, via, via_webhook_id: viaWebhookId }]);
-}
-
 const audited = (actor: WebhookActor, kind: "webhook.marked_done" | "webhook.replied" | "webhook.answered" | "webhook.reopened", ref: string) =>
   recordAudit(actor.workspaceId, null, { kind, object: { type: "webhook", id: actor.webhookId, name: actor.name }, details: { ref, ...(actor.owner ? { owner_id: actor.owner } : {}) } }, `Webhook ${actor.name}`);
 
@@ -243,8 +238,8 @@ export async function applyWebhookAction(actor: WebhookActor, input: unknown): P
     if (row.kind !== "task") throw new WebhookRequestError("conflict", "A Question is answered, not marked done.");
     plainOnly(row);
     if (row.status !== "open") return { changed: false, status: row.status };
-    const changed = await finishTask(ws, row.id, by, source);
-    if (changed) { await audited(actor, "webhook.marked_done", ref(row)); await note(ws, row, by, `Marked done in ${actor.name}`, actor.name, actor.webhookId); }
+    const changed = await finishTask(ws, row.id, by, source, undefined, { via: actor.name, viaWebhookId: actor.webhookId, text: `Marked done in ${actor.name}` });
+    if (changed) await audited(actor, "webhook.marked_done", ref(row));
     return { changed, status: await statusOf(ws, row.id) };
   }
 
@@ -254,9 +249,9 @@ export async function applyWebhookAction(actor: WebhookActor, input: unknown): P
     // Only a Task marked done is reopened; one closed by the asker, or by the system, stays closed.
     if (row.status !== "answered") return { changed: false, status: row.status };
     if (await closedBySystem(ws, row)) throw new WebhookRequestError("conflict", "Ziffr closed this Task itself; it cannot be reopened from outside.");
-    const r = await changeActionState(ws, row.id, { to: "open", from: ["answered"], guard: { kind: "task", assigneeId: row.assignee_id, purpose: "plain_or_escalation" } }, source);
+    const r = await changeActionState(ws, row.id, { to: "open", from: ["answered"], line: { by, text: `Reopened in ${actor.name}`, via: actor.name, viaWebhookId: actor.webhookId }, guard: { kind: "task", assigneeId: row.assignee_id, purpose: "plain_or_escalation" } }, source);
     if (r.refused) throw new WebhookRequestError("conflict", "This Task cannot be reopened.");
-    if (r.changed) { await audited(actor, "webhook.reopened", ref(row)); await note(ws, row, by, `Reopened in ${actor.name}`, actor.name, actor.webhookId); }
+    if (r.changed) await audited(actor, "webhook.reopened", ref(row));
     return { changed: r.changed, status: r.status ?? row.status };
   }
 
