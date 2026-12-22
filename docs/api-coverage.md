@@ -698,6 +698,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `toCloseCount` (actions-overview.ts): a number for the sidebar badge of a signed-in person (ticket #784)
 - `timelineContext` (period-timeline.ts): shared facts for building many timelines at once; internal to the pages (ticket #784)
 - `periodTimelineAbout` (period-timeline.ts): the same lines as `periodTimeline`, which the API reaches, plus the Metric ids the Timeline filters by (ticket #784)
+- `periodTimelinesAbout` (period-timeline.ts): `periodTimelineAbout` for many periods at once, read in one go for the Schedule Timeline; the same lines as `periodTimeline`, which the API reaches (ticket #3539)
+- `workflowPeriodsMany` (period-timeline.ts): `workflowPeriods` for many Workflows at once, read in one go for the Schedule Timeline; internal to the pages (ticket #3539)
 - `previewViewLink` (view-links.ts): the confirm page of a Share Proposal; reads only (ticket #538)
 - `revokeViewLinksOf` (view-links.ts): called by deleting a deck, which revokes its View Links first (ticket #2087); no route of its own
 - `revokeWorkspaceViewLink` (workspace-view-links.ts): a right of a Role, which no key gets; a signed-in Owner or Admin only
