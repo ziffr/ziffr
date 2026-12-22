@@ -142,7 +142,7 @@ export const isGreeting = (text: string): boolean => text !== "" && text.length 
 export type ActCommand =
   | { verb: "done" | "close" | "approve"; n: number }
   | { verb: "reply" | "send_back"; n: number; body: string }
-  | { verb: "yes" };
+  | { verb: "yes"; /** The change a "yes approve" style yes names; it confirms only a waiting change of that kind. */ confirms?: "approve" | "done" | "close" | "reply" | "send_back" };
 
 const VERBS: [RegExp, ActCommand["verb"]][] = [
   [/^(?:done|erledigt)$/i, "done"],
@@ -153,7 +153,12 @@ const VERBS: [RegExp, ActCommand["verb"]][] = [
 export function readActCommand(text: string): ActCommand | null {
   const t = clean(text).slice(0, 700);
   // A plain yes (with the verb it confirms, if one is said): it holds no number and no code.
-  if (/^(?:yes|ja|ok|okay)(?:\s+(?:approve|done|close|send back|reply|genehmigen|freigeben|erledigt|schlie(?:ß|ss)en|zur(?:ü|ue)ckgeben|antworten?))?[\s!.]*$/i.test(t)) return { verb: "yes" };
+  const yes = /^(?:yes|ja|ok|okay)(?:\s+(approve|done|close|send back|reply|genehmigen|freigeben|erledigt|schlie(?:ß|ss)en|zur(?:ü|ue)ckgeben|antworten?))?[\s!.]*$/i.exec(t);
+  if (yes) {
+    const w = (yes[1] ?? "").toLowerCase();
+    const confirms = !w ? undefined : /^(?:approve|genehmigen|freigeben)$/.test(w) ? "approve" : /^(?:done|erledigt)$/.test(w) ? "done" : /^(?:close|schlie)/.test(w) ? "close" : /^(?:send back|zur)/.test(w) ? "send_back" : "reply";
+    return confirms ? { verb: "yes", confirms } : { verb: "yes" };
+  }
   const one = /^(\S+)\s+(\d{1,3})[\s!.]*$/.exec(t);
   if (one) {
     const verb = VERBS.find(([re]) => re.test(one[1]))?.[1];

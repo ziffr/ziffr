@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { Refused, type Actor } from "./actor";
 import type { AskProposal } from "./ask-chat";
 import { answerUnasked, forgetAmong } from "./chat-route";
+import { cancelWaitingAmong, type ActingChat } from "./chat-waiting";
 import { awayAmong, pressAway } from "./chat-away";
 import type { AwayRange } from "./away";
 import { captureValue, capturedWords, type CapturedPart } from "./capture";
@@ -248,6 +249,8 @@ export async function takeAmong(
   senders: Actor[], from: CaptureFrom & { /** How a Chat Proposal is shown here, for the person it is for (spec 0123); none where the app cannot confirm. */ proposal?: (actor: Actor) => AskProposal; text: string; several: string; say: (actor: Actor, replies: CaptureReply[]) => Promise<void>; quiet: () => Promise<boolean> }, effects: SubmissionEffects,
 ): Promise<CaptureTaken | null> {
   const { chat, destination, sender, text, say, quiet } = from;
+  // A change waiting for a plain yes lapses with any other message, before any branch (away, forget, Workspace choice, turn limit) can answer it.
+  await cancelWaitingAmong(senders, chat as ActingChat, text);
   // Away (chat-away.ts) is not a value: read before Quick add, so it works with Quick add off and is never recorded.
   const away = await awayAmong(senders, chat, destination, text);
   if (away) {

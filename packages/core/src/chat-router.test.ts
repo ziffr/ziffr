@@ -14,6 +14,19 @@ const figures = [revenue, orders, churn, visits];
 const route = (text: string, reply = false): Routed => routeMessage({ app: "telegram", text, reply, figures, context });
 const at = (text: string) => { const r = route(text); return r.step === 3 ? r.kind : r.step === 2 ? `2:${r.command}` : r.step === 4 ? `4:${r.shape}` : `${r.step}`; };
 
+describe("a yes that names a change", () => {
+  it("keeps the named change, in both languages, and a bare yes names none", () => {
+    expect(readActCommand("yes send back")).toEqual({ verb: "yes", confirms: "send_back" });
+    expect(readActCommand("ja zurückgeben")).toEqual({ verb: "yes", confirms: "send_back" });
+    expect(readActCommand("yes approve")).toEqual({ verb: "yes", confirms: "approve" });
+    expect(readActCommand("ja genehmigen")).toEqual({ verb: "yes", confirms: "approve" });
+    expect(readActCommand("ja erledigt")).toEqual({ verb: "yes", confirms: "done" });
+    expect(readActCommand("yes close")).toEqual({ verb: "yes", confirms: "close" });
+    expect(readActCommand("ja antworten")).toEqual({ verb: "yes", confirms: "reply" });
+    for (const t of ["yes", "ja", "ok"]) expect(readActCommand(t)).toEqual({ verb: "yes" });
+  });
+});
+
 describe("routeMessage", () => {
   it.each([
     ["undo", "2:undo"], ["help", "2:help"], ["hilfe", "2:help"], ["/help", "2:help"], ["stop", "2:stop"],
@@ -108,7 +121,7 @@ describe("acting on the waiting list reads numbers and a plain yes, never an id 
     expect(readActCommand("genehmigen 1")).toEqual({ verb: "approve", n: 1 });
     expect(readActCommand("send back 2 please check the VAT")).toEqual({ verb: "send_back", n: 2, body: "please check the VAT" });
     expect(readActCommand("antworten 3 ja, stimmt")).toEqual({ verb: "reply", n: 3, body: "ja, stimmt" });
-    for (const y of ["yes", "Yes!", "ja", "ok", "okay.", "yes approve", "ja genehmigen", "yes send back"]) expect(readActCommand(y)).toEqual({ verb: "yes" });
+    for (const y of ["yes", "Yes!", "ja", "ok", "okay."]) expect(readActCommand(y)).toEqual({ verb: "yes" });
   });
   it("reads no typed id, hash or code", () => {
     for (const t of ["yes approve 4711", "yes 4711", "ja done 4711", "yes approve 4711 a1b2c3", "yes approve a1b2c3", "yes reply 4711 words", "yes send back 4711 a1b2c3 check", "approve 4711 a1b2c3", "done 12345"]) expect(readActCommand(t)).toBeNull();

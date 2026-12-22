@@ -120,7 +120,15 @@ async function shownApproval(actor: Actor, actionId: number, language: Language)
 /** Cancels this person's waiting change unless the message is a plain yes (called for every message of a linked person; never fails the message). */
 export async function cancelWaitingChange(actor: Actor, app: ActingChat, text: string): Promise<void> {
   if (readActCommand(text)?.verb === "yes") return;
-  await cancelChange(actor, app).catch(() => undefined);
+  // Twice at most; if the cancel still fails the message goes on, but the change cannot be confirmed: a yes must also mark it used, which
+  // needs the same database, and a yes after the 10 minutes finds nothing (fail closed).
+  await cancelChange(actor, app).catch(() => cancelChange(actor, app)).catch(() => undefined);
+}
+
+/** Cancels the waiting change of a person in every Workspace they are in, for a message that arrives at an adapter (before away, forget, Workspace choice, stop,
+ * quoted reply or turn limit can answer it). Never throws; a plain yes cancels nothing. */
+export async function cancelWaitingAmong(actors: readonly Actor[], app: ActingChat, text: string): Promise<void> {
+  await Promise.all(actors.map((a) => cancelWaitingChange(a, app, text)));
 }
 
 /** What a person may do from chat to an item of their list, read from their words; the changes go through the core as the person. Returns null where the words are no such command. */
@@ -167,6 +175,11 @@ export async function actOnWaiting(actor: Actor, app: ActingChat, text: string, 
     if (!waiting) return wrong("There is nothing to confirm. Send \"waiting\" for the list.", "Es gibt nichts zu bestätigen. Schick \"waiting\" für die Liste.");
     const { change } = waiting;
     language = change.language;
+    // "yes send back" confirms only a send back: a yes that names another change cancels this one and does nothing.
+    if (cmd.confirms && cmd.confirms !== change.verb) {
+      await cancelChange(actor, app);
+      return wrong("That yes names another change than the one waiting, so I did nothing. Ask again if you still want it.", "Dieses Ja nennt eine andere Änderung als die wartende, deshalb habe ich nichts getan. Frag noch einmal, wenn du sie noch willst.");
+    }
     const item = items.find((i) => i.actionId === change.actionId);
     if (!item) { await cancelChange(actor, app); return notThere(); }
     const now = await preview(item, change);

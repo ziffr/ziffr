@@ -18,6 +18,7 @@ import { whatsAppLinkOf } from "./whatsapp-people";
 import { cannotAnswerHere, languageOf, routeWords, thanksReply } from "./chat-router";
 import type { AskProposal } from "./ask-chat";
 import { answerUnasked, askOfOffer, forgetAmong } from "./chat-route";
+import { cancelWaitingAmong } from "./chat-waiting";
 import { proposalNotSetUp, showChatProposal, typedProposalPress, whatsAppAnswerLine } from "./chat-proposal-press";
 import { takeCaptureTurn } from "./capture-limit";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
@@ -177,6 +178,8 @@ async function askZiffr(ws: string, personId: string, how: { text: string; waId?
   if (ws === DEMO_WORKSPACE_ID) return "no";
   if ((await personBlockedIn(personId, ws)) || (await heldBack(ws, personId))) return "refused";
   const actor = await actorOf(ws, personId);
+  // A change waiting for a plain yes lapses with any other message (a button pick is no yes), before any branch can answer it.
+  await cancelWaitingAmong([actor], "whatsapp", "text" in how ? how.text : "");
   let text: string;
   if ("text" in how) text = how.text;
   else {

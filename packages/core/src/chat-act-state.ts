@@ -58,11 +58,13 @@ export async function pendingChange(actor: Actor, app: App): Promise<{ id: strin
 
 /** Uses the waiting change up, once: true for the one call that got it, false for any other (two yes at once act once). */
 export async function useChange(id: string): Promise<boolean> {
+  // An error leaves `data` empty: a yes that cannot be recorded as used confirms nothing (fail closed).
   const { data } = await db().from(TABLE).update({ state: "used" }).eq("id", id).eq("kind", "confirm").eq("state", "open").gt("expires_at", new Date().toISOString()).select("id");
   return (data?.length ?? 0) === 1;
 }
 
 /** Cancels this person's waiting change in this chat app (any message that is not a yes does). */
 export async function cancelChange(actor: Actor, app: App): Promise<void> {
-  await db().from(TABLE).update({ state: "ended" }).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("app", app).eq("kind", "confirm").eq("state", "open");
+  const { error } = await db().from(TABLE).update({ state: "ended" }).eq("workspace_id", actor.workspaceId).eq("person_id", actor.personId).eq("app", app).eq("kind", "confirm").eq("state", "open");
+  if (error) throw new Error("Could not cancel the waiting change");
 }

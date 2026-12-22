@@ -4,6 +4,7 @@
 // and no change goes through where chat changes are off.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { answerUnasked } from "./chat-route";
+import { cancelWaitingAmong } from "./chat-waiting";
 import { db } from "./db";
 import { periodStart } from "./periods";
 import { ask, reply } from "./questions";
@@ -198,6 +199,28 @@ describe("approving and sending back from chat shows the value first and waits f
     expect(asked).toContain('Antworte mit "ja" um zu genehmigen');
     expect(await said(a.actor, "ja")).toMatch(/Genehmigt: /);
     expect(await status(a.id)).not.toBe("open");
+  });
+
+  it("a yes that names another change does nothing and cancels the waiting one, both ways", async () => {
+    const a = await approval();
+    await said(a.actor, "waiting"); await said(a.actor, "approve 1");
+    expect(await said(a.actor, "yes send back")).toContain("names another change");
+    expect(await said(a.actor, "yes")).toContain("nothing to confirm");
+    expect(await status(a.id)).toBe("open");
+    await said(a.actor, "send back 1 check the VAT");
+    expect(await said(a.actor, "yes approve")).toContain("names another change");
+    expect(await said(a.actor, "ok")).toContain("nothing to confirm");
+    expect(await status(a.id)).toBe("open");
+  });
+
+  it("a message that reaches the adapter first (away, forget, Workspace choice) cancels the waiting change", async () => {
+    const a = await approval();
+    await said(a.actor, "waiting"); await said(a.actor, "approve 1");
+    await cancelWaitingAmong([a.actor], "slack", "forget this");
+    expect(await said(a.actor, "yes")).toContain("nothing to confirm");
+    await said(a.actor, "approve 1");
+    await cancelWaitingAmong([a.actor], "slack", "yes");
+    expect(await said(a.actor, "yes")).toMatch(/Approved: /);
   });
 
   it("refuses a yes when the value changed since it was shown, shows it again, and the next yes confirms the new one", async () => {

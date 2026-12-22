@@ -14,6 +14,7 @@ import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, capture
 import type { AskProposal } from "./ask-chat";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { answerUnasked, forgetAmong } from "./chat-route";
+import { cancelWaitingAmong } from "./chat-waiting";
 import { awayAmong, pressAway } from "./chat-away";
 import { languageOf, routeWords } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
@@ -118,6 +119,7 @@ export async function takeUnaskedSlack(
   // The word `workspace` (Slack swallows a slash typed in a message): read before anything is routed or recorded, only
   // for a person proven in several Workspaces here; the answer names only those and goes to them alone.
   // The router (chat-router.ts) reads the words, as for Teams.
+  await cancelWaitingAmong(await sendersAmong(bot, user), "slack", text);
   const routedWords = routeWords("slack", text, false);
   const command = routedWords.step === 2 && routedWords.command === "workspace" ? routedWords : null;
   if (command && !(await senderWorkspaceOf(bot, user))) {
