@@ -761,6 +761,12 @@ const jitter = () => Math.random() * 250;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
+/** One box of Where used. `unseen`: something the key may not read, with a kind and a count only. */
+export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[] };
+
+/** Where a Metric's numbers come from and everything that uses it: boxes, lines, and the boxes left out of the chart. */
+export type MetricFlow = { nodes: MetricFlowNode[]; edges: { from: string; to: string }[]; more: number; left: MetricFlowNode[]; truncated?: true };
+
 /** A client for one Ziffr and one Access Key. */
 export class Ziffr {
   private readonly base: string;
@@ -803,6 +809,8 @@ export class Ziffr {
       (await this.request<{ deleted: string; values: number }>("DELETE", `/metrics/${encodeURIComponent(slug)}`, { confirm: confirmName })).body,
     /** Archives a Metric (scope metrics:write), when the key's creator is an Owner or Admin or owns it: its values and
      * history stay, it is asked for nothing and takes no values. Answers the Metric as it is now. */
+    /** Where the Metric's numbers come from and everything that uses it (Where used), cut to what the key may read. */
+    flow: async (slug: string): Promise<MetricFlow> => this.get(`/metrics/${encodeURIComponent(slug)}/flow`),
     archive: async (slug: string): Promise<Metric> => (await this.request<Metric>("POST", `/metrics/${encodeURIComponent(slug)}/archive`)).body,
     /** Brings an Archived Metric back (scope metrics:write), under the same rule. Answers the Metric as it is now. */
     restore: async (slug: string): Promise<Metric> => (await this.request<Metric>("POST", `/metrics/${encodeURIComponent(slug)}/restore`)).body,

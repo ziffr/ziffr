@@ -363,7 +363,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                 <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
                 <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
                 {/* A display setting for the Metric's owner and the Workspace Owners; the core decides again (spec 0119). */}
-                <HideFromListsRow actor={actor} ownerId={metric.owner_id} metricId={metric.id} hidden={Boolean(metric.hidden_from_lists)} demo={demo} />
+                <HideFromListsRow actor={actor} ownerId={metric.owner_id} metricId={metric.id} slug={metric.slug} hidden={Boolean(metric.hidden_from_lists)} demo={demo} />
                 {otherNames.length > 0 && <Row k="Other names">{otherNames.join(", ")}</Row>}
                 <SlugRow slug={metric.slug} />
                 <Row k={CALCULATION_NOTE_LABEL}>

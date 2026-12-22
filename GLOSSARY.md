@@ -598,7 +598,7 @@ The formula of a Derived Metric drawn as boxes by a View Design's `tree` mark: t
 _Avoid_: Driver tree (a Driver is a Metric that moved with another, which a formula's parts do not say), decision tree, treemap
 
 **Where used**:
-A Metric's chart of where its numbers come from and everything that uses it, shown as "Where it comes from and where it goes": how values arrive or which Metrics it is calculated from, the Metric, the Metrics calculated from it, where those are shown (Dashboards, saved and pinned analyses, Alerts, Heads-ups) and the Decks and Offers that carry them on, across the Workspaces of its Organisation and at most four calculated steps either way. It is worked out on each look and never stored. Each person gets it cut to what they may see: anything else is a box with its kind and a count, no name and no link. Not Comes From (what a Starter Kit says), not a Source (the way a value arrives) and not the Formula Tree (a number drawn as the parts of its formula).
+A Metric's chart of where its numbers come from and everything that uses it, shown as "Where it comes from and where it goes": how values arrive or which Metrics it is calculated from, the Metric, the Metrics calculated from it, where those are shown (Dashboards, saved and pinned analyses, Alerts, Heads-ups) and the Decks and Offers that carry them on, across the Workspaces of its Organisation and at most four calculated steps either way. It is worked out on each look and never stored. Each person gets it cut to what they may see: anything else is a box with its kind and a count, no name and no link. An Organisation Admin may ask for the structure without names: every box by kind, Workspace name and count, after a fresh sign-in, noted in the Organisation Log. Not Comes From (what a Starter Kit says), not a Source (the way a value arrives) and not the Formula Tree (a number drawn as the parts of its formula).
 _Avoid_: Lineage, provenance, dependency graph, data flow
 
 **Common Period**:
@@ -702,7 +702,7 @@ The kind of Organisation Request that asks the Owners of each Workspace where a 
 _Avoid_: Offboarding order
 
 **Organisation Log**:
-The record of what Organisation Admins did (people added, blocked, unblocked, removal requests, Plan and Billing Owner changes): who, what and when, never content. Only Organisation Admins see it. Not the Audit Log, which is a Workspace's.
+The record of what Organisation Admins did (people added, blocked, unblocked, removal requests, Plan and Billing Owner changes, and looks at the structure of where a Metric is used): who, what and when, never content. Only Organisation Admins see it. Not the Audit Log, which is a Workspace's.
 _Avoid_: Audit trail
 
 **Offer**:

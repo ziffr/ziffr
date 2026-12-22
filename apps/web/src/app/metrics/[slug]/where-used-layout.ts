@@ -35,6 +35,8 @@ export function boxText(node: FlowNode): { title: string; detail: string } {
   if (node.unseen) {
     const [one, many] = KIND[node.kind];
     const title = node.count > 1 ? `${node.count} ${many}` : one;
+    // The structure view names the Workspace of every box, and says nothing about who may see what.
+    if (node.workspaceName && !node.elsewhere) return { title, detail: `in ${node.workspaceName}` };
     return { title, detail: [node.count > 1 ? "You cannot see them" : "You cannot see it", away].filter(Boolean).join(", ") };
   }
   const title = node.name ?? KIND[node.kind][0];

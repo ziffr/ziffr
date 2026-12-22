@@ -4,10 +4,11 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import type { Actor } from "@ziffr/core/actor";
 import { Refused } from "@ziffr/core/actor";
-import { metricFlow, type MetricFlow } from "@ziffr/core/metric-flow";
+import { mayAskStructure, metricFlow, type MetricFlow } from "@ziffr/core/metric-flow";
 import { PageCard } from "@/components/page-templates";
 import { DEMO_VISIT_COOKIE, visitIdOf } from "@/lib/demo-visit-cookie";
 import { LeftOut, WhereUsedChart } from "./where-used-chart";
+import { WhereUsedStructure } from "./where-used-structure";
 
 const TITLE = "Where it comes from and where it goes";
 
@@ -36,11 +37,15 @@ async function Chart({ actor, metricId, slug }: { actor: Actor; metricId: number
     if (!(error instanceof Refused)) throw error;
     return <PageCard title={TITLE}><p role="status" className="text-sm">{error.message}</p></PageCard>;
   }
+  const structure = await mayAskStructure(actor, metricId);
   return (
-    <PageCard title={TITLE}>
-      {flow.nodes.length <= 1 && <p className="mb-3 text-sm text-muted-foreground">Nothing feeds this Metric and nothing shows it yet.</p>}
-      <WhereUsedChart flow={flow} slug={slug} />
-      <LeftOut flow={flow} slug={slug} />
-    </PageCard>
+    <>
+      <PageCard title={TITLE}>
+        {flow.nodes.length <= 1 && <p className="mb-3 text-sm text-muted-foreground">Nothing feeds this Metric and nothing shows it yet.</p>}
+        <WhereUsedChart flow={flow} slug={slug} />
+        <LeftOut flow={flow} slug={slug} />
+      </PageCard>
+      {structure && <WhereUsedStructure metricId={metricId} slug={slug} />}
+    </>
   );
 }

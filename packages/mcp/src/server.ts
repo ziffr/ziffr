@@ -1094,6 +1094,13 @@ function registerAnalysisTools(server: McpServer, ziffr: Ziffr): void {
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, (input) => guarded(async () => answer({ ...(await ziffr.analyses.takeaways((input as { metric: string }).metric)) })));
 
+  server.registerTool("metric_flow", {
+    title: "Where a Metric is used",
+    description: "Where one Metric's numbers come from and everything that uses it (calculated Metrics, dashboards, decks, Alerts, Offers). Ask before changing, hiding, archiving or deleting it. A box marked unseen is something you may not read: say only its kind and count. No Access Key names and no Workspaces an Offer goes to are told here: the Where used tab in Ziffr shows the person what they may see. Read only.",
+    inputSchema: { metric: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/).describe("The Metric's slug, from list_metrics.") },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, (input) => guarded(async () => answer({ ...(await ziffr.metrics.flow((input as { metric: string }).metric)) })));
+
   server.registerTool("list_heads_ups", {
     title: "List my Heads-ups",
     ...shared("list_heads_ups"),

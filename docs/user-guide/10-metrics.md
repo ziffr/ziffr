@@ -550,6 +550,12 @@ Click a box to open it. On a phone the same chart is a list from top to bottom, 
 
 You see names only for what you may see. Anything else stays as a grey box with its kind (and how many there are), so the path is never broken; it says "in another Workspace" where that applies. A Metric that is hidden from lists is marked **Hidden**. The chart stops at 4 steps either way and at 200 boxes. Under it, **And 37 more. Show the list** opens exactly what was left out, with the same names, links and grey boxes as the chart. Where the search itself stops early, a line says that not everything is shown or listed. You can open the tab 30 times a minute; after that it asks you to slow down a little.
 
+**From a refusal.** Where Ziffr will not delete, hide or archive a Metric, **See what depends on it** opens this tab.
+
+**The whole picture, without names.** An Organisation Admin who opens **Where used** on a Metric they can open gets a second card under the chart. It is there for Metrics of an Organisation they administer (on a self-hosted Ziffr, the Installation Admin administers only the Installation's own Organisation). **Show the structure** draws a chart with boxes by kind, Workspace name and count, and nothing else: no name, value or link of anything. It needs a sign-in from the last 10 minutes, so it may ask you to **Sign in again**. Every look is written to the Organisation Log.
+
+**For programs and assistants.** `GET /api/v1/metrics/{slug}/flow` and the MCP tool `metric_flow` give the chart as the Access Key's creator sees it, within what the key may read: dashboards are named only with the scope to read dashboards, decks with the scope to read decks, Alerts with the scope to manage them. A key is never told the names of Access Keys, the numbers offered by another Workspace or the Workspaces an Offer goes to; those boxes show only a kind and a count. Each key may ask 30 times a minute. Guests, View Links and Personal Webhooks get nothing.
+
 ## The Settings tab
 
 The Settings tab has four boxes: the Metric Description, the Retention, the Workflow, and who submits. A Derived Metric shows only its description.
