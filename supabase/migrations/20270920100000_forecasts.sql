@@ -14,24 +14,58 @@ comment on column public.observations.given_ahead is 'Given before its period be
 
 create function public.mark_given_ahead() returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  -- A rewrite that gives the row no new time, such as a Correction: the flag is never set by it, and a Correction of a value
-  -- whose period has begun ends it, so the corrected figure is an actual and meets the Submission Rule as any value does.
-  if tg_op = 'UPDATE' and new.created_at is not distinct from old.created_at then
-    new.given_ahead := old.given_ahead and (
-      (new.original_value is null and new.original_value_sealed is null)
-      or coalesce((select new.period_start > (now() at time zone w.time_zone)::date
-        from metrics m join workspaces w on w.id = m.workspace_id where m.id = new.metric_id), false));
-    return new;
-  end if;
   new.given_ahead := coalesce((
     select (m.accepts_future or (tg_op = 'UPDATE' and old.given_ahead)) and new.period_start > (coalesce(new.created_at, now()) at time zone w.time_zone)::date
     from metrics m join workspaces w on w.id = m.workspace_id where m.id = new.metric_id), false);
   return new;
 end $$;
 revoke all on function public.mark_given_ahead() from public, anon, authenticated;
-create trigger observations_given_ahead before insert or update of created_at, original_value, original_value_sealed on public.observations for each row execute function public.mark_given_ahead();
+create trigger observations_given_ahead before insert or update of created_at on public.observations for each row execute function public.mark_given_ahead();
 
 -- Whether a value is a forecast now: given ahead, and its period is not over on the Workspace's day.
+-- Periods whose figure was corrected or put to Approval (spec 0131): from then on a forecast of theirs is replaced only as the
+-- Submission Rule says. A mark of its own, because Raw Records are folded away and a Correction may be a row of its own.
+create table public.forecast_settled (
+  metric_id int not null references public.metrics (id) on delete cascade,
+  period_start date not null,
+  primary key (metric_id, period_start)
+);
+alter table public.forecast_settled enable row level security;
+revoke all on table public.forecast_settled from public, anon, authenticated;
+grant select, insert, delete on table public.forecast_settled to service_role;
+
+-- Marks the period wherever a Correction or an Approval is written, whichever way it came. A period that has begun also stops
+-- being a forecast at once; a later one stays marked as a forecast, since it is no actual yet.
+create function public.settle_forecast() returns trigger language plpgsql security definer set search_path = public as $$
+declare v_metric int; v_period date;
+begin
+  if tg_table_name = 'thread_messages' then
+    if new.correction_status is distinct from 'accepted' then return new; end if;
+    select a.metric_id, a.period_start into v_metric, v_period from actions a where a.id = new.action_id;
+  elsif tg_table_name = 'actions' then
+    if new.purpose is distinct from 'approval' then return new; end if;
+    v_metric := new.metric_id; v_period := new.period_start;
+  elsif tg_table_name = 'observations' then
+    if new.original_value is null and new.original_value_sealed is null then return new; end if;
+    v_metric := new.metric_id; v_period := new.period_start;
+  else
+    if new.source is distinct from 'correction' then return new; end if;
+    v_metric := new.metric_id; v_period := new.period_start;
+  end if;
+  if v_metric is null or v_period is null then return new; end if;
+  insert into forecast_settled (metric_id, period_start) values (v_metric, v_period) on conflict do nothing;
+  update observations o set given_ahead = false
+    from metrics m join workspaces w on w.id = m.workspace_id
+    where m.id = v_metric and o.metric_id = v_metric and o.period_start = v_period and o.given_ahead
+      and o.period_start <= (now() at time zone w.time_zone)::date;
+  return new;
+end $$;
+revoke all on function public.settle_forecast() from public, anon, authenticated;
+create trigger thread_messages_settle_forecast after insert or update of correction_status on public.thread_messages for each row execute function public.settle_forecast();
+create trigger actions_settle_forecast after insert on public.actions for each row execute function public.settle_forecast();
+create trigger observations_settle_forecast after update of original_value, original_value_sealed on public.observations for each row execute function public.settle_forecast();
+create trigger raw_records_settle_forecast after insert on public.raw_records for each row execute function public.settle_forecast();
+
 create function public.is_forecast(p_metric integer, p_period date, p_ahead boolean) returns boolean language sql stable set search_path = public as $$
   select p_ahead and exists (
     select 1 from metrics m join workspaces w on w.id = m.workspace_id

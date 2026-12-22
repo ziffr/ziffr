@@ -49,21 +49,16 @@ const CONFLICT = "ZF409";
 export const NOT_A_STEP_CODE = "rating_not_a_step";
 const PURPOSE = "breakdown_rows.label";
 
-/** The columns of a period's latest value that say whether it is an open forecast. */
-export type ForecastRow = { given_ahead?: boolean; original_value?: unknown; original_value_sealed?: unknown };
+/** The column of a period's latest value that says whether it is a forecast. */
+export type ForecastRow = { given_ahead?: boolean };
 
-/** Whether the period's latest value may be replaced whatever the Submission Rule (spec 0131): a forecast still, never
- * corrected and never put to Approval. A corrected or approved figure meets the rule as any value does. */
+/** Whether the period's latest value may be replaced whatever the Submission Rule (spec 0131): a forecast still, of a
+ * period never corrected and never put to Approval (the database marks those, `forecast_settled`). */
 export async function isOpenForecast(workspaceId: string, metric: Pick<Metric, "id" | "period">, period: string, latest: ForecastRow | null): Promise<boolean> {
-  if (!latest?.given_ahead || (latest.original_value ?? latest.original_value_sealed ?? null) !== null) return false;
-  if (!isForecastValue({ given_ahead: true, period_start: period }, metric.period, await workspaceToday(workspaceId))) return false;
-  // A Correction kept as its own row (beside the forecast) leaves no original on any value: its live Raw Record tells.
-  const [approvals, corrections] = await Promise.all([
-    db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("purpose", "approval"),
-    db().from("raw_records").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").eq("source", "correction"),
-  ]);
+  if (!latest?.given_ahead || !isForecastValue({ given_ahead: true, period_start: period }, metric.period, await workspaceToday(workspaceId))) return false;
+  const { count, error } = await db().from("forecast_settled").select("metric_id", { count: "exact", head: true }).eq("metric_id", metric.id).eq("period_start", period);
   // Unread: the rule applies, which never replaces more than it may.
-  return !approvals.error && !corrections.error && !approvals.count && !corrections.count;
+  return !error && count === 0;
 }
 
 type Stored = { id: number; value?: unknown; value_sealed?: unknown; entered_by?: string | null; submitter_id?: string | null } & ForecastRow;
@@ -115,7 +110,7 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
   const started = Date.now();
   for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
     // The latest value, and how many the period has (a keep-both period may hold more than a page of them).
-    const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead, original_value, original_value_sealed", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+    const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
     const latest = ((data ?? []) as Stored[])[0] ?? null;
     const earlier = count ?? (latest ? 1 : 0);
     const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;

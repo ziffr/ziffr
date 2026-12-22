@@ -73,14 +73,63 @@ describe("forecasts", () => {
     expect((await getLatestObservations(w.id, { metricIds: [m.id], withForecasts: true })).map((o) => o.value)).toEqual([how === "corrected" ? 6 : 5]);
   });
 
-  it("no longer replaces a figure corrected by a value of its own beside the forecast", async () => {
-    const { w, sara, ann, m, record } = await setUp();
-    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
-    await db().from("metrics").update({ submission_rule: "keep_both" }).eq("id", m.id).throwOnError();
-    await record("5", 1);
-    await addCorrectedValue({ workspaceId: w.id, metricId: m.id, period: ahead(1) }, 6, ann, false);
-    await record("9", 1);
-    expect((await valuesOf(m.id)).length).toBe(3);
+  // A Metric that would refuse or keep a later value by its rule, never replace with it.
+  async function ruled(rule: "reject" | "keep_both") {
+    const s = await setUp();
+    await updateMetricDetails(s.w.actor(s.sara, "owner"), s.m.id, { acceptsFuture: true });
+    await db().from("metrics").update({ submission_rule: rule }).eq("id", s.m.id).throwOnError();
+    const place = { workspaceId: s.w.id, metricId: s.m.id, period: ahead(1) };
+    const figures = async () => (await getLatestObservations(s.w.id, { metricIds: [s.m.id], withForecasts: true })).map((o) => o.value);
+    const task = async (purpose: "approval" | null) => ((await db().from("actions").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: ahead(1), kind: purpose ? "task" : "question", purpose, status: "closed", question: "?", asker_id: s.ann, assignee_id: s.sara }).select("id").single().throwOnError()).data as { id: number }).id;
+    return { ...s, place, figures, task };
+  }
+  // What accepting a Correction does first, whichever way the number is then written.
+  const accepted = (w: { id: string }, actionId: number, by: string) => db().from("thread_messages").insert({ workspace_id: w.id, action_id: actionId, author_id: by, body: "Accepted.", correction_status: "accepted" }).throwOnError();
+
+  it("keeps the rule after a Correction into an empty period still to come", async () => {
+    const s = await ruled("reject");
+    await accepted(s.w, await s.task(null), s.ann);
+    await addCorrectedValue(s.place, 6, s.ann, true);
+    await s.record("9", 1);
+    expect(await s.figures()).toEqual([6]);
+  });
+
+  it("keeps the rule after an accepted late value, also once its Raw Records are folded", async () => {
+    const s = await ruled("keep_both");
+    await db().from("metrics").update({ raw_keep_newest: 2 }).eq("id", s.m.id).throwOnError();
+    await s.record("5", 1);
+    await accepted(s.w, await s.task(null), s.ann);
+    await s.record("7", 1);
+    await s.record("8", 1);
+    await s.record("9", 1);
+    expect(await valuesOf(s.m.id)).toHaveLength(4);
+  });
+
+  it("keeps the rule after a Correction kept beside the forecast", async () => {
+    const s = await ruled("keep_both");
+    await s.record("5", 1);
+    await addCorrectedValue(s.place, 6, s.ann, false);
+    await s.record("9", 1);
+    expect(await valuesOf(s.m.id)).toHaveLength(3);
+  });
+
+  it("keeps the rule after an Approval", async () => {
+    const s = await ruled("reject");
+    await s.record("5", 1);
+    await s.task("approval");
+    await s.record("9", 1);
+    expect(await s.figures()).toEqual([5]);
+  });
+
+  it("makes a corrected forecast an actual once its period has begun", async () => {
+    const s = await ruled("reject");
+    await db().from("observations").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: thisMonth(), value: 5, submitter_id: s.ann, source: "web_form", created_at: new Date(Date.parse(thisMonth()) - 86_400_000 * 10).toISOString() }).throwOnError();
+    const flag = async () => ((await db().from("observations").select("given_ahead").eq("metric_id", s.m.id).single().throwOnError()).data as { given_ahead: boolean }).given_ahead;
+    expect(await flag()).toBe(true);
+    await db().from("observations").update({ value: 6, original_value: 5 }).eq("metric_id", s.m.id).throwOnError();
+    expect(await flag()).toBe(false);
+    await s.record("9", 0).then((r) => expect(r).toMatchObject({ ok: false }), () => {});
+    expect(await valuesOf(s.m.id)).toHaveLength(1);
   });
 
   it("can only be switched on by someone who may edit the Metric", async () => {

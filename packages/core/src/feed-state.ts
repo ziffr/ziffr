@@ -119,7 +119,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
     const range = await rangeForWrite(workspaceId, metric.id);
     const started = Date.now();
     for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
-      const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead, original_value, original_value_sealed", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+      const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
       const latest = ((data ?? []) as ({ id: number; value?: unknown; value_sealed?: unknown } & ForecastRow)[])[0] ?? null;
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
