@@ -46,7 +46,6 @@ function worked(value: unknown, nodes: Nodes): string {
 const MONDAY = "2026-10-05T12:00:00Z";
 // Monday 19 October 2026: the week of 12 October, in the fourth quarter.
 const MID_QUARTER = "2026-10-19T12:00:00Z";
-const WEEK = "2026-10-12";
 const overview = (o: { yearStart?: number; metrics?: Param[] } = {}) => one({ name: "CRM", year_start_month: o.yearStart ?? 1, metrics: { items: o.metrics ?? [], next: null } });
 const TEAM = { closedMetric: "closed", pipelineMetric: "pipeline", commitMetric: "commit", bestCaseMetric: "best-case" };
 const settings = (o: Param = {}) => one({ ziffrUrl: "https://z.example", timeZone: "Europe/Berlin", currency: "eur", instanceUrl: "https://acme.my.salesforce.com", ...TEAM, ...o });
