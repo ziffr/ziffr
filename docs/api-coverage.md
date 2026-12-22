@@ -923,4 +923,3 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `keepChange` (chat-act-state.ts): stores the one change waiting for a plain yes, used only by chat-waiting.ts
 - `pendingChange` (chat-act-state.ts): reads the change waiting for a plain yes, used only by chat-waiting.ts
 - `cancelChange` (chat-act-state.ts): ends the change waiting for a yes, used only by chat-waiting.ts
-- `cancelWaitingAmong` (chat-waiting.ts): ends a waiting change in every Workspace of the person when a message reaches a chat adapter, called only by the chat adapters
