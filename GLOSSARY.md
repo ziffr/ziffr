@@ -438,7 +438,7 @@ _Avoid_: canvas, base set, Slot
 
 **Home**:
 The screen Ziffr opens on: first the person's Key numbers, then what waits for them, things worth a look and, while getting started, the next step. Key numbers are the person's Pinned Metrics, at most six; with no pin, the Metrics they own, else those updated last (numbers only, no Rating). Each card is the Widget a dashboard shows, a bit smaller and without its menus: "Is it unusual?" (a line over its usual range) once there is enough history, else a line; bars for values that add up; a gauge with its comparisons for a percentage with a Target; a Rating's Goal tile; the first pinned Rating checked in weekly draws **Goals by week** instead, its weeks and those of up to two other weekly Goals the person may see. Nothing is stored about which view a Metric gets. What waits for them (the Schedule's open items, counted as items, not rows) is one line on a phone, and on a wide screen at most three rows with their actions and a link to the Schedule. The count in the menu sits on Schedule.
-_Avoid_: Inbox, start page
+_Avoid_: start page
 
 **Pinned Metric**:
 A Metric, a Rating among them, a person chose as one of the Key numbers on their Home ("Pin to Home" on the Metric's page; a Rating where the plan includes Goals). Pins are the person's own, per Workspace, at most six, in the order pinned. A pin never gives sight: a Metric the person may no longer see drops out without a word. In the demo nothing can be pinned, and a Guest has no Home.
@@ -721,7 +721,7 @@ One of the numbers that bound every Trial Workspace: people, invitation emails a
 _Avoid_: Plan limit, quota, entitlement
 
 **Practice Workspace**:
-A private Workspace made for every person (a Guest, a Rating-only visitor and the demo excepted) at their first sign-in, to try Ziffr on made-up numbers (spec 0063), on any plan and on a self-hosted Installation too. They are its Owner and its only real person; they can open it, **Start over** and delete it under Your profile, and a deleted one is not made again by itself, only by **Make a Practice Workspace**; the others are Made-up People. Nothing reaches anyone but that person, or an address they entered themselves: messages to them arrive only by a way an Installation Admin switched on under Send to yourself (email, Slack, Microsoft Teams, Telegram or WhatsApp; Slack, Teams and WhatsApp borrow the connection of the Admin's real Workspace and link by code, never by address), every other message stays in the Outbox, they may make View Links, Calendar Links and Webhooks, nobody can be invited or added as a Contact, and no Starter Kit is published from it. Which Workspace is one is set when it is made and never changes. It has no Workspace Limit, no usage digest and is never deleted as unused. Not the demo (shared, and visitors look around it), not a Trial Workspace (on hosted Ziffr, to try Ziffr with real numbers and real colleagues).
+A private Workspace made for every person (a Guest, a Rating-only visitor and the demo excepted) at their first sign-in, to try Ziffr on made-up numbers (spec 0063), on any plan and on a self-hosted Installation too. They are its Owner and its only real person; they can open it, **Start over** and delete it under Your profile, and a deleted one is not made again by itself, only by **Make a Practice Workspace**; the others are Made-up People. Nothing leaves it: no email, chat message, Access Key, Token or Webhook reaches anything outside Ziffr, and no chat app is connected to it (spec 0129); every message to the person arrives in its **Inbox**. They may make View Links and Calendar Links, nobody can be invited or added as a Contact, and no Starter Kit is published from it. Which Workspace is one is set when it is made and never changes. It has no Workspace Limit, no usage digest and is never deleted as unused. Not the demo (shared, and visitors look around it), not a Trial Workspace (on hosted Ziffr, to try Ziffr with real numbers and real colleagues).
 _Avoid_: Sandbox, test workspace, playground, demo copy
 
 **Made-up Person**:
@@ -1350,6 +1350,9 @@ _Avoid_: Quarantined reply, pending reply
 One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread.
 _Avoid_: Notification, outbox item, message
 
+**Inbox**:
+The page of a Practice Workspace where everything it would have sent the person arrives, email and chat apart (spec 0129). The person answers an email from within it, or writes to Ziffr in the chat, and what Ziffr says back comes into the same place. Nothing in it leaves Ziffr, and only the person the Practice Workspace was made for sees it. Not the Outbox (every Delivery of any Workspace, as sent), and not Home.
+_Avoid_: Mailbox
 **Outbox**:
 Every Delivery, newest first, with what it said and where it went. An email, Slack, Teams, Telegram or WhatsApp one also shows whether it was really sent, is waiting or failed; the other Connections only record it.
 _Avoid_: Sent items, log

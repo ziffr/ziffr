@@ -20,10 +20,8 @@ import { isShowcaseWorkspace, practiceFor, PracticeRefused } from "./practice";
 import { MAX_REPLIES_PER_DELIVERY } from "./inbound-email";
 import { repliesAllowed } from "./prompt-reply";
 import { REPLY_DAYS, routeReply, type RepliedDelivery } from "./reply-routing";
-import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { trialEnded } from "./trials";
-import { workspaceCipher } from "./workspace-keys";
 import { quickAddOf } from "./workspace-settings";
 
 const TABLE = "practice_inbox";

@@ -57,7 +57,7 @@ After you sign in for the first time and belong to no Workspace yet, Ziffr opens
 - If a colleague already uses Ziffr, it is better to ask them to invite you, so you join their Workspace instead of starting a second one.
 - Then First Steps goes on to your first numbers. You can leave it with **Finish later** and come back, see [Leaving and coming back](07-getting-started.md#leaving-and-coming-back).
 
-In your own Practice Workspace the **Connections** page also shows a **Show me** row under the sample messages: **Give me a Task**, **Ask me a Question**, **Send me a value to approve**, **Tell me someone submitted** and **Fire an Alert**. A made-up person does it, and it reaches you on the way you switched on under Send to yourself; asking a made-up person something yourself gets a ready-made answer after a moment. The same five buttons are in the **Practice Workspace** section of **Your settings**, so you need not open the Practice Workspace first. The value to approve arrives by the way you switched on, as the others do.
+In your own Practice Workspace the **Inbox** page ends with a **Show me** row: **Give me a Task**, **Ask me a Question**, **Send me a value to approve**, **Tell me someone submitted** and **Fire an Alert**. A made-up person does it, and it arrives in your Inbox; asking a made-up person something yourself gets a ready-made answer after a moment. The same five buttons are in the **Practice Workspace** section of **Your settings**.
 
 You can start another Workspace at any time from the Workspace switcher at the top of the sidebar, with **New workspace**, which opens First Steps again. While your Practice Workspace is still being made, the switcher lists it as "Being set up, a few moments"; choosing another Workspace shows "Opening <name>…" while it opens. Everything in one Workspace stays in it; nothing is shared between Workspaces. On ziffr.net, before you name it, the page says which Organisation the new Workspace joins: a line ("This starts a new Organisation for you." or "In <name>."), or, if you administer more than one Organisation, **Which Organisation?** with each name and its Workspace count (the oldest is chosen for you). A Workspace never moves to another Organisation later. If your plan already holds all the Workspaces it allows, the page says so and links to your plan instead of asking for a name. When you belong to more than one Organisation, the switcher shows each Organisation's name above its Workspaces.
 
@@ -716,19 +716,15 @@ You see Deliveries about Threads you may read, and Prompts and notices you sent 
 
 The two **Run now** buttons sit in a dashed **Demo controls** box; using them says "The demo can't be changed." Under each Delivery you can play the recipient: **Answer as** the person, then **Send in** the Connection, or **Close ticket as** the person for a ticket. Ziffr then says what would happen, such as that the answer would land in the thread or that the value would be recorded, and saves nothing. Where visitors may change the demo, the answer is recorded instead, as the Connection would do it ("Recorded in the demo"), the two **Run now** buttons make their requests in the Outbox (the demo takes one run of the Workflows a minute), and nothing is sent. **Try sending a value** on the Email and Slack pages leads to **Replies from people**.
 
-### Send your messages to yourself in a Practice Workspace
+### The Inbox of a Practice Workspace
 
-In a [Practice Workspace](18-installation-settings.md#practice-workspace), nothing reaches anyone but you or an address you enter yourself. On **Connections → Channels**, Email, Slack, Microsoft Teams, Telegram and WhatsApp each have a switch, **Send my messages here**. Each is off until you switch it on, and off again after Start over.
+In a [Practice Workspace](18-installation-settings.md#practice-workspace) nothing is sent and no chat app is connected. Everything it would have sent you arrives in its **Inbox** (reached from **Connections**), with **Email** and **Chat** apart and the number of unread messages on each tab.
 
-- **Email** goes to the address you sign in with, the one Ziffr has verified. If you change that address, nothing is sent until you switch email off and on again. These emails have no reply address: answer through the form link.
-- **Slack**, **Microsoft Teams**, **Telegram** and **WhatsApp:** switch the way on, then link your own account with the code Ziffr gives you. Slack, Teams and WhatsApp use the connection of your real Workspace, where you must be an Owner or Admin; if you stop being one, they stop. Nobody is looked up by address. A code proves only who typed it, so Slack and Teams link only an account whose email is the address you signed in to Ziffr with, and for WhatsApp the panel and the confirmation name the last four digits of the number so you can see it is yours. Messages go to the first account you link; to use another, switch the way off and on. Messages already sent are not edited afterwards.
-- A message that was held while a way was off stays held.
+- **Email:** pick a message in the list and read it. Type an answer in **Reply** (for a Prompt, the number) and choose **Reply**; Ziffr answers as it would to a real reply, and what it says back appears under the message. Nothing is sent to a real address.
+- **Chat:** write to Ziffr in **Write to Ziffr**, for example `how are we doing`; the answer comes into the chat.
+- Under the messages are **Send me a sample Prompt**, **Send me a Round-up**, **Send me an Alert** and the **Show me** buttons. Each puts one message into your Inbox.
 
-**Show the chat apps from your Practice Workspace:** you have a few Metrics, a Question and a Task of your own there. Switch a chat app on, link your account, then choose **Send me a sample Prompt**, **Send me a Round-up** or **Send me an Alert**. Each sends one real message to you alone. Answer the Prompt on your phone with a number (on Telegram, reply to the message itself; on Slack, reply in its thread): Ziffr confirms it with **Undo**, and the number shows on the Metric.
-
-A line on the page says where these messages come from and [where a number typed in a chat app goes](18-installation-settings.md#practice-workspace) if the same account is linked in another Workspace.
-
-Messages to made-up people, and to anyone else, always stay in the Outbox. **Webhooks** go to the addresses you type there; none comes from the demo or survives Start over. Anyone you give a **View Link**, a **Calendar Link** or a form link can use it as in any Workspace.
+Only you see your Inbox. In any other Workspace, messages go out as before.
 
 ## Coming in
 

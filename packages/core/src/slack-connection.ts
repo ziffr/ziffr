@@ -316,7 +316,7 @@ export async function handOverOrganisationSlack(workspaceId: string): Promise<{ 
   if (!org || org.implicit) return null;
   const { data: held } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).eq("organisation_id", org.id).is("revoked_at", null).maybeSingle();
   if (!held) return null;
-  const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("slack_used_at", "is", null)
+  const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("slack_used_at", "is", null).is("practice_for", null)
     .is("importing_at", null).is("closed_by_admin_at", null).is("trial_closed_at", null).is("closed_because", null).order("created_at").limit(1).maybeSingle();
   if (next) {
     // One step in the database: the target's old revoked rows go and the active install moves, or nothing happens.
@@ -453,9 +453,20 @@ export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
  * Only its own row: a token another Workspace still uses (the same team) is not revoked, that would cut the other off. A Slack that
  * refuses or is unreachable does not stop it. */
 export async function revokePracticeSlack(workspaceId: string): Promise<void> {
-  const { data } = await db().from("slack_installations").select(INSTALL_COLUMNS).eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
+  const { data, error } = await db().from("slack_installations").select(INSTALL_COLUMNS).eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
+  // A lookup that fails stops everything without revoking: a token cut by mistake would cut other Workspaces off.
+  if (error) throw new Error("The Slack install of a Practice Workspace could not be read.");
   if (!data) return;
-  const { data: shared } = await db().from("slack_installations").select("workspace_id").eq("team_id", (data as InstallRow).team_id).is("revoked_at", null).neq("workspace_id", workspaceId).limit(1);
+  const org = await organisationOfSlackWorkspace(workspaceId);
+  // A hosted Organisation's install is the Organisation's: another (non-practice) Workspace that uses it takes it over, and it
+  // is revoked only where none does.
+  if ((org && !org.implicit) || (data as InstallRow).token_sealed_by === "organisation") {
+    const held = await handOverOrganisationSlack(workspaceId);
+    if (held) await endOrganisationSlackAfter(held);
+    return;
+  }
+  const { data: shared, error: sharedError } = await db().from("slack_installations").select("workspace_id").eq("team_id", (data as InstallRow).team_id).is("revoked_at", null).neq("workspace_id", workspaceId).limit(1);
+  if (sharedError) throw new Error("The Slack install of a Practice Workspace could not be checked.");
   if (!shared?.length) {
     const bot = await openInstall(data as InstallRow).catch(() => null);
     if (bot) { try { await callSlack("auth.revoke", {}, bot.token); } catch (e) { if (!(e instanceof SlackError)) throw e; } }
