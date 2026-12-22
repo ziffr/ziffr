@@ -1,6 +1,8 @@
-# CRM sales forecast templates: what the three have in common
+# CRM sales forecast templates: what the four have in common
 
-Three [Automation Templates](../../GLOSSARY.md) send the weekly figures of the **Sales forecast** Pack from a CRM into Ziffr through a [Feed](../guides/feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md) and [Pipedrive](pipedrive-forecast-feed.md). You import one into your own n8n. Ziffr never runs it and never holds your CRM login. This page says what they send and when; each CRM's page says how to set it up.
+Four [Automation Templates](../../GLOSSARY.md) send the weekly figures of the **Sales forecast** Pack from a CRM into Ziffr through a [Feed](../guides/feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md) [Pipedrive](pipedrive-forecast-feed.md) and [Attio](attio-forecast-feed.md). You import one into your own n8n. Ziffr never runs it and never holds your CRM login. This page says what they send and when; each CRM's page says how to set it up.
+
+**Attio is the exception:** its template is not weekly. It sends the figures of the running quarter as they stand now, every day and after a change, to a Feed set to State, with more figures (lost, worst case, next quarter, the year). Read [its page](attio-forecast-feed.md) instead of the weeks and reruns below.
 
 ## The figures
 
@@ -8,8 +10,8 @@ Three [Automation Templates](../../GLOSSARY.md) send the weekly figures of the *
 |---|---|---|
 | `closedMetric` | Closed this quarter | Deals won since the quarter began, up to the end of the week. |
 | `pipelineMetric` | Pipeline value | Open deals that close in this quarter, those in the commit included, those won not. |
-| `commitMetric` (optional) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. HubSpot and Salesforce only. |
-| `bestCaseMetric` (optional) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. HubSpot and Salesforce only. |
+| `commitMetric` (optional) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. HubSpot and Salesforce only (Attio has its own definition: see its page). |
+| `bestCaseMetric` (optional) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. HubSpot and Salesforce only (Attio has its own definition: see its page). |
 
 Commit and best case are off until you put a slug in their settings. In the Pack, **Commit** is the call each salesperson makes. A sum from the CRM replaces that call with what the deals' categories say, so send it only if that is how your team calls its quarter. In the Pack, the team's figures are [Totals](../user-guide/10-metrics.md#adding-up-metrics-a-total), which take no values: leave the team's settings empty and list each salesperson under [Owners](#each-salespersons-own-figures). The calculated Metrics need nothing.
 
@@ -19,6 +21,7 @@ Only a Metric's slug, the week and a number are sent to Ziffr: no deal, company,
 |---|---|
 | HubSpot | For each won and open deal of the quarter: its amounts, currency, owner id and forecast category, with HubSpot's record id and its creation and change dates. No name is asked for. |
 | Salesforce | Totals and counts for each owner id and forecast category. No single opportunity. |
+| Attio | **Whole deals** of the stages you named, since its query cannot be cut down: name, company, every attribute. They may hold personal data. The exchange rates service is asked for currency codes only. |
 | Pipedrive | **Whole deals**, since its list cannot be cut down: title, the ids of the person and organisation, custom fields and the rest. They may hold personal data. |
 
 n8n keeps what a run read: see [What n8n keeps](#what-n8n-keeps).
@@ -80,7 +83,7 @@ By default n8n may save each run with everything its nodes received, and whoever
 - A locked week takes no value: it goes to the Metric's owner as a proposed Correction.
 - A value Ziffr refuses fails the run, so n8n shows it.
 
-## Limits of all three
+## Limits of all four
 
 - **Read only.** The templates never write to the CRM.
 - **Past weeks are not filled.** For history, type or [paste](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet) it.

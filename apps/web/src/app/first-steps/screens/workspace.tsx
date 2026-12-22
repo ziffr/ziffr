@@ -104,7 +104,7 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
         <div className="mt-4">
           <Select
             id="fs-organisation" label="Which Organisation?" value={organisation ?? placement.preselected}
-            options={placement.organisations.map((o): [string, string] => [o.id, `${o.name} (${o.workspaces} ${o.workspaces === 1 ? "Workspace" : "Workspaces"})`])}
+            options={placement.organisations.map((o): [string, string] => [o.id, o.name])}
             onChange={setOrganisation}
           />
         </div>

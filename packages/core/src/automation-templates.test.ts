@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import http from "node:http";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
+import { feedTemplates } from "./feed-template-download";
 import { signWebhookBody, verifyWebhookSignature } from "./webhook-send";
 
 type Param = Record<string, unknown>;
@@ -21,7 +22,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
 const bridges = files.filter((f) => /-(from|to)-ziffr\.json$/.test(f));
 const feedFiles = files.filter((f) => f.endsWith("-feed.json"));
 
-const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
+const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.merge", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
 const TRIGGERS = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"]);
 
 describe("every template in docs/automations: generated", () => {
@@ -87,6 +88,11 @@ describe("every template in docs/automations: shape", () => {
 const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait"]);
 /** The nodes of a Feed template's "When something changes" path (spec 0110), beside the scheduled read every template has. */
 const CHANGE_PATH: Record<string, string[]> = { "airtable-feed.json": ["Airtable pings", "Keep the webhook alive", "Webhook settings", "Check the ping", "Read what changed", "Keep the cursor", "Only on the daily visit", "Refresh the webhook"] };
+/** The quarters of a Fiscal Year from January, as the Period node of the Attio template lists them, up to and including the Nth. */
+const attioQuarters = (year: number, upTo: number) =>
+  [0, 1, 2, 3].slice(0, upTo).map((k) => ({ first: new Date(Date.UTC(year, k * 3, 1)).toISOString().slice(0, 10), last: new Date(Date.UTC(year, k * 3 + 3, 0)).toISOString().slice(0, 10), fromMs: Date.UTC(year, k * 3, 1), beforeMs: Date.UTC(year, k * 3 + 3, 1) }));
+/** The second way into the Attio template (a Webhook of Attio, near-time updates): its nodes are not on the weekly chain. */
+const ATTIO_WEBHOOK_PATH = new Set(["Attio update", "Is scheduled run", "Verify Attio event", "Read Deals object", "Pick Deals events", "Wait for more changes", "Release the lock"]);
 type FeedIndex = { templates: { id: string; label: string; file: string; guide: string; reads: string; needs: string }[] };
 
 describe("Feed templates in docs/automations (spec 0043)", () => {
@@ -99,6 +105,11 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       expect(readFileSync(new URL(t.guide, dir), "utf8").length, t.guide).toBeGreaterThan(200);
     }
   });
+  it("the list a person downloads from in the app (feedTemplates) holds every template of the index, Attio forecast among them", () => {
+    const listed = feedTemplates().map((t) => t.id);
+    expect(listed.sort()).toEqual(index.templates.map((t) => t.id).sort());
+    expect(listed).toContain("attio-forecast");
+  });
   for (const file of feedFiles) {
     const wf = load(file);
     it(`${file}: sound graph, one schedule trigger, only allowed nodes, every node reached`, () => {
@@ -109,7 +120,9 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       for (const n of wf.nodes) expect(FEED_ALLOWED.has(n.type), `${n.name}: ${n.type}`).toBe(true);
       const triggers = wf.nodes.filter((n) => TRIGGERS.has(n.type));
       // Airtable can push (spec 0110): its change path adds a webhook and a daily visit, both shipped switched off.
-      expect(triggers.map((n) => n.type)).toEqual(file in CHANGE_PATH ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"] : ["n8n-nodes-base.scheduleTrigger"]);
+      // Attio can push too (a Webhook of Attio, near-time updates): the weekly schedule and the webhook.
+      const types = triggers.map((n) => n.type);
+      expect(file === "attio-forecast-feed.json" ? [...types].sort() : types).toEqual(file in CHANGE_PATH ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"] : file === "attio-forecast-feed.json" ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook"] : ["n8n-nodes-base.scheduleTrigger"]);
       if (file in CHANGE_PATH) expect(triggers.map((n) => (n as { disabled?: boolean }).disabled === true)).toEqual([false, true, true]);
       const reached = new Set(triggers.map((n) => n.name));
       for (let grew = true; grew; ) { grew = false; for (const [from, out] of Object.entries(wf.connections)) if (reached.has(from)) for (const l of out.main.flat()) if (!reached.has(l.node)) { reached.add(l.node); grew = true; } }
@@ -692,13 +705,27 @@ describe("every Feed template meets the same contract", () => {
   /** A CRM forecast template: its reads, beside what its nodes before the sums hand over (crm-feed-templates.test.ts). */
   const crm = (reads: Record<string, { json: Param }[]>) => ({
     nodes: {
-      Settings: [{ json: { closedMetric: "m-a", pipelineMetric: "m-b", currency: "eur" } }],
+      Settings: [{ json: { closedMetric: "m-a", pipelineMetric: "m-b", currency: "eur", homeCurrency: "eur" } }],
       Owners: [{ json: { owners: [] } }],
       Week: [{ json: { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", fromMs: Date.UTC(2025, 9, 1), wonBeforeMs: Date.UTC(2025, 9, 6), snapshot: true } }],
       ...reads,
     },
     past: "2025-10-01",
   });
+  /** The Attio template: its Period node (the quarter, not a week) and Metric settings, beside the reads. */
+  const crmAttio = (reads: Record<string, { json: Param }[]>) => {
+    const base = crm(reads);
+    const { Week: _week, ...nodes } = base.nodes as Record<string, { json: Param }[]>;
+    void _week;
+    return {
+      ...base,
+      nodes: {
+        ...nodes,
+        Settings: [{ json: { closedWonMetric: "m-a", pipelineMetric: "m-b", homeCurrency: "eur" } }],
+        Period: [{ json: { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", quarters: attioQuarters(2025, 4), today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) } }],
+      },
+    };
+  };
   /** For each template, what its source hands over for two Metrics, `m-a` (a past period) and `m-b`. */
   const SOURCES: Record<string, { items?: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; past: string }> = {
     any: { items: [{ json: { metric: "m-a", value: 1, period: "2025-10-01" } }, { json: { metric: "m-b", value: 2 } }], past: "2025-10-01" },
@@ -728,6 +755,7 @@ describe("every Feed template meets the same contract", () => {
     "hubspot-forecast": crm({ "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7" } }] } }], "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }], "Read forecast categories": [{ json: {} }] }),
     "salesforce-forecast": crm({ "Read won totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }], "Read open totals": [{ json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }] }),
     "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
+    "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
   };
   it("has a fixture for each template listed, and none for one that is not", () => {
     expect(Object.keys(SOURCES).sort()).toEqual(ids.map((t) => t.id).sort());
@@ -743,18 +771,24 @@ describe("every Feed template meets the same contract", () => {
         expect(out.length).toBeGreaterThan(0);
         for (const i of out) { expect(Object.keys(i).every((k) => ["metric", "period", "value"].includes(k))).toBe(true); expect(String(i.metric)).toMatch(/^[a-z0-9][a-z0-9-]{0,99}$/); expect(Number.isFinite(i.value)).toBe(true); }
       });
-      it("does not send a past period that already has a value, and stops quietly when nothing is left", async () => {
+      // The Attio template is a State Feed that rebuilds the quarters that have ended on every run: it holds nothing back.
+      it.skipIf(t.id === "attio-forecast")("does not send a past period that already has a value, and stops quietly when nothing is left", async () => {
         const one = (await run(metricsOf([src.past])))[0].json;
         expect((one.items as Param[]).some((i) => i.metric === "m-a" && i.period === src.past)).toBe(false);
         expect(one.settled).toBe(1);
         const all = await run([{ slug: "m-a", period: "month", current: "2025-11-01", filled: [src.past] }, { slug: "m-b", period: "month", current: "2025-11-01", filled: [src.past] }]);
         expect(all.length === 0 || (all[0].json.items as Param[]).every((i) => !i.period)).toBe(true);
       });
+      it.runIf(t.id === "attio-forecast")("sends a past period again, even when it has a value: its figure is rebuilt each run", async () => {
+        const one = (await run(metricsOf([src.past])))[0].json;
+        expect((one.items as Param[]).some((i) => i.metric === "m-a" && i.period === src.past)).toBe(true);
+        expect(one.settled).toBe(0);
+      });
       it("sends the current period even when it has a value, since that value may still change", async () => {
         const out = (await run(metricsOf([src.past], src.past)))[0].json.items as Param[];
         expect(out.some((i) => i.metric === "m-a" && i.period === src.past)).toBe(true);
       });
-      it("gives one key for the same figures, made from the figures only", async () => {
+      it("gives one key for the same figures in one run, made from the figures (and, for a State Feed, the run)", async () => {
         const a = String((await run(metricsOf([])))[0].json.key);
         expect(String((await run(metricsOf([])))[0].json.key)).toBe(a);
         expect(a).not.toMatch(/\d{4}-\d{2}-\d{2}/);
@@ -770,20 +804,26 @@ describe("every Feed template meets the same contract", () => {
       });
       it("is the shared part, word for word, in the node that shapes and sends", () => {
         const finish = (name: string) => String(load(name).nodes.find((n) => n.name === "Shape values")!.parameters.jsCode).replace(/const key = '[a-z0-9-]+-'/, "const key = 'SYSTEM-'");
-        expect(finish(t.file)).toBe(finish("google-sheets-feed.json"));
+        // The Attio template differs by one line on purpose: it sends a past period again (a State Feed replaces what changed).
+        const same = (text: string) => text.replace(/ \+ '-' \+ \$execution\.id;/, ";").replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
+        expect(same(finish(t.file))).toBe(finish("google-sheets-feed.json"));
       });
       it("is wired in one order: schedule, settings, what is filled, the source, figures, shape, send, check", () => {
         const order = ["Settings", "What is filled"];
         let at = Object.entries(wf.connections).find(([from]) => wf.nodes.find((n) => n.name === from && n.type === "n8n-nodes-base.scheduleTrigger"))![0];
         const seen: string[] = [];
         for (;;) { seen.push(at); const next = wf.connections[at]?.main[0]?.[0]?.node; if (!next) break; at = next; }
-        expect(seen.slice(1, 3)).toEqual(order);
-        expect(seen.slice(-6)).toEqual(["Figures", "Shape values", "Send to Ziffr", "What now", "Route", "Check the answers"]);
+        // The Attio template also has a Webhook path and a last node that frees its lock: not part of the weekly order.
+        const weekly = seen.filter((n) => !ATTIO_WEBHOOK_PATH.has(n));
+        // The Attio template reads its deals side by side: the walk follows the first of them; the other two start from the same node and end in the same merge.
+        const PARALLEL_READS = new Set(wf.nodes.some((n) => n.name === "Deals read") ? ["Read lost deals", "Read open deals"] : []);
+        expect(weekly.slice(1, 3)).toEqual(order);
+        expect(weekly.slice(-6)).toEqual(["Figures", "Shape values", "Send to Ziffr", "What now", "Route", "Check the answers"]);
         // Route's four ways out: done, wait (back to Send to Ziffr with the same key), stop (the one named error node), lookup (ask what Ziffr recorded, then the error node).
         expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"], ["What Ziffr recorded"]]);
         expect(wf.connections["What Ziffr recorded"].main[0][0].node).toBe("Ziffr did not take the values");
         expect(wf.connections["Wait to try again"].main[0][0].node).toBe("Send to Ziffr");
-        expect(seen.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
+        expect(weekly.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !ATTIO_WEBHOOK_PATH.has(n.name) && !PARALLEL_READS.has(n.name) && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
       });
       it("reaches Ziffr only through its three nodes, with the Feed Key in a credential, in UTC", () => {
         const talksToZiffr = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes("ziffrUrl")).map((n) => n.name).sort();
@@ -814,6 +854,7 @@ async function runNode(wf: Workflow, name: string, o: { items: { json: Param }[]
     $input: { first: () => o.items[0], all: () => o.items },
     $: (n: string) => ({ first: () => nodes[n][0], all: () => nodes[n] }),
     $getWorkflowStaticData: () => o.state ?? {},
+    $execution: { id: "42" },
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require: (m: string) => { if (m !== "crypto") throw new Error(`module ${m}`); return require("node:crypto"); },
     Buffer, Date: FakeDate, JSON, Object, Math, Set, Number, String, RegExp, Array,
@@ -1465,5 +1506,285 @@ describe("airtable-feed.json: how it updates (spec 0110)", () => {
         expect(js, name).not.toMatch(/\.reduce\(|\bsum\b|total\b|value\s*[-+]/i);
       }
     });
+  });
+});
+
+// ---- Attio forecast: the figures from each deal's own numbers (value, worst case, best case, commit flag) ----
+
+describe("attio-forecast: commit, worst and best case from the deals' own attributes", () => {
+  const wf = load("attio-forecast-feed.json");
+  type V = Record<string, unknown>;
+  const money = (amount: number | null, code = "EUR") => (amount === null ? [] : [{ currency_value: amount, currency_code: code }]);
+  /** One Attio deal: stage, value, optional worst/best, commit flag (any shape), close date, owner. */
+  const deal = (id: string, o: { stage?: string; v?: number | null; code?: string; w?: number | null; b?: number | null; wCode?: string; bCode?: string; commit?: unknown; close?: string | null; owner?: string }) => ({
+    id: { record_id: id },
+    values: {
+      stage: [{ status: { title: o.stage ?? "Lead" }, active_from: "2025-10-02T10:00:00Z" }],
+      value: money(o.v === undefined ? 10 : o.v, o.code),
+      worst_value: money(o.w ?? null, o.wCode ?? o.code),
+      best_value: money(o.b ?? null, o.bCode ?? o.code),
+      ...(o.commit === undefined ? {} : { commit: [o.commit] }),
+      close_date: o.close === null ? [] : [{ value: o.close ?? "2025-12-01" }],
+      owner: [{ referenced_actor_id: o.owner ?? "B" }],
+    } as V,
+  });
+  const settings = (extra: V = {}) => ({ homeCurrency: "EUR", closeDateAttribute: "close_date", valueAttribute: "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value", commitAttribute: "commit", commitTrueValues: "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True", worstAttribute: "worst_value", bestAttribute: "best_value",
+    pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "next-pipeline", nextCommitMetric: "next-commit", nextWorstMetric: "next-worst", nextBestMetric: "next-best",
+    closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "year-won", yearLostMetric: "year-lost", ...extra });
+  const period = { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", quarters: attioQuarters(2025, 4), today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) };
+  const run = (o: { open?: Param[]; won?: Param[]; lost?: Param[]; set?: V; owners?: Param[]; rates?: Param }) =>
+    runNode(wf, "Figures", { items: [{ json: {} }], nodes: {
+      Period: [{ json: period }], Settings: [{ json: settings(o.set) }], Owners: [{ json: { owners: o.owners ?? [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }],
+      "Read won deals": [{ json: { data: o.won ?? [] } }], "Read lost deals": [{ json: { data: o.lost ?? [] } }], "Read open deals": [{ json: { data: o.open ?? [] } }],
+      "Read rates": [{ json: o.rates ?? { date: "2025-11-14", rates: { USD: 2 } } }],
+    } });
+  // Closed won and lost also have rows for earlier quarters: the latest period of a Metric is the one that is running.
+  const values = (out: { json: Param }[]) => Object.fromEntries([...(out[0].json.rows as { metric: string; value: number; period: string }[])].sort((a, b) => a.period.localeCompare(b.period)).map((r) => [r.metric, r.value]));
+  const noted = (out: { json: Param }[]) => (out[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | ");
+  const closed = (id: string, stage: string, v: number, close: string) => deal(id, { stage, v, close });
+
+  // The owner's example. Open deals closing this quarter: d1 committed 100; d2 200 (W 120, B 260); d3 50 (no W, B 70); d4 100 USD
+  // (W 40 USD, B 150 USD, rate 2 USD to 1 EUR: 50, 20, 75); d5 30 (W 40 above V, B 20 below V). d8 has no date. Next quarter: d6 committed 500; d7 300 (W 100, B 400).
+  const open = [
+    deal("d1", { v: 100, w: 80, b: 150, commit: { value: true } }),
+    deal("d2", { v: 200, w: 120, b: 260, commit: { value: false }, owner: "A" }),
+    deal("d3", { v: 50, w: null, b: 70, commit: { value: false }, owner: "A" }),
+    deal("d4", { v: 100, code: "USD", w: 40, b: 150, commit: { value: false } }),
+    deal("d5", { v: 30, w: 40, b: 20, commit: { value: false } }),
+    deal("d6", { v: 500, commit: { value: true }, close: "2026-02-10" }),
+    deal("d7", { v: 300, w: 100, b: 400, commit: { value: false }, close: "2026-02-11" }),
+    deal("d8", { v: 999, close: null }),
+    deal("d9", { v: 999, close: "2026-07-01" }),
+  ];
+  const won = [closed("w1", "Won", 70, "2025-11-01"), closed("w2", "Won", 30, "2025-03-01"), closed("w3", "Won", 5, "2025-12-20")];
+  const lost = [closed("l1", "Lost", 10, "2025-11-02"), closed("l2", "Lost", 5, "2025-02-02")];
+
+  it("adds up the twelve figures from the deals' own numbers, converted in the workflow, and worst and best take every open deal, committed included", async () => {
+    const out = await run({ open, won, lost });
+    const v = values(out);
+    expect(v).toEqual({ pipeline: 430, commit: 100, worst: 310, best: 575, won: 70, lost: 10, "next-pipeline": 800, "next-commit": 500, "next-worst": 600, "next-best": 900, "year-won": 100, "year-lost": 15 });
+    const rows = out[0].json.rows as { metric: string; period: string }[];
+    expect(rows.filter((r) => r.metric.startsWith("year")).every((r) => r.period === "2025-01-01")).toBe(true);
+    // Everything but Closed won and lost (which also have earlier quarters, see below) is filed under the quarter running.
+    expect(rows.filter((r) => !r.metric.startsWith("year") && !["won", "lost"].includes(r.metric)).every((r) => r.period === "2025-10-01")).toBe(true);
+    expect(v.won).toBe(70);
+    // The low and high case are Derived Metrics of the person: nothing here makes them.
+    expect(Object.keys(v).some((k) => /low|high/.test(k))).toBe(false);
+  });
+
+  it("counts the deal\'s own value for an empty worst or best case and says how many deals did; a worst case above V or a best case below V is noted, not refused", async () => {
+    const why = noted(await run({ open, won, lost }));
+    expect(why).toMatch(/Worst case: 1 of 5 deal\(s\) closing this quarter had no worst_value and counted its value/);
+    expect(why).toMatch(/1 deal\(s\) closing this quarter have a worst case value above the deal's value/);
+    expect(why).toMatch(/1 deal\(s\) closing this quarter have a best case value below the deal's value/);
+    expect(why).not.toMatch(/of 5 deal\(s\) closing this quarter had no best_value/);
+    expect(why).toMatch(/Best case: 1 of 2 deal\(s\) closing next quarter had no best_value and counted its value/); // the committed deal counts too
+    expect(why).toMatch(/1 EUR = 2 USD/);
+    expect(why).toMatch(/1 open deal\(s\) have no date in close_date/);
+  });
+
+  it("converts a worst or best case in a currency of its own at the day's rate, and stops when there is no rate for it", async () => {
+    const mixed = [deal("m1", { v: 100, w: 30, wCode: "GBP", b: 300, bCode: "GBP", commit: { value: false } })];
+    expect(values(await run({ open: mixed, rates: { date: "2025-11-14", rates: { GBP: 0.5 } } })).worst).toBe(60);
+    await expect(run({ open: mixed, rates: { date: "2025-11-14", rates: { USD: 2 } } })).rejects.toThrow(/No exchange rate for GBP/);
+    await expect(run({ open: [deal("m2", { v: 1, w: 5, wCode: "", commit: { value: false } })] })).rejects.toThrow(/no currency_code/);
+    // The node that asks for the rates also asks for a currency that only a worst or best case has.
+    const ask = await runNode(wf, "Currencies", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings() }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: mixed } }] } });
+    expect(ask[0].json).toEqual({ base: "EUR", symbols: "GBP" });
+  });
+
+  it("an explicit worst case of 0 stays 0, and a fallback value in a foreign currency is converted", async () => {
+    const zero = [deal("z1", { v: 100, w: 0, b: 150, commit: { value: false } })];
+    expect(values(await run({ open: zero })).worst).toBe(0);
+    expect(noted(await run({ open: zero }))).not.toMatch(/Worst case:/);
+    const usd = [deal("z2", { v: 100, code: "USD", w: null, b: null, commit: { value: false } })];
+    const v = values(await run({ open: usd }));
+    expect(v.worst).toBe(50); // 100 USD at 2 USD to 1 EUR
+    expect(v.best).toBe(50);
+  });
+
+  it("reads the commit flag as a checkbox, a select, a status or a text, with the words for yes in a setting, and a missing flag as not committed", async () => {
+    const shapes = [
+      deal("c1", { v: 1, commit: { value: true } }), // checkbox on
+      deal("c2", { v: 2, commit: { value: false } }), // checkbox off
+      deal("c3", { v: 4, commit: { option: { title: "Yes" } } }), // select
+      deal("c4", { v: 8, commit: { option: { title: "No" } } }),
+      deal("c5", { v: 16, commit: { status: { title: "true" } } }), // status, any case
+      deal("c6", { v: 32, commit: { value: "yes" } }), // text
+      deal("c7", { v: 64 }), // no flag
+      deal("c8", { v: 128, commit: { option: { title: "Maybe" } } }),
+    ];
+    expect(values(await run({ open: shapes })).commit).toBe(1 + 4 + 16 + 32);
+    expect(values(await run({ open: shapes, set: { commitTrueValues: "Maybe, Ja" } })).commit).toBe(1 + 128);
+    expect(values(await run({ open: shapes, set: { commitTrueValues: '["Maybe"]' } })).commit).toBe(1 + 128);
+    await expect(run({ open: [deal("c9", { v: 1, commit: { currency_value: 3, currency_code: "EUR" } })] })).rejects.toThrow(/commitAttribute \(commit\) is not a checkbox, select, status or text/);
+  });
+
+  it("does not need a worst or best attribute for the figures that do not use it, and reads the value from valueAttribute when set", async () => {
+    const d = deal("v1", { v: 10, commit: { value: true } });
+    (d.values as V).amount = money(77);
+    const v = values(await run({ open: [d], set: { worstMetric: "", bestMetric: "", nextWorstMetric: "", nextBestMetric: "", worstAttribute: "", bestAttribute: "", valueAttribute: "amount" } }));
+    expect(v.pipeline).toBe(77);
+    expect(v.commit).toBe(77);
+    expect(v.worst).toBeUndefined();
+  });
+
+  it("sends no next-quarter figure without a close date attribute, and says why", async () => {
+    const out = await run({ open, set: { closeDateAttribute: "" } });
+    const v = values(out);
+    expect(Object.keys(v).filter((k) => k.startsWith("next"))).toEqual([]);
+    expect(noted(out)).toMatch(/closeDateAttribute is empty, so next quarter/);
+    expect(v.pipeline).toBe(430 + 999 + 999 + 800); // every open deal is in this quarter's pipeline, whatever its date
+  });
+
+  it("adds up a salesperson's own deals for the new figures", async () => {
+    const v = values(await run({ open, owners: [{ owner: "A", pipeline: "pipe-a", worst: "worst-a", commit: "commit-a", best: "best-a" }] }));
+    expect(v).toMatchObject({ "pipe-a": 250, "worst-a": 170, "commit-a": 0, "best-a": 330 });
+    expect(v.pipeline).toBe(430);
+    // A committed deal's worst and best ARE counted: only Commit looks at the flag.
+    const two = [deal("c1", { v: 100, w: 60, b: 130, commit: { value: true }, owner: "B" }), deal("c2", { v: 40, w: 10, b: 55, commit: { value: false }, owner: "B" })];
+    expect(values(await run({ open: two, owners: [{ owner: "B", pipeline: "pipe-b", commit: "commit-b", worst: "worst-b", best: "best-b" }] }))).toMatchObject({ "pipe-b": 140, "commit-b": 100, "worst-b": 70, "best-b": 185, worst: 70, best: 185 });
+    await expect(run({ open, owners: [{ owner: "A", bestCase: "x" }] })).rejects.toThrow(/“bestCase” is not known/);
+  });
+
+  it("checks before any deal is read that what a named Metric needs is named, and that the old stage lists are gone", async () => {
+    const check = (set: V, stages: Param = { won: ["Won"], lost: ["Lost"], open: ["Lead"] }) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages } }], "Read stages": [{ json: { data: [{ title: "Won" }, { title: "Lost" }, { title: "Lead" }] } }], Settings: [{ json: set }], Owners: [{ json: { owners: [] } }] } });
+    await expect(check({ worstMetric: "worst", commitAttribute: "commit" })).rejects.toThrow(/worstAttribute is not set/);
+    await expect(check({ commitMetric: "c" })).rejects.toThrow(/commitAttribute is not set/);
+    await expect(check({ nextCommitMetric: "nc" })).rejects.toThrow(/commitAttribute is not set/);
+    await expect(check({ worstMetric: "worst", bestMetric: "best", worstAttribute: "w", bestAttribute: "b" })).resolves.toBeDefined(); // no commit flag needed
+    await expect(check({ nextBestMetric: "nb", commitAttribute: "commit" })).rejects.toThrow(/bestAttribute is not set/);
+    await expect(check({ yearLostMetric: "yl" }, { won: ["Won"], lost: [], open: ["Lead"] })).rejects.toThrow(/Stages: lost is empty/);
+    expect((await check({ pipelineMetric: "p", worstMetric: "REPLACE-WITH-THE-WORST-CASE-METRIC-SLUG-OR-LEAVE-TO-SKIP" }))[0].json.found).toEqual(["Won", "Lost", "Lead"]);
+    expect((await check({ worstMetric: "worst", bestMetric: "best", commitMetric: "c", commitAttribute: "commit", worstAttribute: "w", bestAttribute: "b" }))[0].json.found).toEqual(["Won", "Lost", "Lead"]);
+    const stages = String(wf.nodes.find((n) => n.name === "Stages")!.parameters.jsCode);
+    expect(stages).not.toMatch(/commit:|bestCase|worstCase/);
+  });
+});
+
+// ---- Attio forecast: a real Attio workspace's shapes (ids replaced; numbers, titles and dates kept) ----
+
+describe("attio-forecast: deals as a real Attio workspace sends them", () => {
+  const wf = load("attio-forecast-feed.json");
+  const item = (extra: Param) => ({ active_from: "2026-01-01T00:00:00.000000000Z", active_until: null, created_by_actor: { type: "workspace-member", id: "00000000-0000-4000-8000-0000000000aa" }, ...extra });
+  /** worst/best are plain numbers (no currency_code), the commit checkbox has an EMPTY values array when unchecked. */
+  const real = (n: number, stage: string, v: number, worst: number | null, best: number | null, commit: boolean, close: string) => ({
+    id: { workspace_id: "00000000-0000-4000-8000-000000000001", object_id: "00000000-0000-4000-8000-000000000002", record_id: "00000000-0000-4000-8000-00000000000" + n },
+    values: {
+      name: [item({ attribute_type: "text", value: "Deal " + n })],
+      stage: [item({ attribute_type: "status", status: { id: { status_id: "00000000-0000-4000-8000-0000000001" + n }, title: stage, is_archived: false } })],
+      value: [item({ attribute_type: "currency", currency_value: v, currency_code: "USD" })],
+      worst: worst === null ? [] : [item({ attribute_type: "number", value: worst })],
+      best: best === null ? [] : [item({ attribute_type: "number", value: best })],
+      commit_3: commit ? [item({ attribute_type: "checkbox", value: true })] : [],
+      close_date: [item({ attribute_type: "date", value: close })],
+      owner: [item({ attribute_type: "actor-reference", referenced_actor_type: "workspace-member", referenced_actor_id: "00000000-0000-4000-8000-0000000000bb" })],
+    },
+  });
+  const deals = [
+    real(1, "Lead", 1000, 500, 2500, false, "2027-03-31"),
+    real(2, "In Progress", 2000, null, null, false, "2027-02-01"),
+    real(3, "Won 🎉", 3000, 3000, 3000, true, "2026-12-01"),
+    real(4, "Lost", 500, 1000, 1500, false, "2026-12-14"),
+    real(5, "In Progress", 5000, 3000, 6000, true, "2026-12-31"),
+    real(6, "Lost", 1750, null, 2650, true, "2026-12-15"),
+  ];
+  const stages = { won: ["Won 🎉"], lost: ["Lost"], open: ["Lead", "In Progress"] };
+  const settings = { homeCurrency: "USD", closeDateAttribute: "close_date", valueAttribute: "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value", commitAttribute: "commit_3", commitTrueValues: "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True", worstAttribute: "worst", bestAttribute: "best",
+    pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "n-pipeline", nextCommitMetric: "n-commit", nextWorstMetric: "n-worst", nextBestMetric: "n-best", closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "y-won", yearLostMetric: "y-lost" };
+  // Today 2026-12-15, Fiscal Year from January.
+  const period = { period: "2026-10-01", quarterFirst: "2026-10-01", quarterLast: "2026-12-31", nextFirst: "2027-01-01", nextLast: "2027-03-31", yearFirst: "2026-01-01", quarters: attioQuarters(2026, 4), today: "2026-12-15", nowMs: Date.UTC(2026, 11, 15), fromMs: Date.UTC(2026, 9, 1), beforeMs: Date.UTC(2027, 0, 1), nextBeforeMs: Date.UTC(2027, 3, 1), yearFromMs: Date.UTC(2026, 0, 1) };
+  const byStage = (all: typeof deals, ts: string[]) => all.filter((d) => ts.includes((d.values.stage[0] as unknown as { status: { title: string } }).status.title));
+  const run = (all = deals) => runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }],
+    "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
+
+  it("adds up the six real deals: worst and best are plain numbers in the deal's own currency, an unchecked box is not committed", async () => {
+    const out = await run();
+    const v = Object.fromEntries([...(out[0].json.rows as { metric: string; value: number; period: string }[])].sort((a, b) => a.period.localeCompare(b.period)).map((r) => [r.metric, r.value]));
+    expect(v).toMatchObject({ pipeline: 5000, commit: 5000, worst: 3000, best: 6000, won: 3000, lost: 2250, "n-pipeline": 3000, "n-commit": 0, "n-worst": 2500, "n-best": 4500, "y-won": 3000, "y-lost": 2250 });
+    const why = (out[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | ");
+    expect(why).toMatch(/Worst case: 1 of 2 deal\(s\) closing next quarter had no worst and counted its value/);
+    expect(why).toMatch(/Best case: 1 of 2 deal\(s\) closing next quarter had no best and counted its value/);
+  });
+
+  describe("Closed won and Closed lost in every quarter of the Fiscal Year", () => {
+    const owner2 = "00000000-0000-4000-8000-0000000000cc";
+    /** A closed deal in EUR (or another currency) with its close day, and optionally another owner. */
+    const closedDeal = (n: number, stage: string, v: number, close: string, o: { code?: string; owner?: string } = {}) => {
+      const d = real(n, stage, v, null, null, false, close);
+      (d.values.value[0] as unknown as { currency_code: string }).currency_code = o.code ?? "EUR";
+      if (o.owner) (d.values.owner[0] as unknown as { referenced_actor_id: string }).referenced_actor_id = o.owner;
+      return d;
+    };
+    const eur = { ...settings, homeCurrency: "EUR" };
+    // Today 2026-12-15. Won: Q1 100, Q2 200 (+ a USD deal of 100 at 2 USD per EUR = 50, owner 2), Q3 300, Q4 400. Lost: Q1 10, Q2 20, Q3 none, Q4 40.
+    // Not counted: won on 2025-12-31 (an earlier Fiscal Year) and a won deal dated after today.
+    const history = [
+      closedDeal(1, "Won 🎉", 100, "2026-02-10"), closedDeal(2, "Won 🎉", 200, "2026-04-01"), closedDeal(3, "Won 🎉", 300, "2026-09-30"), closedDeal(4, "Won 🎉", 400, "2026-10-05"),
+      closedDeal(5, "Won 🎉", 100, "2026-05-20", { code: "USD", owner: owner2 }), closedDeal(6, "Won 🎉", 999, "2025-12-31"), closedDeal(7, "Won 🎉", 999, "2026-12-20"),
+      closedDeal(8, "Lost", 10, "2026-03-31"), closedDeal(9, "Lost", 20, "2026-06-30", { owner: owner2 }), closedDeal(10, "Lost", 40, "2026-12-15"),
+    ];
+    const runWith = (all: typeof deals, owners: Param[] = [], set: Param = eur, rates: Param = { date: "2026-12-14", rates: { USD: 2 } }) =>
+      runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: set }], Owners: [{ json: { owners } }], Stages: [{ json: { stages } }],
+        "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: rates }] } });
+    const table = (out: { json: Param }[], metric: string) => Object.fromEntries((out[0].json.rows as { metric: string; period: string; value: number }[]).filter((r) => r.metric === metric).map((r) => [r.period, r.value]));
+
+    it("files Won and Lost under the first day of every quarter of the Fiscal Year, the quarter running as before; a foreign currency converts, a quarter with no deal sends 0", async () => {
+      const out = await runWith(history);
+      expect(table(out, "won")).toEqual({ "2026-01-01": 100, "2026-04-01": 250, "2026-07-01": 300, "2026-10-01": 400 });
+      expect(table(out, "lost")).toEqual({ "2026-01-01": 10, "2026-04-01": 20, "2026-07-01": 0, "2026-10-01": 40 });
+      // The year's figures are what they were: the four quarters add up to them.
+      expect(table(out, "y-won")).toEqual({ "2026-01-01": 1050 });
+      expect(table(out, "y-lost")).toEqual({ "2026-01-01": 70 });
+      // The current quarter's rows come before every earlier one, so a call cut at its limit loses history first.
+      const rows = out[0].json.rows as { metric: string; period: string }[];
+      const lastCurrent = Math.max(...rows.map((r, i) => (["won", "lost", "pipeline"].includes(r.metric) && r.period === "2026-10-01" ? i : -1)));
+      const firstEarlier = rows.findIndex((r) => ["won", "lost"].includes(r.metric) && r.period < "2026-10-01");
+      expect(lastCurrent).toBeLessThan(firstEarlier);
+      expect(rows.length).toBeLessThanOrEqual(12 + 6);
+    });
+
+    it("sends the history per owner, and 0 for an owner's quarter without a deal; nothing for an owner Attio showed no deal of", async () => {
+      const owners = [{ owner: owner2, closedWon: "won-two", closedLost: "lost-two" }, { owner: "00000000-0000-4000-8000-0000000000dd", closedWon: "won-three" }];
+      const out = await runWith(history, owners);
+      expect(table(out, "won-two")).toEqual({ "2026-01-01": 0, "2026-04-01": 50, "2026-07-01": 0, "2026-10-01": 0 });
+      expect(table(out, "lost-two")).toEqual({ "2026-01-01": 0, "2026-04-01": 20, "2026-07-01": 0, "2026-10-01": 0 });
+      expect(table(out, "won-three")).toEqual({});
+      expect(table(out, "won")["2026-04-01"]).toBe(250);
+    });
+
+    it("sends no 0 for any quarter when Attio showed no deal at all, and skips a figure whose slug was left as it came", async () => {
+      const none = await runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: eur }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [] } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
+      expect(none[0].json.rows).toEqual([]);
+      const skip = await runWith(history, [], { ...eur, closedLostMetric: "REPLACE-WITH-THE-CLOSED-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP" });
+      expect(table(skip, "lost")).toEqual({});
+      expect(Object.keys(table(skip, "won"))).toHaveLength(4);
+    });
+
+    it("stops for a past quarter's foreign deal when there is no rate, as for the quarter running", async () => {
+      await expect(runWith(history, [], eur, { date: "2026-12-14", rates: {} })).rejects.toThrow(/No exchange rate for USD/);
+    });
+
+    it("sends earlier quarters again and reports a locked one as a proposed correction, not as a failure", async () => {
+      const shaped = await runNode(wf, "Shape values", { items: [{ json: { rows: [{ metric: "won", period: "2026-01-01", value: 100 }, { metric: "won", period: "2026-10-01", value: 400 }] } }], nodes: { "What is filled": [{ json: { metrics: { items: [{ slug: "won", current: "2026-10-01", filled: ["2026-01-01", "2026-10-01"] }] } } }] } });
+      expect((shaped[0].json.items as unknown[]).length).toBe(2); // the filled past quarter is not held back: it is rebuilt each run
+      const answered = await runNode(wf, "Check the answers", { items: [{ json: { results: [{ status: "locked", metric: "won", period: "2026-01-01", detail: "locked" }, { status: "recorded", metric: "won", period: "2026-10-01" }] } }], nodes: { "Shape values": [{ json: { settled: 0, skipped: [] } }] } });
+      expect(answered[0].json).toMatchObject({ recorded: 1, proposedAsCorrection: 1 });
+    });
+  });
+
+  it("a plain-number worst case on a deal whose value has no currency stops the run in plain words", async () => {
+    const bad = real(7, "Lead", 100, 50, null, false, "2026-12-20");
+    (bad.values.value[0] as unknown as { currency_code: string | null }).currency_code = null;
+    await expect(run([...deals, bad])).rejects.toThrow(/no currency_code/);
+  });
+
+  it("matches the stage titles exactly, emoji included, and prints the titles Attio has so they can be copied", async () => {
+    const check = (st: Param) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages: st } }], "Read stages": [{ json: { data: ["Lead", "In Progress", "Won 🎉", "Lost"].map((title) => ({ title })) } }], Settings: [{ json: {} }], Owners: [{ json: { owners: [] } }] } });
+    expect((await check(stages))[0].json.found).toEqual(["Lead", "In Progress", "Won 🎉", "Lost"]);
+    await expect(check({ ...stages, won: ["Won"] })).rejects.toThrow(/It has: “Lead”, “In Progress”, “Won 🎉”, “Lost”/);
+    // The request filters by the exact title; the emoji travels in JSON.
+    const body = String(wf.nodes.find((n) => n.name === "Read won deals")!.parameters.jsonBody ?? wf.nodes.find((n) => n.name === "Read won deals")!.parameters.body);
+    expect(body).toMatch(/\$or/);
   });
 });

@@ -15,6 +15,12 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { PHONE_BUTTON_SM } from "@/app/setup/phone";
 import { SCROLLING_DIALOG, SCROLLING_DIALOG_BODY } from "./scrolling-dialog";
 import { addingWords, askNowWords } from "./submitter-words";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+
+/** Whether the actor may start something that brings a new person or Feed in: "may" (the core allows it), "ask" (an Owner
+ * or Admin must), or "closed" (a Practice Workspace, Showcase or the demo lets nobody in). The core checks again. */
+export type StartKind = "may" | "ask" | "closed";
 
 /** Someone who may be added, as the core lists them. */
 type Choice = { id: string; name: string; kind: "member" | "guest" | "contact" };
@@ -25,22 +31,37 @@ const KIND = { member: "", guest: " (Guest)", contact: " (Contact)" } as const;
 type About = { id: number; webForm: boolean; ways: string[]; workflow: boolean; archived: boolean };
 
 /** A select of the people not yet submitting to this Metric, and a confirmation that says what they get. */
-export function AddSubmitter({ metric, choices }: { metric: About; choices: Choice[] }) {
+export function AddSubmitter({ metric, choices, invite = "ask" }: { metric: About; choices: Choice[]; invite?: StartKind }) {
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useState(false);
   const person = choices.find((c) => c.id === picked);
-  // Shown disabled, not hidden, when nobody is left: a missing picker looks like "only one person may submit".
+  // With nobody left the picker gives way to a line and, where allowed, the way to invite: no dead control.
   const none = !choices.length;
+  const inviteWords = invite === "may" ? null : invite === "ask" ? "Ask an Owner or Admin to invite someone." : "Nobody can be invited from this Workspace.";
   return (
     <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
-      <label className="text-xs text-muted-foreground" htmlFor={`submitter-${metric.id}`}>Add a person</label>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <NativeSelect id={`submitter-${metric.id}`} disabled={none} value={person ? picked : ""} onChange={(e) => setPicked(e.target.value)} className="w-full sm:min-w-0 sm:max-w-xs sm:flex-1">
-          <option value="">{none ? "Nobody left to add" : "Who?"}</option>
-          {choices.map((c) => <option key={c.id} value={c.id}>{c.name}{KIND[c.kind]}</option>)}
-        </NativeSelect>
-        <Button size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={!person} onClick={() => setOpen(true)}>Add…</Button>
-      </div>
+      {none ? (
+        <p className="text-xs text-muted-foreground">Add a person: nobody else is left to add.{inviteWords ? ` ${inviteWords}` : ""}</p>
+      ) : (
+        <>
+          <label className="text-xs text-muted-foreground" htmlFor={`submitter-${metric.id}`}>Add a person</label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <NativeSelect id={`submitter-${metric.id}`} value={person ? picked : ""} onChange={(e) => setPicked(e.target.value)} className="w-full sm:min-w-0 sm:max-w-xs sm:flex-1">
+              <option value="">Who?</option>
+              {choices.map((c) => <option key={c.id} value={c.id}>{c.name}{KIND[c.kind]}</option>)}
+            </NativeSelect>
+            <Button size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={!person} onClick={() => setOpen(true)}>Add…</Button>
+          </div>
+          {inviteWords && <p className="text-xs text-muted-foreground">{inviteWords}</p>}
+        </>
+      )}
+      {invite === "may" && (
+        <div>
+          {/* Members and Groups holds the Invitation form for a Member or a Guest; it has no way back to this Metric, so come back here after. */}
+          <Link href="/team" className={buttonVariants({ size: "sm", variant: none ? "default" : "outline", className: PHONE_BUTTON_SM })}>Invite someone…</Link>
+          <p className="mt-1 text-xs text-muted-foreground">Opens Members and Groups. Once they have joined, come back here and add them.</p>
+        </div>
+      )}
       {open && person && <ConfirmAdd metric={metric} person={person} onClose={(added) => { setOpen(false); if (added) setPicked(""); }} />}
     </div>
   );
