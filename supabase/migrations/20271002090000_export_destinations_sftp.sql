@@ -7,7 +7,7 @@ alter table export_destinations
   add column host text check (length(host) <= 253),
   add column port integer check (port between 1 and 65535),
   -- The login, sealed with the Workspace Key where the Installation seals. Written and used; never read back to anybody.
-  add column sftp_user text,
+  add column sftp_account text,
   add column sftp_password text,
   add column sftp_key text,
   add column sftp_passphrase text,
@@ -24,7 +24,7 @@ alter table export_destinations
   alter column secret_key drop not null,
   add constraint export_destinations_kind_complete check (
     (kind = 's3' and endpoint is not null and region is not null and bucket is not null and access_key_id is not null and secret_key is not null)
-    or (kind = 'sftp' and host is not null and port is not null and sftp_user is not null and (sftp_password is null) <> (sftp_key is null))
+    or (kind = 'sftp' and host is not null and port is not null and sftp_account is not null and (sftp_password is null) <> (sftp_key is null))
   );
 
 alter table export_runs drop constraint export_runs_push_problem_check;
@@ -107,7 +107,7 @@ begin
     when 'hierarchies' then key := 'id'; cols := array['name']; scope := 'workspace_id = $1';
     when 'hierarchy_items' then key := 'id'; cols := array['name']; scope := 'workspace_id = $1';
     -- A Scheduled Export's storage login (spec 0132), named by the export.
-    when 'export_destinations' then key := 'export_id'; cols := array['access_key_id', 'secret_key', 'sftp_user', 'sftp_password', 'sftp_key', 'sftp_passphrase']; scope := 'workspace_id = $1';
+    when 'export_destinations' then key := 'export_id'; cols := array['access_key_id', 'secret_key', 'sftp_account', 'sftp_password', 'sftp_key', 'sftp_passphrase']; scope := 'workspace_id = $1';
     else raise exception 'Not a table with sealed columns: %', p_table;
   end case;
 end;

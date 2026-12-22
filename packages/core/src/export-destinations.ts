@@ -165,7 +165,7 @@ export async function setExportDestination(actor: Actor, exportId: string, input
   const { error } = await db().from("export_destinations").upsert({
     export_id: exp.id, workspace_id: ws, kind: sftp ? "sftp" : "s3", endpoint: s3?.endpoint ?? null, region: s3?.region ?? null, bucket: s3?.bucket ?? null,
     prefix: (s3 ?? sftp)!.prefix, access_key_id: seal("access_key_id", s3?.accessKeyId), secret_key: seal("secret_key", s3?.secretKey),
-    host: sftp?.host ?? null, port: sftp?.port ?? null, sftp_user: seal("sftp_user", sftp?.user), sftp_password: seal("sftp_password", sftp?.password),
+    host: sftp?.host ?? null, port: sftp?.port ?? null, sftp_account: seal("sftp_account", sftp?.user), sftp_password: seal("sftp_password", sftp?.password),
     sftp_key: seal("sftp_key", sftp?.privateKey), sftp_passphrase: seal("sftp_passphrase", sftp?.passphrase),
     host_key: null, host_key_type: null, seen_host_key: null, seen_host_key_type: null, updated_at: new Date().toISOString(),
   }, { onConflict: "export_id" });
@@ -220,7 +220,7 @@ export async function openExportTarget(workspaceId: string, exportId: string): P
   };
   const common = { prefix: data.prefix as string, updatedAt: data.updated_at as string };
   const target: ExportTarget = data.kind === "sftp"
-    ? { ...common, kind: "sftp", host: data.host as string, port: data.port as number, user: open("sftp_user")!, password: open("sftp_password"), privateKey: open("sftp_key"), passphrase: open("sftp_passphrase"), hostKey: (data.host_key as string | null) ?? null, hostKeyType: (data.host_key_type as string | null) ?? null }
+    ? { ...common, kind: "sftp", host: data.host as string, port: data.port as number, user: open("sftp_account")!, password: open("sftp_password"), privateKey: open("sftp_key"), passphrase: open("sftp_passphrase"), hostKey: (data.host_key as string | null) ?? null, hostKeyType: (data.host_key_type as string | null) ?? null }
     : { ...common, kind: "s3", endpoint: data.endpoint as string, region: data.region as string, bucket: data.bucket as string, accessKeyId: open("access_key_id")!, secretKey: open("secret_key")! };
   return unreadable ? null : target;
 }
