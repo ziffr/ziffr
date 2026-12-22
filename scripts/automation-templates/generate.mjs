@@ -329,7 +329,8 @@ function feedFlow(s, reads) {
   w.timezone = "UTC"; // "at 9" and "the month that has just ended" are both read in UTC, whatever zone the n8n server is set to
   w.settings(s.settings, 220, 300);
   // 100 is the most GET /feed hands out in one page; asking for more is refused, so no template may (a test says so).
-  w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
+  // A template on the period helper reads every page of the Feed's Metrics (its daily run may serve more than 100); the others read one page.
+  if (s.pagedReader) feedReader(w, 440, 300); else w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
   const names = reads(w, 660, 300);
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
@@ -668,24 +669,57 @@ const salesforceForecast = () => crmFeed(SALESFORCE_FORECAST, (w, x, y) => {
 });
 
 const PIPEDRIVE_FORECAST = {
-  id: "pipedrive-forecast", system: "pipedrive", crm: "Pipedrive", label: "Pipedrive forecast", file: "pipedrive-forecast-feed.json", guide: "pipedrive-forecast-feed.md",
-  reads: "Deal values, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Pipedrive has no forecast category, so no commit or best case.",
+  id: "pipedrive-forecast", system: "pipedrive", crm: "Pipedrive", label: "Pipedrive forecast", file: "pipedrive-forecast-feed.json", guide: "pipedrive-forecast-feed.md", usesFeedSchedule: true,
+  reads: "Deal values, read only: deals won in a period (closed) and the open pipeline, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year. Pipedrive has no forecast category, so no commit or best case.",
   needs: "The API token of a Pipedrive user who sees all deals. Pipedrive cannot limit a token to reading; the workflow only reads.",
   fillIn: "the currency of your deals, your time zone and which Metric each figure is for", credLabel: "a Header Auth credential named \"Pipedrive API Token\" (name x-api-token, value your token)", readNames: ["Read won deals", "Read open deals"],
   figures: ["closed", "pipeline"], ownerHelp: "Pipedrive's user id of the deal owner (owner_id), a number", ownerExample: "1234567",
   own: [["currency", "REPLACE-WITH-THE-CURRENCY-CODE-SUCH-AS-EUR"]],
 };
-/** Every page of one list of deals (up to 100 pages of 500). */
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as a whole number without a leading zero, get any further. */
+const PIPEDRIVE_OWNER = "^[1-9][0-9]{0,19}$";
+const PIPEDRIVE_FIGURES = { closed: { kind: "range", keys: { owner: PIPEDRIVE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: PIPEDRIVE_OWNER } } };
+/** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug or owner that is not valid stops the run with the setting's name. */
+const PIPEDRIVE_FALLBACK = `(() => {
+  const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+  const out = {};
+  const put = (value, where, text) => {
+    const v = String(value ?? '').trim();
+    if (v === '' || v.startsWith('REPLACE-WITH-')) return;
+    if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
+    out[v] = text;
+  };
+  const FIGURES = ['closed', 'pipeline'];
+  for (const f of FIGURES) put(s[f + 'Metric'], 'Settings: ' + f + 'Metric', f);
+  const table = $('Owners').first().json.owners;
+  if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
+  table.forEach((line, i) => {
+    if (FIGURES.every((f) => String(line?.[f] ?? '').trim() === '')) return;
+    const owner = String(line?.owner ?? '').trim();
+    if (!/^[1-9][0-9]{0,19}$/.test(owner)) throw new Error('Owners, line ' + (i + 1) + ': owner is not a Pipedrive user id (a number).');
+    for (const f of FIGURES) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, f + ':owner=' + owner);
+  });
+  return out;
+})()`;
+/** Every page of one list of deals (up to 100 pages of 500). Reads can be retried: nothing is changed by asking again. */
 function pipedriveList(w, name, query, x, y) {
   const n = w.http(name, "GET", "https://api.pipedrive.com/api/v2/deals", ["generic", "httpHeaderAuth", "Pipedrive API Token"], x, y, { query: [...query, ["limit", "500"]] });
   n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $pageCount ? $response.body.additional_data.next_cursor : undefined }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.additional_data || !$response.body.additional_data.next_cursor }}", limitPagesFetched: true, maxRequests: 100, requestInterval: 300 } } };
-  return n;
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
 }
-const pipedriveForecast = () => crmFeed(PIPEDRIVE_FORECAST, (w, x, y) => {
-  // A deal won since the quarter began was changed since then, so older ones need not be read.
-  pipedriveList(w, "Read won deals", [["status", "won"], ["updated_since", `={{ ${WEEK}.changedSince }}`]], x, y);
-  pipedriveList(w, "Read open deals", [["status", "open"]], x + 220, y).executeOnce = true; // asked once, not once a page of the read before
-  return ["Read won deals", "Read open deals"];
+const pipedriveForecast = () => feedFlow({
+  ...PIPEDRIVE_FORECAST, key: PIPEDRIVE_FORECAST.id, pagedReader: true,
+  figures: fill(code("pipedrive-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: crmSettings(["closed", "pipeline"], PIPEDRIVE_FORECAST.own),
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Pipedrive user id>\" or \"pipeline:owner=<id>\". The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
+}, (w, x, y) => {
+  w.code("Owners", fill(code("crm-owners"), { OWNER: PIPEDRIVE_FORECAST.ownerHelp, EXAMPLE: PIPEDRIVE_FORECAST.ownerExample, MORE: "" }), x, y);
+  pickNode(w, x + 220, y, { figures: PIPEDRIVE_FIGURES, fallbackCode: PIPEDRIVE_FALLBACK });
+  w.code("Questions", fill(code("pipedrive-questions"), { PERIODS: PERIODS_HELPER }), x + 440, y);
+  // A deal marked won was changed then or later, so only those changed since the earliest day a job needs are listed.
+  pipedriveList(w, "Read won deals", [["status", "won"], ["updated_since", "={{ $('Questions').first().json.wonSince }}"]], x + 660, y);
+  pipedriveList(w, "Read open deals", [["status", "open"], ["updated_since", "={{ $('Questions').first().json.openSince }}"]], x + 880, y).executeOnce = true; // asked once, not once a page of the read before
+  return ["Owners", "Pick periods", "Questions", "Read won deals", "Read open deals"];
 });
 
 // The Zoho address the login is sent to is checked like the Salesforce one: the node "Week" says what is wrong, and the address of each read checks again.
@@ -879,11 +913,15 @@ function feedReader(w, x, y) {
   read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.metrics.next }}", limitPagesFetched: true, maxRequests: 50 } } };
   return read.name;
 }
-/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods" (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table, `fallback` its old slug settings. */
-function periodNodes(w, x, y, { figures = {}, fallback = {} } = {}) {
+/** The "Pick periods" node alone (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table; `fallback` the old slug settings as data, or `fallbackCode` as an expression of the node (it may read the Settings: `s`). */
+function pickNode(w, x, y, { figures = {}, fallback = {}, fallbackCode = null } = {}) {
+  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: fallbackCode ?? JSON.stringify(fallback) }), x, y);
+  return "Pick periods";
+}
+/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods". */
+function periodNodes(w, x, y, opts = {}) {
   const reader = feedReader(w, x, y);
-  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: JSON.stringify(fallback) }), x + 220, y);
-  return [reader, "Pick periods"];
+  return [reader, pickNode(w, x + 220, y, opts)];
 }
 /** The closing node: the run's report, which fails a run that sent nothing and skipped nothing with a reason. */
 function reportNode(w, x, y) { return w.code("Run report", fill(code("feed-report"), { PERIODS: PERIODS_HELPER }), x, y).name; }
@@ -916,7 +954,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
-  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
+  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),
     "feed-templates.json": JSON.stringify(index, null, 2) + "\n",

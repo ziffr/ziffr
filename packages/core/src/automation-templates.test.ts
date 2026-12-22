@@ -757,7 +757,20 @@ describe("every Feed template meets the same contract", () => {
     hubspot: { nodes: { Settings: [{ json: { dealsWonMetric: "m-a", newContactsMetric: "m-b" } }], "Count deals won": [{ json: { total: 7 } }], "Count new contacts": [{ json: { total: 9 } }] }, past: "2025-10-01" },
     "hubspot-forecast": crm({ "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7" } }] } }], "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }], "Read forecast categories": [{ json: {} }] }),
     "salesforce-forecast": crm({ "Read won totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }], "Read open totals": [{ json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }] }),
-    "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
+    // The Pipedrive template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics (the quarter is tried in crm-feed-templates.test.ts), and the answers to the two reads.
+    "pipedrive-forecast": {
+      nodes: {
+        Settings: [{ json: { currency: "eur", timeZone: "UTC" } }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "closed", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "pipeline", kind: "snapshot", args: {} }, mode: "now" },
+        ] } }],
+        Questions: [{ json: { wonFrom: "2025-10-01", wonSince: "2025-09-29T00:00:00Z", openSince: "2000-01-01T00:00:00Z" } }],
+        "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", owner_id: 5, won_time: "2025-10-02T10:00:00Z" }] } }],
+        "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", owner_id: 5, expected_close_date: "2025-11-30" }] } }],
+      },
+      past: "2025-10-01",
+    },
     "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
     "zoho-forecast": crm({ "Read won totals": [{ json: { data: [{ Owner: { id: "5" }, "SUM(Amount)": 7, "COUNT(Amount)": 1, "COUNT(Stage)": 1, Currency: "EUR" }] } }], "Read open totals": [{ json: { data: [{ Owner: "5", "SUM(Amount)": 9, "COUNT(Amount)": 1, "COUNT(Stage)": 1, Currency: "EUR" }] } }] }),
   };
