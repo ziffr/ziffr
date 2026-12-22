@@ -360,6 +360,8 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setPreference` (questions.ts): one's own reminder channel
 - `whoCanBeAsked` (questions.ts): the person picker of the app's Question forms; the API refuses an assignee who cannot see the Metric
 - `sendScreenLink` (screen-link.ts): the link to a screen a person emails to themself from their phone; a program cannot message a person (spec 0055)
+- `startChannelTest` (channel-test.ts): a Channel Test to oneself, for the app's buttons; a program cannot message a person (spec 0129)
+- `channelTestsOf` (channel-test.ts): the state of one's own Channel Tests, for the app's rows (spec 0129)
 - `sendTestMessage` (test-message.ts): a Test Message to oneself, for the app's buttons; a program cannot message a person (spec 0052)
 - `setMyPromptWays` (ways-in-and-out.ts): one's own Delivery Preference for Prompts from the Setup Guide's Ways in and out step, only with ways that work here (spec 0052); a program sets its person's preference through the app
 - `waysInAndOut` (ways-in-and-out.ts): the Setup Guide's Ways in and out step for the viewer, in words; for the app's page only (spec 0052)

@@ -26,6 +26,7 @@ export type DemoClass =
 
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
+  "connector-actions:channelTestStatus",
   "approval-hand-over-actions:approvalTakers",
   "settings/release-lists/actions:previewAddMetric",
   "settings/export/actions:checkExportSelection",
@@ -334,6 +335,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "connector-actions:emailRemindersAgain",
     "connector-actions:sendScreenLink",
     "connector-actions:sendTestMessage",
+    "connector-actions:startChannelTest",
     "connector-actions:setPracticeWay",
     "connector-actions:sendPracticeSample",
     "connector-actions:showPracticeMe",
