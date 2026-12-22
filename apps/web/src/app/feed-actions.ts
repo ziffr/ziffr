@@ -73,6 +73,11 @@ export async function addFeedToMetric(metricId: number, feedId: string) {
   });
 }
 
+/** Sets or clears the figure a Feed brings in for a Metric (its owner and Editors); the core checks the text and who may. */
+export async function setFeedFigure(metricId: number, feedId: string, figure: string) {
+  return attempt(async () => feeds.setFeedFigure(await currentActor(), Number(metricId), String(feedId), String(figure ?? "")));
+}
+
 /** Stops a Feed submitting to a Metric (its owner and Editors). */
 export async function removeFeedFromMetric(metricId: number, feedId: string) {
   return attempt(async () => {

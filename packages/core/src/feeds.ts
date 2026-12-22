@@ -237,6 +237,37 @@ export async function removeFeedFromMetric(actor: Actor, metricId: number, feedI
   await recordVersion("metric", m.id, actor.personId, { message: `No longer takes values from the Feed “${feed.name}”` });
 }
 
+/** What a Feed figure may be: 1 to 80 characters of a-z 0-9 : = . _ - (spec 0130). A lookup key for the program that reads it, never text for a query. */
+export const FEED_FIGURE = /^[a-z0-9:=._-]{1,80}$/;
+
+/** Sets or clears (`null` or empty) which figure of the other system a Feed brings in for a Metric (spec 0130, GLOSSARY: Feed figure), for whoever may change the
+ * Metric's Submitters (addFeedToMetric's rule). The Feed must already be one of the Metric's Submitters. Returns the figure now set, or null. */
+export async function setFeedFigure(actor: Actor, metricId: number, feedId: string, figure: string | null): Promise<string | null> {
+  const m = await editableMetric(actor, Number(metricId), "who submits");
+  refuseInDemo(actor);
+  const feed = await liveFeed(actor.workspaceId, String(feedId));
+  const { data: submits } = await db().from("tokens").select("id").eq("metric_id", m.id).eq("workspace_id", actor.workspaceId).eq("submitter_id", feed.person_id).is("stands_in_for", null).maybeSingle();
+  if (!submits) throw new Error("Add the Feed to the Metric first.");
+  if (figure !== null && typeof figure !== "string") throw new Error("A figure is text.");
+  const text = typeof figure === "string" ? figure.trim() : "";
+  if (text && !FEED_FIGURE.test(text)) throw new Error("A figure is 1 to 80 characters: small letters, digits and : = . _ - only.");
+  // The text is only ever a bound value here, never part of a filter built from it.
+  if (!text) await db().from("feed_metric_figures").delete().eq("workspace_id", actor.workspaceId).eq("feed_id", feed.person_id).eq("metric_id", m.id);
+  else {
+    const { error } = await db().from("feed_metric_figures").upsert({ workspace_id: actor.workspaceId, feed_id: feed.person_id, metric_id: m.id, figure: text, updated_at: new Date().toISOString() }, { onConflict: "feed_id,metric_id" });
+    if (error) throw new Error("The figure could not be saved.");
+  }
+  await audit(actor, { kind: "feed.figure_set", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { metric: m.id, figure: text || null } });
+  return text || null;
+}
+
+/** The figures of the Feeds that submit to one Metric, by Feed id (for the Who submits box, whose reader may change the Metric's Submitters). */
+export async function feedFiguresOfMetric(actor: Actor, metricId: number): Promise<Record<string, string>> {
+  await editableMetric(actor, Number(metricId), "who submits");
+  const { data } = await db().from("feed_metric_figures").select("feed_id, figure").eq("workspace_id", actor.workspaceId).eq("metric_id", Number(metricId));
+  return Object.fromEntries((data ?? []).map((r) => [r.feed_id as string, r.figure as string]));
+}
+
 /** Creates a Feed Key (Owners and Admins), working through the end of a day within a year. It acts for the Feed, not
  * for its creator, and keeps working after they leave. Returns the secret, which is shown this once. */
 export async function createFeedKey(actor: Actor, feedId: string, input: { name: string; expiresOn: string }): Promise<{ id: number; secret: string }> {
@@ -274,6 +305,8 @@ export type FeedMetric = {
   due_working_days: number | null;
   /** The periods that already have a value (their first days), oldest first: at most the latest FEED_FILLED_MAX. */
   filled: string[];
+  /** The figure of the other system this Feed brings in for the Metric, as set under Who submits (spec 0130), or null. Only this Feed's own row; a lookup key, never to be pasted into a query. */
+  figure: string | null;
 };
 
 /** The Metrics a Feed submits to and that take API values, by id. */
@@ -301,12 +334,15 @@ export async function feedOverview(feed: FeedActor, page: { after?: number | nul
   const due = new Map((flows ?? []).map((w) => [w.id as number, Number((w.config as { dueWorkingDays?: number })?.dueWorkingDays ?? NaN)]));
   const out: FeedMetric[] = [];
   const day = await workspaceToday(feed.workspaceId);
+  // Only this Feed's own rows for the Metrics of this page, in this Workspace: another Feed's figure for the same Metric is never read.
+  const { data: figRows } = items.length ? await db().from("feed_metric_figures").select("metric_id, figure").eq("workspace_id", feed.workspaceId).eq("feed_id", feed.feedId).in("metric_id", items.map((x) => x.metric.id)) : { data: [] as { metric_id: number; figure: string }[] };
+  const figures = new Map((figRows ?? []).map((r) => [r.metric_id as number, r.figure as string]));
   for (const { metric: m, workflowId } of items) {
     // Only which periods have a value: the Feed decides what to fetch from that, and learns no number.
     const { data: obs } = await db().from("observations").select("period_start").eq("workspace_id", feed.workspaceId).eq("metric_id", m.id).order("period_start", { ascending: false }).limit(FEED_FILLED_MAX * 2);
     const filled = [...new Set((obs ?? []).map((o) => o.period_start as string))].slice(0, FEED_FILLED_MAX).reverse();
     const d = workflowId !== null ? due.get(workflowId) : undefined;
-    out.push({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, decimals: m.decimals, current: periodStart(day, m.period, await yearStartFor(feed.workspaceId, m.period)), due_working_days: Number.isFinite(d) ? (d as number) : null, filled });
+    out.push({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, decimals: m.decimals, current: periodStart(day, m.period, await yearStartFor(feed.workspaceId, m.period)), due_working_days: Number.isFinite(d) ? (d as number) : null, filled, figure: figures.get(m.id) ?? null });
   }
   // The month the workspace's year starts in, so a Feed knows which months a quarter or year spans.
   return { name: f.name, updateMode: f.update_mode === "state" ? "state" : "events", yearStartMonth: await yearStartOf(feed.workspaceId), metrics: { items: out, next: rest.length > limit ? items[items.length - 1].metric.id : null } };
