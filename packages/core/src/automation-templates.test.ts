@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import http from "node:http";
 import vm from "node:vm";
 import { describe, expect, it } from "vitest";
+import { feedTemplates } from "./feed-template-download";
 import { signWebhookBody, verifyWebhookSignature } from "./webhook-send";
 
 type Param = Record<string, unknown>;
@@ -103,6 +104,11 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       expect(t.id).toMatch(/^[a-z][a-z0-9-]{0,39}$/);
       expect(readFileSync(new URL(t.guide, dir), "utf8").length, t.guide).toBeGreaterThan(200);
     }
+  });
+  it("the list a person downloads from in the app (feedTemplates) holds every template of the index, Attio forecast among them", () => {
+    const listed = feedTemplates().map((t) => t.id);
+    expect(listed.sort()).toEqual(index.templates.map((t) => t.id).sort());
+    expect(listed).toContain("attio-forecast");
   });
   for (const file of feedFiles) {
     const wf = load(file);
