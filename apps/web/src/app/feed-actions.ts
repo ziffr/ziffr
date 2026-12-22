@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as feeds from "@ziffr/core/feeds";
+import * as feedSchedule from "@ziffr/core/feed-schedule";
 
 /** Creates a Feed (Owners and Admins). */
 export async function createFeed(name: string) {
@@ -27,6 +28,14 @@ export async function renameFeed(feedId: string, name: string) {
 export async function setFeedWinsOverPeople(feedId: string, on: boolean) {
   return attempt(async () => {
     await feeds.setFeedWinsOverPeople(await currentActor(), String(feedId), on === true);
+    revalidatePath("/connectors/coming-in/feeds");
+  });
+}
+
+/** Sets how often a Feed's automation runs (Owners and Admins); the core checks the shape and who may. */
+export async function setFeedSchedule(feedId: string, schedule: unknown, timeZone: string | null) {
+  return attempt(async () => {
+    await feedSchedule.setFeedSchedule(await currentActor(), String(feedId), { schedule, timeZone: timeZone === null ? null : String(timeZone) });
     revalidatePath("/connectors/coming-in/feeds");
   });
 }

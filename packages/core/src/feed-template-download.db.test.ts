@@ -7,6 +7,7 @@ import { Forbidden, type FeedActor } from "./actor";
 import { db } from "./db";
 import { automationTemplateFor, feedTemplates, makeTemplates, zapierBlocksFor } from "./feed-template-download";
 import { createFeed, listFeeds } from "./feeds";
+import { setFeedSchedule } from "./feed-schedule";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
 
@@ -171,5 +172,59 @@ describe("the Zapier copy blocks for some Metrics and a Feed", () => {
     const r = await zapierBlocksFor(w.actor(sara), SITE, input);
     expect(r.headers[0].value).toBe("Bearer zk_your_feed_key");
     expect(r.key).toBeNull();
+  });
+});
+
+describe("the Feed's schedule in the file", () => {
+  type N8n = { settings?: { timezone?: string }; connections: Record<string, unknown>; nodes: { name: string; type: string; parameters: { rule?: { interval: Record<string, unknown>[] } } }[] };
+  const triggers = (text: string) => (JSON.parse(text) as N8n).nodes.filter((n) => n.type === "n8n-nodes-base.scheduleTrigger");
+
+  it("sets the Schedule node's rule from the Feed's setting, on the parsed file, with the time zone and the node's name and connection", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const { id: feedId } = await createFeed(w.actor(sara), "HR sheet");
+    // As shipped: once a day at 06:00 in the Workspace's time zone.
+    const first = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    expect(triggers(first.workflow)[0].parameters.rule).toEqual({ interval: [{ field: "days", daysInterval: 1, triggerAtHour: 6, triggerAtMinute: 0 }] });
+    expect(triggers(first.workflow)[0].name).toBe("Every day at 06:00");
+    expect(JSON.parse(first.workflow).settings.timezone).toBe("UTC");
+    expect(first.scheduleNote).toBe("Every day at 06:00, UTC");
+
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "weekdays", days: [1, 4], hour: 7, minute: 15 }, timeZone: "Europe/Berlin" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const file = JSON.parse(r.workflow) as N8n;
+    expect(triggers(r.workflow)[0].parameters.rule).toEqual({ interval: [{ field: "weeks", weeksInterval: 1, triggerAtDay: [1, 4], triggerAtHour: 7, triggerAtMinute: 15 }] });
+    expect(file.settings!.timezone).toBe("Europe/Berlin");
+    // The node starts the flow under its new name, and nothing points at the old one.
+    const name = triggers(r.workflow)[0].name;
+    expect(name).toBe("Mondays, Thursdays at 07:15");
+    expect(Object.keys(file.connections)).toContain(name);
+    expect(Object.keys(file.connections)).not.toContain("Every day at 9");
+    expect(r.scheduleNote).toBe("Mondays, Thursdays at 07:15, Europe/Berlin");
+
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "hourly" }, timeZone: null });
+    expect(triggers((await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: feedId }, makeKey: false })).workflow)[0].parameters.rule)
+      .toEqual({ interval: [{ field: "hours", hoursInterval: 1, triggerAtMinute: 0 }] });
+  });
+
+  it("leaves a second Schedule node that only keeps a webhook alive as it is", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Orders" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "airtable", metrics: [a.id], feed: { name: "Airtable" }, makeKey: false });
+    const nodes = triggers(r.workflow);
+    expect(nodes).toHaveLength(2);
+    expect(nodes.find((n) => n.name === "Keep the webhook alive")!.parameters.rule).toEqual({ interval: [{ field: "days", daysInterval: 1, triggerAtHour: 3 }] });
+    expect(nodes.find((n) => n.name !== "Keep the webhook alive")!.parameters.rule!.interval[0].daysInterval).toBe(1);
+  });
+
+  it("gives Make and Zapier the schedule as a note, and no key travels with it", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const { id: feedId } = await createFeed(w.actor(sara), "Flow");
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "days", every: 3, hour: 5, minute: 0 }, timeZone: "UTC" });
+    const make = await automationTemplateFor(w.actor(sara), SITE, { template: "send-values", tool: "make", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    expect(make.scheduleNote).toBe("Every 3 days at 05:00, UTC");
+    const zap = await zapierBlocksFor(w.actor(sara), SITE, { metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    expect(zap.scheduleNote).toBe("Every 3 days at 05:00, UTC");
   });
 });
