@@ -17,7 +17,7 @@ import { tagKey } from "./tag-names";
 import { otherNamesOfSeen } from "./submitted-names";
 import { peopleIn } from "./submissions";
 import { answerReadingOf } from "./workspace-settings";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { listable } from "./hidden-filter";
 import { tellApart } from "./metric-names";
 import type { Metric } from "./types";
@@ -67,7 +67,7 @@ function matching(metrics: readonly Metric[], terms: readonly string[]): Metric[
 
 /** The Workspace's Metrics and the parsed query, read together. */
 async function readQuery(ws: string, query: unknown) {
-  const [metrics, yearStart, reading, today] = await Promise.all([getMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
+  const [metrics, yearStart, reading, today] = await Promise.all([getOrdinaryMetrics(ws), yearStartOf(ws), answerReadingOf(ws), workspaceToday(ws)]);
   return { metrics, yearStart, today, q: parseSearchQuery(query, today, yearStart, reading.languages, reading.monthFirst) };
 }
 

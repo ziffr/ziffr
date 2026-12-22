@@ -26,6 +26,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `saveLayout` (dashboards.ts): the dashboard canvas
 - `createTotal` (total-changes.ts): a Total is made on the new-Metric page in the app (spec 0058); a program reads its values through the API
+- `setMetricCells` (metric-cells.ts): marks a Metric as a Hierarchy cell (spec 0131); the Hierarchy makes its own cells, a program never marks one by hand
+- `ordinaryTagSight` (tag-sight.ts): what a person may see of the ordinary Metrics, for the Metrics list in the app; a read, a program asks the API for its list of Metrics
 - `addTotalPart` (total-changes.ts): what a Total adds up is changed on its page in the app, where a person confirms what others learn (spec 0058)
 - `setTotalPartPeriods` (total-changes.ts): ending a Metric's counting in a Total, on its page or when it is archived in the app (spec 0058)
 - `removeTotalPart` (total-changes.ts): taking a Metric out of a Total changes past totals; a person does it at the screen (spec 0058)
@@ -448,6 +450,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `revokeFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `setFeedUpdateMode` (feeds.ts): how a Feed updates (State or Events) is set up by a person in Settings; the screen is Feed update modes ticket 8 (spec 0110)
 - `setFeedWinsOverPeople` (feeds.ts): the switch "Feed wins over other channels" is set up by a person in Settings, like the Feed's update mode
+- `setFeedFigure` (feeds.ts): the Figure field is set by the owner or an Editor of the Metric on its Feed row under Who submits; the Feed itself only reads it (spec 0130)
+- `feedFiguresOfMetric` (feeds.ts): reads the figures for the owner and Editors on the Metric page; a Feed reads only its own through `GET /api/v1/feed`
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
 - `setYearStart` (fiscal-year.ts): Workspace settings
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
@@ -545,6 +549,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with `deleteMetricWithKey` (#1292)
 - `archiveMetrics` (usage-report.ts): the Usage page
 - `setMetricHidden` (hidden-metrics.ts): the switch is set in the app only; programs read `hidden` and never set it (spec 0119, decision 6)
+- `createScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `updateScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `deleteScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)
 - `tellEditorFacts` (tell.ts): what the Workflow editor shows about its Tell steps

@@ -15,14 +15,14 @@ export async function maySendToSelf(workspaceId: string, personId: string): Prom
 /** A claimed place under the limit, or which limit stops this press, when it resets and the day's cap in effect. */
 export type SelfSendClaim = { ok: true } | { ok: false; limit: "window" | "day"; resetsAt: string; perDay: number };
 
-/** Claims one message to oneself by this way, under a lock in the database: at most 3 by one way in 10 minutes and 20 a
+/** Claims one message to oneself by this way, under a lock in the database: at most `perWindow` by one way in 10 minutes (3, more for Questions and Tasks to oneself) and 20 a
  * day by all ways (5 in a trial, so these cannot use up the trial's shared messages). `failed` is what the person is
  * told when the limit cannot be read: nothing is sent then. */
-export async function claimSelfSend(workspaceId: string, personId: string, way: TestWay | "teams" | "whatsapp", failed: string): Promise<SelfSendClaim> {
+export async function claimSelfSend(workspaceId: string, personId: string, way: TestWay | "teams" | "whatsapp", failed: string, perWindow: number = TEST_PER_WAY_PER_WINDOW): Promise<SelfSendClaim> {
   const perDay = (await trialEndsAt(workspaceId)) ? TEST_PER_DAY_IN_TRIAL : TEST_PER_DAY;
   const { data: claim, error } = await db().rpc("claim_test_message", {
     p_workspace: workspaceId, p_person: personId, p_way: way,
-    p_per_window: TEST_PER_WAY_PER_WINDOW, p_window_minutes: TEST_WINDOW_MINUTES, p_per_day: perDay,
+    p_per_window: perWindow, p_window_minutes: TEST_WINDOW_MINUTES, p_per_day: perDay,
   });
   if (error || typeof claim !== "string") throw new Error(failed);
   if (claim === "ok") return { ok: true };

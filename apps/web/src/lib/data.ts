@@ -37,7 +37,7 @@ export const getNumberStyle = cache(async () => numberStyleOf(await currentWorks
 export const getAttainmentMethod = cache(async () => attainmentMethodOf(await currentWorkspaceId()));
 
 /** The current workspace's Metrics. */
-export const getMetrics = cache(async () => data.getMetrics(await currentWorkspaceId()));
+export const getMetrics = cache(async () => data.getOrdinaryMetrics(await currentWorkspaceId()));
 /** The last values of one Metric of the current workspace, oldest first. */
 // A Guest is not shown the values of a period waiting for approval or rejected (AGENTS.md rule 3).
 // uncached: arguments differ per call

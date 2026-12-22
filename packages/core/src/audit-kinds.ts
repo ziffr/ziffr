@@ -64,6 +64,7 @@ export const AUDIT_KINDS = {
   "feed.wins_over_people_changed": "changed whether the Feed wins over other channels",
   "feed.schedule_changed": "changed how often the Feed runs",
   "feed.deleted": "deleted the Feed",
+  "feed.figure_set": "set the figure a Feed brings in for a Metric of",
   "feed.key_created": "created a Feed Key for",
   "feed.key_revoked": "revoked a Feed Key of",
   "feed.template_downloaded": "downloaded an automation template for",
@@ -114,6 +115,8 @@ export const AUDIT_KINDS = {
   "metric.restored": "brought back the Metric",
   "metric.hidden": "hid the Metric from lists",
   "metric.unhidden": "showed the Metric in lists again",
+  "metric.cell_marked": "made a Hierarchy cell of",
+  "metric.cell_unmarked": "made an ordinary Metric again of",
   "metric.retention_set": "set the Retention of",
   "metric.retention_cancelled": "cancelled the Retention of",
   "retention.run": "ran the Retention of",
@@ -289,6 +292,9 @@ export const AUDIT_KINDS = {
   "announcement.switched_on": "switched on the Announcement",
   "announcement.switched_off": "switched off the Announcement",
   "announcement.deleted": "deleted the Announcement",
+  "scheduled_export.created": "made the Scheduled Export",
+  "scheduled_export.changed": "changed the Scheduled Export",
+  "scheduled_export.deleted": "deleted the Scheduled Export",
 } as const;
 
 /** A kind of Audit Log event, such as "share.granted". */
@@ -298,14 +304,14 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", org_add: "Organisation adding", contact: "Contacts",
   share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", deck_mail: "Deck Mails", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", pack: "Starter Kits", own_powerpoint: "Own PowerPoints", dashboard: "Dashboards", content: "Content", metric: "Metrics", metrics: "Metrics from a file", organisation: "Organisation", offer: "Offers", tag: "Tags", period: "Locks", value: "Filled-in Values", away: "Away",
-  ask_ziffr: "Ask Ziffr", peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connections", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing", practice: "Practice Workspace",
+  ask_ziffr: "Ask Ziffr", peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connections", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", scheduled_export: "Scheduled Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing", practice: "Practice Workspace",
 } as const;
 
 /** What an Audit Log event can be about. */
-export type AuditObjectType = "workspace" | "person" | "invitation" | "group" | "metric" | "dashboard" | "deck" | "access_key" | "feed" | "webhook" | "view_design" | "theme" | "workflow" | "pack" | "tag" | "audit_log";
+export type AuditObjectType = "workspace" | "person" | "invitation" | "group" | "metric" | "dashboard" | "deck" | "access_key" | "feed" | "webhook" | "view_design" | "theme" | "workflow" | "pack" | "tag" | "scheduled_export" | "audit_log";
 
 /** Every object type, for checking a filter. */
-export const AUDIT_OBJECT_TYPES: AuditObjectType[] = ["workspace", "person", "invitation", "group", "metric", "dashboard", "deck", "access_key", "feed", "webhook", "view_design", "theme", "workflow", "pack", "tag", "audit_log"];
+export const AUDIT_OBJECT_TYPES: AuditObjectType[] = ["workspace", "person", "invitation", "group", "metric", "dashboard", "deck", "access_key", "feed", "webhook", "view_design", "theme", "workflow", "pack", "tag", "scheduled_export", "audit_log"];
 
 /** Objects whose names only people who see them may read: Owners and Admins do not see every Metric, dashboard or deck, nor every Tag (a Tag is seen through the Metrics carrying it). */
 export const NAMED_IF_SEEN: AuditObjectType[] = ["metric", "dashboard", "deck", "tag"];

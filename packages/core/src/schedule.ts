@@ -16,7 +16,7 @@ import { feedIdsAmong } from "./feed-people";
 import { yearStartOf } from "./fiscal-year";
 import { isPeriodStart, periodEnd, periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { addWorkingDays, dueDate, workingPeriod } from "./workflow-rules";
-import { allRows, getMetrics } from "./workspace-data";
+import { allRows, getOrdinaryMetrics, mustRead } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
 import { tokenValid } from "./tokens";
 import { fillInOffer } from "./fill-in-offer";
@@ -306,7 +306,7 @@ async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "l
   if ((actor as { feed?: boolean }).feed || (actor as { key?: unknown }).key || typeof actor.personId !== "string") return none;
   if (scope === "owned-admin" ? actor.role !== "owner" && actor.role !== "admin" : actor.role !== "owner" && actor.role !== "admin" && actor.role !== "member") return none;
   const ws = actor.workspaceId;
-  const all = shared?.all ?? (await getMetrics(ws));
+  const all = shared?.all ?? (await getOrdinaryMetrics(ws, { submits: actor.personId, owns: actor.personId }));
   const seen = shared?.seen ?? (await visibleMetricIds(ws, actor.personId, all));
   const mine = (m: Metric) => (scope === "list" && (actor.role === "owner" || actor.role === "admin")) || m.owner_id === actor.personId;
   const metrics = new Map(all.filter((m) => !isArchived(m) && seen.has(m.id) && mine(m)).map((m) => [m.id, m]));
@@ -497,7 +497,11 @@ async function entriesOf(actor: Actor | KeyActor, person: string, base: Awaited<
   const lo = [from, plusDays(base.today, -lookBack)].sort()[0];
   const hi = [to, base.today].sort().at(-1)!;
   const ctx: Ctx = { ...base, lo, hi };
-  const all = await getMetrics(ws);
+  // Hierarchy cells come where the person submits to them, stands in for them, or has an open Action on them: an
+  // Approval or a Task is a duty of its Assignee whether or not they send the cell's values.
+  const assigned = await allRows<{ metric_id: number }>((from, to) =>
+    mustRead(db().from("actions").select("metric_id").eq("workspace_id", ws).eq("assignee_id", person).eq("status", "open").not("metric_id", "is", null).order("id").range(from, to), "Your Schedule could not be read."));
+  const all = await getOrdinaryMetrics(ws, { submits: person, ids: assigned.map((a) => a.metric_id) });
   // Only Metrics the person may see now; for a teammate's, only those the asking Owner or Admin may see too.
   const seen = await visibleMetricIds(ws, person, all);
   const asker = person === actor.personId ? seen : await visibleMetricIds(ws, actor.personId, all);

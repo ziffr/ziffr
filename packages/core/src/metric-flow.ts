@@ -8,13 +8,15 @@ import { visibleSight } from "./access";
 import { submittingKeyNames } from "./access-keys";
 import { workflowFacts } from "./api-metric-workflow";
 import { db } from "./db";
+import { visitKey } from "./demo-visit";
 import { feedChoices } from "./feeds";
-import { admitPaced, type Pace } from "./form-pace";
+import { admitPaced, type Pace, type PaceLimit } from "./form-pace";
 import { SOURCE_LABEL } from "./format";
 import { listHeadsUps } from "./heads-ups";
 import { gatherFlow, type FlowKind, type Gathered, type GatheredNode } from "./metric-flow-gather";
 import { readOfferedNames } from "./offered-metrics";
 import { offerTargetsTold } from "./offers";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { openRows } from "./sealed-columns";
 import type { WidgetSettings } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
@@ -29,7 +31,19 @@ export const FLOW_BOXES = 200;
 export const FLOW_PER_MINUTE = 30;
 /** How many of one person's asks may be under way at once. */
 const FLOW_AT_ONCE = 2;
+/** What all demo visitors together may ask: a fresh cookie gives a fresh visit, so visits alone bound nothing. */
+const DEMO_AT_ONCE = 10;
+const DEMO_PER_MINUTE = 300;
 const paces = new Map<string, Pace>();
+
+/** What one ask counts against. In the demo every visitor acts as the same made-up people, so each visit has its own pace
+ * (only the visit's hash is kept), under one ceiling for the whole demo. */
+export function flowPaces(actor: Pick<Actor, "workspaceId" | "personId">, visit?: string | null): PaceLimit[] {
+  const person = `${actor.workspaceId} ${actor.personId}`;
+  const own = (key: string): PaceLimit => ({ key, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 });
+  if (actor.workspaceId !== DEMO_WORKSPACE_ID || !visit) return [own(person)];
+  return [own(`${person} ${visitKey(visit)}`), { key: "demo", atOnce: DEMO_AT_ONCE, perMinute: DEMO_PER_MINUTE, busyRetry: 2 }];
+}
 
 /** One box of the chart. `id` means nothing outside this answer. */
 export type FlowNode = {
@@ -56,9 +70,9 @@ export type FlowNode = {
   widgets?: string[];
 };
 
-/** A Metric's Where used: boxes, the lines between them, and how many boxes the limits left out. `truncated`: the search stopped
- * early, so there is more than `more` counts. */
-export type MetricFlow = { nodes: FlowNode[]; edges: { from: string; to: string }[]; more: number; truncated?: true };
+/** A Metric's Where used: boxes, the lines between them, and what the limits left out: `left` lists it and `more` counts it.
+ * `truncated`: the search stopped early, so there is more than that. */
+export type MetricFlow = { nodes: FlowNode[]; edges: { from: string; to: string }[]; more: number; left: FlowNode[]; truncated?: true };
 
 /** A box as it is cut, still carrying its gathering key. */
 export type CutNode = Omit<FlowNode, "id"> & { key: string };
@@ -86,16 +100,45 @@ export function collapseUnseen(nodes: CutNode[], edges: [string, string][]): { n
   }
 }
 
-/** Keeps the boxes nearest the Metric, up to `FLOW_BOXES`, numbers them, and counts what was left out. Within a column and step,
+const numbered = (box: CutNode, id: string): FlowNode => {
+  const n: Omit<CutNode, "key"> & { key?: string } = { ...box };
+  delete n.key;
+  return { id, ...n };
+};
+
+function shuffle<T>(list: T[]): T[] {
+  for (let i = list.length - 1; i > 0; i--) { const j = randomInt(i + 1); [list[i], list[j]] = [list[j], list[i]]; }
+  return list;
+}
+
+/** What is left out, as a list without lines: named things by column, kind and name, then unseen ones added up by kind and
+ * Workspace. Nothing about its order or its ids comes from the database. */
+function leftOut(boxes: CutNode[]): FlowNode[] {
+  const grouped = new Map<string, CutNode>();
+  for (const box of boxes.filter((b) => b.unseen)) {
+    const like = JSON.stringify([box.column, box.kind, box.elsewhere ?? false, box.workspaceName ?? ""]);
+    const kept = grouped.get(like);
+    if (kept) kept.count += box.count;
+    else {
+      const first = { ...box };
+      delete first.step;
+      grouped.set(like, first);
+    }
+  }
+  const order = (a: CutNode, b: CutNode) => a.column - b.column || a.kind.localeCompare(b.kind) || (a.name ?? a.workspaceName ?? "").localeCompare(b.name ?? b.workspaceName ?? "");
+  const named = shuffle(boxes.filter((b) => !b.unseen)).sort(order);
+  return [...named, ...[...grouped.entries()].sort(([a, x], [b, y]) => order(x, y) || a.localeCompare(b)).map(([, box]) => box)].map((box, i) => numbered(box, `m${i + 1}`));
+}
+
+/** Keeps the boxes nearest the Metric, up to `FLOW_BOXES`, numbers them, and lists what was left out, with `far`. Within a column and step,
  * named boxes come first and unseen ones by kind, count and what feeds them, never by the order of their database ids. */
-export function boundFlow(nodes: CutNode[], edges: [string, string][], beyond: number, limit = FLOW_BOXES): MetricFlow {
+export function boundFlow(nodes: CutNode[], edges: [string, string][], far: CutNode[], limit = FLOW_BOXES): MetricFlow {
   const near = [2, 1, 3, 4, 5];
   const place = (a: CutNode, b: CutNode) => near.indexOf(a.column) - near.indexOf(b.column) || (a.step ?? 0) - (b.step ?? 0) || Number(Boolean(a.unseen)) - Number(Boolean(b.unseen));
   const before = new Map<string, string[]>();
   for (const [from, to] of edges) before.set(to, [...(before.get(to) ?? []), from]);
   // Unseen boxes are shuffled first, so what still ties after sorting says nothing either.
-  const shuffled = nodes.filter((n) => n.unseen);
-  for (let i = shuffled.length - 1; i > 0; i--) { const j = randomInt(i + 1); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+  const shuffled = shuffle(nodes.filter((n) => n.unseen));
   const ordered = [...nodes.filter((n) => !n.unseen), ...shuffled].sort(place);
   const at = new Map<string, number>();
   // One group at a time, so that what feeds a box is mostly placed already.
@@ -110,23 +153,22 @@ export function boundFlow(nodes: CutNode[], edges: [string, string][], beyond: n
   }
   const kept = ordered.slice(0, limit);
   const lines = edges.flatMap(([a, b]) => { const from = at.get(a), to = at.get(b); return from !== undefined && to !== undefined && from < limit && to < limit ? [[from, to]] : []; });
+  const left = leftOut([...ordered.slice(limit), ...far]);
   return {
-    nodes: kept.map((box, i) => {
-      const n: Omit<CutNode, "key"> & { key?: string } = { ...box };
-      delete n.key;
-      return { id: `n${i + 1}`, ...n };
-    }),
+    nodes: kept.map((box, i) => numbered(box, `n${i + 1}`)),
     edges: lines.sort(([a, b], [c, d]) => a - c || b - d).map(([a, b]) => ({ from: `n${a + 1}`, to: `n${b + 1}` })),
-    more: beyond + ordered.slice(limit).reduce((sum, n) => sum + n.count, 0),
+    more: left.reduce((sum, n) => sum + n.count, 0),
+    left,
   };
 }
 
 /** Where a Metric's numbers come from and where it is used, as this person may see it. For a Member, Admin or Owner signed in as
  * themselves who may see the Metric. A Guest, an Access Key and anything acting through one get nothing, and every refusal reads
- * the same, naming nothing. Paced per person (`FLOW_PER_MINUTE`). */
-export async function metricFlow(actor: Actor, metricId: number): Promise<MetricFlow> {
+ * the same, naming nothing. Paced per person (`FLOW_PER_MINUTE`);
+ * `visit` is a demo visit's id, so one visitor cannot hold the others back. */
+export async function metricFlow(actor: Actor, metricId: number, visit?: string | null): Promise<MetricFlow> {
   if (actor.key || actor.viaKey || !Number.isSafeInteger(metricId)) throw new Forbidden();
-  const pace = admitPaced(paces, [{ key: `${actor.workspaceId} ${actor.personId}`, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 }], Date.now());
+  const pace = admitPaced(paces, flowPaces(actor, visit), Date.now());
   if (!pace.ok) throw new Refused(pace.message);
   try {
     return await asked(actor, metricId);
@@ -168,7 +210,7 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   // Offers: a target is named only to those the Offers list names it to.
   const offers = await offerTargetsTold(actor, graph.nodes.flatMap((n) => (n.kind === "offer" ? [n.ref as string] : [])), { metrics, seen });
   // Offered inputs: named, with their Workspace, to whoever is served the offered number.
-  const elsewhere = graph.nodes.filter((n) => n.kind === "metric" && n.column === 1 && !own(n)).map((n) => n.ref as number);
+  const elsewhere = [...graph.nodes, ...graph.far].filter((n) => n.kind === "metric" && n.column === 1 && !own(n)).map((n) => n.ref as number);
   const offered: Awaited<ReturnType<typeof readOfferedNames>> = {};
   for (let at = 0; at < elsewhere.length; at += 200) Object.assign(offered, await readOfferedNames(actor, elsewhere.slice(at, at + 200)));
   const feeds = new Map((await feedChoices(actor)).map((f) => [f.id, f.name]));
@@ -248,18 +290,17 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     edges = edges.filter(([a]) => !gone.has(a));
   }
 
-  const nodes: CutNode[] = [];
-  for (const n of graph.nodes) {
-    if (gone.has(n.key)) continue;
-    // Another person's Analysis Canvas is their private working set: no box at all, not even a grey one.
-    if (n.kind === "analysis-canvas" && !(own(n) && n.personId === me)) continue;
+  // The one cut of a gathered thing, drawn or only listed.
+  const cutOne = (n: GatheredNode): CutNode => {
     const shown = show(n);
     // A box of another Workspace says which only when every Offer behind its lines is one the person is told about: one that is not
     // would otherwise say where that Offer went.
     const told = n.via?.length && n.via.every((id) => offers.has(id)) ? n.via[0] : undefined;
     const away = !own(n) ? { elsewhere: true as const, ...(told === undefined ? {} : { workspaceName: offers.get(told) }) } : {};
-    nodes.push({ key: n.key, kind: n.kind, column: n.column, ...(n.step === undefined ? {} : { step: n.step }), count: 1, ...away, ...(shown ?? { unseen: true as const }) });
-  }
+    return { key: n.key, kind: n.kind, column: n.column, ...(n.step === undefined ? {} : { step: n.step }), count: 1, ...away, ...(shown ?? { unseen: true as const }) };
+  };
+  // Another person's Analysis Canvas is their private working set: no box at all, not even a grey one.
+  const nodes = graph.nodes.filter((n) => !gone.has(n.key) && !(n.kind === "analysis-canvas" && !(own(n) && n.personId === me))).map(cutOne);
   const kept = new Set(nodes.map((n) => n.key));
   edges = edges.filter(([a, b]) => kept.has(a) && kept.has(b));
 
@@ -271,5 +312,5 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   }
 
   const collapsed = collapseUnseen(nodes, edges);
-  return { ...boundFlow(collapsed.nodes, collapsed.edges, graph.beyond), ...(graph.truncated ? { truncated: true as const } : {}) };
+  return { ...boundFlow(collapsed.nodes, collapsed.edges, graph.far.map(cutOne)), ...(graph.truncated ? { truncated: true as const } : {}) };
 }

@@ -315,6 +315,7 @@ const CASES: Record<string, Case> = {
   "feed-template-actions:makeZapierBlocks": { nothing: "the demo has no Feeds", blocked: (i) => [{ metrics: [i.metric], feedId: null, newFeedName: "x", makeKey: false }] },
   "feed-template-actions:downloadFeedTemplate": { nothing: "the demo has no Feeds", blocked: (i) => [{ template: "google-sheets", metrics: [i.metric], feedId: null, newFeedName: "x", makeKey: false }] },
   "feed-actions:removeFeedFromMetric": { nothing: "the demo has no Feeds", blocked: (i) => [i.metric, "feed-x"] },
+  "feed-actions:setFeedFigure": { nothing: "the demo has no Feeds", blocked: (i) => [i.metric, "feed-x", "stage=won"] },
   "feedback-actions:sendFeedback": { nothing: "feedback is hosted Ziffr only, never in the demo, and the core refuses a demo actor", blocked: () => [{ kind: "idea", words: "More charts", route: "/dashboards" }] },
   "feedback-actions:myFeedback": { nothing: "feedback is hosted Ziffr only, never in the demo, and the core refuses a demo actor", blocked: () => [] },
   "feedback-actions:myFeedbackThread": { nothing: "feedback is hosted Ziffr only, never in the demo, and the core refuses a demo actor", blocked: () => ["00000000-0000-0000-0000-000000000000"] },

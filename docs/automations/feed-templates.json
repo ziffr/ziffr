@@ -88,8 +88,9 @@
       "label": "Salesforce forecast",
       "file": "salesforce-forecast-feed.json",
       "guide": "salesforce-forecast-feed.md",
-      "reads": "Opportunity totals, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson.",
-      "needs": "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n."
+      "reads": "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
+      "needs": "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n.",
+      "usesFeedSchedule": true
     },
     {
       "id": "pipedrive-forecast",
@@ -112,8 +113,9 @@
       "label": "Zoho CRM forecast",
       "file": "zoho-forecast-feed.json",
       "guide": "zoho-forecast-feed.md",
-      "reads": "Deal totals, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
-      "needs": "A Zoho CRM user who may read all deals and a Zoho OAuth2 credential in n8n (scopes ZohoCRM.coql.READ and ZohoCRM.modules.deals.READ)."
+      "reads": "Deal totals, read only: deals won in a period (closed) and the open pipeline, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
+      "needs": "A Zoho CRM user who may read all deals and a Zoho OAuth2 credential in n8n (scopes ZohoCRM.coql.READ and ZohoCRM.modules.deals.READ).",
+      "usesFeedSchedule": true
     },
     {
       "id": "any",

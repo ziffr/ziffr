@@ -680,21 +680,65 @@ const SALESFORCE_CHECK = `// The Salesforce login is sent to this address, so on
 if (!${SALESFORCE_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new Error('Settings: instanceUrl is your Salesforce address, such as https://yourcompany.my.salesforce.com.');
 `;
 const SALESFORCE_FORECAST = {
-  id: "salesforce-forecast", system: "salesforce", crm: "Salesforce", label: "Salesforce forecast", file: "salesforce-forecast-feed.json", guide: "salesforce-forecast-feed.md",
-  reads: "Opportunity totals, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson.",
+  id: "salesforce-forecast", system: "salesforce", crm: "Salesforce", label: "Salesforce forecast", file: "salesforce-forecast-feed.json", guide: "salesforce-forecast-feed.md", usesFeedSchedule: true,
+  reads: "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
   needs: "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n.",
-  fillIn: "your Salesforce address, your time zone and which Metric each figure is for", credLabel: "Salesforce OAuth2", readNames: ["Read won totals", "Read open totals"],
+  fillIn: "your Salesforce address, your time zone and which Metric each figure is for", credLabel: "Salesforce OAuth2", readNames: ["Read totals"],
   figures: WITH_CATEGORIES, ownerHelp: "the Salesforce User id of the opportunity owner, 15 or 18 characters starting with 005", ownerExample: "005000000000001AAA",
   own: [["instanceUrl", "https://REPLACE-WITH-YOUR-DOMAIN.my.salesforce.com"]], check: SALESFORCE_CHECK,
 };
-/** One grouped query. Only dates the node "Week" worked out go into it: nothing typed into the Settings or read from the CRM. */
-const salesforceQuery = (w, name, soql, x, y) => w.http(name, "GET", `={{ ${SALESFORCE_ADDRESS}.test(${SALESFORCE_INSTANCE}) ? ${SALESFORCE_INSTANCE}.replace(/\\/+$/, '') : '' }}/services/data/v62.0/query`, ["predefined", "salesforceOAuth2Api", "Salesforce account"], x, y, { query: [["q", `={{ ${soql} }}`]] });
-const salesforceForecast = () => crmFeed(SALESFORCE_FORECAST, (w, x, y) => {
-  const sums = "SUM(Amount) amountSum, COUNT(Id) dealCount, COUNT(Amount) pricedCount FROM Opportunity";
-  const between = (to) => `" AND CloseDate >= " + ${WEEK}.quarterFirst + " AND CloseDate <= " + ${WEEK}.${to}`;
-  salesforceQuery(w, "Read won totals", `"SELECT OwnerId, ${sums} WHERE IsWon = true" + ${between("wonLast")} + " GROUP BY OwnerId"`, x, y);
-  salesforceQuery(w, "Read open totals", `"SELECT OwnerId, ForecastCategory, ${sums} WHERE IsClosed = false" + ${between("quarterLast")} + " GROUP BY OwnerId, ForecastCategory"`, x + 220, y);
-  return ["Read won totals", "Read open totals"];
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as 18 letters and digits (written in lower case, as every figure text is), get any further. */
+const SALESFORCE_OWNER = "^[a-z0-9]{18}$";
+const SALESFORCE_FIGURES = {
+  closed: { kind: "range", keys: { owner: SALESFORCE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
+  commit: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } }, bestcase: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
+};
+/** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
+const SALESFORCE_FALLBACK = `(() => {
+  const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+  const out = {};
+  const put = (value, where, text) => {
+    const v = String(value ?? '').trim();
+    if (v === '' || v.startsWith('REPLACE-WITH-')) return;
+    if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
+    out[v] = text;
+  };
+  const FIGURES = [['closed', 'closed'], ['pipeline', 'pipeline'], ['commit', 'commit'], ['bestCase', 'bestcase']];
+  for (const [setting, name] of FIGURES) put(s[setting + 'Metric'], 'Settings: ' + setting + 'Metric', name);
+  const table = $('Owners').first().json.owners;
+  if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
+  table.forEach((line, i) => {
+    let owner = String(line?.owner ?? '').trim();
+    if (FIGURES.every(([setting]) => String(line?.[setting] ?? '').trim() === '')) return;
+    // Salesforce's 15-character id is case sensitive: it is made 18 characters long with the checksum of its case, then written in lower case, so two ids that differ only in case stay two.
+    if (/^[A-Za-z0-9]{15}$/.test(owner)) {
+      let sum = '';
+      for (let c = 0; c < 3; c++) { let v = 0; for (let k = 0; k < 5; k++) if (/[A-Z]/.test(owner[c * 5 + k])) v += 1 << k; sum += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345'[v]; }
+      owner += sum;
+    }
+    if (!/^[A-Za-z0-9]{18}$/.test(owner)) throw new Error('Owners, line ' + (i + 1) + ': owner is not a Salesforce user id (15 or 18 letters and digits).');
+    owner = owner.toLowerCase();
+    for (const [setting, name] of FIGURES) put(line?.[setting], 'Owners, line ' + (i + 1) + ': ' + setting, name + ':owner=' + owner);
+  });
+  return out;
+})()`;
+/** One grouped SOQL question asked as written by the node "Questions", once for each item it hands over. Only days the helper worked out and checked words go into it: nothing typed into the Settings or read from the CRM. Reads can be retried: nothing is changed by asking again. */
+const salesforceRead = (w, x, y) => {
+  const n = w.http("Read totals", "GET", `={{ ${SALESFORCE_ADDRESS}.test(${SALESFORCE_INSTANCE}) ? ${SALESFORCE_INSTANCE}.replace(/\\/+$/, '') : '' }}/services/data/v62.0/query`, ["predefined", "salesforceOAuth2Api", "Salesforce account"], x, y, { query: [["q", "={{ $json.query }}"]] });
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+};
+const salesforceForecast = () => feedFlow({
+  ...SALESFORCE_FORECAST, key: SALESFORCE_FORECAST.id, pagedReader: true,
+  figures: fill(code("salesforce-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: crmSettings(WITH_CATEGORIES, SALESFORCE_FORECAST.own),
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id of 18 characters, in lower case>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  w.code("Owners", fill(code("crm-owners"), { OWNER: SALESFORCE_FORECAST.ownerHelp, EXAMPLE: SALESFORCE_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
+  pickNode(w, x + 220, y, { figures: SALESFORCE_FIGURES, fallbackCode: SALESFORCE_FALLBACK });
+  w.code("Questions", fill(code("salesforce-questions"), { CHECK: SALESFORCE_FORECAST.check.trimEnd() }), x + 440, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  salesforceRead(w, x + 660, y);
+  return ["Owners", "Pick periods", "Questions", "Read totals"];
 });
 
 const PIPEDRIVE_FORECAST = {
@@ -722,8 +766,8 @@ const pipedriveForecast = () => crmFeed(PIPEDRIVE_FORECAST, (w, x, y) => {
 const ZOHO_ADDRESS = String.raw`/^https:\/\/www\.zohoapis\.(com|eu|in|com\.au|jp|ca|com\.cn|sa)\/?$/`;
 const ZOHO_DOMAIN = "$('Settings').first().json.zohoApiDomain.trim()";
 const ZOHO_FORECAST = {
-  id: "zoho-forecast", system: "zoho", crm: "Zoho CRM", label: "Zoho CRM forecast", file: "zoho-forecast-feed.json", guide: "zoho-forecast-feed.md",
-  reads: "Deal totals, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
+  id: "zoho-forecast", system: "zoho", crm: "Zoho CRM", label: "Zoho CRM forecast", file: "zoho-forecast-feed.json", guide: "zoho-forecast-feed.md", usesFeedSchedule: true,
+  reads: "Deal totals, read only: deals won in a period (closed) and the open pipeline, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
   needs: "A Zoho CRM user who may read all deals and a Zoho OAuth2 credential in n8n (scopes ZohoCRM.coql.READ and ZohoCRM.modules.deals.READ).",
   fillIn: "your Zoho data-centre address, your time zone, the names of your won and lost stages and which Metric each figure is for", credLabel: "Zoho OAuth2", readNames: ["Read won totals", "Read open totals"],
   figures: ["closed", "pipeline"], ownerHelp: "Zoho's user id of the deal owner (Owner), a long number", ownerExample: "5725767000000123456",
@@ -732,24 +776,45 @@ const ZOHO_FORECAST = {
 if (!${ZOHO_ADDRESS}.test(String(s.zohoApiDomain ?? '').trim())) throw new Error('Settings: zohoApiDomain is the address of your Zoho data centre, such as https://www.zohoapis.com, https://www.zohoapis.eu or https://www.zohoapis.in.');
 `,
 };
-/** One grouped COQL question, asked as written by the node "Questions". Reads can be retried: nothing is changed by asking again. */
-const zohoQuery = (w, name, which, x, y) => {
-  const n = w.http(name, "POST", `={{ ${ZOHO_ADDRESS}.test(${ZOHO_DOMAIN}) ? ${ZOHO_DOMAIN}.replace(/\\/+$/, '') : '' }}/crm/v7/coql`, ["predefined", "zohoOAuth2Api", "Zoho account"], x, y, { body: `={{ JSON.stringify({ select_query: $('Questions').first().json.${which} }) }}` });
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as digits, get any further. */
+const ZOHO_FIGURES = { closed: { kind: "range", keys: { owner: "^[0-9]{1,30}$" } }, pipeline: { kind: "snapshot", keys: { owner: "^[0-9]{1,30}$" } } };
+/** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
+const ZOHO_FALLBACK = `(() => {
+  const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+  const out = {};
+  const put = (value, where, text) => {
+    const v = String(value ?? '').trim();
+    if (v === '' || v.startsWith('REPLACE-WITH-')) return;
+    if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
+    out[v] = text;
+  };
+  put(s.closedMetric, 'Settings: closedMetric', 'closed');
+  put(s.pipelineMetric, 'Settings: pipelineMetric', 'pipeline');
+  const table = $('Owners').first().json.owners;
+  if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
+  table.forEach((line, i) => {
+    const owner = String(line?.owner ?? '').trim().toLowerCase();
+    for (const f of ['closed', 'pipeline']) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, f + ':owner=' + owner);
+  });
+  return out;
+})()`;
+/** One COQL question asked as written by the node "Questions", once for each item it hands over. Reads can be retried: nothing is changed by asking again. */
+const zohoRead = (w, x, y) => {
+  const n = w.http("Read totals", "POST", `={{ ${ZOHO_ADDRESS}.test(${ZOHO_DOMAIN}) ? ${ZOHO_DOMAIN}.replace(/\\/+$/, '') : '' }}/crm/v7/coql`, ["predefined", "zohoOAuth2Api", "Zoho account"], x, y, { body: "={{ JSON.stringify({ select_query: $json.query }) }}" });
   return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
 };
-const zohoForecast = () => crmFeed({
-  ...ZOHO_FORECAST,
-  // "Questions" starts both reads at once and "Totals read" waits for both: the time of the slower, not of the two added up.
-  extend: (w) => {
-    w.conn.Questions = { main: [["Read won totals", "Read open totals"].map((node) => ({ node, type: "main", index: 0 }))] };
-    ["Read won totals", "Read open totals"].forEach((r, i) => { w.conn[r] = { main: [[{ node: "Totals read", type: "main", index: i }]] }; });
-  },
+const zohoForecast = () => feedFlow({
+  ...ZOHO_FORECAST, key: ZOHO_FORECAST.id, pagedReader: true,
+  figures: fill(code("zoho-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: crmSettings(["closed", "pipeline"], ZOHO_FORECAST.own),
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Zoho user id>\" or \"pipeline:owner=<id>\". The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
 }, (w, x, y) => {
-  w.code("Questions", code("crm-zoho-questions"), x, y);
-  zohoQuery(w, "Read won totals", "won", x + 220, y - 100);
-  zohoQuery(w, "Read open totals", "open", x + 220, y + 100);
-  w.add("Totals read", "n8n-nodes-base.merge", { numberInputs: 2 }, x + 440, y, 3);
-  return ["Questions", "Read won totals", "Read open totals", "Totals read"];
+  w.code("Owners", fill(code("crm-owners"), { OWNER: ZOHO_FORECAST.ownerHelp, EXAMPLE: ZOHO_FORECAST.ownerExample, MORE: "" }), x, y);
+  pickNode(w, x + 220, y, { figures: ZOHO_FIGURES, fallbackCode: ZOHO_FALLBACK });
+  w.code("Questions", fill(code("crm-zoho-questions"), { CHECK: ZOHO_FORECAST.check.trimEnd() }), x + 440, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  zohoRead(w, x + 660, y);
+  return ["Owners", "Pick periods", "Questions", "Read totals"];
 });
 
 // ---- Any system (spec 0043): the Ziffr half only, with yellow notes on the canvas that say what each part is for ----

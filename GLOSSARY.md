@@ -10,6 +10,10 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
+**Hierarchy cell**:
+A Metric that is one number of one Hierarchy Item (spec 0131). Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.
+_Avoid_: sub-metric, leaf metric
+
 **Check-in**:
 How a Rating is asked for: the Prompt asks "How is this going, and what changed?" and offers the Scale's Steps in order (Not applicable last, where the Scale has it); the person picks one and may add a Value Note, and both are recorded together as one value. Paid with the Rating (`goals_ratings`): after a lapse no Prompt is sent and no new check-in is taken. Weekly is the default How often when making a Rating.
 _Avoid_: Survey, poll, pulse
@@ -756,6 +760,14 @@ _Avoid_: Close account, remove company
 The CSV file of the values of the Metrics a person ticked in the Metrics list (or of one Metric, from its History tab): one row per value, written in the Workspace's Number Style as the Workspace's own download is. Any signed-in person gets it for the Metrics they may see, a Guest for what is shared with them; a Metric they may not see is left out as if it did not exist, at most 50 Metrics and 250,000 rows go in one file, and each download is written in the Audit Log in counts. Never for an Access Key, a View Link or the demo. Not a Workspace Export (the Owner's file for another Ziffr to read), and not the Workspace's download of every Metric for Owners and Admins (spec 0056).
 _Avoid_: Bulk export, data dump
 
+**Scheduled Export**:
+A Workspace's standing instruction, set by an Owner or Admin, to write chosen Metrics and their values to files on a schedule, push them to the team's own storage and offer them to a program through the API. It holds only what every Member may see. Not a Feed (values coming in), a Values Download (by hand) or a Workspace Export.
+_Avoid_: Sync, pipeline, BI feed, outbound feed
+
+**Export Run**:
+One execution of a Scheduled Export: a numbered, complete and unchanging set of files with a manifest, kept a limited time (48 hours unless the Installation says otherwise). Not a Delivery.
+_Avoid_: Job, dump, batch
+
 **Metric Record**:
 The ZIP file of everything Ziffr keeps about some Metrics, which their Metric Owner downloads before deleting them in the app: for each its Metric Description and settings, values with their history, Breakdowns, Target Series, Projections, and the Questions, Tasks and replies about it, as CSV files. Only the Metric Owner gets it, holding only what they may see. Deleting unlocks once the record of exactly the Metrics to be deleted, as they are then, was downloaded within the last 24 hours; the download is written in the Audit Log. A program deleting a Metric through the API with its Access Key is not asked for it. An assistant deletes no Metric: its Metric Owner does that in the app. Not a Values Download (values only, for anyone who sees the Metrics), not a Period Record, and Ziffr never reads it back in.
 _Avoid_: Backup, dump, archive, full export
@@ -1183,6 +1195,10 @@ _Avoid_: Active Workspace, context
 **Connected assistants**:
 The page under You where a person sees the assistants they connected to Ziffr by its address, what each may do in each Workspace, when it was last used and until when, and disconnects them.
 
+**Feed figure**:
+A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from small letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction.
+_Avoid_: Mapping, field mapping, selector
+
 **Feed Key**:
 An Access Key that acts for a Feed instead of a person. It can only record values for the metrics that Feed submits to, and see their descriptions and which periods already have a value, never the values themselves or the workspace's people. Owners and Admins create and revoke it.
 _Avoid_: Service account, bot token, connector key
@@ -1355,7 +1371,7 @@ A reply by email, or a value emailed to a **Quick add address**, that no provide
 _Avoid_: Quarantined reply, pending reply
 
 **Delivery**:
-One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread.
+One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread. Nobody gets one about their own doing, except a Question or Task they give themself and its reminders.
 _Avoid_: Notification, outbox item, message
 
 **Inbox**:

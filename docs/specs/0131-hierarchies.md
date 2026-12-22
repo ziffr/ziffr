@@ -134,3 +134,7 @@ Crossing two Hierarchies (product by region), converting currencies, weighted av
 ## Open questions
 
 None. Decided on 2026-12-22: which figure rolls up is a setting, the hard limits above are enough, and forecasts accept future periods.
+
+## Measuring a large Workspace
+
+`packages/core/src/large-workspace.timing.db.test.ts` seeds a Workspace with 100 ordinary Metrics and 1,300 cells (3 years of weekly values) and prints the main reads before and after the cells. It is skipped in CI; run it against a local database with `ZIFFR_TIMING=1 pnpm --filter @ziffr/core test:db src/large-workspace.timing.db.test.ts` (`ZIFFR_TIMING_CELLS=4000` for 1,000 items with 4 numbers).

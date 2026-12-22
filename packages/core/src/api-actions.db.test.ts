@@ -456,3 +456,14 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     expect(refused).toBeGreaterThan(0);
   });
 });
+
+describe("asking oneself with a key", () => {
+  it("takes `me` for the key's creator and sends it to them", async () => {
+    const { w, sara, cash } = await setup();
+    const key = await keyOf(w, sara, "owner", ["actions:ask"]);
+    const made = await askWithKey(key, { metric: cash.slug, period: "current", assignee: "me", kind: "task", text: "Check cash" }, API);
+    expect(made).toMatchObject({ assignee: sara });
+    const { data } = await db().from("deliveries").select("recipient_id").eq("action_id", made.id);
+    expect(data).toEqual([{ recipient_id: sara }]);
+  });
+});
