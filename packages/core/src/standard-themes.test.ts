@@ -50,9 +50,9 @@ describe.each(VARIANTS)("%s", (_n, t, k) => {
 });
 
 describe("the list", () => {
-  it("has seven Themes with different keys and names, found by key", () => {
-    expect(STANDARD_THEMES.map((t) => t.name)).toEqual(["Ziffr Light", "Ziffr Dark", "Tokyo", "Paris", "Oslo", "Print", "Survey"]);
-    expect(new Set(STANDARD_THEMES.map((t) => t.key)).size).toBe(7);
+  it("has eight Themes with different keys and names, found by key", () => {
+    expect(STANDARD_THEMES.map((t) => t.name)).toEqual(["Ziffr Light", "Ziffr Dark", "Quiet", "Tokyo", "Paris", "Oslo", "Print", "Survey"]);
+    expect(new Set(STANDARD_THEMES.map((t) => t.key)).size).toBe(8);
     expect(standardTheme("tokyo")?.name).toBe("Tokyo");
     expect(standardTheme("nope")).toBeUndefined();
     expect(standardTheme({})).toBeUndefined();

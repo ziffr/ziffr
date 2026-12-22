@@ -5,30 +5,30 @@
   <text x="220" y="28">Light</text>
   <text x="370" y="28">Dark</text>
   <text x="16" y="61">--chart-1</text>
-  <rect x="220" y="44" width="56" height="24" rx="6" fill="#2457c5" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="284" y="61">#2457c5</text>
-  <rect x="370" y="44" width="56" height="24" rx="6" fill="#7fa6f0" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="434" y="61">#7fa6f0</text>
+  <rect x="220" y="44" width="56" height="24" rx="6" fill="#2f4a73" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="61">#2f4a73</text>
+  <rect x="370" y="44" width="56" height="24" rx="6" fill="#8ea8d0" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="61">#8ea8d0</text>
   <text x="16" y="93">--chart-2</text>
   <rect x="220" y="76" width="56" height="24" rx="6" fill="#7a7466" stroke="#8a8679" stroke-width="0.5"/>
   <text x="284" y="93">#7a7466</text>
   <rect x="370" y="76" width="56" height="24" rx="6" fill="#9d998b" stroke="#8a8679" stroke-width="0.5"/>
   <text x="434" y="93">#9d998b</text>
   <text x="16" y="125">--chart-3</text>
-  <rect x="220" y="108" width="56" height="24" rx="6" fill="#b06a0a" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="284" y="125">#b06a0a</text>
-  <rect x="370" y="108" width="56" height="24" rx="6" fill="#e3ab4f" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="434" y="125">#e3ab4f</text>
+  <rect x="220" y="108" width="56" height="24" rx="6" fill="#946524" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="125">#946524</text>
+  <rect x="370" y="108" width="56" height="24" rx="6" fill="#d2ae6e" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="125">#d2ae6e</text>
   <text x="16" y="157">--chart-4</text>
-  <rect x="220" y="140" width="56" height="24" rx="6" fill="#7b52a8" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="284" y="157">#7b52a8</text>
-  <rect x="370" y="140" width="56" height="24" rx="6" fill="#b996dd" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="434" y="157">#b996dd</text>
+  <rect x="220" y="140" width="56" height="24" rx="6" fill="#6d5a8c" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="157">#6d5a8c</text>
+  <rect x="370" y="140" width="56" height="24" rx="6" fill="#ab9ccb" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="157">#ab9ccb</text>
   <text x="16" y="189">--chart-5</text>
-  <rect x="220" y="172" width="56" height="24" rx="6" fill="#0f7391" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="284" y="189">#0f7391</text>
-  <rect x="370" y="172" width="56" height="24" rx="6" fill="#55bccb" stroke="#8a8679" stroke-width="0.5"/>
-  <text x="434" y="189">#55bccb</text>
+  <rect x="220" y="172" width="56" height="24" rx="6" fill="#3b7378" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="284" y="189">#3b7378</text>
+  <rect x="370" y="172" width="56" height="24" rx="6" fill="#78b4b8" stroke="#8a8679" stroke-width="0.5"/>
+  <text x="434" y="189">#78b4b8</text>
   <text x="16" y="221">--target-band</text>
   <rect x="220" y="204" width="56" height="24" rx="6" fill="#e9e7e0" stroke="#8a8679" stroke-width="0.5"/>
   <text x="284" y="221">#e9e7e0</text>

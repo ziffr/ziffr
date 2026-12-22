@@ -1,4 +1,4 @@
-// The standard Themes (GLOSSARY: Standard Theme, Theme): seven looks Ziffr delivers, so a Workspace has a good one from
+// The standard Themes (GLOSSARY: Standard Theme, Theme): eight looks Ziffr delivers, so a Workspace has a good one from
 // the first day. They are code, not rows: a Workspace gets a copy as an ordinary Theme only when an Owner or Admin adds
 // one (addStandardTheme), so dashboards never change under anyone when Ziffr improves a standard Theme. Every one
 // has a designed dark variant (#583; the two dark ones are dark already) and, in both variants, passes WCAG AA for text and values on cards and keeps Good and Bad apart for people with red-green colour blindness
@@ -22,6 +22,12 @@ const generated = (key: string, about: string, file: unknown): StandardTheme => 
 export const STANDARD_THEMES: StandardTheme[] = [
   generated("ziffr-light", "Ziffr's own look: white cards on a warm stone ground, with a blue accent. The safe choice for most dashboards.", ziffrLight),
   generated("ziffr-dark", "The same look on a dark ground, for screens in dim rooms.", ziffrDark),
+  {
+    // Quiet navy and brick (owner choice, 2026-12): the data, good and bad colours of Ziffr's own look, on cool slate grounds.
+    key: "quiet", name: "Quiet", about: "Deep slate navy, a calm forest green and a muted brick red on cool grey. For dashboards that should look serious, not playful.",
+    tokens: { canvas: "#EEF0F3", surface: "#FFFFFF", ink: "#1C2430", muted: "#586270", rule: "#D5DAE0", accent: "#2F4A73", data: ["#2F4A73", "#6B7585", "#946524", "#3B7378", "#6D5A8C"], good: "#327652", bad: "#953F2C", band: "#E1E6EC", fontHeading: "ibm-plex-sans", fontBody: "ibm-plex-sans", fontFigures: "ibm-plex-sans", radius: 6, cards: "flat", dark: { canvas: "#10151B", surface: "#171E26", ink: "#E6EBF0", muted: "#A3AEBB", rule: "#2B3540", accent: "#8EA8D0", data: ["#8EA8D0", "#9AA4B2", "#D2AE6E", "#78B4B8", "#AB9CCB"], good: "#9BE5BD", bad: "#D97D72", band: "#222B35" } },
+    slides: slides(),
+  },
   {
     key: "tokyo", name: "Tokyo", about: "Dark, with vivid pink, sky and yellow, and figures in a monospaced face. Made for a wall display.",
     tokens: { canvas: "#0B0A1A", surface: "#14122B", ink: "#F1EEFF", muted: "#A39FCC", rule: "#2E2A5A", accent: "#FF3EA5", data: ["#FF3EA5", "#38BDF8", "#FACC15", "#A78BFA"], good: "#2EE6A6", bad: "#FF4D6D", band: "#211E45", fontHeading: "inter", fontBody: "inter", fontFigures: "geist-mono", radius: 6, cards: "flat" },
