@@ -755,7 +755,21 @@ describe("every Feed template meets the same contract", () => {
     bigquery: { items: [{ json: { metric: "m-a", value: "1", period: { value: "2025-10-01" } } }, { json: { METRIC: "m-b", VALUE: 2 } }], past: "2025-10-01" },
     snowflake: { items: [{ json: { METRIC: "m-a", VALUE: "1", PERIOD: "2025-10-01T00:00:00.000Z" } }, { json: { METRIC: "m-b", VALUE: 2 } }], past: "2025-10-01" },
     hubspot: { nodes: { Settings: [{ json: { dealsWonMetric: "m-a", newContactsMetric: "m-b" } }], "Count deals won": [{ json: { total: 7 } }], "Count new contacts": [{ json: { total: 9 } }] }, past: "2025-10-01" },
-    "hubspot-forecast": crm({ "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7" } }] } }], "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }], "Read forecast categories": [{ json: {} }] }),
+    // The HubSpot template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, the days Questions made of them, and the deals the searches answered.
+    "hubspot-forecast": {
+      nodes: {
+        Settings: [{ json: {} }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "closed", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "pipeline", kind: "snapshot", args: {} }, mode: "now" },
+        ] } }],
+        Questions: [{ json: { windows: { "2025-10-01|2025-10-31": [Date.UTC(2025, 9, 1), Date.UTC(2025, 10, 1)] }, needWon: true, needOpen: true } }],
+        "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7", closedate: String(Date.UTC(2025, 9, 2)) } }] } }],
+        "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }],
+        "Read forecast categories": [{ json: {} }],
+      },
+      past: "2025-10-01",
+    },
     // The Salesforce template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, and the answers to its two questions.
     "salesforce-forecast": {
       nodes: {

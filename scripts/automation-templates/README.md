@@ -34,6 +34,8 @@ A flow that fills "the last ended period" of any Metric (day, week, month, quart
 
 The Zoho CRM template (`zohoForecast` in `generate.mjs`, `code/zoho-figures.js`, `code/crm-zoho-questions.js`) is the first on this pattern: `Pick periods`, `Questions` (one COQL query for each distinct question), one `Read totals` request for each, and `Figures`, which works out each Metric's value and ends in `runReport`.
 
+The HubSpot template (`hubspotForecast` in `generate.mjs`, `code/hubspot-forecast-figures.js`, `code/crm-hubspot-questions.js`) is on the same pattern, with `closed`, `pipeline`, `commit` and `best-case`. A search cannot be summed, so `Questions` writes one search for the won deals of all periods and one for the open deals, the two reads run page by page, and `Figures` sorts the deals into periods and owners.
+
 ## What a crash looks like
 
 Ziffr dies half way through a batch of 40 values, after taking 34.
