@@ -23,7 +23,8 @@ export function settingsChanged(): void {
   epoch++;
 }
 
-function memoised<A extends string[], R>(name: string, read: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
+/** A read kept for one request where the web app registered a memo (see the header); elsewhere it runs every time. */
+export function memoised<A extends string[], R>(name: string, read: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
   return (...args: A) => {
     if (!wrap) return read(...args);
     let fn = built.get(name) as ((e: number, ...a: A) => Promise<R>) | undefined;
