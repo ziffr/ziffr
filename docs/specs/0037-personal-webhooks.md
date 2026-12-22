@@ -25,7 +25,7 @@ Everything else is spec 0034's machinery: signing, the secret shown once and rep
 ## User Stories
 
 1. As a Member, I want to add my own Webhook without asking an Owner, so that my own tools hear about my own numbers and tasks.
-2. As a Member, I want the Tasks and Questions given to me sent in full, with their title and Metric, so that my own task list says what to do, not "a Ziffr task".
+2. As a Member, I want the Tasks and Questions given to me sent in full, with their title, whole text and Metric, so that my own task list says what to do, not "a Ziffr task".
 3. As a Member, I want to pick which Metrics' values my Webhook hears, so that my automation gets what it needs and not every value of the Workspace.
 4. As a Member, I want my own Alerts sent to my Webhook, so that my phone's automation can act on them.
 5. As a Member, I want to tick a task off in my own list and see it done in Ziffr as me, so that nobody asks me twice.

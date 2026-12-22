@@ -57,18 +57,22 @@ const link = (d.external_ids || []).find((e) => e.system === SYSTEM);
 if (link && !ID.test(String(link.external_id))) return out(200, { why: 'bad id' });
 const open = d.status === 'open';
 const clean = (s) => String(s).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/-{3,}/g, "-").replace(/To answer from here/gi, "To answer here").replace(/^(?:\s*Reply:)+/i, "").trim();
-const title = d.redacted ? 'A Ziffr task for you (' + d.ref + ')' : @@TITLE@@;
+@@HEADING@@
+const title = d.redacted ? 'A Ziffr task for you (' + d.ref + ')' : clean(headingOf(d));
 // What the task says: every value stripped of line breaks, every line but the first behind words of its own, so no name or
 // comment can end Ziffr's text or write a Reply line. A redacted message has only the link.
 const due = d.due_label || d.due;
 const facts = d.redacted ? [] : [
   d.metric ? clean(d.metric.name) + (d.period_label ? ', ' + clean(d.period_label) : '') : null,
-  d.figures ? clean(d.figures) : null,
+  d.figures ? clean(d.figures) + (d.value_updated_label ? ', updated ' + clean(d.value_updated_label) : '') : null,
   d.history && d.history.length ? 'Last values: ' + d.history.map((h) => clean(h.label) + ' ' + clean(h.value)).join(' · ') : null,
   d.comment ? 'Latest comment (' + clean(d.comment.author) + '): "' + clean(d.comment.text) + '"' : null,
   d.asker ? 'Asked by ' + clean(d.asker.name) + (due ? ', due ' + clean(due) : '') + (d.workspace_name ? ', in ' + clean(d.workspace_name) : '') : null,
 ];
-const notes = [...facts, 'Open in Ziffr: ' + clean(d.link), clean(d.ref) + '. To answer from here, write "Reply: your text" below this line.'].filter(Boolean).join("\n");
+// The Task's text comes first, line by line, each line cleaned as every value is; then a blank line.
+const body = d.redacted ? [] : bodyOf(d).map(clean);
+const rest = [...facts.filter((f) => f !== title), 'Open in Ziffr: ' + clean(d.link), clean(d.ref) + '. To answer from here, write "Reply: your text" below this line.'].filter(Boolean);
+const notes = [...(body.length ? [...body, ''] : []), ...rest].join("\n");
 // As tasks were written before, so that one made then is still recognised as this workflow's own.
 const oldNotes = ["Ziffr ref: " + clean(d.ref), clean(d.link), !d.redacted && d.metric ? "Metric: " + clean(d.metric.name) : null, !d.redacted && d.asker ? "Asked by: " + clean(d.asker.name) : null, "--- end of Ziffr text ---"].filter(Boolean).join("\n");
 const base = { ref: d.ref };

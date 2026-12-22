@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { markDemoSeedDone, readDemoState } from "./demo-reset";
 import { removeMember } from "./handover";
 import { makePracticeWorkspace, startOverPracticeWorkspace } from "./practice-workspace";
 import { retentionJob } from "./retention-job";
@@ -196,6 +197,12 @@ describe("what goes", () => {
   });
 
   it("copies the demo's notes into a Practice Workspace, and starting over takes the ones written there", async () => {
+    // The demo as supabase/seed.sql leaves it: a demo_reset in an earlier file of the shard drops the demo's notes (the notes seed is
+    // a step of the reset job, not of demo_reset), and the order of files changes with the shards.
+    for (const fn of ["demo_reset", "prototype_seed_history", "prototype_seed_pins", "prototype_seed_close", "prototype_seed_fill_in", "prototype_seed_calculation_notes", "prototype_seed_metric_words", "prototype_seed_goals", "prototype_seed_home_pins", "prototype_seed_dashboard_intros", "prototype_seed_metric_threads", "prototype_seed_value_notes", "prototype_seed_alerts", "prototype_seed_showcase"]) {
+      expect((await db().rpc(fn, fn === "demo_reset" ? { min_gap: "0 seconds" } : {})).error, fn).toBeNull();
+    }
+    await markDemoSeedDone(Number((await readDemoState())?.generation));
     const home = await workspace("Home");
     cleanups.push(home.cleanup);
     const me = await home.person("owner", { email: `admin-${randomUUID().slice(0, 8)}@example.test`, signIn: true });
