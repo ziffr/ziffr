@@ -33,7 +33,7 @@ async function held() {
   const rows = async () => (await db().from("forecasts").select("id, held, approved_by, approval_action_id").eq("metric_id", m.id).order("seq").throwOnError()).data ?? [];
   const task = async () => Number((await rows()).find((r) => r.approval_action_id !== null)!.approval_action_id);
   const message = async () => (await db().from("deliveries").select("id").eq("workspace_id", w.id).eq("recipient_id", sara).eq("kind", "approvals").throwOnError()).data?.[0];
-  const reply = async (text: string) => takeApprovalsReply({ id: (await message())!.id, workspace_id: w.id, recipient_id: sara }, text, { source: "mail", sender: "x@example.test", answer: vi.fn(async () => {}) });
+  const reply = async (text: string) => takeApprovalsReply({ id: (await message())!.id, workspace_id: w.id, recipient_id: sara }, text, { source: "mail", answer: vi.fn(async () => {}) });
   return { w, sara, m, record, rows, task, message, reply };
 }
 
