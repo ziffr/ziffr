@@ -107,6 +107,14 @@ async function setJudgedState(metricId: number, period: string, undos: number, p
   return data === true;
 }
 
+/** Like setJudgedState, for a round started again: written only while `recording` is still the latest non-undone one of
+ * the period and the period still waits with nobody asked, so a newer value never inherits it and nobody is asked twice. */
+async function setStateOfRecording(metricId: number, period: string, undos: number, recording: number, patch: StatePatch): Promise<boolean> {
+  const { data, error } = await db().rpc("set_period_state_if_latest", { p_metric: metricId, p_period: period, p_undos: undos, p_recording: recording, p_state: await stateRow(metricId, period, patch) });
+  if (error) throw new Error("The period's state could not be saved.", { cause: error });
+  return data === true;
+}
+
 /** Like setJudgedState, but the write also needs the range yes to still stand on the period's latest value: the database
  * compares `recording` with the latest non-undone recording and with the one the yes was given on (given by `by`) under the
  * period's lock (#2806). "undone": an Undo came first; "changed": a newer value or Correction came first. Nothing is written
@@ -491,16 +499,18 @@ async function assertStillSeesCell(ws: string, metricId: number, by: string): Pr
 
 /** The note of a period that waits because no named Approver of a cell sees it: never counted without one (spec 0131). */
 const NO_SIGHT_NOTE = "Waits for Approval: no Approver can see this number. Give one access on its item of the Hierarchy; they are then asked.";
-/** `passed` is the last step that has had its Approval (null: none), where the round goes on from once someone sees it. */
-const heldForSight = (about: string, passed: number | null = null): StatePatch => ({ state: "approval", approval_step: passed, approval_action_id: null, approval_for: about, note: NO_SIGHT_NOTE });
+/** `step` is set when somebody had approved: it only says when to start again (resumeCellApprovals), never where. */
+const heldForSight = (about: string, step: number | null = null): StatePatch => ({ state: "approval", approval_step: step, approval_action_id: null, approval_for: about, note: NO_SIGHT_NOTE });
 
 /** How many held periods one look for newly seen numbers reads. */
 const RESUME_PAGE = 1000;
 
 /** Asks for the Approval of every Hierarchy cell period that waits because no named Approver could see it, where one can
  * now (spec 0131): after Item Access was given, an item moved, someone joined a Group, or in the nightly run. The round
- * goes on from the step it stopped at, so nobody who approved is asked again. Takes no Actor: it gives nobody sight and
- * decides nothing, it asks the Workflow's own Approvers who already see the number. One failure stops no other. */
+ * starts again at the first step: an Approval given before may be for another value or another list of Approvers, so it
+ * never carries over. The latest recording is judged under its own sender, and written only while it is still the latest.
+ * Takes no Actor: it gives nobody sight and decides nothing, it asks the Workflow's own Approvers who already see the
+ * number. One failure stops no other. */
 export async function resumeCellApprovals(ws: string): Promise<void> {
   const { data, error } = await db().from("period_states").select("*, metrics!inner(hierarchy_item_id, archived_at, submission_rule)")
     .eq("workspace_id", ws).eq("state", "approval").eq("held_for_range", false).is("approval_action_id", null)
@@ -509,17 +519,22 @@ export async function resumeCellApprovals(ws: string): Promise<void> {
   const rows = (await openRows("period_states", ws, (data ?? []) as Record<string, unknown>[])) as (PeriodState & { metrics: { submission_rule: string } })[];
   for (const r of rows.filter((x) => x.note === NO_SIGHT_NOTE)) {
     try {
+      // The recording first: a value that arrives after it fails the write below.
+      const { data: latest, error: unread } = await db().from("value_recordings").select("id, sender_id").eq("workspace_id", ws).eq("metric_id", r.metric_id).eq("period_start", r.period_start).is("undone_at", null).order("id", { ascending: false }).limit(1);
+      if (unread) throw new Error("The held value could not be read.", { cause: unread });
       const ctx = await metricCtx(r.metric_id, r.period_start);
       const value = ctx && (await latestValue(ws, r.metric_id, r.period_start));
-      const about = r.approval_for ?? value?.submitter_id;
-      if (!ctx || !value || !about) continue;
-      const passed = r.approval_step ?? -1;
+      if (!ctx || !value || !latest?.[0]) continue;
+      // Whoever typed a Filled-in Value is kept apart by `entered_by`; the value is its submitter's.
+      const sender = (value.entered_by ? value.submitter_id : String(latest[0].sender_id)) ?? String(latest[0].sender_id);
       const approve = ctx.wf.config.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve");
-      const later = (await approversFor(ctx, approve, about, value.entered_by)).slice(passed + 1);
-      // Nobody to ask yet: left as it is, so that nothing is told twice.
-      if (later.length && !(await eligible(ctx, later)).length) continue;
+      // Nobody to ask yet: left as it is, so that nothing is told twice. Where somebody had approved, it takes an Approver
+      // further on: otherwise every run would ask the first one again, only to stop at the same place.
+      const named = await approversFor(ctx, approve, sender, value.entered_by);
+      const further = r.approval_step === null ? [] : named.slice(r.approval_step + 1);
+      if (!(await eligible(ctx, further.length ? further : named)).length) continue;
       const { data: row } = await db().from("observations").select("imported").eq("workspace_id", ws).eq("id", value.id).maybeSingle();
-      await onValue(r.metric_id, r.period_start, about, { approvedThrough: passed, finish: true, imported: !!row?.imported, withheld: r.metrics.submission_rule === "add", retry: true });
+      await onValue(r.metric_id, r.period_start, sender, { restart: { recording: Number(latest[0].id) }, finish: true, imported: !!row?.imported, withheld: r.metrics.submission_rule === "add", retry: true });
     } catch (e) {
       console.error("A held value could not be asked for approval:", e instanceof Error ? e.message : e);
     }
@@ -605,7 +620,7 @@ export async function valueOutlook(metricId: number, submitterId: string, entere
 }
 
 /** How a new value goes through its Metric's Workflow (onValue). */
-type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean; asOf?: string; /** Do not wait for the Due Date of a running total. */ finish?: boolean; /** The person who just approved the value outside the Allowed range: their yes counts for the first Approval step too, if they may decide it (#2618, one decision). */ rangeApprovedBy?: string; /** A run is trying a held value again: nothing is told while it stays where it was. */ retry?: boolean; /** A round that waited for an Approver who sees the number goes on after this step (-1: from the first). It needs Approval, whatever the checks say now. */ approvedThrough?: number };
+type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: boolean; /** The value is a total its submitter must not be told (a late addition, #1524). */ withheld?: boolean; asOf?: string; /** Do not wait for the Due Date of a running total. */ finish?: boolean; /** The person who just approved the value outside the Allowed range: their yes counts for the first Approval step too, if they may decide it (#2618, one decision). */ rangeApprovedBy?: string; /** A run is trying a held value again: nothing is told while it stays where it was. */ retry?: boolean; /** A round that waited for an Approver who sees the number starts again for this recording. It needs Approval, whatever the checks say now, and nothing is written once a newer value is in. */ restart?: { recording: number } };
 
 /** A value came in (or was corrected): check it, then ask for Approval or publish. Returns what happened, in words.
  * An Unusual Value waits for the Approvers; with an Approve step for every value, every value does. An Import
@@ -696,7 +711,7 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   const value = await latestValue(ctx.ws, metricId, period);
   if (!value) return [];
   const undone = async () => (await undosOf(metricId, period)) !== undos;
-  const write = (patch: StatePatch) => setJudgedState(metricId, period, undos, patch);
+  const write = (patch: StatePatch) => (opts.restart ? setStateOfRecording(metricId, period, undos, opts.restart.recording, patch) : setJudgedState(metricId, period, undos, patch));
   // An Undo came between the task and the state: the task just asked can decide nothing.
   const withdraw = async (actionId: number | null) => {
     if (actionId !== null) await closeActions(ctx.ws, { ids: [actionId] }, { type: "workflow" }, "closed");
@@ -737,28 +752,22 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     opts = { ...opts, withheld, withoutDetails: opts.withoutDetails || blind };
   }
   // A step stored without the choice holds back Unusual Values only, as before the choice existed.
-  const resumed = opts.approvedThrough !== undefined;
-  const every = resumed || (approve?.values === "every" && (!opts.imported || !(await beforeWorkingPeriod(ctx, period))));
+  const every = !!opts.restart || (approve?.values === "every" && (!opts.imported || !(await beforeWorkingPeriod(ctx, period))));
   // Asked only when a value needs Approval: who sees the Metric is not cheap to work out.
   const named = reasons.length || every ? await approversFor(ctx, approve, submitterId, value.entered_by) : [];
-  const passed = named.slice(0, (opts.approvedThrough ?? -1) + 1);
-  const toAsk = named.slice(passed.length);
-  const approvers = await eligible(ctx, toAsk);
+  const approvers = await eligible(ctx, named);
   // Read before the look for an Undo, so that a task its second look asks for is not among them.
   const earlier = await roundTasks(ctx);
   // Looked at again right before the tasks: none is closed or asked for a value that was undone meanwhile. The state is
   // written only if none was undone by then either (setJudgedState).
   if (await undone()) return null;
   // A new value restarts approval: approval and Self-check tasks from an earlier round can no longer decide anything.
-  await closeActions(ctx.ws, { ids: earlier }, { type: "workflow" }, "closed");
-  if (toAsk.length && !approvers.length) {
-    if (!(await write(heldForSight(submitterId, opts.approvedThrough !== undefined && opts.approvedThrough >= 0 ? opts.approvedThrough : null)))) return null;
+  // A held period has none open, and one found now belongs to a newer value's round.
+  if (!opts.restart) await closeActions(ctx.ws, { ids: earlier }, { type: "workflow" }, "closed");
+  // A restarted round never publishes or turns into a Self-check: with nobody to ask it goes on waiting.
+  if ((named.length || opts.restart) && !approvers.length) {
+    if (!(await write(heldForSight(submitterId)))) return null;
     return ["waits for approval: no Approver can see this number"];
-  }
-  // Every step that is left has had its Approval (the Workflow changed while the value waited).
-  if (passed.length && !toAsk.length) {
-    const done = await publish(ctx, undos);
-    return done ? [done] : null;
   }
   // Approval is needed, but the submitter is the only person who could give it. Never an Approval by them: the step
   // says whether they check it themselves (a Self-check, the default) or it counts without Approval, said in a note.
@@ -843,7 +852,7 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   if ((reasons.length || every) && approvers.length) {
     // An Unusual Value waits for Approval: the Webhooks that chose it hear of the Metric and period, never of the value.
     const asked = await askApproval(ctx, approvers[0],
-      (round) => requestApproval(ctx, approvers[0], submitterId, reasons, Number(value.value), opts.withheld, passed.length ? { ...round, row: { earlier_approvers: passed } } : round),
+      (round) => requestApproval(ctx, approvers[0], submitterId, reasons, Number(value.value), opts.withheld, round),
       async (actionId) => Boolean(await write({ state: "approval", approval_step: named.indexOf(approvers[0]), approval_action_id: actionId, approval_for: submitterId, note: reasons.join("; ") })));
     if (!asked.holder) return withdraw(asked.actionId);
     // Queued after the state is set, so a send can never see the value as published.
@@ -851,7 +860,8 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     const why = !reasons.length ? "every value is approved" : opts.withoutDetails ? "unusual" : `unusual (${reasons.join("; ")})`;
     return [`${why}, approval asked${opts.withoutDetails ? "" : ` from ${asked.holder}`}`];
   }
-  const published = await publish(ctx, undos);
+  // A value that counts takes nothing along from one that waited for someone to see it.
+  const published = await publish(ctx, undos, (held as { note?: string } | null)?.note === NO_SIGHT_NOTE ? null : undefined);
   return published ? [published] : null;
 }
 
@@ -904,9 +914,9 @@ const COUNTED_NOTE = "Counted without approval: nobody else could approve it.";
 
 /** Publishes a judged period, locking it if the Workflow says so and it has ended, with a note when given (why it
  * counts). Null when an Undo came since `undos` was counted: nothing is written then. */
-async function publish(ctx: Ctx, undos: number, note?: string): Promise<string | null> {
+async function publish(ctx: Ctx, undos: number, note?: string | null): Promise<string | null> {
   const next = await publication(ctx);
-  if (!(await setJudgedState(ctx.m.id, ctx.period, undos, { ...next, approval_step: null, approval_action_id: null, ...(note ? { note } : {}) }))) return null;
+  if (!(await setJudgedState(ctx.m.id, ctx.period, undos, { ...next, approval_step: null, approval_action_id: null, ...(note === null ? { note, approval_for: null } : note ? { note } : {}) }))) return null;
   if (next.state === "locked") await afterLock(ctx.ws, ctx.wf.id, ctx.period);
   return publishedLabel(next.state);
 }

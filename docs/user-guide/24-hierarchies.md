@@ -55,7 +55,7 @@ Under **Who sees what**, choose a person or a Group, then an item, then **Give a
 - Access works the same for a Guest: they see only what it covers.
 - Owning an item gives you its own numbers, not the numbers of the items below it. Give the owner access if they should see those.
 - Naming someone as a Submitter of a cell does not let them open it. They can still send the value by their form link or by replying when Ziffr asks. They are told only that a value is already there, not what it is, unless they sent it themselves.
-- The Approver of a cell is someone who may see it, and a cell is not handed over to another owner on its own. A named Approver without access is passed over; when none of them has access, the value waits for Approval. As soon as you give one of them access on the item, they are asked.
+- The Approver of a cell is someone who may see it, and a cell is not handed over to another owner on its own. A named Approver without access is passed over; when none of them has access, the value waits for Approval. As soon as you give one of them access on the item, the Approval starts again with the first Approver who can see it: an Approval given before is asked for again.
 - A cell cannot be shared by itself, added to a Release List, shown by a View Link or sent outside the Workspace, and a deck that shows one cannot be mailed. A dashboard or deck that shows a cell gives nobody sight of it.
 
 **Remove** takes the access away. Access given on an item higher up still applies.
