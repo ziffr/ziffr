@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
 import { getForecastRows, getLastValues } from "@/lib/data";
+import { forecastLines } from "@ziffr/core/value-notes";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { submittingKeyNames } from "@ziffr/core/access-keys";
 import { feedNames } from "@ziffr/core/feeds";
@@ -45,7 +46,7 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
   paste: boolean;
 }) {
   const obs = [...(await getForecastRows(metric.id)), ...(await getLastValues(metric.id, 12)).reverse()];
-  const [pasted, keyNames, feeds, notes, notRecorded] = await once(() => Promise.all([
+  const [pasted, keyNames, feeds, notes, notRecorded, ahead] = await once(() => Promise.all([
     pastedValueIds(actor, metric.id, obs.map((o) => o.id)),
     // Which program sent a value: the names of the Access Keys behind this Metric's values (spec 0002).
     submittingKeyNames(actor, metric.id),
@@ -54,6 +55,8 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
     metricNotes(actor, metric, { history: true, rows: obs, points }),
     // A plain line on a question whose email reply came from another address: only for the person asked and the asker.
     notRecordedLines(actor, actions.map((a) => a.id)),
+    // Forecasts: their notes, and what waits for Approval (the core decides who reads either).
+    forecastLines(actor, metric.id),
   ]));
   const pastedSet = new Set(pasted);
   const peopleById: Record<string, Profile> = { ...known };
@@ -64,6 +67,9 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
       {!metric.formula && (
         // Paste history is offered to whoever submits for the Metric on the web form; the core checks again when they paste.
         <PageCard title="Latest values" className={noteSpan(notes)} action={<HistoryLinks slug={metric.slug} download={!demo} paste={paste} />}>
+          {ahead.filter((f) => f.waiting !== null).map((f) => (
+            <p key={f.period} className="mb-2 text-sm">A forecast of <span className="fig">{formatValue(metric, f.waiting, numberStyle)}</span> for <Link href={periodRecordUrl(metric.slug, f.period)} className="underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(f.period, metric.period, yearStart)}</Link> waits for approval.</p>
+          ))}
           {obs.length === 0 ? <p className="text-sm text-muted-foreground">No values yet.</p> : (
             <Table>
               <TableHeader>
@@ -77,6 +83,7 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
                       <span className="fig">{formatValue(metric, o.value, numberStyle)}</span>
                       {o.original_value !== null && <span className="block text-xs text-muted-foreground"><span className="line-through">{formatValue(metric, o.original_value, numberStyle)}</span> corrected</span>}
                       <ValueMarks pastedBy={pastedSet.has(o.id) ? (peopleById[o.submitter_id ?? ""]?.name ?? "someone") : null} imported={Boolean(o.imported)} />
+                      {o.forecast && ahead.filter((f) => f.period === o.period_start && f.waiting === null && f.note).map((f) => <span key={f.period} className="ml-auto block max-w-56 text-xs whitespace-pre-wrap break-words text-muted-foreground">{f.note}</span>)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? o.source}{o.access_key_id && keyNames[o.access_key_id] ? ` · ${keyNames[o.access_key_id]}` : null}</TableCell>
                     <TableCell>{actor.role !== "guest" && !o.submitter_id && o.submitted_by_name ? <span>{o.submitted_by_name} <span className="text-muted-foreground">(imported)</span></span> : <Person p={o.submitter_id ? peopleById[o.submitter_id] : undefined} />}<EnteredBy by={o.entered_by && actor.role !== "guest" ? (peopleById[o.entered_by]?.name ?? "Someone") : null} importedName={o.entered_by_name} guest={actor.role === "guest"} /></TableCell>

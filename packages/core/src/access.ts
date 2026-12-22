@@ -90,14 +90,18 @@ export function threadReader(viewer: string, groups: (Group & { workspace_id: st
       : canReadThread(ws, viewer, a, metricOwner(a.metric_id), groups, visible.has(a.metric_id));
 }
 
+/** A forecast held for Approval states its value and the range in the Approval task's question (spec 0131). The question
+ * outlives the hold (approved, rejected, replaced), so it is known by its own words. */
+export const namesForecastFigure = (question: string | null): boolean => Boolean(question?.includes(" (a forecast): "));
+
 /** A Guest is shown no figure of a period waiting for approval or rejected (spec 0107). Ziffr's own question of an
- * Approval or Self-check states one, so it is said without it; a Guest's own Self-check keeps it, since they are asked to
+ * Approval or Self-check states one, so it is said without it (a forecast's Approval always); a Guest's own Self-check keeps it, since they are asked to
  * confirm that value. Anyone else gets the list unchanged. */
 export async function withoutHeldFigures<T extends Pick<Action, "metric_id" | "period_start" | "purpose" | "question" | "assignee_id">>(ws: string, viewer: string, role: string | undefined, actions: T[]): Promise<T[]> {
   if (role !== "guest") return actions;
   const stated = (a: T) => a.metric_id !== null && (a.purpose === "approval" || (a.purpose === "self_check" && a.assignee_id !== viewer));
   const held = new Map(await Promise.all([...new Set(actions.filter(stated).map((a) => a.metric_id!))].map(async (id) => [id, await heldPeriods(ws, id)] as const)));
-  return actions.map((a) => (stated(a) && held.get(a.metric_id!)!.has(a.period_start) ? { ...a, question: a.purpose === "approval" ? "A value to approve." : "A value to check." } : a));
+  return actions.map((a) => (stated(a) && (held.get(a.metric_id!)!.has(a.period_start) || namesForecastFigure(a.question)) ? { ...a, question: a.purpose === "approval" ? "A value to approve." : "A value to check." } : a));
 }
 
 /** The Actions this viewer may read. */

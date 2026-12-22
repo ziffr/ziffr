@@ -8,7 +8,7 @@
 // one of another Workspace, answers like one that does not exist (Forbidden, so the API says 404). Every change
 // is written through changeActionState with the source "api" or "mcp", so each sends one Webhook event.
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, creatorOf } from "./actor";
-import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms } from "./access";
+import { getGroups, peopleFor, systemTextFor, threadReader, visibleToPrograms, withoutHeldFigures } from "./access";
 import { db } from "./db";
 import { deliver } from "./deliveries";
 import { keyWords, MAX_REASON, viaName } from "./plain-words";
@@ -82,7 +82,8 @@ async function shape(actor: KeyActor, rows: Row[]): Promise<ApiAction[]> {
   const hideSystem = await systemTextFor(actor);
   const about = await checklistAbout(ws, rows);
   const names = await namesOf(actor, [...new Set(rows.flatMap((a) => [a.asker_id, a.assignee_id]))]);
-  return rows.map((a) => {
+  // A Guest reads no held figure here either (access.ts).
+  return (await withoutHeldFigures(ws, actor.personId, actor.role, rows)).map((a) => {
     const m = a.metric_id === null ? undefined : byId.get(a.metric_id);
     return {
       id: a.id, kind: a.kind, status: a.status, purpose: (a.purpose ?? null) as ApiActionPurpose,

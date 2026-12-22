@@ -14,7 +14,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "condensed_values", "dashboard_snapshots", "dashboards", "deck_file_uses", "deck_print_passes", "decks",
   "deleted_metric_readers", "feed_expected_metrics", "feed_metric_figures", "deleted_metrics", "deliveries", "delivery_approvals",
   "delivery_preferences", "delivery_prompts", "email_opt_out_notices", "email_opt_outs",
-  "feeds", "first_prompt_claims", "group_members", "groups",
+  "feeds", "first_prompt_claims", "forecasts", "group_members", "groups",
   "heads_up_dismissed", "heads_up_mutes", "heads_up_pairs", "heads_up_scans",
   "heads_up_settings", "heads_up_told", "held_replies",
   "hierarchies", "hierarchy_items", "hierarchy_memberships", "inbound_emails",

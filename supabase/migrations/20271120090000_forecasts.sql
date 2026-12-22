@@ -26,6 +26,7 @@ create table public.forecasts (
   -- Outside the Allowed range: waits for Approval and shows as no forecast until then.
   held boolean not null default false,
   approval_action_id int references public.actions (id) on delete set null,
+  approved_by text,
   created_at timestamptz not null default now()
 );
 create index forecasts_metric_period on public.forecasts (metric_id, period_start, seq);
@@ -42,6 +43,7 @@ insert into public.demo_closed_tables (table_name, reason) values ('forecasts', 
 insert into public.person_references (table_name, column_name, treatment, erasing) values
   ('forecasts', 'submitter_id', 'kept', null),
   ('forecasts', 'entered_by', 'kept', null),
+  ('forecasts', 'approved_by', 'kept', null),
   ('forecasts', 'submitted_by_name', 'kept', null),
   ('forecasts', 'entered_by_name', 'kept', null)
 on conflict do nothing;

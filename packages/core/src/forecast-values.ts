@@ -50,6 +50,8 @@ export type Forecast = {
   held: boolean;
   /** The open Approval task of a held one, when somebody could be asked. */
   approvalActionId: number | null;
+  /** Who approved a held one; its sender can no longer undo it. */
+  approvedBy: string | null;
   createdAt: string;
 };
 
@@ -63,6 +65,7 @@ function toForecast(r: Row): Forecast {
     submittedByName: (r.submitted_by_name as string | null) ?? null, enteredByName: (r.entered_by_name as string | null) ?? null,
     source: String(r.source), accessKeyId: r.access_key_id === null || r.access_key_id === undefined ? null : Number(r.access_key_id),
     note: (r.note as string | null) ?? null, held: r.held === true, approvalActionId: r.approval_action_id === null || r.approval_action_id === undefined ? null : Number(r.approval_action_id), createdAt: String(r.created_at),
+    approvedBy: (r.approved_by as string | null) ?? null,
   };
 }
 
@@ -222,10 +225,12 @@ export async function decideForecastTask(ws: string, a: { id: number; metric_id:
   }
   if (!(await changeActionState(ws, a.id, { to: decision === "approve" ? "closed" : "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
   // Rejected: it goes, and with it any older one that was never approved either.
-  const { error } = decision === "approve"
-    ? await db().from("forecasts").update({ held: false, approval_action_id: null }).eq("workspace_id", ws).eq("id", f.id)
-    : await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", a.metric_id).eq("period_start", f.period).eq("held", true);
+  const { data: decided, error } = decision === "approve"
+    ? await db().from("forecasts").update({ held: false, approval_action_id: null, approved_by: by }).eq("workspace_id", ws).eq("id", f.id).eq("held", true).select("id")
+    : await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", a.metric_id).eq("period_start", f.period).eq("held", true).select("id");
   if (error) throw new Error("The decision could not be saved. Try again.");
+  // Undone while it was being decided: nothing to approve any more.
+  if (!decided?.length) throw new Error("This forecast was replaced, or the period has its actual value now.");
   const reason = comment.trim();
   await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: by, body: decision === "approve" ? (reason ? `Approved: ${reason}` : "Approved.") : `Rejected: ${comment}` }]);
   const range = await rangeForWrite(ws, a.metric_id);
@@ -246,11 +251,22 @@ export async function latestForecast(ws: string, metricId: number, period: strin
 }
 
 /** Deletes one forecast row (Undo): the one before it stands again, and is asked about again if it was held. */
-export async function deleteForecast(ws: string, f: Forecast): Promise<void> {
-  if (f.approvalActionId !== null) await closeTask(ws, f.approvalActionId);
-  const { error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("id", f.id);
+export async function deleteForecast(ws: string, f: Forecast): Promise<boolean> {
+  // Only as the caller read it: an Approval that lands first changes the row, and nothing is deleted.
+  const { data, error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("id", f.id).is("approved_by", null).eq("held", f.held).select("id");
   if (error) throw new Error("The value could not be undone. Try again.");
+  if (!data?.length) return false;
+  if (f.approvalActionId !== null) await closeTask(ws, f.approvalActionId);
   await recheckHeldForecasts(ws, f.metricId).catch((e) => console.error("A held forecast could not be asked again:", e instanceof Error ? e.message : e));
+  return true;
+}
+
+/** Takes away every forecast one Submitter gave for a period (a State Feed's empty set); another's stands again. */
+export async function withdrawForecasts(ws: string, metricId: number, period: string, submitterId: string): Promise<void> {
+  await closeForecastTasks(ws, metricId, period);
+  const { error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("submitter_id", submitterId);
+  if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
+  await recheckHeldForecasts(ws, metricId).catch((e) => console.error("A held forecast could not be asked again:", e instanceof Error ? e.message : e));
 }
 
 /** Deletes every forecast of a Metric, or only those of periods starting on or before `upTo`, with its values and their

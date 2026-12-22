@@ -3,6 +3,7 @@
 // notes and nobody else, decided here on every call. Whoever sent a value writes on their own; the Metric Owner and
 // Editors write on any period. Reads one Workspace only and sends only words, numbers, names and times of the periods
 // asked for.
+import { currentForecasts } from "./forecast-values";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { peopleFor, seriesFor, visibleMetricIds } from "./access";
@@ -169,6 +170,22 @@ async function readerOf(actor: Actor): Promise<{ me: string; admin: boolean; who
     who: (id) => names.get(id) ?? (guest ? "Someone" : "A former member"),
     hide: guest ? nameHider(hidden.filter((p) => p.id !== actor.personId)) : (text) => text,
   };
+}
+
+/** What a period's forecast says beside its number (GLOSSARY: Forecast): its Value Note, and a value that waits for
+ * Approval. */
+export type ForecastLine = { period: string; note: string | null; waiting: number | null };
+
+/** The forecasts of one Metric that have a note or wait for Approval, for a person who sees the Metric; empty for anyone
+ * else and for an Access Key. A Guest is told nothing that waits for Approval, as for actual values, and no names in a
+ * note. */
+export async function forecastLines(actor: Actor, metricId: number): Promise<ForecastLine[]> {
+  const ws = actor.workspaceId;
+  if (actor.key || !(await visibleMetricIds(ws, actor.personId, await getMetrics(ws))).has(metricId)) return [];
+  const found = (await currentForecasts(ws, [metricId], {}, { held: true })).filter((f) => (f.held ? actor.role !== "guest" : f.note !== null));
+  if (!found.length) return [];
+  const reader = await readerOf(actor);
+  return found.map((f) => ({ period: f.period, note: f.note === null ? null : reader.hide(f.note), waiting: f.held ? f.value : null }));
 }
 
 // Whether this person is told the number a note was said of. An earlier sum of a Total (or of a formula that reads

@@ -12,6 +12,7 @@ import { archiveEach } from "./archived-metrics";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { removeWidget, updateWidget } from "./dashboards";
 import { db } from "./db";
+import { currentForecasts } from "./forecast-values";
 import { readersNow } from "./deleted-metrics";
 import { describedDeck } from "./deck-form";
 import { dropSlidesOfMetrics } from "./deck-write";
@@ -319,6 +320,7 @@ export async function metricDeletionWords(actor: Actor, metricId: number): Promi
     db().from("total_parts").select("total_id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("part_id", m.id),
   ]);
   if (unreadValues || unreadTotals) throw new Error(UNREAD);
+  const forecasts = (await currentForecasts(actor.workspaceId, [m.id], {}, { held: true })).length;
   const calculated = (readersOf(f.all).get(m.id) ?? []).filter((id) => !f.all.find((x) => x.id === id)?.total).length;
   const widgets = f.widgets.filter((w) => w.uses.includes(m.id));
   const decks = f.decks.filter((d) => d.uses.includes(m.id));
@@ -339,7 +341,7 @@ export async function metricDeletionWords(actor: Actor, metricId: number): Promi
     ...said(decks.filter((d) => !stuck(d)).length, (n) => `It is in ${count(n, "deck")} that you may change: you agree to take it out.`),
     ...said(links.filter((l) => l.revocable).length, (n) => `It is shown by ${count(n, "working View Link")} of yours: you agree to revoke ${n === 1 ? "it" : "them"}.`),
   ];
-  const summary = `Nothing was deleted. Deleting it removes the Metric for good, with its ${count(values ?? 0, "value")}, its targets and its open Tasks and Questions; Snapshots taken before keep their copy. Its owner does that in Ziffr: on the Metric's page, open the menu, choose Delete, download its record and type the confirmation.${in_the_way.length ? " Something stands in the way first." : ""}`;
+  const summary = `Nothing was deleted. Deleting it removes the Metric for good, with its ${count(values ?? 0, "value")},${forecasts ? ` ${count(forecasts, "forecast")},` : ""} its targets and its open Tasks and Questions; Snapshots taken before keep their copy. Its owner does that in Ziffr: on the Metric's page, open the menu, choose Delete, download its record and type the confirmation.${in_the_way.length ? " Something stands in the way first." : ""}`;
   return { summary, in_the_way, also_changes };
 }
 
