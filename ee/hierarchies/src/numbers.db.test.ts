@@ -15,7 +15,8 @@ import { withFormLink } from "@ziffr/core/internal/delivery-send";
 import { askForMissingValues } from "@ziffr/core/questions";
 import { assertOutsidersMayReceive } from "@ziffr/core/derived-offered";
 import { share, shareWithGroup } from "@ziffr/core/sharing";
-import { submitValue } from "@ziffr/core/submissions";
+import { decideCorrection, submitValue } from "@ziffr/core/submissions";
+import { insertSealed } from "@ziffr/core/sealed-columns";
 import { opened, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { visibleMetricIdsFrom } from "@ziffr/core/visibility";
 import { getMetrics } from "@ziffr/core/workspace-data";
@@ -347,6 +348,36 @@ describe("a value nobody named can see", () => {
     expect((await h.tasks()).map((t) => t.assignee_id)).toEqual([h.second]);
     expect(await h.state()).toMatchObject({ approval_for: h.first });
     await h.done();
+  });
+
+  it("does not let a named Approver approve their own accepted Correction", async () => {
+    const item = "Item of Correction";
+    items.set(item, (await addItem(owner, { hierarchyId: hierarchy, version: (await getHierarchy(owner, hierarchy)).version, from: "2026-01", name: item, parentId: items.get("DACH") })).id);
+    const cell = await cellOf(item);
+    const [corrector, second, submitter] = [await ws.person("member"), await ws.person("member"), await ws.person("member")];
+    // Both see it while the Workflow is chosen; the second then loses access.
+    for (const personId of [corrector, second]) await giveItemAccess(owner, { itemId: items.get(item), personId });
+    const wf = await saveWorkflow(owner, null, "Corrected", { steps: [{ type: "approve", id: "approve-step-eeee", approvers: [corrector, second], values: "every" }, { type: "publish", lock: true }] } as never);
+    await setMetricWorkflow(owner, cell, wf);
+    await removeItemAccess(owner, { itemId: items.get(item), personId: second });
+    const code = await ws.token(cell, submitter);
+    await submitValue({ source: "web_form", sender: code, text: "12" }, quiet);
+    const form = await submissionForm(code);
+    const period = form && "period" in form ? String(form.period) : "";
+    await onValue(cell, period, submitter);
+    const tasks = async () => (await db().from("actions").select("assignee_id").eq("metric_id", cell).eq("purpose", "approval").eq("kind", "task").eq("status", "open").throwOnError()).data!.map((t) => t.assignee_id);
+    const state = async () => (await db().from("period_states").select("state, approval_for").eq("metric_id", cell).eq("period_start", period).single().throwOnError()).data!;
+    expect(await tasks()).toEqual([corrector]);
+    // The Approver proposes another figure, and the Metric Owner accepts it: it is now their own, and nobody else sees it.
+    const [action] = await insertSealed("actions", ws.id, [{ metric_id: cell, period_start: period, asker_id: owner.personId, assignee_id: corrector, question: "Is 12 right?", kind: "question" }], "id") as { id: number }[];
+    const [message] = await insertSealed("thread_messages", ws.id, [{ action_id: action!.id, author_id: corrector, body: "Correction: 13", correction_value: 13, correction_status: "proposed" }], "id") as { id: number }[];
+    await decideCorrection(owner, message!.id, true, { notifyDecision: async () => {}, afterValue: onValue });
+    expect(await tasks()).toEqual([]);
+    expect(await state()).toMatchObject({ state: "approval", approval_for: corrector });
+    await giveItemAccess(owner, { itemId: items.get(item), personId: second });
+    expect(await tasks()).toEqual([second]);
+    expect(await state()).toMatchObject({ approval_for: corrector });
+    await setMetricWorkflow(owner, cell, null);
   });
 
   it("writes a restarted round only for the recording it was judged on", async () => {

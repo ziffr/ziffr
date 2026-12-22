@@ -460,6 +460,23 @@ async function seesMetric(ctx: Ctx, person: string): Promise<boolean> {
   return (await visibleMetricIds(ctx.ws, person, await getMetrics(ctx.ws))).has(ctx.m.id);
 }
 
+/** For a Hierarchy cell, where a round can start again long after the value came in (resumeCellApprovals): everyone whose
+ * figure the current value is, so none of them approves it: the sender of its latest non-undone
+ * recording, its submitter, who entered it and the author of the latest accepted Correction. A failed read throws rather
+ * than let anybody approve their own figure. */
+async function madeBy(ws: string, metricId: number, period: string): Promise<string[]> {
+  if (!(await cellsAmong(ws, [metricId])).size) return [];
+  const [recording, observation, correction] = await Promise.all([
+    db().from("value_recordings").select("sender_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1),
+    db().from("observations").select("submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).limit(1),
+    db().from("thread_messages").select("author_id, actions!inner(metric_id, period_start)").eq("workspace_id", ws).eq("correction_status", "accepted").eq("actions.metric_id", metricId).eq("actions.period_start", period).order("id", { ascending: false }).limit(1),
+  ]);
+  const failed = recording.error ?? observation.error ?? correction.error;
+  if (failed) throw new Error("Who sent the value could not be read.", { cause: failed });
+  const people = [recording.data?.[0]?.sender_id, observation.data?.[0]?.submitter_id, observation.data?.[0]?.entered_by, correction.data?.[0]?.author_id];
+  return people.filter((p): p is string => typeof p === "string");
+}
+
 /** Who approves a value, in order: the Approve step's Approvers but never the one the value is from, nor (for a Filled-in
  * Value, spec 0046) the one who entered it: nobody approves a value they entered or one entered for them. When that
  * leaves nobody (the submitter is the only Approver), the Metric's owner approves instead, else the Workflow's owner,
@@ -468,9 +485,9 @@ async function seesMetric(ctx: Ctx, person: string): Promise<boolean> {
  * without Approval, never an Approval by the submitter nor by who entered it. A step that names nobody holds nothing back.
  * On a Hierarchy cell this is who is named, in place: who of them may be asked is `eligible`'s answer, so that a step
  * keeps its position when somebody loses sight mid-round (spec 0131). */
-async function approversFor(ctx: Ctx, step: Extract<WorkflowStep, { type: "approve" }> | undefined, from: string, enteredBy: string | null = null): Promise<string[]> {
+async function approversFor(ctx: Ctx, step: Extract<WorkflowStep, { type: "approve" }> | undefined, from: string, enteredBy: string | null = null, made: string[] = []): Promise<string[]> {
   if (!step?.approvers.length) return [];
-  const left = (a: string | null | undefined) => Boolean(a) && a !== from && a !== enteredBy;
+  const left = (a: string | null | undefined) => Boolean(a) && a !== from && a !== enteredBy && !made.includes(a!);
   // Named Approvers are chosen by the Workflow's owner for this purpose; only the fallback must already see the Metric.
   const named = step.approvers.filter(left);
   if (named.length) return named;
@@ -520,17 +537,20 @@ export async function resumeCellApprovals(ws: string): Promise<void> {
   for (const r of rows.filter((x) => x.note === NO_SIGHT_NOTE)) {
     try {
       // The recording first: a value that arrives after it fails the write below.
-      const { data: latest, error: unread } = await db().from("value_recordings").select("id, sender_id").eq("workspace_id", ws).eq("metric_id", r.metric_id).eq("period_start", r.period_start).is("undone_at", null).order("id", { ascending: false }).limit(1);
+      const { data: latest, error: unread } = await db().from("value_recordings").select("id, sender_id, created_at").eq("workspace_id", ws).eq("metric_id", r.metric_id).eq("period_start", r.period_start).is("undone_at", null).order("id", { ascending: false }).limit(1);
       if (unread) throw new Error("The held value could not be read.", { cause: unread });
       const ctx = await metricCtx(r.metric_id, r.period_start);
       const value = ctx && (await latestValue(ws, r.metric_id, r.period_start));
       if (!ctx || !value || !latest?.[0]) continue;
-      // Whoever typed a Filled-in Value is kept apart by `entered_by`; the value is its submitter's.
-      const sender = (value.entered_by ? value.submitter_id : String(latest[0].sender_id)) ?? String(latest[0].sender_id);
+      // The round stays about the same person, unless a value came in after it was held and has not been judged: its write
+      // stamps the state with its own time or a later one, while judging it would have held the period again afterwards.
+      const held = r as PeriodState & { state_written_at?: string | null; updated_at: string };
+      const newer = new Date(String(latest[0].created_at)) >= new Date(held.state_written_at ?? held.updated_at);
+      const sender = (!newer && r.approval_for) || (value.entered_by && value.submitter_id) || String(latest[0].sender_id);
       const approve = ctx.wf.config.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve");
       // Nobody to ask yet: left as it is, so that nothing is told twice. Where somebody had approved, it takes an Approver
       // further on: otherwise every run would ask the first one again, only to stop at the same place.
-      const named = await approversFor(ctx, approve, sender, value.entered_by);
+      const named = await approversFor(ctx, approve, sender, value.entered_by, await madeBy(ws, r.metric_id, r.period_start));
       const further = r.approval_step === null ? [] : named.slice(r.approval_step + 1);
       if (!(await eligible(ctx, further.length ? further : named)).length) continue;
       const { data: row } = await db().from("observations").select("imported").eq("workspace_id", ws).eq("id", value.id).maybeSingle();
@@ -754,7 +774,7 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   // A step stored without the choice holds back Unusual Values only, as before the choice existed.
   const every = !!opts.restart || (approve?.values === "every" && (!opts.imported || !(await beforeWorkingPeriod(ctx, period))));
   // Asked only when a value needs Approval: who sees the Metric is not cheap to work out.
-  const named = reasons.length || every ? await approversFor(ctx, approve, submitterId, value.entered_by) : [];
+  const named = reasons.length || every ? await approversFor(ctx, approve, submitterId, value.entered_by, await madeBy(ctx.ws, metricId, period)) : [];
   const approvers = await eligible(ctx, named);
   // Read before the look for an Undo, so that a task its second look asks for is not among them.
   const earlier = await roundTasks(ctx);
@@ -977,7 +997,7 @@ export async function confirmSelfCheck(ws: string, actionId: number, by: string,
   const { a, ctx } = await openSelfCheck(ws, actionId, by);
   const step = ctx.wf.config.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve");
   const latest = await latestValue(ws, a.metric_id, a.period_start);
-  if ((await approversFor(ctx, step, by, latest?.entered_by ?? null)).length) {
+  if ((await approversFor(ctx, step, by, latest?.entered_by ?? null, await madeBy(ws, a.metric_id, a.period_start))).length) {
     // onValue closes this task and asks the Approver: the value is checked as a new round.
     const log = await onValue(a.metric_id, a.period_start, by, { finish: true });
     return `Someone else can approve it now: ${log.join("; ")}.`;
@@ -1051,7 +1071,7 @@ async function roundOf(ctx: Ctx, state: PeriodState, task: { asker_id: string; e
   return {
     about, value: Number(latest?.value),
     round: {
-      ws: ctx.ws, metricId: ctx.m.id, metrics: await getMetrics(ctx.ws), step, named: await approversFor(ctx, step, about, enteredBy), index: state.approval_step ?? 0,
+      ws: ctx.ws, metricId: ctx.m.id, metrics: await getMetrics(ctx.ws), step, named: await approversFor(ctx, step, about, enteredBy, await madeBy(ctx.ws, ctx.m.id, ctx.period)), index: state.approval_step ?? 0,
       from: [about, latest?.submitter_id].filter((p): p is string => Boolean(p)), enteredBy, earlier: task.earlier_approvers ?? [],
     },
   };
@@ -1285,7 +1305,9 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   await mayStillDecide(ctx, state, a, by);
   // The same people, in the same order, as when the round started: skipping the one the round is about (also when
   // it began with an accepted Correction), not whoever submitted the latest value. Read before anything is written.
-  const named = await approversFor(ctx, approveStep(ctx.wf), from, value?.entered_by ?? null);
+  const made = await madeBy(ws, a.metric_id, a.period_start);
+  if (made.includes(by)) throw new Error("This figure is your own. Ask someone else to approve it.");
+  const named = await approversFor(ctx, approveStep(ctx.wf), from, value?.entered_by ?? null, made);
   const done = [...(a.earlier_approvers ?? []), by];
   const later = named.slice((state.approval_step ?? 0) + 1).filter((p) => !done.includes(p));
   const approver = (await eligible(ctx, later))[0];
