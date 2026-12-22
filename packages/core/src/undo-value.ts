@@ -3,6 +3,7 @@
  * there before is restored. The database decides and restores in one transaction (undo_value); this module checks the
  * Actor, says a refusal in plain words and does what follows.
  */
+import { heldPeriods } from "./workspace-data";
 import { deleteForecast, latestForecast } from "./forecast-values";
 import { visibleMetricIds } from "./access";
 import { eventForChange } from "./action-state";
@@ -105,7 +106,7 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
     if (!(await deleteForecast(ws, ahead))) throw refuse("changed");
     const left = await latestForecast(ws, metric.id, period);
     // A held figure is not told to a Guest (or anyone without a place in the Workspace).
-    const hidden = left?.held && !["owner", "admin", "member"].includes(actor.role);
+    const hidden = !["owner", "admin", "member"].includes(actor.role) && (await heldPeriods(ws, metric.id)).has(period);
     return reads ? { metric: slug, period, empty: !left, value: hidden ? null : (left?.value ?? null) } : { metric: slug, period };
   }
 

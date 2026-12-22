@@ -500,6 +500,8 @@ async function forecastSetAnswer(feed: FeedActor, g: SetGroup, metric: Metric, p
   const said = (status: "unchanged" | "recorded", detail: string): FeedItemResult => (status === "unchanged" ? { metric: g.slug, period, status, detail } : { metric: g.slug, period, status, imported: false, detail });
   if (g.empty) {
     if (!own) return said("unchanged", "The period had no set from this Feed.");
+    if (await isLocked(metric.id, period)) return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not removed." };
+    if (own.approvedBy) return said("unchanged", "Somebody approved this forecast, so it stays.");
     await withdrawForecasts(feed.workspaceId, metric.id, period, feed.feedId);
     return said("recorded", "The Feed's set was removed.");
   }

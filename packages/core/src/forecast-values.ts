@@ -263,9 +263,10 @@ export async function deleteForecast(ws: string, f: Forecast): Promise<boolean> 
 
 /** Takes away every forecast one Submitter gave for a period (a State Feed's empty set); another's stands again. */
 export async function withdrawForecasts(ws: string, metricId: number, period: string, submitterId: string): Promise<void> {
-  await closeForecastTasks(ws, metricId, period);
-  const { error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("submitter_id", submitterId);
+  // Never an approved one, also when the Approval lands while this runs.
+  const { data, error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("submitter_id", submitterId).is("approved_by", null).select("approval_action_id");
   if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
+  for (const r of data ?? []) if (r.approval_action_id !== null) await closeTask(ws, Number(r.approval_action_id));
   await recheckHeldForecasts(ws, metricId).catch((e) => console.error("A held forecast could not be asked again:", e instanceof Error ? e.message : e));
 }
 

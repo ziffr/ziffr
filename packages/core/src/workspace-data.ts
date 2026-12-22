@@ -172,11 +172,28 @@ export async function getLastValues(ws: string, metricId: number, n: number, opt
   return (await openObservations(ws, data, true)).filter((o) => !held?.has(o.period_start)).reverse();
 }
 
-/** The periods of one Metric that wait for approval or were rejected: their values stay in the record, and in no number. */
+/** The periods of one Metric that wait for approval or were rejected: their values stay in the record, and in no number.
+ * The one gate for who is told a held figure, a forecast's too (spec 0131): a period with no value yet that has a held
+ * forecast, or had an Approval asked (sent back and replaced forecasts leave only that), is held. Fails closed. */
 export async function heldPeriods(ws: string, metricId: number): Promise<Set<string>> {
-  const { data, error } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).or("state.eq.approval,rejected.eq.true");
-  if (error) throw new Error("The periods could not be read. Try again in a moment.");
-  return new Set((data ?? []).map((r) => String(r.period_start)));
+  const read = async (table: "period_states" | "forecasts" | "actions" | "observations", only?: string[]) => {
+    const out: string[] = [];
+    for (let from = 0; ; from += 1000) {
+      let q = db().from(table).select("period_start").eq("workspace_id", ws).eq("metric_id", metricId);
+      if (table === "period_states") q = q.or("state.eq.approval,rejected.eq.true");
+      if (table === "forecasts") q = q.eq("held", true);
+      if (table === "actions") q = q.eq("purpose", "approval");
+      if (only) q = q.in("period_start", only);
+      const { data, error } = await q.order("period_start").range(from, from + 999);
+      if (error) throw new Error("The periods could not be read. Try again in a moment.");
+      out.push(...(data ?? []).map((r) => String(r.period_start)));
+      if ((data ?? []).length < 1000) return out;
+    }
+  };
+  const [states, ahead, asked] = await Promise.all([read("period_states"), read("forecasts"), read("actions")]);
+  const open = [...new Set([...ahead, ...asked])];
+  const valued = new Set(open.length ? await read("observations", open) : []);
+  return new Set([...states, ...open.filter((p) => !valued.has(p))]);
 }
 
 /** These Metrics and what their series are computed from: the inputs of the Derived Metrics among them, and the parts

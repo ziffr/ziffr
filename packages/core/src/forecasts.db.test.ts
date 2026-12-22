@@ -5,7 +5,8 @@ import { setAllowedRange } from "./allowed-range-set";
 import { getThreads } from "./api";
 import type { Actor } from "./actor";
 import { db } from "./db";
-import { deleteForecasts } from "./forecast-values";
+import { heldPeriods } from "./workspace-data";
+import { deleteForecasts, withdrawForecasts } from "./forecast-values";
 import { updateMetricDetails } from "./metrics";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { recordOwnValue } from "./record-own-value";
@@ -77,6 +78,7 @@ describe("forecasts", () => {
     await record(ann, "9999");
     await approve(w.id, await task(), sara);
     await expect(undo()).rejects.toThrow(UNDO_REFUSALS.approved);
+    await withdrawForecasts(w.id, (await db().from("forecasts").select("metric_id").eq("workspace_id", w.id).limit(1).single().throwOnError()).data!.metric_id, next(), ann);
     expect(await rows()).toHaveLength(1);
   });
 
@@ -86,6 +88,15 @@ describe("forecasts", () => {
     expect(JSON.stringify(await record(gus, "2000"))).not.toMatch(/9999|9,999/);
     const left = await undoValue(w.actor(gus, "guest"), { metric: m.slug, period: next() });
     expect(left).toMatchObject({ empty: false, value: null });
+  });
+
+  it("an accepted out-of-range Correction holds the period for every reader a Guest is", async () => {
+    const { w, sara, ann, m, record } = await ranged();
+    await record(ann, "2000");
+    const action = await w.action({ metric_id: m.id, period_start: next(), asker_id: ann, assignee_id: sara });
+    const msg = (await db().from("thread_messages").insert({ workspace_id: w.id, action_id: action, author_id: ann, body: "x", correction_value: 9999, correction_status: "proposed" }).select("id").single().throwOnError()).data!;
+    await decideCorrection(w.actor(sara, "owner"), msg.id, true);
+    expect([...(await heldPeriods(w.id, m.id))]).toEqual([next()]);
   });
 
   it("are not decided by Correction by the person who entered them, either way", async () => {

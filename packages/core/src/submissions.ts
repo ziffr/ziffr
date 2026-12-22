@@ -2,7 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
-import { getMetrics } from "./workspace-data";
+import { getMetrics, heldPeriods } from "./workspace-data";
 import { assertPeriodTaken } from "./period-taken";
 import { FORECAST_PERIODS, latestPeriodTaken } from "./forecasts";
 import { closeForecastTasks, latestForecast, previewForecast, recordForecast } from "./forecast-values";
@@ -504,12 +504,10 @@ export async function guestMayNotSeeEarlier(ws: string, metricId: number, period
   const personId = Array.isArray(who) ? who[0]?.by ?? who[1] : who;
   // Fails closed: a read that fails, a sender with no id, a Contact or anyone without a membership row is told no number.
   if (!personId) return true;
-  const { data: held, error } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).or("state.eq.approval,rejected.eq.true").limit(1);
-  if (error) return true;
-  // A held forecast of the period (spec 0131) hides the same way.
-  const { data: ahead, error: unread } = await db().from("forecasts").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("held", true).limit(1);
-  if (unread) return true;
-  if (!held?.length && !ahead?.length) return false;
+  // The shared gate: held or rejected values and held forecasts alike.
+  const held = await heldPeriods(ws, metricId).catch(() => null);
+  if (!held) return true;
+  if (!held.has(period)) return false;
   const { data, error: roleError } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
   return Boolean(roleError) || !data || !["owner", "admin", "member"].includes(data.role);
 }

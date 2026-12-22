@@ -177,7 +177,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
     const open = new Map((await opened(table, ws, seen) ?? []).map((r) => [r.id, r]));
     return raw.map((r) => {
       const o = open.get(r.id);
-      return o ? { date: r[at], metric: metric(r.metric_id), period: r.period_start, value: o.value, source: r.source, yourPart: r.submitter_id === personId ? "submitted by you" : "entered by you for someone else", ...(table === "forecasts" ? { forecast: true, ...(o.note ? { note: o.note } : {}) } : {}) }
+      return o ? { date: r[at], metric: metric(r.metric_id), period: r.period_start, value: o.value, source: r.source, yourPart: r.submitter_id === personId ? "submitted by you" : "entered by you for someone else", ...(table === "forecasts" ? { forecast: true, ...(o.note && (r.entered_by ?? r.submitter_id) === personId ? { note: o.note } : {}) } : {}) }
         : hidden(r[at], fact);
     });
   };
