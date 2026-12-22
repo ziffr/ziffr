@@ -10,15 +10,16 @@ import { audit, auditOrRefuse } from "./audit-log";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { db } from "./db";
+import { assertFewEnough, byteMeter, TooMuch } from "./export-bounds";
 import { lastChanged } from "./export-changed";
 import { lastDue } from "./export-due";
 import { exportFiles, pieces, type ExportFile, type LeftOut, type MetricLine, type ValueRow } from "./export-files";
 import { offeredBeyondMembers, type ExportedOffer } from "./offered-metrics";
 import { periodEnd } from "./periods";
-import { assertManagesExports, seenByEveryMember, storedScheduledExports, type ExportFormat, type ScheduledExport } from "./scheduled-exports";
+import { assertManagesExports, METRICS_PER_EXPORT, seenByEveryMember, storedScheduledExports, type ExportFormat, type ScheduledExport } from "./scheduled-exports";
 import { EXPORT_KEEP_HOURS, EXPORT_MAX_MB, exportNumber } from "./scheduled-export-settings";
 import { settingsInEffect } from "./settings-in-effect";
-import { unapprovedTotals } from "./total-parts";
+import { readParts, unapprovedTotals } from "./total-parts";
 import { trialEnded } from "./trials";
 import type { BreakdownRow, Metric } from "./types";
 import { NOT_FINAL_STATES } from "./value-state";
@@ -45,7 +46,9 @@ export type ExportRun = {
 type RunRow = Record<string, unknown>;
 
 const REASONS = {
-  too_large: (mb: unknown) => `The files would be larger than ${mb} MB, the most one run may hold. Nothing was written. Choose fewer Metrics.`,
+  too_large: (mb: unknown) => mb
+    ? `The files would be larger than ${mb} MB, the most one run may hold. Nothing was written. Choose fewer Metrics.`
+    : "There are too many Metrics or values for one run. Nothing was written. Choose fewer Metrics.",
   withdrawn: () => "What the files would hold may no longer be given out. Nothing was kept.",
   interrupted: () => "The run stopped before it was done.",
   error: () => "Ziffr could not write the files. Try Run now, or wait for the next run.",
@@ -63,23 +66,39 @@ function toRun(r: RunRow): ExportRun {
   };
 }
 
-/** What a run may give out now of these ids: the Workspace's own Metrics every Member sees, and the Offers beyond members. */
+/** Of these Metrics of the Workspace, those a run may give out: every Member sees each, none is withheld for its inputs (ADR
+ * 0009), and every Total it is or reads is open or adds up only Metrics every Member sees. Judged over all Metrics, chosen or
+ * not. */
+async function givable(ws: string, all: readonly Metric[], ids: readonly number[]): Promise<{ ok: Set<number>; seen: Set<number> }> {
+  const seen = await seenByEveryMember(ws, all);
+  const parts = all.some((m) => m.total) ? await readParts(ws) : {};
+  const byId = new Map(all.map((m) => [m.id, m]));
+  const fine = (id: number) => {
+    const m = byId.get(id);
+    return Boolean(m) && !m!.inputs_withheld && (!m!.total || m!.total.open || (parts[id] ?? []).every((p) => seen.has(p.part)));
+  };
+  return { ok: new Set(ids.filter((id) => seen.has(id) && withInputs(all, [id]).every(fine))), seen };
+}
+
+/** What a run may give out now of these ids: the Workspace's own Metrics (givable) and the Offers beyond members. */
 async function allowedNow(ws: string, ids: number[], all: readonly Metric[]): Promise<Set<number>> {
-  const own = all.filter((m) => ids.includes(m.id));
-  const allowed = await seenByEveryMember(ws, own);
-  const foreign = ids.filter((id) => !own.some((m) => m.id === id));
+  const own = new Set(all.map((m) => m.id));
+  const allowed = (await givable(ws, all, ids.filter((id) => own.has(id)))).ok;
+  const foreign = ids.filter((id) => !own.has(id));
   if (foreign.length) for (const [id, offered] of Object.entries(await offeredBeyondMembers(ws, foreign, false))) if (offered) allowed.add(Number(id));
   return allowed;
 }
 
-/** The chosen Metrics of a Scheduled Export, its Tags resolved to the Metrics that carry them now. */
+/** The chosen Metrics of a Scheduled Export, its Tags resolved to the Metrics that carry them now; TooMuch over the most one
+ * export may hold. */
 async function chosenIds(ws: string, exp: ScheduledExport): Promise<number[]> {
   const ids = new Set(exp.metricIds);
-  if (exp.tagIds.length) {
-    const tagged = await allRows<{ metric_id: number }>((from, to) =>
-      mustRead(db().from("metric_tags").select("metric_id").eq("workspace_id", ws).in("tag_id", exp.tagIds).order("metric_id").order("tag_id").range(from, to), UNREAD));
-    for (const t of tagged) ids.add(t.metric_id);
+  for (let from = 0; exp.tagIds.length; from += 1000) {
+    const { data } = await mustRead(db().from("metric_tags").select("metric_id").eq("workspace_id", ws).in("tag_id", exp.tagIds).order("metric_id").order("tag_id").range(from, from + 999), UNREAD);
+    for (const t of data ?? []) ids.add((t as { metric_id: number }).metric_id);
+    if (ids.size > METRICS_PER_EXPORT || (data ?? []).length < 1000) break;
   }
+  if (ids.size > METRICS_PER_EXPORT) throw new TooMuch(false);
   return [...ids].sort((a, b) => a - b);
 }
 
@@ -89,7 +108,7 @@ const lines = (rows: readonly BreakdownRow[], above = ""): { label: string; valu
 
 /** The recorded, final values of the Workspace's own Metrics, as `values` rows. `seen` is what every Member sees: a Total is
  * worked out from those parts only. */
-async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<number>): Promise<ValueRow[]> {
+async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<number>, meter: (lines: readonly object[]) => void): Promise<ValueRow[]> {
   if (!shown.length) return [];
   const ids = shown.map((m) => m.id);
   const inputs = withInputs(all, ids);
@@ -114,6 +133,7 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
     const open = new Set(unapproved[m.id] ?? []);
     const spans = condensed[m.id] ?? [];
     const base = { metric: m.slug, unit: m.unit ?? "" };
+    const from = out.length;
     for (const p of series[m.slug] ?? []) {
       if (p.value === null || p.value === undefined || inCondensed(spans, p.period) || open.has(p.period) || used.some((id) => waiting.has(`${id} ${p.period}`))) continue;
       const at = used.map((id) => changed[id]?.[p.period] ?? "").sort().at(-1) ?? "";
@@ -125,6 +145,7 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
       const value = valueOfParts(m.aggregation, [partOfCondensed(c)], c.of);
       if (value !== undefined) out.push({ ...base, period_start: c.period, period_end: periodEnd(c.period, c.into), value, breakdown: "", changed_at: "" });
     }
+    meter(out.slice(from));
   }
   return out;
 }
@@ -142,33 +163,40 @@ type Built = { files: ExportFile[]; metricIds: number[]; rows: number; leftOut: 
 
 /** Writes the files of a run from what may be given out now. Records which Metrics they hold before reading a value, so that a
  * change while they are read deletes them. */
-async function build(ws: string, exp: ScheduledExport, run: Run): Promise<Built | "withdrawn"> {
+async function build(ws: string, exp: ScheduledExport, run: Run, maxBytes: number): Promise<Built | "withdrawn"> {
   const ids = await chosenIds(ws, exp);
   const all = await getMetrics(ws);
   const own = all.filter((m) => ids.includes(m.id));
-  const seen = await seenByEveryMember(ws, all);
-  const shown = own.filter((m) => seen.has(m.id));
+  const { ok, seen } = await givable(ws, all, own.map((m) => m.id));
+  const shown = own.filter((m) => ok.has(m.id));
   const foreign = ids.filter((id) => !own.some((m) => m.id === id));
   const offered = foreign.length ? await offeredBeyondMembers(ws, foreign, false) : {};
   const taken = [...shown.map((m) => m.id), ...foreign.filter((id) => offered[id])];
-  for (let at = 0; at < taken.length; at += 500) {
-    const { error } = await db().from("export_run_metrics").insert(taken.slice(at, at + 500).map((metric_id) => ({ run_id: run.id, metric_id, workspace_id: ws })));
+  const inputs = withInputs(all, shown.map((m) => m.id));
+  const held = [...new Set([...taken, ...inputs])].map((metric_id) => ({ run_id: run.id, metric_id, workspace_id: ws, exported: taken.includes(metric_id) }));
+  for (let at = 0; at < held.length; at += 500) {
+    const { error } = await db().from("export_run_metrics").insert(held.slice(at, at + 500));
     if (error) throw new Error("The run could not be written.");
   }
-  // A name is given only for a Metric that is left out for being Archived and that every Member would still see.
-  const hidden = own.filter((m) => !seen.has(m.id));
+  // A name is given only where every Member would still see the Metric were it not Archived.
+  const hidden = own.filter((m) => !ok.has(m.id));
   const named = await seenByEveryMember(ws, hidden.map((m) => ({ ...m, archived_at: null })));
   const leftOut: LeftOut[] = [
     ...hidden.map((m) => ({ metric_id: m.id, ...(named.has(m.id) ? { name: m.name } : {}), reason: m.archived_at ? "archived" as const : "not_shared" as const })),
     ...foreign.filter((id) => !offered[id]).map((metric_id) => ({ metric_id, reason: "not_offered" as const })),
   ];
-  const values = await ownValues(ws, all, shown, seen);
+  await assertFewEnough(inputs, foreign.filter((id) => offered[id]));
+  const meter = byteMeter(maxBytes);
   const metrics: MetricLine[] = shown.map((m) => ({ metric: m.slug, name: m.name, description: m.description ?? "", unit: m.unit ?? "", period: m.period, decimals: m.decimals }));
+  meter(metrics);
+  const values = await ownValues(ws, all, shown, seen, meter);
   const carried = foreign.length ? await offeredBeyondMembers(ws, foreign.filter((id) => offered[id]), true) : {};
   for (const [key, data] of Object.entries(carried)) {
     if (!data) return "withdrawn";
     const m = data as ExportedOffer;
-    values.push(...offeredValues(Number(key), m));
+    const rows = offeredValues(Number(key), m);
+    meter(rows);
+    for (const r of rows) values.push(r);
     metrics.push({ metric: `offered-${key}`, name: m.name, description: m.description ?? "", unit: m.unit ?? "", period: m.period, decimals: m.decimals });
   }
   // Judged again after reading: what was taken away meanwhile is not written.
@@ -208,10 +236,10 @@ async function start(ws: string, exp: ScheduledExport, due: Date | null, by: str
   const claim = data as { why?: string; id?: string; number?: number; created_at?: string };
   if (!claim.id) return { why: claim.why ?? "gone" };
   const run = { id: claim.id, number: claim.number!, createdAt: new Date(claim.created_at!).toISOString() };
+  const limit = exportNumber(EXPORT_MAX_MB, settings);
   try {
-    const built = await build(ws, exp, run);
+    const built = await build(ws, exp, run, limit * 1024 * 1024);
     if (built === "withdrawn") { await failRun(ws, run.id, "withdrawn"); return { runId: run.id }; }
-    const limit = exportNumber(EXPORT_MAX_MB, settings);
     const size = built.files.reduce((sum, f) => sum + f.size, 0);
     // Never cut short: over the limit nothing is stored.
     if (size > limit * 1024 * 1024) { await failRun(ws, run.id, "too_large", limit); return { runId: run.id }; }
@@ -224,6 +252,7 @@ async function start(ws: string, exp: ScheduledExport, due: Date | null, by: str
     // Something in the files was taken away while they were written.
     if (!done.data?.length) await failRun(ws, run.id, "withdrawn");
   } catch (e) {
+    if (e instanceof TooMuch) { await failRun(ws, run.id, "too_large", e.bytes ? limit : undefined); return { runId: run.id }; }
     console.error("Export Run failed:", run.id, e instanceof Error ? e.name : "unknown");
     await failRun(ws, run.id, "error");
   }
@@ -274,7 +303,7 @@ export async function openExportRunFile(workspaceId: string, runId: string, name
   const file = ((run.files as ExportRun["files"] | null) ?? []).find((f) => f.name === name);
   if (!file || (await trialEnded(workspaceId))) return null;
   const held = await allRows<{ metric_id: number }>((from, to) =>
-    mustRead(db().from("export_run_metrics").select("metric_id").eq("workspace_id", workspaceId).eq("run_id", run.id as string).order("metric_id").range(from, to), UNREAD));
+    mustRead(db().from("export_run_metrics").select("metric_id").eq("workspace_id", workspaceId).eq("run_id", run.id as string).eq("exported", true).order("metric_id").range(from, to), UNREAD));
   const ids = held.map((h) => h.metric_id);
   const allowed = await allowedNow(workspaceId, ids, await getMetrics(workspaceId));
   if (ids.length !== run.metric_count || ids.some((id) => !allowed.has(id))) {
@@ -334,7 +363,7 @@ async function sweep(now: Date): Promise<number> {
       for (let at = 0; at < runs.length; at += CHUNK) {
         const some = runs.slice(at, at + CHUNK);
         held.push(...(await allRows<{ run_id: string; metric_id: number }>((from, to) =>
-          mustRead(db().from("export_run_metrics").select("run_id, metric_id").eq("workspace_id", ws).in("run_id", some).order("run_id").order("metric_id").range(from, to), UNREAD))));
+          mustRead(db().from("export_run_metrics").select("run_id, metric_id").eq("workspace_id", ws).in("run_id", some).eq("exported", true).order("run_id").order("metric_id").range(from, to), UNREAD))));
       }
       const allowed = await allowedNow(ws, [...new Set(held.map((h) => h.metric_id))], await getMetrics(ws));
       const gone = [...new Set(held.filter((h) => !allowed.has(h.metric_id)).map((h) => h.run_id))];

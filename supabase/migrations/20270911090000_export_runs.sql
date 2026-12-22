@@ -35,11 +35,13 @@ create table export_runs (
 create index export_runs_workspace_idx on export_runs (workspace_id, created_at desc);
 create index export_runs_live_idx on export_runs (expires_at) where files_deleted_at is null;
 
--- The Metrics a run's files hold (the Workspace's own or Offered ones: no foreign key, a deleted Metric must still be found).
+-- The Metrics a run's files hold (the Workspace's own or Offered ones: no foreign key, a deleted Metric must still be found),
+-- and with `exported` false those their values are worked out from: formula inputs and the parts of Totals.
 create table export_run_metrics (
   run_id uuid not null references export_runs(id) on delete cascade,
   metric_id integer not null,
   workspace_id uuid not null references workspaces(id) on delete cascade,
+  exported boolean not null default true,
   primary key (run_id, metric_id)
 );
 create index export_run_metrics_metric_idx on export_run_metrics (metric_id);
@@ -92,6 +94,15 @@ begin
   return jsonb_build_object('id', r.id, 'number', r.number, 'created_at', r.created_at);
 end $$;
 
+-- When each period's value of these Metrics was last recorded, as [metric, period, time]: times only, one row per period.
+create function export_last_changed(p_workspace uuid, p_metric_ids integer[]) returns jsonb
+language sql stable set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_array(metric_id, period_start, at)), '[]'::jsonb) from (
+    select metric_id, period_start, max(created_at) as at from observations
+     where workspace_id = p_workspace and metric_id = any(p_metric_ids) group by metric_id, period_start
+  ) x
+$$;
+
 -- Deletes the files of these runs; the runs' rows stay and say why.
 create function drop_export_files(p_runs uuid[], p_reason text) returns void
 language plpgsql security definer set search_path = public as $$
@@ -123,16 +134,35 @@ begin
 end $$;
 create trigger export_files_go after delete or update of archived_at on metrics for each row execute function export_files_on_metric();
 
--- A Metric the Everyone Group no longer has a Share of.
+-- A Metric the Everyone Group no longer has a Share of; and, for one a run's values are worked out from, an Editor Share
+-- taken away (a Derived Metric is given out only while its owner may edit its inputs, ADR 0009).
 create function export_files_on_share() returns trigger language plpgsql security definer set search_path = public as $$
+declare still boolean;
 begin
-  if old.object_type = 'metric' and old.group_id is not null and exists (select 1 from export_run_metrics where metric_id = old.object_id)
-     and not exists (select 1 from shares s join groups g on g.id = s.group_id where s.object_type = 'metric' and s.object_id = old.object_id and g.everyone) then
+  if old.object_type <> 'metric' or not exists (select 1 from export_run_metrics where metric_id = old.object_id) then return null; end if;
+  if old.group_id is not null and not exists (select 1 from shares s join groups g on g.id = s.group_id where s.object_type = 'metric' and s.object_id = old.object_id and g.everyone) then
     perform drop_export_files(export_runs_holding(old.object_id, old.workspace_id), 'not_visible');
+  end if;
+  if old.role = 'editor' then
+    still := false;
+    if tg_op = 'UPDATE' then still := new.role = old.role and new.user_id is not distinct from old.user_id and new.group_id is not distinct from old.group_id and new.object_id = old.object_id; end if;
+    if not still then
+      perform drop_export_files((select array_agg(r.id) from export_runs r join export_run_metrics m on m.run_id = r.id
+        where m.metric_id = old.object_id and not m.exported and r.workspace_id = old.workspace_id and r.files_deleted_at is null), 'not_visible');
+    end if;
   end if;
   return null;
 end $$;
 create trigger export_files_go after delete or update on shares for each row execute function export_files_on_share();
+
+-- A Total that is closed again: what was written from parts not every Member sees goes.
+create function export_files_on_total_closed() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  perform drop_export_files(export_runs_holding(new.id, new.workspace_id), 'not_visible');
+  return null;
+end $$;
+create trigger export_files_go_closed after update on metrics for each row
+  when (old.total_opened_at is not null and new.total_opened_at is null) execute function export_files_on_total_closed();
 
 create function export_files_on_offer() returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -164,7 +194,7 @@ do $$
 declare f text;
 begin
   foreach f in array array['claim_export_run(uuid, uuid, timestamptz, text, timestamptz, integer)', 'drop_export_files(uuid[], text)', 'export_runs_holding(integer, uuid)',
-    'export_files_on_export_deleted()', 'export_files_on_metric()', 'export_files_on_share()', 'export_files_on_offer()', 'export_files_on_closed()', 'export_files_on_key_gone()'] loop
+    'export_files_on_export_deleted()', 'export_files_on_metric()', 'export_files_on_share()', 'export_files_on_offer()', 'export_files_on_closed()', 'export_files_on_key_gone()', 'export_files_on_total_closed()', 'export_last_changed(uuid, integer[])'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

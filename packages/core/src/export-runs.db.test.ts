@@ -5,14 +5,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { archiveMetric } from "./archived-metrics";
 import { db } from "./db";
 import { listExportRuns, openExportRunFile, readExportRunFile, runDueExports, runScheduledExportNow, type ExportRun } from "./export-runs";
+import { createDerivedMetric } from "./derived-metrics";
 import { deleteMetric } from "./metrics";
 import { setOfferBeyondMembers } from "./offers";
 import { createScheduledExport, deleteScheduledExport, type ScheduledExportInput } from "./scheduled-exports";
 import { workspace } from "./test/db-fixtures";
 import { must, offeredSetup } from "./test/offered-fixtures";
+import { createTotal } from "./total-changes";
 
 // A test may set the size limit to any number of bytes; everything else is read as always.
-const limit = vi.hoisted(() => ({ mb: undefined as number | undefined }));
+const limit = vi.hoisted(() => ({ mb: undefined as number | undefined, rows: undefined as number | undefined }));
+vi.mock("./metric-values-export", async (original) => {
+  const real = await original<typeof import("./metric-values-export")>();
+  return { ...real, get EXPORT_VALUE_ROWS() { return limit.rows ?? real.EXPORT_VALUE_ROWS; } };
+});
 vi.mock("./scheduled-export-settings", async (original) => {
   const real = await original<typeof import("./scheduled-export-settings")>();
   return { ...real, exportNumber: (...args: Parameters<typeof real.exportNumber>) => (args[0] === real.EXPORT_MAX_MB && limit.mb ? limit.mb : real.exportNumber(...args)) };
@@ -21,6 +27,7 @@ vi.mock("./scheduled-export-settings", async (original) => {
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   limit.mb = undefined;
+  limit.rows = undefined;
   await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
   for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
 }, 120_000);
@@ -174,6 +181,61 @@ describe("who and how long", () => {
     expect(over.reason).toContain("Nothing was written");
     expect(await stored(over.id)).toEqual([]);
     expect(await openExportRunFile(w.id, over.id, "values.csv")).toBeNull();
+  });
+});
+
+describe("what a value rests on", () => {
+  const leftOut = async (ws: string, run: ExportRun) => JSON.parse((await text(ws, run, "manifest.json"))!).left_out;
+
+  it("gives a closed Total only while every part is seen, and deletes files when a part is not or it is closed", async () => {
+    const { w, owner, a, metric } = await setup();
+    const hidden = await w.metric(owner, { name: "Secret", unit: "EUR", decimals: 1 });
+    await forEveryone(w.id, hidden.id);
+    await w.value(hidden.id, "2026-01-01", 1000);
+    const total = await createTotal(a, { name: "All", parts: [metric.id, hidden.id] });
+    await forEveryone(w.id, total.id);
+    const { id } = await createScheduledExport(a, input({ name: "T", metricIds: [total.id] }));
+    const first = await runScheduledExportNow(a, id);
+    expect(first).toMatchObject({ metrics: 1, rows: 1 });
+    expect(await text(w.id, first, "values.csv")).toContain('"2234.5"');
+    await must(db().from("shares").delete().eq("workspace_id", w.id).eq("object_id", hidden.id).eq("object_type", "metric"));
+    expect(await stored(first.id)).toEqual([]);
+    const closed = await runScheduledExportNow(a, id);
+    expect(closed).toMatchObject({ metrics: 0, rows: 0, leftOut: 1 });
+    expect(await leftOut(w.id, closed)).toEqual([{ metric_id: total.id, name: "All", reason: "not_shared" }]);
+    await must(db().from("metrics").update({ total_opened_at: new Date().toISOString() }).eq("id", total.id));
+    const open = await runScheduledExportNow(a, id);
+    expect(open).toMatchObject({ metrics: 1, rows: 1 });
+    await must(db().from("metrics").update({ total_opened_at: null }).eq("id", total.id));
+    expect(await stored(open.id)).toEqual([]);
+    expect(await openExportRunFile(w.id, open.id, "values.csv")).toBeNull();
+  }, 120_000);
+
+  it("leaves out a Derived Metric whose owner may no longer edit an input", async () => {
+    const { w, owner, a } = await setup();
+    const other = await w.person("member");
+    const source = await w.metric(other, { name: "Source" });
+    await w.value(source.id, "2026-01-01", 4321);
+    await must(db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: source.id, user_id: owner, role: "editor" }));
+    const derived = await createDerivedMetric(a, { name: "Twice", formula: `{${source.slug}} * 2` });
+    await forEveryone(w.id, derived.id);
+    const { id } = await createScheduledExport(a, input({ name: "D", metricIds: [derived.id] }));
+    const first = await runScheduledExportNow(a, id);
+    expect(await text(w.id, first, "values.csv")).toContain('"8642"');
+    await w.unshare(source.id, owner);
+    expect(await stored(first.id)).toEqual([]);
+    const next = await runScheduledExportNow(a, id);
+    expect(next).toMatchObject({ metrics: 0, rows: 0 });
+    expect(await leftOut(w.id, next)).toEqual([{ metric_id: derived.id, name: "Twice", reason: "not_shared" }]);
+  }, 120_000);
+
+  it("refuses more values than a run may read, before reading them", async () => {
+    const { w, a, metric, id } = await setup();
+    await w.value(metric.id, "2026-02-01", 5);
+    limit.rows = 1;
+    const over = await runScheduledExportNow(a, id);
+    expect(over).toMatchObject({ status: "failed", failure: "too_large", files: [] });
+    expect(over.reason).toContain("too many");
   });
 });
 
