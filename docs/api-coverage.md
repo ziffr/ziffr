@@ -557,7 +557,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `confirmExportHostKey` (export-destinations.ts): an Owner or Admin confirms the host key of the SFTP server in the app, never with an Access Key (spec 0132)
 - `removeExportDestination` (export-destinations.ts): where a Scheduled Export sends its files is set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `testExportDestination` (export-destinations.ts): where a Scheduled Export sends its files is set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
-- `readExportRunFile` (export-runs.ts): the download of a run's files through the API is ticket #3517 of spec 0132, for Access Keys made for it
+- `readExportRunFile` (export-runs.ts): the app's own download of a run's files; a program fetches them through `GET /exports/{id}/runs/{run}/files/{name}` with an Access Key that names the export (scope `exports:read`, spec 0132). The fetch is in the SDK (`exports.runs`, `exports.latest`, `exports.file`) and has no MCP tool: the scope is for programs only, never an assistant
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)
 - `tellEditorFacts` (tell.ts): what the Workflow editor shows about its Tell steps

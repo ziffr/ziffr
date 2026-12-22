@@ -2,6 +2,7 @@
 // and ending on a set day. A Guest has none (a Guest creates nothing). A key acts as its creator, with the creator's current role, and can do no more than its
 // scopes allow; it stops when it ends, when it is revoked, when its creator is no longer a member or while they are a Blocked User. Only a hash of
 // the secret is stored; the secret is shown once.
+import { storedScheduledExports } from "./scheduled-exports";
 import { track } from "./analytics";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "./db";
@@ -21,7 +22,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** A key as its creator and the workspace's Owners and Admins see it: never the secret. */
 /** `kind` is `assistant` for a connected assistant (spec 0023), whose `name` is what the assistant calls itself. */
-export type AccessKeyInfo = { id: number; name: string; prefix: string; scopes: string[]; expires_on: string; revoked: boolean; last_used_at: string | null; created_by: string; kind: "program" | "assistant"; created_at: string };
+export type AccessKeyInfo = { id: number; name: string; prefix: string; scopes: string[]; expires_on: string; revoked: boolean; last_used_at: string | null; created_by: string; kind: "program" | "assistant"; created_at: string; export_id: string | null };
 
 /** What any key the actor makes may hold, checked the same for keys made on the Team page and for assistants
  * connected by OAuth (spec 0023): never by a key, never for a Guest, never in the demo, known scopes only, never more
@@ -41,6 +42,7 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (scopes.includes("shares:propose") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can a key of yours.");
   if (scopes.includes("view-links:write") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can a key of yours.");
   if (scopes.includes("usage:read") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that reads usage figures.");
+  if (scopes.includes("exports:read") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that fetches a Scheduled Export.");
   if (scopes.includes("feeds:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that creates, renames or deletes Feeds.");
   if (scopes.includes("workflows:run") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that runs Workflows now.");
   if (scopes.includes("tags:write") && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins can make a key that renames or merges Tags.");
@@ -61,15 +63,23 @@ export async function assertKeysAllowed(workspaceId: string): Promise<void> {
   if (await isPracticeWorkspace(workspaceId)) throw new PracticeRefused("A Practice Workspace has no Access Keys, Tokens or connected assistants: nothing in it is reached from outside Ziffr.");
 }
 
+/** The one Scheduled Export a key with exports:read names, looked up in this Workspace only. */
+async function namedExport(workspaceId: string, id: unknown): Promise<string> {
+  const [found] = typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? await storedScheduledExports(workspaceId, id) : [];
+  if (!found) throw new Error("Pick the Scheduled Export the key may fetch.");
+  return found.id;
+}
+
 /** Creates a key for the actor (a signed-in person, never another key), working through the end of a day (UTC)
  * within a year. Returns the secret, which is shown this once. */
-export async function createAccessKey(actor: Actor, input: { name: string; scopes: Scope[]; expiresOn: string }): Promise<{ id: number; secret: string }> {
+export async function createAccessKey(actor: Actor, input: { name: string; scopes: Scope[]; expiresOn: string; exportId?: string }): Promise<{ id: number; secret: string }> {
   const { scopes, expires } = checkKeyRequest(actor, input.scopes, input.expiresOn);
   await assertKeysAllowed(actor.workspaceId);
+  const exportId = scopes.includes("exports:read") ? await namedExport(actor.workspaceId, input.exportId) : undefined;
   const name = String(input.name ?? "").trim().slice(0, 80) || "Unnamed key";
-  const key = await insertKey({ workspace_id: actor.workspaceId, created_by: actor.personId, name, scopes, expires_on: expires });
+  const key = await insertKey({ workspace_id: actor.workspaceId, created_by: actor.personId, name, scopes, expires_on: expires, export_id: exportId });
   // The name, scopes and end only: never the secret, its hash or its prefix.
-  await audit(actor, { kind: "access_key.created", object: { type: "access_key", id: key.id, name }, details: { scopes, expires_on: key.expires_on } });
+  await audit(actor, { kind: "access_key.created", object: { type: "access_key", id: key.id, name }, details: { scopes, expires_on: key.expires_on, ...(exportId ? { export_id: exportId } : {}) } });
   track(actor, "access_key_created", { scopes: scopes.length });
   return { id: key.id, secret: key.secret };
 }
@@ -80,10 +90,10 @@ export async function createAccessKey(actor: Actor, input: { name: string; scope
 export async function listAccessKeys(actor: Actor): Promise<AccessKeyInfo[]> {
   if (actor.key) throw new Forbidden();
   // A Feed's keys are the Feed's, listed with it (feeds.ts), not as anyone's own.
-  let q = db().from("access_keys").select("id, name, prefix, scopes, expires_on, revoked_at, last_used_at, created_by, kind, created_at").eq("workspace_id", actor.workspaceId).is("feed_id", null).order("id", { ascending: false });
+  let q = db().from("access_keys").select("id, name, prefix, scopes, expires_on, revoked_at, last_used_at, created_by, kind, created_at, export_id").eq("workspace_id", actor.workspaceId).is("feed_id", null).order("id", { ascending: false });
   if (actor.role !== "owner" && actor.role !== "admin") q = q.eq("created_by", actor.personId);
   const { data } = await q;
-  return (data ?? []).map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_on: k.expires_on, revoked: Boolean(k.revoked_at), last_used_at: k.last_used_at, created_by: k.created_by, kind: k.kind, created_at: k.created_at }));
+  return (data ?? []).map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_on: k.expires_on, revoked: Boolean(k.revoked_at), last_used_at: k.last_used_at, created_by: k.created_by, kind: k.kind, created_at: k.created_at, export_id: k.export_id }));
 }
 
 /** Revokes a key: its creator may, and the workspace's Owners may revoke any. A connected assistant's key is

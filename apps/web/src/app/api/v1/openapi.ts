@@ -18,6 +18,8 @@ type Endpoint = {
   idempotent?: boolean;
   /** The success answer's status, its schema's name in `components`, and its schema. */
   ok: { status: 200 | 201; name: string; schema: z.ZodType };
+  /** The success answer is a file (CSV or JSON bytes), not the API's JSON. */
+  file?: boolean;
   /** Answers this endpoint gives besides the ones every endpoint may give. */
   errors?: { status: number; description: string }[];
 };
@@ -764,6 +766,20 @@ const ENDPOINTS: Endpoint[] = [
     summary: "List templates",
     description: "What a key can build with: the built-in views, the team's Widget Templates and the Dashboard Templates, with their Slots and the Metrics suggested for each that the key's creator sees.",
   },
+  {
+    method: "get", path: "/exports/{id}/runs", scope: "exports:read", query: S.exportRunsQuery, ok: { status: 200, name: "ExportRunList", schema: S.ExportRunList },
+    summary: "List the runs of a Scheduled Export",
+    description: "The ready Export Runs of the ONE Scheduled Export the key names whose files are still there, oldest first, at most 200; `after` gives only newer ones. Needs the scope `exports:read`, which only an Owner or Admin can give a program's key, never an assistant; the key stops working when its creator no longer is one or the export is deleted. Any other export, or nothing to show, answers as a missing one.",
+  },
+  {
+    method: "get", path: "/exports/{id}/runs/latest", scope: "exports:read", ok: { status: 200, name: "ExportRunDetail", schema: S.ExportRunDetail },
+    summary: "Get the latest run of a Scheduled Export", description: "The newest ready run whose files are still there; not found when there is none.",
+  },
+  {
+    method: "get", path: "/exports/{id}/runs/{run}/files/{name}", scope: "exports:read", file: true, ok: { status: 200, name: "ExportFile", schema: z.string() },
+    summary: "Fetch a file of a run",
+    description: "The bytes of one file of a run (`values`, `metrics` or `manifest.json`, as the run lists them), the same at every fetch; check them against the run's SHA-256. Every fetch is written in the Audit Log. Files are kept 48 hours unless the Installation says otherwise; after that, or when something in them may no longer be given out, the file is not found.",
+  },
 ];
 
 /** Path parameters by name. */
@@ -774,10 +790,12 @@ const PATH_PARAMS: Record<string, { description: string; schema: z.ZodType }> = 
   findingId: { description: "The Finding's id.", schema: S.idParam },
   key: { description: "The Idempotency-Key the call was sent with, percent-encoded.", schema: S.IdempotencyKey },
   personId: { description: "The person's id, as GET /people lists them.", schema: S.personIdParam },
+  run: { description: "The run's number.", schema: S.runNumberParam },
+  name: { description: "The file's name, as the run lists it.", schema: S.exportFileParam },
 };
 
 /** What the `id` in a path names, by the path's first part. */
-const ID_TEXT: Record<string, string> = { "/feeds": "The Feed's id, as GET /feeds lists it.", "/alerts": "The Alert's id.", "/actions": "The Action's id.", "/workflows": "The Workflow's id.", "/snapshots": "The Snapshot's id.", "/view-links": "The View Link's id.", "/groups": "The Group's id.", "/invitations": "The invitation's id.", "/join-requests": "The request's id.", "/shares": "The request's id.", "/people": "The person's id, as GET /people lists them." };
+const ID_TEXT: Record<string, string> = { "/exports": "The Scheduled Export's id.", "/feeds": "The Feed's id, as GET /feeds lists it.", "/alerts": "The Alert's id.", "/actions": "The Action's id.", "/workflows": "The Workflow's id.", "/snapshots": "The Snapshot's id.", "/view-links": "The View Link's id.", "/groups": "The Group's id.", "/invitations": "The invitation's id.", "/join-requests": "The request's id.", "/shares": "The request's id.", "/people": "The person's id, as GET /people lists them." };
 
 /** Answers every endpoint may give. */
 const COMMON_ERRORS = [
@@ -800,9 +818,9 @@ export function openApiDocument() {
   const paths: Record<string, Record<string, unknown>> = {};
   const schemas: Record<string, unknown> = { Error: json(S.ApiErrorBody) };
   for (const e of ENDPOINTS) {
-    schemas[e.ok.name] = json(e.ok.schema);
+    if (!e.file) schemas[e.ok.name] = json(e.ok.schema);
     const parameters: unknown[] = [];
-    for (const [, name] of e.path.matchAll(/\{(\w+)\}/g)) parameters.push({ name, in: "path", required: true, description: (name === "id" && ID_TEXT["/" + e.path.split("/")[1]]) || PATH_PARAMS[name].description, schema: json(name === "id" && (e.path.startsWith("/people") || e.path.startsWith("/feeds")) ? S.personIdParam : PATH_PARAMS[name].schema, "input") });
+    for (const [, name] of e.path.matchAll(/\{(\w+)\}/g)) parameters.push({ name, in: "path", required: true, description: (name === "id" && ID_TEXT["/" + e.path.split("/")[1]]) || PATH_PARAMS[name].description, schema: json(name === "id" && e.path.startsWith("/exports") ? S.exportIdParam : name === "id" && (e.path.startsWith("/people") || e.path.startsWith("/feeds")) ? S.personIdParam : PATH_PARAMS[name].schema, "input") });
     if (e.query) {
       const q = json(e.query, "input") as { properties?: Record<string, Record<string, unknown>>; required?: string[] };
       for (const [name, schema] of Object.entries(q.properties ?? {})) {
@@ -811,7 +829,7 @@ export function openApiDocument() {
       }
     }
     if (e.idempotent) parameters.push({ name: "Idempotency-Key", in: "header", required: false, description: "A repeat with the same key and body within 24 hours gets the first answer, with `Idempotent-Replayed: true`.", schema: json(S.IdempotencyKey, "input") });
-    const responses: Record<string, unknown> = { [e.ok.status]: { description: e.ok.status === 201 ? "Taken." : "OK.", content: { "application/json": { schema: { $ref: `#/components/schemas/${e.ok.name}` } } } } };
+    const responses: Record<string, unknown> = { [e.ok.status]: { description: e.ok.status === 201 ? "Taken." : "OK.", content: e.file ? { "text/csv": { schema: { type: "string" } }, "application/json": { schema: { type: "string" } } } : { "application/json": { schema: { $ref: `#/components/schemas/${e.ok.name}` } } } } };
     // The Usage Key's endpoint hides itself: it never answers 401 or 403.
     for (const err of [...COMMON_ERRORS.filter((c) => e.scope !== "usage" || [400, 429, 500].includes(c.status)), ...(e.errors ?? [])].sort((a, b) => a.status - b.status)) {
       const prev = responses[err.status] as { description: string } | undefined;

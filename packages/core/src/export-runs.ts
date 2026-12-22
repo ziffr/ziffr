@@ -46,6 +46,8 @@ export type ExportRun = {
   files: { name: string; rows: number; size: number; sha256: string }[]; filesDeletedAt: string | null; filesDeletedReason: string | null;
   /** Where the run stands on its way to the export's storage; null when it is not pushed. */
   push: { state: "waiting" | "pushed" | "failed" | "cancelled"; attempts: number; pushedAt: string | null; problem: string | null } | null;
+  /** When a program first fetched a file of this run with an Access Key; null while none has. */
+  fetchedAt: string | null;
 };
 
 type RunRow = Record<string, unknown>;
@@ -72,6 +74,7 @@ function toRun(r: RunRow): ExportRun {
       state: r.push_state as NonNullable<ExportRun["push"]>["state"], attempts: r.push_attempts as number, pushedAt: (r.pushed_at as string | null) ?? null,
       problem: r.push_problem ? PUSH_PROBLEM_WORDS[r.push_problem as string] ?? null : null,
     } : null,
+    fetchedAt: (r.fetched_at as string | null) ?? null,
   };
 }
 
@@ -301,6 +304,36 @@ export async function listExportRuns(actor: Actor, exportId?: string): Promise<E
   const { data, error } = await query.order("created_at", { ascending: false }).order("number", { ascending: false }).limit(EXPORT_RUNS_SHOWN);
   if (error) throw new Error(UNREAD);
   return (data ?? []).map(toRun);
+}
+
+/** A Scheduled Export whose program seems to have stopped fetching: `number` is the newest run whose time ran out unfetched. */
+export type UnfetchedExport = { exportId: string; number: number; expiredAt: string };
+
+/** For the Owners' and Admins' warning (spec 0132: Ziffr shows whether each run was fetched, and warns if none has been for a
+ * while). Only exports that have a key which fetches them (not revoked; an ended one still counts, that is a common cause).
+ * Warns once a run made while such a key existed ran out of time unfetched and no run since was fetched. */
+export async function listUnfetchedExports(actor: Actor, now = new Date()): Promise<UnfetchedExport[]> {
+  assertManagesExports(actor);
+  const ws = actor.workspaceId;
+  const keys = await db().from("access_keys").select("export_id, created_at").eq("workspace_id", ws).is("revoked_at", null).not("export_id", "is", null);
+  if (keys.error) throw new Error(UNREAD);
+  const since = new Map<string, number>();
+  for (const k of keys.data ?? []) since.set(k.export_id as string, Math.min(since.get(k.export_id as string) ?? Infinity, Date.parse(k.created_at as string)));
+  const out: UnfetchedExport[] = [];
+  for (const exp of await storedScheduledExports(ws)) {
+    const from = since.get(exp.id);
+    if (from === undefined) continue;
+    const { data, error } = await db().from("export_runs").select("number, expires_at, fetched_at").eq("workspace_id", ws).eq("export_id", exp.id).eq("status", "ready").order("number", { ascending: false }).limit(EXPORT_RUNS_SHOWN);
+    if (error) throw new Error(UNREAD);
+    for (const r of data ?? []) {
+      if (r.fetched_at) break;
+      const expires = Date.parse(r.expires_at as string);
+      if (expires > now.getTime()) continue;
+      if (expires > from) out.push({ exportId: exp.id, number: r.number as number, expiredAt: r.expires_at as string });
+      break;
+    }
+  }
+  return out;
 }
 
 /** One file of a ready run of this Workspace, checked as every way out must: not expired or deleted, the Workspace still open and
