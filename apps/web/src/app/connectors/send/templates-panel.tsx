@@ -91,7 +91,14 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             <label className="flex min-h-11 items-start gap-2 text-sm"><Checkbox checked={makeKey} onCheckedChange={(v) => setMakeKey(v === true)} className="mt-0.5" /> Make a new Feed Key and show it once</label>
             {done && (
               <div className="space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
-                <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;. {tool === "make" ? "In Make: create a scenario, then the three dots, Import Blueprint. Put your Feed Key after Bearer in the Authorization header, and your number where the body says REPLACE-WITH-NUMBER." : "In n8n: Workflows, Import from file."}</p>
+                <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;. {tool === "make" ? "In Make: create a scenario, then the three dots, Import Blueprint. Put your Feed Key after Bearer in the Authorization header, and your number where the body says REPLACE-WITH-NUMBER." : "In n8n: Workflows, Import from file. Ziffr\u2019s address and the Feed are in the file; a note called Start here lists what is left."}</p>
+                {tool !== "make" && done.credential && (
+                  <ol className="list-decimal space-y-1 pl-5" aria-label="What is left to do">
+                    <li>Open the credential <strong className="break-words">{done.credential}</strong>, choose Create new credential, and paste your Feed Key as Bearer, a space and the key.</li>
+                    <li>Connect the other system: choose or create its login.</li>
+                    <li>Press Execute workflow, then switch it on.</li>
+                  </ol>
+                )}
                 {done.key && (
                   <div className="space-y-1">
                     <p>Your new Feed Key, shown this once (not in the file):</p>

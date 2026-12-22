@@ -24,7 +24,7 @@ export const MAKE_KEY_PLACEHOLDER = "Bearer REPLACE-WITH-YOUR-FEED-KEY";
 export const MAKE_VALUE_PLACEHOLDER = "REPLACE-WITH-NUMBER";
 
 /** The blueprint for these Metric slugs (the caller has checked them against the slug rule and the address). */
-export function makeFeedBlueprint({ siteUrl, metricSlugs }: { siteUrl: string; metricSlugs: string[] }) {
+export function makeFeedBlueprint({ siteUrl, metricSlugs, steps = [] }: { siteUrl: string; metricSlugs: string[]; steps?: string[] }) {
   const items = metricSlugs.map((slug) => `{"metric":${JSON.stringify(slug)},"value":${MAKE_VALUE_PLACEHOLDER}}`);
   return {
     name: "Send values to Ziffr",
@@ -52,7 +52,7 @@ export function makeFeedBlueprint({ siteUrl, metricSlugs }: { siteUrl: string; m
           data: `{"items":[${items.join(",")}]}`,
           parseResponse: false,
         },
-        metadata: { designer: { x: 0, y: 0 } },
+        metadata: { designer: { x: 0, y: 0, ...(steps.length ? { messages: [{ category: "last", severity: "warning", message: steps.join("\n") }] } : {}) } },
       },
     ],
     metadata: {
