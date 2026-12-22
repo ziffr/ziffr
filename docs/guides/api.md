@@ -159,7 +159,7 @@ A prepared mail is tried at most once and only within 24 hours: a file that cann
 
 ## Scheduled Exports
 
-A program fetches the files of a [Scheduled Export](../specs/0132-scheduled-exports.md) with a key that has the scope "Fetch a Scheduled Export" (`exports:read`). The key names **one** export, only an Owner or Admin can make it, and it stops working when its creator no longer is one or the export is deleted. Assistants are never given the scope.
+A program fetches the files of a [Scheduled Export](../specs/0132-scheduled-exports.md) with a key that has the scope "Fetch a Scheduled Export" (`exports:read`). The key names **one** export, only an Owner or Admin can make it, and it stops working when its creator no longer is one or the export is deleted. Assistants are never given the scope. It holds no other scope, and at most two files are fetched with it at the same moment.
 
 | Call | Answers |
 | --- | --- |

@@ -50,7 +50,7 @@ Two new terms (GLOSSARY): **Scheduled Export** and **Export Run**. Not a Feed (v
 
 ### Fetch by API
 
-- A new scope `exports:read`. The key names the one Scheduled Export it may read.
+- A new scope `exports:read`. The key names the one Scheduled Export it may read, and holds no other scope.
 - `GET /api/v1/exports/{id}/runs` (ready runs, `after=` a run number) and `GET /api/v1/exports/{id}/runs/{run}/files/{name}`. `runs/latest` for the newest.
 - The bytes never change between two fetches of a run.
 

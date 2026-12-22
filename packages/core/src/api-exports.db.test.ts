@@ -45,6 +45,7 @@ describe("making the key", () => {
     await expect(createAccessKey(a, { name: "x", scopes: ["exports:read"], expiresOn: inDays(30) })).rejects.toThrow(/Pick the Scheduled Export/);
     const other = await setup();
     await expect(createAccessKey(a, { name: "x", scopes: ["exports:read"], exportId: other.id, expiresOn: inDays(30) })).rejects.toThrow(/Pick the Scheduled Export/);
+    await expect(createAccessKey(a, { name: "x", scopes: ["exports:read", "metrics:read"], exportId: id, expiresOn: inDays(30) })).rejects.toThrow(/nothing else/);
     await keyFor();
     expect((await listAccessKeys(a)).map((k) => k.export_id)).toContain(id);
   });

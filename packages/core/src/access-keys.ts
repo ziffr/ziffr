@@ -32,6 +32,8 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (actor.role === "guest") throw new Forbidden("A Guest creates nothing, so no Access Keys or connected assistants.");
   const scopes = [...new Set(Array.isArray(wanted) ? wanted : [])] as Scope[];
   if (!scopes.length || !scopes.every((s) => SCOPES.includes(s))) throw new Error("Pick what the key may do.");
+  // A key that fetches a Scheduled Export does nothing else (spec 0132): it is handed to other systems and suppliers.
+  if (scopes.includes("exports:read") && scopes.length > 1) throw new Forbidden("A key that fetches a Scheduled Export does nothing else. Make another key for the rest.");
   // Approving is a person's check: an assistant's connection never holds it, whatever the request says (ticket #427).
   if (opts.assistant && scopes.some((s) => KEY_ONLY_SCOPES.includes(s))) throw new Forbidden("An assistant cannot be allowed to approve values, manage View Links or read usage figures, name who approves, share, manage groups or invite people.");
   // A key never does what its creator's role does not allow (spec 0003); the role is checked again on every call.
