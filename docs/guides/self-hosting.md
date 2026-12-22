@@ -446,7 +446,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_EXPORT_PUSH` | Pushing files to a team's storage | `true`, `false` | Whether a Scheduled Export may send its files to S3-compatible storage or an SFTP server of the team's own. Empty: allowed. |
 | `ZIFFR_EXPORT_KEEP_HOURS` | Hours the files are kept | `48` | 1 to 720. How long the files of one Export Run stay here to be fetched; then they are removed. |
 | `ZIFFR_EXPORT_MAX_MB` | Largest file, in MB | `50` | 1 to 500. A larger file is not written. Larger files need more memory and disk. |
-| `ZIFFR_EXPORT_PRIVATE_HOSTS` | Private hosts a destination may name | `minio.internal`, `sftp.internal` | Exact host names, separated by commas, that are inside this server's network and may still receive files. Every other address inside it is refused. List only names your own DNS answers. Empty: none. |
+| `ZIFFR_EXPORT_PRIVATE_HOSTS` | Private hosts a destination may name | `minio.internal,sftp.internal` | Exact host names, separated by commas, that are inside this server's network and may still receive files. Every other address inside it is refused. List only names your own DNS answers. Empty: none. |
 
 **Demo**
 
