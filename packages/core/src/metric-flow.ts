@@ -55,11 +55,18 @@ export function flowPaces(actor: Pick<Actor, "workspaceId" | "personId">, visit?
   return [own(`${person} ${visitKey(visit)}`), { key: "demo", atOnce: DEMO_AT_ONCE, perMinute: DEMO_PER_MINUTE, busyRetry: 2 }];
 }
 
-/** What one ask of an Access Key counts against: the key's own pace, apart from its creator's, so a looping program does not
- * block the creator's page. In the demo also the ceiling of the whole demo. */
-function keyPaces(actor: KeyActor): PaceLimit[] {
-  const own = { key: `key ${actor.key.id}`, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 };
-  return actor.workspaceId === DEMO_WORKSPACE_ID ? [own, { key: "demo", atOnce: DEMO_AT_ONCE, perMinute: DEMO_PER_MINUTE, busyRetry: 2 }] : [own];
+/** What all keys of one creator may ask together: a person can make many keys, so a pace per key alone bounds little. */
+const CREATOR_KEYS_AT_ONCE = 4;
+export const CREATOR_KEYS_PER_MINUTE = 90;
+
+/** What one ask of an Access Key counts against: the key's own pace and one for all its creator's keys, both apart from the
+ * creator's own, so a looping program does not block their page. In the demo also the ceiling of the whole demo. */
+export function keyPaces(actor: { workspaceId: string; personId: string; key: { id: string } }): PaceLimit[] {
+  const limits = [
+    { key: `key ${actor.key.id}`, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 },
+    { key: `keys ${actor.workspaceId} ${actor.personId}`, atOnce: CREATOR_KEYS_AT_ONCE, perMinute: CREATOR_KEYS_PER_MINUTE, busyRetry: 2 },
+  ];
+  return actor.workspaceId === DEMO_WORKSPACE_ID ? [...limits, { key: "demo", atOnce: DEMO_AT_ONCE, perMinute: DEMO_PER_MINUTE, busyRetry: 2 }] : limits;
 }
 
 /** One box of the chart. `id` means nothing outside this answer. */
