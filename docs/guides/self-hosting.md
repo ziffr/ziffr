@@ -160,7 +160,7 @@ Any host that runs a Node server works: a virtual machine behind a reverse proxy
 
 ### 5. The scheduler
 
-Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every few minutes, each with `Authorization: Bearer $ZIFFR_JOB_SECRET`. [Scheduled jobs](jobs.md) has example cron lines. Without the first, Workflows never ask anyone; without the second, the emails of the daily run and of reminders sent in bulk are never sent, and a failed email is never tried again. If you use Scheduled Exports, also call `POST /api/jobs/exports` every five minutes: it writes the files that are due and deletes those past their time (`ZIFFR_EXPORT_KEEP_HOURS`, default 48; one run holds at most `ZIFFR_EXPORT_MAX_MB`, default 50).
+Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every few minutes, each with `Authorization: Bearer $ZIFFR_JOB_SECRET`. [Scheduled jobs](jobs.md) has example cron lines. Without the first, Workflows never ask anyone; without the second, the emails of the daily run and of reminders sent in bulk are never sent, and a failed email is never tried again. If you use Scheduled Exports, also call `POST /api/jobs/exports` every five minutes: it writes the files that are due, pushes them to a team's storage and tries again after an outage, and deletes those past their time (`ZIFFR_EXPORT_KEEP_HOURS`, default 48; one run holds at most `ZIFFR_EXPORT_MAX_MB`, default 50).
 
 ### 6. The first workspace
 
