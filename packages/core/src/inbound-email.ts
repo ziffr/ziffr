@@ -194,7 +194,8 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   // A reply to a person's own Channel Test (spec 0129) is the test's, never a Delivery's reply: it counts only from the address the test went to,
   // is thanked once, and nothing in it is read as a number. Before the sender and the other limits below, which it would not pass as a Test Message.
   if (d && d.kind === "test" && d.connector === "email" && d.workspace_id !== DEMO_WORKSPACE_ID) {
-    const result = await takeChannelTestEmail(d, email.from);
+    const result = await takeChannelTestEmail(d, email);
+    if (result === "unverified") return "unverified";
     if (result === "works") {
       const address = await addressIn(d.workspace_id, d.recipient_id);
       if (address && (await claimInbound(`channel-test:${d.id}`, 1))) await sendChannelTestThanks(d.workspace_id, address, effects.transport);

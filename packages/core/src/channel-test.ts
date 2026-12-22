@@ -39,7 +39,7 @@ export type ChannelTestRow = {
 };
 
 /** A test still waiting for its reply: a wrong sender does not end it, so the right reply still counts. */
-const OPEN = ["waiting", "wrong_sender"];
+const OPEN = ["waiting", "wrong_sender", "unverified"];
 
 const THANKS_LANGUAGE = async (workspaceId: string): Promise<"en" | "de"> => {
   const { languages } = await answerReadingOf(workspaceId);
@@ -62,11 +62,13 @@ export async function startChannelTest(actor: Actor, channel: unknown): Promise<
   // The membership is read again: a Guest, or someone who left, sends nothing (the role on the Actor may be old).
   if (!(await maySendToSelf(actor.workspaceId, actor.personId))) throw new Forbidden("Guests cannot send test messages.");
   const stopped = (note: string): ChannelTestStart => ({ state: "kept", note, resetsAt: null });
-  const gap = await reasonMissing(actor.workspaceId, actor.personId, channel);
-  if (gap) return stopped(gap);
   if (!(await mayQueue(actor.workspaceId, channel, actor.personId))) return stopped(PRACTICE_HELD);
+  // The limit is claimed before anything that asks an outside service (a Teams or WhatsApp lookup), as a Test Message does,
+  // so pressing again and again costs a lookup only a few times.
   const claim = await claimSelfSend(actor.workspaceId, actor.personId, channel, "The test message could not be sent. Try again in a moment.");
   if (!claim.ok) return { state: "limited", note: limitWords(claim.limit, claim.resetsAt, Date.now(), claim.perDay), resetsAt: claim.resetsAt };
+  const gap = await reasonMissing(actor.workspaceId, actor.personId, channel);
+  if (gap) return stopped(gap);
   const [{ data: ws }, { data: me }, language] = await Promise.all([
     db().from("workspaces").select("name").eq("id", actor.workspaceId).maybeSingle(),
     db().from("profiles").select("name").eq("id", actor.personId).maybeSingle(),
@@ -101,7 +103,7 @@ export async function channelTestsOf(actor: Actor): Promise<ChannelTestRow[]> {
     // The newest test that was not ended by a newer press: a replaced test is no news.
     const t = (data ?? []).find((r) => r.channel === channel && r.state !== "replaced");
     if (!t) continue;
-    const state: ChannelTestState = (t.state === "waiting" || t.state === "wrong_sender") && Date.parse(String(t.expires_at)) <= Date.now() ? "expired" : (t.state as ChannelTestState);
+    const state: ChannelTestState = OPEN.includes(String(t.state)) && Date.parse(String(t.expires_at)) <= Date.now() ? "expired" : (t.state as ChannelTestState);
     rows.push({ channel, state, sentAt: String(t.created_at), repliedAt: t.replied_at ? String(t.replied_at) : null, address: channel === "email" ? address : null });
   }
   return rows;
@@ -128,11 +130,19 @@ export async function takeChannelTestReply(input: { workspaceId: string; personI
 
 /** The test email's reply, from the Delivery it answers: the sender must be the address the test went to. From another address the test
  * stays waiting and the row says so; the caller answers nobody. */
-export async function takeChannelTestEmail(d: { id: number; workspace_id: string; recipient_id: string }, from: string | null): Promise<"works" | "wrong_sender" | "none"> {
+export async function takeChannelTestEmail(d: { id: number; workspace_id: string; recipient_id: string }, email: { from: string | null; verified: boolean; failed?: boolean }): Promise<"works" | "wrong_sender" | "unverified" | "none"> {
+  const from = email.from;
   const { data: t } = await db().from("channel_tests").select("id").eq("workspace_id", d.workspace_id).eq("person_id", d.recipient_id).eq("channel", "email")
     .eq("delivery_id", d.id).in("state", OPEN).gt("expires_at", new Date().toISOString()).maybeSingle();
   if (!t) return "none";
   const address = await addressIn(d.workspace_id, d.recipient_id);
+  // Only mail the receiving provider vouched for confirms, as for any reply: forged mail in the person's name proves nothing. A
+  // forged-looking one is refused outright; an unvouched one leaves the test waiting and says so in the row.
+  if (email.failed) return "none";
+  if (!email.verified) {
+    await db().from("channel_tests").update({ state: "unverified" }).eq("id", t.id).in("state", OPEN);
+    return "unverified";
+  }
   if (!address || !from || from !== address.toLowerCase()) {
     // The state is shown ("Reply from <address>"); the test keeps waiting, so the right reply still counts.
     await db().from("channel_tests").update({ state: "wrong_sender" }).eq("id", t.id).in("state", OPEN);

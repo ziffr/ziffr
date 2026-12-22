@@ -15,7 +15,7 @@ import { repliesAllowed } from "./prompt-reply";
 import { callSlack, slackOn } from "./slack-api";
 import { noteSlackEventsChecked } from "./slack-setup";
 import { slackBotOfTeam, slackConnectionEnded, type SlackBot } from "./slack-connection";
-import { isSlackId, linkSlackByCode, personOfSlackUser } from "./slack-people";
+import { isSlackId, linkSlackByCode, personOfSlackUser, slackSenderOf } from "./slack-people";
 import { SLACK_BUTTONS } from "./slack-send";
 import type { SubmissionEffects } from "./submissions";
 import { approve } from "./workflow-engine";
@@ -137,9 +137,11 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
       return none(name ? "linked" : "refused");
     }
     // A plain message right after a Channel Test is its reply (spec 0129), whatever it says, and is read no further.
+    await cancelWaitingSlack(bot, user, text);
     for (const ws of bot.workspaceIds ?? [bot.workspaceId]) {
-      const person = await personOfSlackUser(ws, bot.teamId, user);
-      if (person && (await takeChannelTestReply({ workspaceId: ws, personId: person, channel: "slack" }))) {
+      // Proven as for any reply: the Slack user Slack names, linked to a member or Contact now.
+      const sender = await slackSenderOf(ws, bot.teamId, user).catch(() => null);
+      if (sender && (await takeChannelTestReply({ workspaceId: ws, personId: sender.personId, channel: "slack" }))) {
         await slackSay({ ...bot, workspaceId: ws }, channel, null, user, await channelTestThanks(ws));
         return none("replied");
       }

@@ -61,6 +61,22 @@ describe("a Channel Test by email", () => {
     expect((await channelTestsOf(w.actor(ann)))[0]!.state).toBe("works");
   });
 
+  it("does not confirm on mail the provider did not vouch for, and says so", async () => {
+    const { w, ann, mail } = await setup();
+    await startChannelTest(w.actor(ann), "email");
+    const d = (await testDelivery(w.id, ann))!;
+    const unvouched = mailReply(mail, d.reply_token!).split("\r\n").slice(1).join("\r\n");
+    expect(await receiveEmail(await parseInbound(unvouched), { transport: transport() })).toBe("unverified");
+    expect((await channelTestsOf(w.actor(ann)))[0]!.state).toBe("unverified");
+    expect(await auditRowsOf(w.id, "connector.channel_test_confirmed")).toEqual([]);
+    // Mail whose DMARC failed is refused and changes nothing; the right vouched reply still confirms.
+    const forged = mailReply(mail, d.reply_token!).replace("dmarc=pass", "dmarc=fail");
+    await receiveEmail(await parseInbound(forged), { transport: transport() });
+    expect((await channelTestsOf(w.actor(ann)))[0]!.state).toBe("unverified");
+    expect(await receiveEmail(await parseInbound(mailReply(mail, d.reply_token!)), { transport: transport() })).toBe("test");
+    expect((await channelTestsOf(w.actor(ann)))[0]!.state).toBe("works");
+  });
+
   it("ends the earlier waiting test when a new one is sent, and shows only the person's own state", async () => {
     const { w, ann, bo } = await setup();
     await startChannelTest(w.actor(ann), "email");

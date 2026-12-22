@@ -19,7 +19,7 @@ import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
 import { routeWords } from "./chat-router";
-import { cancelWaitingTeams, takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
+import { cancelWaitingTeams, takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, sendersOf as teamsSendersOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
 import { explainTeamsToPerson, explainTeamsToStranger } from "./teams-explain";
 import type { TeamsRequest } from "./teams-inbound";
@@ -220,7 +220,9 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
   // An account nobody is linked to is told only what to do about that.
   if (!links.length) return explainTeamsToStranger(request, event, activityKey, event.text);
   // A message right after the person's own Channel Test is its reply (spec 0129; a Teams chat has no threads): thanked once, read no further.
-  for (const l of links) {
+  // Only the accounts proven as for any capture (tenant, account and chat as linked now, not blocked): sendersOf.
+  for (const a of await teamsSendersOf(links, event)) {
+    const l = { workspace_id: a.workspaceId, person_id: a.personId };
     if (!(await takeChannelTestReply({ workspaceId: l.workspace_id, personId: l.person_id, channel: "teams" }))) continue;
     const destination = `${event.tenantId}:${event.userId}`;
     if (!(await heldBack(l.workspace_id, "teams", { recipientId: l.person_id, destination })) && !(await sendingHeldBack(l.workspace_id, l.person_id))) {

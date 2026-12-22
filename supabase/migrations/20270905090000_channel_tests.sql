@@ -9,14 +9,14 @@ create table channel_tests (
   channel text not null check (channel in ('email', 'slack', 'telegram', 'teams', 'whatsapp')),
   -- The Delivery that carries the test; set once it is made (the row comes first so that an email, sent at once, finds it).
   delivery_id bigint references deliveries(id) on delete set null,
-  state text not null default 'waiting' check (state in ('waiting', 'works', 'wrong_sender', 'expired', 'replaced')),
+  state text not null default 'waiting' check (state in ('waiting', 'works', 'wrong_sender', 'unverified', 'expired', 'replaced')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default now() + interval '24 hours',
   replied_at timestamptz
 );
 create index channel_tests_person on channel_tests (workspace_id, person_id, channel, created_at desc);
 -- One open test per person, Workspace and channel: a new one ends the older one first (the core does that before it writes).
-create unique index channel_tests_one_waiting on channel_tests (workspace_id, person_id, channel) where state in ('waiting', 'wrong_sender');
+create unique index channel_tests_one_waiting on channel_tests (workspace_id, person_id, channel) where state in ('waiting', 'wrong_sender', 'unverified');
 alter table channel_tests enable row level security;
 revoke all on table channel_tests from public, anon, authenticated;
 select attach_demo_guard('channel_tests');

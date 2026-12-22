@@ -48,7 +48,7 @@ export function channelTestText(channel: ChannelTestChannel, input: { firstName:
 }
 
 /** What a channel's row knows: nothing yet, a test waiting, the check mark, a reply from the wrong address, or a test that ran out. */
-export type ChannelTestState = "none" | "waiting" | "works" | "wrong_sender" | "expired";
+export type ChannelTestState = "none" | "waiting" | "works" | "wrong_sender" | "unverified" | "expired";
 
 /** What the row says under its pill for a state. `where` is how the person replies on this channel (a short phrase), `address` the
  * address the email went to (the person's own), `when` a short time already written for the person. */
@@ -60,6 +60,7 @@ export function channelRowWords(state: ChannelTestState, input: { channel: Chann
   }
   if (state === "works") return { pill: "Works", line: `Your reply arrived. Tested ${when}.`, button: "Test again" };
   if (state === "wrong_sender") return { pill: "Reply not counted", line: `A reply came from another address, so it was not counted.${address ? ` Reply from ${address}.` : ""}`, button: "Send a new test" };
+  if (state === "unverified") return { pill: "Reply not verified", line: `A reply arrived, but we could not check that it came from you, so it was not counted.${address ? ` Please reply again from ${address}.` : ""}`, button: "Send a new test" };
   if (state === "expired") return { pill: "No reply yet", line: "The test ran out after a day without a reply. Send a new one.", button: "Send a new test" };
   return { pill: "Not tested", line: "We send one short message and ask you to reply.", button: "Send a test message" };
 }
