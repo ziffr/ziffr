@@ -9,8 +9,8 @@ import { db } from "./db";
 import { DEMO_TAKES_NO_WORKSPACES, refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { recordInstallationEvent } from "./installation-admins";
 import { makeFromDemo } from "./practice-copy";
-import { switchOffPracticeWays } from "./practice-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { revokePracticeSlack } from "./slack-connection";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 /** How long a Practice Workspace may take to be made before it is taken for abandoned (its server stopped). */
@@ -65,7 +65,6 @@ export async function practiceWorkspaceIdOf(personId: string): Promise<string | 
 export async function removePracticeWorkspaceForErasure(personId: string): Promise<void> {
   const w = await own(personId);
   if (!w) return;
-  await switchOffPracticeWays({ personId, workspaceId: w.id, role: "owner" });
   await remove(personId, w.id);
   await recordInstallationEvent(personId, "practice_workspace.removed", w.id);
 }
@@ -118,6 +117,8 @@ export async function practiceWorkspaceState(actor: PracticeActor, now = new Dat
 
 /** Deletes the person's own Practice Workspace with its key and the rows made for it. Refuses any other. */
 async function remove(personId: string, workspaceId: string): Promise<void> {
+  // A Slack bot the Practice Workspace connected earlier is revoked at Slack first: once it is deleted its token cannot be opened.
+  await revokePracticeSlack(workspaceId);
   forgetWorkspaceKey(workspaceId);
   const { data, error } = await db().rpc("delete_practice_workspace", { p_workspace: workspaceId, p_person: personId });
   forgetWorkspaceKey(workspaceId);
@@ -142,6 +143,15 @@ async function build(personId: string): Promise<string> {
   }
 }
 
+/** The person's own Practice Workspace, which must be the one whose id they confirmed (a page left open from before never deletes
+ * the one made since) and not still being made. */
+async function ownConfirmed(personId: string, workspaceId: string, now: Date) {
+  const w = await own(personId);
+  if (!w || w.id !== workspaceId) throw new Forbidden(NOT_YOURS);
+  if (w.importingAt !== null && now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Practice Workspace is being made already.");
+  return w;
+}
+
 /** Makes the person's Practice Workspace as a copy of the demo and returns its id. Any person with a sign-in, one each. */
 export async function makePracticeWorkspace(actor: PracticeActor, now = new Date()): Promise<string> {
   const refused = await refusal(actor);
@@ -164,12 +174,8 @@ export async function startOverPracticeWorkspace(actor: PracticeActor, workspace
   const refused = await refusal(actor);
   if (refused) throw new PracticeWorkspaceRefused(refused);
   refuseNewWorkspaceInDemoOnly();
-  const w = await own(actor.personId);
-  // The id the person confirmed: a page left open from before never deletes the one made since.
-  if (!w || w.id !== workspaceId) throw new Forbidden(NOT_YOURS);
-  if (w.importingAt !== null && now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Practice Workspace is being made already.");
+  const w = await ownConfirmed(actor.personId, workspaceId, now);
   // Each way to oneself is switched off first, which ends its connection (a Slack token is revoked at Slack).
-  await switchOffPracticeWays({ personId: actor.personId, workspaceId: w.id, role: "owner" });
   await remove(actor.personId, w.id);
   await recordInstallationEvent(actor.personId, "practice_workspace.removed", w.id);
   const id = await build(actor.personId);
@@ -181,11 +187,7 @@ export async function startOverPracticeWorkspace(actor: PracticeActor, workspace
  * No new one is made by itself afterwards (the mark on the person stays); they may make one again. Never another's. */
 export async function deletePracticeWorkspace(actor: PracticeActor, workspaceId: string, now = new Date()): Promise<void> {
   await assertRealPerson(actor);
-  const w = await own(actor.personId);
-  // The id the person confirmed: a page left open from before never deletes the one made since.
-  if (!w || w.id !== workspaceId) throw new Forbidden(NOT_YOURS);
-  if (w.importingAt !== null && now.getTime() - Date.parse(w.importingAt) < PRACTICE_STALE_MS) throw new PracticeWorkspaceRefused("Your Practice Workspace is being made already.");
-  await switchOffPracticeWays({ personId: actor.personId, workspaceId: w.id, role: "owner" });
+  const w = await ownConfirmed(actor.personId, workspaceId, now);
   await remove(actor.personId, w.id);
   // Whatever happens next, none is made by itself again.
   await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", actor.personId);
@@ -212,4 +214,22 @@ export async function offerPracticeWorkspaceAtSignIn(actor: PracticeActor): Prom
   } catch (e) {
     console.error("A Practice Workspace was not made at sign-in:", (e as Error).message);
   }
+}
+
+/** Tables whose rows connected a Practice Workspace to a chat app; a Practice Workspace has none any more (spec 0129). */
+const CHAT_TABLES = ["slack_install_states", "slack_links", "slack_link_codes", "telegram_workspaces", "telegram_links", "telegram_link_codes", "teams_connections", "teams_links", "teams_link_codes", "whatsapp_links", "whatsapp_link_codes", "whatsapp_opt_outs", "practice_ways"] as const;
+
+/** One-off, for Practice Workspaces made before the Inbox: revokes a Slack install at Slack, then clears every chat link, code,
+ * connection and "send here" switch of every Practice Workspace. Safe to run again. Returns how many Practice Workspaces it went through. */
+export async function closeChatWaysOfPracticeWorkspaces(): Promise<number> {
+  const { data } = await db().from("workspaces").select("id").not("practice_for", "is", null).is("showcase_id", null);
+  for (const w of data ?? []) {
+    const id = w.id as string;
+    await revokePracticeSlack(id);
+    for (const table of CHAT_TABLES) {
+      const { error } = await db().from(table).delete().eq("workspace_id", id);
+      if (error) throw new Error(`${table} of a Practice Workspace could not be cleared.`);
+    }
+  }
+  return (data ?? []).length;
 }

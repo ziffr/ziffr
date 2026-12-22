@@ -23,15 +23,15 @@ async function press(name: string) {
 }
 
 describe("sample message buttons", () => {
-  it.each([["Send me a sample Prompt", "prompt", "Sent on Telegram. Reply to the message with a number."], ["Send me a Round-up", "roundup", "Sent on Telegram."], ["Send me an Alert", "alert", "Sent on Telegram."]])("%s asks for that kind", async (name, kind, said) => {
-    send.mockResolvedValue({ way: "telegram", state: "sent", note: null });
+  it.each([["Send me a sample Prompt", "prompt"], ["Send me a Round-up", "roundup"], ["Send me an Alert", "alert"]])("%s asks for that kind and says it is in the Inbox", async (name, kind) => {
+    send.mockResolvedValue({ state: "inbox", note: null });
     await press(name);
     expect(send).toHaveBeenCalledWith(kind);
-    expect(toast.success).toHaveBeenCalledWith(said);
+    expect(toast.success).toHaveBeenCalledWith("It is in your Inbox.");
   });
-  it("says why nothing was sent", async () => {
-    send.mockResolvedValue({ error: "Switch on Slack or Telegram first" });
+  it("says why nothing was made", async () => {
+    send.mockResolvedValue({ error: "Slow down a little" });
     await press("Send me an Alert");
-    expect(toast.error).toHaveBeenCalledWith("Switch on Slack or Telegram first");
+    expect(toast.error).toHaveBeenCalledWith("Slow down a little");
   });
 });

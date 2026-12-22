@@ -12,7 +12,7 @@ import { trialEnded } from "./trials";
 import { personBlockedIn } from "./user-block";
 import { assertSeesMetrics } from "./sharing";
 import { audit } from "./audit-log";
-import { isShowcaseWorkspace, PracticeRefused, SHOWCASE_REFUSED } from "./practice";
+import { isPracticeWorkspace, isShowcaseWorkspace, PracticeRefused, SHOWCASE_REFUSED } from "./practice";
 
 const DAY = 86_400_000;
 /** The stored form of a secret: its SHA-256, never the secret (kept with the key store). */
@@ -55,9 +55,10 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
 }
 
 /** Refuses a key, a connected assistant or a Feed Key for a Showcase Workspace: a secret that works from outside is a way
- * out of it (the database refuses them too). A Practice Workspace may hold keys. */
+ * out of it (the database refuses them too), and for a Practice Workspace, which has no API, MCP or Feed use (spec 0129). */
 export async function assertKeysAllowed(workspaceId: string): Promise<void> {
   if (await isShowcaseWorkspace(workspaceId)) throw new PracticeRefused(SHOWCASE_REFUSED);
+  if (await isPracticeWorkspace(workspaceId)) throw new PracticeRefused("A Practice Workspace has no Access Keys, Tokens or connected assistants: nothing in it is reached from outside Ziffr.");
 }
 
 /** Creates a key for the actor (a signed-in person, never another key), working through the end of a day (UTC)
@@ -156,6 +157,8 @@ export async function actorOfKey(k: { id: number; workspace_id: string; created_
   if (k.revoked_at || k.expires_on < today()) return null;
   // The demo has no Access Keys (its made-up people are anyone's); one that got there anyway does nothing.
   if (k.workspace_id === DEMO_WORKSPACE_ID) return null;
+  // A Practice Workspace is not reached by a key, an assistant or the API either (spec 0129): a key made there before does nothing.
+  if (await isPracticeWorkspace(k.workspace_id)) return null;
   // A trial that has ended takes nothing more, also before its keys are revoked by the cleanup (spec 0021).
   if (await trialEnded(k.workspace_id)) return null;
   if (k.feed_id) {

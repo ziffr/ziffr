@@ -11,7 +11,6 @@ import * as telegramPeople from "@ziffr/core/telegram-people";
 import * as whatsappConnection from "@ziffr/core/whatsapp-connection";
 import * as whatsappPeople from "@ziffr/core/whatsapp-people";
 import * as whatsappTemplates from "@ziffr/core/whatsapp-templates";
-import * as practiceWays from "@ziffr/core/practice-ways";
 import * as practiceSamples from "@ziffr/core/practice-samples";
 import * as practiceShow from "@ziffr/core/practice-show";
 import * as testMessage from "@ziffr/core/test-message";
@@ -43,14 +42,6 @@ export async function showPracticeMe(kind: string) {
 /** The same from Your settings: acts in the person's own Practice Workspace, whichever Workspace is open; the core checks it is theirs. */
 export async function showPracticeMeInOwn(workspaceId: string, kind: string) {
   return attempt(async () => practiceShow.showPracticeMeInOwn(await currentActor(), workspaceId, kind));
-}
-
-/** Switches a way to oneself on or off in a Practice Workspace (spec 0063; the core decides who may, and checks the way). */
-export async function setPracticeWay(way: string, on: boolean) {
-  return attempt(async () => {
-    await practiceWays.switchPracticeWay(await currentActor(), way, on === true);
-    done();
-  });
 }
 
 /** A one-time code that connects a Microsoft Teams organisation when it is sent to the bot (spec 0076; Owners and

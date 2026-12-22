@@ -379,6 +379,8 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.
   const held = await sendingHeldBack(claimed.workspace_id, claimed.recipient_id);
   if (held) return keepInOutbox(id, held);
+  // A Practice Workspace sends nothing, whether email is set up or not: its message is shown in the Inbox (spec 0129).
+  if (await isPracticeWorkspace(claimed.workspace_id)) return keepInOutbox(id, PRACTICE_HELD);
   // One reading of the settings for the whole send, so it cannot change half way.
   const settings = await settingsInEffect();
   if (claimed.workspace_id === DEMO_WORKSPACE_ID || !mailEnabled(settings)) return never("Email is not set up.");
