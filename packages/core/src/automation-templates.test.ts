@@ -808,8 +808,8 @@ describe("every Feed template meets the same contract", () => {
       });
       it("is the shared part, word for word, in the node that shapes and sends", () => {
         const finish = (name: string) => String(load(name).nodes.find((n) => n.name === "Shape values")!.parameters.jsCode).replace(/const key = '[a-z0-9-]+-'/, "const key = 'SYSTEM-'");
-        // The Attio template differs by one line on purpose: it sends a past period again (a State Feed replaces what changed).
-        const same = (text: string) => text.replace(/ \+ '-' \+ \$execution\.id;/, ";").replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
+        // The Attio template differs by two lines on purpose: it sends no Value Note, and it sends a past period again (a State Feed replaces what changed).
+        const same = (text: string) => text.replace(/const note = false &&/, "const note = true &&").replace(/ \+ '-' \+ \$execution\.id;/, ";").replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
         expect(same(finish(t.file))).toBe(finish("google-sheets-feed.json"));
       });
       it("is wired in one order: schedule, settings, what is filled, the source, figures, shape, send, check", () => {
