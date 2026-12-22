@@ -85,21 +85,21 @@ describe("Pinned Metrics", () => {
     expect(row).toMatchObject({ hasValue: false, widget: { template: "goal" } });
   });
 
-  it("draws the first pinned weekly Rating as Goals by week, naming only other weekly Goals the person may see", async () => {
+  it("draws the first pinned weekly Rating and the next pinned Rating as one Progress against target card, and the rest as Goal tiles", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
     const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
     const goal = (name: string, period: "week" | "month") => createMetric(w.actor(sara), { name, kind: "rating", scalePreset: "1-5", period } as never, effects);
     const pinned = await goal("Team mood", "week");
-    const seen = await goal("Alpha confidence", "week");
-    await goal("Secret morale", "week");
-    const monthly = await goal("Monthly mood", "month");
-    for (const id of [pinned.id, seen.id, monthly.id]) await w.share(id, ann);
+    const second = await goal("Monthly mood", "month");
+    const third = await goal("Third mood", "month");
+    const secret = await goal("Secret morale", "week");
+    for (const id of [pinned.id, second.id, third.id]) await w.share(id, ann);
     const a = w.actor(ann, "member");
-    await pinMetric(a, pinned.id);
+    for (const id of [pinned.id, second.id, third.id, secret.id]) await pinMetric(a, id).catch(() => undefined);
     const k = await keyNumbers(a);
-    expect(k.rows[0].widget.template).toBe("goals-heatmap");
-    expect(k.rows[0].goalsByWeek!.rows.map((r) => r.name)).toEqual(["Team mood", "Alpha confidence"]);
-    expect(k.rows[0].goalsByWeek!.columns).toHaveLength(5);
+    expect(k.rows.map((r) => r.widget.template)).toEqual(["progress", "goal"]);
+    expect(k.rows[0].widget).toMatchObject({ metric_ids: [pinned.id, second.id], title: "Progress against target" });
+    expect(k.rows[1].widget.metric_ids).toEqual([third.id]);
     expect(JSON.stringify(k)).not.toContain("Secret");
   });
 

@@ -119,3 +119,14 @@ describe("progressModel", () => {
     expect(out.map((r) => r.status === null)).toEqual([false, true, false]);
   });
 });
+
+describe("progressModel for Ratings", () => {
+  it("draws a Rating's latest value against its Target ('4 or better'), beside another Rating", () => {
+    const a = metric({ id: 1, slug: "a", name: "Team mood", kind: "rating", aggregation: "average", period: "week", target_min: 4 });
+    const b = metric({ id: 2, slug: "b", name: "Customer mood", kind: "rating", aggregation: "average", period: "week", target_min: 4 });
+    const [x, y] = rows([a, b], data({ a: pts(3, 4.5), b: pts(2, 3) }));
+    expect(x).toMatchObject({ name: "Team mood", status: "on" });
+    expect(y).toMatchObject({ name: "Customer mood", status: "below" });
+    expect(x.tick).not.toBeNull();
+  });
+});

@@ -8,23 +8,13 @@ import type { KeyNumber, KeyNumbers } from "@ziffr/core/home-key-numbers";
 import type { CanvasData } from "@ziffr/core/types";
 import { LinkPressed } from "@/components/link-pressed";
 import { ReadOnlyFrame } from "@/components/read-only-frame";
-import { WidgetCard } from "@/components/widget-card";
-import { GoalsHeatmapFactsView } from "@/views/goals-heatmap";
 
-/** One card. The whole card opens its Metric; in Goals by week each Goal's row opens its own. */
+/** One card. The whole card opens its Metric; the Progress against target card opens the first of its Ratings. */
 function KeyCard({ r, data }: { r: KeyNumber; data: CanvasData }) {
   return (
     <li className="relative h-[12.5rem] min-w-0" data-compact="">
-      {r.goalsByWeek ? (
-        <WidgetCard title={r.widget.title} bodyClass="px-1">
-          <GoalsHeatmapFactsView facts={r.goalsByWeek} />
-        </WidgetCard>
-      ) : (
-        <>
-          <ReadOnlyFrame widget={r.widget} data={data} />
-          <Link href={`/metrics/${encodeURIComponent(r.slug)}`} className="absolute inset-0 rounded-[var(--radius-card)]"><span className="sr-only">{r.name}</span><LinkPressed /></Link>
-        </>
-      )}
+      <ReadOnlyFrame widget={r.widget} data={data} />
+      <Link href={`/metrics/${encodeURIComponent(r.slug)}`} className="absolute inset-0 rounded-[var(--radius-card)]"><span className="sr-only">{r.name}</span><LinkPressed /></Link>
     </li>
   );
 }
