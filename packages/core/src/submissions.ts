@@ -182,9 +182,9 @@ function trackValueSubmitted(senderId: string | null, workspaceId: string, sourc
 }
 
 /** Why a forecast is not taken: it is nobody's to enter for another, and stays inside the Allowed range. */
-async function forecastGate(ws: string, metric: Metric, value: number, filled: boolean, senderId: string | null): Promise<{ outcome: "rejected_fill_in" | "rejected_out_of_range"; detail: string } | null> {
+async function forecastGate(ws: string, metric: Metric, value: number, filled: boolean, senderId: string | null | undefined): Promise<{ outcome: "rejected_fill_in" | "rejected_out_of_range"; detail: string } | null> {
   if (filled) return { outcome: "rejected_fill_in", detail: "A forecast is given by the person who submits the value, not entered for them." };
-  const outside = await forecastRefusal(ws, metric, value, senderId);
+  const outside = await forecastRefusal(ws, metric, value, senderId ?? null);
   return outside ? { outcome: "rejected_out_of_range", detail: outside } : null;
 }
 
@@ -360,7 +360,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
   const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId]);
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
-  const refused = forecast ? await forecastGate(workspaceId, metric, value, !!filled, senderId ?? null) : null;
+  const refused = forecast ? await forecastGate(workspaceId, metric, value, !!filled, senderId) : null;
   if (refused) return log({ ...base, ok: false, ...refused });
   const write = writerFor(forecast, preview, record);
   const { data, error } = await write(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
