@@ -24,6 +24,8 @@ export const SEALED_LABELS: Record<string, string> = {
   "whatsapp_connections.app_secret": "WhatsApp app secrets", "whatsapp_connections.token": "WhatsApp tokens",
   "workspace_model_keys.model_key": "Model Keys of Ask Ziffr", "ask_log.words": "Questions and answers of Ask Ziffr", "practice_inbox.content": "Inbox messages of a Practice Workspace", "ask_dialog_turns.words": "Remembered conversations of Ask Ziffr", "chat_proposals.args": "Changes Ask Ziffr proposed in chat", "chat_proposals.before": "Changes Ask Ziffr proposed in chat",
   "export_destinations.access_key_id": "Storage logins of Scheduled Exports", "export_destinations.secret_key": "Storage logins of Scheduled Exports",
+  "export_destinations.sftp_account": "Storage logins of Scheduled Exports", "export_destinations.sftp_password": "Storage logins of Scheduled Exports",
+  "export_destinations.sftp_key": "Storage logins of Scheduled Exports", "export_destinations.sftp_passphrase": "Storage logins of Scheduled Exports",
   "whatsapp_links.wa_id": "WhatsApp accounts of people", "whatsapp_links.phone": "WhatsApp numbers of people",
   "whatsapp_link_codes.wa_id": "WhatsApp accounts waiting to be confirmed", "whatsapp_link_codes.phone": "WhatsApp numbers waiting to be confirmed", "whatsapp_link_codes.digits": "Digits waiting to be sent to WhatsApp",
 };

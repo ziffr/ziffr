@@ -95,7 +95,7 @@ export const SEALED_COLUMNS = {
   whatsapp_links: ["wa_id", "phone"],
   whatsapp_link_codes: ["wa_id", "phone", "digits"],
   // A Scheduled Export's storage login (spec 0132, ticket #3518), sealed for its export by export-destinations.ts; never read back.
-  export_destinations: ["access_key_id", "secret_key"],
+  export_destinations: ["access_key_id", "secret_key", "sftp_account", "sftp_password", "sftp_key", "sftp_passphrase"],
 } as const;
 
 /** Columns sealed together with a blind index, beside the table above on purpose: the re-encryption job seals every
