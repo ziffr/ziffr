@@ -63,6 +63,14 @@ export function hrefFor(node: FlowNode, slug: string): string | null {
   }
 }
 
+/** The words about what the chart leaves out: the button that opens its list, and the note where even the list is not whole. */
+export function leftWords(flow: MetricFlow, opened: boolean): { button: string | null; note: string | null } {
+  return {
+    button: flow.more > 0 ? `And ${flow.more} more. ${opened ? "Hide" : "Show"} the list` : null,
+    note: flow.truncated ? "There is even more than this: the search stops early, so not everything is shown or listed." : null,
+  };
+}
+
 const isInput = (n: FlowNode) => n.column === 1 && n.step !== undefined;
 
 /** The inputs one step further back than each input box: what its toggle opens. */

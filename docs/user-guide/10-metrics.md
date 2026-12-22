@@ -548,7 +548,7 @@ A message with several numbers asks one question for all of them: reply "1: your
 
 Click a box to open it. On a phone the same chart is a list from top to bottom, indented step by step; a box further on says what it is fed by.
 
-You see names only for what you may see. Anything else stays as a grey box with its kind (and how many there are), so the path is never broken; it says "in another Workspace" where that applies. A Metric that is hidden from lists is marked **Hidden**. A very large chart stops at 200 boxes and says how many more there are, with links to the lists of Metrics, Dashboards and Decks. You can open the tab 30 times a minute; after that it asks you to slow down a little.
+You see names only for what you may see. Anything else stays as a grey box with its kind (and how many there are), so the path is never broken; it says "in another Workspace" where that applies. A Metric that is hidden from lists is marked **Hidden**. The chart stops at 4 steps either way and at 200 boxes. Under it, **And 37 more. Show the list** opens exactly what was left out, with the same names, links and grey boxes as the chart. Where the search itself stops early, a line says that not everything is shown or listed. You can open the tab 30 times a minute; after that it asks you to slow down a little.
 
 ## The Settings tab
 

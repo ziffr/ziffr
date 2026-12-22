@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { FlowNode, MetricFlow } from "@ziffr/core/metric-flow";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { boxText, deeperInputs, drawing, hrefFor, listSections, SIZE } from "./where-used-layout";
+import { boxText, deeperInputs, drawing, hrefFor, leftWords, listSections, SIZE } from "./where-used-layout";
 
 function Box({ node, slug, from, className }: { node: FlowNode; slug: string; /** What feeds it, said in the list where no line shows it. */ from?: string[]; className?: string }) {
   const { title, detail } = boxText(node);
@@ -77,6 +77,31 @@ export function WhereUsedChart({ flow, slug }: { flow: MetricFlow; slug: string 
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+/** "And N more" under the chart, opening the list of exactly those. They came with the chart, cut to this person the same way. */
+export function LeftOut({ flow, slug }: { flow: MetricFlow; slug: string }) {
+  const [opened, setOpened] = useState(false);
+  const { button, note } = leftWords(flow, opened);
+  return (
+    <>
+      {button && (
+        <Button type="button" variant="link" aria-expanded={opened} onClick={() => setOpened(!opened)} className="mt-3 h-auto min-h-11 justify-start px-0 text-left whitespace-normal underline">
+          {button}
+        </Button>
+      )}
+      {opened && (
+        <ul aria-label="Not in the chart" className="mt-1 grid gap-1.5 md:grid-cols-3">
+          {flow.left.map((node) => (
+            <li key={node.id}>
+              <Box node={node} slug={slug} className="h-full" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {note && <p className="mt-3 text-sm text-muted-foreground">{note}</p>}
     </>
   );
 }

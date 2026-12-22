@@ -1,15 +1,13 @@
 // The Where used tab of a Metric's page (GLOSSARY: Where used, spec 0120). Read only when the tab is opened. Everything on it is what
 // `metricFlow` cut to this person, so nothing further is read or sent (AGENTS.md rule 3).
-import Link from "next/link";
 import { Suspense } from "react";
 import type { Actor } from "@ziffr/core/actor";
 import { Refused } from "@ziffr/core/actor";
 import { metricFlow, type MetricFlow } from "@ziffr/core/metric-flow";
 import { PageCard } from "@/components/page-templates";
-import { WhereUsedChart } from "./where-used-chart";
+import { LeftOut, WhereUsedChart } from "./where-used-chart";
 
 const TITLE = "Where it comes from and where it goes";
-const MORE = [["/metrics", "Metrics"], ["/dashboards", "Dashboards"], ["/decks", "Decks"]] as const;
 
 /** The tabs this role is offered and the one that opens: a Guest gets no Where used tab (spec 0120; the core refuses them too). */
 export function tabFor<T extends string, L extends { id: T }>(all: readonly L[], asked: T, role: Actor["role"]): { tabs: readonly L[]; tab: T } {
@@ -40,13 +38,7 @@ async function Chart({ actor, metricId, slug }: { actor: Actor; metricId: number
     <PageCard title={TITLE}>
       {flow.nodes.length <= 1 && <p className="mb-3 text-sm text-muted-foreground">Nothing feeds this Metric and nothing shows it yet.</p>}
       <WhereUsedChart flow={flow} slug={slug} />
-      {flow.more > 0 && (
-        <p className="mt-3 text-sm">
-          And {flow.more} more. See the lists:{" "}
-          {MORE.map(([href, label]) => <Link key={href} href={href} className="mr-1 inline-flex min-h-11 items-center px-1 font-medium underline">{label}</Link>)}
-        </p>
-      )}
-      {flow.truncated && <p className="mt-3 text-sm text-muted-foreground">There is more than is shown here: the search stops after a few steps.</p>}
+      <LeftOut flow={flow} slug={slug} />
     </PageCard>
   );
 }

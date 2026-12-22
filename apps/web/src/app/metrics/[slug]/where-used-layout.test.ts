@@ -1,12 +1,13 @@
 import type { FlowNode, MetricFlow } from "@ziffr/core/metric-flow";
 import { describe, expect, it } from "vitest";
-import { boxText, drawing, hrefFor, listSections, SIZE, visibleNodes } from "./where-used-layout";
+import { boxText, drawing, hrefFor, leftWords, listSections, SIZE, visibleNodes } from "./where-used-layout";
 
 const node = (id: string, column: FlowNode["column"], more: Partial<FlowNode> = {}): FlowNode => ({ id, kind: "metric", column, count: 1, name: id, ...more });
 const flow: MetricFlow = {
   nodes: [node("far", 1, { step: 2 }), node("near", 1, { step: 1 }), node("asked", 1, { kind: "asked" }), node("centre", 2, { step: 0 }), node("sum", 3, { step: 1 }), node("deck", 5, { kind: "deck", link: { id: 7 } })],
   edges: [{ from: "far", to: "near" }, { from: "near", to: "centre" }, { from: "asked", to: "centre" }, { from: "centre", to: "sum" }, { from: "centre", to: "deck" }],
   more: 0,
+  left: [],
 };
 
 describe("Where used layout", () => {
@@ -34,6 +35,12 @@ describe("Where used layout", () => {
     expect(deck.x).toBeGreaterThan(sum.x);
     expect(drawn.lines.find((l) => l.key === "centre deck")!.path).toContain(" L ");
     expect(drawn.width).toBe(4 * (SIZE.width + SIZE.gap));
+  });
+
+  it("words what is left out, and says when even the list is not whole", () => {
+    expect(leftWords(flow, false)).toEqual({ button: null, note: null });
+    expect(leftWords({ ...flow, more: 37 }, false).button).toBe("And 37 more. Show the list");
+    expect(leftWords({ ...flow, more: 37, truncated: true }, true)).toEqual({ button: "And 37 more. Hide the list", note: expect.stringContaining("even more") });
   });
 
   it("indents the list by step and says what feeds a box further on", () => {
