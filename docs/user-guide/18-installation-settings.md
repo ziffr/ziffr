@@ -144,6 +144,16 @@ Where the demo has no numbers from the start of the previous Fiscal Year, or a M
 
 What the copy does not carry: images in Themes and decks, Questions, Tasks and Findings, and pinned dashboards. The dashboards, decks and Workflows are yours; the Metrics belong to whom they belong to in the demo. The numbers reach up to today as the demo's do. Where the demo is switched off here, nothing refreshes it, and the page says on which day its numbers end.
 
+### Try "All values are in"
+
+The Workflow **Monthly finance close** tells you when the month's last number is in (a [Tell step](11-workflows.md)). In it you are the only Approver, since the made-up people cannot act. To see the message:
+
+1. In your Practice Workspace, open **Revenue**, choose **Record a value**, type a number for this month and save it. Do the same for **Orders** and **Cost**.
+2. A number that is off its Target, or far from last month's, is checked first: open **Connections**, then **Inbox**, and reply `confirm` to each message that starts with "Check your value" ([Checking your own value](11-workflows.md#checking-your-own-value)).
+3. About a minute after the last of the three counts, the message **All values are in for <month>** is in the **Inbox**. It is also listed in the [Outbox](app:/connectors/outbox).
+
+A Practice Workspace made before this example came has none of it: **Start over** gets it.
+
 **Start over** deletes your Practice Workspace with everything you made or changed in it, destroys its Workspace Key and makes a fresh copy. **Delete** removes it for good and no new one is made unless you choose **Make a Practice Workspace**. Both ask you to confirm, and they can delete nothing but your own.
 
 Everyone has one, whatever their plan, and also while in a Trial Workspace; a Guest does not. It is not offered on a demo-only Installation. Only an Installation Admin can switch on the ways that send messages to yourself. It is not the demo, which everyone shares, and not a Trial Workspace, which is for trying Ziffr with your own numbers.
