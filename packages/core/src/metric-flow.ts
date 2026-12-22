@@ -13,7 +13,7 @@ import { feedChoices } from "./feeds";
 import { admitPaced, type Pace, type PaceLimit } from "./form-pace";
 import { SOURCE_LABEL } from "./format";
 import { listHeadsUps } from "./heads-ups";
-import { gatherFlow, type FlowKind, type Gathered, type GatheredNode } from "./metric-flow-gather";
+import { FLOW_STEPS, FLOW_WALK, gatherFlow, type FlowKind, type Gathered, type GatheredNode } from "./metric-flow-gather";
 import { readOfferedNames } from "./offered-metrics";
 import { offerTargetsTold } from "./offers";
 import { writeOrganisationLog } from "./organisation-log";
@@ -125,19 +125,23 @@ export function collapseUnseen(nodes: CutNode[], edges: [string, string][]): { n
   }
 }
 
-/** A grey box fed both by an Offered Metric the person is told the Offer of and by one they are not becomes two, one for each, so
- * that the shared box cannot say where the second was offered. What the two feed is split in the same way. `crossed` holds the Offers
- * behind each line that carries an Offered Metric; `nameOf` is the Workspace name for the half the person is told about. */
-export function splitByTold(nodes: CutNode[], edges: [string, string][], crossed: ReadonlyMap<string, string[]>, told: (offer: string) => boolean, nameOf: (key: string) => string | undefined): { nodes: CutNode[]; edges: [string, string][] } {
-  // What leads to each box: no Offer at all, only Offers the person is told about, or at least one they are not.
-  type Side = "plain" | "told" | "untold";
-  const led = new Set(edges.map(([, to]) => to));
-  const sides = new Map<string, Set<Side>>(nodes.map((n) => [n.key, new Set<Side>(led.has(n.key) ? [] : ["plain"])]));
-  const through = (from: string, to: string, side: Side): Side => {
+/** A grey box fed both by an Offered Metric the person is told the Offer of and by one they are not becomes several, one for each way
+ * in, so that a shared box cannot say where the untold one went. What they feed is split in the same way, and the difference is kept
+ * across later Offers. Apart from that, a grey box of another Workspace is named only when every Offer behind its lines, as drawn, is
+ * one the person is told about. Halves that are then more than `FLOW_STEPS` steps on, and what only they feed, come back in `past`.
+ * `crossed` holds the Offers behind each line that carries an Offered Metric; `told` the Workspace name of each Offer told. */
+export function splitByTold(nodes: CutNode[], edges: [string, string][], crossed: ReadonlyMap<string, string[]>, told: ReadonlyMap<string, string>): { nodes: CutNode[]; edges: [string, string][]; past: CutNode[] } {
+  // What leads to each box: the Offers crossed on the way, as told (t) or not (u), a run of the same kind written once.
+  // "" is a way in that crossed none.
+  const through = (from: string, to: string, side: string): string => {
     const offers = crossed.get(`${from}>${to}`);
     if (!offers) return side;
-    return side === "untold" || !offers.every(told) ? "untold" : "told";
+    const flag = offers.every((id) => told.has(id)) ? "t" : "u";
+    // The length is bounded so that Offers going round in a circle end too.
+    return side.endsWith(flag) ? side : side.slice(0, 7) + flag;
   };
+  const led = new Set(edges.map(([, to]) => to));
+  const sides = new Map<string, Set<string>>(nodes.map((n) => [n.key, new Set<string>(led.has(n.key) ? [] : [""])]));
   for (let grew = true; grew; ) {
     grew = false;
     for (const [from, to] of edges) {
@@ -148,30 +152,52 @@ export function splitByTold(nodes: CutNode[], edges: [string, string][], crossed
       }
     }
   }
-  const split = new Set(nodes.filter((n) => n.unseen && sides.get(n.key)!.has("told") && sides.get(n.key)!.has("untold")).map((n) => n.key));
-  if (!split.size) return { nodes, edges };
-  const half = (key: string, side: Side) => (split.has(key) && side === "untold" ? `${key}#untold` : key);
-  const lines = new Map<string, [string, string]>();
+  const split = new Set(nodes.filter((n) => n.unseen && [...sides.get(n.key)!].filter(Boolean).length > 1).map((n) => n.key));
+  const half = (key: string, side: string) => (split.has(key) ? `${key}#${side}` : key);
+  const lines = new Map<string, { line: [string, string]; offers?: string[] }>();
   for (const [from, to] of edges)
     for (const side of sides.get(from)!) {
       const line: [string, string] = [half(from, side), half(to, through(from, to, side))];
-      lines.set(line.join(">"), line);
+      lines.set(line.join(">"), { line, offers: crossed.get(`${from}>${to}`) });
     }
-  const halves = nodes.flatMap((n) => {
-    if (!split.has(n.key)) return [n];
-    const unnamed = { ...n };
-    delete unnamed.workspaceName;
-    const name = nameOf(n.key);
-    return [{ ...unnamed, ...(n.elsewhere && name !== undefined ? { workspaceName: name } : {}) }, { ...unnamed, key: `${n.key}#untold` }];
-  });
-  // A half is as many steps on as what leads to it, not as what led to the whole box.
+  const halves = nodes.flatMap((n) => (split.has(n.key) ? [...sides.get(n.key)!].map((side) => ({ ...n, key: half(n.key, side) })) : [{ ...n }]));
   const byKey = new Map(halves.map((n) => [n.key, n]));
-  const stepped = halves.filter((n) => n.step !== undefined && split.has(n.key.replace("#untold", ""))).sort((a, b) => a.step! - b.step!);
-  for (const n of stepped) {
-    const before = [...lines.values()].flatMap(([from, to]) => (to === n.key ? [byKey.get(from)!.step ?? 0] : []));
-    if (before.length) n.step = 1 + Math.min(...before);
+  // The Offers into its Workspace behind each box's lines: a line that carries an Offered Metric has its own, a line inside a
+  // Workspace hands on what led to its source. An Offer's own box lies in another Workspace and takes nothing over.
+  const behind = new Map<string, Set<string>>(halves.map((n) => [n.key, new Set<string>()]));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const { line: [from, to], offers } of lines.values()) {
+      if (byKey.get(to)!.kind === "offer") continue;
+      const into = behind.get(to)!;
+      for (const id of offers ?? behind.get(from)!) if (!into.has(id)) { into.add(id); grew = true; }
+    }
   }
-  return { nodes: halves, edges: [...lines.values()] };
+  for (const n of halves) {
+    const offers = [...behind.get(n.key)!];
+    if (n.unseen && n.elsewhere && offers.length && offers.every((id) => told.has(id))) n.workspaceName = told.get(offers[0]);
+  }
+  // A half is as many steps on as what leads to it, not as what led to the whole box. Steps only rise, and a rise is handed on.
+  const feeders = new Map<string, string[]>();
+  for (const { line: [from, to] } of lines.values()) feeders.set(to, [...(feeders.get(to) ?? []), from]);
+  for (let rose = split.size > 0; rose; ) {
+    rose = false;
+    for (const n of halves) {
+      if (n.column !== 3 || n.step === undefined || !feeders.has(n.key)) continue;
+      const step = Math.min(FLOW_WALK, 1 + Math.min(...feeders.get(n.key)!.map((k) => byKey.get(k)!.step ?? 0)));
+      if (step > n.step) { n.step = step; rose = true; }
+    }
+  }
+  const past = new Set(halves.filter((n) => n.column === 3 && n.step !== undefined && n.step > FLOW_STEPS).map((n) => n.key));
+  for (let size = -1; past.size && size !== past.size; ) {
+    size = past.size;
+    for (const [to, from] of feeders) if (from.every((k) => past.has(k))) past.add(to);
+  }
+  return {
+    nodes: halves.filter((n) => !past.has(n.key)),
+    edges: [...lines.values()].map((l) => l.line).filter(([a, b]) => !past.has(a) && !past.has(b)),
+    past: halves.filter((n) => past.has(n.key)),
+  };
 }
 
 const numbered = (box: CutNode, id: string): FlowNode => {
@@ -394,10 +420,8 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   // The one cut of a gathered thing, drawn or only listed.
   const cutOne = (n: GatheredNode): CutNode => {
     const shown = show(n);
-    // A box of another Workspace says which only when every Offer behind its lines is one the person is told about: one that is not
-    // would otherwise say where that Offer went.
-    const told = n.via?.length && n.via.every((id) => offers.has(id)) ? n.via[0] : undefined;
-    const away = !own(n) ? { elsewhere: true as const, ...(told === undefined ? {} : { workspaceName: offers.get(told) }) } : {};
+    // Which Workspace a nameless box is in is decided afterwards, from the lines that remain (`splitByTold`).
+    const away = !own(n) ? { elsewhere: true as const } : {};
     return { key: n.key, kind: n.kind, column: n.column, ...(n.step === undefined ? {} : { step: n.step }), count: 1, ...away, ...(shown ?? { unseen: true as const }) };
   };
   // Another person's Analysis Canvas is their private working set: no box at all, not even a grey one.
@@ -412,10 +436,9 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     edges.push([`metric:${centre.id}`, "heads-up"]);
   }
 
-  const via = new Map(graph.nodes.map((n) => [n.key, n.via]));
-  const split = splitByTold(nodes, edges, graph.crossed, (id) => offers.has(id), (key) => offers.get(via.get(key)?.find((id) => offers.has(id)) ?? ""));
+  const split = splitByTold(nodes, edges, graph.crossed, offers);
   const collapsed = collapseUnseen(split.nodes, split.edges);
-  return { ...boundFlow(collapsed.nodes, collapsed.edges, graph.far.map(cutOne)), ...(graph.truncated ? { truncated: true as const } : {}) };
+  return { ...boundFlow(collapsed.nodes, collapsed.edges, [...graph.far.map(cutOne), ...split.past]), ...(graph.truncated ? { truncated: true as const } : {}) };
 }
 
 const STRUCTURE_REFUSED = "Only an Organisation Admin may do that.";

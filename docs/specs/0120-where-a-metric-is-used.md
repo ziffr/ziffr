@@ -81,8 +81,8 @@ Other rules:
 
 2026-12-22, later:
 
-6. **Other people's Alerts** are left out entirely, in every view: no box, no count, no line. Only your own Alerts are on your chart. A grey box for them told a Workspace that offers a Metric how many Alerts the receiver had set on it. This replaces what answer 2 said of them.
-7. **Grey boxes and Offers:** a grey box is never fed both by an Offered Metric the reader is told the Offer of and by one they are not. It is split in two, one for each, and so is what the two feed, so a shared box cannot show where the second was offered.
+6. **Other people's Alerts** are left out entirely, in every view: no box, no count, no line. Only your own Alerts in the Workspace you are looking from are on your chart: your own Alert in another Workspace would be a box that says an Offer went there. A grey box for them told a Workspace that offers a Metric how many Alerts the receiver had set on it. This replaces what answer 2 said of them.
+7. **Grey boxes and Offers:** a grey box is never fed both by an Offered Metric the reader is told the Offer of and by one they are not. It is split, one box for each way in, and so is what they feed, also across later Offers, so a shared box cannot show where the second was offered. A half that is then more than 4 steps on is listed as left out, with what only it feeds. A grey box in another Workspace is named only when every Offer behind the lines drawn into it is one the reader is told about.
 
 ## Checked against `main`, 2026-12-22
 
