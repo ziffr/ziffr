@@ -96,6 +96,12 @@ describe("a Channel Test by email", () => {
 });
 
 describe("who may start one, and what counts as the reply", () => {
+  it("refuses a Practice Workspace: it is closed", async () => {
+    const w = await workspace("Practice", { practice: true }); cleanups.push(w.cleanup);
+    // Refused before anything about the person is read.
+    await expect(startChannelTest({ personId: "t-someone", workspaceId: w.id, role: "owner" }, "email")).rejects.toBeInstanceOf(Forbidden);
+  });
+
   it("refuses a Guest, an Access Key and a made-up channel, and the demo", async () => {
     const { w, ann, guest } = await setup();
     await expect(startChannelTest(w.actor(guest), "email")).rejects.toBeInstanceOf(Forbidden);

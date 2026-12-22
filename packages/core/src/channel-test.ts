@@ -3,8 +3,7 @@
 // show a check mark: the channel reaches them and they reach Ziffr.
 // Security: like a Test Message this makes Ziffr message a person on a person's press, so it reaches nobody else. No input names
 // a recipient, an address or an account: the recipient is the acting person, and the text is fixed words with their first name.
-// Never through an Access Key, in the demo or for a Guest. The send goes the normal way (Outbox, held-back rules, blocks, Practice
-// Workspace rules) and counts in the Test Message limit. A reply counts only from the person's own linked account (an email: the
+// Never through an Access Key, in the demo, in a Practice Workspace (closed: nothing reaches a channel) or for a Guest. The send goes the normal way (Outbox, held-back rules, blocks) and counts in the Test Message limit. A reply counts only from the person's own linked account (an email: the
 // address the test went to), on that channel, in that Workspace, within a day; it is consumed by the test and never read as a
 // number. A person reads only their own channels' state: a channel is about one person's account, so the page asks through
 // `channelTestsOf`, which takes the acting person and returns nobody else's. The Audit Log keeps the channel, never an address.
@@ -14,7 +13,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { deliverTest } from "./deliveries";
 import { addressIn, brandedParts, mailOn, sendMail, type MailTransport } from "./mail";
-import { mayQueue, PRACTICE_HELD } from "./practice";
+import { isPracticeWorkspace } from "./practice";
 import { reachOf } from "./prompt-reach";
 import { teamsSends } from "./teams-send";
 import { whatsAppSends } from "./whatsapp-send";
@@ -57,12 +56,13 @@ export async function startChannelTest(actor: Actor, channel: unknown): Promise<
   if (actor.key) throw new Forbidden();
   refuseInDemo(actor);
   // Loaded here, not at the top: the inbound code of every channel imports this file, and the send path imports those in turn.
+  // A Practice Workspace is closed: nothing in it reaches a real channel, so there is nothing to test.
+  if (await isPracticeWorkspace(actor.workspaceId)) throw new Forbidden("A Practice Workspace sends nothing, so there is no channel to test.");
   const { claimSelfSend, maySendToSelf, selfSendOutcome } = await import("./internal/self-send");
   if (!isChannelTestChannel(channel)) throw new Forbidden("Choose email, Slack, Telegram, Teams or WhatsApp.");
   // The membership is read again: a Guest, or someone who left, sends nothing (the role on the Actor may be old).
   if (!(await maySendToSelf(actor.workspaceId, actor.personId))) throw new Forbidden("Guests cannot send test messages.");
   const stopped = (note: string): ChannelTestStart => ({ state: "kept", note, resetsAt: null });
-  if (!(await mayQueue(actor.workspaceId, channel, actor.personId))) return stopped(PRACTICE_HELD);
   // The limit is claimed before anything that asks an outside service (a Teams or WhatsApp lookup), as a Test Message does,
   // so pressing again and again costs a lookup only a few times.
   const claim = await claimSelfSend(actor.workspaceId, actor.personId, channel, "The test message could not be sent. Try again in a moment.");

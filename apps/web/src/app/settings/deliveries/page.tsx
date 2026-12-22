@@ -31,6 +31,7 @@ import { SendChoices } from "./form";
 import { QuickAddAddress } from "./quick-add-address";
 import { ChannelTest } from "@/app/connectors/channel-test";
 import { channelTestsOf } from "@ziffr/core/channel-test";
+import { isPracticeWorkspace } from "@ziffr/core/practice";
 
 const BUTTON = cn(buttonVariants({ variant: "outline" }), "max-md:min-h-11");
 const ROW = "flex min-h-14 items-center justify-between gap-3 py-2 text-sm";
@@ -75,7 +76,7 @@ export default async function ChannelsPage() {
     whatsapp: { on: whatsapp.team, linked: whatsapp.mine },
   });
   // Each channel the person can use gets its test button, with only their own state (not in the demo, not for a Guest).
-  const tests = demo || actor.role === "guest" ? null : await channelTestsOf(actor);
+  const tests = demo || actor.role === "guest" || (await isPracticeWorkspace(actor.workspaceId)) ? null : await channelTestsOf(actor);
   const usable = channels.filter((c) => c.state === "connected").map((c) => c.id);
   // A Guest and the demo have no Personal Webhooks.
   const hooks = demo || actor.role === "guest" ? null : await listOwnPersonalWebhooks(actor);
