@@ -82,13 +82,14 @@ curl "https://your-ziffr.example/api/v1/feed?limit=100" \
   "name": "CRM",
   "year_start_month": 1,
   "metrics": {
-    "items": [{ "slug": "pipeline-value", "name": "Pipeline value", "period": "week", "unit": "€", "format": "currency", "decimals": 0, "current": "2026-11-23", "due_working_days": 2, "filled": ["2026-11-09", "2026-11-16"] }],
+    "items": [{ "slug": "pipeline-value", "name": "Pipeline value", "period": "week", "unit": "€", "format": "currency", "decimals": 0, "current": "2026-11-23", "due_working_days": 2, "figure": null, "filled": ["2026-11-09", "2026-11-16"] }],
     "next": null
   }
 }
 ```
 
 - `current` is the running period as Ziffr counts it, on its server's clock (normally UTC). Use it rather than your own.
+- `figure` is the short text a person set for this Feed and this Metric under **Who submits** (see the [feeds guide](feeds.md)), or `null`.
 - `filled` holds at most the latest 1,000 periods. A period with a value that waits for approval counts as filled.
 - `limit` is 1 to 100 (50 if left out). When `next` is not null, ask again with `&cursor=` and that value.
 - A Metric that is missing here does not have the Feed under **Who submits**, has its API Source off, or takes no values (it is calculated, or a Total).

@@ -13,7 +13,7 @@ const rows: UsageRow[] = [
   { day: "2026-11-03", signups: 4, people: 13, values_web: 0 },
 ];
 
-const metric = (slug: string, over: Partial<FeedMetric> = {}): FeedMetric => ({ slug, name: slug, period: "month", unit: "", format: "number", decimals: 0, current: "2026-11-01", due_working_days: null, filled: [], ...over });
+const metric = (slug: string, over: Partial<FeedMetric> = {}): FeedMetric => ({ slug, name: slug, period: "month", unit: "", format: "number", decimals: 0, current: "2026-11-01", due_working_days: null, filled: [], figure: null, ...over });
 function fakeZiffr(metrics: FeedMetric[]) {
   const sent: FeedItem[] = [];
   return {

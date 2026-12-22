@@ -34,6 +34,8 @@ A flow that fills "the last ended period" of any Metric (day, week, month, quart
 
 The Pipedrive template (`pipedriveForecast` in `generate.mjs`, `code/pipedrive-figures.js`, `code/pipedrive-questions.js`) follows it with two fixed paged reads instead of one read for each question: Pipedrive cannot group, so `Questions` only says from when to list won deals (two days before the earliest day a `closed` figure needs) and open deals, and `Figures` does the adding up. Its table names only the figures it reads (`closed`, `pipeline`); a figure it does not know stops the run.
 
+The Zoho CRM template (`zohoForecast` in `generate.mjs`, `code/zoho-figures.js`, `code/crm-zoho-questions.js`) is the first on this pattern: `Pick periods`, `Questions` (one COQL query for each distinct question), one `Read totals` request for each, and `Figures`, which works out each Metric's value and ends in `runReport`.
+
 ## What a crash looks like
 
 Ziffr dies half way through a batch of 40 values, after taking 34.

@@ -1578,6 +1578,7 @@ For a Feed Key only (spec 0012): the Feed's name and the Metrics it submits to t
 | `metrics.items[].current` | string | yes | The current period's first day as Ziffr counts it; earlier periods are one period apart from it. |
 | `metrics.items[].due_working_days` | integer or null | yes | Working days after a period ends by which its value is due, if its Workflow sets one. |
 | `metrics.items[].filled` | array of string | yes | First days of the periods that already have a value, oldest first: at most the latest 1,000. |
+| `metrics.items[].figure` | string or null | yes | The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of small letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query. |
 | `metrics.next` | string or null | yes | Pass as `cursor` for the next page; null on the last page. |
 
 **Errors**
