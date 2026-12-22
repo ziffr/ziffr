@@ -112,13 +112,13 @@ async function sightsOfMany(actor: Actor, asks: readonly { metricId: unknown; pe
   if (!sent.size) return out;
   const ids = [...sent.keys()];
   const periods = [...new Set([...sent.values()].flatMap((x) => [...x.asked]))];
+  const rows = await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("observations").select("id, metric_id, period_start, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).in("metric_id", ids).in("period_start", periods).order("created_at").order("id").range(from, to), "The values could not be read."));
   // A Guest is never shown a value waiting for approval or rejected, nor a note's sight of it (AGENTS.md rule 3, spec 0107).
-  const [rows, held] = await Promise.all([
-    allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("observations").select("id, metric_id, period_start, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).in("metric_id", ids).in("period_start", periods).order("created_at").order("id").range(from, to), "The values could not be read.")),
-    actor.role === "guest"
-      ? allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", ids).or("state.eq.approval,rejected.eq.true").order("metric_id").order("period_start").range(from, to), "The periods could not be read. Try again in a moment."))
-      : Promise.resolve([]),
-  ]);
+  // The order matters: what is held is read AFTER the values, never beside them. A value sent for approval between the two reads
+  // is then already held when we ask; read first or together, it could pass as published.
+  const held = actor.role === "guest"
+    ? await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", ids).or("state.eq.approval,rejected.eq.true").order("metric_id").order("period_start").range(from, to), "The periods could not be read. Try again in a moment."))
+    : [];
   const hidden = new Set(held.map((r) => noteKey(Number(r.metric_id), String(r.period_start))));
   for (const o of (await openRows("observations", ws, rows)) as Record<string, unknown>[]) {
     const x = sent.get(Number(o.metric_id));
