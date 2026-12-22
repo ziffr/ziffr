@@ -868,6 +868,41 @@ const attioForecast = () => {
 };
 
 
+/** The shared period helper (helpers/periods.js), the text every period-aware Code node starts with. */
+const PERIODS_HELPER = helpers("periods");
+/** The Settings every flow on the period helper carries (spec 0130): the time zone "ended" is counted in, the closing window and how many earlier empty periods to take. */
+const PERIOD_SETTINGS = [["timeZone", "UTC"], ["closingDays", "2"], ["lookback", "1"]];
+/** The paged reader of the Feed's Metrics: `GET /api/v1/feed`, every page of 100, each with its slug, period, current, filled and figure. Returns the node's name. */
+function feedReader(w, x, y) {
+  const read = w.http("What is filled", "GET", FEED_BASE, FEED_CRED, x, y, { query: [["limit", "100"]] });
+  // The Feed answers a cursor in metrics.next; the next request sends it back, and the last page has none.
+  read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.metrics.next }}", limitPagesFetched: true, maxRequests: 50 } } };
+  return read.name;
+}
+/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods" (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table, `fallback` its old slug settings. */
+function periodNodes(w, x, y, { figures = {}, fallback = {} } = {}) {
+  const reader = feedReader(w, x, y);
+  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: JSON.stringify(fallback) }), x + 220, y);
+  return [reader, "Pick periods"];
+}
+/** The closing node: the run's report, which fails a run that sent nothing and skipped nothing with a reason. */
+function reportNode(w, x, y) { return w.code("Run report", fill(code("feed-report"), { PERIODS: PERIODS_HELPER }), x, y).name; }
+/** A small workflow made only to test the helper (never written to docs/automations): the settings, the paged reader, "Pick periods" and the report. */
+export function periodTestFlow() {
+  const w = new WF("period-test", "Period helper test");
+  w.add("Every day at 6", "n8n-nodes-base.scheduleTrigger", { rule: DAILY_AT_6_RULE }, 0, 300, 1.2);
+  w.timezone = "UTC";
+  w.settings([["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ...PERIOD_SETTINGS], 220, 300);
+  const [reader, pick] = periodNodes(w, 440, 300, { figures: { closed: { kind: "range", keys: { owner: "^[0-9]+$" } }, pipeline: { kind: "snapshot" } } });
+  const report = reportNode(w, 880, 300);
+  const chain = ["Every day at 6", "Settings", reader, pick, report];
+  for (let i = 0; i + 1 < chain.length; i++) w.link(chain[i], chain[i + 1]);
+  return w;
+}
+const DAILY_AT_6_RULE = { interval: [{ triggerAtHour: 6 }] };
+/** The files kept next to the generator (never in docs/automations): the fixture flow the period test builds on. */
+export function generateFixtures() { return { "fixtures/period-test-flow.json": JSON.stringify(periodTestFlow().file(), null, 2) + "\n" }; }
+
 const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, ANY];
 
 export function generate() {
@@ -897,6 +932,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try { have = readFileSync(new URL(file, dir), "utf8"); } catch { /* missing */ }
     if (have === text) continue;
     if (check) { console.error(`docs/automations/${file} differs from the generator's output`); bad++; } else writeFileSync(new URL(file, dir), text);
+  }
+  for (const [file, text] of Object.entries(generateFixtures())) {
+    let have = "";
+    try { have = readFileSync(new URL(file, here), "utf8"); } catch { /* missing */ }
+    if (have === text) continue;
+    if (check) { console.error(`scripts/automation-templates/${file} differs from the generator's output`); bad++; } else writeFileSync(new URL(file, here), text);
   }
   if (bad) { console.error("Run: node scripts/automation-templates/generate.mjs"); process.exit(1); }
 }
