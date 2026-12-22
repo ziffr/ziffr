@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
 import { closePeriod } from "./workflow-engine";
-import { periodTimeline, workflowPeriods } from "./period-timeline";
+import { periodTimeline, periodTimelineAbout, periodTimelinesAbout, timelineContext, workflowPeriods } from "./period-timeline";
 import { saveWorkflow } from "./workflows";
 import { opened, workspace } from "./test/db-fixtures";
 
@@ -59,6 +59,20 @@ afterAll(async () => { await w.cleanup(); });
 const nameOf = async (id: string) => String((await db().from("profiles").select("name").eq("id", id).single()).data!.name);
 const owner = () => w.actor(sara, "owner");
 const ben_ = () => w.actor(ben, "member");
+
+describe("periodTimelinesAbout", () => {
+  it("gives every viewer each period exactly as it is given alone, though they are read together", async () => {
+    const pairs = [PERIOD, "2026-11-09", "2026-11-23"].map((period) => ({ workflowId, period }));
+    for (const actor of [owner(), ben_(), w.actor(mia, "member")]) {
+      const ctx = await timelineContext(actor);
+      const alone = [];
+      for (const p of pairs) alone.push(await periodTimelineAbout(actor, p.workflowId, p.period, ctx));
+      expect(await periodTimelinesAbout(actor, pairs, ctx)).toEqual(alone);
+    }
+    // Another person's context is never used.
+    await expect(periodTimelinesAbout(ben_(), pairs, await timelineContext(owner()))).rejects.toThrow(Forbidden);
+  });
+});
 
 describe("periodTimeline", () => {
   it("orders what happened, groups what is close together and counts values in", async () => {
