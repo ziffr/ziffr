@@ -7,20 +7,20 @@
     "ink": "#1C1B18",
     "muted": "#625F55",
     "rule": "#E3E1D9",
-    "accent": "#2457C5",
+    "accent": "#2F4A73",
     "data": [
-      "#2457C5",
+      "#2F4A73",
       "#7A7466",
-      "#B06A0A",
-      "#7B52A8",
-      "#0F7391"
+      "#946524",
+      "#6D5A8C",
+      "#3B7378"
     ],
-    "good": "#23704A",
-    "bad": "#B3261E",
+    "good": "#327652",
+    "bad": "#953F2C",
     "band": "#E9E7E0",
     "cover": "#1C1B18",
     "coverText": "#F4F3EF",
-    "coverAccent": "#7FA6F0",
+    "coverAccent": "#8EA8D0",
     "soft": "#DFE8F8"
   },
   "fonts": {
@@ -36,20 +36,20 @@
     "ink": "#F0EEE8",
     "muted": "#AAA698",
     "rule": "#34322B",
-    "accent": "#7FA6F0",
+    "accent": "#8EA8D0",
     "data": [
-      "#7FA6F0",
+      "#8EA8D0",
       "#9D998B",
-      "#E3AB4F",
-      "#B996DD",
-      "#55BCCB"
+      "#D2AE6E",
+      "#AB9CCB",
+      "#78B4B8"
     ],
     "good": "#9BE5BD",
-    "bad": "#F07A6C",
+    "bad": "#D97D72",
     "band": "#2C2A25",
     "cover": "#0B0B09",
     "coverText": "#F0EEE8",
-    "coverAccent": "#7FA6F0",
+    "coverAccent": "#8EA8D0",
     "soft": "#223354"
   },
   "slides": {

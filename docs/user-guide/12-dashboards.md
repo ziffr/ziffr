@@ -277,6 +277,8 @@ Next to **⋯**, every Widget has a **Maximise** button (four arrows): it opens 
 
 If a Widget's Metric has open questions or tasks, its title bar shows a speech bubble with how many are open (point at it for the words). It is a button: click it, or reach it with the keyboard and press **Enter**, and the open questions and tasks about the Widget's Metrics open in a panel beside the dashboard, each with its Metric, period and who it waits for. Click one to open it and answer. You see only the ones you may read. A number or gauge Widget whose Metric has a Target Range also shows its status, **On target**, **Too low** or **Too high**, beside the title when the card is wide enough for it; in a narrower card the status stays under the value, so the title keeps its room.  The reminder is remembered in your browser and is not shown on an empty dashboard.
 
+A bar chart coloured by status shows each period in green where the Metric met its Target Range and in red where it missed it, as gauges, progress bars and Ratings do. A Metric without a target keeps the first chart colour. The colours come from the Theme of the dashboard (its **Data colours** and **Highlight and status**) and, on Home, from your App Look (**Status** and **Charts**).
+
 | Option | Who sees it | What it does |
 | --- | --- | --- |
 | **History** | Everyone | The Metric's history (see below). |
