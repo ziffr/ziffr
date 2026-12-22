@@ -1,6 +1,5 @@
 // One Hierarchy as it stands in a month (spec 0131; GLOSSARY: Hierarchy, Hierarchy Item), with adding, moving and ending
 // items from a month on. Only an Owner or Admin finds the page; the core decides again on every read and change.
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormPage } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
@@ -29,7 +28,7 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
   const month = monthOf(query.month) ?? (first && first > now ? first : now);
   const rows = treeIn(h, month);
   return (
-    <FormPage title={h.name} keepOnPhone sub={<Link href="/hierarchies" className="inline-flex min-h-11 items-center underline sm:min-h-0">All Hierarchies</Link>}>
+    <FormPage title={h.name} keepOnPhone sub="Its items and their owners, month by month.">
       <Card>
         <CardContent className="space-y-4">
           <form className="flex flex-wrap items-end gap-2">
