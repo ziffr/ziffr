@@ -110,7 +110,6 @@ describe("what the check says", () => {
     const { w, sara, a, feedId, secret } = await withFeed();
     const m = await w.metric(sara, { sources: ["web_form", "api"] });
     await addFeedToMetric(a, m.id, feedId);
-    await w.value(m.id, { value: 123456789 } as never).catch(() => undefined);
     const r = await checkFeedSetup(a, feedId, { key: secret });
     const text = JSON.stringify(r);
     expect(text).not.toContain(secret);

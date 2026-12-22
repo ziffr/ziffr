@@ -13,7 +13,7 @@ import { formatDate } from "@ziffr/core/format";
 import type { FeedCheck } from "@ziffr/core/feed-check";
 
 /** The shape of a Feed Key, as the server checks it first (kept here because a client component must not import the core's server code). */
-export const FEED_KEY_SHAPE_IN_BROWSER = /^zk_[0-9a-f]{12}_[A-Za-z0-9_-]{43}$/;
+const FEED_KEY_SHAPE_IN_BROWSER = /^zk_[0-9a-f]{12}_[A-Za-z0-9_-]{43}$/;
 
 const LEVEL: Record<FeedCheck["notes"][number]["level"], { mark: string; word: string; cls: string }> = {
   ok: { mark: "✓", word: "Fine", cls: "text-good" },
