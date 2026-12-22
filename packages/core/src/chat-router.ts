@@ -140,7 +140,7 @@ export const isGreeting = (text: string): boolean => text !== "" && text.length 
 /** What a person may do to an item of their waiting list from chat. `n` is the number the list showed; `id` the Action of a "yes". */
 export type ActCommand =
   | { verb: "done" | "close" | "approve"; n: number; confirmed: false }
-  | { verb: "done" | "close" | "approve"; id: number; confirmed: true }
+  | { verb: "done" | "close" | "approve"; id: number; confirmed: true; code?: string }
   | { verb: "reply" | "send_back"; n: number; body: string; confirmed: false }
   | { verb: "reply" | "send_back"; id: number; body: string; confirmed: true };
 
@@ -155,10 +155,11 @@ export function readActCommand(text: string): ActCommand | null {
   // "yes reply 4711 <words>": the confirm carries the Action id and the exact words, so nothing is kept between the two messages.
   const yesWords = /^(?:yes|ja)\s+(?:(reply|antworten?)|(send back|zur(?:ü|ue)ckgeben|zur(?:ü|ue)ckschicken))\s+(\d{1,15})\s+([\s\S]{1,500})$/i.exec(t);
   if (yesWords) return { verb: yesWords[1] ? "reply" : "send_back", id: Number(yesWords[3]), body: yesWords[4].trim(), confirmed: true };
-  const yes = /^(?:yes|ja)\s+(\S+)\s+(\d{1,15})[\s!.]*$/i.exec(t);
+  // "yes approve 4711 a1b2c3": an approval's yes also carries the short code of the value that was shown (chat-waiting.ts).
+  const yes = /^(?:yes|ja)\s+(\S+)\s+(\d{1,15})(?:\s+([0-9a-f]{6}))?[\s!.]*$/i.exec(t);
   if (yes) {
     const verb = VERBS.find(([re]) => re.test(yes[1]))?.[1];
-    return verb === "done" || verb === "close" || verb === "approve" ? { verb, id: Number(yes[2]), confirmed: true } : null;
+    return verb === "done" || verb === "close" || verb === "approve" ? { verb, id: Number(yes[2]), confirmed: true, ...(yes[3] ? { code: yes[3].toLowerCase() } : {}) } : null;
   }
   const one = /^(\S+)\s+(\d{1,3})[\s!.]*$/.exec(t);
   if (one) {

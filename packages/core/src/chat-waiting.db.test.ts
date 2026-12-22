@@ -135,3 +135,67 @@ describe("acting on waiting items from chat", () => {
     expect(await said(actor, "waiting")).toContain("1 thing is waiting for you");
   });
 });
+
+describe("approving and sending back from chat shows the value first", () => {
+  async function approval() {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara, { name: "Cost", unit: "€" });
+    const { data: wf } = await db().from("workflows").insert({ owner_id: sara, name: "Close", config: { dueWorkingDays: 0, steps: [{ type: "approve", approvers: [sara], values: "every" }] }, workspace_id: w.id }).select("id").single();
+    await w.patchMetric(m.id, { workflow_id: wf!.id });
+    const obs = await w.value(m.id, month, 1200, ben);
+    const id = await w.action({ metric_id: m.id, period_start: month, asker_id: ben, assignee_id: sara, kind: "task", purpose: "approval", observation_id: obs, question: "Approve Cost: 1.200 €, 40 % above the usual. Reply to approve." });
+    await db().from("period_states").upsert({ workspace_id: w.id, metric_id: m.id, period_start: month, state: "approval", approval_step: 0, approval_action_id: id, approval_for: ben }, { onConflict: "metric_id,period_start" });
+    return { w, sara, ben, m, obs, id, actor: w.actor(sara, "owner") };
+  }
+  const status = async (id: number) => (await db().from("actions").select("status").eq("id", id).single()).data?.status;
+
+  it("shows Metric, value, sender and reasons, and approves only on a yes that carries the shown code", async () => {
+    const a = await approval();
+    const asked = await said(a.actor, "approve 1");
+    expect(asked).toMatch(/Cost/);
+    expect(asked).toMatch(/1[.,]?200/);
+    expect(asked).toContain("Sent by:");
+    const yes = /Send "(yes approve \d+ [0-9a-f]{6})"/.exec(asked)?.[1];
+    expect(yes).toBeTruthy();
+    expect(await status(a.id)).toBe("open");
+    // no code, a wrong code and a German ask all leave it open
+    expect(await said(a.actor, `yes approve ${a.id}`)).toContain("look again");
+    expect(await said(a.actor, `yes approve ${a.id} 000000`)).toContain("look again");
+    expect(await status(a.id)).toBe("open");
+    expect(await said(a.actor, yes!)).toMatch(/Approved: /);
+    expect(await status(a.id)).not.toBe("open");
+  });
+
+  it("refuses a yes whose code was made for another value", async () => {
+    const a = await approval();
+    const yes = /Send "(yes approve \d+ [0-9a-f]{6})"/.exec(await said(a.actor, "approve 1"))![1];
+    // the value on the Approval changes after it was shown
+    await db().from("actions").update({ question: "Approve Cost: 9.999 €, 40 % above the usual. Reply to approve." }).eq("id", a.id);
+    await db().from("observations").update({ value: 9999 }).eq("id", a.obs);
+    expect(await said(a.actor, yes)).toContain("look again");
+    expect(await status(a.id)).toBe("open");
+  });
+
+  it("shows the value before sending back, and sends back only with its code", async () => {
+    const a = await approval();
+    const asked = await said(a.actor, "send back 1 check the date");
+    expect(asked).toMatch(/1[.,]?200/);
+    const yes = /Send "(yes send back \d+ [0-9a-f]{6} check the date)"/.exec(asked)?.[1];
+    expect(yes).toBeTruthy();
+    expect(await said(a.actor, `yes send back ${a.id} check the date`)).toContain("look again");
+    expect(await status(a.id)).toBe("open");
+    expect(await said(a.actor, yes!)).toMatch(/Sent back: /);
+    expect(await status(a.id)).not.toBe("open");
+  });
+
+  it("will not approve or send back when the value cannot be shown", async () => {
+    const a = await approval();
+    await db().from("actions").update({ observation_id: null }).eq("id", a.id);
+    await db().from("observations").update({ value: null }).eq("id", a.obs);
+    expect(await said(a.actor, "approve 1")).toMatch(/cannot show this value.*Open it in Ziffr/);
+    expect(await said(a.actor, `yes approve ${a.id} abcdef`)).toMatch(/cannot show this value/);
+    expect(await said(a.actor, "send back 1 why")).toMatch(/cannot show this value/);
+    expect(await status(a.id)).toBe("open");
+  });
+});
