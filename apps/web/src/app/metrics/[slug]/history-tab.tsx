@@ -18,7 +18,7 @@ import type { Metric, Point, Profile } from "@ziffr/core/types";
 import { readableActions } from "@/lib/access";
 import { Person } from "@/components/avatar";
 import { PageCard } from "@/components/page-templates";
-import { StatusDot } from "@/components/status";
+import { ActionThreadRow } from "@/components/action-thread-row";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { periodRecordUrl } from "@/lib/period-record-url";
@@ -92,12 +92,11 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
           <ul className="divide-y">
             {[...actions].sort((a, b) => a.period_start.localeCompare(b.period_start)).map((a) => (
               <li key={a.id}>
-                <Link href={`/actions/${a.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm max-sm:min-h-11 hover:bg-muted/40">
-                  <StatusDot status={a.status} />
-                  <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-1.5rem)]">{approvalQuestionForWeb(a.question)}{a.breakdown_label && <span className="ml-1.5 text-xs text-muted-foreground">on {a.breakdown_label}</span>}</span>
-                  <span className="text-xs text-muted-foreground max-sm:ml-6">{periodLabel(a.period_start, metric.period, yearStart, true)}</span>
+                <ActionThreadRow id={a.id} status={a.status} kind={a.kind}>
+                  <span className="min-w-0 flex-1 max-sm:basis-[calc(100%-1.75rem)]">{approvalQuestionForWeb(a.question)}{a.breakdown_label && <span className="ml-1.5 text-xs text-muted-foreground">on {a.breakdown_label}</span>}</span>
+                  <span className="text-xs text-muted-foreground max-sm:ml-7">{periodLabel(a.period_start, metric.period, yearStart, true)}</span>
                   <span className="whitespace-nowrap"><Person p={peopleById[a.assignee_id]} /></span>
-                </Link>
+                </ActionThreadRow>
                 {notRecorded[a.id] && <p className="pb-2.5 pl-6 text-xs text-muted-foreground">{notRecorded[a.id]}</p>}
               </li>
             ))}

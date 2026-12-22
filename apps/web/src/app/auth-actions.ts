@@ -148,6 +148,13 @@ export async function signInAgainForMyData() {
   redirect(`/login?next=${encodeURIComponent("/my-data")}`);
 }
 
+/** Signs an Organisation Admin out and back to the sign-in page, which returns them to the Where used tab of the Metric:
+ * the structure view asks for a sign-in from the last 10 minutes. */
+export async function signInAgainForStructure(slug: string) {
+  await (await authClient()).auth.signOut();
+  redirect(`/login?next=${encodeURIComponent(`/metrics/${encodeURIComponent(String(slug))}?tab=where-used`)}`);
+}
+
 /** Switches to another of the person's workspaces. */
 export async function switchWorkspace(id: string) {
   return attempt(async () => {

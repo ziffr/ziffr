@@ -44,7 +44,7 @@ So everyone sees the full shape of the path ("this Metric reaches a deck through
 
 Other rules:
 
-- Guests, View Links, Access Keys and Personal Webhooks get no page chart; the API and MCP answer for a person's Access Key with the same cut (`GET /api/v1/metrics/{slug}/flow`, MCP `metric_flow`).
+- Guests, View Links, Access Keys and Personal Webhooks get no page chart; the API and MCP answer for a person's Access Key with the same cut (`GET /api/v1/metrics/{slug}/flow`, MCP `metric_flow`), except that a key is sent no Access Key names, no offered inputs and no Workspace an Offer goes to (neither on the Offer box nor on boxes in that Workspace): those are a kind and a count. Keys are paced per key, apart from their creator's page (429 `rate_limited`).
 - Hidden Metrics (spec 0119) appear only for the people who may see them; being a Workspace Owner is not enough. They are marked "Hidden".
 - Other people's analysis canvases are left out entirely. Personal Webhooks record no values and unstored Takeaways get no box.
 - A widget that draws by Tag or "all" joins only the Metrics the person sees. A Workspace is named only on what is reached through an Offer the person is told about. An Offer nobody stands behind is not shown.

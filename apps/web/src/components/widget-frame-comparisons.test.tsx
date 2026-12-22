@@ -9,6 +9,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/viewer", () => ({}));
 vi.mock("@/lib/demo-visit-action", () => ({}));
 vi.mock("@/app/canvas-actions", () => ({}));
+vi.mock("@/app/actions", () => ({}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 const menu = vi.hoisted(() => (prefix: string) => {
   const Part = ({ children }: { children?: ReactNode }) => <div>{children}</div>;

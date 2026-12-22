@@ -52,6 +52,8 @@ export type Gathered = {
   edges: [string, string][];
   /** Calculated Metrics further than `FLOW_STEPS` steps away, and boxes past `FLOW_GATHERED`, left out. */
   beyond: number;
+  /** The Metrics among `beyond` that the walk reached, for the list of what is left out. */
+  far: GatheredNode[];
   /** The walk or the gathering stopped early: there is more than `beyond` counts. */
   truncated: boolean;
   /** The lines (`from>to`) that come only from a widget or a slide's shape naming no Metric (by Tag, or "all"). */
@@ -132,6 +134,13 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
   add({ key: centreKey, kind: "metric", column: 2, workspaceId: who.workspaceId, ref: centre.id, step: 0 });
   let beyond = 0;
   let truncated = false;
+  // Metrics past `FLOW_STEPS`: not drawn, but listed, so what is counted can be named.
+  const far = new Map<string, GatheredNode>();
+  const keepFar = (input: { ws: string; m: Metric }, column: 1 | 3, step: number) => {
+    const key = `metric:${input.m.id}`;
+    if (nodes.size + far.size >= FLOW_GATHERED) truncated = true;
+    else if (!nodes.has(key)) far.set(key, { key, kind: "metric", column, workspaceId: input.ws, ref: input.m.id, step });
+  };
 
   // Comes from: the Metrics it is calculated from, one step at a time.
   const up: { ws: string; m: Metric; step: number }[] = [{ ws: who.workspaceId, m: centre, step: 0 }];
@@ -153,7 +162,7 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
       const known = seenUp.has(input.m.id);
       if (!known) seenUp.add(input.m.id);
       if (step + 1 > FLOW_WALK) { if (!known) truncated = true; continue; }
-      if (step + 1 > FLOW_STEPS) { if (!known) beyond++; }
+      if (step + 1 > FLOW_STEPS) { if (!known) { beyond++; keepFar(input, 1, step + 1); } }
       else {
         if (!add({ key: `metric:${input.m.id}`, kind: "metric", column: 1, workspaceId: input.ws, ref: input.m.id, step: step + 1 })) continue;
         join(`metric:${input.m.id}`, `metric:${m.id}`);
@@ -182,7 +191,7 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
       const known = seenDown.has(r.m.id);
       if (!known) seenDown.add(r.m.id);
       if (step + 1 > FLOW_WALK) { if (!known) truncated = true; continue; }
-      if (step + 1 > FLOW_STEPS) { if (!known) beyond++; }
+      if (step + 1 > FLOW_STEPS) { if (!known) { beyond++; keepFar(r, 3, step + 1); } }
       else {
         if (!add({ key: `metric:${r.m.id}`, kind: "metric", column: 3, workspaceId: r.ws, ref: r.m.id, step: step + 1 })) continue;
         join(`metric:${m.id}`, `metric:${r.m.id}`);
@@ -210,7 +219,7 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
 
   const shown = down.filter((d) => d.step <= FLOW_STEPS);
   await uses(who, shown, offersOf, via, byMatch, add, join, (key) => nodes.get(key));
-  return { nodes: [...nodes.values()], edges: [...edges.values()].filter(([a, b]) => nodes.has(a) && nodes.has(b)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
+  return { nodes: [...nodes.values()], edges: [...edges.values()].filter(([a, b]) => nodes.has(a) && nodes.has(b)), far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
 }
 
 /** Adds a box, or null when the gathering is full. */

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { Forbidden } from "./actor";
 import { closePeriod } from "./workflow-engine";
-import { periodTimeline, workflowPeriods } from "./period-timeline";
+import { periodTimeline, periodTimelineAbout, periodTimelinesAbout, timelineContext, workflowPeriods, workflowPeriodsMany } from "./period-timeline";
 import { saveWorkflow } from "./workflows";
 import { opened, workspace } from "./test/db-fixtures";
 
@@ -60,6 +60,20 @@ const nameOf = async (id: string) => String((await db().from("profiles").select(
 const owner = () => w.actor(sara, "owner");
 const ben_ = () => w.actor(ben, "member");
 
+describe("periodTimelinesAbout", () => {
+  it("gives every viewer each period exactly as it is given alone, though they are read together", async () => {
+    const pairs = [PERIOD, "2026-11-09", "2026-11-23"].map((period) => ({ workflowId, period }));
+    for (const actor of [owner(), ben_(), w.actor(mia, "member")]) {
+      const ctx = await timelineContext(actor);
+      const alone = [];
+      for (const p of pairs) alone.push(await periodTimelineAbout(actor, p.workflowId, p.period, ctx));
+      expect(await periodTimelinesAbout(actor, pairs, ctx)).toEqual(alone);
+    }
+    // Another person's context is never used.
+    await expect(periodTimelinesAbout(ben_(), pairs, await timelineContext(owner()))).rejects.toThrow(Forbidden);
+  });
+});
+
 describe("periodTimeline", () => {
   it("orders what happened, groups what is close together and counts values in", async () => {
     const t = await periodTimeline(owner(), workflowId, PERIOD);
@@ -113,6 +127,19 @@ describe("periodTimeline", () => {
     } finally { await other.cleanup(); }
     await expect(periodTimeline(owner(), workflowId, "last week")).rejects.toThrow(/first day/);
     await expect(periodTimeline(owner(), 999999999, PERIOD)).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("gives several Workflows' periods together exactly as each is given alone, and only from Metrics the viewer sees", async () => {
+    const other = await saveWorkflow(w.actor(sara), null, "Monthly books", { dueWorkingDays: 3, steps: [{ type: "publish", lock: true }] });
+    const books = (await w.metric(sara, { name: "Books", period: "month", workflow_id: other })).id;
+    await db().from("observations").insert({ workspace_id: w.id, metric_id: books, period_start: "2026-03-01", value: 5, submitter_id: sara, source: "api" });
+    for (const actor of [owner(), ben_(), w.actor(mia, "member")]) {
+      const together = await workflowPeriodsMany(actor, [workflowId, other], 3);
+      for (const id of [workflowId, other]) expect(together.get(id)).toEqual(await workflowPeriods(actor, id, 3));
+    }
+    expect((await workflowPeriodsMany(owner(), [workflowId, other], 24)).get(other)).toContain("2026-03-01");
+    expect((await workflowPeriodsMany(ben_(), [workflowId, other], 24)).get(other)).toEqual([]);
+    await expect(workflowPeriodsMany(owner(), [workflowId, 999999999])).rejects.toBeInstanceOf(Forbidden);
   });
 
   it("lists the periods that have something, newest first", async () => {

@@ -11,6 +11,9 @@ import { RevealNeedsConfirm, revealAsk, type RevealAsk } from "@ziffr/core/revea
 import type { ActionError } from "@/lib/action-error";
 import { listOfferedForPicker } from "@ziffr/core/offered-picker";
 import * as questions from "@ziffr/core/questions";
+import { actionThreadLines } from "@ziffr/core/page-data";
+import { formatValue } from "@ziffr/core/format";
+import { getNumberStyle, getProfileMap } from "@/lib/data";
 import { metricIdsWithBreakdown } from "@ziffr/core/breakdown-pickers";
 import type { DropSource } from "@ziffr/core/dashboards";
 import type { ConnectorId } from "@ziffr/core/connectors/index";
@@ -177,6 +180,20 @@ export async function metricsWithBreakdown(): Promise<number[]> {
 /** History popover: every Observation plus Actions for one metric. */
 export async function getHistory(metricId: number) {
   return dash.metricHistory(await currentActor(), Number(metricId));
+}
+
+/** One Action's Thread, for a list that opens it in place; the core decides whether this person may read it (null if not).
+ * Names and figures are written out here, so no profile goes to the browser. */
+export async function readThread(actionId: number) {
+  const actor = await currentActor();
+  const t = await actionThreadLines(actor, Number(actionId));
+  if (!t) return null;
+  const [people, numberStyle] = await Promise.all([getProfileMap(), getNumberStyle()]);
+  const name = (id: string) => people[id]?.name ?? "Someone who left";
+  return {
+    status: t.status, kind: t.kind, mayReply: t.mayReply, createdAt: t.createdAt, asker: name(t.askerId), assignee: name(t.assigneeId),
+    messages: t.messages.map(({ authorId, correction: c, ...m }) => ({ ...m, author: name(authorId), correction: c && t.unit ? { value: formatValue(t.unit, c.value, numberStyle), status: c.status, apply: c.apply } : null })),
+  };
 }
 
 /** Of the given people, those who can see the Metric and so may be asked about it; the core checks who asks. */

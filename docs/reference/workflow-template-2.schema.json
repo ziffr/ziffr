@@ -262,7 +262,7 @@
           },
           {
             "type": "object",
-            "description": "Tell people when a Metric of the Workflow reaches a share of its target, or changes more than a share on the period before. A level is never carried.",
+            "description": "Tell people when a Metric of the Workflow reaches a share of its target, changes more than a share on the period before, has its value arrive, or when all values are in. A level is never carried.",
             "properties": {
               "type": {
                 "const": "tell"
@@ -273,19 +273,20 @@
                   "kind": {
                     "enum": [
                       "share_of_target",
-                      "changed_more"
+                      "changed_more",
+                      "value_arrives",
+                      "all_values_in"
                     ]
                   },
                   "share": {
                     "type": "string",
                     "maxLength": 17,
                     "pattern": "^[0-9]{1,4}(?:\\.[0-9]{1,12})?$",
-                    "description": "a share in % as a plain number from 1 to 1000, such as “90”"
+                    "description": "a share in % as a plain number from 1 to 1000, such as “90”; only for share_of_target and changed_more"
                   }
                 },
                 "required": [
-                  "kind",
-                  "share"
+                  "kind"
                 ],
                 "additionalProperties": false
               },

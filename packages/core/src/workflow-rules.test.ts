@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addWorkingDays, dueDate, STEP_TITLE, stepLabel, unusualReasons, workingPeriod } from "./workflow-rules";
+import { addWorkingDays, arrivalKind, dueDate, STEP_TITLE, stepLabel, unusualReasons, workingPeriod } from "./workflow-rules";
 import { metric } from "./test/fixtures";
 import { JANUARY, periodEnd } from "./periods";
 
@@ -50,6 +50,20 @@ describe("workflow rules", () => {
     expect(unusualReasons(metric(), 10, -10, "2026-09-01", step, JANUARY, "1,234.5")).toEqual(["up 200.0 % on September 2026"]);
     expect(unusualReasons(metric(), -11, -10, "2026-09-01", step, JANUARY, "1,234.5")).toEqual([]);
     expect(unusualReasons(metric(), 5, undefined, undefined, step, JANUARY, "1,234.5")).toEqual([]);
+  });
+});
+
+describe("the Tell conditions that wait for the value itself", () => {
+  it("names them, and no other condition or a step without one", () => {
+    expect(arrivalKind({ condition: { kind: "value_arrives" } })).toBe("value_arrives");
+    expect(arrivalKind({ condition: { kind: "all_values_in" } })).toBe("all_values_in");
+    expect(arrivalKind({ condition: { kind: "below", value: "1" } })).toBeNull();
+    expect(arrivalKind({ condition: null })).toBeNull();
+    expect(arrivalKind({})).toBeNull();
+  });
+  it("says them in words", () => {
+    expect(stepLabel({ type: "tell", id: "a", condition: { kind: "value_arrives" }, people: [], groups: [] }, [])).toBe("Tell nobody yet when a value arrives");
+    expect(stepLabel({ type: "tell", id: "a", condition: { kind: "all_values_in" }, people: [], groups: [] }, [])).toBe("Tell nobody yet when all values are in");
   });
 });
 

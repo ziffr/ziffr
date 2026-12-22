@@ -9,11 +9,19 @@ const tasks = @@GETTASKS@@;
 const out = [];
 const present = new Set();
 for (const t of tasks) {
-  // Ziffr's block is the first lines up to the LAST whole line that is the marker; its first line holds the ref.
+  // Ziffr's block ends at the LAST whole line that names the ref and says how to answer. A task made before has "Ziffr ref:" as
+  // its first line and ends at the LAST whole line that is the marker.
   const lines = t.notes.split(/\r?\n/);
   let end = -1;
-  lines.forEach((l, i) => { if (/^--- end of Ziffr text ---[ \t]*$/.test(l)) end = i; });
-  const m = end < 0 ? null : /^Ziffr ref: ([A-Za-z0-9]+-\d+)[ \t]*$/.exec(lines[0]);
+  let m = null;
+  lines.forEach((l, i) => {
+    const hit = /^([A-Za-z0-9]+-\d+)\. To answer from here, write "Reply: your text" below this line\.[ \t]*$/.exec(l);
+    if (hit) { end = i; m = hit; }
+  });
+  if (!m) {
+    lines.forEach((l, i) => { if (/^--- end of Ziffr text ---[ \t]*$/.test(l)) end = i; });
+    m = end < 0 ? null : /^Ziffr ref: ([A-Za-z0-9]+-\d+)[ \t]*$/.exec(lines[0]);
+  }
   if (!m) continue;
 @@REFCHECK@@
   const ref = m[1];

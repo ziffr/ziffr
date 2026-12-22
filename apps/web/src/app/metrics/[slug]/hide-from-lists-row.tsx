@@ -6,13 +6,13 @@ import { HideFromLists } from "./hide-from-lists";
 import { Row } from "./settings-rows";
 
 /** The row with the switch, or nothing for a person who may not set it. */
-export function HideFromListsRow({ actor, ownerId, metricId, hidden, demo }: { actor: Actor; ownerId: string; metricId: number; hidden: boolean; demo: boolean }) {
+export function HideFromListsRow({ actor, ownerId, metricId, slug, hidden, demo }: { actor: Actor; ownerId: string; metricId: number; slug: string; hidden: boolean; demo: boolean }) {
   if (!mayHideMetric(actor, ownerId, demo)) return null;
-  return <Row k="In lists"><HideFromLists metricId={metricId} hidden={hidden} /></Row>;
+  return <Row k="In lists"><HideFromLists metricId={metricId} slug={slug} hidden={hidden} /></Row>;
 }
 
 /** The same switch inside the Edit details dialog, or nothing for a person who may not set it. */
-export function HideFromListsInEdit({ actor, ownerId, metricId, hidden, demo }: { actor: Actor; ownerId: string; metricId: number; hidden: boolean; demo: boolean }) {
+export function HideFromListsInEdit({ actor, ownerId, metricId, slug, hidden, demo }: { actor: Actor; ownerId: string; metricId: number; slug: string; hidden: boolean; demo: boolean }) {
   if (!mayHideMetric(actor, ownerId, demo)) return null;
-  return <HideFromLists metricId={metricId} hidden={hidden} />;
+  return <HideFromLists metricId={metricId} slug={slug} hidden={hidden} />;
 }

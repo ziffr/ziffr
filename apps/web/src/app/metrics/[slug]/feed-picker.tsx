@@ -124,18 +124,20 @@ export function RemoveFeed({ metricId, feedId, name }: { metricId: number; feedI
 const FIGURE_OK = /^[a-z0-9:=._-]{1,80}$/;
 
 /** The Feed's "Figure" under Who submits (GLOSSARY: Feed figure): which figure of the other system this Feed brings in for the Metric, such as `closed`. Empty clears it. A lookup key only. */
-export function FeedFigure({ metricId, feedId, name, figure }: { metricId: number; feedId: string; name: string; figure: string | null }) {
+export function FeedFigure({ metricId, feedId, name, figure, canNarrow }: { metricId: number; feedId: string; name: string; figure: string | null; canNarrow: boolean }) {
   const [text, setText] = useState(figure ?? "");
   const [pending, start] = useTransition();
   const router = useRouter();
   const clean = text.trim();
   const bad = clean !== "" && !FIGURE_OK.test(clean);
   const same = clean === (figure ?? "");
+  // A figure for one person (`owner=...`) is for an Admin; the core refuses it too, this only says so before Save.
+  const needsAdmin = !canNarrow && clean.includes("=");
   const id = `figure-${metricId}-${feedId}`;
   return (
     <form className="mt-1 basis-full space-y-1" onSubmit={(e) => {
       e.preventDefault();
-      if (bad || same) return;
+      if (bad || same || needsAdmin) return;
       start(async () => {
         try {
           unwrap(await setFeedFigure(metricId, feedId, clean));
@@ -148,11 +150,11 @@ export function FeedFigure({ metricId, feedId, name, figure }: { metricId: numbe
     }}>
       <label className="block text-xs text-muted-foreground" htmlFor={id}>Figure for {name}</label>
       <div className="flex flex-wrap items-center gap-2">
-        <Input id={id} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. closed or closed:owner=1234567" maxLength={80} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={bad} aria-describedby={`${id}-help`} className="min-w-0 flex-1 text-base md:text-sm" />
-        <Button type="submit" size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={pending || bad || same}>{pending ? "Saving…" : "Save"}</Button>
+        <Input id={id} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. closed or closed:owner=1234567" maxLength={80} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={bad || needsAdmin} aria-describedby={`${id}-help`} className="min-w-0 flex-1 text-base md:text-sm" />
+        <Button type="submit" size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={pending || bad || same || needsAdmin}>{pending ? "Saving…" : "Save"}</Button>
       </div>
-      <p id={`${id}-help`} className={bad ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-        {bad ? "Small letters, digits and : = . _ - only, up to 80 characters." : "Which figure of the other system this Feed brings in for this Metric. Leave empty for none."}
+      <p id={`${id}-help`} className={bad || needsAdmin ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+        {bad ? "Small letters, digits and : = . _ - only, up to 80 characters." : needsAdmin ? "Only an Admin can choose a figure for one person." : "Which figure of the other system this Feed brings in for this Metric. Leave empty for none."}
       </p>
     </form>
   );

@@ -520,7 +520,9 @@ async function entriesOf(actor: Actor | KeyActor, person: string, base: Awaited<
   const entries = [...due, ...ones];
   // The button on an Escalation is offered only where the core would let this person fill in (never a Guest or a key, and only in their own Schedule).
   // An offer that still waits (before the Due Date, the submitter not Away) is none yet.
-  if (person === actor.personId && !("key" in actor && actor.key)) for (const e of entries) if (e.escalation && e.metric) e.mayFillIn = (await fillInOffer(actor as Actor, e.metric.id, e.period.start))?.people.some((p) => p.wait === null) ?? false;
+  if (person === actor.personId && !("key" in actor && actor.key)) await Promise.all(entries.map(async (e) => {
+    if (e.escalation && e.metric) e.mayFillIn = (await fillInOffer(actor as Actor, e.metric.id, e.period.start))?.people.some((p) => p.wait === null) ?? false;
+  }));
   return entries;
 }
 

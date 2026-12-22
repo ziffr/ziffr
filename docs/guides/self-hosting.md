@@ -160,7 +160,7 @@ Any host that runs a Node server works: a virtual machine behind a reverse proxy
 
 ### 5. The scheduler
 
-Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every few minutes, each with `Authorization: Bearer $ZIFFR_JOB_SECRET`. [Scheduled jobs](jobs.md) has example cron lines. Without the first, Workflows never ask anyone; without the second, the emails of the daily run and of reminders sent in bulk are never sent, and a failed email is never tried again.
+Call `POST /api/jobs/workflows` every hour and `POST /api/jobs/deliveries` every few minutes, each with `Authorization: Bearer $ZIFFR_JOB_SECRET`. [Scheduled jobs](jobs.md) has example cron lines. Without the first, Workflows never ask anyone; without the second, the emails of the daily run and of reminders sent in bulk are never sent, and a failed email is never tried again. If you use Scheduled Exports, also call `POST /api/jobs/exports` every five minutes: it writes the files that are due and deletes those past their time (`ZIFFR_EXPORT_KEEP_HOURS`, default 48; one run holds at most `ZIFFR_EXPORT_MAX_MB`, default 50).
 
 ### 6. The first workspace
 
@@ -438,6 +438,15 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
 | `ZIFFR_ASK_ZIFFR` | Ask Ziffr | `true`, `false` | Off: no Workspace gets an answer to an open question, whatever its key and plan; the chat apps give the usual reply instead. Nothing is deleted, and Workspaces keep their keys and limits. Empty: on. |
+
+**Scheduled Exports**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_EXPORT_PUSH` | Pushing files to a team's storage | `true`, `false` | Whether a Scheduled Export may send its files to storage of the team's own. Empty: allowed. |
+| `ZIFFR_EXPORT_KEEP_HOURS` | Hours the files are kept | `48` | 1 to 720. How long the files of one Export Run stay here to be fetched; then they are removed. |
+| `ZIFFR_EXPORT_MAX_MB` | Largest file, in MB | `50` | 1 to 500. A larger file is not written. Larger files need more memory and disk. |
+| `ZIFFR_EXPORT_PRIVATE_HOSTS` | Private hosts a destination may name | `minio.internal` | Exact host names, separated by commas, that are inside this server's network and may still receive files. Every other address inside it is refused. List only names your own DNS answers. Empty: none. |
 
 **Demo**
 

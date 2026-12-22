@@ -115,7 +115,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2">
                 <Person p={people[t.submitter_id]} />
                 {canEdit && <RemoveFeed metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} />}
-                {changes && <FeedFigure metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} figure={figures[t.submitter_id] ?? null} />}
+                {changes && <FeedFigure metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} figure={figures[t.submitter_id] ?? null} canNarrow={actor.role === "owner" || actor.role === "admin"} />}
               </li>
             ))}
             {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}

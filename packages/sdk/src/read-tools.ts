@@ -174,6 +174,7 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   list_view_links: "MCP only: View Links are secrets of the Workspace, which the chat never shows (spec 0119).",
   list_workflow_templates: "MCP only: set-up templates for an assistant that creates things; the chat is read only.",
   list_workflows: "not in chat yet",
+  metric_flow: "MCP only: Where used is not in chat yet; the chat has no way to run it.",
   list_workspaces: "MCP only: a connection of several Workspaces; a chat person has one.",
   set_workspace: "MCP only: a connection of several Workspaces; a chat person has one.",
 };
