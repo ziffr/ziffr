@@ -67,7 +67,6 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/model-provider.ts": "the one call to a model provider (the test of a Model Key); a key can only be saved by an Owner or Admin outside the demo (refuseInDemo), and saveModelKey and replaceModelKey ask assertMayLeave (ask_ziffr) before the test call, so a Practice or Showcase Workspace sends nothing",
   "packages/core/src/whatsapp-api.ts": "the call itself; connectWhatsApp asks assertMayLeave first, sendWhatsAppDelivery asks heldBack with the very recipient, and the template calls need a connection no Practice Workspace can make",
   // Requests.
-  "packages/core/src/export-destinations.ts": "a Practice Workspace can have no Scheduled Export, and setting or testing a destination asks assertMayLeave (webhook) before anything is sent",
   "packages/core/src/export-push.ts": "pushes only runs of a destination export-destinations.ts saved, which a Practice Workspace cannot; the database refuses its rows too (practice_refuses)",
   "packages/core/src/s3-put.ts": "the request itself; its callers are export-destinations and export-push",
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
