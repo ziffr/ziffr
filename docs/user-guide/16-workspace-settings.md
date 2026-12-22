@@ -76,6 +76,7 @@ The new Workspace has its own key: everything private in it is sealed again unde
 - **Workflows** ask the Owner to approve until people join, since the file holds how many Approvers there are, never who.
 - **Decks** are laid out when you first open each one, from today's values, as a deck made from a Deck Template. A Deck Template for each also appears in the Workspace.
 - **Computed Metrics** (Derived Metrics) arrive with their formulas but no values: Ziffr computes them again.
+- **Forecasts** (see [Forecasts](10-metrics.md#forecasts-values-for-periods-still-to-come)) arrive as forecasts. Any other value of a period that has not begun is left out and counted.
 - **Who sent a value** stays as a name and shows in the history as "Ana (imported)".
 
 An Installation can lower or raise the size the import accepts with `ZIFFR_IMPORT_MAX_FILE_MB` (200 by default, the size of the file) and `ZIFFR_IMPORT_MAX_TEXT_MB` (1,024 by default, the size once unpacked).
