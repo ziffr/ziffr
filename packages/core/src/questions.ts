@@ -2,6 +2,7 @@
 // work on it, replying in its Thread, closing it, and where each person hears about it. Every function takes the Actor
 // first and works only inside the actor's Workspace.
 import { isPracticeWorkspace, isShowcaseWorkspace } from "./practice";
+import { scheduleMadeUpAnswer } from "./practice-responsive";
 import { isMadeUp } from "./made-up-person";
 import { MAX_PROMPT_WAYS } from "./prompt-route";
 import { remindDueTasks } from "./scheduled-runs";
@@ -114,6 +115,9 @@ export async function ask(actor: Actor, input: AskInput, opts: { /** The way in 
   // Saved already: a caller that keeps the id must not stop the message, and a failure of its own is not the asker's.
   try { await opts.onSaved?.(id); } catch { /* the message still goes */ }
   await deliver({ kind, actionId: id, senderId: actor.personId, recipientId: input.assigneeId, via, source: opts.source });
+  // In a Practice Workspace a made-up assignee answers after a moment (practice-responsive.ts); anywhere else this does nothing.
+  // Inside the try: the question is saved and sent, so a failed lookup here must neither fail the call nor make a caller ask again.
+  try { if (await isPracticeWorkspace(ws)) await scheduleMadeUpAnswer(ws, id, actor.personId, String(input.assigneeId)); } catch { /* it simply gets no made-up answer */ }
   return id;
 }
 

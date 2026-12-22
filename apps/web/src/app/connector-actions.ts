@@ -13,6 +13,7 @@ import * as whatsappPeople from "@ziffr/core/whatsapp-people";
 import * as whatsappTemplates from "@ziffr/core/whatsapp-templates";
 import * as practiceWays from "@ziffr/core/practice-ways";
 import * as practiceSamples from "@ziffr/core/practice-samples";
+import * as practiceShow from "@ziffr/core/practice-show";
 import * as testMessage from "@ziffr/core/test-message";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -28,9 +29,19 @@ import type { ConnectorId, PreferenceKind } from "@ziffr/core/connectors/index";
 
 const done = () => revalidatePath("/", "layout");
 
-/** Sends the person one sample message on Slack or Telegram from their Practice Workspace; the core checks the kind and who may. */
+/** Sends the person one sample message on a chat app from their Practice Workspace; the core checks the kind and who may. */
 export async function sendPracticeSample(kind: string) {
   return attempt(async () => practiceSamples.sendPracticeSample(await currentActor(), kind));
+}
+
+/** Lets a made-up person show the person something (a Task, a Question, a value to approve, a notice, an Alert) in their Practice Workspace; the core checks the kind and who may. */
+export async function showPracticeMe(kind: string) {
+  return attempt(async () => practiceShow.showPracticeMe(await currentActor(), kind));
+}
+
+/** The same from Your settings: acts in the person's own Practice Workspace, whichever Workspace is open; the core checks it is theirs. */
+export async function showPracticeMeInOwn(workspaceId: string, kind: string) {
+  return attempt(async () => practiceShow.showPracticeMeInOwn(await currentActor(), workspaceId, kind));
 }
 
 /** Switches a way to oneself on or off in a Practice Workspace (spec 0063; the core decides who may, and checks the way). */

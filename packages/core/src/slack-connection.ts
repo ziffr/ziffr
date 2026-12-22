@@ -2,6 +2,7 @@
 // one Slack workspace with "Add to Slack" (OAuth v2) and can disconnect it. The bot token is sealed before it is
 // stored (secrets.ts) and only the core's Slack sending opens it: no loader returns it, no page sees it.
 import { assertNotMadeUp } from "./made-up-person";
+import { practiceHome, practicesUsing } from "./practice-homes";
 import { randomBytes } from "node:crypto";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit, recordAudit } from "./audit-log";
@@ -437,6 +438,13 @@ async function slackInstallBot(organisationId: string): Promise<SlackBot | null>
  * one only while it has switched Slack on ("Use Slack in this Workspace"); the bot is then the Organisation's, bound to this Workspace. */
 export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
   if (!(await slackBotMayBeUsed(workspaceId))) return null;
+  // A Practice Workspace borrows the install of the real Workspace of its person (spec 0063): no second install of the
+  // same team, and the bot answers there only the account that person linked with a code.
+  const home = await practiceHome(workspaceId, "slack");
+  if (home) {
+    const bot = await slackBot(home);
+    return bot ? { ...bot, workspaceId } : null;
+  }
   const org = await organisationOfSlackWorkspace(workspaceId);
   if (org && !org.implicit) {
     if (!(await slackUsedHere(workspaceId))) return null;
@@ -464,11 +472,14 @@ export async function slackBotOfTeam(teamId: string): Promise<SlackBot | null> {
  * Organisation's Workspaces that switched Slack on and may use it. Ids only. */
 export async function slackWorkspacesOfBot(bot: SlackBot): Promise<string[]> {
   const org = await organisationOfSlackWorkspace(bot.workspaceId);
-  if (!org || org.implicit) return [bot.workspaceId];
-  const { data } = await db().from("workspaces").select("id").eq("organisation_id", org.id).not("slack_used_at", "is", null);
   const out: string[] = [];
-  for (const w of data ?? []) if (await slackBotMayBeUsed(w.id as string)) out.push(w.id as string);
-  return out;
+  if (!org || org.implicit) out.push(bot.workspaceId);
+  else {
+    const { data } = await db().from("workspaces").select("id").eq("organisation_id", org.id).not("slack_used_at", "is", null);
+    for (const w of data ?? []) if (await slackBotMayBeUsed(w.id as string)) out.push(w.id as string);
+  }
+  // The Practice Workspaces that borrow this install, while their Slack way is switched on.
+  return [...out, ...(await practicesUsing("slack", out))];
 }
 
 /** Ends a Slack workspace's connection because Slack said so: the app was removed, or its token revoked or refused. */

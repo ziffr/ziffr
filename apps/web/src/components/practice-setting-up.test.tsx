@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/showcase/actions", () => ({ switchShowcaseViewer: async () => {} }));
+vi.mock("@/app/connector-actions", () => ({ sendPracticeSample: async () => {}, showPracticeMe: async () => {}, showPracticeMeInOwn: async () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/app/auth-actions", () => ({ switchWorkspace: async () => {}, signOut: async () => {} }));
 vi.mock("@/app/installation-actions", () => ({ deletePracticeWorkspace: async () => {}, makePracticeWorkspace: async () => {}, startOverPracticeWorkspace: async () => {} }));

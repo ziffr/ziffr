@@ -66,7 +66,8 @@ async function sendersOf(links: TeamsLink[], from: TeamsFrom): Promise<Actor[]> 
 /** How this account is named to the shared answers. */
 function named(from: TeamsFrom): CaptureFrom {
   const destination = `${from.tenantId}:${from.userId}`;
-  return { chat: "teams", destination, sender: `teams:${destination}` };
+  // The Practice guard compares the lowercased destination recorded at the code link (spec 0063); the sender key stays as it was.
+  return { chat: "teams", destination: destination.toLowerCase(), sender: `teams:${destination}` };
 }
 
 /** Sends each answer as a message of its own, a card where it has buttons. Whether the Workspace may send is asked

@@ -40,7 +40,7 @@ Two layers, both failing closed (a check that cannot be made sends nothing): the
 | Way out | What a Practice Workspace may do |
 | --- | --- |
 | Email Deliveries (Prompts, reminders, questions, notices, Alerts, Test Messages, Screen Links) | To the Admin's own verified sign-in address, once switched on. Everyone else's stay in the Outbox |
-| Slack, Telegram | To the Admin's own linked account, once that way is switched on. Nobody else is looked up, messaged or answered |
+| Slack, Microsoft Teams, Telegram, WhatsApp | To the Admin's own linked account, once that way is switched on. Linked by code only (no address lookup, no organisation-wide connect). Slack, Teams and WhatsApp borrow the connection of the Admin's real Workspace while they are still its Owner or Admin there, else they fail closed. Nobody else is looked up, messaged or answered |
 | Webhooks (Workspace and Personal) | To addresses the Admin typed there, under the usual rules for private addresses. None is ever copied, by the copy of the demo or by Start over, and a Personal Webhook made in another Workspace hears nothing of this one |
 | View Links, Calendar Links | As anywhere, with their normal rules and expiry; their pages say that anyone with the link reads it |
 | Invitations, invite links, domain joining, join requests, Contacts | Never: nobody else becomes a member or a Contact |
@@ -51,7 +51,7 @@ Two layers, both failing closed (a check that cannot be made sends nothing): the
 | Feedback to the Ziffr team | Never |
 | Usage digest | Never made |
 
-**Switching a way on** (email, Slack, Telegram) is off by default, per way, and off again after Start over. Email takes the address the sign-in service holds as verified at that moment; a chat way takes the account the Admin links themself. At the moment of sending, the address or account the message would really go to is compared with it, never only the person: another address or account (also the Admin's own new one), another Installation Admin, a person who is no Installation Admin any more, a message queued before the way was switched off, and a "to" that is not exactly one address all send nothing. A message held earlier is never sent later. Messages already sent are not edited afterwards, and emails carry no reply address.
+**Switching a way on** (email, Slack, Microsoft Teams, Telegram, WhatsApp) is off by default, per way, and off again after Start over. Email takes the address the sign-in service holds as verified at that moment; a chat way takes the account the Admin links themself. At the moment of sending, the address or account the message would really go to is compared with it, never only the person: another address or account (also the Admin's own new one), another Installation Admin, a person who is no Installation Admin any more, a message queued before the way was switched off, and a "to" that is not exactly one address all send nothing. A message held earlier is never sent later. Messages already sent are not edited afterwards, and emails carry no reply address.
 
 The database holds the sends too: a send is counted only for a Delivery to the person themself and to the recorded address or chat, and a stored chat connection can only be ended once its way is off.
 
@@ -106,9 +106,9 @@ Database tests for each trigger (a Delivery cannot be queued; each refused table
 
 ## Out of Scope
 
-Microsoft Teams to oneself (2026-12-21): not built. Teams connects a whole organisation to a Workspace and finds people by address, which the Practice rule forbids. A safe Teams way needs a decision: see the open question in the pull request that added the guide section "Trying the chat apps from your Practice Workspace".
+Microsoft Teams, WhatsApp and Slack to oneself are built (2026-12-21, see the decisions below). Not built: answering as a made-up person, or reaching anyone but the Admin's own linked account.
 
-Answering a message as a made-up person (as the demo's simulated channels do); several Practice Workspaces per person; sending messages to yourself for people who are not Installation Admins (they stay in the Outbox).
+Several Practice Workspaces per person; sending messages to yourself for people who are not Installation Admins (they stay in the Outbox).
 
 ## Decisions taken while writing (the owner may change them)
 
@@ -118,3 +118,6 @@ Answering a message as a made-up person (as the demo's simulated channels do); s
 4. Feedback to the Ziffr team and the Marketplace report link stay off.
 5. One per person, for everyone; only switching on a way to send to yourself needs an Installation Admin.
 6. There is no "delete and make none": Start over is the only way to remove it.
+7. Made-up people act, inside a Practice Workspace only (owner decision 2026-12-21; this reverses the earlier "out of scope"): asked a Question or given a Task by the person, they answer after a short moment with a canned reply (no AI; `practice-responsive.ts`, a list in `practice_replies`, run by the deliveries job). A **Show me** press makes one give the person a Task, a Question, a value to approve or a notice that a value was submitted, or fires an Alert (`practice-show.ts`; closed set of kinds, the acting person is the only recipient, limited like every message to oneself). Asking oneself in a Practice Workspace now sends the notice too. No new way out: everything still goes only to the person, by a way they switched on, and made-up people stay without accounts.
+8. Slack, Teams and WhatsApp from a Practice Workspace borrow the real Workspace's connection (`practice_ways.home_workspace_id`): replies go to the Workspace that sent the message, `/workspace` lists the real Workspace first so unasked messages stay there, and the destination (`team:user`, `tenant:user`, the WhatsApp number) is checked on every send.
+9. A code proves only who typed it. Linking in a Practice Workspace also asks the account to be the person's own: Slack and Teams name an email (Teams: the sign-in name) that must equal the verified sign-in address, else nothing is linked; WhatsApp shows the last four digits of the linked number in the panel and in the confirmation. The home must be open, not importing and not blocked for the person, Teams is re-checked against the home like Slack and WhatsApp (same organisation), and WhatsApp counts its month under the home's id, so there is one allowance.

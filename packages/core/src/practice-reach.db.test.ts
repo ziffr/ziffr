@@ -75,7 +75,7 @@ const code = (r: { error: { code?: string } | null }) => r.error?.code;
 describe("the switches", () => {
   it("are off by default, and the person's own alone", async () => {
     const p = await practice();
-    expect((await practiceWays(p.actor))!.map((s) => [s.way, s.on])).toEqual([["email", false], ["slack", false], ["telegram", false]]);
+    expect((await practiceWays(p.actor))!.map((s) => [s.way, s.on])).toEqual([["email", false], ["slack", false], ["telegram", false], ["teams", false], ["whatsapp", false]]);
     expect((await queue(p, p.me)).mail_state).toBe("outbox");
     expect(await practiceWays(p.w.actor(p.ann, "member"))).toBeNull();
     await expect(switchPracticeWay(p.w.actor(p.ann, "member"), "email", true)).rejects.toBeInstanceOf(Forbidden);
@@ -271,13 +271,14 @@ describe("Slack to yourself", () => {
     // Nothing linked yet: it goes nowhere, and not later either.
     expect(await sendSlackDelivery(early.id)).toBe("failed");
     const link = async (user: string) => linkSlackByCode((await slackBot(p.w.id))!, user, (await startSlackLink(p.actor)).code);
-    const mine = `U${randomBytes(5).toString("hex").toUpperCase()}`;
+    // A Practice Workspace links only an account whose address is the person's own verified sign-in address.
+    const mine = slack.user(p.mail);
     expect(await link(mine)).not.toBeNull();
     const d = await queue(p, p.me, "slack");
     const sent = posts();
     expect(await sendSlackDelivery(d.id)).toBe("sent");
     expect(posts()).toBe(sent + 1);
-    expect(await link(`U${randomBytes(5).toString("hex").toUpperCase()}`)).not.toBeNull();
+    expect(await link(slack.user(p.mail))).not.toBeNull();
     const next = await queue(p, p.me, "slack");
     expect(await sendSlackDelivery(next.id)).toBe("skipped");
     expect(posts()).toBe(sent + 1);

@@ -123,6 +123,8 @@ Whoever runs the server can give these pages an **Admin Address**, such as `http
 
 At the Admin Address a change is accepted only from its own pages, and every page there tells browsers not to keep it, not to index it and not to show it inside another site. Typing a wrong name to confirm something is refused after ten tries in an hour; each refusal is a line in the Audit.
 
+In your own Practice Workspace, made-up people answer when you ask them something (a ready-made reply after a moment), and **Show me** on the Connections page makes one give you a Task, ask you a Question, send you a value to approve, tell you someone submitted a value, or fire an Alert, all on the way you switched on under Send to yourself. The same buttons are in the Practice Workspace section of Your settings.
+
 A Practice Workspace made or started over at the Admin Address opens on Ziffr's ordinary address: choose it in the Workspace switcher.
 
 ## Practice Workspace
@@ -138,7 +140,7 @@ Everything works as in any Workspace, with these differences:
 - Only you see it. It does not count towards any limit, is never deleted for being unused, and Retention does not run in it.
 - You can take its Workspace Export; the file holds only made-up people and you.
 
-**Chat apps.** Messages sent from a Practice Workspace come from the practice data; your other Workspaces keep sending you theirs. If you link Telegram there and in another Workspace, send `/workspace` and choose one before you type a number on your own. Until you do, nothing is recorded, unless only one of them has Quick add switched on: then the number goes there. A Slack that is already connected to another Workspace cannot be connected to the Practice Workspace too.
+**Chat apps.** Messages sent from a Practice Workspace come from the practice data; your other Workspaces keep sending you theirs. If you link Telegram there and in another Workspace, send `/workspace` and choose one before you type a number on your own. Until you do, nothing is recorded, unless only one of them has Quick add switched on: then the number goes there. Slack, Microsoft Teams and WhatsApp in a Practice Workspace use the connection of your real Workspace, and you link your own account there with a code; messages go to that account alone.
 
 Where the demo has no numbers from the start of the previous Fiscal Year, or a Metric where a target makes sense has no Target Series, the copy gets made-up ones, so progress over the year and the year before can be looked at; the demo itself is not changed. After setting up a Starter Kit there you can [fill its Metrics with made-up numbers](19-starter-kits.md#made-up-numbers-in-a-practice-workspace).
 

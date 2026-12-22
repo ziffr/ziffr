@@ -4,6 +4,7 @@
 import { purgeExpiredHeldReplies } from "@ziffr/core/held-replies";
 import { purgeExpiredKeptMessages } from "@ziffr/core/kept-messages";
 import { setupReminderMailJob } from "@ziffr/core/onboarding-reminders";
+import { runPracticeAnswers } from "@ziffr/core/practice-responsive";
 import { sendAllWaiting } from "@ziffr/core/outbound";
 import { trialSummaryJob } from "@ziffr/core/trial-summary";
 import { welcomeMailJob } from "@ziffr/core/welcome-mail";
@@ -12,6 +13,8 @@ import { jobAuthorized, jobNotFound } from "@/lib/jobs";
 /** Sends what is waiting. */
 export async function POST(req: Request) {
   if (!jobAuthorized(req)) return jobNotFound();
+  // Made-up people of a Practice Workspace answer what they were asked, once their moment has passed.
+  await runPracticeAnswers().catch((e) => console.error(`Practice answers: ${(e as Error).message}`));
   // Held replies whose link ran out (ticket #513) go with each run.
   await purgeExpiredHeldReplies();
   // As do Kept Messages older than 7 days (spec 0077).

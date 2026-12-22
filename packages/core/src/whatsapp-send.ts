@@ -14,7 +14,7 @@ import { failForGood, startChatSend, withFormLink } from "./internal/delivery-se
 import { withApprovalNote } from "./internal/approval-note";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
-import { heldBack, PRACTICE_HELD } from "./practice";
+import { heldBack, isPracticeWorkspace, PRACTICE_HELD, wayClosed } from "./practice";
 import { tellIfAnswered } from "./prompt-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { claimTrialSend, keepInOutbox, trialEnded } from "./trials";
@@ -107,6 +107,11 @@ async function noteSent(workspaceId: string): Promise<void> {
 
 /** Tells the Owners and Admins, once a calendar month, that messages wait because the monthly cap is reached. */
 async function tellCapReached(workspaceId: string, cap: number): Promise<void> {
+  // A Practice Workspace counts under the home whose connection it borrows, so it is that home's cap that is reached: the
+  // notice is claimed for, sent from and told to the Owners and Admins of the home, never swallowed by the Practice Workspace.
+  const counted = await db().rpc("whatsapp_counted_under", { p_workspace: workspaceId });
+  if (counted.error) return;
+  workspaceId = (counted.data as string | null) ?? workspaceId;
   const { data: first } = await db().rpc("claim_whatsapp_cap_notice", { p_workspace: workspaceId });
   if (first !== true) return;
   const { data: members } = await db().from("memberships").select("user_id, role").eq("workspace_id", workspaceId).in("role", ["owner", "admin"]);
@@ -240,12 +245,14 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
   const { d, maxAttempts } = start;
   const never = (why: string) => failForGood(id, why);
   // A Practice Workspace (spec 0063) sends nothing by WhatsApp; a trial reaches only people who accepted; nothing reaches a Blocked User.
-  if (await heldBack(d.workspace_id, "whatsapp", { recipientId: d.recipient_id })) return keepInOutbox(id, PRACTICE_HELD);
+  if (await wayClosed(d.workspace_id, "whatsapp", d.recipient_id)) return keepInOutbox(id, PRACTICE_HELD);
   const held = await sendingHeldBack(d.workspace_id, d.recipient_id);
   if (held) return keepInOutbox(id, held);
   if (!(await whatsAppSends(d.workspace_id))) return never("WhatsApp is off in this workspace.");
   const link = await whatsAppLinkOf(d.workspace_id, d.recipient_id);
   if (!link) return never("Not connected to WhatsApp.");
+  // From a Practice Workspace only to the very account recorded for its person, compared with where this would go.
+  if (await heldBack(d.workspace_id, "whatsapp", { recipientId: d.recipient_id, destination: link.mark })) return keepInOutbox(id, PRACTICE_HELD);
   // "Stop these" on a Prompt or reminder stops those two kinds on WhatsApp only; questions, tasks and replies keep coming.
   if (OPT_OUT_KINDS.includes(d.kind)) {
     const { data: out } = await db().from("whatsapp_opt_outs").select("person_id").eq("workspace_id", d.workspace_id).eq("person_id", d.recipient_id).maybeSingle();
@@ -335,7 +342,7 @@ async function sendOwed(): Promise<{ sent: number; failed: number }> {
   const say = async (m: OwedWhatsApp): Promise<string> =>
     m.what === "digits"
       ? `Your Ziffr confirmation number is ${m.digits}. Type it on the page you opened from your email. Never give it to anyone else.`
-      : `You are connected to Ziffr in the workspace “${(await whatsAppWorkspaceName(m.workspaceId)).replace(/[\r\n]+/g, " ").slice(0, 100)}”. Ziffr can send your requests here now, and answers you send count as yours. To stop it, send STOP ALL.`;
+      : `You are connected to Ziffr in the workspace “${(await whatsAppWorkspaceName(m.workspaceId)).replace(/[\r\n]+/g, " ").slice(0, 100)}”. Ziffr can send your requests here now, and answers you send count as yours.${(await isPracticeWorkspace(m.workspaceId)) ? ` This is a practice Workspace: it sends only to the number ending in ${m.waId.slice(-4)}.` : ""} To stop it, send STOP ALL.`;
   for (const m of await owedWhatsAppMessages(50, whatsAppSends)) {
     const out = await sendWhatsAppText(m.workspaceId, { waId: m.waId, mark: m.mark }, await say(m));
     if (out === "sent") { await markOwedWhatsAppSent(m); sent++; } else if (out === "failed") failed++;

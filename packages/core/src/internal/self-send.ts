@@ -18,7 +18,7 @@ export type SelfSendClaim = { ok: true } | { ok: false; limit: "window" | "day";
 /** Claims one message to oneself by this way, under a lock in the database: at most 3 by one way in 10 minutes and 20 a
  * day by all ways (5 in a trial, so these cannot use up the trial's shared messages). `failed` is what the person is
  * told when the limit cannot be read: nothing is sent then. */
-export async function claimSelfSend(workspaceId: string, personId: string, way: TestWay, failed: string): Promise<SelfSendClaim> {
+export async function claimSelfSend(workspaceId: string, personId: string, way: TestWay | "teams" | "whatsapp", failed: string): Promise<SelfSendClaim> {
   const perDay = (await trialEndsAt(workspaceId)) ? TEST_PER_DAY_IN_TRIAL : TEST_PER_DAY;
   const { data: claim, error } = await db().rpc("claim_test_message", {
     p_workspace: workspaceId, p_person: personId, p_way: way,
