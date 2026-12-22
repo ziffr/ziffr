@@ -29,7 +29,8 @@ import { periodStart, type YearStart } from "./periods";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { refuseInDemo } from "./demo";
 import { assertKeysAllowed } from "./access-keys";
-import { workspaceToday } from "./workspace-clock";
+import { workspaceClock, workspaceToday } from "./workspace-clock";
+import { resolveFeedSchedule, type FeedScheduleSetting } from "./feed-schedule-rules";
 
 /** Values one Feed may record in any 24 hours, across all its keys. */
 export const FEED_VALUES_PER_DAY = sendingLimitDefault("valuesPerFeed");
@@ -54,6 +55,8 @@ export type FeedInfo = {
   metrics: { id: number; name: string }[];
   /** "Feed wins over other channels": on, a changed set from this Feed replaces a value a person entered by hand; off, that value stays and the changed set is refused. */
   wins_over_people: boolean;
+  /** How often the Feed's automation runs (spec 0130): its own, or once a day at 06:00 in the Workspace's time zone. */
+  schedule: FeedScheduleSetting;
   /** The last call with any of its keys. */
   last_call: string | null;
   /** What the last batch came to, in words (never a value): unchanged, changed or refused; null before the first one. */
@@ -160,7 +163,8 @@ export async function deleteFeed(actor: Actor, feedId: string): Promise<void> {
 export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
   assertManagesFeeds(actor);
   const ws = actor.workspaceId;
-  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
+  const zone = (await workspaceClock(actor)).timeZone;
+  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people, schedule, schedule_time_zone").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
   if (!feeds?.length) return [];
   const ids = feeds.map((f) => f.person_id as string);
   const since = new Date(Date.now() - DAY).toISOString();
@@ -177,7 +181,7 @@ export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
     const outcomes = (intake ?? []).filter((r) => r.sender_id === f.person_id).map((r) => String(r.outcome));
     const recorded = outcomes.filter((o) => !o.startsWith("rejected_") && o !== "proposed_locked").length;
     return {
-      id: f.person_id, name: f.name, created_at: f.created_at, wins_over_people: f.wins_over_people !== false,
+      id: f.person_id, name: f.name, created_at: f.created_at, wins_over_people: f.wins_over_people !== false, schedule: resolveFeedSchedule(f, zone),
       keys: own.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, expires_on: k.expires_on, revoked: Boolean(k.revoked_at), last_used_at: k.last_used_at })),
       metrics: (tokens ?? []).filter((t) => t.submitter_id === f.person_id).map((t) => ({ id: t.metric_id as number, name: named.get(t.metric_id as number) ?? "" })),
       last_call: own.map((k) => k.last_used_at as string | null).filter(Boolean).sort().at(-1) ?? null,

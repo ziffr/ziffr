@@ -10,4 +10,4 @@ Throughout the guide, a term in bold leads to its entry here. An entry marked re
 
 <!-- glossary -->
 
-A Rating's Not applicable answer is stored as the number -1 and left out of averages; Check-in is how a Rating is asked for.
+A Rating's Not applicable answer is stored as the number -1 and left out of averages; Check-in is how a Rating is asked for. A Feed's schedule is how often its automation sends: every hour, every day, every few days or on chosen weekdays, at a time and in a time zone.
