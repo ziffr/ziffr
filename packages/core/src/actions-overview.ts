@@ -10,7 +10,7 @@ import { db } from "./db";
 import type { Actor } from "./actor";
 import { readableActions, systemTextFor, visibleMetricIds } from "./access";
 import { getSeriesOf, getOrdinaryMetrics } from "./workspace-data";
-import { listWorkflowNames, periodTimelinesAbout, workflowPeriods, timelineContext, inZone, firstWords, type TimelineContext, type TimelineEventAbout, type TimelineKind } from "./period-timeline";
+import { listWorkflowNames, periodTimelinesAbout, workflowPeriodsMany, timelineContext, inZone, firstWords, type TimelineContext, type TimelineEventAbout, type TimelineKind } from "./period-timeline";
 import { periodLabel, type YearStart } from "./periods";
 import { checklistAbout } from "./checklist-about";
 import { yearStartOf } from "./fiscal-year";
@@ -177,7 +177,8 @@ export async function actionsTimeline(actor: Actor, filter: TimelineFilter = {})
   const open = filter.workflowId ? (known.has(filter.workflowId) ? [filter.workflowId] : []) : (await byRecentActivity(ws, ctx, [...known.keys()])).slice(0, MOST_ACTIVE_WORKFLOWS);
   const items: TimelineItem[] = [];
   // Which periods, then all of their timelines from one set of reads: not one set per Workflow period.
-  const pairs = (await Promise.all(open.map(async (id) => (filter.period ? [filter.period] : await workflowPeriods(actor, id, PERIODS_PER_WORKFLOW, ctx)).map((period) => ({ workflowId: id, period }))))).flat();
+  const periodsOf = filter.period ? null : await workflowPeriodsMany(actor, open, PERIODS_PER_WORKFLOW, ctx);
+  const pairs = open.flatMap((id) => (periodsOf ? periodsOf.get(id)! : [filter.period!]).map((period) => ({ workflowId: id, period })));
   const timelines = await periodTimelinesAbout(actor, pairs, ctx);
   timelines.forEach((t, i) => {
     const { workflowId: id, period } = pairs[i];

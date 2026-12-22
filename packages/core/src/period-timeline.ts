@@ -160,18 +160,6 @@ export async function timelineContext(actor: Actor | KeyActor): Promise<Timeline
   return { personId: viewer, workspaceId: ws, metrics, visible, groups, dashboards, guestSees, yearStart: yearStart as YearStart, numberStyle, zone: (clock?.time_zone as string | undefined) ?? "UTC", shown };
 }
 
-/** The Workflow, if it is in the actor's Workspace: Forbidden otherwise (the same for missing and other Workspaces). */
-async function workflowOf(actor: Actor | KeyActor, workflowId: number, ctx?: TimelineContext) {
-  // Another person's or Workspace's facts are never used for this actor.
-  if (ctx && (ctx.personId !== actor.personId || ctx.workspaceId !== actor.workspaceId)) throw new Forbidden();
-  if (!Number.isInteger(workflowId)) throw new Forbidden();
-  const { data } = await db().from("workflows").select("id, name").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle();
-  if (!data) throw new Forbidden();
-  const guestSees = ctx ? ctx.guestSees : await guestWorkflowIds(actor);
-  if (guestSees && !guestSees.has(workflowId)) throw new Forbidden();
-  return data as { id: number; name: string };
-}
-
 /** For a Guest, the Workflows they may know of: those of the Metrics shared with them, since a Guest sees only what
  * is shared with them (GLOSSARY: Workspace Role). Null for everyone else, who sees the Workspace's Workflows. */
 export async function guestWorkflowIds(actor: Pick<Actor, "workspaceId" | "personId" | "role">): Promise<Set<number> | null> {
@@ -199,22 +187,55 @@ const asked = (m: Metric) => !m.formula && !m.archived_at;
 /** The periods of a Workflow that have something to show, newest first, the one running now included: from what the
  * viewer sees of its Metrics. At most `limit` (default 6). */
 export async function workflowPeriods(actor: Actor | KeyActor, workflowId: number, limit = 6, ctx?: TimelineContext): Promise<string[]> {
+  return (await workflowPeriodsMany(actor, [workflowId], limit, ctx)).get(workflowId)!;
+}
+
+/** `workflowPeriods` for several Workflows at once, with the same checks: Forbidden if any of them is not one the actor
+ * may know of. The periods of each come from its own Metrics the viewer sees, and nothing else. */
+export async function workflowPeriodsMany(actor: Actor | KeyActor, workflowIds: readonly number[], limit = 6, ctx?: TimelineContext): Promise<Map<number, string[]>> {
   const viewer = viewerOf(actor);
-  await workflowOf(actor, workflowId, ctx);
   const ws = actor.workspaceId;
-  const { mine, visible } = await workflowMetrics(ws, viewer, workflowId, ctx);
-  const seen = mine.filter((m) => visible.has(m.id));
-  const ids = seen.map((m) => m.id);
-  const [{ data: states }, { data: values }, zone, yearStart] = await Promise.all([
-    ids.length ? db().from("period_states").select("period_start").eq("workspace_id", ws).in("metric_id", ids) : Promise.resolve({ data: [] }),
-    ids.length ? db().from("observations").select("period_start").eq("workspace_id", ws).in("metric_id", ids) : Promise.resolve({ data: [] }),
+  // Another person's or Workspace's facts are never used for this actor.
+  if (ctx && (ctx.personId !== actor.personId || ctx.workspaceId !== ws)) throw new Forbidden();
+  const wanted = [...new Set(workflowIds)];
+  if (!wanted.every(Number.isInteger)) throw new Forbidden();
+  if (!wanted.length) return new Map();
+  const [{ data: flows }, guestSees] = await Promise.all([
+    db().from("workflows").select("id").eq("workspace_id", ws).in("id", wanted),
+    ctx ? Promise.resolve(ctx.guestSees) : guestWorkflowIds(actor),
+  ]);
+  if ((flows ?? []).length !== wanted.length || (guestSees && !wanted.every((id) => guestSees.has(id)))) throw new Forbidden();
+  const all = ctx ? ctx.metrics : await getMetrics(ws);
+  const visible = ctx ? ctx.visible : await visibleMetricIds(ws, viewer, all);
+  const seenBy = new Map(wanted.map((id) => [id, all.filter((m) => (m as Metric & { workflow_id?: number | null }).workflow_id === id && visible.has(m.id))]));
+  const [dated, zone, yearStart] = await Promise.all([
+    datedPeriods(ws, [...seenBy.values()].map((seen) => seen.map((m) => m.id))),
     ctx ? Promise.resolve(ctx.zone) : db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle().then((r) => (r.data?.time_zone as string | undefined) ?? "UTC"),
     ctx ? Promise.resolve(ctx.yearStart) : yearStartOf(ws),
   ]);
   const today = localTime(new Date(), zone).day;
-  const out = new Set<string>([...(states ?? []), ...(values ?? [])].map((r) => String(r.period_start)));
-  for (const m of seen) if (asked(m)) out.add(workingPeriod(today, m.period, yearStart));
-  return [...out].sort().reverse().slice(0, Math.max(1, Math.min(24, Math.floor(limit))));
+  return new Map(wanted.map((id, i) => {
+    const out = new Set(dated[i]);
+    for (const m of seenBy.get(id)!) if (asked(m)) out.add(workingPeriod(today, m.period, yearStart));
+    return [id, [...out].sort().reverse().slice(0, Math.max(1, Math.min(24, Math.floor(limit))))];
+  }));
+}
+
+/** How many rows one PostgREST answer holds: a read that comes back this long may have been cut. */
+const ROWS_AT_ONCE = 1000;
+
+/** For each group of Metrics, the periods that have a state or a value. One read of each table answers for all groups; only
+ * when that answer may be cut is each group read alone, newest first, so that a long history of one cannot hide another's. */
+async function datedPeriods(ws: string, groups: number[][]): Promise<string[][]> {
+  const read = async (table: "period_states" | "observations", ids: number[]) =>
+    ids.length ? ((await db().from(table).select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", ids).order("period_start", { ascending: false }).limit(ROWS_AT_ONCE)).data ?? []) : [];
+  const each = async (table: "period_states" | "observations") => {
+    const together = await read(table, groups.flat());
+    if (together.length < ROWS_AT_ONCE || groups.length === 1) return groups.map((ids) => together.filter((r) => ids.includes(r.metric_id as number)));
+    return Promise.all(groups.map((ids) => read(table, ids)));
+  };
+  const [states, values] = await Promise.all([each("period_states"), each("observations")]);
+  return groups.map((_, i) => [...states[i], ...values[i]].map((r) => String(r.period_start)));
 }
 
 /** An Approval that stays with an Away Approver because nobody else may take it says why (spec 0094): only for a task the
