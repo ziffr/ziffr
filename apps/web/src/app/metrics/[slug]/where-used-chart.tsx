@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { FlowNode, MetricFlow } from "@ziffr/core/metric-flow";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { boxText, deeperInputs, drawing, hrefFor, listSections, SIZE } from "./where-used-layout";
 
@@ -33,10 +34,10 @@ function Box({ node, slug, from, className }: { node: FlowNode; slug: string; /*
 
 function Toggle({ node, opened, onToggle, className }: { node: FlowNode; opened: boolean; onToggle: () => void; className?: string }) {
   return (
-    <button type="button" aria-expanded={opened} onClick={onToggle} className={cn("min-h-11 text-left text-xs font-medium underline", className)}>
+    <Button type="button" variant="link" size="sm" aria-expanded={opened} onClick={onToggle} className={cn("h-11 justify-start text-xs underline", className)}>
       {opened ? "Hide its inputs" : "Show its inputs"}
       <span className="sr-only">: {boxText(node).title}</span>
-    </button>
+    </Button>
   );
 }
 

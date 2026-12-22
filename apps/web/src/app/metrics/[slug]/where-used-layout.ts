@@ -87,7 +87,7 @@ export function visibleNodes(flow: MetricFlow, open: ReadonlySet<string>): FlowN
 /** The place of a box in left-to-right order: inputs furthest back first, calculated Metrics one step after another. */
 const rank = (n: FlowNode) => (n.column === 1 ? 10 - (n.step ?? 1) : n.column === 3 ? 30 + (n.step ?? 1) : n.column * 10);
 
-export type Placed = { node: FlowNode; x: number; y: number; height: number };
+type Placed = { node: FlowNode; x: number; y: number; height: number };
 export type Drawing = { boxes: Placed[]; lines: { key: string; path: string }[]; width: number; height: number };
 
 /** Columns of boxes and the lines between them. A line that passes a column gets an empty slot there, so it never runs through a box. */
