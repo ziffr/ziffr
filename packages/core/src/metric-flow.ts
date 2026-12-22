@@ -57,6 +57,7 @@ export function flowPaces(actor: Pick<Actor, "workspaceId" | "personId">, visit?
 
 /** What all keys of one creator may ask together: a person can make many keys, so a pace per key alone bounds little. */
 const CREATOR_KEYS_AT_ONCE = 4;
+/** How many asks all of one creator's keys may begin in a minute. */
 export const CREATOR_KEYS_PER_MINUTE = 90;
 
 /** What one ask of an Access Key counts against: the key's own pace and one for all its creator's keys, both apart from the
