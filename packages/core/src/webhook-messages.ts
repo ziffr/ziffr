@@ -63,7 +63,7 @@ export function buildValueUnusualMessage(f: { metric: { id: number; name: string
 
 /** The condition of a Tell step as a message says it: the kind and its level (a number as plain decimal text; for the
  * shares, a percentage). */
-export type AlertFiredCondition = { kind: "share_of_target" | "at_or_above" | "below" | "changed_more"; level: string };
+export type AlertFiredCondition = { kind: "share_of_target" | "at_or_above" | "below" | "changed_more"; level: string } | { kind: "value_arrives" | "all_values_in"; level: null };
 
 /** `alert.fired`: what an Alert's message says and nothing more: the Metric, the period, the value and the target as
  * text, the condition that became true and a link. Only for a Metric Everyone sees, and only through a Tell step. */
@@ -109,7 +109,7 @@ export const WEBHOOK_EVENTS_SCHEMA = {
     ...(["action.created", "action.updated", "action.answered", "action.done"] as const).map((t) => ({ ...envelope(t, { oneOf: [actionData(true), actionData(false)] }) })),
     envelope("value.recorded", { type: "object", required: ["metric", "period", "value", "target", "link"], properties: { metric: metric_, period: str, value: str, target: nullable(str), link: str }, additionalProperties: false }),
     envelope("value.unusual", { type: "object", required: ["metric", "period", "link"], properties: { metric: metric_, period: str, value: str, link: str }, additionalProperties: false }),
-    envelope("alert.fired", { type: "object", required: ["metric", "period", "value", "target", "condition", "link"], properties: { metric: metric_, period: str, value: str, target: nullable(str), condition: { type: "object", required: ["kind", "level"], properties: { kind: { enum: ["share_of_target", "at_or_above", "below", "changed_more"] }, level: str }, additionalProperties: false }, link: str }, additionalProperties: false }),
+    envelope("alert.fired", { type: "object", required: ["metric", "period", "value", "target", "condition", "link"], properties: { metric: metric_, period: str, value: str, target: nullable(str), condition: { type: "object", required: ["kind", "level"], properties: { kind: { enum: ["share_of_target", "at_or_above", "below", "changed_more", "value_arrives", "all_values_in"] }, level: nullable(str) }, additionalProperties: false }, link: str }, additionalProperties: false }),
     envelope("ping", { type: "object", required: ["webhook"], properties: { webhook: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false } }, additionalProperties: false }, false),
   ],
 } as const;

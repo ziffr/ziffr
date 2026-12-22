@@ -77,14 +77,14 @@ const STEP_PLACES: Record<string, Record<string, Schema>> = {
   send_snapshot: { to: { ...told, description: "Positions of the Pack whose people get the Snapshot." }, dashboard: itemKey("the key of a Dashboard Template of the same Pack, whose dashboard is sent") },
 };
 
-const TELL = step("tell", "Tell people when a Metric of the Workflow reaches a share of its target, or changes more than a share on the period before. A level is never carried.", {
+const TELL = step("tell", "Tell people when a Metric of the Workflow reaches a share of its target, changes more than a share on the period before, has its value arrive, or when all values are in. A level is never carried.", {
   condition: {
     type: "object",
     properties: {
-      kind: { enum: ["share_of_target", "changed_more"] },
-      share: { type: "string", maxLength: 17, pattern: "^[0-9]{1,4}(?:\\.[0-9]{1,12})?$", description: "a share in % as a plain number from 1 to 1000, such as “90”" },
+      kind: { enum: ["share_of_target", "changed_more", "value_arrives", "all_values_in"] },
+      share: { type: "string", maxLength: 17, pattern: "^[0-9]{1,4}(?:\\.[0-9]{1,12})?$", description: "a share in % as a plain number from 1 to 1000, such as “90”; only for share_of_target and changed_more" },
     },
-    required: ["kind", "share"],
+    required: ["kind"],
     additionalProperties: false,
   },
   to: told,
@@ -139,7 +139,11 @@ function placeRules(t: WorkflowTemplateFile, at: (path: string, message: string)
   t.steps.forEach((s, i) => {
     const here = `steps[${i}]`;
     if (s.type === "approve" && s.by && s.by.length !== s.approvers) at(`${here}.by`, `names ${s.by.length} ${s.by.length === 1 ? "Position" : "Positions"} where “approvers” is ${s.approvers}: name one for each Approver, or none.`);
-    if (s.type === "tell" && !(Number(s.condition.share) >= L.shareMin && Number(s.condition.share) <= L.shareMax)) at(`${here}.condition.share`, `must be from ${L.shareMin} to ${L.shareMax}.`);
+    if (s.type === "tell") {
+      const arrival = s.condition.kind === "value_arrives" || s.condition.kind === "all_values_in";
+      if (arrival && s.condition.share !== undefined) at(`${here}.condition.share`, "is for a share of a target or a change; this condition has none.");
+      if (!arrival && !(Number(s.condition.share) >= L.shareMin && Number(s.condition.share) <= L.shareMax)) at(`${here}.condition.share`, `must be from ${L.shareMin} to ${L.shareMax}.`);
+    }
     if (s.type !== "checklist") return;
     const x = s as { kind: string; to?: string[]; assignee?: string; standIn?: string };
     if (x.kind === "info") for (const f of ["assignee", "standIn"] as const) if (x[f] !== undefined) at(`${here}.${f}`, "is for an item to tick off; an item for information has “to”.");

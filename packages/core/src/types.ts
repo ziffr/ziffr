@@ -611,7 +611,7 @@ export type ChecklistItem = { type: "checklist"; id: string; text: string; readG
   | { kind: "tick"; assignee: string | null; standIn?: string | null; dueWorkingDays: number }
 );
 /** What a Tell step waits for: an Alert's conditions without "not in by its Due Date", which is Escalate's. */
-export type TellCondition = { kind: "share_of_target" | "changed_more"; share: string } | { kind: "at_or_above" | "below"; value: string };
+export type TellCondition = { kind: "share_of_target" | "changed_more"; share: string } | { kind: "at_or_above" | "below"; value: string } | { kind: "value_arrives" | "all_values_in" };
 /** Which values an Approve step holds back for Approval: only Unusual Values, or every value. */
 export type ApprovalScope = "unusual" | "every";
 /** What an Approve step does with a value nobody but its submitter could approve (GLOSSARY: Self-check). */

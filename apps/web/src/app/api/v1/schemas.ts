@@ -1034,6 +1034,8 @@ const WorkflowStepSchema = z.discriminatedUnion("type", [
       z.object({ kind: z.literal("changed_more"), share: alertNumber }).strict(),
       z.object({ kind: z.literal("at_or_above"), value: alertNumber }).strict(),
       z.object({ kind: z.literal("below"), value: alertNumber }).strict(),
+      z.object({ kind: z.literal("value_arrives") }).strict().describe("Once per period for each Metric of the Workflow, when its value first counts."),
+      z.object({ kind: z.literal("all_values_in") }).strict().describe("Once per period for the Workflow, when every value it asks for counts."),
     ]),
     people: z.array(z.string().min(1).max(64)).max(20).describe("Members to tell, ids from GET /people."),
     groups: z.array(z.number().int().positive()).max(5).describe("Groups to tell, ids from GET /groups."),

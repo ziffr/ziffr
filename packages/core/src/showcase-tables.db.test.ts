@@ -31,7 +31,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "raw_records", "series_values", "setup_guide_people", "setup_guides", "shares",
   "slack_events", "slack_opt_outs", "tags", "team_templates",
   "teams_opt_outs", "telegram_opt_outs", "telegram_updates", "tell_states",
-  "tell_stops", "themes", "thread_messages",
+  "tell_claims", "tell_message_rows", "tell_stops", "themes", "thread_messages",
   "tokens", "total_parts", "trial_sends", "usage_counts",
   "usage_digests", "value_admissions", "value_notes", "value_recordings",
   "versions", "view_counts", "view_designs", "webhook_external_ids",
