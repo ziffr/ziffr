@@ -14,7 +14,7 @@ import { GoalsHeatmapFactsView } from "@/views/goals-heatmap";
 /** One card. The whole card opens its Metric; in Goals by week each Goal's row opens its own. */
 function KeyCard({ r, data }: { r: KeyNumber; data: CanvasData }) {
   return (
-    <li className="relative h-40 min-w-0" data-compact="">
+    <li className="relative h-[12.5rem] min-w-0" data-compact="">
       {r.goalsByWeek ? (
         <WidgetCard title={r.widget.title} bodyClass="px-1">
           <GoalsHeatmapFactsView facts={r.goalsByWeek} />
