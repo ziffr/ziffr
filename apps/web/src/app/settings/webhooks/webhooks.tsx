@@ -15,6 +15,7 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useConfirm } from "@/components/confirm-dialog";
+import { CopyButton } from "@/components/copy-button";
 import { shown, unwrap } from "@/lib/action-error";
 import { createWebhook, deleteWebhook, replaceWebhookSecret, resendWebhookSend, sendTestWebhook, setWebhookEnabled, updateWebhook } from "@/app/webhook-actions";
 
@@ -120,6 +121,7 @@ function WebhookRow({ hook: w, log, pending, run, onSecret }: { hook: WebhookInf
         {!w.enabled && <span className="text-destructive">{OFF[w.disabledReason ?? "owner"]}</span>}
         <Button type="button" variant="ghost" size="icon" className="ml-auto text-muted-foreground max-md:size-11" disabled={pending} aria-label={`Delete ${w.name}`} onClick={async () => { if (await confirm({ title: `Delete the Webhook “${w.name}”?`, description: "Nothing more is sent to it.", confirmLabel: "Delete Webhook" })) run(async () => unwrap(await deleteWebhook(w.id)), "Webhook deleted"); }}><Trash2 aria-hidden /></Button>
       </div>
+      <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">Webhook id <code className="font-mono text-xs [overflow-wrap:anywhere]">{w.id}</code><CopyButton text={w.id} what={`the id of ${w.name}`} variant="ghost" className="max-md:h-11" /></p>
       {editing ? (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await updateWebhook(w.id, { name, events })); setEditing(false); }, "Saved"); }}>
           <Field>

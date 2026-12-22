@@ -37,6 +37,36 @@
     "period": "2026-10-01",
     "asker": {
       "name": "Sara Jones"
+    },
+    "workspace_name": "Acme",
+    "period_label": "October 2026",
+    "due_label": "27 Nov",
+    "value": "12,400 €",
+    "target": "15,000 €",
+    "figures": "12,400 € of 15,000 € target (83 %)",
+    "history": [
+      {
+        "period": "2026-09-01",
+        "label": "Sep",
+        "value": "13,100 €",
+        "target": "15,000 €"
+      },
+      {
+        "period": "2026-08-01",
+        "label": "Aug",
+        "value": "12,800 €",
+        "target": "14,500 €"
+      },
+      {
+        "period": "2026-07-01",
+        "label": "Jul",
+        "value": "11,900 €",
+        "target": null
+      }
+    ],
+    "comment": {
+      "author": "Sara Jones",
+      "text": "Please add a line on the churned plan."
     }
   }
 }

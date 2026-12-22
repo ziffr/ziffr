@@ -28,6 +28,7 @@ import { offeredAlertHearing } from "./webhook-offered-alert";
 import { alertHolds, waitsForFinal } from "./alert-rules";
 import { tellCondition, type TellStep } from "./tell-firing";
 import { formatValue } from "./format";
+import { taskFacts } from "./webhook-task-facts";
 import type { DoneReason } from "./webhook-events";
 
 /** One row of `webhook_sends` as the job reads it. */
@@ -251,6 +252,7 @@ async function buildMessage(send: Send, webhookName: string, personal?: Personal
     ref: refFor(action.id as number), kind: action.kind as ActionFacts["kind"], status: action.status as ActionFacts["status"], title: (personal && action.assignee_id === personal.personId ? null : systemTitle(action.purpose)) ?? String(action.question ?? ""), due: (action.due_date as string | null) ?? null,
     metric: metricFacts, period, assignee: who(String(action.assignee_id)), askerName: who(String(action.asker_id)).name, link: linkTo(`/actions/${action.id}`), updatedAt: new Date(String(action.updated_at)).toISOString(),
   };
+  if (hearing === "full") facts.facts = await taskFacts(ws, { actionId: send.action_id as number, metricId: metricFacts.id, period, due: facts.due, purpose: action.purpose }, personal?.personId);
   const withReply = { ...env, replyText: typeof openedReply?.body === "string" ? openedReply.body : null };
   const type = send.type as "action.created" | "action.updated" | "action.answered" | "action.done";
   return { full: buildActionMessage(type, hearing, facts, withReply), redacted: personal ? null : buildActionMessage(type, "redacted", facts, withReply) };

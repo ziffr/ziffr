@@ -221,6 +221,76 @@
                   },
                   "additionalProperties": false
                 },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "due_label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "label",
+                      "value",
+                      "target"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "comment": {
+                  "type": "object",
+                  "required": [
+                    "author",
+                    "text"
+                  ],
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "reply": {
                   "type": "object",
                   "required": [
@@ -608,6 +678,76 @@
                   "properties": {
                     "name": {
                       "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "due_label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "label",
+                      "value",
+                      "target"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "comment": {
+                  "type": "object",
+                  "required": [
+                    "author",
+                    "text"
+                  ],
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500
                     }
                   },
                   "additionalProperties": false
@@ -1003,6 +1143,76 @@
                   },
                   "additionalProperties": false
                 },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "due_label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "label",
+                      "value",
+                      "target"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "comment": {
+                  "type": "object",
+                  "required": [
+                    "author",
+                    "text"
+                  ],
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "reply": {
                   "type": "object",
                   "required": [
@@ -1390,6 +1600,76 @@
                   "properties": {
                     "name": {
                       "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "due_label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "label",
+                      "value",
+                      "target"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "comment": {
+                  "type": "object",
+                  "required": [
+                    "author",
+                    "text"
+                  ],
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500
                     }
                   },
                   "additionalProperties": false
