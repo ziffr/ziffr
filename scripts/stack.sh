@@ -31,7 +31,7 @@ running() { [ "$(docker inspect -f '{{.State.Running}}' "$db" 2> /dev/null)" = "
 if ! running; then
   [ "$mode" = "--check" ] && { echo "stack $project: not running"; exit 1; }
   echo "stack $project: starting"
-  supabase start "${workdir_args[@]}"
+  supabase start ${workdir_args[@]+"${workdir_args[@]}"}
 fi
 
 # Versions in the database against the files of this checkout (a migration file is <version>_<name>.sql).
@@ -44,7 +44,7 @@ behind=$(comm -23 <(printf '%s\n' "$here") <(printf '%s\n' "$applied") | sed '/^
 
 if [ "$mode" = "--reset" ]; then
   echo "stack $project: resetting from this checkout (demo data is re-seeded)"
-  supabase db reset "${workdir_args[@]}"
+  supabase db reset ${workdir_args[@]+"${workdir_args[@]}"}
 elif [ -n "$ahead" ]; then
   echo "stack $project: holds $(printf '%s\n' "$ahead" | wc -l | tr -d ' ') migration(s) this checkout does not have (another branch ran ahead), first: $(printf '%s\n' "$ahead" | head -n 1)"
   echo "Run \`pnpm stack --reset\` to rebuild it from this checkout, or use a stack of its own."
@@ -52,7 +52,7 @@ elif [ -n "$ahead" ]; then
 elif [ -n "$behind" ]; then
   if [ "$mode" = "--check" ]; then echo "stack $project: $(printf '%s\n' "$behind" | wc -l | tr -d ' ') migration(s) of this checkout still to apply"; exit 1; fi
   echo "stack $project: applying $(printf '%s\n' "$behind" | wc -l | tr -d ' ') migration(s) of this checkout"
-  supabase migration up "${workdir_args[@]}" > /dev/null
+  supabase migration up ${workdir_args[@]+"${workdir_args[@]}"} > /dev/null
 else
   echo "stack $project: in step with this checkout"
 fi
