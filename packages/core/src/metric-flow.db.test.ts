@@ -194,6 +194,23 @@ describe("metricFlow", () => {
     expect(flow.edges).toEqual(expect.arrayContaining([{ from: centre.id, to: first.id }, { from: first.id, to: second.id }]));
   });
 
+  it("lists what is left out past four steps, cut like the boxes", async () => {
+    const s = await setup();
+    let last = s.further.slug;
+    const chain: { id: number; slug: string }[] = [];
+    for (let i = 3; i <= 6; i++) { const m = await s.src.metric(s.owner, { name: `Deep secret ${i}`, formula: `{${last}} + 1` }); chain.push(m); last = m.slug; }
+    const [, , five, six] = chain;
+    await s.src.share(five.id, s.member);
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    expect(flow.more).toBe(2);
+    expect(flow.left).toEqual([
+      { id: "m1", kind: "metric", column: 3, step: 5, count: 1, name: "Deep secret 5", link: { id: five.id, slug: five.slug } },
+      { id: "m2", kind: "metric", column: 3, count: 1, unseen: true },
+    ]);
+    expect(JSON.stringify(flow)).not.toContain(six.slug);
+    expect((await metricFlow(s.actor(s.owner, "owner"), s.centre.id)).left.map((n) => n.name)).toEqual(["Deep secret 5", "Deep secret 6"]);
+  });
+
   it("gives nothing to a Guest, a key, someone who does not see the Metric or another Workspace, and every refusal reads the same", async () => {
     const s = await setup();
     const outsider = await s.src.person("member");
@@ -382,16 +399,32 @@ describe("the limits", () => {
   });
 
   it("orders unseen boxes by kind and count, after the named ones", () => {
-    const got = boundFlow([box("u2", { unseen: true, count: 2 }), box("uo", { unseen: true, kind: "offer" }), box("u1", { unseen: true }), box("n", { name: "Named" })], [], 0);
+    const got = boundFlow([box("u2", { unseen: true, count: 2 }), box("uo", { unseen: true, kind: "offer" }), box("u1", { unseen: true }), box("n", { name: "Named" })], [], []);
     expect(got.nodes.map((n) => [n.name ?? n.kind, n.count])).toEqual([["Named", 1], ["deck", 1], ["deck", 2], ["offer", 1]]);
+  });
+
+  it("lists what is left out by name, then unseen ones added up, under made-up ids", () => {
+    const got = boundFlow(
+      [box("centre", { column: 2, kind: "metric" })],
+      [],
+      [box("9", { unseen: true, step: 5 }), box("8", { name: "Zeta" }), box("7", { unseen: true, step: 6 }), box("6", { name: "Alpha" })],
+    );
+    expect(got.more).toBe(4);
+    expect(got.left).toEqual([
+      { id: "m1", column: 5, kind: "deck", count: 1, name: "Alpha" },
+      { id: "m2", column: 5, kind: "deck", count: 1, name: "Zeta" },
+      { id: "m3", column: 5, kind: "deck", count: 2, unseen: true },
+    ]);
   });
 
   it("holds 200 boxes, nearest first, and says how many more there are", () => {
     const many = [...Array.from({ length: 236 }, (_, i) => box(`d${i}`)), box("m", { column: 2, kind: "metric" })];
-    const got = boundFlow(many, many.map((n) => ["m", n.key] as [string, string]), 0);
+    const got = boundFlow(many, many.map((n) => ["m", n.key] as [string, string]), []);
     expect(got.nodes).toHaveLength(200);
     expect(got.nodes[0].kind).toBe("metric");
     expect(got.more).toBe(37);
+    expect(got.left).toHaveLength(37);
+    expect(got.left.every((n) => n.kind === "deck" && n.count === 1)).toBe(true);
     expect(got.edges.every((e) => got.nodes.some((n) => n.id === e.to))).toBe(true);
   });
 });
