@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { addFeedToMetric, createFeed, createFeedKey, revokeFeedKey } from "./feeds";
-import { checkFeedSetup, FeedCheckSlowDown, FEED_CHECKS_PER_MINUTE, WRONG_KEYS_PER_PERSON_PER_HOUR } from "./feed-check";
+import { checkFeedSetup, FeedCheckSlowDown, FEED_CHECKS_PER_MINUTE, WRONG_KEYS_PER_PERSON_PER_HOUR, WRONG_KEYS_PER_WORKSPACE_PER_HOUR } from "./feed-check";
 import { setFeedFigure } from "./feeds";
 import { templateFigureNames } from "./feed-template-download";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -231,6 +231,26 @@ describe("limits", () => {
     await db().from("feed_check_calls").insert(Array.from({ length: WRONG_KEYS_PER_PERSON_PER_HOUR }, () => ({ workspace_id: w.id, person_id: sara, kind: "wrong" })));
     await expect(checkFeedSetup(a, feedId, { key: secret })).rejects.toThrow(FeedCheckSlowDown);
     await expect(checkFeedSetup(a, feedId)).resolves.toBeTruthy();
+  });
+
+  it("counts wrong keys that run at the same time, against both limits", async () => {
+    const { w, a, feedId } = await withFeed();
+    const wrong = () => checkFeedSetup(a, feedId, { key: `zk_${"c".repeat(12)}_${"D".repeat(43)}` }).then(() => "ok", (e) => (e instanceof FeedCheckSlowDown ? "slow" : String(e)));
+    const out = await Promise.all(Array.from({ length: WRONG_KEYS_PER_PERSON_PER_HOUR + 5 }, wrong));
+    expect(out.filter((x) => x === "ok")).toHaveLength(WRONG_KEYS_PER_PERSON_PER_HOUR);
+    expect(out.filter((x) => x === "slow")).toHaveLength(5);
+    const n = (await db().from("feed_check_calls").select("id", { count: "exact", head: true }).eq("workspace_id", w.id).eq("kind", "wrong")).count;
+    expect(n).toBe(WRONG_KEYS_PER_PERSON_PER_HOUR);
+  });
+
+  it("stops wrong keys of many people at the Workspace limit", async () => {
+    const { w, a, feedId } = await withFeed();
+    const per = WRONG_KEYS_PER_PERSON_PER_HOUR;
+    for (let i = 0; i < Math.ceil(WRONG_KEYS_PER_WORKSPACE_PER_HOUR / per); i++) {
+      const p = await w.person("admin");
+      await db().from("feed_check_calls").insert(Array.from({ length: per }, () => ({ workspace_id: w.id, person_id: p, kind: "wrong" })));
+    }
+    await expect(checkFeedSetup(a, feedId, { key: `zk_${"c".repeat(12)}_${"D".repeat(43)}` })).rejects.toThrow(FeedCheckSlowDown);
   });
 
   it("notes a wrong key and does not note a right one", async () => {

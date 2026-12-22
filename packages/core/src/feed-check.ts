@@ -9,7 +9,7 @@
 // (that one is a number in `more`).
 import { timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import type { Actor } from "./actor";
+import { Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { assertManagesFeeds, liveFeed } from "./feeds";
 import { editableMetric } from "./metrics";
@@ -55,10 +55,10 @@ export type FeedCheck = {
   notes: { level: "ok" | "todo" | "wrong"; text: string }[];
 };
 
-/** Said when a limit is reached; the words never repeat what was pasted. */
-export class FeedCheckSlowDown extends Error {
+/** Said when a limit is reached (a Refused, so the person is told in these words); the words never repeat what was pasted. */
+export class FeedCheckSlowDown extends Refused {
   constructor(seconds: number) {
-    super(`That is too many checks for now. Try again in ${seconds} second${seconds === 1 ? "" : "s"}.`);
+    super(`Slow down, try again in ${seconds < 60 ? `${seconds} second${seconds === 1 ? "" : "s"}` : seconds <= 90 ? "a minute" : `${Math.ceil(seconds / 60)} minutes`}.`);
     this.name = "FeedCheckSlowDown";
   }
 }
@@ -72,8 +72,12 @@ async function admit(actor: Actor, personScope: boolean, kind: "check" | "wrong"
 
 /** Compares a pasted key with the stored hashes of this Feed's keys. Nothing of the key is kept; any key that is not one of this Feed's is "unknown". */
 async function answerPastedKey(actor: Actor, feedId: string, pasted: string): Promise<PastedKeyAnswer> {
-  const wait = Math.max(await admit(actor, true, "wrong", WRONG_KEYS_PER_PERSON_PER_HOUR, 3600, false), await admit(actor, false, "wrong", WRONG_KEYS_PER_WORKSPACE_PER_HOUR, 3600, false));
-  if (wait > 0) throw new FeedCheckSlowDown(wait);
+  // A place is taken before the key is compared (one step under one lock, against the person's and the Workspace's limit), and given back on a match.
+  const { data: taken, error } = await db().rpc("feed_check_wrong_take", { p_workspace: actor.workspaceId, p_person: actor.personId, p_person_limit: WRONG_KEYS_PER_PERSON_PER_HOUR, p_workspace_limit: WRONG_KEYS_PER_WORKSPACE_PER_HOUR, p_window: 3600 });
+  const row = Array.isArray(taken) ? taken[0] : null;
+  if (error || !row || typeof row.wait !== "number") throw new Error("The check is not available right now. Try again in a moment.");
+  if (row.wait > 0) throw new FeedCheckSlowDown(row.wait);
+  const callId = row.call_id as number;
   let found: PastedKeyAnswer | null = null;
   const m = FEED_KEY_SHAPE.test(pasted) ? /^zk_([0-9a-f]{12})_/.exec(pasted) : null;
   if (m) {
@@ -87,9 +91,11 @@ async function answerPastedKey(actor: Actor, feedId: string, pasted: string): Pr
       }
     }
   }
-  if (found) return found;
-  // A wrong key is noted, so guessing is slowed down; the answer is the same whatever Feed the key belongs to.
-  await admit(actor, true, "wrong", WRONG_KEYS_PER_PERSON_PER_HOUR, 3600, true);
+  if (found) {
+    await db().rpc("feed_check_wrong_give_back", { p_workspace: actor.workspaceId, p_person: actor.personId, p_call: callId });
+    return found;
+  }
+  // The place stays taken, so guessing is slowed down; the answer is the same whatever Feed the key belongs to.
   return { answer: "unknown" };
 }
 
