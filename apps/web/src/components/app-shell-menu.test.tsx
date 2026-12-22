@@ -95,7 +95,8 @@ describe("the phone top bar", () => {
     await act(async () => { root.render(<AppShell workspace={workspaceTree("owner", true)} settings={settingsGroups("owner", true)} pinned={[]} due={0} account={account} guide="/guide" collapsed={false}>page</AppShell>); });
     const trigger = document.querySelector<HTMLElement>('header button[aria-label^="Workspace: Acme"]')!;
     expect(trigger.className).toContain("md:hidden");
-    expect(trigger.textContent).toContain("A");
+    expect(trigger.textContent).toBe("Acme");
+    expect(trigger.querySelector(".truncate")).not.toBeNull();
     expect(document.querySelector("header button[aria-label='Help for this screen']")!.className).toContain("max-md:hidden");
   });
   it("keeps the Help button in the demo, which has no Workspaces", async () => {

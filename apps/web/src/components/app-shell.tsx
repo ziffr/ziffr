@@ -171,7 +171,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             {/* A phone has no sidebar and Schedule has Search's old tab, so Search stands here. */}
             <Button type="button" variant="ghost" size="icon" aria-label="Search" aria-haspopup="dialog" className={cn("size-11 md:hidden", !demo && "ml-auto")} onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Search aria-hidden className="size-5" /></Button>
             {/* On a phone the Workspace switcher takes the "?" place (Help is in More); the demo has no Workspaces and keeps the "?". */}
-            {account ? <PhoneWorkspaceMenu account={account} logo={brand?.logo ?? null} /> : <HelpButton guide={guide} className="md:ml-auto" />}
+            {account ? <PhoneWorkspaceMenu account={account} /> : <HelpButton guide={guide} className="md:ml-auto" />}
             {account && <HelpButton guide={guide} className="max-md:hidden md:ml-auto" />}
           </header>
           {banners}
@@ -265,17 +265,18 @@ function WorkspaceLogo({ src, name, className }: { src: string; name: string; cl
   return <img src={src} alt={name} data-workspace-logo="" className={cn("shrink-0 object-contain", className)} />;
 }
 
-/** The top bar on a phone, in place of the "?": a quiet button with the Workspace's initial (or logo) and a chevron; its menu lists
+/** The top bar on a phone, in place of the "?": a quiet button with the Workspace's name (cut with an ellipsis when long) and a chevron; its menu lists
  * the person's Workspaces (the same list and switching as the sidebar's switcher) and has New workspace. Help stays in More. Hidden from 768 px up. */
-function PhoneWorkspaceMenu({ account, logo }: { account: Account; logo: string | null }) {
+function PhoneWorkspaceMenu({ account }: { account: Account }) {
   const [pending, start] = useTransition();
   const [opening, setOpening] = useState("");
   const current = account.workspaces.find((w) => w.id === account.current);
   const name = current?.name ?? "Workspace";
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger disabled={pending} aria-label={`Workspace: ${name}. Switch Workspace`} title={`Workspace: ${name}`} className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-2 text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:hidden">
-        {pending ? <Spinner className="size-4" /> : logo ? <WorkspaceLogo src={logo} name="" className="size-6 rounded-md bg-card p-0.5" /> : <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-semibold text-foreground">{name[0]?.toUpperCase()}</span>}
+      <DropdownMenuTrigger disabled={pending} aria-label={`Workspace: ${name}. Switch Workspace`} title={`Workspace: ${name}`} className="ml-auto inline-flex min-h-11 min-w-11 max-w-[8.5rem] items-center justify-end gap-1 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring max-[360px]:max-w-[6.5rem] md:hidden">
+        {pending ? <Spinner className="size-4 shrink-0" /> : null}
+        <span className="min-w-0 truncate">{name}</span>
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-1rem)]">
