@@ -53,6 +53,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/display-periods.ts": [1, "Marks a running Period on a canvas when no day comes with its data; frozen data carries its own."],
   "packages/core/src/email-opt-out.ts": [1, "Whether a Stand-in's Token has expired."],
   "packages/core/src/feed-setup.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
+  "packages/core/src/feed-check.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/feed-template-download.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/feeds.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/installation-usage.ts": [1, "The Installation's usage is counted in UTC days across Workspaces."],
