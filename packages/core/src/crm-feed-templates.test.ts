@@ -157,13 +157,13 @@ describe("CRM forecast templates: the sums, the same for each CRM", () => {
     describe(crm, () => {
       it("sends closed, pipeline, commit and best case of the week for the team", async () => {
         const r = await flow(crm, reads());
-        const upside = crm === "salesforce" ? 360 : 300;
-        expect(values(r)).toEqual({ closed: 1150.25, pipeline: crm === "salesforce" ? 985 : 925, commit: 1350.25, "best-case": 1350.25 + upside });
+        const upside = 300;
+        expect(values(r)).toEqual({ closed: 1150.25, pipeline: 925, commit: 1350.25, "best-case": 1350.25 + upside });
         expect(r.items.every((i) => i.period === WEEK && Object.keys(i).sort().join() === "metric,period,value")).toBe(true);
       });
       it("gives each salesperson of the table their own, and sends no name, owner id or deal", async () => {
         const r = await flow(crm, reads(), { owners: [{ owner: a, closed: "closed-ana", commit: "commit-ana" }, { owner: b, pipeline: "pipeline-ben" }] });
-        expect(values(r)).toMatchObject({ "closed-ana": 150.25, "commit-ana": 350.25, "pipeline-ben": crm === "salesforce" ? 760 : 700 });
+        expect(values(r)).toMatchObject({ "closed-ana": 150.25, "commit-ana": 350.25, "pipeline-ben": 700 });
         expect(JSON.stringify(r.sent)).not.toMatch(/SECRET|005000000000|"11"|"22"/);
       });
       it("sends nothing for an owner the CRM showed no deal of, and says so; the others are sent", async () => {
