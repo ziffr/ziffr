@@ -332,7 +332,7 @@ If a Widget draws a Metric you may not see, it shows "No access to this metric. 
 | Field | What it does |
 | --- | --- |
 | **About** | The period the question is about, with its value. Right-clicking a bar, point or row first picks that period, or that row of a Breakdown. |
-| **Ask** / **Assign to** | Who you ask. It starts with whoever submits the Metric, else its owner. |
+| **Ask** / **Assign to** | Who you ask. It starts with whoever submits the Metric, else its owner. **Me** asks yourself (see [Asking yourself](15-actions.md#asking-yourself)). |
 | The text | A draft question, such as "Why is cost so high in March?" when the value is off target. Change it as you like. |
 | **Due** | For a task only: an optional due date. |
 | **Who can read** | **Everyone**, or one Group only. |
