@@ -26,6 +26,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `saveLayout` (dashboards.ts): the dashboard canvas
 - `createTotal` (total-changes.ts): a Total is made on the new-Metric page in the app (spec 0058); a program reads its values through the API
+- `setMetricCells` (metric-cells.ts): marks a Metric as a Hierarchy cell (spec 0131); the Hierarchy makes its own cells, a program never marks one by hand
+- `ordinaryTagSight` (tag-sight.ts): what a person may see of the ordinary Metrics, for the Metrics list in the app; a read, a program asks the API for its list of Metrics
 - `addTotalPart` (total-changes.ts): what a Total adds up is changed on its page in the app, where a person confirms what others learn (spec 0058)
 - `setTotalPartPeriods` (total-changes.ts): ending a Metric's counting in a Total, on its page or when it is archived in the app (spec 0058)
 - `removeTotalPart` (total-changes.ts): taking a Metric out of a Total changes past totals; a person does it at the screen (spec 0058)

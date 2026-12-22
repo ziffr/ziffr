@@ -9,7 +9,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { canReadThread, deckMetricIds, expandGroupShares, objectRoles, visibleMetricIdsFrom, withEveryone } from "./visibility";
 import { cleanLogo } from "./theme-look";
 import { withCurrentFonts } from "./themes";
-import { allRows, heldPeriods, memberRows, mustRead, STRICT_WORDS, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
+import { allRows, heldPeriods, memberRows, mustRead, STRICT_WORDS, getActions, getAllSeries, getBreakdowns, getSeriesOf, getSeriesValues, withInputs, getMetrics, getOrdinaryMetrics } from "./workspace-data";
 import { Forbidden, type Actor } from "./actor";
 import { peopleIn, peopleToHide } from "./submissions";
 import { nameHider } from "./hide-names";
@@ -102,7 +102,9 @@ export async function withoutHeldFigures<T extends Pick<Action, "metric_id" | "p
 
 /** The Actions this viewer may read. */
 export async function readableActions(ws: string, viewer: string, filter?: { metricId?: number }) {
-  const [actions, groups, metrics, role] = await Promise.all([getActions(ws, filter), getGroups(ws), getMetrics(ws), roleIn(ws, viewer)]);
+  // A Hierarchy cell is loaded only where an Action is about it (spec 0131).
+  const [actions, groups, role] = await Promise.all([getActions(ws, filter), getGroups(ws), roleIn(ws, viewer)]);
+  const metrics = await getOrdinaryMetrics(ws, { ids: actions.flatMap((a) => a.metric_id ?? []) });
   const owners = new Map(metrics.map((m) => [m.id, m.owner_id]));
   const can = threadReader(viewer, groups, (id) => owners.get(id), ws, await visibleMetricIds(ws, viewer, metrics), (role ?? undefined) as Actor["role"] | undefined);
   return withoutHeldFigures(ws, viewer, role ?? undefined, actions.filter((a) => can(a as Action & { workspace_id: string })));
@@ -289,7 +291,7 @@ export async function seriesFor(ws: string, metrics: Metric[], visible: Set<numb
 export async function canvasSeries(actor: Actor, ids: unknown): Promise<CanvasSeries> {
   if (!Array.isArray(ids) || ids.length > MAX_SERIES_REQUEST || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Forbidden("Ask for at most 200 Metrics by id.");
   const ws = actor.workspaceId;
-  const metrics = await getMetrics(ws);
+  const metrics = await getOrdinaryMetrics(ws, { ids: ids as number[] });
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   return seriesFor(ws, metrics, visible, ids as number[]);
 }
@@ -383,9 +385,9 @@ export async function liveGoalNotes(actor: Actor, goals: NonNullable<CanvasData[
 /** Visible metrics + people + the series of the Metrics the page draws: everything a canvas starts from.
  * `keepNoteId` keeps each Goal note's id for the code that makes a stored copy; every other reader leaves it out. Without
  * `seriesOf` every visible Metric's series is sent; pages pass the ones they show, and fetch more with canvasSeries. */
-export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf; keepNoteId?: boolean } = {}): Promise<CanvasData> {
+export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf?: SeriesOf; keepNoteId?: boolean; cells?: readonly number[] } = {}): Promise<CanvasData> {
   const [metrics, people, actions, tokens, { data: templates }, { data: themes }, myRole, groups, { data: states }, yearStart, numberStyle, attainmentMethod, { data: designRows }, look] = await Promise.all([
-    getMetrics(ws), peopleIn(ws),
+    getOrdinaryMetrics(ws, { ids: [...(opts.cells ?? []), ...(Array.isArray(opts.seriesOf) ? opts.seriesOf : [])] }), peopleIn(ws),
     // The canvas only counts the Actions still open; who may read which is decided below. A Checklist Task has no Metric and counts nowhere.
     getActions(ws).then((all) => (all as (Action & { workspace_id: string })[]).filter((a) => a.metric_id !== null && a.status !== "closed")),
     tokenFacts(ws),
@@ -469,15 +471,15 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
 /** The Workspace's Metrics and series (getAllSeries) as one person reads them: each Total worked out for what they see,
  * with its added-up targets where it takes them, and why it shows them no number. A Total's list names only the Metrics
  * they see. */
-export async function allSeriesFor(actor: Actor, opts: { points?: number; slugs?: readonly string[] } = {}) {
+export async function allSeriesFor(actor: Actor, opts: { points?: number; slugs?: readonly string[]; ids?: readonly number[] } = {}) {
   const out = await allSeriesRead(actor, opts);
   // A Guest is never given the Allowed range (spec 0107), here at the source of every page that reads Metrics and series.
   return actor.role === "guest" ? { ...out, metrics: out.metrics.map(withoutAllowedRange) } : out;
 }
 
-async function allSeriesRead(actor: Actor, opts: { points?: number; slugs?: readonly string[] }) {
+async function allSeriesRead(actor: Actor, opts: { points?: number; slugs?: readonly string[]; ids?: readonly number[] }) {
   const ws = actor.workspaceId;
-  const metrics = await getMetrics(ws);
+  const metrics = await getOrdinaryMetrics(ws, { slugs: opts.slugs, ids: opts.ids });
   if (!metrics.some((m) => m.total)) return getAllSeries(ws, opts);
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
   const sees = (id: number) => seen.has(id);

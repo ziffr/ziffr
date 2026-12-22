@@ -8,9 +8,9 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { inUse } from "./metric-row";
 import { TAG_WIDGET_MAX, tagSourceId, takesTagSource, withoutTagSource } from "./tag-source";
-import { tagSight } from "./tag-sight";
+import { ordinaryTagSight, tagSight } from "./tag-sight";
 import { openRows } from "./sealed-columns";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 import type { Widget, WidgetSettings } from "./types";
 import { withoutKeptResult } from "./deck-content";
 
@@ -23,7 +23,7 @@ export const isTagWidget = (w: Pick<Widget, "settings">): boolean => tagSourceId
  * when there is something to show. `canEdit` (the dashboard's owner or an Editor) is told the Tag was removed. */
 export async function resolveTagWidgets(actor: Actor, widgets: Widget[], canEdit = false): Promise<Widget[]> {
   if (!widgets.some(isTagWidget)) return widgets;
-  const [sight, metrics] = await Promise.all([tagSight(actor), getMetrics(actor.workspaceId)]);
+  const [sight, metrics] = await Promise.all([ordinaryTagSight(actor), getOrdinaryMetrics(actor.workspaceId)]);
   // A Rating is no part of "all Metrics tagged X" until the Goal tile exists (rating-widget-guard.ts).
   const live = new Map(listable(inUse(metrics)).filter((m) => m.kind !== "rating").map((m) => [m.id, m]));
   const exists = await existingTagIds(actor.workspaceId);

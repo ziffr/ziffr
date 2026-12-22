@@ -235,7 +235,7 @@ export async function previewFigures(actor: Actor, input: unknown): Promise<Reco
   await assertFeature(actor, "own_powerpoint");
   if (!Array.isArray(input) || input.length > MAX_PREVIEWS || !input.every((i) => Number.isInteger(i))) throw new Refused("Open the file again.");
   const wanted = new Set(input as number[]);
-  const data = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
+  const data = await getCanvasData(actor.workspaceId, actor.personId, { cells: [...wanted], seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
   return Object.fromEntries(data.metrics.filter((m) => wanted.has(m.id)).map((metric) => {
     const latest = (data.series[metric.slug] ?? []).reduce<string | null>((last, p) => (valueOf(data, metric, p.period) !== null && (!last || p.period > last) ? p.period : last), null);
     const figures = latest
@@ -257,7 +257,7 @@ async function build(actor: Actor, id: unknown, period: unknown) {
       const listed = new Map(slides.flatMap((s) => s.places.map((p) => [refKey(p.ref), p] as const)));
       const wanted = new Set(file.spots.flatMap((s) => (s.holds === "number" ? [s.metric] : s.holds === "chart" ? s.series.map((x) => x.metric) : [])));
       // The same loading as a Deck download: only what this person sees, and no held value.
-      const data = await getCanvasData(actor.workspaceId, actor.personId, { seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
+      const data = await getCanvasData(actor.workspaceId, actor.personId, { cells: [...wanted].filter((id): id is number => id !== null), seriesOf: (visible) => visible.filter((m) => wanted.has(m.id)).map((m) => m.id) });
       const made = file.spots.flatMap((spot) => {
         const place = listed.get(refKey(spot.ref));
         return place ? [{ ...placeOf(data, spot, place, chosen), name: place.holds === "chart" && place.title ? `${place.name}: ${place.title}` : place.name }] : [];

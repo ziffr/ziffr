@@ -16,7 +16,7 @@ import { peopleIn } from "./submissions";
 import { namesOfSubmittedMetrics } from "./submitted-names";
 import { DEMO_WORKSPACE_ID } from "./team";
 import type { UndoOffer } from "./undo-offer";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { numberStyleOf, quickAddOf } from "./workspace-settings";
 
 /** The most Metrics the home page offers by name. */
@@ -32,7 +32,7 @@ export async function recentQuickMetrics(actor: Actor): Promise<QuickMetric[]> {
   const ws = actor.workspaceId;
   if (ws === DEMO_WORKSPACE_ID || !(await quickAddOf(ws))) return [];
   if (!(await peopleIn(ws)).some((p) => p.id === actor.personId)) return [];
-  const [submitted, metrics] = await Promise.all([namesOfSubmittedMetrics(actor), getMetrics(ws)]);
+  const [submitted, metrics] = await Promise.all([namesOfSubmittedMetrics(actor), getOrdinaryMetrics(ws, { submits: actor.personId })]);
   const open = submitted.filter((s) => metrics.some((m) => m.id === s.metricId && m.sources.includes("web_form")));
   if (!open.length) return [];
   const { data, error } = await db().from("observations").select("metric_id").eq("workspace_id", ws).eq("submitter_id", actor.personId)
@@ -143,7 +143,7 @@ export function quickAnswer(p: CapturedPart, write: (slug: string, value: number
 export async function quickAnswers(actor: Actor, parts: CapturedPart[], before?: QuickPick, keptId?: string | null): Promise<QuickAnswer[]> {
   if (actor.key || !actor.personId) throw new Forbidden();
   const ws = actor.workspaceId;
-  const [metrics, style] = await Promise.all([getMetrics(ws), numberStyleOf(ws)]);
+  const [metrics, style] = await Promise.all([getOrdinaryMetrics(ws, { submits: actor.personId! }), numberStyleOf(ws)]);
   // Capture names only Metrics the sender submits to, so each slug here is one of those.
   const write = (slug: string, value: number) => {
     const metric = metrics.find((m) => m.slug === slug);

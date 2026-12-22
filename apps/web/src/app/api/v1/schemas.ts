@@ -429,6 +429,7 @@ export const pageQuery = z.object({ limit, cursor: cursorOf(/^v1:(\d{1,15})$/).t
 export const metricsQuery = pageQuery.extend({
   archived: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists only the Archived Metrics; left out or false, the Metrics in use."),
   include_hidden: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists the hidden Metrics too (only those you may see anyway); left out or false, they are left out and counted in `hidden_left_out`."),
+  include_cells: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists the Hierarchy cells too (only those you may see anyway); left out or false, they are left out. A cell is read by its slug either way."),
   tag: z.array(z.string().max(100)).max(10).optional().describe("Only Metrics that carry this Tag; repeat it (`tag=finance&tag=monthly`, at most 10) and a Metric needs all of them. A word that is not a Tag you see matches nothing."),
 });
 
