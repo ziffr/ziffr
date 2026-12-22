@@ -262,7 +262,7 @@ async function periodRows(actor: Actor | KeyActor, pairs: PeriodOf[], c: Timelin
   const ids = metrics.map((m) => m.id);
   const lessHeld = actor.role === "guest" || "key" in actor && !!actor.key;
 
-  const [{ data: flowRows }, prompts, valueRows, actions, states, tasks, stepRuns, held] = await Promise.all([
+  const [{ data: flowRows }, prompts, valueRows, actions, states, tasks, stepRuns] = await Promise.all([
     wfIds.length ? db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", ws).in("id", wfIds) : Promise.resolve({ data: [] }),
     byIds(ids, (some, from, to) => db().from("prompts").select("id, metric_id, submitter_id, sent_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("sent_at").order("id").range(from, to)),
     byIds(ids, (some, from, to) => db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("created_at").order("id").range(from, to)),
@@ -271,9 +271,11 @@ async function periodRows(actor: Actor | KeyActor, pairs: PeriodOf[], c: Timelin
     // The Workflows' Checklist Tasks of these periods: no Metric, so they are found by their Workflow.
     byIds(wfIds, (some, from, to) => db().from("actions").select("id, asker_id, assignee_id, previous_assignee_id, read_group_id, status, question, created_at, updated_at, workspace_id, metric_id, workflow_id, period_start, checklist_item_id").eq("workspace_id", ws).in("workflow_id", some).eq("purpose", "checklist").in("period_start", periods).order("id").range(from, to)),
     byIds(wfIds, (some, from, to) => db().from("workflow_step_runs").select("workflow_id, period_start, step_id, kind, ran_at, sent, skipped, snapshot_id").eq("workspace_id", ws).in("workflow_id", some).in("period_start", periods).in("kind", ["checklist", "send_snapshot"]).order("ran_at").order("workflow_id").order("period_start").order("step_id").range(from, to)),
-    // Fail closed: a read that fails must not leave the list empty and show the value.
-    lessHeld && ids.length ? allRows<Row>((from, to) => mustRead<Row>(db().from("period_states").select("metric_id, state, rejected, period_start").eq("workspace_id", ws).in("metric_id", ids).in("period_start", periods).order("metric_id").order("period_start").range(from, to), "Could not read the period states.")) : Promise.resolve([] as Row[]),
   ]);
+  // The order matters: which values are held is read only AFTER the values themselves, never beside them. A value that
+  // arrives held between the two reads would otherwise be shown to a Guest or an Access Key.
+  // Fail closed: a read that fails must not leave the list empty and show the value.
+  const held = lessHeld && ids.length ? await allRows<Row>((from, to) => mustRead<Row>(db().from("period_states").select("metric_id, state, rejected, period_start").eq("workspace_id", ws).in("metric_id", ids).in("period_start", periods).order("metric_id").order("period_start").range(from, to), "Could not read the period states.")) : [];
   // The queries answer for every pair of these Metrics and periods; periodTimelineAbout takes only its own.
   inOrder(prompts, "sent_at");
   inOrder(valueRows, "created_at");
