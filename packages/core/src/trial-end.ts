@@ -25,7 +25,7 @@ import { numberStyleOf } from "./workspace-settings";
 import { daysSetting, hostedByCloud } from "./installation-days";
 import { remindKeptTrials } from "./trial-kept-reminders";
 import { endOrganisationSlackAfter, handOverOrganisationSlack } from "./slack-connection";
-import { deleteTrialWorkspace } from "./workspace-keys";
+import { deleteTrialWorkspace, workspaceStillThere } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
 import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReopenedWords } from "./trial-words";
 
@@ -220,17 +220,26 @@ async function deleteTrial(workspaceId: string): Promise<boolean> {
   ]);
   // Only a trial or a cancelled Workspace is deleted here, and it is claimed in one statement first: a reopening (Ziffr
   // Cloud undoing a cancellation) can no longer win, so the two never interleave. The key is destroyed only after that.
-  const { data: claimed } = await db().rpc("claim_trial_for_deletion", { p_workspace: workspaceId });
+  const { data: claimed, error } = await db().rpc("claim_trial_for_deletion", { p_workspace: workspaceId });
+  // An error can follow a claim the database made: let it go.
+  if (error) await workspaceStillThere(workspaceId);
   if (claimed !== true) return false;
-  // What is still open is closed, and everything queued is sent now: the send rows and the key go with the Workspace.
-  await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
-  // A hosted Organisation's Slack and WhatsApp held here move to another Workspace of it (before the Workspace goes), or end once this one is gone.
-  // Each on its own: a failure of one is logged (name and message only, never a token) and never holds back the other or the deletion.
   const { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } = await import("./whatsapp-connection");
-  const slackHeld = await handOverOrganisationSlack(workspaceId).catch((e: Error) => { console.error(`Slack: the hand-over failed (${e.name}: ${e.message})`); return null; });
-  const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId).catch((e: Error) => { console.error(`WhatsApp: the hand-over failed (${e.name}: ${e.message})`); return null; });
-  await sendWebhooksNow(workspaceId);
-  if (!(await deleteTrialWorkspace(workspaceId))) throw new Error("The trial could not be deleted.");
+  let slackHeld: Awaited<ReturnType<typeof handOverOrganisationSlack>> | null = null;
+  let whatsAppHeld: Awaited<ReturnType<typeof handOverOrganisationWhatsApp>> | null = null;
+  try {
+    // What is still open is closed, and everything queued is sent now: the send rows and the key go with the Workspace.
+    await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
+    // A hosted Organisation's Slack and WhatsApp held here move to another Workspace of it (before the Workspace goes), or end once this one is gone.
+    // Each on its own: a failure of one is logged (name and message only, never a token) and never holds back the other or the deletion.
+    slackHeld = await handOverOrganisationSlack(workspaceId).catch((e: Error) => { console.error(`Slack: the hand-over failed (${e.name}: ${e.message})`); return null; });
+    whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId).catch((e: Error) => { console.error(`WhatsApp: the hand-over failed (${e.name}: ${e.message})`); return null; });
+    await sendWebhooksNow(workspaceId);
+    if (!(await deleteTrialWorkspace(workspaceId))) throw new Error("The trial could not be deleted.");
+  } catch (e) {
+    // A failed deletion lets its claim go. One the database finished although the call gave up is cleaned up below.
+    if (await workspaceStillThere(workspaceId)) throw e;
+  }
   await endOrganisationSlackAfter(slackHeld).catch((e: Error) => console.error(`Slack: ending the install failed (${e.name}: ${e.message})`));
   await endOrganisationWhatsAppAfter(whatsAppHeld).catch((e: Error) => console.error(`WhatsApp: ending the connection failed (${e.name}: ${e.message})`));
   // Contacts and Feeds are person rows made for this workspace alone, never with a sign-in.
@@ -255,6 +264,11 @@ const graceOf = (promised: number | null, closed: boolean, current: number): num
 
 /** Deletes trials that ended more than the grace days ago. Returns how many. */
 export async function deleteExpiredTrials(now = new Date()): Promise<number> {
+  return (await deleteDueTrials(now)).deleted;
+}
+
+/** deleteExpiredTrials, saying also how many were due and could not be deleted. */
+async function deleteDueTrials(now: Date): Promise<{ deleted: number; failed: number }> {
   // Fail closed: deleting needs a setting that was read and says "delete" (spec 0040: a trial an Installation chose to
   // keep is never deleted). An unreadable one throws, so a database hiccup never deletes what was meant to be kept.
   const settings = await settingsInEffectStrict();
@@ -263,20 +277,22 @@ export async function deleteExpiredTrials(now = new Date()): Promise<number> {
   const keep = trialThen(settings) === "keep";
   // Each trial's own grace days: those kept when it was closed, else the usual 7 for one closed before they were kept,
   // else (not closed yet) the days in effect now. Never fewer than the lowest allowed, a day, from the first query.
-  if (keep && !hostedByCloud(process.env)) return 0;
+  if (keep && !hostedByCloud(process.env)) return { deleted: 0, failed: 0 };
   const current = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
   const { data: ended } = await db().from("workspaces").select("id, trial_ends_at, trial_closed_at, trial_grace_days, closed_because").lte("trial_ends_at", new Date(now.getTime() - DAY).toISOString()).is("trial_kept_at", null).is("trial_held_at", null);
   const data = (ended ?? []).filter((w) => !keep || w.closed_because || w.trial_closed_at).filter((w) => new Date(w.trial_ends_at as string).getTime() + graceOf(w.trial_grace_days as number | null, !!w.trial_closed_at, current) * DAY <= now.getTime());
   let n = 0;
+  let failed = 0;
   // Each on its own: one that fails waits for the next run and never holds back the others.
   for (const w of data ?? []) {
     try {
       if (await deleteTrial(w.id as string)) n++;
     } catch (e) {
+      failed++;
       console.error(`Trial ${w.id} could not be deleted: ${(e as Error).message}`);
     }
   }
-  return n;
+  return { deleted: n, failed };
 }
 
 /** Tells the people of a Workspace that is closing, and whose only Workspace it is, that it and their account go on the
@@ -357,7 +373,7 @@ export async function trialsExist(): Promise<boolean> {
 }
 
 /** Everything the scheduler does for trials, in order. Answers counts only. */
-export async function trialCleanup(now = new Date()): Promise<{ reminded: number; closed: number; deleted: number }> {
+export async function trialCleanup(now = new Date()): Promise<{ reminded: number; closed: number; deleted: number; failed: number }> {
   // The whole run waits when the settings cannot be read: the next run (an hour later) tries again.
   try {
     await settingsInEffectStrict();
@@ -365,7 +381,7 @@ export async function trialCleanup(now = new Date()): Promise<{ reminded: number
     console.error(`Trial cleanup skipped: ${(e as Error).message}`);
     throw e;
   }
-  return { reminded: await remindEndingTrials(now), closed: await closeEndedTrials(now), deleted: await deleteExpiredTrials(now) };
+  return { reminded: await remindEndingTrials(now), closed: await closeEndedTrials(now), ...(await deleteDueTrials(now)) };
 }
 
 /** The Owner ends this Trial Workspace now: it is deleted at once with everything in it, and they with it unless they

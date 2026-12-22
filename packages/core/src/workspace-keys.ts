@@ -293,6 +293,14 @@ export async function deleteTrialWorkspace(workspaceId: string): Promise<boolean
   return data === true;
 }
 
+/** After a deletion that answered with an error: whether the Workspace is still there. The call can give up while the
+ * database still commits, so the caller goes on with its clean-up when it is gone. One that stayed is no longer claimed
+ * for deletion. True also when this cannot be read: nothing is cleaned up on a guess. */
+export async function workspaceStillThere(workspaceId: string): Promise<boolean> {
+  const { data, error } = await db().rpc("settle_workspace_deletion", { p_workspace: workspaceId });
+  return error !== null || data !== false;
+}
+
 /** Destroys the keys of a Workspace and deletes it in ONE locked database step, only while it is still marked importing (an import's
  * half-made Workspace). A Workspace opened meanwhile is left whole, keys included. True when it was removed. */
 export async function undoImportingWorkspace(workspaceId: string): Promise<boolean> {

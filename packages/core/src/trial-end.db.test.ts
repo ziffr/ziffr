@@ -9,6 +9,7 @@ import { makeActionLink } from "./action-links";
 import { createFeed } from "./feeds";
 import { closeEndedTrials, deleteExpiredTrials, endTrialNow, remindEndingTrials, trialCleanup, trialValuesCsv } from "./trial-end";
 import { forgetStoredSettings } from "./settings-in-effect";
+import { deleteWorkspaceWith } from "./unused-workspaces";
 import { keepTrial } from "./trials";
 import { opened, workspace } from "./test/db-fixtures";
 import { setNumberStyle } from "./workspace-settings";
@@ -140,6 +141,61 @@ describe("the end of a trial", () => {
     await expect(endTrialNow(w.actor(sara))).rejects.toBeInstanceOf(Forbidden);
     await endTrialNow(t.actor(t.owner));
     expect((await db().from("workspaces").select("id").eq("id", t.id).maybeSingle()).data).toBeNull();
+  });
+});
+
+describe("a deletion whose call answers with an error", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  /** Makes the deleting call answer with an error, after the database did the work (`commits`) or without it. */
+  function failDeletion(commits: boolean) {
+    const client = db();
+    const rpc = client.rpc.bind(client) as (...a: unknown[]) => PromiseLike<unknown>;
+    vi.spyOn(client, "rpc").mockImplementation(((name: string, ...args: unknown[]) => {
+      if (name !== "delete_trial_workspace") return rpc(name, ...args);
+      const gaveUp = { data: null, error: { message: "gave up" } };
+      return commits ? rpc(name, ...args).then(() => gaveUp) : Promise.resolve(gaveUp);
+    }) as unknown as typeof client.rpc);
+  }
+
+  it("lets the claim go, so a plan bought later keeps the Workspace", async () => {
+    const t = await trial(48);
+    // Its Organisation as one that can hold a plan.
+    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", t.id).single();
+    const org = ws!.organisation_id as string;
+    expect((await db().from("organisations").update({ implicit: false }).eq("id", org)).error).toBeNull();
+    failDeletion(false);
+    await expect(endTrialNow(t.actor(t.owner))).rejects.toThrow(/could not be deleted/);
+    vi.restoreAllMocks();
+    expect((await db().rpc("organisation_paid_plan_set", { p_organisation: org, p_paid: true })).error).toBeNull();
+    await deleteExpiredTrials(new Date(Date.now() + 30 * 86_400_000));
+    const { data: kept } = await db().from("workspaces").select("trial_ends_at, deleting_at").eq("id", t.id).maybeSingle();
+    expect(kept).toEqual({ trial_ends_at: null, deleting_at: null });
+  });
+
+  it("still removes the people when the database had finished", async () => {
+    const t = await trial(48);
+    failDeletion(true);
+    await endTrialNow(t.actor(t.owner));
+    expect((await db().from("profiles").select("id").eq("id", t.owner)).data).toEqual([]);
+    expect((await db().auth.admin.getUserById(t.authId)).data.user).toBeNull();
+  });
+
+  it("is counted by the cleanup", async () => {
+    const t = await trial(-8 * 24);
+    failDeletion(false);
+    expect((await trialCleanup()).failed).toBeGreaterThanOrEqual(1);
+    expect((await db().from("workspaces").select("deleting_at").eq("id", t.id).single()).data).toEqual({ deleting_at: null });
+  });
+
+  it("is cleaned up also outside trials", async () => {
+    const t = await trial(48);
+    const gaveUp = await deleteWorkspaceWith(t.id, async () => {
+      await db().from("workspaces").delete().eq("id", t.id).throwOnError();
+      return { data: null, error: { message: "gave up" } };
+    });
+    expect(gaveUp).toBe(true);
+    expect((await db().from("profiles").select("id").eq("id", t.owner)).data).toEqual([]);
   });
 });
 
