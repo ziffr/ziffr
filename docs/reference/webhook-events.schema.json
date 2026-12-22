@@ -190,6 +190,10 @@
                   "type": "string",
                   "maxLength": 200
                 },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2500
+                },
                 "metric": {
                   "type": "object",
                   "required": [
@@ -231,6 +235,12 @@
                   "type": "string"
                 },
                 "value": {
+                  "type": "string"
+                },
+                "value_updated": {
+                  "type": "string"
+                },
+                "value_updated_label": {
                   "type": "string"
                 },
                 "target": {
@@ -651,6 +661,10 @@
                   "type": "string",
                   "maxLength": 200
                 },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2500
+                },
                 "metric": {
                   "type": "object",
                   "required": [
@@ -692,6 +706,12 @@
                   "type": "string"
                 },
                 "value": {
+                  "type": "string"
+                },
+                "value_updated": {
+                  "type": "string"
+                },
+                "value_updated_label": {
                   "type": "string"
                 },
                 "target": {
@@ -1112,6 +1132,10 @@
                   "type": "string",
                   "maxLength": 200
                 },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2500
+                },
                 "metric": {
                   "type": "object",
                   "required": [
@@ -1153,6 +1177,12 @@
                   "type": "string"
                 },
                 "value": {
+                  "type": "string"
+                },
+                "value_updated": {
+                  "type": "string"
+                },
+                "value_updated_label": {
                   "type": "string"
                 },
                 "target": {
@@ -1573,6 +1603,10 @@
                   "type": "string",
                   "maxLength": 200
                 },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2500
+                },
                 "metric": {
                   "type": "object",
                   "required": [
@@ -1614,6 +1648,12 @@
                   "type": "string"
                 },
                 "value": {
+                  "type": "string"
+                },
+                "value_updated": {
+                  "type": "string"
+                },
+                "value_updated_label": {
                   "type": "string"
                 },
                 "target": {

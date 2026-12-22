@@ -15,7 +15,7 @@ import { settingsInEffectStrict, type Settings } from "./settings-in-effect";
 import { daysSetting } from "./installation-days";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { mailEnabled } from "./mail";
-import { forgetWorkspaceKey } from "./workspace-keys";
+import { forgetWorkspaceKey, workspaceStillThere } from "./workspace-keys";
 import { defaultLimitFrom } from "./workspace-limits";
 
 /** The warning's subject; the database looks for a sent email with it before it deletes (deletable_as_unused). */
@@ -135,8 +135,9 @@ export async function deleteWorkspaceWith(workspaceId: string, decide: () => Pro
   const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId).catch((e: Error) => { console.error(`WhatsApp: the hand-over failed (${e.name}: ${e.message})`); return null; });
   const { data: gone, error } = await decide();
   forgetWorkspaceKey(workspaceId);
-  if (error) throw new Error("The Workspace could not be deleted.");
-  if (gone !== true) return false;
+  // An error does not say it stayed: the call can give up while the database commits, and the clean-up below is then due.
+  if (error && (await workspaceStillThere(workspaceId))) throw new Error("The Workspace could not be deleted.");
+  if (!error && gone !== true) return false;
   await endOrganisationSlackAfter(slackHeld).catch((e: Error) => console.error(`Slack: ending the install failed (${e.name}: ${e.message})`));
   await endOrganisationWhatsAppAfter(whatsAppHeld).catch((e: Error) => console.error(`WhatsApp: ending the connection failed (${e.name}: ${e.message})`));
   // Contacts and Feeds are person rows made for this Workspace alone, never with a sign-in.
