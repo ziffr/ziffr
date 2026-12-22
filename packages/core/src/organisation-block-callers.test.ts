@@ -28,6 +28,8 @@ const IN_WORKSPACE = core([
   "organisation-auto-approval",
   // The press of Yes on a Chat Proposal acts as the person in this Workspace: a person who is blocked there is refused before anything runs.
   "chat-proposals",
+  // Typing "ask Anna ..." in chat acts as the person in this Workspace: a person blocked there is refused before a draft is made.
+  "chat-ask-person",
   // A Metric may not be given to a person the Organisation paused, and a Metric File run does not make Metrics for one; both fail closed.
   "metrics", "metrics-from-file-run",
 ]);
