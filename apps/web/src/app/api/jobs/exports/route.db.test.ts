@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The run itself would touch every Workspace in the database; this test is about the door, so it stands in.
-vi.mock("@ziffr/core/export-runs", () => ({ runDueExports: vi.fn(async () => ({ run: 2, dropped: 1, failed: 0 })) }));
+vi.mock("@ziffr/core/export-runs", () => ({ runDueExports: vi.fn(async () => ({ run: 2, dropped: 1, failed: 0, pushed: 0, mailed: 0 })) }));
 import { POST } from "./route";
 
 const SECRET = "s".repeat(40);
@@ -23,6 +23,6 @@ describe("POST /api/jobs/exports", () => {
   it("runs what is due and says only how many", async () => {
     const res = await call(`Bearer ${SECRET}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ run: 2, dropped: 1, failed: 0 });
+    expect(await res.json()).toEqual({ run: 2, dropped: 1, failed: 0, pushed: 0, mailed: 0 });
   });
 });

@@ -13,8 +13,11 @@ import { db } from "./db";
 import { assertFewEnough, byteMeter, TooMuch } from "./export-bounds";
 import { lastChanged } from "./export-changed";
 import { lastDue } from "./export-due";
+import { mailFailedPushes, pushExportRuns, settleExportPushes } from "./export-push";
+import { PUSH_PROBLEM_WORDS } from "./export-destinations";
 import { exportFiles, pieces, type ExportFile, type LeftOut, type MetricLine, type ValueRow } from "./export-files";
 import { offeredBeyondMembers, type ExportedOffer } from "./offered-metrics";
+import type { MailTransport } from "./mail";
 import { periodEnd } from "./periods";
 import { assertManagesExports, METRICS_PER_EXPORT, seenByEveryMember, storedScheduledExports, type ExportFormat, type ScheduledExport } from "./scheduled-exports";
 import { EXPORT_KEEP_HOURS, EXPORT_MAX_MB, exportNumber } from "./scheduled-export-settings";
@@ -41,6 +44,8 @@ export type ExportRun = {
   failure: "too_large" | "withdrawn" | "interrupted" | "error" | null; reason: string | null; format: ExportFormat;
   createdAt: string; finishedAt: string | null; expiresAt: string; size: number | null; rows: number | null; metrics: number | null; leftOut: number | null;
   files: { name: string; rows: number; size: number; sha256: string }[]; filesDeletedAt: string | null; filesDeletedReason: string | null;
+  /** Where the run stands on its way to the export's storage; null when it is not pushed. */
+  push: { state: "waiting" | "pushed" | "failed" | "cancelled"; attempts: number; pushedAt: string | null; problem: string | null } | null;
 };
 
 type RunRow = Record<string, unknown>;
@@ -63,6 +68,10 @@ function toRun(r: RunRow): ExportRun {
     size: r.size_bytes === null ? null : Number(r.size_bytes), rows: (r.row_count as number | null) ?? null, metrics: (r.metric_count as number | null) ?? null,
     leftOut: (r.left_out_count as number | null) ?? null, files: (r.files as ExportRun["files"] | null) ?? [],
     filesDeletedAt: (r.files_deleted_at as string | null) ?? null, filesDeletedReason: (r.files_deleted_reason as string | null) ?? null,
+    push: r.push_state ? {
+      state: r.push_state as NonNullable<ExportRun["push"]>["state"], attempts: r.push_attempts as number, pushedAt: (r.pushed_at as string | null) ?? null,
+      problem: r.push_problem ? PUSH_PROBLEM_WORDS[r.push_problem as string] ?? null : null,
+    } : null,
   };
 }
 
@@ -376,11 +385,17 @@ async function sweep(now: Date): Promise<number> {
   return dropped;
 }
 
-/** The job (POST /api/jobs/exports): deletes what must go, then runs every Scheduled Export whose latest due time has not been run.
- * Safe to call as often as wanted and at the same moment from several places. Stops starting runs after `budgetMs`. */
-export async function runDueExports(now = new Date(), budgetMs = 240_000): Promise<{ run: number; dropped: number; failed: number }> {
+/** The job (POST /api/jobs/exports): deletes what must go, runs every Scheduled Export whose latest due time has not been run,
+ * pushes what waits for its storage and tells the Owners of what was given up. Safe to call as often as wanted and at the same
+ * moment from several places. Stops starting runs after `budgetMs`. */
+export async function runDueExports(now = new Date(), budgetMs = 240_000, transport?: MailTransport): Promise<{ run: number; dropped: number; failed: number; pushed: number; mailed: number }> {
   const began = Date.now();
   const dropped = await sweep(now);
+  // Never earlier than the clock: a run made during this call is due for its push at once.
+  const clock = () => new Date(Math.max(now.getTime(), Date.now()));
+  await settleExportPushes(clock());
+  // Retries first, but with half the time at most, so that neither they nor the new runs starve the other.
+  let { pushed } = await pushExportRuns(clock(), began + budgetMs / 2);
   const rows = await allRows<{ id: string; workspace_id: string; created_at: string; updated_at: string }>((from, to) =>
     mustRead(db().from("scheduled_exports").select("id, workspace_id, created_at, updated_at").order("id").range(from, to), UNREAD));
   let run = 0;
@@ -399,5 +414,7 @@ export async function runDueExports(now = new Date(), budgetMs = 240_000): Promi
       console.error("A Scheduled Export could not be run:", row.id, e instanceof Error ? e.name : "unknown");
     }
   }
-  return { run, dropped, failed };
+  pushed += (await pushExportRuns(clock(), began + budgetMs)).pushed;
+  await settleExportPushes(clock());
+  return { run, dropped, failed, pushed, mailed: (await mailFailedPushes(transport)).mailed };
 }
