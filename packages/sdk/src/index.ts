@@ -418,7 +418,7 @@ export type WorkflowStep =
   | { type: "check"; change_pct: number; outside_target: boolean }
   | { type: "approve"; approvers: string[]; values: "unusual" | "every"; nobody_else: "self-check" | "count" }
   | { type: "publish"; lock: boolean }
-  | { type: "tell"; id?: string; condition: { kind: "share_of_target" | "changed_more"; share: string } | { kind: "at_or_above" | "below"; value: string }; people: string[]; groups: number[] }
+  | { type: "tell"; id?: string; condition: { kind: "share_of_target" | "changed_more"; share: string } | { kind: "at_or_above" | "below"; value: string } | { kind: "value_arrives" | "all_values_in" }; people: string[]; groups: number[] }
   /** A Checklist Item: `kind` "info" goes to `people` and `groups` on its `day` (working days after the period ends); "tick" is a Task for `assignee`. Names people, so without workflows:people send it back as read. */
   | { type: "checklist"; id?: string; kind: "info" | "tick"; text: string; day?: number; people?: string[]; groups?: number[]; assignee?: string | null; stand_in?: string | null; due_working_days?: number; read_group?: number | null };
 

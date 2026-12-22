@@ -1808,11 +1808,20 @@
                     "share_of_target",
                     "at_or_above",
                     "below",
-                    "changed_more"
+                    "changed_more",
+                    "value_arrives",
+                    "all_values_in"
                   ]
                 },
                 "level": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "additionalProperties": false

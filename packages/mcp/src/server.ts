@@ -994,6 +994,8 @@ function registerWorkflowTools(server: McpServer, ziffr: Ziffr): void {
       condition: z.discriminatedUnion("kind", [
         z.object({ kind: z.literal("share_of_target"), share: level }).strict(), z.object({ kind: z.literal("changed_more"), share: level }).strict(),
         z.object({ kind: z.literal("at_or_above"), value: level }).strict(), z.object({ kind: z.literal("below"), value: level }).strict(),
+        z.object({ kind: z.literal("value_arrives") }).strict().describe("Once per period for each Metric, when its value first counts."),
+        z.object({ kind: z.literal("all_values_in") }).strict().describe("Once per period, when every value the Workflow asks for counts."),
       ]),
       people: z.array(z.string()).max(20), groups: z.array(z.number().int().positive()).max(5),
     }).strict().describe("Only as get_workflow gave it: an assistant cannot choose who is told."),

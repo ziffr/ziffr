@@ -19,7 +19,7 @@ export type PlacedDashboard = { key: string; per?: string; viewers?: string[]; e
 /** The Positions one step of a stored Workflow Template names; `at` is the step's place in the stored template. */
 export type PlacedStep = { at: number; by?: string[]; assignee?: string; standIn?: string; to?: string[]; dashboard?: string };
 /** A Tell step of a Pack's Workflow Template, which a stored template does not hold: when, and the Positions told. */
-export type PlacedTell = { condition: { kind: "share_of_target" | "changed_more"; share: string }; to?: string[] };
+export type PlacedTell = { condition: { kind: "share_of_target" | "changed_more"; share: string } | { kind: "value_arrives" | "all_values_in"; share?: undefined }; to?: string[] };
 /** The places of one Workflow Template. `mark` identifies the stored steps the places were read for: a copy kept from
  * another version does not match it, and its places are left alone. */
 export type PlacedWorkflow = { key: string; per?: string; mark: string; steps: PlacedStep[]; tells: PlacedTell[] };
@@ -44,7 +44,7 @@ export function packPlaces(pack: Pick<Pack, "positions" | "repeats" | "contents"
     const tells: PlacedTell[] = [];
     let at = 0;
     for (const s of w.template.steps) {
-      if (s.type === "tell") { tells.push({ condition: { kind: s.condition.kind, share: s.condition.share }, ...(s.to ? { to: s.to } : {}) }); continue; }
+      if (s.type === "tell") { tells.push({ condition: s.condition.kind === "value_arrives" || s.condition.kind === "all_values_in" ? { kind: s.condition.kind } : { kind: s.condition.kind, share: s.condition.share! }, ...(s.to ? { to: s.to } : {}) }); continue; }
       // An Escalate step's `to` is “stand-in” or “owner”, never a Position.
       const named = s.type === "escalate" ? {} : given(s as Omit<PlacedStep, "at">, STEP_FIELDS);
       if (Object.keys(named).length) steps.push({ at, ...named });
@@ -85,7 +85,7 @@ export function readPlaces(raw: unknown): PackPlaces | null {
     && sound(p.dashboards, ["per"], ["viewers", "editors"])
     && (rows(p.workflows)?.every((w) => isText(w.key) && isKey(w.per) && isText(w.mark)
       && (rows(w.steps)?.every((s) => Number.isInteger(s.at) && ["assignee", "standIn", "dashboard"].every((f) => isKey(s[f])) && isKeys(s.by) && isKeys(s.to)) ?? false)
-      && (rows(w.tells)?.every((t) => { const c = t.condition as { kind?: unknown; share?: unknown } | null; return (c?.kind === "share_of_target" || c?.kind === "changed_more") && isText(c.share) && isKeys(t.to); }) ?? false)) ?? false);
+      && (rows(w.tells)?.every((t) => { const c = t.condition as { kind?: unknown; share?: unknown } | null; return (((c?.kind === "share_of_target" || c?.kind === "changed_more") && isText(c.share)) || ((c?.kind === "value_arrives" || c?.kind === "all_values_in") && c.share === undefined)) && isKeys(t.to); }) ?? false)) ?? false);
   if (!ok) return null;
   const kept = p as PackPlaces;
   return {
@@ -171,7 +171,7 @@ export function describePlaces(places: PackPlaces, items: PlacedItems): PackPeop
       }
     }
     for (const t of w.tells) for (const k of t.to ?? [])
-      say(k, t.condition.kind === "share_of_target" ? `Is told when a Metric of ${flow} reaches ${t.condition.share} % of its target.` : `Is told when a Metric of ${flow} changes by more than ${t.condition.share} % on the period before.`);
+      say(k, t.condition.kind === "value_arrives" ? `Is told when a value of ${flow} arrives.` : t.condition.kind === "all_values_in" ? `Is told when all values of ${flow} are in.` : t.condition.kind === "share_of_target" ? `Is told when a Metric of ${flow} reaches ${t.condition.share} % of its target.` : `Is told when a Metric of ${flow} changes by more than ${t.condition.share} % on the period before.`);
   }
   const made = (kind: "metric" | "dashboard" | "workflow", list: { key: string; per?: string }[], repeat: string) => list.filter((x) => x.per === repeat).flatMap((x) => items.name(kind, x.key) ?? []);
   return {

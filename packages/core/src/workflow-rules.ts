@@ -79,6 +79,12 @@ export function stepLabel(s: WorkflowStep, people: Profile[], groups: { id: numb
   }
 }
 
+/** The two Tell conditions that wait for the value itself (issue #3510), as a stored step carries them; null for any other. */
+export function arrivalKind(s: { condition?: unknown }): "value_arrives" | "all_values_in" | null {
+  const kind = (s.condition as { kind?: unknown } | null | undefined)?.kind;
+  return kind === "value_arrives" || kind === "all_values_in" ? kind : null;
+}
+
 /** A Tell step's condition in words: "a value reaches 80 % of its target". */
 function tellWords(c: Extract<WorkflowStep, { type: "tell" }>["condition"]): string {
   switch (c.kind) {
@@ -86,6 +92,8 @@ function tellWords(c: Extract<WorkflowStep, { type: "tell" }>["condition"]): str
     case "at_or_above": return `a value reaches ${c.value}`;
     case "below": return `a value falls below ${c.value}`;
     case "changed_more": return `a value changes more than ${c.share} % on the period before`;
+    case "value_arrives": return "a value arrives";
+    case "all_values_in": return "all values are in";
   }
 }
 
