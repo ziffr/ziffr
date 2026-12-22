@@ -279,6 +279,20 @@ export async function destroyWorkspaceKeys(workspaceId: string): Promise<boolean
   return data === true;
 }
 
+/** Deletes a trial (or cancelled Workspace) claimed for deletion, its keys destroyed in the SAME database step, so a
+ * deletion that fails leaves keys and rows whole and the next run takes it again; never keys gone and data left.
+ * False when it is no longer one to delete. */
+export async function deleteTrialWorkspace(workspaceId: string): Promise<boolean> {
+  const id = workspaceId.toLowerCase();
+  if (!UUID.test(id)) throw new ServerFault("Not a Workspace id.");
+  destroyed.set(id, (destroyed.get(id) ?? 0) + 1);
+  forgetWorkspaceKey(id);
+  const { data, error } = await db().rpc("delete_trial_workspace", { p_workspace: id });
+  forgetWorkspaceKey(id);
+  if (error) throw new ServerFault("The trial could not be deleted.");
+  return data === true;
+}
+
 /** Destroys the keys of a Workspace and deletes it in ONE locked database step, only while it is still marked importing (an import's
  * half-made Workspace). A Workspace opened meanwhile is left whole, keys included. True when it was removed. */
 export async function undoImportingWorkspace(workspaceId: string): Promise<boolean> {

@@ -24,7 +24,7 @@ import { calendarSpan } from "./schedule-calendar";
 import { undoOffers, type UndoOffer } from "./undo-offer";
 import { peopleIn, submissionEffects, type SubmissionEffects } from "./submissions";
 import { WAITING_DAYS_AHEAD } from "./waiting-for-you";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
 import { numberStyleOf } from "./workspace-settings";
 
@@ -55,13 +55,17 @@ async function dueValues(actor: Actor) {
   return due;
 }
 
+/** The Metrics behind those values: a Workspace with thousands of Hierarchy cells has only the asked ones loaded. */
+const dueMetrics = (actor: Actor, due: Awaited<ReturnType<typeof dueValues>>) => getOrdinaryMetrics(actor.workspaceId, { ids: [...due.values()].map((d) => d.id) });
+
 /** The fields of the combined form for the numbers a row names, in the order asked. A number that is not this person's
  * to give now is left out, so a browser learns nothing of a Metric it was not asked about. */
 export async function giveAllFields(actor: Actor, wanted: unknown): Promise<GiveAllField[]> {
   if (notAPerson(actor)) throw new Forbidden();
   if (!Array.isArray(wanted) || wanted.length > GIVE_ALL_MOST) throw new Error("Those numbers could not be read.");
   const asked = wanted.filter((w): w is { slug: string; period: string } => !!w && typeof w === "object" && SLUG.test((w as { slug?: string }).slug ?? "") && DAY.test((w as { period?: string }).period ?? ""));
-  const [due, metrics] = await Promise.all([dueValues(actor), getMetrics(actor.workspaceId)]);
+  const due = await dueValues(actor);
+  const metrics = await dueMetrics(actor, due);
   const out: GiveAllField[] = [];
   for (const w of asked) {
     const d = due.get(`${w.slug}|${w.period}`);
@@ -87,7 +91,8 @@ export async function giveAll(actor: Actor, entries: unknown, effects: Submissio
     if (value) typed.push({ slug: r.slug, period: r.period, value });
   }
   if (!typed.length) throw new Error("Give at least one number.");
-  const [due, metrics] = await Promise.all([dueValues(actor), getMetrics(actor.workspaceId)]);
+  const due = await dueValues(actor);
+  const metrics = await dueMetrics(actor, due);
   const rows: GiveAllRow[] = [];
   for (const t of typed) {
     // Only what this person is asked for; the same words for a number that does not exist, is not theirs or is not due.

@@ -49,7 +49,9 @@ function scan() {
       const exported = Boolean(ts.canHaveModifiers(n) && ts.getModifiers(n)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
       if (ts.isFunctionDeclaration(n) && n.name) fns.push({ name: n.name.text, file, node: n, exported, refs: new Set(), writes: false });
       if (ts.isVariableStatement(n)) for (const d of n.declarationList.declarations) {
-        if (ts.isIdentifier(d.name) && d.initializer && (ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer))) fns.push({ name: d.name.text, file, node: d.initializer, exported, refs: new Set(), writes: false });
+        // A read wrapped in the per-request memo is followed too: what it calls is still called.
+        const memo = d.initializer && ts.isCallExpression(d.initializer) && d.initializer.expression.getText(sf) === "memoised";
+        if (ts.isIdentifier(d.name) && d.initializer && (memo || ts.isArrowFunction(d.initializer) || ts.isFunctionExpression(d.initializer))) fns.push({ name: d.name.text, file, node: d.initializer, exported, refs: new Set(), writes: false });
       }
     });
   }

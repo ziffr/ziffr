@@ -7,6 +7,16 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { insertSealed } from "./sealed-columns";
 import { allSeriesFor, getCanvasData, metricSeriesFor } from "./access";
+import { alertChoices } from "./alerts";
+import { metricSetupFor } from "./metric-setup";
+import { whoCanBeAsked } from "./questions";
+import { recordingOffers } from "./record-own-value";
+import { tagSight } from "./tag-sight";
+import { totalsCounting } from "./total-page";
+import { endTrialNow } from "./trial-end";
+import { undoOfferList } from "./undo-offer";
+import { periodValueNotes } from "./value-notes";
+import { registerRequestMemo } from "./workspace-row";
 import { getMetric, listMetrics } from "./api";
 import { keyNumbers } from "./home-key-numbers";
 import { stuckWithOthers } from "./home-stuck";
@@ -54,6 +64,17 @@ async function seedMetrics(ws: string, owner: string, submitter: string, count: 
   }
 }
 
+// What React's cache is to a page render: each read kept until the next request begins.
+let request = 0;
+registerRequestMemo((fn) => {
+  const kept = new Map<string, ReturnType<typeof fn>>();
+  return (...args) => {
+    const key = JSON.stringify([request, ...args]);
+    if (!kept.has(key)) kept.set(key, fn(...args));
+    return kept.get(key) as ReturnType<typeof fn>;
+  };
+});
+
 const done: (() => Promise<unknown>)[] = [];
 afterAll(async () => { for (const f of done) await f(); }, 600_000);
 
@@ -81,6 +102,12 @@ describe.skipIf(!ON)("timing of a large Workspace", () => {
       ["Search", () => search(actor, "revenue")],
       ["Dashboard (6 Metrics)", () => getCanvasData(w.id, owner, { seriesOf: shown })],
       ["Metric page: series", () => metricSeriesFor(actor, slug)],
+      // The reads of the Metric page that each load the Workspace's Metrics, as one render makes them.
+      ["Metric page: its reads", async () => {
+        const id = shown[0];
+        await Promise.all([metricSeriesFor(actor, slug), whoCanBeAsked(actor, id, [sender]), tagSight(actor), metricSetupFor(actor, id), totalsCounting(actor, id),
+          periodValueNotes(actor, id, monday(0).slice(0, 8) + "01"), undoOfferList(actor, id), recordingOffers(actor, [id]), alertChoices(actor, id)]);
+      }],
       ["Schedule", () => scheduleAroundToday(actor)],
       ["API: list Metrics", () => listMetrics(actor, { limit: 50 })],
       ["API: one Metric", () => getMetric(actor, slug)],
@@ -88,9 +115,9 @@ describe.skipIf(!ON)("timing of a large Workspace", () => {
     const time = async () => {
       const out: number[] = [];
       for (const [, read] of reads) {
-        await read(); // warm
+        request++; await read(); // warm
         const ms: number[] = [];
-        for (let i = 0; i < RUNS; i++) { const t = performance.now(); await read(); ms.push(performance.now() - t); }
+        for (let i = 0; i < RUNS; i++) { request++; const t = performance.now(); await read(); ms.push(performance.now() - t); }
         out.push(ms.sort((a, b) => a - b)[Math.floor(RUNS / 2)]);
       }
       return out;
@@ -106,5 +133,12 @@ describe.skipIf(!ON)("timing of a large Workspace", () => {
 
     console.log([`| Read (median of ${RUNS}, ms) | ${ORDINARY} Metrics | plus ${CELLS} cells | change |`, "|---|---|---|---|",
       ...reads.map(([name], i) => `| ${name} | ${Math.round(without[i])} | ${Math.round(withCells[i])} | ${Math.round((withCells[i] / without[i] - 1) * 100)} % |`)].join("\n"));
+
+    // Deleting it all through a product path, under the API's time limit (issue #3551): the Workspace ends as a trial.
+    expect((await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 3_600_000).toISOString() }).eq("id", w.id)).error).toBeNull();
+    const t1 = performance.now();
+    await endTrialNow(actor);
+    console.log(`deleted as a trial in ${((performance.now() - t1) / 1000).toFixed(1)}s`);
+    expect((await db().from("workspaces").select("id").eq("id", w.id).maybeSingle()).data).toBeNull();
   });
 });

@@ -25,7 +25,7 @@ import { numberStyleOf } from "./workspace-settings";
 import { daysSetting, hostedByCloud } from "./installation-days";
 import { remindKeptTrials } from "./trial-kept-reminders";
 import { endOrganisationSlackAfter, handOverOrganisationSlack } from "./slack-connection";
-import { destroyWorkspaceKeys } from "./workspace-keys";
+import { deleteTrialWorkspace } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
 import { membersGoingWords, trialEndsWords, workspaceClosedWords, workspaceReopenedWords } from "./trial-words";
 
@@ -208,9 +208,9 @@ export async function closeEndedTrials(now = new Date()): Promise<number> {
   return kept + (data?.length ?? 0);
 }
 
-/** Deletes one trial with everything in it: first its Workspace Key (spec 0028), so that if anything below stops
- * half-way what is left cannot be opened, with the Installation's one audit line by its id, never its name; then the
- * workspace (its rows go with it), the person rows of its Contacts and Feeds, and its Owner with their sign-in when
+/** Deletes one trial with everything in it: its Workspace Key (spec 0028) and the workspace (its rows go with it) in
+ * one step, so a deletion that fails leaves both and can be tried again, with the Installation's one audit line by its
+ * id, never its name; then the person rows of its Contacts and Feeds, and its Owner with their sign-in when
  * they are in no other workspace. A trial that is already gone is left as it is. */
 async function deleteTrial(workspaceId: string): Promise<boolean> {
   const [{ data: members }, { data: contacts }, { data: feeds }] = await Promise.all([
@@ -222,17 +222,15 @@ async function deleteTrial(workspaceId: string): Promise<boolean> {
   // Cloud undoing a cancellation) can no longer win, so the two never interleave. The key is destroyed only after that.
   const { data: claimed } = await db().rpc("claim_trial_for_deletion", { p_workspace: workspaceId });
   if (claimed !== true) return false;
-  // What is still open is closed, and everything queued is sent now: the send rows go with the Workspace, its key next.
+  // What is still open is closed, and everything queued is sent now: the send rows and the key go with the Workspace.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
-  // A hosted Organisation's Slack and WhatsApp held here move to another Workspace of it (before the key goes), or end once this one is gone.
+  // A hosted Organisation's Slack and WhatsApp held here move to another Workspace of it (before the Workspace goes), or end once this one is gone.
   // Each on its own: a failure of one is logged (name and message only, never a token) and never holds back the other or the deletion.
   const { endOrganisationWhatsAppAfter, handOverOrganisationWhatsApp } = await import("./whatsapp-connection");
   const slackHeld = await handOverOrganisationSlack(workspaceId).catch((e: Error) => { console.error(`Slack: the hand-over failed (${e.name}: ${e.message})`); return null; });
   const whatsAppHeld = await handOverOrganisationWhatsApp(workspaceId).catch((e: Error) => { console.error(`WhatsApp: the hand-over failed (${e.name}: ${e.message})`); return null; });
   await sendWebhooksNow(workspaceId);
-  await destroyWorkspaceKeys(workspaceId);
-  const { data: gone, error } = await db().from("workspaces").delete().eq("id", workspaceId).not("trial_ends_at", "is", null).is("trial_kept_at", null).select("id");
-  if (error || gone?.length !== 1) throw new Error("The trial could not be deleted.");
+  if (!(await deleteTrialWorkspace(workspaceId))) throw new Error("The trial could not be deleted.");
   await endOrganisationSlackAfter(slackHeld).catch((e: Error) => console.error(`Slack: ending the install failed (${e.name}: ${e.message})`));
   await endOrganisationWhatsAppAfter(whatsAppHeld).catch((e: Error) => console.error(`WhatsApp: ending the connection failed (${e.name}: ${e.message})`));
   // Contacts and Feeds are person rows made for this workspace alone, never with a sign-in.
