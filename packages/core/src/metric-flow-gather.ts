@@ -54,15 +54,23 @@ export type Gathered = {
   far: GatheredNode[];
   /** The walk or the gathering stopped early: there is more than `beyond` counts. */
   truncated: boolean;
+  /** The gathering itself was full (`FLOW_GATHERED`): there is more, whoever looks. */
+  full: boolean;
   /** The lines (`from>to`) that come only from a widget or a slide's shape naming no Metric (by Tag, or "all"). */
   matched: Set<string>;
   /** For each widget that draws by Tag or "all" only: the Metrics it matches. */
   byMatch: Map<number, number[]>;
   /** The lines (`from>to`) that carry an Offered Metric into another Workspace, with the Offers behind each. */
   crossed: Map<string, string[]>;
-  /** Every line of the walk up, also past `FLOW_STEPS`. `offer` is set where it takes a Metric of the looked-at Workspace into another. */
-  upstream: { from: string; to: string; offer?: string }[];
+  /** Every line of the walk up and of the walk down, also past `FLOW_STEPS` and one past `FLOW_WALK`, so that the cut can walk again. */
+  upstream: WalkLine[];
+  downstream: WalkLine[];
+  /** For each widget: the Metrics it draws. */
+  drawnBy: Map<number, number[]>;
 };
+
+/** A line of a walk. `offer` is set where it takes a Metric of the looked-at Workspace into another; `home` where it ends in it. */
+export type WalkLine = { from: string; to: string; offer?: string; home?: true };
 
 type Row = Record<string, unknown>;
 type Read = PromiseLike<{ data: unknown; error: { message: string } | null }>;
@@ -99,6 +107,7 @@ export async function gatherFlow(metricId: number, personId?: string): Promise<G
   const matched = new Set<string>();
   const named = new Set<string>();
   const byMatch = new Map<number, number[]>();
+  const drawn = new Map<number, number[]>();
   const add: Add = (n) => {
     let box = nodes.get(n.key);
     if (!box) {
@@ -137,11 +146,12 @@ export async function gatherFlow(metricId: number, personId?: string): Promise<G
   add({ key: centreKey, kind: "metric", column: 2, workspaceId: who.workspaceId, ref: centre.id, step: 0 });
   let beyond = 0;
   let truncated = false;
+  let full = false;
   // Metrics past `FLOW_STEPS`: not drawn, but listed, so what is counted can be named.
   const far = new Map<string, GatheredNode>();
   const keepFar = (input: { ws: string; m: Metric }, column: 1 | 3, step: number) => {
     const key = `metric:${input.m.id}`;
-    if (nodes.size + far.size >= FLOW_GATHERED) truncated = true;
+    if (nodes.size + far.size >= FLOW_GATHERED) truncated = full = true;
     else if (!nodes.has(key)) far.set(key, { key, kind: "metric", column, workspaceId: input.ws, ref: input.m.id, step });
   };
 
@@ -165,8 +175,8 @@ export async function gatherFlow(metricId: number, personId?: string): Promise<G
     for (const input of inputs) {
       const known = seenUp.has(input.m.id);
       if (!known) seenUp.add(input.m.id);
+      upstream.push({ from: `metric:${input.m.id}`, to: `metric:${m.id}`, ...(input.offer ? { offer: input.offer } : {}), ...(ws === who.workspaceId ? { home: true as const } : {}) });
       if (step + 1 > FLOW_WALK) { if (!known) truncated = true; continue; }
-      upstream.push({ from: `metric:${input.m.id}`, to: `metric:${m.id}`, ...(input.offer ? { offer: input.offer } : {}) });
       if (step + 1 > FLOW_STEPS) { if (!known) { beyond++; keepFar(input, 1, step + 1); } }
       else {
         if (!add({ key: `metric:${input.m.id}`, kind: "metric", column: 1, workspaceId: input.ws, ref: input.m.id, step: step + 1 })) continue;
@@ -181,16 +191,18 @@ export async function gatherFlow(metricId: number, personId?: string): Promise<G
   // Calculated from it: in its own Workspace, and in the Workspaces it is offered to.
   const down: { ws: string; m: Metric; step: number }[] = [{ ws: who.workspaceId, m: centre, step: 0 }];
   const seenDown = new Set([centre.id]);
+  const downstream: WalkLine[] = [];
   for (let i = 0; i < down.length; i++) {
     const { ws, m, step } = down[i];
-    const readers: { ws: string; m: Metric }[] = (await metricsOf(ws)).filter((x) => x.formula && formulaInputs(x.formula).includes(m.slug)).map((x) => ({ ws, m: x }));
+    const readers: { ws: string; m: Metric; offer?: string }[] = (await metricsOf(ws)).filter((x) => x.formula && formulaInputs(x.formula).includes(m.slug)).map((x) => ({ ws, m: x }));
     for (const offer of offersOf(ws, m.id)) {
       const target = offer.target_workspace_id as string;
-      readers.push(...(await metricsOf(target)).filter((x) => x.formula && offeredInputIds(x.formula).includes(m.id) && (taken.get(x.id) ?? []).some((e) => e.metric === m.id && e.offer === offer.id)).map((x) => ({ ws: target, m: x })));
+      readers.push(...(await metricsOf(target)).filter((x) => x.formula && offeredInputIds(x.formula).includes(m.id) && (taken.get(x.id) ?? []).some((e) => e.metric === m.id && e.offer === offer.id)).map((x) => ({ ws: target, m: x, ...(ws === who.workspaceId && target !== ws ? { offer: offer.id as string } : {}) })));
     }
     for (const r of readers) {
       const known = seenDown.has(r.m.id);
       if (!known) seenDown.add(r.m.id);
+      downstream.push({ from: `metric:${m.id}`, to: `metric:${r.m.id}`, ...(r.offer ? { offer: r.offer } : {}), ...(r.ws === who.workspaceId ? { home: true as const } : {}) });
       if (step + 1 > FLOW_WALK) { if (!known) truncated = true; continue; }
       if (step + 1 > FLOW_STEPS) { if (!known) { beyond++; keepFar(r, 3, step + 1); } }
       else {
@@ -202,7 +214,7 @@ export async function gatherFlow(metricId: number, personId?: string): Promise<G
   }
 
   const shown = down.filter((d) => d.step <= FLOW_STEPS);
-  await uses(who, personId, shown, offersOf, byMatch, add, join);
+  await uses(who, personId, shown, offersOf, byMatch, drawn, add, join);
   const lines = [...edges.values()].filter(([a, b]) => nodes.has(a) && nodes.has(b));
   const crossed = new Map<string, string[]>();
   for (const [a, b] of lines) {
@@ -211,7 +223,7 @@ export async function gatherFlow(metricId: number, personId?: string): Promise<G
     const behind = offersOf(from.workspaceId, from.ref as number).filter((o) => o.target_workspace_id === to.workspaceId);
     if (behind.length) crossed.set(`${a}>${b}`, behind.map((o) => o.id as string));
   }
-  return { crossed, upstream, nodes: [...nodes.values()], edges: lines, far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
+  return { crossed, upstream, downstream, drawnBy: drawn, full: full || over.size > 0, nodes: [...nodes.values()], edges: lines, far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
 }
 
 /** Adds a box, or null when the gathering is full. */
@@ -242,7 +254,7 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
 }
 
 /** Where the Metric, and the Metrics calculated from it, are shown. */
-async function uses(who: LineageReader, personId: string | undefined, chain: { ws: string; m: Metric }[], offersOf: (ws: string, id: number) => Row[], byMatch: Map<number, number[]>, add: Add, join: Join): Promise<void> {
+async function uses(who: LineageReader, personId: string | undefined, chain: { ws: string; m: Metric }[], offersOf: (ws: string, id: number) => Row[], byMatch: Map<number, number[]>, draws: Map<number, number[]>, add: Add, join: Join): Promise<void> {
   // Which of these Metrics each Workspace can draw: its own, and those offered to it.
   const perWorkspace = new Map<string, { own: Metric[]; offered: Metric[] }>();
   const at = (ws: string) => { if (!perWorkspace.has(ws)) perWorkspace.set(ws, { own: [], offered: [] }); return perWorkspace.get(ws)!; };
@@ -279,6 +291,7 @@ async function uses(who: LineageReader, personId: string | undefined, chain: { w
       if (!box) continue;
       onDashboard.add(dashboard);
       box.widgets!.push(w.id as number);
+      draws.set(w.id as number, hit);
       if (!named.length) byMatch.set(w.id as number, matched);
       const lines = (to: string) => { for (const id of hit) join(`metric:${id}`, to, !named.includes(id)); };
       if (w.template === "analysis") {

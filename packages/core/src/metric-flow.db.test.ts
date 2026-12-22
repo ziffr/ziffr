@@ -482,9 +482,9 @@ describe("what a cut must not give away", () => {
     const centre = flow.nodes.find((n) => n.name === "Pipeline")!.id;
     const forecast = flow.nodes.find((n) => n.name === "Secret forecast")!.id;
     const roots = (id: string): string[] => (id === centre || id === forecast ? [id] : flow.edges.filter((e) => e.to === id).flatMap((e) => roots(e.from)));
-    // `further` is one of them; what reads the offered number back is two, one for each way in.
-    for (const n of own) expect(new Set(roots(n.id)).size).toBe(1);
-    expect(own.filter((n) => n.step! >= 2 && roots(n.id)[0] === centre).length).toBeGreaterThan(0);
+    // `further` is one of them; what reads the offered number back is there by the told way alone.
+    expect(own.filter((n) => n.step! >= 2).length).toBeGreaterThan(1);
+    for (const n of own) expect(roots(n.id)).toEqual([forecast]);
   });
 
   it("lists a half that lands past four steps as left out, with what only it feeds", async () => {
@@ -518,6 +518,94 @@ describe("what a cut must not give away", () => {
     const from = flow.nodes.find((n) => n.name === "Secret forecast")!.id;
     const boards = of(flow, "dashboard").filter((n) => flow.edges.some((e) => e.from === from && e.to === n.id));
     expect(boards).toEqual([expect.objectContaining({ unseen: true, count: 1, workspaceName: "Company" })]);
+  });
+
+  /** The centre read in Company as `middle` (an Offer not the Member's to know) and offered back to where `x` reads it. */
+  const roundTrip = async (s: Awaited<ReturnType<typeof setup>>, alsoReads: { slug: string }[] = []) => {
+    const there = await ownerOf(s.target);
+    const middle = await made(s.target, there, [{ id: s.centre.id, offer: s.offer }]);
+    await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", s.src.id));
+    const back = await offered(s, s.target, s.src.id, middle.id, there);
+    const x = await made(s.src.id, s.owner, [{ id: middle.id, offer: back }, ...alsoReads]);
+    await s.src.patchMetric(x.id, { name: "Read back" });
+    await s.src.share(x.id, s.member);
+    return { there, middle, back, x };
+  };
+  /** A chain of `length` calculated Metrics over the centre, each reading the one before; the last one. */
+  const chain = async (s: Awaited<ReturnType<typeof setup>>, length: number) => {
+    let last = s.centre.slug;
+    for (let i = 0; i < length; i++) last = (await s.src.metric(s.owner, { formula: `{${last}} + 1` })).slug;
+    return { slug: last };
+  };
+
+  it.each([[2, 3], [FLOW_STEPS, FLOW_STEPS + 1]])("counts the steps up by the ways it may show (%i calculated Metrics between)", async (between, step) => {
+    const s = await setup();
+    // Two steps through Company, by an Offer the Member is not told of; `between` + 1 steps inside this Workspace.
+    const { x } = await roundTrip(s, [await chain(s, between)]);
+    const flow = await metricFlow(s.actor(s.member, "member"), x.id);
+    const source = [...flow.nodes, ...flow.left].find((n) => n.name === "Pipeline")!;
+    if (step <= FLOW_STEPS) {
+      expect(source).toMatchObject({ id: expect.stringMatching(/^n/), step });
+      expect(flow.left).toEqual([]);
+    } else {
+      expect(flow.left.map((n) => n.name)).toEqual(["Pipeline"]);
+      expect(flow.nodes.map((n) => n.name)).not.toContain("Pipeline");
+      expect(flow.more).toBe(1);
+    }
+    const over = new Set(flow.nodes.filter((n) => n.elsewhere).map((n) => n.id));
+    expect(flow.edges.filter((e) => over.has(e.to))).toEqual([]);
+  });
+
+  it("draws no way down that leaves this Workspace by an Offer not told back into it", async () => {
+    const s = await setup();
+    const { middle, x } = await roundTrip(s);
+    const reader = await made(s.src.id, s.owner, [{ slug: x.slug }]);
+    await s.src.share(reader.id, s.member);
+    await insert("alerts", { workspace_id: s.src.id, person_id: s.member, metric_id: middle.id, source_workspace_id: s.target, kind: "below", level: "1" });
+    await insert("widgets", { owner_id: s.owner, dashboard_id: s.dashboard, workspace_id: s.src.id, template: "line", metric_ids: [middle.id], title: "Back again" });
+    const only = await insert("dashboards", { name: "Only back", owner_id: s.owner, workspace_id: s.src.id });
+    await insert("widgets", { owner_id: s.owner, dashboard_id: only, workspace_id: s.src.id, template: "line", metric_ids: [x.id] });
+    await s.src.share(s.centre.id, s.owner);
+
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const everything = [...flow.nodes, ...flow.left];
+    expect(everything.map((n) => n.name)).not.toContain("Read back");
+    expect(of(flow, "alert")).toEqual([]);
+    // Company's Metric is still drawn; nothing from over there comes back.
+    const box = new Map(flow.nodes.map((n) => [n.id, n]));
+    expect(of(flow, "metric").some((n) => n.elsewhere)).toBe(true);
+    expect(flow.edges.filter((e) => box.get(e.from)!.elsewhere && !box.get(e.to)!.elsewhere)).toEqual([]);
+    // This Workspace's own Metrics are the centre and the two calculated from it; `x`, its reader and their Dashboard are not counted.
+    expect(of(flow, "metric").filter((n) => !n.elsewhere)).toHaveLength(3);
+    expect(everything.filter((n) => n.kind === "dashboard" && !n.elsewhere).reduce((sum, n) => sum + n.count, 0)).toBe(1);
+    expect(flow.more).toBe(0);
+    // The Owner is told of the Offer and sees the whole way.
+    const owned = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(of(owned, "metric").map((n) => n.name)).toContain("Read back");
+    expect(of(owned, "dashboard").find((n) => n.name === "Secret board")!.widgets).toHaveLength(3);
+    expect(of(owned, "dashboard").map((n) => n.name)).toContain("Only back");
+  });
+
+  it("names only the widgets of a Dashboard that draw it by a way shown", async () => {
+    const s = await setup();
+    const { middle } = await roundTrip(s);
+    await s.src.share(s.centre.id, s.owner);
+    await insert("widgets", { owner_id: s.owner, dashboard_id: s.dashboard, workspace_id: s.src.id, template: "line", metric_ids: [middle.id], title: "Back again" });
+    await must(db().from("dashboards").update({ owner_id: s.member }).eq("id", s.dashboard));
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const board = of(flow, "dashboard").find((n) => !n.elsewhere)!;
+    expect(board.name).toBe("Secret board");
+    expect(board.widgets).toHaveLength(2);
+  });
+
+  it.each([[2, 3], [FLOW_STEPS, FLOW_STEPS + 1]])("counts the steps down by the ways it may show (%i calculated Metrics between)", async (between, step) => {
+    const s = await setup();
+    const { x } = await roundTrip(s, [await chain(s, between)]);
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const found = [...flow.nodes, ...flow.left].find((n) => n.name === "Read back")!;
+    expect(x.id).toBeGreaterThan(0);
+    if (step <= FLOW_STEPS) expect(found).toMatchObject({ id: expect.stringMatching(/^n/), step });
+    else expect(found.id).toMatch(/^m/);
   });
 
   it("draws no line up from this Workspace into an Offer the person is not told about", async () => {
