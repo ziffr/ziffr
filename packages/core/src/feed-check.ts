@@ -18,6 +18,7 @@ import { hash } from "./internal/key-store";
 import { feedScheduleOf } from "./feed-schedule";
 import { scheduleSentence } from "./feed-schedule-rules";
 import { IDEMPOTENCY_HOURS } from "./api-submissions";
+import { templateFigureNames } from "./feed-template-download";
 import type { Metric, Period } from "./types";
 
 /** Checks one person may run in a minute. */
@@ -39,7 +40,7 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 export type PastedKeyAnswer = { answer: "matches"; name: string; expiresOn: string } | { answer: "revoked" | "ended" | "unknown" };
 
 /** A Metric of the Feed as the check shows it, with what is wrong and what to do. */
-export type FeedCheckMetric = { id: number; name: string; slug: string; period: Period; figure: string | null; state: "ready" | "not_linked" | "api_off" | "derived" | "slug_odd"; fix: string };
+export type FeedCheckMetric = { id: number; name: string; slug: string; period: Period; figure: string | null; state: "ready" | "not_linked" | "api_off" | "derived" | "slug_odd" | "figure_unread"; fix: string };
 
 /** The answer of a check: all words and counts, no secret, no value (a test serialises it). */
 export type FeedCheck = {
@@ -100,6 +101,7 @@ function fixFor(state: FeedCheckMetric["state"], name: string, feed: string): st
     case "not_linked": return `Open “${name}”, then Who submits, and add ${feed}.`;
     case "api_off": return `Open “${name}”, then its Sources, and switch on API and Feeds; the Feed cannot see it until then.`;
     case "derived": return `“${name}” is worked out from other Metrics and takes no values. Take it out of what ${feed} fills, or make it a plain Metric.`;
+    case "figure_unread": return `The figure of “${name}” is not one the template reads. Pick one of the template’s figures for it under ${feed}, or download the template again.`;
     case "slug_odd": return `“${name}” has an address the templates refuse (letters, digits and hyphens, at most 100). Rename the Metric.`;
     default: return "";
   }
@@ -119,7 +121,7 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
     db().from("feeds").select("update_mode, last_call_outcome").eq("workspace_id", ws).eq("person_id", feed.person_id).single(),
     db().from("access_keys").select("id, name, prefix, expires_on, revoked_at, last_used_at").eq("workspace_id", ws).eq("feed_id", feed.person_id).order("id", { ascending: false }),
     db().from("tokens").select("metric_id").eq("workspace_id", ws).eq("submitter_id", feed.person_id).is("stands_in_for", null),
-    db().from("feed_expected_metrics").select("metric_id").eq("workspace_id", ws).eq("feed_id", feed.person_id),
+    db().from("feed_expected_metrics").select("metric_id, template_id").eq("workspace_id", ws).eq("feed_id", feed.person_id),
     db().from("feed_metric_figures").select("metric_id, figure").eq("workspace_id", ws).eq("feed_id", feed.person_id),
     feedScheduleOf(actor, feed.person_id),
   ]);
@@ -147,11 +149,14 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
   const ids = [...new Set([...submits, ...wanted])].sort((a, b) => a - b);
   const read = ids.slice(0, FEED_CHECK_METRICS_MAX);
   const found = await Promise.all(read.map((id) => editableMetric(actor, id, "who submits").then((r) => normalizeMetric(r) as Metric, () => null)));
+  // The figures the template of the latest download reads; empty (a template without figures, Make, Zapier, an old download) skips the check.
+  const templateId = (expected ?? []).map((e) => e.template_id as string | null).find((t) => !!t) ?? null;
+  const readable = new Set(templateId ? templateFigureNames(templateId) : []);
   const figureOf = new Map((figures ?? []).map((r) => [r.metric_id as number, String(r.figure)]));
   const metrics: FeedCheckMetric[] = [];
   for (const m of found) {
     if (!m) continue;
-    const state: FeedCheckMetric["state"] = !submits.has(m.id) ? "not_linked" : m.formula ? "derived" : !m.sources.includes("api") ? "api_off" : !SLUG.test(String(m.slug)) ? "slug_odd" : "ready";
+    const state: FeedCheckMetric["state"] = !submits.has(m.id) ? "not_linked" : m.formula ? "derived" : !m.sources.includes("api") ? "api_off" : !SLUG.test(String(m.slug)) ? "slug_odd" : readable.size && figureOf.get(m.id) && !readable.has(figureOf.get(m.id)!.split(":")[0].toLowerCase()) ? "figure_unread" : "ready";
     metrics.push({ id: m.id, name: String(m.name), slug: String(m.slug), period: m.period, figure: figureOf.get(m.id) ?? null, state, fix: fixFor(state, String(m.name), feed.name) });
   }
   const more = ids.length - metrics.length;

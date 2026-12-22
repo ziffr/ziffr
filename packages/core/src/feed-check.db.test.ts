@@ -7,6 +7,7 @@ import { db } from "./db";
 import { addFeedToMetric, createFeed, createFeedKey, revokeFeedKey } from "./feeds";
 import { checkFeedSetup, FeedCheckSlowDown, FEED_CHECKS_PER_MINUTE, WRONG_KEYS_PER_PERSON_PER_HOUR } from "./feed-check";
 import { setFeedFigure } from "./feeds";
+import { templateFigureNames } from "./feed-template-download";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
 
@@ -24,6 +25,33 @@ async function withFeed() {
   return { w, sara, a, feedId, keyId, secret };
 }
 const expect_ = async (feedId: string, metricId: number, wsId: string) => { await db().from("feed_expected_metrics").insert({ feed_id: feedId, metric_id: metricId, workspace_id: wsId }); };
+
+describe("the figure against the template", () => {
+  it("reads the figure names of a template that has a table, and none for one that has not", () => {
+    expect(templateFigureNames("hubspot-forecast")).toEqual(["closed", "pipeline", "commit", "bestcase"]);
+    expect(templateFigureNames("google-sheets")).toEqual([]);
+    expect(templateFigureNames("nope")).toEqual([]);
+  });
+
+  it("says a figure the template does not read is not ready, and skips the check when no template or no table is known", async () => {
+    const { w, sara, a, feedId } = await withFeed();
+    const known = "bestcase";
+    const good = await w.metric(sara, { sources: ["api"] }); const bad = await w.metric(sara, { sources: ["api"] });
+    await addFeedToMetric(a, good.id, feedId); await addFeedToMetric(a, bad.id, feedId);
+    await setFeedFigure(a, good.id, feedId, known); await setFeedFigure(a, bad.id, feedId, "nothing-like-it");
+    await db().from("feed_expected_metrics").insert([good.id, bad.id].map((metric_id) => ({ feed_id: feedId, metric_id, workspace_id: w.id, template_id: "hubspot-forecast" })));
+    const by = async () => Object.fromEntries((await checkFeedSetup(a, feedId)).metrics.map((x) => [x.id, x]));
+    let r = await by();
+    expect(r[good.id].state).toBe("ready");
+    expect(r[bad.id].state).toBe("figure_unread");
+    expect(r[bad.id].fix).toContain("not one the template reads");
+    await db().from("feed_expected_metrics").update({ template_id: "google-sheets" }).eq("feed_id", feedId);
+    r = await by();
+    expect(r[bad.id].state).toBe("ready");
+    await db().from("feed_expected_metrics").update({ template_id: null }).eq("feed_id", feedId);
+    expect((await by())[bad.id].state).toBe("ready");
+  });
+});
 
 describe("what the check says", () => {
   it("says a Feed with a plain Metric and a used key is ready", async () => {
