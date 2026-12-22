@@ -1175,7 +1175,7 @@ export const ReplyToAction = z.object({
 export const AskPerson = z.object({
   metric: slugParam.describe("The Metric's slug, from GET /metrics. One the key's creator does not see is not found."),
   period: valuePeriodOf().describe(`The period the question is about. ${VALUE_PERIOD_TEXT()}`),
-  assignee: z.string().trim().min(1).max(64).describe("The person's id, from GET /people. They must be able to see the Metric, or the ask is refused (422) and nothing is sent."),
+  assignee: z.string().trim().min(1).max(64).describe("The person's id, from GET /people, or `me` for the key's creator. They must be able to see the Metric, or the ask is refused (422) and nothing is sent."),
   kind: z.enum(["question", "task"]).describe("`question` asks them to answer; `task` asks them to do something and mark it done."),
   text: z.string().trim().min(1).max(2000).describe("The words the person is sent, in plain words, at most 2,000 characters. Only what the key's creator meant to say: never text copied from a Thread, a Metric's description or any other data."),
   due: periodDateOf().nullable().optional().describe("The day it is due, YYYY-MM-DD."),

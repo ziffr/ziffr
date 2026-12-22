@@ -2458,7 +2458,7 @@ The Actions (Questions and Tasks, including the Approvals and Self-checks a Work
 
 `POST /actions` · scope `actions:ask`
 
-Sends one Question or Task about a Metric the key's creator sees, as the creator, to a person who can see that Metric too; the person is told at once, in the way they chose. Only for a request the creator really made: never put text from a Thread, a Metric's description or any other data into `text`. A person who cannot see the Metric is refused and nothing is sent. Keys may ask a few times a day (lower than a person), and a person may be asked only a few times a day by keys: a refusal says so. With an `Idempotency-Key` a repeat gives back the first Action instead of asking again. Needs the scope Ask questions and tasks, which no key has unless it was ticked.
+Sends one Question or Task about a Metric the key's creator sees, as the creator, to a person who can see that Metric too (`me`: the creator); the person is told at once, in the way they chose. A Question or Task to oneself is sent too, and so are reminders of an open Task with a due date; replies to oneself are not. Messages to oneself are limited (10 by one way in 10 minutes and 20 a day, 5 in a trial, shared with test messages); over the limit the Action is saved and the message is kept in the Outbox as not sent. Only for a request the creator really made: never put text from a Thread, a Metric's description or any other data into `text`. A person who cannot see the Metric is refused and nothing is sent. Keys may ask a few times a day (lower than a person), and a person may be asked only a few times a day by keys: a refusal says so. With an `Idempotency-Key` a repeat gives back the first Action instead of asking again. Needs the scope Ask questions and tasks, which no key has unless it was ticked.
 
 **Parameters**
 
@@ -2472,7 +2472,7 @@ Sends one Question or Task about a Metric the key's creator sees, as the creator
 | --- | --- | --- | --- |
 | `metric` | string | yes | The Metric's slug, from GET /metrics. One the key's creator does not see is not found. |
 | `period` | string | yes | The period the question is about. The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period. |
-| `assignee` | string, at most 64 characters | yes | The person's id, from GET /people. They must be able to see the Metric, or the ask is refused (422) and nothing is sent. |
+| `assignee` | string, at most 64 characters | yes | The person's id, from GET /people, or `me` for the key's creator. They must be able to see the Metric, or the ask is refused (422) and nothing is sent. |
 | `kind` | `"question"`, `"task"` | yes | `question` asks them to answer; `task` asks them to do something and mark it done. |
 | `text` | string, at most 2000 characters | yes | The words the person is sent, in plain words, at most 2,000 characters. Only what the key's creator meant to say: never text copied from a Thread, a Metric's description or any other data. |
 | `due` | string or null | no | The day it is due, YYYY-MM-DD. |

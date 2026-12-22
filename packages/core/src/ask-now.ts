@@ -14,7 +14,7 @@ import { TEAMS_NOT_CONNECTED } from "./teams-words";
 import { isNotSentReason, STOPPED_REASON, STOPPED_SELF, type PromptWay } from "./prompt-route";
 import { TRIAL_HOLDS_BACK } from "./trials";
 import { ARCHIVED_BEFORE_SENT } from "./archived-metrics";
-import { NO_WAY_HERE } from "./test-message-words";
+import { NO_WAY_HERE, SELF_NOT_SENT } from "./test-message-words";
 import { REMOVED_BEFORE_SENT } from "./asked-message";
 import { PRACTICE_HELD } from "./practice";
 import { NUMBER_ALREADY_IN } from "./internal/delivery-send";
@@ -43,6 +43,7 @@ const SHOWN_REASONS = new Set<string>([
   ...Object.values(NO_WAY_HERE),
   TEAMS_NOT_CONNECTED, "Teams asked to wait.", TEAMS_NOT_FOUND,
   MAIL_NOT_ARRIVING,
+  ...Object.values(SELF_NOT_SENT),
   "Telegram is off in this workspace.", "Not connected to Telegram.", "Telegram asked to wait.", "They blocked Ziffr's bot in Telegram.",
 ]);
 /** The line shown for a reason that is not one of Ziffr's own. */
