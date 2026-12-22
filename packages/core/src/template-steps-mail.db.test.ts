@@ -47,6 +47,15 @@ describe("emailing the steps of a template", () => {
     expect(m.text).not.toMatch(/\*\*|`/);
   });
 
+  it("never turns a Feed's name into a link", async () => {
+    const s = await setup(); const o = outbox();
+    const { id } = await createFeed(s.actor, "https://evil.example/\"x\"");
+    await mailTemplateSteps(s.actor, SITE, { ...s.input, feedId: id }, o.transport);
+    expect(o.sent[0].text).not.toContain("https://evil.example");
+    expect(o.sent[0].html ?? "").not.toMatch(/href="https:\/\/evil\.example/);
+    expect(o.sent[0].html ?? "").not.toContain("https://evil.example");
+  });
+
   it("is for Owners and Admins only, never a Member or a Guest", async () => {
     const s = await setup();
     for (const role of ["member", "guest"] as const) {

@@ -6,12 +6,13 @@
 // person an hour, counted from the audit events below; the normal mail path applies, so a Practice Workspace sends no
 // email (assertMayLeave) and a Mail Block holds it back.
 import { db } from "./db";
-import { audit } from "./audit-log";
+import { auditOrRefuse } from "./audit-log";
 import { Refused, type Actor } from "./actor";
 import { ziffrEmailHtml } from "./branded-email";
 import { assertManagesFeeds, liveFeed } from "./feeds";
 import { checkedMetrics, assertSiteAddress } from "./feed-template-download";
-import { mailOn, sendMail, type MailTransport } from "./mail";
+import { headerSafe, mailOn, sendMail, type MailTransport } from "./mail";
+import { unlinked } from "./mail-links";
 import { plain } from "./template-steps";
 import { downloadFileName, nextStepsFor } from "./template-steps-data";
 
@@ -35,15 +36,17 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
   if (input.tool !== "n8n" && input.tool !== "make" && input.tool !== "zapier") throw new Error("Pick a tool.");
   const feed = await liveFeed(actor.workspaceId, String(input.feedId));
   const metrics = await checkedMetrics(actor, input.metrics);
-  const next = nextStepsFor(input.tool, String(input.template), { address: siteUrl, feed: feed.name, slugs: metrics.map((m) => m.slug), file: downloadFileName(input.tool, String(input.template)) });
+  const next = nextStepsFor(input.tool, String(input.template), { address: siteUrl, feed: unlinked(headerSafe(feed.name)).replace(/[“”"«»„]/g, "'").slice(0, 80), slugs: metrics.map((m) => m.slug), file: downloadFileName(input.tool, String(input.template)) });
   if (!next) throw new Error("This template has no steps.");
   if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr, so these steps cannot be sent. Copy them from the screen instead.");
   const { data: me } = await db().from("profiles").select("email").eq("id", actor.personId).maybeSingle();
   const to = (me?.email as string | null) || "";
   if (!to) throw new Refused("There is no email address on your profile.");
-  // Counted before sending and recorded after: a press that fails to send does not use up one of the three.
-  const { count } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("actor_id", actor.personId).eq("kind", "feed.template_steps_mailed").gte("at", new Date(Date.now() - 3_600_000).toISOString());
-  if ((count ?? 0) >= TEMPLATE_STEPS_MAILS_PER_HOUR) throw new TemplateStepsMailLimit();
+  // Counted, then the audit event that is the slot is written BEFORE the send (a count that cannot be read refuses, it
+  // never lets the mail through); a press that then fails to send still uses its slot, which is the safe side.
+  const { count, error: countError } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("actor_id", actor.personId).eq("kind", "feed.template_steps_mailed").gte("at", new Date(Date.now() - 3_600_000).toISOString());
+  if (countError || count === null) throw new Refused("These steps cannot be emailed just now. Please try again a little later, or copy them from the screen.");
+  if (count >= TEMPLATE_STEPS_MAILS_PER_HOUR) throw new TemplateStepsMailLimit();
 
   const base = siteUrl.replace(/\/+$/, "");
   const button = { label: "Make the Feed Key", url: `${base}/connectors/coming-in/feeds` };
@@ -56,7 +59,6 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
     "Your Feed Key is not in this email, so that nobody else can use it. Make a new one with the button below and paste it into your tool.",
   ];
   const text = [...paragraphs, `<${button.url}>`].join("\n\n");
+  await auditOrRefuse(actor, { kind: "feed.template_steps_mailed", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { template: String(input.template), tool: input.tool, metrics: metrics.length } });
   await sendMail({ to, subject: "Your Ziffr steps for connecting your tool", text, html: ziffrEmailHtml({ text, action: button, preheader: paragraphs[0], sentBy: "Sent by Ziffr because you asked for these steps." }), action: button }, actor.workspaceId, transport);
-  // Names the template and counts, never the address or any text of the mail.
-  await audit(actor, { kind: "feed.template_steps_mailed", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { template: String(input.template), tool: input.tool, metrics: metrics.length } });
 }

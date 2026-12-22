@@ -13,10 +13,10 @@ import { emailTemplateSteps } from "@/app/feed-template-actions";
 import type { TemplateSteps } from "@ziffr/core/template-steps";
 
 /** The page where a Feed Key is made. */
-export const FEED_KEYS_HREF = "/connectors/coming-in/feeds";
+const FEED_KEYS_HREF = "/connectors/coming-in/feeds";
 
 /** Writes a step's **bold** and `code` marks as elements (never as HTML: the text is not trusted to hold none). */
-export function marked(text: string): ReactNode[] {
+function marked(text: string): ReactNode[] {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean).map((part, i) => {
     if (part.startsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
     if (part.startsWith("`")) return <code key={i} className="break-all">{part.slice(1, -1)}</code>;
