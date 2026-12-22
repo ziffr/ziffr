@@ -20,6 +20,7 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 | `cursor` | query | string, at most 128 characters | no | The `next` of the page before. Opaque. |
 | `archived` | query | `"true"`, `"false"` | no | true lists only the Archived Metrics; left out or false, the Metrics in use. |
 | `include_hidden` | query | `"true"`, `"false"` | no | true lists the hidden Metrics too (only those you may see anyway); left out or false, they are left out and counted in `hidden_left_out`. |
+| `include_cells` | query | `"true"`, `"false"` | no | true lists the Hierarchy cells too (only those you may see anyway); left out or false, they are left out. A cell is read by its slug either way. |
 | `tag` | query | array of string, at most 100 characters (at most 10) | no | Only Metrics that carry this Tag; repeat it (`tag=finance&tag=monthly`, at most 10) and a Metric needs all of them. A word that is not a Tag you see matches nothing. |
 
 **Answer** (200)

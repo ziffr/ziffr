@@ -14,7 +14,7 @@ import { listHeadsUpsWith, type HeadsUpMetric } from "./heads-ups";
 import { MAX_OFFERED_METRICS, readOfferedNames } from "./offered-metrics";
 import type { HeadsUp } from "./methods/heads-up";
 import { visibleMetricIds } from "./access";
-import { allRows, getMetrics } from "./workspace-data";
+import { allRows, getOrdinaryMetrics } from "./workspace-data";
 
 /** The most Heads-ups a person can mark Not useful in a Workspace. The database counts it (a trigger, under a lock), so two calls at once cannot pass it. */
 export const MAX_NOT_USEFUL = 2000;
@@ -111,7 +111,7 @@ async function offeredSeen(actor: Actor, ids: readonly number[]): Promise<Map<nu
 // The Metric ids of a request, as long as the person sees all of them, as their own or as Offered Metrics. The same refusal
 // whether a Metric does not exist or is not theirs to see.
 async function seenOnly(actor: Actor, ids: readonly number[]): Promise<void> {
-  const metrics = await getMetrics(actor.workspaceId);
+  const metrics = await getOrdinaryMetrics(actor.workspaceId, { ids });
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   const rest = ids.filter((id) => !seen.has(id));
   const offered = await offeredSeen(actor, rest);
@@ -160,7 +160,7 @@ export async function mutedMetrics(actor: Actor): Promise<{ id: number; name: st
   own(actor);
   const { muted } = await choicesOf(actor.workspaceId, actor.personId);
   if (!muted.size) return [];
-  const metrics = await getMetrics(actor.workspaceId);
+  const metrics = await getOrdinaryMetrics(actor.workspaceId, { ids: [...muted] });
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   const mine = metrics.filter((m) => muted.has(m.id) && seen.has(m.id) && !m.archived_at).map((m) => ({ id: m.id, name: m.name }));
   const offered = await offeredSeen(actor, [...muted].filter((id) => !metrics.some((m) => m.id === id)));

@@ -114,6 +114,8 @@ export const AUDIT_KINDS = {
   "metric.restored": "brought back the Metric",
   "metric.hidden": "hid the Metric from lists",
   "metric.unhidden": "showed the Metric in lists again",
+  "metric.cell_marked": "made a Hierarchy cell of",
+  "metric.cell_unmarked": "made an ordinary Metric again of",
   "metric.retention_set": "set the Retention of",
   "metric.retention_cancelled": "cancelled the Retention of",
   "retention.run": "ran the Retention of",

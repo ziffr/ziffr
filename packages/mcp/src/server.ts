@@ -220,7 +220,7 @@ async function collect<T>(items: AsyncIterable<T>, max = Infinity): Promise<T[]>
 }
 
 /** Every page of the Metrics list with how many hidden Metrics it left out (spec 0119): the count is the same on every page. */
-async function listedMetrics(ziffr: Ziffr, options: { archived: boolean; tag?: string[]; includeHidden: boolean }) {
+async function listedMetrics(ziffr: Ziffr, options: { archived: boolean; tag?: string[]; includeHidden: boolean; includeCells: boolean }) {
   const metrics: Metric[] = [];
   let hiddenLeftOut = 0;
   let cursor: string | undefined;
@@ -1480,7 +1480,7 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
     title: "List Metrics",
     ...shared("list_metrics"),
     annotations: { readOnlyHint: true, openWorldHint: false },
-  }, (input) => guarded(async () => { const { archived, tag, include_hidden } = input as { archived?: boolean; tag?: string | string[]; include_hidden?: boolean }; return answer(await listedMetrics(ziffr, { archived: archived === true, tag: tag === undefined ? undefined : [tag].flat(), includeHidden: include_hidden === true })); }));
+  }, (input) => guarded(async () => { const { archived, tag, include_hidden, include_cells } = input as { archived?: boolean; tag?: string | string[]; include_hidden?: boolean; include_cells?: boolean }; return answer(await listedMetrics(ziffr, { archived: archived === true, tag: tag === undefined ? undefined : [tag].flat(), includeHidden: include_hidden === true, includeCells: include_cells === true })); }));
 
   server.registerTool("list_tags", {
     title: "List Tags",

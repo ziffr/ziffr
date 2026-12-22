@@ -10,6 +10,10 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
+**Hierarchy cell**:
+A Metric that is one number of one Hierarchy Item (spec 0131). Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.
+_Avoid_: sub-metric, leaf metric
+
 **Check-in**:
 How a Rating is asked for: the Prompt asks "How is this going, and what changed?" and offers the Scale's Steps in order (Not applicable last, where the Scale has it); the person picks one and may add a Value Note, and both are recorded together as one value. Paid with the Rating (`goals_ratings`): after a lapse no Prompt is sent and no new check-in is taken. Weekly is the default How often when making a Rating.
 _Avoid_: Survey, poll, pulse
