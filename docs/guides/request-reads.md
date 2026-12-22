@@ -7,6 +7,7 @@ One page load must not read the same row again and again. A layout, the app fram
 - **Cache what a layout and a page may both call.** Wrap a loader that takes no arguments, or one whose arguments are the same on every call, in React `cache()` in `apps/web/src/lib` (see `getYearStart` in `data.ts`). It reads once per render and never longer: not across requests, not across people.
 - **Read a row once, with all the columns.** The Workspace's settings come from `workspaceSettingsOf`, a person's role and Home from `membershipOf`, their display choices from `profileSettingsOf` (all in `packages/core/src/workspace-row.ts`). A small reader such as `yearStartOf` takes its value from that one row. Add a column to the row instead of a new query for it.
 - **A change makes the row read again.** Whatever updates one of these columns calls `settingsChanged()` afterwards, so the page drawn after a server action does not show the old value.
+- **Every Metric of a Workspace is read once per render.** `getMetrics` (`packages/core/src/workspace-data.ts`) keeps the list for the request, because one page asks for it from many operations and it is large in a Workspace with thousands of Metrics. It holds what the Workspace has, not what a person may see; callers still decide that with `visibleMetricIds`. Where you need a few Metrics only, use `getOrdinaryMetrics` with `ids`.
 - **Start independent reads together** with `Promise.all`, not one after another.
 - **Never cache state that other processes change** (trial end, limits, keys) this way; those readers stay as they are.
 

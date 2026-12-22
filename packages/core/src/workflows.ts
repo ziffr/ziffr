@@ -26,7 +26,7 @@ import type { ChecklistItem, WorkflowConfig, WorkflowStep } from "./types";
 import { audit } from "./audit-log";
 import { releaseRunningTotals, stopWaiting } from "./lock-wait";
 import { getGroups, visibilityOfMany, visibleMetricIdsStrict } from "./access";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { guestWorkflowIds } from "./period-timeline";
 import { validCondition, type AlertCondition } from "./alert-rules";
 import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "./alert-limits";
@@ -109,7 +109,7 @@ async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<stri
   if (!sent || typeof sent !== "object") return null;
   const out: [string, string][] = [];
   const asked = on.workflowId ? await metricIdsOn(on.ws, on.workflowId) : [];
-  const metrics = asked.length ? await getMetrics(on.ws) : [];
+  const metrics = asked.length ? await getOrdinaryMetrics(on.ws, { ids: asked }) : [];
   const seesAll = async (who: string) => {
     if (!asked.length) return true;
     const seen = await visibleMetricIdsStrict(on.ws, who, metrics);
@@ -147,7 +147,7 @@ export async function standInChoices(actor: Actor, workflowId: number): Promise<
   const asked = await metricIdsOn(actor.workspaceId, Number(workflowId));
   if (!asked.length) return { ids: null, unseen: {} };
   const [all, { data: members }] = await Promise.all([
-    getMetrics(actor.workspaceId),
+    getOrdinaryMetrics(actor.workspaceId, { ids: asked }),
     db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).neq("role", "guest"),
   ]);
   const sight = await visibilityOfMany(actor.workspaceId, all);

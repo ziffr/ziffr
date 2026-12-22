@@ -6,6 +6,7 @@ import { db } from "./db";
 import { withoutRound } from "./approval-takers";
 import { openRow, openRows } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
+import { memoised } from "./workspace-row";
 import { formulaInputs, targetInputs } from "./formula";
 import { buildSeries, widenedWindow } from "./series";
 import { yearStartOf } from "./fiscal-year";
@@ -46,8 +47,15 @@ export async function mustRead<T>(page: PromiseLike<{ data: T[] | null; error: u
 /** Every Metric of a workspace, Hierarchy cells too: for records, jobs and writes. A list a person or program reads
  * takes getOrdinaryMetrics. Read page by page: with cells a Workspace passes the database's row limit. */
 export async function getMetrics(ws: string): Promise<Metric[]> {
-  return loadedMetrics(ws, await allRows<MetricRow>((from, to) => db().from("metrics").select("*").eq("workspace_id", ws).order("id").range(from, to)));
+  // Each caller gets rows of its own, so one that changes what it was given changes no other's.
+  return (await allMetricsOnce(ws)).map((m) => ({ ...m }));
 }
+
+// One render asks for every Metric many times over (the Metric page eleven times), five pages of rows each with 4,000
+// cells. Kept per request and per Workspace, never across requests; it is what the Workspace holds, not what a person
+// may see, which every caller still decides with visibleMetricIds.
+const allMetricsOnce = memoised("metrics", async (ws: string): Promise<Metric[]> =>
+  loadedMetrics(ws, await allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).order("id").range(from, to), UNREAD))));
 
 /** Which Hierarchy cells a read of ordinary Metrics brings as well (spec 0131): those with these ids or slugs, and
  * those a person submits to or stands in for (their own values due, asked and recorded) and those a person owns. */
