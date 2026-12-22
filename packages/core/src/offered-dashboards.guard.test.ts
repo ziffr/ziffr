@@ -34,6 +34,7 @@ const ALLOWED = new Set([
   "packages/core/src/snapshots.ts", // type of a kept tile only; the readers of a person alone put offered numbers back (offeredKeptFor)
   "packages/core/src/offered-deck.ts", // Deck rules (spec 0100 ticket 4): tells offered ids from own ones and reads the fills as `member` only
   "packages/core/src/deck-write.ts", // making a Deck from a template or Dashboard: offered ids go through offered-deck.ts, members only
+  "packages/core/src/metric-flow.ts", // Where used (spec 0120): readOfferedNames only, names of offered inputs as the existing member rule gives them
   "packages/core/src/types.ts", // the type of the block only
   "apps/web/src/components/dashboard-view.tsx", // a person's own Dashboard page: audience member
   "apps/web/src/views/offered-tile.tsx", // draws a tile, type only
