@@ -12,6 +12,7 @@ import { candidatesOf, capturedWords, contextOf, figuresOf } from "./capture";
 import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./capture-chat";
 import { askInChat, type AskProposal } from "./ask-chat";
 import { helpText, myMetricsAnswer, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
+import { askPersonInChat } from "./chat-ask-person";
 import { forgetDialog, rememberTurn } from "./ask-dialog";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
@@ -84,6 +85,12 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
       text: didYouMeanWords(language, routed.number, metric.name),
       buttons: didYouMeanButtons(kept.id, metric.id, words, language === "de" ? { yes: "Ja, erfassen", no: "Nein, nicht erfassen" } : { yes: "Yes, record it", no: "No, do not record it" }),
     }];
+  }
+  // Asking a person by typing (spec 0123): a request that names no person we know goes on to the model like any open question.
+  if (routed.step === 2 && routed.command === "ask_person") {
+    const asked = await askPersonInChat(actor, chat as "slack" | "teams" | "telegram" | "whatsapp", text, language);
+    if (asked) return asked;
+    return (routed.step === 2 ? await askInChat(actor, chat, text, later, proposal) : null) ?? plain(cannotAnswerHere(language));
   }
   if (routed.step === 2 && routed.command === "thanks") return plain(thanksReply(language));
   if (routed.step === 2) {

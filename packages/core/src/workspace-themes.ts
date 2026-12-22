@@ -19,7 +19,7 @@ import type { ThemeSlides, ThemeTokens } from "./types";
 
 /** A Theme of the actor's workspace, or Forbidden. */
 async function themeOf(actor: Actor, id: number) {
-  const { data } = await db().from("themes").select("id, name, tokens, slides, is_default").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data } = await db().from("themes").select("id, name, tokens, slides, is_default, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!data) throw new Forbidden();
   return data;
 }
@@ -37,6 +37,23 @@ export async function saveTheme(actor: Actor, id: number, name: string, tokens: 
   await ensureBaseline("theme", id, actor.personId);
   const { error } = await db().from("themes").update({ name: words.trim().slice(0, 60) || "Untitled theme", tokens: clean, slides: cleanSlides(keptSlides), updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The theme could not be saved.");
+  await recordVersion("theme", id, actor.personId);
+}
+
+/** Changes only the logo of a Theme (the App tab of Appearance): the name, colours and the other slide settings stay as
+ * they are stored now, so a change made meanwhile in the Content tab is not overwritten by a page that was loaded earlier.
+ * Refused with a plain message when the Theme changed between reading and writing. */
+export async function saveThemeLogo(actor: Actor, id: number, logo: string | null, logoRatio: number | null) {
+  await assertNotMadeUp(actor, "do that in a Showcase");
+  assertCan(actor, "manage-themes");
+  const stored = await themeOf(actor, id);
+  const current = (stored.slides ?? {}) as ThemeSlides;
+  const next: ThemeSlides = { ...current, logo, logo_ratio: logo && logoRatio ? logoRatio : current.logo_ratio };
+  const keptSlides = visitorThemeSlides(actor, next, current);
+  await ensureBaseline("theme", id, actor.personId);
+  const { data, error } = await db().from("themes").update({ slides: cleanSlides(keptSlides), updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId).eq("updated_at", stored.updated_at).select("id");
+  if (error) throw new Error("The logo could not be saved.");
+  if (!data?.length) throw new Error("This theme was changed meanwhile. Reload the page and add the logo again.");
   await recordVersion("theme", id, actor.personId);
 }
 

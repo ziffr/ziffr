@@ -382,6 +382,7 @@ describe("every reader of actions.metric_id", () => {
       "handover.ts": "the Webhook event of a handed-over Action skips a null Metric",
       "held-value-notes.ts": "finds the open approval task by the number of one Metric and its held recording, so a Task with no Metric never matches it",
       "practice-copy.ts": "copies the demo's Questions and Tasks on Metrics: both reads ask for a Metric, so a Task with none is never copied",
+      "practice-responsive.ts": "answers an open Question or Task of the Practice person to a made-up person, only one with no purpose; a Checklist Task has a purpose, so it is left alone, and the Metric is never read",
       "held-replies.ts": "reads the purpose only",
       "inbound-email.ts": "reads the purpose only",
       "internal/action-link-mail.ts": "adds a link only for a Question, Task or reminder of an open Action, and makeActionLink refuses a Checklist Item, so a Task with no Metric never gets one",

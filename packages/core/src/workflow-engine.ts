@@ -15,6 +15,7 @@ import { insertSealed, openNames, openOne, openRows, sealRow } from "./sealed-co
 import { formatValue } from "./format";
 import { normalizeMetric } from "./metric-row";
 import { deliver, deliverNotice, deliverPrompt } from "./deliveries";
+import { approvalWay } from "./approval-way";
 import { targetFor } from "./compare";
 import { dueDate, unusualReasons, workingPeriod } from "./workflow-rules";
 import { localTime } from "./workspace-clock";
@@ -790,7 +791,7 @@ async function requestApproval(ctx: Ctx, approver: string, submitterId: string, 
     question: `Approve ${ctx.m.name} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}: ${formatValue(ctx.m, value, ctx.numberStyle)}${reasons.length ? `, ${reasons.join(", ")}` : ""}. Reply “approve”, or “send back:” with what to check.`,
     kind: "task", purpose: "approval", ...round.row,
   }], "id, asker_id") as { id: number; asker_id: string }[];
-  const send = async () => { if (data) await deliver({ kind: "task", actionId: data.id, senderId: data.asker_id, recipientId: approver, source: { type: "workflow" } }); };
+  const send = async () => { if (data) await deliver({ kind: "task", actionId: data.id, senderId: data.asker_id, recipientId: approver, via: approvalWay(), source: { type: "workflow" } }); };
   if (round.sendLater) round.sendLater(send); else await send();
   return (data?.id as number | undefined) ?? null;
 }

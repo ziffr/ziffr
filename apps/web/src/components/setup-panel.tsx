@@ -94,7 +94,7 @@ export function useOpenSetup(): (reopen?: boolean) => void {
   const panel = useSlideOver();
   const router = useRouter();
   return useCallback((reopen = false) => {
-    const show = () => panel.open({ title: "Setup Guide", description: "Your two steps, and where you are.", content: <SetupContent /> });
+    const show = () => panel.open({ title: "Setup Guide", description: "Your steps, and where you are.", content: <SetupContent /> });
     if (!reopen) { show(); return; }
     void reopenSetup().then((r) => { if (!(r && "error" in r)) router.refresh(); show(); });
   }, [panel, router]);

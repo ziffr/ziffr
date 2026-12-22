@@ -21,6 +21,14 @@ export async function saveTheme(id: number, name: string, tokens: ThemeTokens, s
   });
 }
 
+/** Changes only a Theme's logo, so nothing else saved meanwhile is overwritten. */
+export async function saveThemeLogo(id: number, logo: string | null, logoRatio: number | null) {
+  return attemptAsVisitor("theme-actions:saveThemeLogo", async () => {
+    await themes.saveThemeLogo(await currentActor(), Number(id), logo === null ? null : String(logo), logoRatio === null ? null : Number(logoRatio));
+    done();
+  });
+}
+
 /** A new theme starts as a copy of another. */
 export async function duplicateTheme(fromId: number) {
   return attemptAsVisitor("theme-actions:duplicateTheme", async () => {

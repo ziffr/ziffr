@@ -170,7 +170,9 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             {/* Help opens in the side panel: for this screen from here, at the list of chapters from the sidebar's Help entry. */}
             {/* A phone has no sidebar and Schedule has Search's old tab, so Search stands here. */}
             <Button type="button" variant="ghost" size="icon" aria-label="Search" aria-haspopup="dialog" className={cn("size-11 md:hidden", !demo && "ml-auto")} onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}><Search aria-hidden className="size-5" /></Button>
-            <HelpButton guide={guide} className="md:ml-auto" />
+            {/* On a phone the Workspace switcher takes the "?" place (Help is in More); the demo has no Workspaces and keeps the "?". */}
+            {account ? <PhoneWorkspaceMenu account={account} /> : <HelpButton guide={guide} className="md:ml-auto" />}
+            {account && <HelpButton guide={guide} className="max-md:hidden md:ml-auto" />}
           </header>
           {banners}
           <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 sm:px-6 md:pt-2 md:pb-10">
@@ -261,6 +263,31 @@ function SidebarBrand() {
 function WorkspaceLogo({ src, name, className }: { src: string; name: string; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- a small picture at its own address, served with a year's cache
   return <img src={src} alt={name} data-workspace-logo="" className={cn("shrink-0 object-contain", className)} />;
+}
+
+/** The top bar on a phone, in place of the "?": a quiet button with the Workspace's name (cut with an ellipsis when long) and a chevron; its menu lists
+ * the person's Workspaces (the same list and switching as the sidebar's switcher) and has New workspace. Help stays in More. Hidden from 768 px up. */
+function PhoneWorkspaceMenu({ account }: { account: Account }) {
+  const [pending, start] = useTransition();
+  const [opening, setOpening] = useState("");
+  const current = account.workspaces.find((w) => w.id === account.current);
+  const name = current?.name ?? "Workspace";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger disabled={pending} aria-label={`Workspace: ${name}. Switch Workspace`} title={`Workspace: ${name}`} className="ml-auto inline-flex min-h-11 min-w-11 max-w-[8.5rem] items-center justify-end gap-1 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring max-[360px]:max-w-[6.5rem] md:hidden">
+        {pending ? <Spinner className="size-4 shrink-0" /> : null}
+        <span className="min-w-0 truncate">{name}</span>
+        <ChevronsUpDown aria-hidden className="size-3.5 shrink-0" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-1rem)]">
+        <WorkspaceChoices account={account} start={start} onOpening={setOpening} />
+        <DropdownMenuGroup>
+          {!account.showcase && <DropdownMenuItem className="min-h-11" render={<a href="/first-steps?another=1" />}><Plus aria-hidden /> New workspace</DropdownMenuItem>}
+        </DropdownMenuGroup>
+        {pending && opening && <p role="status" className="px-2 py-1.5 text-xs text-muted-foreground">Opening {opening}…</p>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 /** Under the wordmark: which Workspace this is, and the way to switch; in the demo only its name. */

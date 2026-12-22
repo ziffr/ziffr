@@ -284,6 +284,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addViewDesign` (view-designs.ts): View Designs
 - `removeViewDesign` (view-designs.ts): View Designs
 - `saveTheme` (workspace-themes.ts): Themes
+- `saveThemeLogo` (workspace-themes.ts): Themes
 - `duplicateTheme` (workspace-themes.ts): Themes
 - `addStandardTheme` (workspace-themes.ts): Themes
 - `importTheme` (workspace-themes.ts): Themes
@@ -368,6 +369,9 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `skipSetupStep` (setup-guide.ts): skipping a step of the guide, for the app
 - `hideSetupGuide` (setup-guide.ts): a person's own Setup line, for the app
 - `reopenSetupGuide` (setup-guide.ts): a person's own Setup line, for the app
+- `setupReminderFor` (onboarding-reminders.ts): the viewer's own Setup Reminder, for the app's layout
+- `noteReminderShown` (onboarding-reminders.ts): counts that the viewer saw the reminder, for the app
+- `stopSetupReminders` (onboarding-reminders.ts): "Don't remind me" for the viewer's own reminders, for the app
 - `setupLine` (setup-guide.ts): the Setup line's counts for the app's layout, the viewer's own
 - `markSetupGuideSeen` (setup-guide.ts): that a person opened the guide, for the app
 - `setGuidePerson` (setup-guide.ts): writes the person's own side of the Setup Guide or First Steps, for the core's own operations above
@@ -474,6 +478,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `switchPracticeWay` (practice-ways.ts): switching on or off at the screen what a Practice Workspace may send to its own person; a key never does
 - `switchOffPracticeWays` (practice-ways.ts): Start over switching every way off before it deletes
 - `involvePerson` (practice-involve.ts): part of copying the demo into a person's own Practice Workspace; not an operation of its own
+- `showPracticeMeInOwn` (practice-show.ts): the same buttons on Your settings, acting in the person's own Practice Workspace; a key never does it
+- `showPracticeMe` (practice-show.ts): a button at the screen that makes a made-up person of a Practice Workspace give the person a Task, Question, value to approve, notice or Alert on their own chat app; a key never does it
+- `sampleWay` (practice-samples.ts): the way a sample or Show me goes by, read for the person in their own Practice Workspace; no route of its own
 - `sendPracticeSample` (practice-samples.ts): a button at the screen that messages the person of a Practice Workspace on their own chat app; a key never sends it
 - `createInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `updateInstallationAnnouncement` (installation-announcements.ts): Installation administration
@@ -860,6 +867,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `withoutRecipesWhereNotIncluded` (pack-recipes-left-out.ts): leaves a Starter Kit's Recipes out when the plan does not include them (spec 0116); a building block of the Pack install and update, which a key does not do
 - `deleteDashboard` (dashboard-deletion.ts): deleting a dashboard is its owner's decision, made in the app after typing its name; a key is refused
 - `featureAccess` (feature-access.ts): what a plan includes, asked inside other operations (the Rating check of a value, rating-values.ts, loads it where it is used); it is no operation a key calls on its own
+- `askPersonInChat` (chat-ask-person.ts): asking a person by typing in a chat app (spec 0123); chat apps only, no REST route, because a Connector proves who wrote and the REST route for asking is `ask` with a key; sends only after "yes send <number>", through the core `ask`
+- `askInChatRefusal` (chat-ask-person.ts): plain words for why a person may not ask in chat now; chat apps only, no REST route
 - `answerUnasked` (chat-route.ts): what a chat app says to a message of a linked person that Quick add does not take, after the router decided (spec 0119); a Connector proves who wrote, and nothing is recorded without a press of Yes
 - `askOfOffer` (chat-route.ts): rebuilds the words of a follow-up ask that a WhatsApp answer offered (spec 0119), from a structured offer and what the asker sees now; called only by the WhatsApp reply, which is a Connector message
 - `askInChat` (ask-chat.ts): answers an open question in a chat app with the Workspace's own Model Key, after the router decided (spec 0119); called only from a Connector's message, which proves who wrote

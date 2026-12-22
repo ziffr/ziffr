@@ -123,6 +123,8 @@ Whoever runs the server can give these pages an **Admin Address**, such as `http
 
 At the Admin Address a change is accepted only from its own pages, and every page there tells browsers not to keep it, not to index it and not to show it inside another site. Typing a wrong name to confirm something is refused after ten tries in an hour; each refusal is a line in the Audit.
 
+In your own Practice Workspace, made-up people answer when you ask them something (a ready-made reply after a moment), and **Show me** on the Connections page makes one give you a Task, ask you a Question, send you a value to approve, tell you someone submitted a value, or fire an Alert, all on the way you switched on under Send to yourself. The same buttons are in the Practice Workspace section of Your settings.
+
 A Practice Workspace made or started over at the Admin Address opens on Ziffr's ordinary address: choose it in the Workspace switcher.
 
 ## Practice Workspace
@@ -436,7 +438,7 @@ Tips are short emails about one thing Ziffr can do that a person has not used ye
 
 **Tips on by default in trials** (`ZIFFR_TIPS_DEFAULT_FOR_TRIALS`, off unless you choose **On by default**) is meant for hosted Ziffr. While Tips are offered, every Owner, Admin and Member who joins a running trial from then on gets them without being asked (and keeps them once a plan is bought); people who joined before Ziffr first had the setting on are never added, except people who said no, used a stop link or stopped Ziffr's emails for requests, the usage summary or invitations. The sign-in page, the page that joins a trial and First Steps tell them. Check what your law asks before you choose it. Ziffr checks all of this before each Tip: a trial that ends without a plan gets no more, and switching the setting off stops them for everyone who did not say yes themselves.
 
-**Welcome email** (`ZIFFR_WELCOME_MAIL`, off unless you choose **Sent**) is meant for hosted Ziffr, because it links Ziffr's own user guide and YouTube channel. Each person who signs up after you switch it on, and is an Owner, Admin or Member, gets it once: what Ziffr is, the next step, where help is and a link to Your channels. The Owner of a trial also reads how long it lasts, its limits and what happens at the end. People who were already here, the demo and Guests get none. It needs [Mail](#mail) and the `POST /api/jobs/deliveries` [scheduled job](../guides/jobs.md).
+**Welcome email** (`ZIFFR_WELCOME_MAIL`, off unless you choose **Sent**) is meant for hosted Ziffr, because it links Ziffr's own user guide and YouTube channel. Each person who signs up after you switch it on, and is an Owner, Admin or Member, gets it once: what Ziffr is, the next step, where help is and a link to Your channels. The Owner of a trial also reads how long it lasts, its limits and what happens at the end. People who were already here, the demo and Guests get none. The same switch sends the two [reminder emails](07-getting-started.md#reminders-to-finish) to people who have not finished the Setup Guide, after 2 and 7 days. It needs [Mail](#mail) and the `POST /api/jobs/deliveries` [scheduled job](../guides/jobs.md).
 
 ## Organisations
 

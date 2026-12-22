@@ -37,6 +37,8 @@ import { TrialBar, TrialBarForMembers, TrialEnded, TrialEndedForMembers } from "
 import { reachedWords, trialUsage, usageLine } from "@ziffr/core/trial-usage";
 import { setupLine } from "@ziffr/core/setup-guide";
 import { SetupLine } from "@/components/setup-line";
+import { SetupReminder } from "@/components/setup-reminder";
+import { reminderUnlessBusy } from "@/lib/setup-reminder";
 import { OverLimitBar } from "@/components/over-limit-bar";
 import { AccountDeletionBar } from "@/components/account-deletion-bar";
 import { WorkspaceDeletionBar } from "@/components/workspace-deletion-bar";
@@ -213,6 +215,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     // A waiting deletion of this Workspace (spec 0084), for Owners and Admins only: its day and Cancel on every page.
     demo ? null : workspaceDeletionNotice(actor).catch(() => null),
   ]);
+  // The Setup Reminder (GLOSSARY: Setup Reminder): never in a visit where the Feedback Prompt is due, nor where the steps are the page.
+  const reminder = await reminderUnlessBusy(actor, [demo, practice, trial, feedback, atFirstSteps, asks.get("x-ziffr-use-pack")]);
   const usage = usageRows ? { line: usageLine(usageRows), reached: usageRows.map(reachedWords).filter((w): w is string => w !== null) } : null;
   // The Organisation's name goes with each Workspace only for a person in more than one Organisation (#2105); null otherwise.
   // Workspaces of one Organisation sit together, the Organisations in the order they first appear.
@@ -246,7 +250,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} boxed={upgrade?.kind === "trial"} />
         : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} />)}
       {/* Under the trial bar (spec 0052). */}
-      {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} />}
+      {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} remindedOnHome={Boolean(reminder)} />}
+      <SetupReminder reminder={reminder} />
       {overLimit && <OverLimitBar words={overLimit} />}
       {workspaceGoing && <WorkspaceDeletionBar canCancel={actor.role === "owner"} day={new Date(workspaceGoing.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} />}
       <ClosingWorkspacesNotice personId={actor.personId} keyed={!!actor.key} demo={!!demo} workspaceId={workspaceId} />

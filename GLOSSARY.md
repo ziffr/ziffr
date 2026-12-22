@@ -725,7 +725,7 @@ A private Workspace made for every person (a Guest, a Rating-only visitor and th
 _Avoid_: Sandbox, test workspace, playground, demo copy
 
 **Made-up Person**:
-A person of a Practice Workspace who does not exist: a member with a name, a Workspace Role and whatever is shared with them or asked of them, no way to sign in and an address ending in `.invalid`, which can never be routed. They belong to that Workspace alone. Not a Contact (a real person without an account) and not one of the demo's people, though a Practice Workspace's first ones are named after them.
+A person of a Practice Workspace who does not exist: a member with a name, a Workspace Role and whatever is shared with them or asked of them, no way to sign in and an address ending in `.invalid`, which can never be routed. They belong to that Workspace alone. In a Practice Workspace they respond: asked a Question or given a Task by the person, they answer after a moment with a ready-made reply, and a **Show me** button makes one give the person a Task, Question, value to approve or notice, or fires an Alert; nowhere else do they act. Not a Contact (a real person without an account) and not one of the demo's people, though a Practice Workspace's first ones are named after them.
 _Avoid_: Fake user, test user, dummy, bot
 
 **Workspace Export**:
@@ -760,8 +760,12 @@ _Avoid_: Backup, dump, archive, full export
 The guided start of a new Workspace (spec 0067, 0093): four steps on one screen (your Workspace, your first number, which is a Metric or a ready-made set, sending its first value, who sends it from now on), ending with a first value the Owner sends in. It belongs to the Owners of the Workspace it made, at first the one who answered it: Admins, Members and Guests are never led to it. Not the section "First steps" of a Starter Kit Guide.
 _Avoid_: Wizard, onboarding, tour
 
+**Setup Reminder**:
+A friendly nudge to finish the Setup Guide: a line on Home and a small card, from day 2 after signing up, at most three times in all, never in a visit that asks for feedback; and two emails after 2 and 7 days. Each person has one record of it, in no Workspace. "Don't remind me" or the link in an email stops all of it; finishing the steps stops the emails. Never for a Guest, a Contact, a made-up person or the demo, and only for people who signed up after it was switched on.
+_Avoid_: nag, drip campaign, onboarding email
+
 **Setup Guide**:
-The two steps a Member takes after joining a Workspace (About you, Ways in and out), opened by itself at their first sign-in and reopened from Help or the Setup line at the top of each page. Each step ticks from what the person has set, never from a flag a click sets, and each can be skipped. Hiding it is the person's own. Owners and Admins have none (the Owner who makes a Workspace has First Steps), nor does a Guest or the demo. What a person answers in it stays in the Workspace and is sent nowhere.
+One list of steps for every role (not a Guest or the demo): About you, Ways in and out and Connect a chat app (Slack, Teams, WhatsApp, Telegram), and for the Owner of a new Workspace first the First Steps' numbers. Opened by itself at no one's first sign-in, but reachable from Help, the Next step card or the Setup line at the top of each page. Each step ticks from what the person has set, never from a flag a click sets, and each can be skipped (the First Steps' step cannot). Hiding it is the person's own. What a person answers in it stays in the Workspace and is sent nowhere.
 _Avoid_: Wizard, onboarding, tour, checklist
 
 **Business Function**:

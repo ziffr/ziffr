@@ -134,7 +134,7 @@ Nothing on this screen asks anyone for a value at once. The list of steps then g
 | --- | --- |
 | Someone who makes a Workspace, the first or one more (**New workspace**) | First Steps, one for each Workspace. |
 | Someone who becomes an Owner of that Workspace while a step is still open | The same line, and Home leads them to First Steps once. |
-| An **Admin** | Nothing: no guide and no line. |
+| An **Admin** | Home, with the [Setup Guide](#the-setup-guide) one tap away in the Next step card. |
 | Owners and Admins of a Workspace made before First Steps, or imported from a Workspace Export | Nothing. The old address `/setup` leads to **Connections** or **Members and Groups** where it asked for one of them, and otherwise Home. |
 | An invited **Member** | Home, with the short [Setup Guide](#the-setup-guide) one tap away in the Next step card. |
 | A **Guest** | Nothing. |
@@ -144,7 +144,7 @@ Where a new Workspace is a trial, **New workspace** first says whether you can m
 
 ## The Setup Guide
 
-The **Setup Guide** is a short list of two steps for a **Member** who joins a Workspace: **About you** and **Ways in and out**. It lives at **Set up your account** (the address `/setup`), shows the steps in a bar at the top with each one's state in words (Done, Skipped, To do, Comes next), and each can be skipped. On a phone the bar is one line, "Step 1 of 2", over a strip with one segment per step; tap a segment to open that step. **Go to Ziffr** leaves it at any time, and the guide never blocks the app. The first time you open the guide on a phone, one short note comes before the first step: it says that Ziffr was written with the desktop in mind, where most work happens, so some screens are roomier there, and that the Dashboards are the screens tuned for phones. **Continue to set up** and **Skip** both lead to the first step, and the note does not come back on that phone (it is remembered in that browser only; on a desktop or tablet width it never shows).
+The **Setup Guide** is one short list of steps for every role (an **Owner**, **Admin** or **Member**; not a Guest): **About you**, **Ways in and out** and **Connect a chat app** (Slack, Teams, WhatsApp or Telegram; it ticks once you have linked one, and it is optional). The Owner of a new Workspace also sees **Your first numbers** at the top, which is [First Steps](#first-steps) and cannot be skipped. It lives at **Set up your account** (the address `/setup`), shows the steps in a bar at the top with each one's state in words (Done, Skipped, To do, Comes next), and each can be skipped. On a phone the bar is one line, "Step 1 of 3", over a strip with one segment per step; tap a segment to open that step. **Go to Ziffr** leaves it at any time, and the guide never blocks the app. The first time you open the guide on a phone, one short note comes before the first step: it says that Ziffr was written with the desktop in mind, where most work happens, so some screens are roomier there, and that the Dashboards are the screens tuned for phones. **Continue to set up** and **Skip** both lead to the first step, and the note does not come back on that phone (it is remembered in that browser only; on a desktop or tablet width it never shows).
 
 A step is ticked from what you have really set, never from a box you tick yourself; the only thing a click stores is skipping a step, and your skips are your own. A skipped step counts as done for the line at the top of the page, but is not ticked.
 
@@ -176,11 +176,15 @@ Owners and Admins connect Slack, Telegram and the other ways for the Workspace u
 
 ### The Setup line and opening by itself
 
-The Setup Guide does not open by itself. A Member who joins a Workspace, by invitation or because their company's domain may join, lands on Home; the Next step card there leads to the guide. When the invitation page knows how many numbers you are asked for, it says so ("You are asked for 7 numbers."), never which ones, and only for an invitation that still works.
+The Setup Guide does not open by itself. Someone who joins a Workspace, by invitation or because their company's domain may join, lands on Home; the Next step card there leads to the guide. When the invitation page knows how many numbers you are asked for, it says so ("You are asked for 7 numbers."), never which ones, and only for an invitation that still works.
 
-While you have steps left, a thin line above every page says how far you are: "Setup: 1 of 2 done. Next: Ways in and out." **Continue** opens the steps beside the page, each with its tick (a step you skipped counts as done), the next one marked and **Skip** next to those still open; choose a step's name to do it on the full page. **Hide** puts the line away for you, in this Workspace only: nobody else's line changes, and nothing brings it back on its own. The line goes by itself once every step is done or skipped.
+While you have steps left, a thin line above every page says how far you are: "Setup: 1 of 3 done. Next: Ways in and out." **Continue** opens the steps beside the page, each with its tick (a step you skipped counts as done), the next one marked and **Skip** next to those still open; choose a step's name to do it on the full page. **Hide** puts the line away for you, in this Workspace only: nobody else's line changes, and nothing brings it back on its own. The line goes by itself once every step is done or skipped.
 
 To bring the guide back, choose **Setup Guide** in **Help** (the list of chapters; on a phone, **Help** is in **More**); it opens beside the page, and the line comes back with it.
+
+### Reminders to finish
+
+If steps are left, Ziffr reminds you a few times, never more than three times in all: from the second day after you signed up, a line on Home and a small card say how many steps are left, with **Continue**. The card never comes in a visit where Ziffr asks whether you like it. On hosted Ziffr two friendly emails follow, after 2 and after 7 days, each with a link that stops them with one click. **Don't remind me**, on the line or the card, stops every reminder, in the app and by email, and finishing the steps stops the emails. Guests, Contacts and the demo get none, and neither does anyone who signed up before the reminders were switched on. Where Ziffr is self-hosted, the emails follow the same switch as the Welcome email and need working mail.
 
 ### Where would you like to start?
 

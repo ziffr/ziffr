@@ -28,12 +28,17 @@ const IN_WORKSPACE = core([
   "organisation-auto-approval",
   // The press of Yes on a Chat Proposal acts as the person in this Workspace: a person who is blocked there is refused before anything runs.
   "chat-proposals",
+  // Typing "ask Anna ..." in chat acts as the person in this Workspace: a person blocked there is refused before a draft is made.
+  "chat-ask-person",
   // A Metric may not be given to a person the Organisation paused, and a Metric File run does not make Metrics for one; both fail closed.
   "metrics", "metrics-from-file-run",
+  // The Setup Reminder mail asks both answers before it sends to a person in a Workspace.
+  "onboarding-reminders",
 ]);
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/user-block.ts": "defines both answers; sendingHeldBack asks the account first",
+  "packages/core/src/onboarding-reminders.ts": "asks the account-wide answer first, then personBlockedIn for the person's Workspace; a paused account gets no reminder either way",
   "packages/core/src/welcome-mail.ts": "a mail about the account, before any Workspace",
   "packages/core/src/installation-account-deletion-request.ts": "the Installation's own account step, outside any Organisation",
   "packages/core/src/installation-users.ts": "the Installation Admin's list of accounts",

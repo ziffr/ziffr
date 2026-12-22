@@ -86,7 +86,7 @@ describe("the Setup Guide on every kind of Installation", () => {
 
       // Nothing is lost on the way: with every messenger missing a Member's steps still finish by skipping what cannot
       // work here.
-      const none: SetupFacts = { preferenceReal: false, testMessageSent: false, businessFunctionSet: true };
+      const none: SetupFacts = { preferenceReal: false, testMessageSent: false, businessFunctionSet: true, chatLinked: true, firstStepsDone: null };
       const done = setupSteps(none, "member", ["ways"]);
       expect(done.finished).toBe(true);
       expect(done.steps.find((x) => x.id === "about")!.ticked).toBe(true);

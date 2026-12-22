@@ -83,8 +83,8 @@ describe("the person's own Delivery Preference", () => {
     expect(await ticked(member)).toBe(false);
     await setMyPromptWays(member, ["email"]);
     expect(await ticked(member)).toBe(true);
-    // An Owner has no Setup Guide at all.
-    expect(await setupGuide(owner)).toBeNull();
+    // The Owner has the same list, and their own preference is not the Member's.
+    expect((await setupGuide(owner))!.steps.find((s) => s.id === "ways")!.ticked).toBe(false);
   });
 });
 

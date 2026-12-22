@@ -36,14 +36,14 @@ describe("where to start", () => {
   it("offers the Owner of an empty trial every choice, and others only what they may use", async () => {
     const { w, o } = await trial();
     expect(await home(o)).toEqual({ pack: true, example: true, setup: null, askColleague: false });
-    // A Workspace First Steps made leads its Owner back to the next open step; no other Owner or Admin is offered one.
+    // A Workspace First Steps made leads its Owner back to the next open step; an Admin or Member is shown the Setup Guide (one list for every role).
     await startSetupGuide(o);
-    expect((await home(o))!.setup).toBeNull();
+    expect((await home(o))!.setup).toBe("/setup");
     await db().from("setup_guides").update({ first_steps_at: new Date().toISOString() }).eq("workspace_id", w.id);
     expect((await home(o))!.setup).toBe("/first-steps?step=start");
     const admin = w.actor(await w.person("admin"), "admin");
     expect(await home(admin)).toMatchObject({ pack: true, example: false, askColleague: true });
-    expect((await home(admin))!.setup).toBeNull();
+    expect((await home(admin))!.setup).toBe("/setup");
     const member = w.actor(await w.person("member"), "member");
     expect(await home(member)).toMatchObject({ pack: false, example: false, askColleague: true, setup: "/setup" });
     expect(await home(w.actor(await w.person("guest"), "guest"))).toBeNull();

@@ -37,8 +37,8 @@ describe("the step bar", () => {
     const html = renderToStaticMarkup(<StepBar steps={steps} current="ways" />);
     expect(html).toContain('aria-label="Setup steps"');
     // The phone's strip and the wider list are both in the markup (one is hidden by CSS).
-    expect(html.match(/<li>/g)?.length).toBe(4);
-    expect(html).toContain("Step 2 of 2");
+    expect(html.match(/<li>/g)?.length).toBe(SETUP_STEPS.length * 2);
+    expect(html).toContain("Step 3 of 4");
     expect(html).toContain("Done");
     expect(html).toContain("To do");
     expect(renderToStaticMarkup(<StepBar steps={steps.map((s) => ({ ...s, ticked: false, skipped: true }))} current="ways" />)).toContain("Skipped");

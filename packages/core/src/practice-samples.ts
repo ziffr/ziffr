@@ -33,12 +33,13 @@ export type SampleResult = { way: ChatWay; state: "sent" | "queued" | "kept" | "
 export type ChatWay = "slack" | "teams" | "telegram" | "whatsapp";
 const SWITCH_ON_FIRST = "Switch on a chat way to yourself first";
 const ONLY_HERE = "Sample messages are only for your own Practice Workspace.";
-const ADMIN_ONLY = "Sample messages are only sent while you are an Installation Admin.";
+/** What is said when the person is no Installation Admin: nothing is sent to them then. */
+export const ADMIN_ONLY = "Sample messages are only sent while you are an Installation Admin.";
 const NOTHING_TO_ASK = "All your numbers for this period are in, so there is nothing to ask for.";
 const FAILED = "The sample could not be sent. Try again in a moment.";
 
-/** The way the sample goes by: a chat app, switched on here with the person's account as recorded. */
-async function sampleWay(actor: Actor): Promise<ChatWay> {
+/** The way a sample or a Show me goes by: a chat app, switched on here with the person's account as recorded. */
+export async function sampleWay(actor: Actor): Promise<ChatWay> {
   // Null for anyone but the person of their own Practice Workspace, and for an Access Key.
   const states = await practiceWays(actor);
   if (!states) throw new PracticeRefused(ONLY_HERE);

@@ -229,6 +229,8 @@ const CASES: Record<string, Case> = {
   "connector-actions:sendScreenLink": { blocked: () => ["/analyze"] },
   "connector-actions:setPracticeWay": { blocked: () => ["email", true] },
   "connector-actions:sendPracticeSample": { blocked: () => ["roundup"] },
+  "connector-actions:showPracticeMe": { blocked: () => ["task"] },
+  "connector-actions:showPracticeMeInOwn": { blocked: () => ["x", "task"] },
   "connector-actions:setTelegram": { blocked: () => [true] },
   "connector-actions:teamsConnectCode": { blocked: () => [] },
   "connector-actions:disconnectTeams": { blocked: () => [] },
@@ -612,6 +614,7 @@ const CASES: Record<string, Case> = {
   "template-actions:renameTemplate": { open: (i) => [i.template, "Renamed", ""] },
   "template-actions:deleteTemplate": { open: (i) => [i.template] },
   "theme-actions:saveTheme": { open: (i) => [i.theme, "Renamed theme", i.themeTokens, i.themeSlides] },
+  "theme-actions:saveThemeLogo": { open: (i) => [i.theme, null, null] },
   "theme-actions:duplicateTheme": { open: (i) => [i.theme] },
   "theme-actions:addStandardTheme": { open: () => ["tokyo"] },
   "theme-actions:importTheme": { blocked: () => [JSON.stringify(themeToFile("Our look", STANDARD_THEMES[0].tokens, STANDARD_THEMES[0].slides))] },
@@ -625,6 +628,8 @@ const CASES: Record<string, Case> = {
   "setup/actions:saveAboutYou": { blocked: () => [{ profile: { industry: "retail" }, clock: { timeZone: "Europe/Berlin", runHour: 7, weekStart: 0 }, yearStart: 4 }] },
   "setup/actions:skipStep": { blocked: () => ["about"] },
   "setup/actions:hideSetup": { blocked: () => [] },
+  "setup/reminder-actions:setupReminderShown": { nothing: "the reminder is never shown in the demo, and the core refuses a demo actor", blocked: () => [] },
+  "setup/reminder-actions:stopSetupReminders": { blocked: () => [] },
   "setup/actions:reopenSetup": { blocked: () => [] },
   "setup/actions:readSetupSteps": { reads: () => [] },
   "setup/ways-actions:saveAskMeBy": { blocked: () => [["email"]] },
@@ -803,6 +808,7 @@ describe("with the setting in effect, a visit", () => {
     await ok("theme-actions:duplicateTheme", ids.otherTheme);
     const theme = await demoLatestId("themes", {});
     await ok("theme-actions:saveTheme", theme, "My look", ids.otherThemeTokens, ids.otherThemeSlides);
+    await ok("theme-actions:saveThemeLogo", theme, null, null);
     await ok("theme-actions:setDashboardTheme", dash, theme);
     await ok("theme-actions:setDashboardFontSet", dash, "editorial");
     await ok("theme-actions:addStandardTheme", "tokyo");
