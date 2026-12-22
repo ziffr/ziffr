@@ -295,6 +295,8 @@ export const AUDIT_KINDS = {
   "scheduled_export.created": "made the Scheduled Export",
   "scheduled_export.changed": "changed the Scheduled Export",
   "scheduled_export.deleted": "deleted the Scheduled Export",
+  "scheduled_export.run_now": "ran the Scheduled Export",
+  "scheduled_export.file_read": "read a file of the Scheduled Export",
 } as const;
 
 /** A kind of Audit Log event, such as "share.granted". */
