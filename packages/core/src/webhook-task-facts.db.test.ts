@@ -60,4 +60,34 @@ describe("taskFacts", () => {
     await db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", m.id);
     expect(await facts()).toMatchObject({ value: null, figures: null, history: [] });
   });
+
+  it("gives a Personal Webhook no numbers for a Metric its person does not see", async () => {
+    const { w, m, id } = await setup();
+    const bo = await w.person("member");
+    const f = await taskFacts(w.id, { actionId: id, metricId: m.id, period: PERIOD, due: null, purpose: null }, bo);
+    expect(f).toMatchObject({ value: null, target: null, figures: null, history: [] });
+  });
+
+  it("gives no numbers calculated over offered ones that may not leave the members", async () => {
+    const { w, ana, m, facts, id } = await setup();
+    await db().from("metrics").update({ uses_offered_inputs: true, offered_inputs: [{ metric: m.id, offer: "00000000-0000-4000-8000-000000000000" }] }).eq("id", m.id).throwOnError();
+    expect(await facts()).toMatchObject({ value: null, figures: null, history: [] });
+    const personal = await taskFacts(w.id, { actionId: id, metricId: m.id, period: PERIOD, due: null, purpose: null }, ana);
+    expect(personal).toMatchObject({ value: null, figures: null, history: [] });
+  });
+
+  it("holds back a quarter while one of its months is not final", async () => {
+    const { w, owner, m, id, state } = await setup();
+    const q = await w.metric(owner, { name: "Churn by quarter", period: "quarter", formula: `{${m.slug}} * 1` });
+    for (const month of ["2026-04-01", "2026-05-01"]) await w.value(m.id, month, 1, owner);
+    const facts = () => taskFacts(w.id, { actionId: id, metricId: q.id, period: "2026-07-01", due: null, purpose: null });
+    const before = await facts();
+    expect(before.value).not.toBeNull();
+    expect(before.history.map((h) => h.period)).toContain("2026-04-01");
+    await state("2026-08-01", "approval");
+    await state("2026-05-01", "approval");
+    const f = await facts();
+    expect(f.value).toBeNull();
+    expect(f.history.map((h) => h.period)).not.toContain("2026-04-01");
+  });
 });

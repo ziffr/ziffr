@@ -70,6 +70,8 @@ A Webhook is not a person. It hears what every Member of the Workspace may see, 
 
 Check `data.redacted` before reading `title`. The decision is made when the message is sent, not when the thing happened.
 
+The numbers (`value`, `target`, `figures`, `history`) are left out where a calculated Metric rests on offered numbers that may not leave the Workspace's members, and for a period that holds an input period not yet final. A Personal Webhook also leaves them out where its person may read the Thread but does not see the Metric.
+
 ### What is never sent
 
 Breakdowns, Contacts, dashboards, Share lists, the names of people other than the assignee and (in a full message) the asker and the latest comment's author, the Thread's messages before the latest one, and the value of an Unusual Value. A Personal Webhook (spec 0037) is the exception to the words and the value: it acts as its person and gets a message in full for what that person may see when it is sent, and for an Unusual Value the number only where they may see a value waiting for Approval; it is never sent another person's email address. Personal Alerts never go to a Workspace Webhook. A change that came in from a Webhook is not sent back to that Webhook.

@@ -5,20 +5,24 @@
 // Approval or a Self-check, is flagged, was rejected or is still a running total. A Personal Webhook's sums are worked out from
 // the parts its person sees; the comment is people's words, never a proposed Correction, and none for an Approval or Self-check.
 import { writePeriod } from "@ziffr/figures";
-import { visibleMetricIds } from "./access";
+import { visibleToPrograms } from "./access";
 import { alertContext } from "./alert-firing";
 import { targetFor } from "./compare";
 import { db } from "./db";
+import { hiddenFromOutsiders } from "./derived-offered";
 import { yearStartOf } from "./fiscal-year";
 import { formatValue } from "./format";
+import { owningStart } from "./periods";
 import { openNames, openRows } from "./sealed-columns";
 import { restsOnTotal } from "./totals";
-import type { Point } from "./types";
+import type { Period, Point } from "./types";
 import { isFinalState } from "./value-state";
 import { getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
 
 /** How many earlier periods a Task message names. */
 export const HISTORY_PERIODS = 3;
+
+const PERIOD_ORDER: readonly Period[] = ["day", "week", "month", "quarter", "year"];
 
 /** What a full Task message adds, everything already written as text. */
 export type TaskFacts = {
@@ -42,14 +46,25 @@ export async function taskFacts(ws: string, task: { actionId: number; metricId: 
   if (!vouching) out.comment = await latestComment(ws, task.actionId);
   // No numbers for an archived Metric, or a Derived one whose inputs are withheld.
   if (m.archived_at || (m as { inputs_withheld?: boolean }).inputs_withheld || !task.period) return out;
-
-  const sight = personId !== undefined && restsOnTotal(m) ? await visibleMetricIds(ws, personId, ctx.metrics) : null;
+  // Hearing the Task is not seeing the Metric: a Personal Webhook's person gets numbers only for a Metric they see (the
+  // people on a Thread read it without that). And numbers calculated over offered ones that may not leave the members
+  // leave by no Webhook (spec 0104).
+  const sight = personId === undefined ? null : await visibleToPrograms(ws, personId, ctx.metrics);
+  if (sight ? !sight.has(m.id) : (await hiddenFromOutsiders(ws, ctx.metrics)).has(m.id)) return out;
   const aims: Record<number, Point[]> = {};
-  const series = (await getSeriesOf(ws, ctx.metrics, [m.id], {}, sight ? { sees: (id) => sight.has(id), aims } : undefined))[m.slug] ?? [];
+  const series = (await getSeriesOf(ws, ctx.metrics, [m.id], {}, sight && restsOnTotal(m) ? { sees: (id) => sight.has(id), aims } : undefined))[m.slug] ?? [];
   // Read after the values, so a value that arrived in between is judged by the state it came with. Fail closed.
-  const { data: states, error } = await db().from("period_states").select("period_start, state, rejected").eq("workspace_id", ws).in("metric_id", withInputs(ctx.metrics, [m.id]));
+  const { data: states, error } = await db().from("period_states").select("metric_id, period_start, state, rejected").eq("workspace_id", ws).in("metric_id", withInputs(ctx.metrics, [m.id]));
   if (error) throw new Error("The period states could not be read.", { cause: error });
-  const open = new Set((states ?? []).filter((s) => !isFinalState(s.state) || s.state === "asked" || s.rejected === true).map((s) => String(s.period_start)));
+  // An input's period that is not final holds back the Metric's own period it counts in (a month its quarter).
+  const open = new Set<string>();
+  for (const s of states ?? []) {
+    if (isFinalState(s.state) && s.state !== "asked" && s.rejected !== true) continue;
+    const own = ctx.metrics.find((x) => x.id === s.metric_id)?.period;
+    // An input with longer periods than the Metric cannot be placed in one of them: no numbers then.
+    if (!own || PERIOD_ORDER.indexOf(own) > PERIOD_ORDER.indexOf(m.period)) return out;
+    open.add(own === m.period ? String(s.period_start) : owningStart(String(s.period_start), own, m.period, yearStart));
+  }
   const { targets } = await getSeriesValues(ws, [m.id]);
   const own = m.total?.targets === "parts" ? aims[m.id] ?? [] : targets[m.id];
   const at = (n: number) => formatValue(m, n, ctx.style);
