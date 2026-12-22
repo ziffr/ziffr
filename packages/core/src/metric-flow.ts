@@ -229,8 +229,9 @@ function stepsFrom(start: string, after: ReadonlyMap<string, string[]>): Map<str
 
 /** The steps of both walks over the lines this person may be shown, by Metric box key. Up, a line that takes a Metric of this
  * Workspace into another says it was offered there, so it needs that Offer told. Down, a way that left this Workspace by an Offer
- * not told never leads back into it: what reads it there, and all that shows that, would say where the Offer went. */
-function permittedSteps(centre: string, graph: Gathered, told: ReadonlyMap<string, string>): { up: Map<string, number>; down: Map<string, number> } {
+ * not told never leads back into it: what reads it there, and all that shows that, would say where the Offer went. In a circle an
+ * input is also read from the centre: where only such a way reaches it, nothing further is followed from it, and it is one of `untold`. */
+function permittedSteps(centre: string, graph: Gathered, told: ReadonlyMap<string, string>): { up: Map<string, number>; down: Map<string, number>; untold: Set<string> } {
   const after = new Map<string, string[]>();
   const link = (from: string, to: string) => { const list = after.get(from); if (list) list.push(to); else after.set(from, [to]); };
   for (const l of graph.upstream) if (!l.offer || told.has(l.offer)) link(l.to, l.from);
@@ -241,12 +242,15 @@ function permittedSteps(centre: string, graph: Gathered, told: ReadonlyMap<strin
     link(l.from, l.offer && !told.has(l.offer) ? `!${l.to}` : l.to);
     if (!l.home) link(`!${l.from}`, `!${l.to}`);
   }
+  const whole = stepsFrom(centre, after);
+  const untold = new Set(graph.nodes.flatMap((n) => (n.kind === "metric" && n.column === 1 && !whole.has(n.key) ? [n.key] : [])));
+  for (const key of untold) after.delete(`!${key}`);
   const down = new Map<string, number>();
   for (const [state, steps] of stepsFrom(centre, after)) {
     const key = state.replace("!", "");
     down.set(key, Math.min(steps, down.get(key) ?? steps));
   }
-  return { up, down };
+  return { up, down, untold };
 }
 
 const numbered = (box: CutNode, id: string): FlowNode => {
@@ -402,7 +406,7 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
 
   // Steps are those of the ways this person may be shown, so a shorter way that is not shown cannot be read off them.
   const centreKey = `metric:${centre.id}`;
-  const { up, down } = permittedSteps(centreKey, graph, offers);
+  const { up, down, untold } = permittedSteps(centreKey, graph, offers);
   const near: GatheredNode[] = [];
   const far: GatheredNode[] = [];
   for (const n of [...graph.nodes, ...graph.far]) {
@@ -475,11 +479,12 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   };
 
   // Lines up are drawn again from the permitted ones, so no gathered line into a Metric on the way up stays: in a circle, one from the
-  // Metric itself would say it was offered there. A line between calculated Metrics starts before the last step.
+  // Metric itself would say it was offered there. A line between calculated Metrics starts before the last step. No line leads on from
+  // an input that only an Offer not told makes a reader of the Metric.
   const column = new Map(graph.nodes.map((n) => [n.key, n.column]));
   const drawn = new Set(near.map((n) => n.key));
   let edges: [string, string][] = [
-    ...graph.edges.filter(([from, to]) => !(column.get(from) === 1 && column.get(to)! < 3 && up.has(from)) && !(column.get(to) === 1 && from.startsWith("metric:")) && !(column.get(to) === 3 && (down.get(from) ?? 0) >= FLOW_STEPS)),
+    ...graph.edges.filter(([from, to]) => !(column.get(from) === 1 && column.get(to)! < 3 && up.has(from)) && !(column.get(to) === 1 && from.startsWith("metric:")) && !(column.get(to) === 3 && (down.get(from) ?? 0) >= FLOW_STEPS) && !(column.get(to)! >= 3 && untold.has(from))),
     ...graph.upstream.flatMap((l): [string, string][] => ((!l.offer || offers.has(l.offer)) && (up.get(l.to) ?? FLOW_STEPS) < FLOW_STEPS ? [[l.from, l.to]] : [])),
   ];
   edges = [...new Map(edges.map((e) => [e.join(">"), e])).values()];

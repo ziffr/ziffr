@@ -556,6 +556,8 @@ describe("what a cut must not give away", () => {
     expect(flow.edges.filter((e) => over.has(e.to))).toEqual([]);
   });
 
+  const inputsOf = (flow: MetricFlow) => new Set(of(flow, "metric").filter((n) => n.column === 1).map((n) => n.id));
+
   it("draws no line from the Metric into one it reads, when the two go round in a circle", async () => {
     const s = await setup();
     // Company's Metric reads the centre by an Offer not the Member's to know, and the centre reads it back by one they are told of.
@@ -564,7 +566,17 @@ describe("what a cut must not give away", () => {
     await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", s.src.id));
     const back = await offered(s, s.target, s.src.id, middle.id, s.member);
     await s.src.patchMetric(s.centre.id, { formula: `{offered:${middle.id}}`, uses_offered_inputs: true, offered_inputs: [{ metric: middle.id, offer: back }] });
+    // What else uses Company's Metric: a Dashboard, the Member's Alert and a Metric calculated from it.
+    const board = await insert("dashboards", { name: "Circle board", owner_id: s.member, workspace_id: s.src.id });
+    await insert("widgets", { owner_id: s.owner, dashboard_id: board, workspace_id: s.src.id, template: "line", metric_ids: [middle.id] });
+    await insert("alerts", { workspace_id: s.src.id, person_id: s.member, metric_id: middle.id, source_workspace_id: s.target, kind: "below", level: "1" });
+    await made(s.target, s.member, [{ slug: middle.slug }]);
     const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    expect([...flow.nodes, ...flow.left].map((n) => n.name)).not.toContain("Circle board");
+    expect(of(flow, "alert")).toEqual([]);
+    expect(of(flow, "metric").filter((n) => n.column === 3 && flow.edges.some((e) => inputsOf(flow).has(e.from) && e.to === n.id))).toEqual([]);
+    expect(flow.edges.filter((e) => inputsOf(flow).has(e.from) && e.to !== flow.nodes.find((n) => n.name === "Pipeline")!.id)).toEqual([]);
+    expect(flow.more).toBe(0);
     const centre = flow.nodes.find((n) => n.name === "Pipeline")!.id;
     const inputs = new Set(of(flow, "metric").filter((n) => n.column === 1).map((n) => n.id));
     expect(inputs.size).toBe(1);
