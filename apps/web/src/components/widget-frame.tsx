@@ -1,4 +1,5 @@
 "use client";
+import { ActionThreadRow } from "@/components/action-thread-row";
 import { VARIANCE_COLUMNS } from "@ziffr/core/variance-table";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { RelativeTime } from "@/components/relative-time";
@@ -42,7 +43,6 @@ import { isArchived } from "@ziffr/core/metric-row";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { widgetList } from "@ziffr/core/widget-list";
 import { WidgetMetricsPanel } from "./widget-metrics-panel";
-import { StatusDot } from "@/components/status";
 import { SaveTemplateDialog } from "@/components/save-template-dialog";
 import { WidgetKeepMenu, type KeepMenuKit } from "@/components/widget-keep-menu";
 import { AddToDeckDialog } from "@/components/add-to-deck-dialog";
@@ -532,9 +532,11 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
         <div className="border-b p-3">
           <div className="mb-1 text-xs font-medium text-muted-foreground">Questions and tasks</div>
           {h.actions.map((a) => (
-            <Link key={a.id} href={`/actions/${a.id}`} className="flex items-center gap-2 rounded px-1 py-1 text-xs hover:bg-muted">
-              <StatusDot status={a.status} kind={a.kind} /> <span className="flex-1 truncate">{approvalQuestionForWeb(a.question)}</span> <span className="text-muted-foreground">{periodLabel(a.period_start, m.period, data.yearStart, true)}</span>
-            </Link>
+            <ActionThreadRow key={a.id} id={a.id} status={a.status} kind={a.kind} className="text-xs">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{approvalQuestionForWeb(a.question)}</span>
+              <span className="text-muted-foreground">{periodLabel(a.period_start, m.period, data.yearStart, true)}</span>
+              <span className="text-muted-foreground">{people[a.assignee_id]?.name.split(" ")[0]}</span>
+            </ActionThreadRow>
           ))}
         </div>
       )}
