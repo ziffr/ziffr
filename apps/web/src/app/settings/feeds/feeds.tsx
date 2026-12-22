@@ -19,6 +19,7 @@ import type { FeedInfo } from "@ziffr/core/feeds";
 import type { AccessLogEntry } from "@ziffr/core/access-log";
 import { FeedScheduleField } from "./feed-schedule-field";
 import { callTime, RecentCalls } from "@/components/recent-calls";
+import { FeedCheckPanel } from "./feed-check-panel";
 import { formatDate } from "@ziffr/core/format";
 
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -113,6 +114,7 @@ function FeedRow({ feed: f, logs, pending, run, guided, onKeyMade }: { feed: Fee
         <span><span className="font-medium">Feed wins over other channels</span><br /><span className="text-muted-foreground">When on, a changed set from this Feed replaces what people entered by hand; values from other programs stay. When off, a value entered by hand stays and the Feed’s changed set is refused.</span></span>
       </label>
       <FeedScheduleField feedId={f.id} setting={f.schedule} />
+      <FeedCheckPanel feedId={f.id} feedName={f.name} />
       {f.keys.length > 0 && (
         <ul className="divide-y divide-border rounded-[var(--radius-control)] border border-border">
           {f.keys.map((k) => (
