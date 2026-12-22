@@ -63,7 +63,8 @@ end $$;
 revoke all on function public.settle_forecast() from public, anon, authenticated;
 create trigger thread_messages_settle_forecast after insert or update of correction_status on public.thread_messages for each row execute function public.settle_forecast();
 create trigger actions_settle_forecast after insert on public.actions for each row execute function public.settle_forecast();
-create trigger observations_settle_forecast after update of original_value, original_value_sealed on public.observations for each row execute function public.settle_forecast();
+-- Also on insert: an imported or restored value may arrive already corrected.
+create trigger observations_settle_forecast after insert or update of original_value, original_value_sealed on public.observations for each row execute function public.settle_forecast();
 create trigger raw_records_settle_forecast after insert on public.raw_records for each row execute function public.settle_forecast();
 
 create function public.is_forecast(p_metric integer, p_period date, p_ahead boolean) returns boolean language sql stable set search_path = public as $$

@@ -113,6 +113,13 @@ describe("forecasts", () => {
     expect(await valuesOf(s.m.id)).toHaveLength(3);
   });
 
+  it("keeps the rule for a value that arrives already corrected, as an import does", async () => {
+    const s = await ruled("reject");
+    await db().from("observations").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: ahead(1), value: 6, original_value: 5, submitter_id: s.ann, source: "web_form" }).throwOnError();
+    await s.record("9", 1);
+    expect(await s.figures()).toEqual([6]);
+  });
+
   it("keeps the rule after an Approval", async () => {
     const s = await ruled("reject");
     await s.record("5", 1);
