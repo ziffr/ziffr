@@ -3,28 +3,21 @@
 // writes it in the Audit Log; no cache may keep the answer (`no-store, private`).
 import { apiExportFile } from "@ziffr/core/api-exports";
 import { ApiError, keyRoute } from "@/lib/api";
-
-/** Files being put together per key in this process. A file may be large and is held in memory, and the call limit counts
- * a call only once it has been answered. */
-const open = new Map<number, number>();
-const AT_ONCE = 2;
+import { heldBody, PER_KEY, takeSlot } from "@/lib/held-body";
 
 /** A run number as written in the path; anything else names no run. */
 const number = (s: string) => (/^[1-9][0-9]{0,9}$/.test(s) ? Number(s) : 0);
 
 /** The file, as CSV or JSON. */
-export const GET = keyRoute<{ params: Promise<{ id: string; run: string; name: string }> }>("exports:read", async (actor, _req, ctx) => {
+export const GET = keyRoute<{ params: Promise<{ id: string; run: string; name: string }> }>("exports:read", async (actor, req, ctx) => {
   const p = await ctx.params;
-  const key = Number(actor.key?.id);
-  const busy = open.get(key) ?? 0;
-  if (busy >= AT_ONCE) throw new ApiError("rate_limited", `This key is already fetching ${AT_ONCE} files. Fetch them one after the other.`);
-  open.set(key, busy + 1);
-  const file = await apiExportFile(actor, p.id, number(p.run), p.name).finally(() => {
-    const left = (open.get(key) ?? 1) - 1;
-    if (left) open.set(key, left); else open.delete(key);
-  });
-  return new Response(file.content, {
+  const release = takeSlot(Number(actor.key?.id));
+  if (!release) throw new ApiError("rate_limited", `Too many files are being fetched; a key fetches at most ${PER_KEY} at once. Fetch them one after the other.`);
+  const file = await apiExportFile(actor, p.id, number(p.run), p.name).catch((e: unknown) => { release(); throw e; });
+  const bytes = new TextEncoder().encode(file.content);
+  return new Response(heldBody(bytes, release, req.signal), {
     headers: {
+      "content-length": String(bytes.length),
       "content-type": file.name.endsWith(".csv") ? "text/csv; charset=utf-8" : "application/json; charset=utf-8",
       // The name is one the run itself lists (values, metrics, manifest), never what was sent.
       "content-disposition": `attachment; filename="${file.name}"`,
