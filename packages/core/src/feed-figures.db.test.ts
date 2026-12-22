@@ -82,7 +82,9 @@ describe("setting a Feed figure", () => {
     await expect(setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "owner=1")).rejects.toThrow(Forbidden);
     expect(await rows(feedId)).toEqual([{ metric_id: m.id, figure: "pipeline:owner=1234567" }]);
     expect(await setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "pipeline")).toBe("pipeline");
-    expect(await setFeedFigure(w.actor(adm, "admin"), mine.id, feedId, "pipeline:owner=7654321")).toBe("pipeline:owner=7654321");
+    const theirs = await w.metric(adm, { sources: ["web_form", "api"] });
+    await addFeedToMetric(w.actor(adm, "admin"), theirs.id, feedId);
+    expect(await setFeedFigure(w.actor(adm, "admin"), theirs.id, feedId, "pipeline:owner=7654321")).toBe("pipeline:owner=7654321");
     // A figure stored earlier is still read by the Feed.
     expect(await figureOf(feed)).toContain("pipeline:owner=1234567");
   });
