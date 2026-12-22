@@ -41,6 +41,7 @@ An Action is a Task or a Question, so there are no separate question events: rea
 | `ref` | The Action's reference, such as `ZIF-12`. Write it into the external task so a person sees where it came from. |
 | `kind`, `status` | `task` or `question`; `open`, `answered` or `closed`. A Task marked done is `answered`. |
 | `title` | The task or question text, cut to 200 characters. |
+| `text` | The whole task or question text, line breaks kept (at most 2,500 characters). |
 | `due` | A date, or `null`. |
 | `metric`, `period` | The Metric the Action is about (`id`, `name`) and its period. |
 | `assignee` | `id`, `name` and `email`. Find the person in the other system by the address. |
@@ -49,6 +50,7 @@ An Action is a Task or a Question, so there are no separate question events: rea
 | `updated_at` | When the Action last changed. |
 | `workspace_name` | The Workspace's name. |
 | `period_label`, `due_label` | The period and the Due Date written as Ziffr writes them, such as `October 2026` and `27 Nov`. |
+| `value_updated`, `value_updated_label` | Beside `value`: the day (UTC) it was last recorded, as `2026-11-03` and written out. |
 | `value`, `target`, `figures` | The value and Target of the Action's period, as text; `figures` is the line made of both, such as `12,400 € of 15,000 € target (83 %)`. Each is left out when there is none to tell. |
 | `history` | Up to three periods before it, newest first: `period`, `label`, `value` and `target` (may be `null`). |
 | `comment` | The latest message in the Thread: `author` (the name only) and `text`, cut to 500 characters. |
@@ -66,7 +68,7 @@ Metric and value events carry `metric` (`id`, `name`), `period` and `link`; `val
 A Webhook is not a person. It hears what every Member of the Workspace may see, and other things reach it with their words left out:
 
 - A value event for a Metric that is not shared with Everyone is not sent at all, and nothing in the log hints at it.
-- An Action event for such a Metric, or for a Thread limited to a Group, is sent **redacted**: `ref`, `kind`, `status`, `due`, `assignee`, `link`, `updated_at`, `source`, `external_ids`, `reason` when done, and `"redacted": true`. No title, Metric, asker, reply, numbers, comment or Workspace name. The assignee's own list can still say "A Ziffr task for you, due Friday, open it here".
+- An Action event for such a Metric, or for a Thread limited to a Group, is sent **redacted**: `ref`, `kind`, `status`, `due`, `assignee`, `link`, `updated_at`, `source`, `external_ids`, `reason` when done, and `"redacted": true`. No title, text, Metric, asker, reply, numbers, comment or Workspace name. The assignee's own list can still say "A Ziffr task for you, due Friday, open it here".
 
 Check `data.redacted` before reading `title`. The decision is made when the message is sent, not when the thing happened.
 

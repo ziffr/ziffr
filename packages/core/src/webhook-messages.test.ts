@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { eventForChange } from "./action-state";
 import { repoFile } from "./test/repo-file";
 import { metricSeenByEveryone, webhookMayHear } from "./visibility";
-import { buildActionMessage, buildPingMessage, buildValueRecordedMessage, buildAlertFiredMessage, buildValueUnusualMessage, REPLY_MAX, TITLE_MAX, WEBHOOK_EVENTS_SCHEMA, type ActionFacts, type MessageEnvelope } from "./webhook-messages";
+import { buildActionMessage, buildPingMessage, buildValueRecordedMessage, buildAlertFiredMessage, buildValueUnusualMessage, REPLY_MAX, TEXT_BYTES_MAX, TEXT_MAX, TITLE_MAX, WEBHOOK_EVENTS_SCHEMA, type ActionFacts, type MessageEnvelope } from "./webhook-messages";
 import { retryWaitMs, signWebhookBody, verifyWebhookSignature } from "./webhook-send";
 
 const WS = "ws-a";
@@ -66,8 +66,23 @@ describe("the messages", () => {
     const m = buildActionMessage("action.updated", "full", action({ title: "x".repeat(TITLE_MAX * 3) }), env({ replyText: "y".repeat(REPLY_MAX * 3) }));
     expect((m.data.title as string).length).toBeLessThanOrEqual(TITLE_MAX);
     expect(((m.data.reply as { text: string }).text).length).toBeLessThanOrEqual(REPLY_MAX);
-    expect(Object.keys(m.data).sort()).toEqual(["asker", "assignee", "due", "external_ids", "kind", "link", "metric", "period", "ref", "reply", "source", "status", "title", "updated_at"]);
+    expect(Object.keys(m.data).sort()).toEqual(["asker", "assignee", "due", "external_ids", "kind", "link", "metric", "period", "ref", "reply", "source", "status", "text", "title", "updated_at"]);
   });
+  it("carries the whole text with its line breaks, within the message's size, and never in a redacted one", () => {
+    const whole = "Two sentences.\n\nCheck the deals.\nReply with a number.";
+    expect(buildActionMessage("action.created", "full", action({ title: whole }), env()).data.text).toBe(whole);
+    expect(buildActionMessage("action.created", "redacted", action({ title: whole }), env()).data.text).toBeUndefined();
+    const huge = buildActionMessage("action.created", "full", action({ title: "€".repeat(TEXT_MAX * 2) }), env({ replyText: "€".repeat(REPLY_MAX) })).data.text as string;
+    expect(huge.length).toBeLessThanOrEqual(TEXT_MAX);
+    expect(Buffer.byteLength(huge)).toBeLessThanOrEqual(TEXT_BYTES_MAX);
+  });
+  it("measures the text as it is sent and drops control characters", () => {
+    const data = buildActionMessage("action.created", "full", action({ title: "a\u0001b\n\tc" + '"\\'.repeat(2_000) }), env()).data as { text: string; title: string };
+    expect(data.text.startsWith("ab\n\tc")).toBe(true);
+    expect(data.title).not.toContain("\u0001");
+    expect(Buffer.byteLength(JSON.stringify(data.text))).toBeLessThanOrEqual(TEXT_BYTES_MAX);
+  });
+
   it("alert.fired holds what an Alert's message says: the Metric, period, value, target, condition and a link", () => {
     const m = buildAlertFiredMessage({ metric: { id: 1, name: "Churn" }, period: "2026-10-01", value: "12", target: null, condition: { kind: "share_of_target", level: "80" }, link: "l" }, env());
     expect(Object.keys(m.data).sort()).toEqual(["condition", "link", "metric", "period", "target", "value"]);
@@ -100,6 +115,7 @@ describe("the published schema", () => {
     for (const m of good) expect(validate(m), JSON.stringify(validate.errors)).toBe(true);
     const redacted = buildActionMessage("action.done", "redacted", action(), env());
     expect(validate({ ...redacted, data: { ...redacted.data, title: "leak" } })).toBe(false);
+    expect(validate({ ...redacted, data: { ...redacted.data, text: "leak" } })).toBe(false);
     expect(validate({ ...good[0], type: "action.exploded" })).toBe(false);
   });
 });

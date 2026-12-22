@@ -126,7 +126,7 @@ describe.skipIf(!openssl)("a signed message, and what the Webhook may hear when 
     expect(verifyWebhookSignature([c.hook.secret], s.headers["x-ziffr-timestamp"] as string, s.body, s.headers["x-ziffr-signature"] as string)).toBe(true);
     expect(verifyWebhookSignature([`whsec_${"x".repeat(43)}`], s.headers["x-ziffr-timestamp"] as string, s.body, s.headers["x-ziffr-signature"] as string)).toBe(false);
     // Full, since the Metric is Everyone's; hostile words are only ever JSON strings.
-    expect(json(s)).toMatchObject({ type: "action.done", workspace: { id: c.w.id }, data: { ref: `ZIF-${id}`, kind: "task", status: "answered", reason: "done", title: "Send <i>the</i> report to boss@secret.example", metric: { name: "Revenue <b>" }, source: { type: "slack" }, external_ids: [] } });
+    expect(json(s)).toMatchObject({ type: "action.done", workspace: { id: c.w.id }, data: { ref: `ZIF-${id}`, kind: "task", status: "answered", reason: "done", title: "Send <i>the</i> report to boss@secret.example", text: "Send <i>the</i> report to boss@secret.example", metric: { name: "Revenue <b>" }, source: { type: "slack" }, external_ids: [] } });
     expect((await c.rowOf(id)).state).toBe("delivered");
   });
 
