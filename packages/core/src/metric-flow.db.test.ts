@@ -1,0 +1,220 @@
+// Where used against the real database (spec 0120; GLOSSARY: Where used): what is gathered across an Organisation, and what each person is
+// given of it.
+import { randomUUID } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Forbidden, type Actor } from "./actor";
+import { db } from "./db";
+import { boundFlow, collapseUnseen, metricFlow, type CutNode, type FlowNode, type MetricFlow } from "./metric-flow";
+import { gatherFlow } from "./metric-flow-gather";
+import { forgetWorkspaceKey } from "./workspace-keys";
+import { organisationIdOf, workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+const saved = process.env.ZIFFR_SECRETS_KEY;
+beforeEach(() => { process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 91).toString("base64"); });
+afterEach(async () => {
+  for (const c of cleanups.splice(0).reverse()) await c();
+  if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
+});
+const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
+const insert = async (table: string, row: Record<string, unknown>) => ((await must(db().from(table).insert(row).select("*").single())) as { id: number }).id;
+
+async function setup() {
+  const src = await workspace("Source dept"); cleanups.push(async () => { forgetWorkspaceKey(src.id); await src.cleanup(); });
+  const other = await workspace("Elsewhere Org"); cleanups.push(async () => { forgetWorkspaceKey(other.id); await other.cleanup(); });
+  const owner = await src.person("owner");
+  const member = await src.person("member");
+  const guest = await src.person("guest");
+  const stranger = await other.person("owner");
+  const centre = await src.metric(owner, { name: "Pipeline" });
+  const calculated = await src.metric(owner, { name: "Secret forecast", formula: `{${centre.slug}} * 2` });
+  const further = await src.metric(owner, { name: "Secret further", formula: `{${calculated.slug}} + 1` });
+  await src.share(centre.id, member);
+  await src.value(centre.id, "2026-01-01", 10);
+
+  const dashboard = await insert("dashboards", { name: "Secret board", owner_id: owner, workspace_id: src.id });
+  const widget = (over: Record<string, unknown>) => insert("widgets", { owner_id: owner, dashboard_id: dashboard, workspace_id: src.id, template: "line", metric_ids: [centre.id], ...over });
+  await widget({ title: "Secret title" });
+  await widget({ template: "analysis", settings: { analysis: { entry: "x", slots: {}, settings: {} } } });
+  const deck = await insert("decks", { name: "Secret deck", owner_id: owner, workspace_id: src.id, made: true, document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: ["cover", "table"].map((type, i) => ({ id: `sl_${i + 1}`, type, metrics: i ? [centre.id] : [], options: {}, headline: null, hidden: false, answers: [] })) } });
+
+  const target = randomUUID();
+  await must(db().from("workspaces").insert({ id: target, name: "Company", organisation_id: await organisationIdOf(src.id), accepts_offers: true }));
+  cleanups.push(async () => { forgetWorkspaceKey(target); await db().from("workspaces").delete().eq("id", target); });
+  const offer = ((await must(db().from("offers").insert({ source_workspace_id: src.id, target_workspace_id: target, metric_id: centre.id, created_by: owner }).select("id").single())) as { id: string }).id;
+  const targetDashboard = await insert("dashboards", { name: "Secret company board", owner_id: owner, workspace_id: target });
+  await insert("widgets", { owner_id: owner, dashboard_id: targetDashboard, workspace_id: target, template: "line", metric_ids: [centre.id] });
+  // Another Organisation naming the same ids is not part of the flow.
+  const foreignDashboard = await insert("dashboards", { name: "Foreign board", owner_id: stranger, workspace_id: other.id });
+  await insert("widgets", { owner_id: stranger, dashboard_id: foreignDashboard, workspace_id: other.id, template: "line", metric_ids: [centre.id] });
+
+  const actor = (id: string, role: Actor["role"]): Actor => src.actor(id, role);
+  return { src, owner, member, guest, centre, calculated, further, dashboard, deck, target, offer, targetDashboard, foreignDashboard, actor };
+}
+
+const of = (flow: MetricFlow, kind: FlowNode["kind"]) => flow.nodes.filter((n) => n.kind === kind);
+
+describe("gatherFlow", () => {
+  it("reads the whole Organisation and nothing of another", async () => {
+    const s = await setup();
+    const got = (await gatherFlow(s.centre.id))!;
+    const keys = got.nodes.map((n) => n.key);
+    expect(keys).toEqual(expect.arrayContaining([`metric:${s.centre.id}`, `metric:${s.calculated.id}`, `metric:${s.further.id}`, `dashboard:${s.dashboard}`, `dashboard:${s.targetDashboard}`, `deck:${s.deck}`, `offer:${s.offer}`]));
+    expect(keys).not.toContain(`dashboard:${s.foreignDashboard}`);
+    const column = (key: string) => got.nodes.find((n) => n.key === key)!.column;
+    expect([column(`metric:${s.calculated.id}`), column(`metric:${s.further.id}`), column(`dashboard:${s.dashboard}`), column(`deck:${s.deck}`), column(`offer:${s.offer}`)]).toEqual([3, 3, 4, 5, 5]);
+    expect(got.nodes.find((n) => n.key === `metric:${s.further.id}`)!.step).toBe(2);
+    expect(got.nodes.filter((n) => n.kind === "analysis")).toHaveLength(1);
+  });
+
+  it("follows four steps of calculated Metrics and counts the rest", async () => {
+    const s = await setup();
+    let last = s.further.slug;
+    for (let i = 0; i < 4; i++) last = (await s.src.metric(s.owner, { formula: `{${last}} + 1` })).slug;
+    const got = (await gatherFlow(s.centre.id))!;
+    expect(got.nodes.filter((n) => n.kind === "metric" && n.column === 3)).toHaveLength(4);
+    expect(got.beyond).toBe(2);
+  });
+
+  it("finds widgets that draw a Metric without naming it", async () => {
+    const s = await setup();
+    const tag = randomUUID();
+    await must(db().from("tags").insert({ id: tag, workspace_id: s.src.id, name: "t", name_index: tag }));
+    await must(db().from("metric_tags").insert({ metric_id: s.centre.id, tag_id: tag, workspace_id: s.src.id }));
+    const board = (name: string) => insert("dashboards", { name, owner_id: s.owner, workspace_id: s.src.id });
+    const byTag = await board("By tag");
+    const all = await board("All");
+    await insert("widgets", { owner_id: s.owner, dashboard_id: byTag, workspace_id: s.src.id, template: "line", metric_ids: [], settings: { tagSource: { id: tag } } });
+    await insert("widgets", { owner_id: s.owner, dashboard_id: all, workspace_id: s.src.id, template: "what-changed", metric_ids: [], settings: { metricSource: "all" } });
+    const keys = (await gatherFlow(s.centre.id))!.nodes.map((n) => n.key);
+    expect(keys).toEqual(expect.arrayContaining([`dashboard:${byTag}`, `dashboard:${all}`]));
+  });
+});
+
+describe("metricFlow", () => {
+  it("names everything to the Owner, with the Offer's target only", async () => {
+    const s = await setup();
+    const flow = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(of(flow, "metric").map((n) => n.name).sort()).toEqual(["Pipeline", "Secret forecast", "Secret further"]);
+    expect(of(flow, "deck")[0]).toMatchObject({ name: "Secret deck", link: { id: s.deck }, column: 5 });
+    expect(of(flow, "offer")[0]).toMatchObject({ name: "Company", workspaceName: "Company", elsewhere: true });
+    const there = of(flow, "dashboard").find((n) => n.elsewhere)!;
+    expect(there).toMatchObject({ unseen: true, workspaceName: "Company" });
+    expect(there.name).toBeUndefined();
+    expect(JSON.stringify(flow)).not.toContain("Secret company board");
+    expect(JSON.stringify(flow)).not.toContain("Foreign board");
+  });
+
+  it("gives a Member nameless boxes for what they may not see, and keeps the lines joined", async () => {
+    const s = await setup();
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const text = JSON.stringify(flow);
+    for (const secret of ["Secret", "Company", s.offer, s.target, s.calculated.slug, s.further.slug]) expect(text).not.toContain(secret);
+    const unseen = flow.nodes.filter((n) => n.unseen);
+    for (const n of unseen) expect(Object.keys(n).filter((k) => !["id", "kind", "column", "step", "count", "unseen", "elsewhere"].includes(k))).toEqual([]);
+    expect(of(flow, "deck")).toEqual([expect.objectContaining({ unseen: true, count: 1 })]);
+    expect(flow.nodes.map((n) => n.id).every((id) => /^n\d+$/.test(id))).toBe(true);
+    const [first, second] = of(flow, "metric").filter((n) => n.column === 3).sort((a, b) => a.step! - b.step!);
+    const centre = of(flow, "metric").find((n) => n.name === "Pipeline")!;
+    expect(flow.edges).toEqual(expect.arrayContaining([{ from: centre.id, to: first.id }, { from: first.id, to: second.id }]));
+  });
+
+  it("gives nothing to a Guest, a key, someone who does not see the Metric or another Workspace, and every refusal reads the same", async () => {
+    const s = await setup();
+    const outsider = await s.src.person("member");
+    const owner = s.actor(s.owner, "owner");
+    const attempts: [Actor, number][] = [
+      [s.actor(s.guest, "guest"), s.centre.id],
+      [s.actor(s.guest, "owner"), s.centre.id],
+      [{ ...owner, viaKey: true }, s.centre.id],
+      [s.actor(outsider, "member"), s.centre.id],
+      [owner, 0],
+      [owner, "1" as unknown as number],
+      [{ ...owner, workspaceId: s.target }, s.centre.id],
+    ];
+    const messages = new Set<string>();
+    for (const [a, id] of attempts) {
+      const error = await metricFlow(a, id).then(() => null, (e: Error) => e);
+      expect(error).toBeInstanceOf(Forbidden);
+      messages.add(error!.message);
+    }
+    expect(messages.size).toBe(1);
+  });
+});
+
+describe("where the numbers come from", () => {
+  it("shows the ways values arrive, without naming what the person may not", async () => {
+    const s = await setup();
+    const asked = await s.src.person("member");
+    await s.src.token(s.centre.id, asked);
+    await must(db().from("observations").update({ imported: true }).eq("metric_id", s.centre.id));
+    const feed = await s.src.person("member");
+    await must(db().from("feeds").insert({ person_id: feed, workspace_id: s.src.id, name: "Secret feed" }));
+    await s.src.token(s.centre.id, feed);
+    const key = await insert("access_keys", { workspace_id: s.src.id, created_by: s.owner, name: "Sender key", prefix: randomUUID().slice(0, 12), secret_hash: "x", scopes: ["values:write"], expires_on: "2099-01-01" });
+    await must(db().from("observations").insert({ metric_id: s.centre.id, period_start: "2026-02-01", value: 2, source: "api", access_key_id: key, workspace_id: s.src.id }));
+    const flow = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(flow.nodes.filter((n) => n.column === 1).map((n) => [n.kind, n.name]).sort()).toEqual([["access-key", "Sender key"], ["asked", "People are asked"], ["feed", "Secret feed"], ["import", "Imported"]]);
+    expect(of(flow, "feed")[0].link).toEqual({ id: feed });
+    const mine = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    expect(of(mine, "feed")[0].link).toBeUndefined();
+  });
+
+  it("names an offered input and its Workspace to a member of the target, and nothing else of that Workspace", async () => {
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
+    cleanups.push(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS"); });
+    const s = await setup();
+    const id = `t-${randomUUID()}`;
+    await must(db().from("profiles").insert({ id, name: "Target owner", role: "", color: "#000" }));
+    await must(db().from("memberships").insert({ workspace_id: s.target, user_id: id, role: "owner" }));
+    cleanups.unshift(async () => { await db().from("profiles").delete().eq("id", id); });
+    const total = await insert("metrics", { name: "Company total", slug: `total-${randomUUID().slice(0, 8)}`, owner_id: id, workspace_id: s.target, period: "month", description: "", unit: "", format: "number", submission_rule: "overwrite", polarity: "higher", formula: `{offered:${s.centre.id}} * 1`, uses_offered_inputs: true, offered_inputs: [{ metric: s.centre.id, offer: s.offer }] });
+    const flow = await metricFlow({ personId: id, workspaceId: s.target, role: "owner" }, total);
+    const input = flow.nodes.find((n) => n.column === 1)!;
+    expect(input).toMatchObject({ kind: "metric", name: "Pipeline", workspaceName: "Source dept", elsewhere: true });
+    expect(input.link).toBeUndefined();
+    expect(JSON.stringify(flow)).not.toContain("Secret");
+    // And seen from the source, the calculation over there is a nameless box two Workspaces never meet in.
+    const down = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(down.nodes.find((n) => n.kind === "metric" && n.elsewhere)).toMatchObject({ unseen: true, column: 3, workspaceName: "Company" });
+    expect(JSON.stringify(down)).not.toContain("Company total");
+  });
+});
+
+describe("what is one person's own", () => {
+  it("shows an Alert and the Analysis Canvas to their owner, and a hidden Metric as such", async () => {
+    const s = await setup();
+    await must(db().from("alerts").insert({ workspace_id: s.src.id, person_id: s.owner, metric_id: s.centre.id, kind: "below", level: "1" }));
+    await must(db().from("analysis_canvas").insert({ workspace_id: s.src.id, user_id: s.owner, metric_id: s.centre.id }));
+    await s.src.patchMetric(s.calculated.id, { hidden_from_lists: true });
+    const mine = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(of(mine, "alert")[0].name).toBe("Your Alert");
+    expect(of(mine, "analysis-canvas")).toHaveLength(1);
+    expect(mine.nodes.find((n) => n.name === "Secret forecast")!.hidden).toBe(true);
+    const theirs = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    expect(of(theirs, "alert")).toEqual([expect.objectContaining({ unseen: true })]);
+    expect(of(theirs, "analysis-canvas")).toEqual([]);
+  });
+});
+
+describe("the limits", () => {
+  const box = (key: string, over: Partial<CutNode> = {}): CutNode => ({ key, kind: "deck", column: 5, count: 1, ...over });
+
+  it("puts unseen boxes with the same lines into one with a count", () => {
+    const got = collapseUnseen(
+      [box("m", { column: 2, kind: "metric" }), box("a", { unseen: true }), box("b", { unseen: true }), box("c", { unseen: true }), box("d")],
+      [["m", "a"], ["m", "b"], ["m", "d"]],
+    );
+    expect(got.nodes.map((n) => [n.key, n.count])).toEqual([["m", 1], ["a", 2], ["c", 1], ["d", 1]]);
+    expect(got.edges).toEqual([["m", "a"], ["m", "d"]]);
+  });
+
+  it("holds 200 boxes, nearest first, and says how many more there are", () => {
+    const many = [...Array.from({ length: 236 }, (_, i) => box(`d${i}`)), box("m", { column: 2, kind: "metric" })];
+    const got = boundFlow(many, many.map((n) => ["m", n.key] as [string, string]), 0);
+    expect(got.nodes).toHaveLength(200);
+    expect(got.nodes[0].kind).toBe("metric");
+    expect(got.more).toBe(37);
+    expect(got.edges.every((e) => got.nodes.some((n) => n.id === e.to))).toBe(true);
+  });
+});
