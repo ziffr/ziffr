@@ -8,7 +8,7 @@ const picked = $('Pick periods').first().json;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 86400000;
 // The figures that need the won deals of the period and the open deals as they stand (see "Figures").
-const READS = { closed: { won: true }, pipeline: { open: true }, commit: { won: true, open: true }, bestCase: { won: true, open: true } };
+const READS = { closed: { won: true }, pipeline: { open: true }, commit: { won: true, open: true }, 'best-case': { won: true, open: true } };
 const zone = String(s.timeZone || 'UTC').trim() || 'UTC';
 let clock;
 try {
@@ -37,7 +37,9 @@ let before = -Infinity;
 let needWon = false;
 let needOpen = false;
 for (const j of picked.jobs) {
-  const need = READS[j.figure.name] ?? {};
+  // Fail closed: a figure this table does not know would read nothing and file a wrong number.
+  const need = READS[j.figure.name];
+  if (!need) throw new Error('The figure ' + String(j.figure.name).slice(0, 40) + ' is not one this template reads. No search was made.');
   if (need.open) needOpen = true;
   if (!need.won) continue;
   needWon = true;

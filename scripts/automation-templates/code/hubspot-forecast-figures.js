@@ -67,9 +67,12 @@ for (const j of picked.jobs) {
     continue;
   }
   const w = asked.windows[j.from + '|' + j.to];
+  const needsWon = j.figure.name !== 'pipeline';
+  if (needsWon && (!w || !asked.needWon)) throw new Error('The won deals of ' + j.from + ' to ' + j.to + ' were not read for the figure ' + String(j.figure.name).slice(0, 40) + '. No figure was sent.');
   const won = w ? sum(own.filter((l) => l.kind === 'won' && l.at >= w[0] && l.at < w[1])) : 0;
   const open = own.filter((l) => l.kind === 'open');
   const value = { closed: won, pipeline: sum(open), commit: won + sum(open.filter((l) => l.category === 'commit')), 'best-case': won + sum(open.filter((l) => l.category !== '')) }[j.figure.name];
+  if (value === undefined) throw new Error('The figure ' + String(j.figure.name).slice(0, 40) + ' is not one this template adds up. No figure was sent.');
   rows.push({ metric: j.metric, period: j.period, value: Math.round(value * 100) / 100, ...(j.note ? { note: j.note } : {}) });
 }
 const report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);

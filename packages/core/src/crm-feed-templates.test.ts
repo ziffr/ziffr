@@ -285,6 +285,17 @@ describe("hubspot-forecast-feed.json (the figure table pattern, spec 0130)", () 
     expect((await go([month("p", "pipeline")], { at: "2026-10-02T12:00:00Z" })).items[0].note).toBeUndefined();
     expect((await go([month("c", "closed")])).items[0].note).toBeUndefined();
   });
+  it("reads the won deals for best case alone, and for best case with pipeline only, and stops for a figure it does not know", async () => {
+    const alone = await go([month("b", "best-case")]);
+    expect(alone.q.needWon).toBe(true);
+    expect(by(alone)).toEqual({ b: 150.25 + 200 + 300 + 0 });
+    const both = await go([month("b", "best-case"), month("p", "pipeline")]);
+    expect(both.q.needWon).toBe(true);
+    expect(by(both).b).toBe(by(alone).b);
+    expect((await go([month("p", "pipeline")])).q.needWon).toBe(false);
+    // The open deals of the shared fixture hold nothing in best case beyond the above: the sum stays closed + open categories.
+    await expect(run(wf, "Figures", { "Pick periods": one({ today: "2026-10-05", skipped: [], jobs: [{ metric: "x", unit: "month", period: "2026-09-01", from: "2026-09-01", to: "2026-09-30", figure: { name: "bestCase", kind: "snapshot", args: {} }, mode: "now" }] }), Questions: one({ windows: {}, needWon: false, needOpen: true }), "Read open deals": hubspot()["Read open deals"], "Read forecast categories": hubspot()["Read forecast categories"] }, { at: TODAY })).rejects.toThrow(/not one this template adds up|were not read/);
+  });
   it("takes the figure text as data: a quote, a semicolon or an id that is not digits is skipped and never reaches a search", async () => {
     const bad = ["closed:owner=1'", "closed;drop", "closed:owner=abc", "closed:stage=won", "forecast", "closed:owner=1' or (1=1"];
     const r = await go([month("good", "closed"), ...bad.map((f, i) => month(`bad${i}`, f))]);
