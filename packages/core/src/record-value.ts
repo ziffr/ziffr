@@ -7,6 +7,8 @@
 // nowhere else in this path; the database sees ciphertext (or, where the Workspace seals nothing, the plain number).
 import { BREAKDOWN_PARENTS, readParents } from "@ziffr/pack/breakdown-parents";
 import { db } from "./db";
+import { isForecastValue } from "./forecasts";
+import { workspaceToday } from "./workspace-clock";
 import { addUp } from "./adding-up";
 import { numberPlace, openRow, reserveIds } from "./sealed-columns";
 import { isSealed, normaliseForIndex, workspaceCipher, type WorkspaceCipher } from "./workspace-keys";
@@ -47,7 +49,20 @@ const CONFLICT = "ZF409";
 export const NOT_A_STEP_CODE = "rating_not_a_step";
 const PURPOSE = "breakdown_rows.label";
 
-type Stored = { id: number; value?: unknown; value_sealed?: unknown; entered_by?: string | null; submitter_id?: string | null; given_ahead?: boolean };
+/** The columns of a period's latest value that say whether it is an open forecast. */
+export type ForecastRow = { given_ahead?: boolean; original_value?: unknown; original_value_sealed?: unknown };
+
+/** Whether the period's latest value may be replaced whatever the Submission Rule (spec 0131): a forecast still, never
+ * corrected and never put to Approval. A corrected or approved figure meets the rule as any value does. */
+export async function isOpenForecast(workspaceId: string, metric: Pick<Metric, "id" | "period">, period: string, latest: ForecastRow | null): Promise<boolean> {
+  if (!latest?.given_ahead || (latest.original_value ?? latest.original_value_sealed ?? null) !== null) return false;
+  if (!isForecastValue({ given_ahead: true, period_start: period }, metric.period, await workspaceToday(workspaceId))) return false;
+  const { count, error } = await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("purpose", "approval");
+  // Unread: the rule applies, which never replaces more than it may.
+  return !error && !count;
+}
+
+type Stored = { id: number; value?: unknown; value_sealed?: unknown; entered_by?: string | null; submitter_id?: string | null } & ForecastRow;
 
 /** A value as stored, to give back to the database as what the core read: the sealed text, or the plain number as text. */
 const asStored = (r: { value?: unknown; value_sealed?: unknown }): string => (typeof r.value_sealed === "string" ? r.value_sealed : String(r.value));
@@ -96,7 +111,7 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
   const started = Date.now();
   for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
     // The latest value, and how many the period has (a keep-both period may hold more than a page of them).
-    const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+    const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead, original_value, original_value_sealed", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
     const latest = ((data ?? []) as Stored[])[0] ?? null;
     const earlier = count ?? (latest ? 1 : 0);
     const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
@@ -104,7 +119,7 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     // The submitter's own value replaces a Filled-in Value for them, whatever the rule (spec 0046); anyone else's value,
     // and a Filled-in Value, meet the rule as any value does.
     // So does the next value of a forecast (spec 0131), whatever the rule: nothing is ever added to or refused because of one.
-    const replacesFilledIn = Boolean(latest?.given_ahead) || (Boolean(latest?.entered_by) && !row.entered_by && latest!.submitter_id === row.submitter_id);
+    const replacesFilledIn = await isOpenForecast(workspaceId, metric, period, latest) || (Boolean(latest?.entered_by) && !row.entered_by && latest!.submitter_id === row.submitter_id);
     // Only adding to the latest value, or telling that it is there, needs it opened: replacing it or keeping it beside
     // another does not, so a value that does not open never blocks its period.
     if (latest && before === null && (rule === "add" || rule === "reject" || replacesFilledIn)) return { data: null, error: { message: "The period's value did not open." } };

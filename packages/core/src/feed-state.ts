@@ -9,7 +9,7 @@ import { deliverNotice } from "./deliveries";
 import { openRow, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { secretsKey } from "./secrets";
-import { aggregationOf, NOT_A_STEP_CODE, written, type Recording } from "./record-value";
+import { aggregationOf, isOpenForecast, NOT_A_STEP_CODE, written, type ForecastRow, type Recording } from "./record-value";
 import { ratingRowOf } from "./rating-values";
 import { scaleOf, takesValue } from "./rating-scale";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
@@ -119,8 +119,8 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
     const range = await rangeForWrite(workspaceId, metric.id);
     const started = Date.now();
     for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
-      const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
-      const latest = ((data ?? []) as { id: number; value?: unknown; value_sealed?: unknown }[])[0] ?? null;
+      const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead, original_value, original_value_sealed", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+      const latest = ((data ?? []) as ({ id: number; value?: unknown; value_sealed?: unknown } & ForecastRow)[])[0] ?? null;
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
       const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source, write_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
@@ -130,7 +130,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       // A rolled-up summary or baseline may hold people's and programs' values together and cannot be split: takeSet refuses before this; if one appeared meanwhile, nothing is written.
       if (replacePeople && rawRows.some((r) => r.mixed)) return { data: null, error: { message: "The period holds a rolled-up summary of earlier values." } };
       // A forecast given by itself is replaced by the set, not added to (spec 0131).
-      const forecast = (latest as { given_ahead?: boolean } | null)?.given_ahead === true;
+      const forecast = await isOpenForecast(workspaceId, metric, period, latest);
       const loose = rawRows.filter((r) => r.feed === null && !forecast && !(replacePeople && r.person));
       const others = setBlocksOf(rawRows.filter((r) => r.feed !== feedId));
       const older = summaryOf(loose.filter((r) => r.part !== null));

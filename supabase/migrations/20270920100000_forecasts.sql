@@ -14,13 +14,22 @@ comment on column public.observations.given_ahead is 'Given before its period be
 
 create function public.mark_given_ahead() returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- A rewrite that gives the row no new time, such as a Correction: the flag is never set by it, and a Correction of a value
+  -- whose period has begun ends it, so the corrected figure is an actual and meets the Submission Rule as any value does.
+  if tg_op = 'UPDATE' and new.created_at is not distinct from old.created_at then
+    new.given_ahead := old.given_ahead and (
+      (new.original_value is null and new.original_value_sealed is null)
+      or coalesce((select new.period_start > (now() at time zone w.time_zone)::date
+        from metrics m join workspaces w on w.id = m.workspace_id where m.id = new.metric_id), false));
+    return new;
+  end if;
   new.given_ahead := coalesce((
     select (m.accepts_future or (tg_op = 'UPDATE' and old.given_ahead)) and new.period_start > (coalesce(new.created_at, now()) at time zone w.time_zone)::date
     from metrics m join workspaces w on w.id = m.workspace_id where m.id = new.metric_id), false);
   return new;
 end $$;
 revoke all on function public.mark_given_ahead() from public, anon, authenticated;
-create trigger observations_given_ahead before insert or update of created_at on public.observations for each row execute function public.mark_given_ahead();
+create trigger observations_given_ahead before insert or update of created_at, original_value, original_value_sealed on public.observations for each row execute function public.mark_given_ahead();
 
 -- Whether a value is a forecast now: given ahead, and its period is not over on the Workspace's day.
 create function public.is_forecast(p_metric integer, p_period date, p_ahead boolean) returns boolean language sql stable set search_path = public as $$
