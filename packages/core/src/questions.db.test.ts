@@ -7,6 +7,7 @@ import { ask, askForMissingValues, whoCanBeAsked, markTaskDone, reply, sendDueRe
 import { simulateMessage, simulateReply } from "./demo-channels";
 import { approveValue, lockPeriod, saveWorkflow, setAway, setMetricWorkflow, setStandIn, closeWorkflowPeriod } from "./workflows";
 import { submitValue } from "./submissions";
+import { SELF_ACTIONS_PER_WAY_PER_WINDOW, SELF_NOT_SENT } from "./test-message-words";
 import { rowsOf, workspace } from "./test/db-fixtures";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 
@@ -171,5 +172,24 @@ describe("Workflows", () => {
     await expect(setAway(w.actor(ben, "member"), ann, "2026-12-01", "2026-12-05")).rejects.toEqual(forbidden);
     await setAway(w.actor(sara), ann, "2026-12-01", "2026-12-05");
     await expect(setAway(w.actor(sara), zoe, "2026-12-01", "2026-12-05")).rejects.toEqual(forbidden);
+  });
+});
+
+describe("questions and tasks to oneself", () => {
+  const sentTo = async (id: number) => (await db().from("deliveries").select("recipient_id, last_error").eq("action_id", id).order("id")).data ?? [];
+  it("sends them, their reminders, and nothing for a reply to oneself", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara);
+    const id = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: sara, text: "Check this", kind: "task", due: "2020-01-01" });
+    expect(await sentTo(id)).toHaveLength(1);
+    expect(await sendDueReminders(w.actor(sara, "admin"))).toBe(1);
+    expect(await sentTo(id)).toHaveLength(2);
+    await reply(w.actor(sara), id, "on it", null);
+    expect(await sentTo(id)).toHaveLength(2);
+  });
+  it("holds back past the limit and says why", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara);
+    let last = 0;
+    for (let i = 0; i <= SELF_ACTIONS_PER_WAY_PER_WINDOW; i++) last = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: sara, text: `Note ${i}` });
+    expect(await sentTo(last)).toEqual([{ recipient_id: sara, last_error: SELF_NOT_SENT.window }]);
   });
 });

@@ -181,7 +181,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const resolve = resolverFrom(named, series, { targets: aimedTargets, condensed, yearStart });
 
   // The Question form offers only people who can see this Metric: asking anyone else is refused by the core, so the list never invites it.
-  const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => p.id !== viewer && !p.contact).map((p) => p.id)));
+  const askableIds = new Set(await whoCanBeAsked(actor, metric.id, people.filter((p) => !p.contact).map((p) => p.id)));
   // These reads do not depend on each other: they start together, and are awaited where the page needs them.
   const teams = await teamsOffered(actor.workspaceId);
   const seriesValuesP = getSeriesValues([metric.id]);

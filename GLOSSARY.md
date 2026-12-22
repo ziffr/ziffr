@@ -1355,7 +1355,7 @@ A reply by email, or a value emailed to a **Quick add address**, that no provide
 _Avoid_: Quarantined reply, pending reply
 
 **Delivery**:
-One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread.
+One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread. Nobody gets one about their own doing, except a Question or Task they give themself and its reminders.
 _Avoid_: Notification, outbox item, message
 
 **Inbox**:
