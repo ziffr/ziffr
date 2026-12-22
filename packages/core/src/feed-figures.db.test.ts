@@ -72,6 +72,21 @@ describe("setting a Feed figure", () => {
     expect(await rows(feedId)).toEqual([{ metric_id: mine.id, figure: "closed" }]);
   });
 
+  it("a figure for one person (any key=value part) is for an Owner or Admin only; a plain figure stays with the Metric's Editor", async () => {
+    const { w, sara, m, feedId, feed } = await withFeed();
+    const ed = await w.person("member"); const adm = await w.person("admin");
+    await setFeedFigure(w.actor(sara), m.id, feedId, "pipeline:owner=1234567");
+    const mine = await w.metric(ed, { sources: ["web_form", "api"] });
+    await addFeedToMetric(w.actor(ed, "member"), mine.id, feedId);
+    await expect(setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "pipeline:owner=1234567")).rejects.toThrow("Only an Admin can choose a figure for one person.");
+    await expect(setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "owner=1")).rejects.toThrow(Forbidden);
+    expect(await rows(feedId)).toEqual([{ metric_id: m.id, figure: "pipeline:owner=1234567" }]);
+    expect(await setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "pipeline")).toBe("pipeline");
+    expect(await setFeedFigure(w.actor(adm, "admin"), mine.id, feedId, "pipeline:owner=7654321")).toBe("pipeline:owner=7654321");
+    // A figure stored earlier is still read by the Feed.
+    expect(await figureOf(feed)).toContain("pipeline:owner=1234567");
+  });
+
   it("needs the Feed to be a Submitter of the Metric, and a Feed of this Workspace", async () => {
     const { w, sara, feedId } = await withFeed();
     const loose = await w.metric(sara, { sources: ["web_form", "api"] });

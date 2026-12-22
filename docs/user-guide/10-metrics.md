@@ -719,7 +719,7 @@ Under each person a line says where their next **Prompt** will go and why, for e
 
 A Feed is listed with the word "Feed". The owner and Editors see **Remove** next to it; after you confirm, that Feed can no longer send values for the Metric. The values it already sent stay.
 
-The owner and Editors also see a **Figure** field under a Feed, with **Save**: a short text for this Feed and this Metric (1 to 80 characters: small letters, digits and `: = . _ -`) that the Feed reads back with the list of its Metrics, so one Feed that brings in many Metrics knows which is which. Empty the field and save to clear it. It goes away when the Feed is removed here.
+The owner and Editors also see a **Figure** field under a Feed, with **Save**: a short text for this Feed and this Metric (1 to 80 characters: small letters, digits and `: = . _ -`) that the Feed reads back with the list of its Metrics, so one Feed that brings in many Metrics knows which is which. A figure for one person, with a part such as `owner=…`, can be chosen only by an Owner or Admin; for anyone else the field says so and Save stays off. Empty the field and save to clear it. It goes away when the Feed is removed here.
 
 A Metric's Who submits has no n8n or Zapier buttons. To have n8n or Zapier send values, use **Fill from n8n** or **Fill from Zapier** on the page after [Set up](19-starter-kits.md#set-up-with-positions): they make the Feed and its key and give you the workflow or the copy blocks. The Feed then appears here, and you add or remove it like any other.
 
