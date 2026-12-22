@@ -8,7 +8,6 @@ import { can, type Actor } from "@ziffr/core/actor";
 import { billingOffersFor } from "@ziffr/core/organisation-billing";
 import { openFirstSteps } from "@ziffr/core/first-steps";
 import type { WaitingForYou } from "@ziffr/core/waiting-for-you";
-import { ownFormCodes } from "@ziffr/core/schedule";
 import { keyNumbers } from "@ziffr/core/home-key-numbers";
 import { stuckWithOthers } from "@ziffr/core/home-stuck";
 import type { worthALook } from "@ziffr/core/home-worth-a-look";
@@ -18,6 +17,7 @@ import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { Card } from "@/components/ui/card";
 import { Bone } from "@/components/skeleton";
 import { AnswerOfferButtons } from "@/app/organisation/billing/buttons";
+import { codesFor } from "./form-codes";
 import { DemoTourCard } from "./demo-tour-card";
 import { KeyNumbersSection } from "./key-numbers";
 import { NextStepCard } from "./next-step-card";
@@ -54,12 +54,6 @@ export async function TipsBlock({ actor }: { actor: Actor }) {
 
 /** The most urgent rows Home shows on a wide screen. */
 const HOME_ROWS = 3;
-
-/** The signed-in person's own form link codes, for the rows that ask for one number: "Give it" goes straight to the form. */
-export async function codesFor(actor: Actor, rows: WaitingForYou["rows"]): Promise<Record<string, string>> {
-  const single = rows.filter((r) => r.kind === "values" && r.numbers.length === 1 && r.items === 1).map((r) => r.numbers[0].slug);
-  return Object.fromEntries(single.length ? await ownFormCodes(actor, single).catch(() => new Map<string, string>()) : []);
-}
 
 /** The line above the numbers: how much waits and how much of it is late, linking to the Schedule, and how many things
  * are worth a look. On a phone it is all Home says about what waits. */

@@ -15,7 +15,7 @@ import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
 import { listShareProposals } from "@ziffr/core/share-proposals";
 import { listDeckMails } from "@ziffr/core/deck-mails";
-import { codesFor } from "@/app/home-parts/sections";
+import { codesFor } from "@/app/home-parts/form-codes";
 import { WaitingSection } from "@/app/home-parts/waiting-for-you";
 import { waitingForYouOnce } from "@/lib/request-reads";
 import { format, parseISO } from "date-fns";
