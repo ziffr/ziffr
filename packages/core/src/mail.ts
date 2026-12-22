@@ -30,6 +30,12 @@ import { claimTrialSend, keepInOutbox } from "./trials";
 import { sendingHeldBack } from "./user-block";
 import { refuseWayOutInShowcaseOnly, showcaseOnly } from "./showcase-switch";
 
+/** Whether this person has a Channel Test by email waiting for its reply (spec 0129): only then does a Test Message get a reply address of its own. */
+async function channelTestWaits(workspaceId: string, personId: string): Promise<boolean> {
+  const { data } = await db().from("channel_tests").select("id").eq("workspace_id", workspaceId).eq("person_id", personId).eq("channel", "email").in("state", ["waiting", "wrong_sender"]).gt("expires_at", new Date().toISOString()).maybeSingle();
+  return Boolean(data);
+}
+
 /** How often a message is tried before it counts as failed, unless ZIFFR_LIMIT_SEND_ATTEMPTS says otherwise (the default). */
 export const MAX_ATTEMPTS = sendingLimitDefault("sendAttempts");
 
@@ -468,8 +474,9 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   let replyTo: string | undefined;
   // An Alert, a Checklist Item or the message about a Filled-in Value cannot be answered (GLOSSARY: Alert, Checklist Item, Filled-in Value): its email has no reply address of its own.
   // None from a Practice Workspace either: its email carries no address but the one it goes to and Ziffr's sender.
+  // A Test Message has none, except the Channel Test that asks for a reply (spec 0129).
   // Nor the question whether they want requests again: only its link answers it.
-  if (!digest && !resume && inboundEnabled(settings) && !(await isPracticeWorkspace(claimed.workspace_id)) && claimed.kind !== "alert" && claimed.kind !== "heads_up" && claimed.kind !== "checklist" && claimed.kind !== "filled_in" && claimed.kind !== "test") {
+  if (!digest && !resume && inboundEnabled(settings) && !(await isPracticeWorkspace(claimed.workspace_id)) && claimed.kind !== "alert" && claimed.kind !== "heads_up" && claimed.kind !== "checklist" && claimed.kind !== "filled_in" && (claimed.kind !== "test" || (await channelTestWaits(claimed.workspace_id, claimed.recipient_id)))) {
     const token = claimed.reply_token ?? randomBytes(24).toString("base64url");
     if (!claimed.reply_token) await db().from("deliveries").update({ reply_token: token }).eq("id", id);
     replyTo = replyAddress(token, settings);

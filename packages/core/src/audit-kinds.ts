@@ -208,6 +208,8 @@ export const AUDIT_KINDS = {
   "workspace.settable_limit_changed": "changed a limit of the workspace",
   "person.settable_limit_changed": "changed a limit of their own",
   "connector.test_sent": "sent themselves a Test Message by",
+  "connector.channel_test_sent": "sent themselves a Channel Test by",
+  "connector.channel_test_confirmed": "confirmed with a reply that a channel works:",
   "connector.sample_sent": "sent themselves a sample message by",
   "practice.shown": "had a made-up person show them something in their Practice Workspace by",
   "connector.screen_link_sent": "asked for a Screen Link by email to",

@@ -49,7 +49,7 @@ export async function cancelWaitingTeams(event: TeamsFrom, text: string): Promis
 }
 
 /** The people this account stands for in this chat now, one for each Workspace that may answer them. */
-async function sendersOf(links: TeamsLink[], from: TeamsFrom): Promise<Actor[]> {
+export async function sendersOf(links: TeamsLink[], from: TeamsFrom): Promise<Actor[]> {
   const found = await Promise.all(links.map(async ({ workspace_id: workspaceId, person_id: personId }): Promise<Actor | null> => {
     if (workspaceId === DEMO_WORKSPACE_ID || (await teamsTenantOf(workspaceId)) !== from.tenantId) return null;
     const now = await teamsAccountFor(workspaceId, personId);

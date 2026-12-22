@@ -29,15 +29,21 @@ import { QuietHoursForm } from "../quiet-hours-form";
 import { channelList, type Channel } from "./channels";
 import { SendChoices } from "./form";
 import { QuickAddAddress } from "./quick-add-address";
+import { ChannelTest } from "@/app/connectors/channel-test";
+import { channelTestsOf } from "@ziffr/core/channel-test";
+import { isPracticeWorkspace } from "@ziffr/core/practice";
 
 const BUTTON = cn(buttonVariants({ variant: "outline" }), "max-md:min-h-11");
 const ROW = "flex min-h-14 items-center justify-between gap-3 py-2 text-sm";
 
-function Row({ name, detail, children }: { name: string; detail: string; children: React.ReactNode }) {
+function Row({ name, detail, children, below }: { name: string; detail: string; children: React.ReactNode; below?: React.ReactNode }) {
   return (
-    <li className={ROW}>
-      <span className="min-w-0 [overflow-wrap:anywhere]"><span className="font-medium">{name}</span><span className="block text-muted-foreground">{detail}</span></span>
-      <span className="shrink-0">{children}</span>
+    <li>
+      <div className={ROW}>
+        <span className="min-w-0 [overflow-wrap:anywhere]"><span className="font-medium">{name}</span><span className="block text-muted-foreground">{detail}</span></span>
+        <span className="shrink-0">{children}</span>
+      </div>
+      {below ? <div className="pb-3 text-sm">{below}</div> : null}
     </li>
   );
 }
@@ -69,6 +75,8 @@ export default async function ChannelsPage() {
     teams: teamsLink || (await teamsOffered(actor.workspaceId)) ? { on: Boolean(teamsLink), linked: Boolean(teamsLink?.linked) } : null,
     whatsapp: { on: whatsapp.team, linked: whatsapp.mine },
   });
+  // Each channel the person can use gets its test button, with only their own state (not in the demo, not for a Guest).
+  const tests = demo || actor.role === "guest" || (await isPracticeWorkspace(actor.workspaceId)) ? null : await channelTestsOf(actor);
   const usable = channels.filter((c) => c.state === "connected").map((c) => c.id);
   // A Guest and the demo have no Personal Webhooks.
   const hooks = demo || actor.role === "guest" ? null : await listOwnPersonalWebhooks(actor);
@@ -89,7 +97,7 @@ export default async function ChannelsPage() {
           <h3 className="text-sm font-semibold">Connected here</h3>
           <p className="text-sm text-muted-foreground">Only channels connected in this Workspace are listed above; connecting another one is done for each Workspace.</p>
           <ul className="divide-y divide-border">
-            {channels.map((c) => <Row key={c.id} name={CONNECTORS[c.id].label} detail={c.detail}>{right(c)}</Row>)}
+            {channels.map((c) => <Row key={c.id} name={CONNECTORS[c.id].label} detail={c.detail} below={tests && c.state !== "off" ? <ChannelTest channel={c.id} connected={c.state === "connected"} row={tests.find((t) => t.channel === c.id) ?? null} /> : null}>{right(c)}</Row>)}
           </ul>
         </div>
         {hooks && (hooks.allowed || hooks.webhooks.length > 0) && (

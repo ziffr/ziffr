@@ -15,6 +15,7 @@ import * as practiceWays from "@ziffr/core/practice-ways";
 import * as practiceSamples from "@ziffr/core/practice-samples";
 import * as practiceShow from "@ziffr/core/practice-show";
 import * as testMessage from "@ziffr/core/test-message";
+import * as channelTest from "@ziffr/core/channel-test";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
@@ -243,6 +244,21 @@ export async function sendTestMessage(way: string) {
     done();
     return result;
   });
+}
+
+/** The "Send a test message" button on a channel's row (spec 0129): the channel is the only input; the core makes the signed-in person the
+ * recipient, keeps the limits and refuses an Access Key, the demo and a Guest. */
+export async function startChannelTest(channel: string) {
+  return attempt(async () => {
+    const result = await channelTest.startChannelTest(await currentActor(), channel);
+    done();
+    return result;
+  });
+}
+
+/** The person's own channel tests, read again while a test waits for the reply. Only their own rows come back. */
+export async function channelTestStatus() {
+  return attempt(async () => channelTest.channelTestsOf(await currentActor()));
 }
 
 /** "Send me the link" on a phone (spec 0055): the address of a screen made for a larger screen, emailed to the person

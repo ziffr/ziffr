@@ -2,6 +2,8 @@
 // glance: name, one status, one sentence, then what is set for the Workspace and what is the person's own. It only lays
 // out what it is given; who sees which part is decided by the page and the core.
 import { Mail, MessageCircle, MessageSquare, MessagesSquare, Send } from "lucide-react";
+import type { ChannelTestRow } from "@ziffr/core/channel-test";
+import { ChannelTest } from "./channel-test";
 
 const CHANNEL = {
   email: { label: "Email", Icon: Mail },
@@ -17,7 +19,11 @@ export const APP_LABEL = Object.fromEntries(Object.entries(CHANNEL).map(([id, c]
 /** The channels that have a row. */
 export type ChannelId = keyof typeof CHANNEL;
 /** What the page knows of a channel's row, whoever fills in its two parts. */
-export type ChannelHead = { connected: boolean; sentence: string };
+export type ChannelHead = {
+  connected: boolean; sentence: string;
+  /** The person's own latest Channel Test of this channel (null: none yet); left out where the person cannot send one (the demo, a Guest). */
+  test?: { row: ChannelTestRow | null };
+};
 
 /** Tap targets of 44 px on a phone and under a finger. */
 export const TAP = "max-md:min-h-11 pointer-coarse:min-h-11";
@@ -35,7 +41,7 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 }
 
 /** The row: `children` are lines under the sentence, `workspace` the Workspace's setup, `you` the person's own link. */
-export function ChannelRow({ id, connected, sentence, children, workspace, you }: ChannelHead & { id: ChannelId; children?: React.ReactNode; workspace?: React.ReactNode; you?: React.ReactNode }) {
+export function ChannelRow({ id, connected, sentence, children, workspace, you, test }: ChannelHead & { id: ChannelId; children?: React.ReactNode; workspace?: React.ReactNode; you?: React.ReactNode }) {
   const { label, Icon } = CHANNEL[id];
   return (
     <section aria-labelledby={`${id}-h`} className="stock grid gap-x-5 gap-y-3 rounded-[var(--radius-card)] p-4 text-sm lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -46,6 +52,7 @@ export function ChannelRow({ id, connected, sentence, children, workspace, you }
         </h2>
         <p className="mt-1 text-muted-foreground">{sentence}</p>
         {children}
+        {test && <ChannelTest channel={id} connected={connected} row={test.row} />}
       </div>
       {workspace ? <Part title="This Workspace">{workspace}</Part> : <div className="max-lg:hidden" />}
       {you ? <Part title="You">{you}</Part> : <div className="max-lg:hidden" />}
