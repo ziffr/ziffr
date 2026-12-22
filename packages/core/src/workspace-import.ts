@@ -29,7 +29,9 @@ import { sendingLimit } from "./sending-limit";
 import { assertMayOwnDefault, defaultLimitFrom } from "./workspace-limits";
 import { ensureWorkspaceKey, undoImportingWorkspace, workspaceCipher } from "./workspace-keys";
 import { readVerifiedWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
-import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
+import { knownTimeZone, setWorkspaceClock, workspaceClock, workspaceToday } from "./workspace-clock";
+import { latestPeriodTaken } from "./forecasts";
+import { periodStart, toYearStart, type Span } from "./periods";
 import { setYearStart } from "./fiscal-year";
 import { setAttainmentMethod } from "./workspace-settings";
 import { STARTER_THEME } from "./standard-themes";
@@ -138,6 +140,8 @@ export type ImportCounts = Partial<Record<"groups" | "themes" | "people" | "metr
   derivedValuesSkipped?: number;
   /** Values of Ratings that are no Step of the Scale or carry a breakdown: a Rating holds Steps only, so they are left out (spec 0122). */
   ratingValuesSkipped?: number;
+  /** Values of a period that has not begun that are no forecast, or further ahead than a forecast is taken (spec 0131). */
+  futureValuesSkipped?: number;
   /** Targets of Ratings a file carried that a Rating cannot hold: one for a single period, or the end the Polarity does not use (a Rating has one Step to reach, spec 0122). */
   ratingTargetsLeftOut?: number;
   /** Tags a limit kept off their Metric. */
@@ -696,7 +700,7 @@ export async function createPlace(personId: string, header: HeaderRecord, practi
 }
 
 /** What the import knows of a Metric it made. */
-export type MadeMetric = { id: number; slug: string; derived: boolean; polarity: string; rule: string; /** The Scale of a Rating (spec 0122), whose values must be Steps; absent for a Number Metric. */ scale?: Scale };
+export type MadeMetric = { id: number; slug: string; derived: boolean; polarity: string; rule: string; period: Span; /** The Scale of a Rating (spec 0122), whose values must be Steps; absent for a Number Metric. */ scale?: Scale };
 /** What the writer knows of what it made, as saved in a checkpoint: every label and the row it became, the figures so far. */
 export type SavedState = {
   groups: [string, number][]; themes: [string, number][]; metrics: [string, MadeMetric][]; dashboards: [string, number][]; decks: [string, number][]; workflows: [string, number][];
@@ -818,6 +822,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // Allowed ranges of the file, by Metric id, set once the Metric's targets are in (a target outside would be refused), with how many of its values lie outside.
   const ranges = new Map<number, { range: AllowedRange; outside: number }>();
   const formulas: { id: number; name: string; formula: string }[] = [];
+  // The Workspace's day, read once its time zone is set.
+  let today: string | undefined;
   const noEffects: MetricEffects = { recordCreated: async () => undefined, promptSubmitter: async () => undefined };
   const objectOf = (kind: "dashboard" | "deck" | "metric", label: string): number => (kind === "dashboard" ? dashboards.need(label) : kind === "deck" ? decks.need(label) : metrics.need(label).id);
 
@@ -994,13 +1000,16 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const m = metrics.need(r.metric);
         // A Derived Metric is computed: a file that carries values for one has them left out, and says so.
         if (m.derived) return bump("derivedValuesSkipped");
+        // A period that has not begun takes a forecast only, and only as far ahead as one is taken (spec 0131); the file is untrusted.
+        today ??= await workspaceToday(workspaceId);
+        const notTaken = r.period > today && !(r.forecast === true && r.period <= latestPeriodTaken({ period: m.period, accepts_future: true }, periodStart(today, m.period, toYearStart(w.yearStart))));
         // A Rating holds only a Step of its Scale and no breakdown (spec 0122): the file is untrusted, so anything else is left out and counted.
-        if (m.scale && (r.breakdown?.length || !takesValue(m.scale, r.value))) {
+        if (notTaken || (m.scale && (r.breakdown?.length || !takesValue(m.scale, r.value)))) {
           const f = figures.get(r.metric) ?? { id: m.id, derived: false, count: 0, sum: 0, sumAbs: 0 };
           const left = f.left ?? { count: 0, sum: 0, sumAbs: 0 };
           f.left = { count: left.count + 1, sum: left.sum + r.value, sumAbs: left.sumAbs + Math.abs(r.value) };
           figures.set(r.metric, f);
-          return bump("ratingValuesSkipped");
+          return bump(notTaken ? "futureValuesSkipped" : "ratingValuesSkipped");
         }
         // Counted, not checked: a restore holds nothing (spec 0107, decision on a Workspace restore).
         const held = ranges.get(m.id);
@@ -1049,7 +1058,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     }
     // The Owner owns every Metric: the file's owner is applied when that person joins (never a Guest).
     figures.set(r.id, { id: made.id, derived: computed, count: 0, sum: 0, sumAbs: 0 });
-    metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite", ...(f.kind === "rating" ? { scale: readScale(f.scale) } : {}) });
+    metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite", period: f.period, ...(f.kind === "rating" ? { scale: readScale(f.scale) } : {}) });
     if (derived) formulas.push({ id: made.id, name: f.name, formula: f.formula! });
     if (r.tags?.length) {
       try {
@@ -1195,6 +1204,14 @@ export class ValueWriter {
       for (let i = 0; i < breakdown.length; i += 1000) {
         const { error: e2 } = await db().from("breakdown_rows").insert(breakdown.slice(i, i + 1000));
         if (e2) throw new Error("Values could not be written.");
+      }
+    }
+    // Which values are forecasts is what the file says (spec 0131), not what their timestamps would suggest to the database.
+    for (const forecast of [true, false]) {
+      const these = ids.filter((_, i) => (batch[i].r.forecast === true) === forecast);
+      for (let i = 0; i < these.length; i += 200) {
+        const { error } = await db().from("observations").update({ given_ahead: forecast }).eq("workspace_id", this.workspaceId).in("id", these.slice(i, i + 200)).eq("given_ahead", !forecast);
+        if (error) throw new Error("Values could not be written.");
       }
     }
     this.lastId = Math.max(this.lastId, ...ids);

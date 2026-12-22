@@ -7,11 +7,14 @@ import { db } from "./db";
 import { updateMetricDetails } from "./metrics";
 import { exportMetricValues } from "./metric-values-export";
 import { previewValues } from "./paste-values";
+import { assertPeriodTaken } from "./period-taken";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { recordOwnValue } from "./record-own-value";
 import { addCorrectedValue } from "./replace-value";
 import type { SubmissionEffects } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
+import { judgeUnapproved, onValue, runWorkflows } from "./workflow-engine";
+import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { getLatestObservations } from "./workspace-data";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -177,5 +180,53 @@ describe("forecasts", () => {
   it("can only be switched on by someone who may edit the Metric", async () => {
     const { w, ann, m } = await setUp();
     await expect(updateMetricDetails(w.actor(ann, "member"), m.id, { acceptsFuture: true })).rejects.toThrow();
+  });
+});
+
+describe("a forecast is no actual", () => {
+  it.each(["reject", "add", "keep_both", "overwrite"] as const)("makes way for the actual after its period ended, under the Submission Rule %s", async (rule) => {
+    const { w, sara, ann, m, record } = await setUp();
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
+    await db().from("metrics").update({ submission_rule: rule }).eq("id", m.id).throwOnError();
+    after.mockResolvedValue([] as never);
+    // Given two months ago for last month.
+    const before = new Date(Date.parse(ahead(-1)) - 86_400_000 * 10).toISOString();
+    await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: ahead(-1), value: 100, submitter_id: ann, source: "web_form", created_at: before }).throwOnError();
+    expect(await record("95", -1)).toMatchObject({ ok: true });
+    expect((await valuesOf(m.id)).map((o) => Number(o.value))).toEqual([95]);
+    expect((await getLatestObservations(w.id, { metricIds: [m.id] })).map((o) => o.value)).toEqual([95]);
+  });
+
+  it("reaches no Approval, lock, publish or Workflow run, running or ended", async () => {
+    const { w, sara, ann, bo, m, record } = await setUp();
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
+    const wf = await saveWorkflow(w.actor(sara, "owner"), null, "Close", { dueWorkingDays: 1, steps: [{ type: "approve", approvers: [bo], values: "every" }, { type: "publish", lock: true }] });
+    await setMetricWorkflow(w.actor(sara, "owner"), m.id, wf);
+    await record("5", 1);
+    const before = new Date(Date.parse(ahead(-1)) - 86_400_000 * 10).toISOString();
+    await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: ahead(-1), value: 100, submitter_id: ann, source: "web_form", created_at: before }).throwOnError();
+    const full = [{ ...m, name: "Pipeline", period: "month" as const, submission_rule: "overwrite" as const }];
+    for (const period of [ahead(1), ahead(-1)]) {
+      await onValue(m.id, period, ann);
+      await judgeUnapproved(w.id, full, sara, undefined, JANUARY, 0);
+    }
+    await runWorkflows(w.id, ahead(0), sara);
+    const { data: tasks } = await db().from("actions").select("id").eq("metric_id", m.id).eq("purpose", "approval");
+    expect(tasks).toEqual([]);
+    const { data: states } = await db().from("period_states").select("period_start, state, unapproved").eq("metric_id", m.id);
+    expect((states ?? []).filter((s) => s.unapproved || s.state === "published" || s.state === "locked")).toEqual([]);
+    // The actual goes the ordinary way: it waits for its Approval.
+    await record("95", -1);
+    const { data: state } = await db().from("period_states").select("unapproved").eq("metric_id", m.id).eq("period_start", ahead(-1)).single();
+    expect(state).toEqual({ unapproved: true });
+  });
+
+  it("cannot be added further ahead by a Correction", async () => {
+    const { w, sara, m } = await setUp();
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
+    await expect(assertPeriodTaken(w.id, m.id, ahead(9))).rejects.toThrow("at most 8");
+    await assertPeriodTaken(w.id, m.id, ahead(8));
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: false });
+    await expect(assertPeriodTaken(w.id, m.id, ahead(1))).rejects.toThrow("has not begun");
   });
 });

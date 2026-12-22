@@ -303,7 +303,7 @@ export async function feedOverview(feed: FeedActor, page: { after?: number | nul
   const day = await workspaceToday(feed.workspaceId);
   for (const { metric: m, workflowId } of items) {
     // Only which periods have a value: the Feed decides what to fetch from that, and learns no number.
-    const { data: obs } = await db().from("observations").select("period_start").eq("workspace_id", feed.workspaceId).eq("metric_id", m.id).order("period_start", { ascending: false }).limit(FEED_FILLED_MAX * 2);
+    const { data: obs } = await db().from("observations").select("period_start").eq("workspace_id", feed.workspaceId).eq("metric_id", m.id).eq("given_ahead", false).order("period_start", { ascending: false }).limit(FEED_FILLED_MAX * 2);
     const filled = [...new Set((obs ?? []).map((o) => o.period_start as string))].slice(0, FEED_FILLED_MAX).reverse();
     const d = workflowId !== null ? due.get(workflowId) : undefined;
     out.push({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, decimals: m.decimals, current: periodStart(day, m.period, await yearStartFor(feed.workspaceId, m.period)), due_working_days: Number.isFinite(d) ? (d as number) : null, filled });

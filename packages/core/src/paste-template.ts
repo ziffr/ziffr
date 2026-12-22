@@ -73,7 +73,7 @@ export async function pasteTemplate(actor: Actor, input: PasteTemplateInput): Pr
   if (!m) throw new Error("Pick one of the Metrics you can paste values for.");
   const n = wanted(input.periods, 24);
   const from = shiftPeriod(currentOf(m.span), m.span, -(n - 1));
-  const { data, error } = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).gte("period_start", from);
+  const { data, error } = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).eq("given_ahead", false).gte("period_start", from);
   if (error) throw new Error("The values could not be read. Try again in a moment.");
   const have = new Set((data ?? []).map((r) => String(r.period_start)));
   const missing = Array.from({ length: n }, (_, i) => shiftPeriod(currentOf(m.span), m.span, i - (n - 1))).filter((p) => !have.has(p));

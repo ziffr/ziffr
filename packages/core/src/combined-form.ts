@@ -146,7 +146,8 @@ async function rowOf(m: Message, f: Figure, style: NumberStyle): Promise<Combine
   if (!f.open) return { position: f.position, open: false, name: metric.name, periodLabel: label, words: f.answered ? `Answered${sourceWords(f.answeredOn)}.` : "This one takes no value here any more." };
   let has: string | null = null;
   if (period === f.current) {
-    const { data, error } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", m.ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
+    // A forecast is no value of the period yet (spec 0131): the form never shows one as such.
+    const { data, error } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", m.ws).eq("metric_id", metric.id).eq("period_start", period).eq("given_ahead", false).order("created_at", { ascending: false }).limit(1);
     if (error) throw new Error("The form could not be read. Try again in a moment.");
     const [value] = await openRows("observations", m.ws, (data ?? []) as Record<string, unknown>[]);
     if (typeof value?.value === "number") has = formatValue(metric, value.value, style);

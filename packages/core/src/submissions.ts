@@ -43,6 +43,7 @@ import { RAW_ALLOWANCE_CODE, RAW_ALLOWANCE_WORDS, tellOwnersAllowanceReached } f
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
 import type { Action, Metric, Profile, SourceId, Token } from "./types";
 import { FORECAST_PERIODS, latestPeriodTaken } from "./forecasts";
+import { assertPeriodTaken } from "./period-taken";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import { yearStartOf } from "./fiscal-year";
 import { visitHeaders } from "./demo-visit-scope";
@@ -860,7 +861,7 @@ type WrittenCorrection = { observationId: number; before: number | null; after: 
 
 /** Writes an accepted Correction's number: onto the value it is about (`target`), as the first value of a period with
  * none, beside the others, or added the way a late value is (`apply`). Throws when nothing was written. */
-async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: { apply: LateApply | null; target: number | null; beside: boolean }): Promise<WrittenCorrection> {
+async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: { apply: LateApply | null; target: number | null; beside: boolean; span: Span }): Promise<WrittenCorrection> {
   const { workspaceId: ws, metricId, period } = place;
   // The proposed value is sealed in the message; it is opened here and sealed again for the value's row.
   const [opened] = await openRows("thread_messages", ws, [msg]);
@@ -873,7 +874,7 @@ async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: 
     // it is now and under the period's lock, so two accepted at the same moment both count.
     const rows = readKeptRows(opened!.correction_rows);
     const rec = rows
-      ? await recordObservation(ws, { id: metricId, submission_rule: how.apply } as Metric, period, proposed, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, rows)
+      ? await recordObservation(ws, { id: metricId, submission_rule: how.apply, period: how.span } as Metric, period, proposed, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, rows)
         .catch((e: Error) => ({ data: null, error: { message: e.message, code: undefined } }))
       : { data: null, error: { message: "The rows of a late value did not open.", code: undefined } };
     if (rec.data) {
@@ -904,11 +905,11 @@ async function writeCorrection(place: ValuePlace, msg: ProposedCorrection, how: 
  * is added to the value as it is at that moment or kept beside the others. It goes through the Workflow again, so a
  * locked period unlocks for re-approval. Refuses anyone but the owner, and anything outside the actor's workspace. */
 export async function decideCorrection(actor: Actor, messageId: number, accept: boolean, effects: CorrectionEffects = correctionEffects): Promise<void> {
-  const { data: msg } = await db().from("thread_messages").select("*, actions(*, metrics(owner_id, archived_at, submission_rule))").eq("id", messageId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: msg } = await db().from("thread_messages").select("*, actions(*, metrics(owner_id, archived_at, submission_rule, period))").eq("id", messageId).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!msg || msg.actions?.metrics?.owner_id !== actor.personId) throw new Forbidden();
   // An Archived Metric takes no values, a Correction neither; it stays proposed for when the Metric is brought back.
   if (accept && msg.actions?.metrics?.archived_at) throw new Error(ARCHIVED_REFUSAL);
-  const act = msg.actions as Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id" | "period_start"> & { metric_id: number; metrics: { submission_rule: Metric["submission_rule"] } };
+  const act = msg.actions as Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id" | "period_start"> & { metric_id: number; metrics: { submission_rule: Metric["submission_rule"]; period: Span } };
   const apply = (msg.correction_apply ?? null) as LateApply | null;
   // An addition needs the rule it was proposed under; it can still be declined.
   if (accept && apply && lateApplyOf(act.metrics.submission_rule) !== apply) throw new Error(lateRuleChanged(apply));
@@ -929,6 +930,8 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     const { data: entered } = await db().from("observations").select("entered_by").eq("id", target).eq("workspace_id", actor.workspaceId).maybeSingle();
     if (entered?.entered_by && entered.entered_by === actor.personId) throw new Error("You entered this value, so someone else decides its Correction: hand the Metric over to someone else first.");
   }
+  // Refused before the message is claimed: a Correction puts no value on a period the Metric does not take (spec 0131).
+  if (accept) await assertPeriodTaken(actor.workspaceId, act.metric_id, act.period_start);
   // Decided once only: the status changes first and only if it was still proposed, so a second click does nothing.
   const { data: claimed } = await db().from("thread_messages").update({ correction_status: accept ? "accepted" : "declined" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
   if (!claimed?.length) return;
@@ -943,7 +946,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     // counts, not even for a moment, and if the hold cannot be taken the Correction is not written (it stays proposed).
     try {
       heldFirst = await holdBeforeCorrection(actor.workspaceId, act.metric_id, act.period_start, msg.author_id);
-      written = await writeCorrection(place, msg as ProposedCorrection, { apply, target, beside });
+      written = await writeCorrection(place, msg as ProposedCorrection, { apply, target, beside, span: act.metrics.period });
     } catch (e) {
       // Nothing was written (it changed, went or was refused in the meantime): the hold is lifted again, the Correction stays proposed.
       await releaseAfterRefusedCorrection(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
@@ -956,12 +959,16 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     await notesAfterValue(actor.workspaceId, { metricId: act.metric_id, period: act.period_start, observationId, before, after, replaces });
     await decideProposedNote(actor.workspaceId, messageId, { metricId: act.metric_id, period: act.period_start, observationId, sameNumber: replaces && before === proposed });
   }
+  // A corrected forecast of a period still to come stays a forecast: the period gets no state, so nothing waits for it
+  // and nothing leaves it out (a begun period's forecast is an actual from the Correction on).
+  const corrected = accept ? await latestOfPeriod(actor.workspaceId, act.metric_id, act.period_start) : null;
+  const { data: stored } = corrected ? await db().from("observations").select("given_ahead").eq("id", corrected.id).eq("workspace_id", actor.workspaceId).maybeSingle() : { data: null };
   // A declined proposal takes its note with it: it never was a Value Note.
   if (!accept) await decideProposedNote(actor.workspaceId, messageId, null);
   if (accept) {
     // With a range the period is held and judged here (a fitting value is released as "submitted"); an outside one stays held.
     if (heldFirst) await judgeCorrected(actor.workspaceId, act.metric_id, act.period_start, msg.author_id, heldFirst);
-    else await db().from("period_states").update({ state: "submitted", note: null, rejected: leftOut, ...(wasBefore ? { so_far: wasBefore.so_far } : {}) }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
+    else if (!stored?.given_ahead) await db().from("period_states").update({ state: "submitted", note: null, rejected: leftOut, ...(wasBefore ? { so_far: wasBefore.so_far } : {}) }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
     // A value that was left out stays so until the Workflow has passed the corrected one, also if its run fails.
     await markLeftOut(act.metric_id, act.period_start, leftOut);
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.

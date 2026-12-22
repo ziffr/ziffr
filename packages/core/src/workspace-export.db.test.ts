@@ -29,6 +29,7 @@ import { saveWorkflow } from "./workflows";
 import { createWebhook } from "./webhooks";
 import { WorkspaceExportBusy } from "./workspace-export-file";
 import { exportWorkspace, previewWorkspaceExport, SIGN_IN_WINDOW_MS, SignInTooOld, WORKSPACE_EXPORTS_PER_HOUR, WorkspaceExportLimit, workspaceExportState } from "./workspace-export";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { importStatus, startWorkspaceImport } from "./workspace-import";
 import { getMetrics } from "./workspace-data";
@@ -175,6 +176,18 @@ describe("a Workspace Export of an item the exporting Owner may not read", () =>
     expect(JSON.stringify(inside)).toContain("Accrual file is on the drive.");
     expect(JSON.stringify(inside)).not.toContain("readGroup");
     expect((await previewWorkspaceExport(s.as)).leftOut.find((l) => l.name === "Theirs")?.why).not.toMatch(/may not read/);
+  });
+});
+
+describe("a Workspace Export of a forecast", () => {
+  it("marks the forecast values and no other", async () => {
+    const s = await base("Ahead");
+    const m = await s.metric(s.owner, { name: "Pipeline" });
+    await db().from("metrics").update({ accepts_future: true }).eq("id", m.id).throwOnError();
+    const month = (n: number) => shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", n);
+    for (const [period, value] of [[month(0), 5], [month(2), 7]] as const) await db().from("observations").insert({ workspace_id: s.id, metric_id: m.id, period_start: period, value, submitter_id: s.owner, source: "web_form" }).throwOnError();
+    const { records } = await download(s.as);
+    expect(of(records, "value").map((v) => [v.value, v.forecast ?? false])).toEqual([[5, false], [7, true]]);
   });
 });
 

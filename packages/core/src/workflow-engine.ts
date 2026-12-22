@@ -134,9 +134,19 @@ async function whoToAsk(metricId: number, day: string) {
   return (tokens ?? []).map((t) => ({ submitter: t.submitter_id as string, standIn: t.stand_in_id as string | null, ask: out.has(t.submitter_id) && t.stand_in_id ? t.stand_in_id : t.submitter_id, away: out.has(t.submitter_id) }));
 }
 
-/** The latest value of a period. */
+/** Whether the period's latest value is a forecast (spec 0131): given before the period began, with no actual since. */
+async function latestIsForecast(ws: string | null, metricId: number, period: string): Promise<boolean> {
+  let q = db().from("observations").select("given_ahead").eq("metric_id", metricId).eq("period_start", period);
+  if (ws) q = q.eq("workspace_id", ws);
+  const { data } = await q.order("created_at", { ascending: false }).limit(1);
+  return data?.[0]?.given_ahead === true;
+}
+
+/** The latest actual value of a period. A forecast is none, also once its period is over: nothing checks, approves,
+ * publishes or locks it, and the period is asked, reminded and alerted as one with no value (spec 0131). */
 async function latestValue(ws: string, metricId: number, period: string) {
-  const { data } = await db().from("observations").select("id, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
+  const { data } = await db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, given_ahead").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
+  if (data?.[0]?.given_ahead) return null;
   // The value is sealed with the Workspace Key; one that does not open counts as no value, never as 0.
   const [row] = await openRows("observations", ws, (data ?? []) as Record<string, unknown>[]);
   return row && typeof row.value === "number" ? (row as { id: number; value: number; submitter_id: string | null; /** Who entered it, when it is a Filled-in Value (spec 0046). */ entered_by: string | null }) : null;
@@ -564,6 +574,8 @@ type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: bo
  * published or locked before (spec 0077). It goes on at once with `finish` (Close the period, a Self-check round), and
  * where the period was sent back or a Correction of a final total was just accepted. */
 export async function onValue(metricId: number, period: string, submitterId: string, opts: ValueOpts = {}): Promise<string[]> {
+  // A forecast (spec 0131) reaches no Workflow, Alert, Tell step or Webhook: those follow the actual.
+  if (await latestIsForecast(null, metricId, period)) return [];
   const done = await workflowStep(metricId, period, submitterId, opts);
   // A retry that moved nothing (no Approver, an Undo underway) would otherwise tell the same thing on every run.
   if (opts.retry && (await getState(metricId, period))?.state === "submitted") return done;

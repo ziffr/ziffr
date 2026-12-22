@@ -7,7 +7,6 @@
 // nowhere else in this path; the database sees ciphertext (or, where the Workspace seals nothing, the plain number).
 import { BREAKDOWN_PARENTS, readParents } from "@ziffr/pack/breakdown-parents";
 import { db } from "./db";
-import { isForecastValue } from "./forecasts";
 import { workspaceToday } from "./workspace-clock";
 import { addUp } from "./adding-up";
 import { numberPlace, openRow, reserveIds } from "./sealed-columns";
@@ -52,10 +51,12 @@ const PURPOSE = "breakdown_rows.label";
 /** The column of a period's latest value that says whether it is a forecast. */
 export type ForecastRow = { given_ahead?: boolean };
 
-/** Whether the period's latest value may be replaced whatever the Submission Rule (spec 0131): a forecast still, of a
- * period never corrected and never put to Approval (the database marks those, `forecast_settled`). */
-export async function isOpenForecast(workspaceId: string, metric: Pick<Metric, "id" | "period">, period: string, latest: ForecastRow | null): Promise<boolean> {
-  if (!latest?.given_ahead || !isForecastValue({ given_ahead: true, period_start: period }, metric.period, await workspaceToday(workspaceId))) return false;
+/** Whether the period's latest value is a forecast that the next value replaces whatever the Submission Rule (spec 0131):
+ * once the period has begun, the first actual does, during the period or after it; before, a forecast is replaced freely
+ * unless it was corrected or put to Approval (the database marks those, `forecast_settled`). */
+export async function isOpenForecast(workspaceId: string, metric: Pick<Metric, "id">, period: string, latest: ForecastRow | null): Promise<boolean> {
+  if (!latest?.given_ahead) return false;
+  if (period <= (await workspaceToday(workspaceId))) return true;
   const { count, error } = await db().from("forecast_settled").select("metric_id", { count: "exact", head: true }).eq("metric_id", metric.id).eq("period_start", period);
   // Unread: the rule applies, which never replaces more than it may.
   return !error && count === 0;

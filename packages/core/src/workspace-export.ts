@@ -808,7 +808,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   if (m.derived) return;
   // Values, in the order they were recorded; a Breakdown with each, its labels opened.
   for (let after = 0; ; ) {
-    const { data } = await db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by, submitted_by_name, entered_by_name, source, imported, created_at").eq("workspace_id", ws).eq("metric_id", m.id).gt("id", after).order("id").limit(BATCH);
+    const { data } = await db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by, submitted_by_name, entered_by_name, source, imported, created_at, given_ahead").eq("workspace_id", ws).eq("metric_id", m.id).gt("id", after).order("id").limit(BATCH);
     if (!data?.length) return;
     after = data[data.length - 1].id as number;
     const rows = await openRows("observations", ws, data);
@@ -831,7 +831,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
       const kept = exportedBreakdown(parts.get(r.id as number) ?? []);
       const breakdown = kept.rows;
       if (kept.left) tally.leftOut++;
-      const base: ValueRecord = { kind: "value", metric: m.label, period: String(r.period_start), value: r.value, ...(Number.isNaN(at.getTime()) ? {} : { recordedAt: at.toISOString() }), ...(source ? { source } : {}), ...(submittedBy ? { submittedBy } : {}), ...(enteredBy ? { enteredBy } : {}) };
+      const base: ValueRecord = { kind: "value", metric: m.label, period: String(r.period_start), value: r.value, ...(Number.isNaN(at.getTime()) ? {} : { recordedAt: at.toISOString() }), ...(source ? { source } : {}), ...(submittedBy ? { submittedBy } : {}), ...(enteredBy ? { enteredBy } : {}), ...(r.given_ahead === true ? { forecast: true } : {}) };
       // A Breakdown that does not fit (too many rows, a repeated label) is left off the value, never the value itself.
       const withBreakdown: ValueRecord = breakdown.length && breakdown.length <= WORKSPACE_EXPORT_LIMITS.breakdown ? { ...base, breakdown } : base;
       if (!exportNumbersProblem(withBreakdown, m.period, yearStart)) { tally.values++; yield withBreakdown; }

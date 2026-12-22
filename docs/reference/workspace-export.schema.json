@@ -1465,6 +1465,10 @@
           "description": "Who entered it for the submitter (a Filled-in Value), as a name, never an id. Left out when the submitter entered it.",
           "minLength": 1
         },
+        "forecast": {
+          "type": "boolean",
+          "description": "The value is a forecast: given before its period began, with no actual since. A period that has not begun takes no other value, and an import leaves any other out. Left out when it is none."
+        },
         "breakdown": {
           "type": "array",
           "maxItems": 200,

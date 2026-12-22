@@ -525,12 +525,13 @@ export async function submissionForm(code: string, demoVisit = false) {
   const metric = withoutAllowedRange({ ...(normalizeMetric((await openOne("metrics", String(token.workspace_id), token.metrics)) as Metric) as Metric), calculation_note: null });
   const [yearStart, numberStyle] = await Promise.all([yearStartOf(String(token.workspace_id)), numberStyleOf(String(token.workspace_id))]);
   const period = periodStart(await workspaceToday(String(token.workspace_id)), metric.period, yearStart);
-  const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
+  // A forecast is no value of the period yet (spec 0131): the form never shows one as such.
+  const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).eq("given_ahead", false).order("created_at", { ascending: false }).limit(1);
   const [existing] = await openRows("observations", String(token.workspace_id), (existingRows ?? []) as Record<string, unknown>[]);
   const [person] = await openNames(String(token.workspace_id), [token.profiles as { id: string; name: string }]);
   // A Rating's form shows the Step answered before, to answer relative to it. Only the link holder's own answers count (never another Submitter's), a period whose
   // value is held back (waiting for Approval, locked) is left out, and a value that cannot be opened is no answer: the link holder never learns more than they sent.
-  const lastRows = metric.kind === "rating" ? (await db().from("observations").select("id, value, value_sealed, period_start").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("submitter_id", token.submitter_id as string).lt("period_start", period).order("period_start", { ascending: false }).order("created_at", { ascending: false }).limit(12)).data : null;
+  const lastRows = metric.kind === "rating" ? (await db().from("observations").select("id, value, value_sealed, period_start").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("submitter_id", token.submitter_id as string).eq("given_ahead", false).lt("period_start", period).order("period_start", { ascending: false }).order("created_at", { ascending: false }).limit(12)).data : null;
   const held = lastRows?.length ? await heldPeriods(String(token.workspace_id), metric.id) : new Set<string>();
   const lastRow = lastRows ? (await openRows("observations", String(token.workspace_id), lastRows as Record<string, unknown>[])).find((r) => !held.has(String(r.period_start)) && typeof r.value === "number") : undefined;
   // The note of that check-in (ownLastCheckInNote checks, one by one, that it is the holder's own, not held, not erased and opened; null otherwise).

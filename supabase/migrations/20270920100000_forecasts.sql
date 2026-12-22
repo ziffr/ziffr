@@ -7,15 +7,16 @@ alter table public.metrics add column accepts_future boolean not null default fa
 comment on column public.metrics.accepts_future is 'People and programs may give a value for a period not yet begun (a forecast), up to 8 periods ahead. Off by default.';
 
 -- Set by the database whenever a value is given (a new row, or one replaced in place, which takes a new created_at), so every
--- way a value is written agrees: it was given before its period began, on the Workspace's day, for a Metric that accepts
--- future periods. An Undo that brings a forecast back stays one even where the setting was switched off meanwhile.
+-- way a value is written agrees: it was given before its period began, on the Workspace's day. A new row is one only for a
+-- Metric that accepts future periods; a row replaced or put back in place is decided by the dates alone, so that an Undo
+-- never turns a forecast into an actual where the setting was switched off meanwhile.
 alter table public.observations add column given_ahead boolean not null default false;
 comment on column public.observations.given_ahead is 'Given before its period began: a forecast until the period is over.';
 
 create function public.mark_given_ahead() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   new.given_ahead := coalesce((
-    select (m.accepts_future or (tg_op = 'UPDATE' and old.given_ahead)) and new.period_start > (coalesce(new.created_at, now()) at time zone w.time_zone)::date
+    select (tg_op = 'UPDATE' or m.accepts_future) and new.period_start > (coalesce(new.created_at, now()) at time zone w.time_zone)::date
     from metrics m join workspaces w on w.id = m.workspace_id where m.id = new.metric_id), false);
   return new;
 end $$;
@@ -248,7 +249,10 @@ begin
   if v_id is distinct from p_expect_id or v_count is distinct from p_expect_count then raise exception 'The period changed meanwhile.' using errcode = 'ZF409'; end if;
   if p_entered_by is not null then
     -- Someone else's value is entered once, for a period with none, under a rule that keeps one value per period.
-    if v_id is not null then raise exception 'The period already has a value.' using errcode = 'ZF450'; end if;
+    -- A forecast is no value of the period yet: the first actual, filled in too, replaces it.
+    if v_id is not null and not exists (select 1 from observations o where o.id = v_id and o.given_ahead) then
+      raise exception 'The period already has a value.' using errcode = 'ZF450';
+    end if;
     if v_rule not in ('reject', 'overwrite') then raise exception 'This Submission Rule combines several people''s values.' using errcode = 'ZF452'; end if;
     if p_entered_by is not distinct from p_submitter then raise exception 'A value is entered for someone else.' using errcode = 'ZF452'; end if;
     -- Never a Guest, whoever asks.
@@ -259,9 +263,11 @@ begin
   -- The operation follows the Metric's Submission Rule, which the core applied: a call that does not is refused. The one
   -- exception is the submitter's own value replacing a Filled-in Value for them, which replaces it under any rule.
   if (p_op = 'overwrite' and v_rule <> 'overwrite' and not (v_by is not null and p_entered_by is null and v_who is not distinct from p_submitter)
-      -- A forecast (spec 0131) that nobody has corrected or put to Approval is replaced under any rule.
-      and not exists (select 1 from observations o where o.id = v_id and o.given_ahead and is_forecast(p_metric, p_period, o.given_ahead)
-        and not exists (select 1 from forecast_settled f where f.metric_id = p_metric and f.period_start = p_period)))
+      -- A forecast (spec 0131) is replaced under any rule: once its period has begun by the first actual, whenever that
+      -- comes; before, freely unless it was corrected or put to Approval.
+      and not exists (select 1 from observations o join metrics m on m.id = o.metric_id join workspaces w on w.id = m.workspace_id
+        where o.id = v_id and o.given_ahead and (p_period <= (now() at time zone w.time_zone)::date
+          or not exists (select 1 from forecast_settled f where f.metric_id = p_metric and f.period_start = p_period))))
     or (p_op = 'add' and v_rule <> 'add') or (p_op = 'insert' and v_id is not null and v_rule <> 'keep_both')
     or (p_op <> 'insert' and v_id is null) then
     raise exception 'The operation does not follow the Submission Rule.';
@@ -345,3 +351,18 @@ begin
   return v_id;
 end;
 $$;
+
+-- A forecast is not held for a Workflow's Approve step (#2785): it is no actual, nobody is asked to approve it, and the
+-- actual that replaces it is held as any value is.
+create or replace function public.hold_unapproved(p_metric int, p_period date) returns void language plpgsql security definer set search_path = public as $$
+declare v_add boolean;
+begin
+  if not public.metric_needs_approval(p_metric) then return; end if;
+  if (select o.given_ahead from observations o where o.metric_id = p_metric and o.period_start = p_period order by o.created_at desc, o.id desc limit 1) then return; end if;
+  select coalesce(submission_rule = 'add', false) into v_add from metrics where id = p_metric;
+  insert into period_states as s (metric_id, period_start, state, so_far, lock_waits, unapproved, updated_at)
+    values (p_metric, p_period, 'submitted', v_add, false, true, now())
+    on conflict (metric_id, period_start) do update set unapproved = true,
+      so_far = case when v_add and s.state not in ('submitted', 'approval') then true else s.so_far end,
+      state = case when s.state = 'approval' then s.state else 'submitted' end, updated_at = now();
+end $$;

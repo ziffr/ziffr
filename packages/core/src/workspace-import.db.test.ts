@@ -18,6 +18,7 @@ import { writeFormula } from "./pack-setup";
 import { openRows } from "./sealed-columns";
 import { metricHistory } from "./dashboards";
 import { workspaceCipher } from "./workspace-keys";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { writeWorkspaceExportAll } from "./workspace-export-file";
 import { beginImport, claimUpload, importLimits, importStatus, ImportProblem, Labels, startWorkspaceImport, STALE_SECONDS, touchUpload } from "./workspace-import";
 import { acceptInvitation, inviteEveryone, invitationFor, openInvitations, setHeldRole } from "./invitations";
@@ -228,6 +229,19 @@ describe("a file that names Font Sets", () => {
     expect((await db().from("workspaces").select("font_set").eq("id", ws).single()).data!.font_set).toBeNull();
     expect((await db().from("dashboards").select("font_set").eq("workspace_id", ws).single()).data!.font_set).toBeNull();
     expect((await db().from("decks").select("font_set").eq("workspace_id", ws).single()).data!.font_set).toBe("inter");
+  });
+});
+
+describe("values of periods that have not begun", () => {
+  it("restores forecasts as forecasts and leaves every other future value out", async () => {
+    const { person, email } = await importer();
+    const month = (n: number) => shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", n);
+    const rs = records(email).map((r) => (r.kind === "metric" && r.id === "m1" ? { ...r, acceptsFuture: true } : r));
+    const value = (n: number, v: number, forecast?: boolean): WorkspaceExportRecord => ({ kind: "value", metric: "m1", period: month(n), value: v, ...(forecast ? { forecast } : {}) });
+    const status = await run(person, [...rs, value(1, 31, true), value(2, 32), value(30, 33, true)]);
+    expect(status).toMatchObject({ status: "done", problem: null, counts: { values: 3, futureValuesSkipped: 2 } });
+    const { data } = await db().from("observations").select("period_start, given_ahead").eq("workspace_id", status.workspaceId!).eq("period_start", month(1));
+    expect(data).toEqual([{ period_start: month(1), given_ahead: true }]);
   });
 });
 
