@@ -54,6 +54,7 @@ export function FillFromZapier({ metrics, feeds }: { metrics: { id: number; name
         <p className="font-medium">Copy these into Zapier</p>
         <p className="text-xs text-muted-foreground">It is the Feed “{made.feed.name}” that sends the values, and it now takes values for {made.metrics.map((m) => m.name).join(", ")}. After the step that gets your number, add <strong>Webhooks by Zapier</strong>, <strong>Custom Request</strong>, with <strong>Method</strong> POST and these fields. Replace what is in square brackets with a field from an earlier step.</p>
         {made.key && <p className="text-xs font-medium">The new Feed Key is in the Authorization header. It is shown only now, ends {made.key.expiresOn}, and must not be in a Zap you share.</p>}
+        <p className="text-xs text-muted-foreground">Set the Zap to run: {made.scheduleNote}. It is set under the Feed on its page.</p>
         <Block label="URL" text={made.url} />
         {made.headers.map((h) => <Block key={h.name} label={`Header ${h.name}`} text={h.value} />)}
         <Block label="Data" text={made.data} />
