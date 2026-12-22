@@ -62,7 +62,19 @@ One Feed fills at most 100 Metrics with these templates: with four figures each,
 
 ## How a consultant adds a figure
 
-The Zoho CRM template is built on the figure table pattern (spec 0130): the Feed tells it which figure each Metric is, and the template looks that up in one table. To add a figure, for example "deals lost in the period":
+The Zoho CRM and Pipedrive templates are built on the figure table pattern (spec 0130): the Feed tells each which figure a Metric is, and the template looks that up in one table. To add a figure, for example "deals lost in the period":
+
+### Pipedrive
+
+1. In `scripts/automation-templates/generate.mjs` add one entry to `PIPEDRIVE_FIGURES` (the real name, `range` or `snapshot`, and which keys it allows, such as `owner` with a pattern of digits). A range figure is read for the period's own days, a snapshot figure as it stands now. Use the real name everywhere it is looked up: an unknown name must stop the run, never fall back to an empty entry.
+2. In `code/pipedrive-questions.js` say what the figure needs read, and in `code/pipedrive-figures.js` the code that turns the deals into a number. Add a read node only if the deals come from a list the two there do not read.
+3. Match ids whole and as written (`String(owner_id) === owner`). Never lower-case, cut or prefix-match an id, so that two ids can never be taken for one.
+4. Run the fixture test (`pnpm --filter @ziffr/core exec vitest run src/automation-templates.test.ts src/crm-feed-templates.test.ts`) and add a case with your figure to the Pipedrive describe block, including one for an id that is only a prefix of another.
+5. Regenerate with `node scripts/automation-templates/generate.mjs` and import the new file next to the old flow in n8n; compare the figures and switch when they match.
+
+Figure text is data: only digits for ids and listed names are allowed, and a text with a quote or semicolon is skipped and never reaches a request.
+
+### Zoho CRM
 
 1. In the node **Pick periods**, add one entry to the table `FIGURES` (name, `range` or `snapshot`, and which keys it allows, such as `owner` with a pattern of digits). A range figure is read for the period's own days, a snapshot figure as it stands now.
 2. In **Questions** add the query it needs, and in **Figures** the function that turns the answer into a number. Add a read node only if the query differs from the ones there (the **Read totals** node runs one request for each question, so a new query needs none).

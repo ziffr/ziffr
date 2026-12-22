@@ -783,7 +783,20 @@ describe("every Feed template meets the same contract", () => {
       },
       past: "2025-10-01",
     },
-    "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
+    // The Pipedrive template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics (the quarter is tried in crm-feed-templates.test.ts), and the answers to the two reads.
+    "pipedrive-forecast": {
+      nodes: {
+        Settings: [{ json: { currency: "eur", timeZone: "UTC" } }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "closed", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "pipeline", kind: "snapshot", args: {} }, mode: "now" },
+        ] } }],
+        Questions: [{ json: { wonFrom: "2025-10-01", wonSince: "2025-09-29T00:00:00Z", openSince: "2000-01-01T00:00:00Z" } }],
+        "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", owner_id: 5, won_time: "2025-10-02T10:00:00Z" }] } }],
+        "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", owner_id: 5, expected_close_date: "2025-11-30" }] } }],
+      },
+      past: "2025-10-01",
+    },
     "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
     // The Zoho template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, and the answers to its two questions.
     "zoho-forecast": {
