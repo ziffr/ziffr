@@ -11,7 +11,7 @@ import { insertSealed, openOne, openRows, sealedPatch, sealRow } from "./sealed-
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { funnelListProblem } from "./funnel-figures";
 import { visibleDashboards, readableActions, visibleMetricIds, seriesFor } from "./access";
-import { getMetrics, heldPeriods } from "./workspace-data";
+import { getMetrics, heldPeriods, forecastIds } from "./workspace-data";
 import { currentValueNotes } from "./value-notes";
 import { assertSeesMetrics } from "./sharing";
 import { readOfferedMetrics } from "./offered-metrics";
@@ -237,7 +237,7 @@ async function hasTrend(actor: Actor, metricId: number): Promise<boolean> {
   try {
     if ((await notOwn(actor.workspaceId, [metricId])).length) return ((await readOfferedMetrics(actor, [metricId], "member"))[metricId]?.series.length ?? 0) >= 2;
     // A few rows, not two: a corrected period has several rows, which still count as one value.
-    const { data, error } = await db().from("observations").select("period_start").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId).order("period_start", { ascending: false }).limit(50);
+    const { data, error } = await db().from("observations").select("period_start").eq("workspace_id", actor.workspaceId).eq("given_ahead", false).eq("metric_id", metricId).order("period_start", { ascending: false }).limit(50);
     if (error) return false;
     const held = await heldPeriods(actor.workspaceId, metricId);
     return new Set((data ?? []).map((r) => String(r.period_start)).filter((p) => !held.has(p))).size >= 2;
@@ -669,7 +669,8 @@ export async function metricHistory(actor: Actor, metricId: number) {
   // approval or rejected, and their superseded values, stay out of what is sent to them. Members see the whole record.
   const held = actor.role === "guest" ? await heldPeriods(ws, metricId) : null;
   const notHeld = <T extends Record<string, unknown>>(rows: T[]) => (held ? rows.filter((r) => !held.has(String(r.period_start))) : rows);
-  const observations = notHeld(openedObs);
+  const forecasts = await forecastIds(ws, metricId, obs ?? []);
+  const observations = notHeld(openedObs).map((o) => (forecasts.has((o as { id?: unknown }).id) ? { ...o, forecast: true } : o));
   const history = notHeld(openedHistory);
   // A Guest does not see who submitted a value or who entered it for them (GLOSSARY: Guest): both ids go together.
   const forGuest = <T extends Record<string, unknown>>(rows: T[]) => (actor.role === "guest" ? rows.map(({ submitter_id: _s, entered_by: _e, ...rest }) => rest as unknown as T) : rows); // eslint-disable-line @typescript-eslint/no-unused-vars

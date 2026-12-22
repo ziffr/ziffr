@@ -119,7 +119,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
     const range = await rangeForWrite(workspaceId, metric.id);
     const started = Date.now();
     for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
-      const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+      const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
       const latest = ((data ?? []) as { id: number; value?: unknown; value_sealed?: unknown }[])[0] ?? null;
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
@@ -129,7 +129,9 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const replacePeople = wish.wins && wish.afterPerson && !rawRows.some((r) => r.feed === feedId);
       // A rolled-up summary or baseline may hold people's and programs' values together and cannot be split: takeSet refuses before this; if one appeared meanwhile, nothing is written.
       if (replacePeople && rawRows.some((r) => r.mixed)) return { data: null, error: { message: "The period holds a rolled-up summary of earlier values." } };
-      const loose = rawRows.filter((r) => r.feed === null && !(replacePeople && r.person));
+      // A forecast given by itself is replaced by the set, not added to (spec 0131).
+      const forecast = (latest as { given_ahead?: boolean } | null)?.given_ahead === true;
+      const loose = rawRows.filter((r) => r.feed === null && !forecast && !(replacePeople && r.person));
       const others = setBlocksOf(rawRows.filter((r) => r.feed !== feedId));
       const older = summaryOf(loose.filter((r) => r.part !== null));
       // A value that does not open, or a summary that is not whole, is not trusted: the period is left as it is.
@@ -152,7 +154,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
         p_metric: metric.id, p_period: period, p_op: op, p_new_id: newId, p_value: obs.value, p_value_sealed: obs.value_sealed, p_submitter: row.submitter_id, p_source: row.source,
         p_access_key: row.access_key_id, p_imported: imported, p_expect_id: latest?.id ?? null, p_expect_count: earlier, p_expect_value: latest ? asStored(latest) : null,
         p_expect_rows: null, p_rows: [], p_entered_by: row.entered_by ?? null, p_hold: check.hold, p_fits: check.fits,
-        p_set: { feed_id: feedId, fingerprint: set?.fingerprint ?? null, id: ids[0], expect_live: rawRows.length, expect_max: rawRows.length ? rawRows[rawRows.length - 1].id : 0, parts, ...(replacePeople ? { replace_people: true } : {}) },
+        p_set: { feed_id: feedId, fingerprint: set?.fingerprint ?? null, id: ids[0], expect_live: rawRows.length, expect_max: rawRows.length ? rawRows[rawRows.length - 1].id : 0, parts, ...(replacePeople ? { replace_people: true } : {}), ...(forecast ? { replace_forecast: true } : {}) },
       });
       wish.replaced = replacePeople && rawRows.some((r) => r.person);
       if (error?.code === CONFLICT) { await new Promise((r) => setTimeout(r, 5 + Math.random() * 15 * (attempt + 1))); continue; }

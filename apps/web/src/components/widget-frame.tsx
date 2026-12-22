@@ -560,6 +560,7 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
               <TableCell className="py-1.5 pl-3 whitespace-normal text-muted-foreground">{periodLabel(o.period_start, m.period, data.yearStart, true)}</TableCell>
               <TableCell className="fig py-1.5">
                 {formatValue(m, Number(o.value), data.numberStyle)}
+                {o.forecast && <span className="ml-1 text-muted-foreground">(forecast)</span>}
                 {o.original_value !== null && <span className="ml-1 text-muted-foreground line-through">{formatValue(m, Number(o.original_value), data.numberStyle)}</span>}
               </TableCell>
               <TableCell className="py-1.5 whitespace-normal text-muted-foreground">{SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? o.source}</TableCell>

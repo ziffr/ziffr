@@ -221,7 +221,7 @@ async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Me
         await Promise.all(
           idChunks.map((chunk) =>
             allRows<{ metric_id: number; period_start: string }>(async (from, to) => {
-              const page = await db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", chunk).gte("period_start", sorted[0]).lte("period_start", sorted.at(-1)!).order("id").range(from, to);
+              const page = await db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", chunk).eq("given_ahead", false).gte("period_start", sorted[0]).lte("period_start", sorted.at(-1)!).order("id").range(from, to);
               // Fails closed: a refused read must not pass for "no values", which would show every period as due.
               if (page.error) throw new Error("The values could not be read. Try again in a moment.");
               return page;
@@ -387,7 +387,7 @@ export async function periodsStillDue(ws: string, m: Metric, starts: string[], n
   const reached = starts.filter((s) => reaches(m, s));
   if (!reached.length) return [];
   const values = await allRows<{ period_start: string }>(async (from, to) => {
-    const page = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).in("period_start", reached).order("id").range(from, to);
+    const page = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).eq("given_ahead", false).in("period_start", reached).order("id").range(from, to);
     // Fails closed: a period whose values cannot be read is never offered as one without a value.
     if (page.error) throw new Error("The values could not be read. Try again in a moment.");
     return page;

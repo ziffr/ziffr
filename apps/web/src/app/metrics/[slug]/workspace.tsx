@@ -24,6 +24,7 @@ export function MetricWorkspace({
   forecast,
   forecastNote,
   planned,
+  given,
   markers,
   notes,
   people,
@@ -48,6 +49,8 @@ export function MetricWorkspace({
   forecastNote?: string | null;
   /** Planned values (GLOSSARY: Projection) of this Metric, drawn as a dashed line after the last actual value. */
   planned?: Point[];
+  /** Values given for periods not yet over (GLOSSARY: Forecast): marked, never judged. */
+  given?: Point[];
   markers: string[];
   /** Value Notes of the drawn periods, as this person may read them. */
   notes?: ChartNotes;
@@ -90,13 +93,14 @@ export function MetricWorkspace({
         <span className="flex flex-wrap items-center gap-3">
           <Legend className="bg-[var(--target-band)]" label="Target" />
           {planned && planned.length > 0 && <Legend className="border-t-2 border-dashed border-[var(--chart-3)]" label="Planned values" />}
+          {given && given.length > 0 && <Legend className="border-t-2 border-dotted border-[var(--chart-2)]" label="Given forecast" />}
           {forecast && <Legend className="border-t-2 border-dashed border-[var(--muted-foreground)]" label="Forecast" />}
           {!forecast && forecastNote && <span>{forecastNote}</span>}
           {markers.length > 0 && <Legend className="rounded-full border border-chart-5 bg-chart-5/25" label="Action" />}
           {notes && Object.keys(notes).length > 0 && <Legend className="rounded-[2px] bg-foreground" label="Note" />}
         </span>
       </div>
-      <LazyMetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} planned={planned} markers={markers} notes={notes} noteSlug={metric.slug} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
+      <LazyMetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} planned={planned} given={given} markers={markers} notes={notes} noteSlug={metric.slug} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
       {forecast && <JudgementLine className="mt-2" />}
       {/* On a phone only, under the chart, where the thumb is: the wide-screen hint sits above it. Space is kept so nothing moves. */}
       {points.length > 0 && <p className="mt-2 min-h-5 text-sm text-muted-foreground sm:hidden">Tap a point on the chart to ask someone about it</p>}

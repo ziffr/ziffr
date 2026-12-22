@@ -5,7 +5,7 @@ import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense, type ComponentProps } from "react";
 import { notFound, redirect } from "next/navigation";
 import { Info, Sigma } from "lucide-react";
-import { getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
+import { getAttainmentMethod, getLastValues, getForecasts, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { ComparisonsCard } from "./comparisons-card";
 import { resolverFrom } from "@ziffr/core/compare";
@@ -148,7 +148,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const asked: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
     // The acting person is read with the rest: it only names who asks, and every read below still checks what they may see.
   // Only the Analysis tab sets this Metric against the others; every other tab reads this one's values and inputs only.
-  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
+  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor, given] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor(), getForecasts(slug)]);
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
@@ -321,7 +321,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             // A Rating's values are Steps: its check-ins over time, never the number chart.
             ratingParts.timeline
           ) : (
-            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
+            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}

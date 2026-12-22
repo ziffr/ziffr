@@ -45,7 +45,7 @@ export async function fillInVerdict(ws: string, metric: Metric, period: string, 
   const today = localTime(new Date(), String(workspace?.time_zone ?? "UTC")).day;
   const [away, { count: values }] = await Promise.all([
     awayAmong(ws, [submitterId], today),
-    db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period),
+    db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("given_ahead", false).eq("metric_id", metric.id).eq("period_start", period),
   ]);
   // Only a Workflow owner needs to see the Metric (the owner of the Metric sees it by owning it), asked only then.
   const needsSight = workflow !== null && workflow.owner_id === by.id && metric.owner_id !== by.id;

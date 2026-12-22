@@ -94,7 +94,7 @@ export async function totalsCounting(actor: Actor, metricId: number): Promise<{ 
   const counting = all.filter((m) => parts[m.id]?.some((p) => p.part === metricId && p.last === null));
   if (!counting.length) return [];
   const out = await Promise.all(counting.map((m) => totalPage(actor, m.id).then((page) => ({ m, page }))));
-  const { data } = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).order("period_start", { ascending: false }).limit(1);
+  const { data } = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("given_ahead", false).eq("metric_id", metricId).order("period_start", { ascending: false }).limit(1);
   return Promise.all(out.filter(({ page }) => page?.mayChange && page.parts.some((p) => p.id === metricId)).map(async ({ m, page }) => ({
     id: m.id, name: m.name, period: m.period as Period, open: page!.open,
     last: (data?.[0]?.period_start as string | undefined) ?? periodStart(await workspaceToday(ws), m.period as Period, await yearStartFor(ws, m.period as Period)),

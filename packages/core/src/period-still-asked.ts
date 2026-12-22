@@ -18,7 +18,7 @@ export type PeriodReader = (ws: string, metricId: number, period: string) => Pro
 
 const readPeriod: PeriodReader = async (ws, metricId, period) => {
   const [values, state] = await Promise.all([
-    db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).limit(1),
+    db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("given_ahead", false).eq("period_start", period).limit(1),
     db().from("period_states").select("row_key, state, so_far, rejected, unapproved, note").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).maybeSingle(),
   ]);
   if (values.error || state.error) throw new Error("The period could not be read.");

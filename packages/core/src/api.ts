@@ -1,6 +1,7 @@
 // What a program reads and does through the API with an Access Key (spec 0002, GLOSSARY: Access Key). Each function
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
+import { holdsForecast } from "./forecasts";
 import { scaleOf } from "./rating-scale";
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
 import { apiAllowedRange, type ApiAllowedRange } from "./allowed-range-view";
@@ -46,6 +47,8 @@ export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" 
   /** **Ask for a note** (spec 0064): when it asks for a Value Note after only a number came in; null for a Derived
    * Metric or Total, which nobody sends values. */
   ask_for_note: AskNote | null;
+  /** It takes values for periods not yet begun, its forecasts (GLOSSARY: Forecast). */
+  accepts_future_periods: boolean;
   derived: boolean; archived: boolean; tags: string[];
   /** Hidden from lists (GLOSSARY: Hidden Metric; spec 0119): a display setting only, read-only for programs. It never changes who may see the Metric. */
   hidden: boolean;
@@ -65,6 +68,7 @@ export const toApi = (m: Metric, stored?: StoredColumns | null, tags: string[] =
   decimals: m.decimals, polarity: m.polarity, aggregation: m.aggregation, target_min: m.target_min, target_max: m.target_max,
   attainment_method: m.attainment_method ?? null, sources: [...(m.sources ?? [])], derived: Boolean(m.formula),
   ask_for_note: m.formula || m.total ? null : (m.ask_note ?? ASK_NOTE_DEFAULT),
+  accepts_future_periods: m.accepts_future === true,
   archived: Boolean(m.archived_at), tags, hidden: isHidden(m), kind: m.kind === "rating" ? "rating" : "number", scale: m.kind === "rating" ? scaleOf(m.scale) : null, ...retentionForApi(stored?.retention, stored?.retention_pending),
 });
 
@@ -218,6 +222,8 @@ export type ApiObservation = {
   entered_by?: string | null; entered_by_name?: string | null;
   /** True only on a running total that is not final yet (GLOSSARY: In-period Aggregation): it can still grow. Left out otherwise. */
   so_far?: true;
+  /** Given before its period began, which is not over yet: not an actual, and not judged against the target. */
+  forecast?: true;
   /** Only on a Condensed Value (spec 0033): how many of the Metric's periods it was made from, so a program never
    * mistakes it for one period; `period` is the span's first day and `period_end` its last. */
   condensed_from?: number; period_end?: string;
@@ -238,7 +244,9 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   // A cursor (`after`) narrows the read too; it is exclusive, so the comparison below drops that period itself.
   const lower = [range.from, range.after].filter(isDay).sort().at(-1) ?? null;
   const window = { from: lower, to: isDay(range.to) ? range.to : null };
-  const observations = await getLatestObservations(ws, { metricIds: withInputs(metrics, [metric.id]), ...window });
+  // Forecasts (spec 0131) are listed too, each marked and never judged.
+  const observations = await getLatestObservations(ws, { metricIds: withInputs(metrics, [metric.id]), ...window, withForecasts: true });
+  const ahead = observations.filter((o) => o.forecast).map((o) => o.period_start);
   // A Total, and a formula that reads one, is worked out for what the key's creator sees (spec 0058).
   const seen = restsOnTotal(metric) ? await visibleToPrograms(ws, actor.personId, metrics) : null;
   const totals = seen ? await totalParts(ws, metrics, { sees: (id) => seen.has(id) }) : undefined;
@@ -296,7 +304,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   return {
     items: page.map((p) => p.condensed
       ? { period: p.period, period_end: p.condensed.periodEnd, condensed_from: p.condensed.held, value: p.value, state: "locked" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null, target_min: null, target_max: null, attainment: null }
-      : { period: p.period, value: p.value, ...aim(p.period, p.value), state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
+      : { period: p.period, value: p.value, ...(holdsForecast(p.period, metric.period, ahead) ? { forecast: true as const, target_min: null, target_max: null, attainment: null } : aim(p.period, p.value)), state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
     next: points.length > limit ? page[page.length - 1].period : null,
   };
 }

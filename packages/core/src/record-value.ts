@@ -47,7 +47,7 @@ const CONFLICT = "ZF409";
 export const NOT_A_STEP_CODE = "rating_not_a_step";
 const PURPOSE = "breakdown_rows.label";
 
-type Stored = { id: number; value?: unknown; value_sealed?: unknown; entered_by?: string | null; submitter_id?: string | null };
+type Stored = { id: number; value?: unknown; value_sealed?: unknown; entered_by?: string | null; submitter_id?: string | null; given_ahead?: boolean };
 
 /** A value as stored, to give back to the database as what the core read: the sealed text, or the plain number as text. */
 const asStored = (r: { value?: unknown; value_sealed?: unknown }): string => (typeof r.value_sealed === "string" ? r.value_sealed : String(r.value));
@@ -96,14 +96,15 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
   const started = Date.now();
   for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
     // The latest value, and how many the period has (a keep-both period may hold more than a page of them).
-    const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+    const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id, given_ahead", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
     const latest = ((data ?? []) as Stored[])[0] ?? null;
     const earlier = count ?? (latest ? 1 : 0);
     const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
     const rule = metric.submission_rule;
     // The submitter's own value replaces a Filled-in Value for them, whatever the rule (spec 0046); anyone else's value,
     // and a Filled-in Value, meet the rule as any value does.
-    const replacesFilledIn = Boolean(latest?.entered_by) && !row.entered_by && latest!.submitter_id === row.submitter_id;
+    // So does the next value of a forecast (spec 0131), whatever the rule: nothing is ever added to or refused because of one.
+    const replacesFilledIn = Boolean(latest?.given_ahead) || (Boolean(latest?.entered_by) && !row.entered_by && latest!.submitter_id === row.submitter_id);
     // Only adding to the latest value, or telling that it is there, needs it opened: replacing it or keeping it beside
     // another does not, so a value that does not open never blocks its period.
     if (latest && before === null && (rule === "add" || rule === "reject" || replacesFilledIn)) return { data: null, error: { message: "The period's value did not open." } };
@@ -186,7 +187,7 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
       continue;
     }
     if (error) return { data: null, error: { message: error.message, code: error.code } };
-    return { data: { observation_id: Number(id), outcome, before, after, earlier, ...(check.hold ? { heldOutsideRange: true } : {}), ...(check.fits ? { fitsRange: true } : {}), ...(replacesFilledIn ? { replacedFilledIn: latest!.entered_by ?? null } : {}) }, error: null };
+    return { data: { observation_id: Number(id), outcome, before, after, earlier, ...(check.hold ? { heldOutsideRange: true } : {}), ...(check.fits ? { fitsRange: true } : {}), ...(replacesFilledIn && latest!.entered_by ? { replacedFilledIn: latest!.entered_by } : {}) }, error: null };
   }
   return { data: null, error: { message: "The period kept changing." } };
 };

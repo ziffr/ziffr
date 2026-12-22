@@ -72,7 +72,7 @@ export async function missingAskedPeriod(ws: string, metric: Metric, today: stri
   if (!workflowId || metric.formula || isArchived(metric) || !metric.sources.includes(source)) return null;
   const period = workingPeriod(today, metric.period, yearStart);
   const [{ data: values }, { data: states }, { data: prompts }] = await Promise.all([
-    mustRead(db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).limit(1), UNREAD),
+    mustRead(db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).eq("given_ahead", false).limit(1), UNREAD),
     mustRead(db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", period).limit(1), UNREAD),
     mustRead(db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).limit(1), UNREAD),
   ]);

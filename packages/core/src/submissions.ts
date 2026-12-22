@@ -42,6 +42,7 @@ import { addCorrectedValue, readForReplacing, replaceValue, VALUE_CHANGED, write
 import { RAW_ALLOWANCE_CODE, RAW_ALLOWANCE_WORDS, tellOwnersAllowanceReached } from "./raw-allowance";
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
 import type { Action, Metric, Profile, SourceId, Token } from "./types";
+import { FORECAST_PERIODS, latestPeriodTaken } from "./forecasts";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import { yearStartOf } from "./fiscal-year";
 import { visitHeaders } from "./demo-visit-scope";
@@ -277,13 +278,13 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     const named = given && input.period ? input.period : null;
     if (named && periodStart(new Date(`${named}T00:00:00`), metric.period, ys) !== named)
       return log({ ...base, ok: false, outcome: "rejected_period", detail: `${named} is not the first day of a ${metric.period} of ${metric.name}.` });
-    if (named && named > current) return log({ ...base, ok: false, outcome: "rejected_period", detail: `${named} is in the future.` });
+    if (named && named > latestPeriodTaken(metric, current)) return log({ ...base, ok: false, outcome: "rejected_period", detail: futureRefusal(metric, named) });
     period = named ?? form.asked ?? current;
   } else {
     // Period words are read with the workspace's Fiscal Year even for a monthly Metric, so the reply names "Q3"
     // rightly when it says that is not one of its periods.
     // A period picked on the form holds like a Prompt's: words naming another one record nothing.
-    const answer = input.unread ?? readAnswer(input.text, { style, today: parseISO(today), period: metric.period, yearStart: workspaceYearStart, promptPeriod: form.asked, ...reading });
+    const answer = input.unread ?? readAnswer(input.text, { style, today: parseISO(today), period: metric.period, yearStart: workspaceYearStart, promptPeriod: form.asked, latestPeriod: latestPeriodTaken(metric, current), ...reading });
     if (!answer.ok) return log({ ...base, ok: false, ...unread(byLink, answer, metric, workspaceYearStart, form.asked ?? current, input.source === "web_form" ? style : null, form.picked) });
     value = answer.value;
     period = answer.period;
@@ -292,7 +293,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if ("refused" in may) return log({ ...base, ok: false, ...may.refused });
   // The reply writes values the way the workspace does, so a misreading shows at once.
   const fv = (v: number) => formatValue(metric, v, style);
-  const when = midSentence(periodLabel(period, metric.period, ys));
+  const { forecast, when } = periodWords(period, current, metric.period, ys);
 
   // A value entered for the submitter (spec 0046, GLOSSARY: Filled-in Value): by the Metric's or the Workflow's owner
   // (fillInValue, on the web form), or by a Stand-in answering a Prompt sent in someone's place. Whom it is for and who
@@ -370,8 +371,10 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   const valueNote = await notesOfRecorded(workspaceId, input, { result, preview, filled, submitterId, metricId: metric.id, period, before, data });
   const numberOnly = valueWithoutNote(input, workspaceId, pasted !== null, { result, preview, imported, valueNote, filled, submitterId, metricId: metric.id, period, data });
   // The metric's Workflow takes it from here: check, approval, publish.
-  if (result.ok && submitterId) {
-    const next = await effects.afterValue(metric.id, period, submitterId, afterOptions(byLink, imported));
+  // A forecast is no actual (spec 0131): no Workflow, check or Alert runs for it.
+  const follow = followedUpFor(submitterId, forecast);
+  if (result.ok && follow) {
+    const next = await effects.afterValue(metric.id, period, follow, afterOptions(byLink, imported));
     if (next.length) result.detail += ` Workflow: ${next.join("; ")}.`;
   }
   // The value it became, so the intake log and the Metric's history can say how it arrived.
@@ -512,7 +515,8 @@ async function periodStage(i: { value: number; hasBreakdown: boolean; byLink: bo
   // A Rating takes one of its Scale's Steps and nothing else, whichever way the value came (spec 0122).
   const notAStep = await ratingValueRefusal(i.metric, i.ws, i.value, i.hasBreakdown);
   if (notAStep) return { refused: notAStep };
-  const earlierByLink = i.byLink && i.period !== i.current;
+  // A forecast (a period still to come) is nothing anyone was asked for: the link takes it where the Metric accepts future periods, checked by the caller.
+  const earlierByLink = i.byLink && i.period < i.current;
   if (earlierByLink && !(await askedPeriods(i.ws, i.metric, i.token, i.current, i.yearStart)).includes(i.period)) return { refused: LINK_PERIOD_REFUSED };
   const outside = !i.preview && visitHeaders() ? demoValuePeriodRefusal(i.period, i.current, new Date()) : null;
   if (outside) return { refused: { outcome: "rejected_period", detail: outside } };
@@ -525,6 +529,22 @@ function afterOptions(byLink: boolean, imported: boolean): { imported: boolean; 
 }
 
 /** The words added to the reply for a value with a Breakdown, saying when its rows and its total disagree. */
+/** How the reply names the period, and whether the value is a forecast (GLOSSARY: Forecast): one for a period still to come. */
+function periodWords(period: string, current: string, span: Metric["period"], ys: YearStart): { forecast: boolean; when: string } {
+  const forecast = period > current;
+  return { forecast, when: midSentence(periodLabel(period, span, ys)) + (forecast ? " (a forecast)" : "") };
+}
+
+/** Whose value the Workflow, checks and Alerts follow up on: nobody's for a forecast, which is no actual (spec 0131). */
+function followedUpFor(submitterId: string | null | undefined, forecast: boolean): string | null {
+  return forecast ? null : submitterId ?? null;
+}
+
+/** Why a value for a later period is refused: the Metric takes none, or not that far ahead. */
+function futureRefusal(metric: Metric, named: string): string {
+  return metric.accepts_future ? `${named} is more than ${FORECAST_PERIODS} ${metric.period}s ahead.` : `${named} is in the future.`;
+}
+
 function breakdownWords(breakdown: { rows: BreakdownInput[]; total: number | null }, rowsSum: number, fv: (v: number) => string): string {
   const off = breakdown.total !== null && Math.abs(rowsSum - breakdown.total) > Math.abs(breakdown.total) * 0.001;
   return ` With a breakdown of ${breakdown.rows.length} rows.${off ? ` The rows add up to ${fv(rowsSum)}, the total says ${fv(breakdown.total!)}; the total counts.` : ""}`;

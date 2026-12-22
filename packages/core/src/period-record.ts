@@ -9,6 +9,8 @@ import { allRows, getMetrics, getSeriesOf, heldPeriods } from "./workspace-data"
 import { openRows } from "./sealed-columns";
 import { yearStartOf } from "./fiscal-year";
 import { periodStart } from "./periods";
+import { workspaceToday } from "./workspace-clock";
+import { isForecastValue } from "./forecasts";
 import { SOURCE_LABEL } from "./format";
 import { fillInOffer, type FillInOffer } from "./fill-in-offer";
 import type { Action, Metric, PeriodStateName } from "./types";
@@ -49,6 +51,8 @@ export type PeriodRecord = {
   period: string;
   /** The value now, null while there is none. */
   value: number | null;
+  /** The value was given before the period began, which is not over yet (GLOSSARY: Forecast). */
+  forecast?: true;
   /** The value it was submitted as when a Correction replaced it. */
   originalValue: number | null;
   /** Where the period is in its Workflow; null for a Metric without one, or before it started. */
@@ -111,7 +115,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   if (periodStart(period, metric.period, yearStart) !== period) return null;
 
   const [{ data: obsAll }, historyAll, { data: stateRow }, { data: actionRows }, { data: auditRows }, fillIn, sent] = await Promise.all([
-    db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, source, original_value, original_value_sealed, imported, created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at").order("id"),
+    db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, source, original_value, original_value_sealed, imported, created_at, given_ahead").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at").order("id"),
     // What each value was before it was replaced or added to (GLOSSARY: Superseded Value), in the order it happened.
     allRows<Record<string, unknown>>((from, to) => db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by, source, recorded_at, superseded_at, change").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id").range(from, to)),
     db().from("period_states").select("row_key, state, note, updated_at, so_far").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).maybeSingle().then(async (r) => ({ data: r.data ? (await openRows("period_states", ws, [r.data]))[0] : null })),
@@ -276,5 +280,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   // A Derived Metric has no values of its own: its value for the period is computed from its inputs.
   if (metric.formula) value = (await getSeriesOf(ws, metrics, [metric.id]))[metric.slug]?.find((p) => p.period === period)?.value ?? null;
   const { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position } = metric;
-  return { metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note, steps, threads, fillIn };
+  const newest = obs[obs.length - 1] as { given_ahead?: boolean } | undefined;
+  const forecast = newest?.given_ahead === true && isForecastValue({ given_ahead: true, period_start: period }, span, await workspaceToday(ws));
+  return { ...(forecast ? { forecast: true as const } : {}), metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note, steps, threads, fillIn };
 }

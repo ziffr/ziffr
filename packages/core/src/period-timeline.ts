@@ -259,7 +259,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
 
   const [{ data: prompts }, { data: valueRows }, { data: actions }, { data: states }, { data: tasks }] = await Promise.all([
     db().from("prompts").select("id, metric_id, submitter_id, sent_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("sent_at").order("id"),
-    db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("created_at").order("id"),
+    db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).eq("given_ahead", false).order("created_at").order("id"),
     db().from("actions").select("id, metric_id, asker_id, assignee_id, read_group_id, purpose, kind, question, created_at, workspace_id, moved_from, moved_by").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("id"),
     db().from("period_states").select("metric_id, state, updated_at, approval_action_id").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period),
     // The Workflow's Checklist Tasks of the period: no Metric, so they are found by their Workflow.

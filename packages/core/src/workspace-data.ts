@@ -1,5 +1,6 @@
 // Data of one Workspace (GLOSSARY: Metric, Observation, Action, Target Series, Projection, Breakdown). Every loader
 // takes the workspace and reads nothing outside it; what a person may see is decided in access.ts.
+import { holdsForecast, isForecastValue } from "./forecasts";
 import { db } from "./db";
 import { withoutRound } from "./approval-takers";
 import { openRow, openRows } from "./sealed-columns";
@@ -91,9 +92,10 @@ async function valuesRead(ws: string, { data, error }: { data: unknown; error: {
  * both included), ordered by Metric, then period. One answer from the database, so no row limit cuts it.
  * SECURITY (AGENTS.md rule 3, spec 0107): a period waiting for approval, or rejected, has NO number here, so no chart,
  * Derived Metric, Total, Method, Snapshot, export, API or MCP answer can carry a value nobody has vouched for. `withHeld`
- * is for the few readers that must see it (listed in held-readers.test.ts), each saying why at its call. */
-export async function getLatestObservations(ws: string, filter: { metricIds?: number[]; from?: string | null; to?: string | null; withHeld?: boolean } = {}): Promise<Observation[]> {
-  return valuesRead(ws, await db().rpc("latest_observations", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true }));
+ * is for the few readers that must see it (listed in held-readers.test.ts), each saying why at its call.
+ * A forecast (spec 0131) is left out too: `withForecasts` is for readers that show it marked (`forecast`), never as an actual. */
+export async function getLatestObservations(ws: string, filter: { metricIds?: number[]; from?: string | null; to?: string | null; withHeld?: boolean; withForecasts?: boolean } = {}): Promise<Observation[]> {
+  return valuesRead(ws, await db().rpc("latest_observations", { p_workspace: ws, p_metric_ids: filter.metricIds ?? null, p_from: filter.from ?? null, p_to: filter.to ?? null, p_with_held: filter.withHeld === true, p_with_forecasts: filter.withForecasts === true }));
 }
 
 /** The latest value of each of a Metric's last `points` periods, for lists with a trend line. A period waiting for
@@ -116,7 +118,15 @@ export async function getLastValues(ws: string, metricId: number, n: number, opt
   const held = opts.forGuest ? await heldPeriods(ws, metricId) : null;
   const { data } = await db().from("observations").select("*").eq("workspace_id", ws).eq("metric_id", metricId)
     .order("period_start", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(n);
-  return (await openObservations(ws, data, true)).filter((o) => !held?.has(o.period_start)).reverse();
+  const marked = await forecastIds(ws, metricId, data ?? []);
+  return (await openObservations(ws, data, true)).filter((o) => !held?.has(o.period_start)).map((o) => (marked.has(o.id) ? { ...o, forecast: true } : o)).reverse();
+}
+
+/** Which of these rows of one Metric are forecasts today; the Metric is only read where a row was given ahead. */
+export async function forecastIds(ws: string, metricId: number, rows: readonly Record<string, unknown>[]): Promise<Set<unknown>> {
+  if (!rows.some((r) => r.given_ahead === true)) return new Set();
+  const [{ data: metric }, today] = await Promise.all([metricRow(ws, metricId), workspaceToday(ws)]);
+  return new Set(rows.filter((r) => metric && isForecastValue(r as { given_ahead?: unknown; period_start: string }, metric.period, today)).map((r) => r.id));
 }
 
 /** The periods of one Metric that wait for approval or were rejected: their values stay in the record, and in no number. */
@@ -302,4 +312,19 @@ export function memberRows(ws: string, strict = false) {
     const q = db().from("memberships").select("user_id, role, workspace_id").eq("workspace_id", ws).order("user_id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
   });
+}
+
+/** The forecasts (GLOSSARY: Forecast, spec 0131) among these Metrics' series: the periods a forecast goes into, their own
+ * or, for a Derived Metric or Total, one it is worked out from, with the value they make, each point marked. Kept apart
+ * from `getSeriesOf`, so nothing takes one for an actual. `reader` as there. */
+export async function getForecastSeries(ws: string, metrics: Metric[], ids: number[], reader?: TotalsReader): Promise<Record<string, Point[]>> {
+  const wanted = withInputs(metrics, ids);
+  if (!metrics.some((m) => wanted.includes(m.id) && m.accepts_future)) return {};
+  const values = await getLatestObservations(ws, { metricIds: wanted, withForecasts: true });
+  const periods = values.filter((o) => o.forecast).map((o) => o.period_start);
+  if (!periods.length) return {};
+  const [targets, totals, yearStart, today] = await Promise.all([formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined, yearStartOf(ws), workspaceToday(ws)]);
+  const series = buildSeries(metrics, values, targets, totals, yearStart, today);
+  const asked = metrics.filter((m) => ids.includes(m.id));
+  return Object.fromEntries(asked.map((m) => [m.slug, (series[m.slug] ?? []).filter((p) => holdsForecast(p.period, m.period, periods)).map((p) => ({ ...p, forecast: true }))]));
 }

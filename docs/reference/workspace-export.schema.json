@@ -289,6 +289,10 @@
         "hidden": {
           "type": "boolean",
           "description": "The Metric is hidden from lists (a Hidden Metric): it is left out of lists and pickers and still takes values and can be used in calculations. A display setting, not a permission. Left out when it is not hidden, as in a file written before this existed."
+        },
+        "acceptsFuture": {
+          "type": "boolean",
+          "description": "The Metric takes values for periods not yet begun (its forecasts). Left out when it does not."
         }
       },
       "required": [

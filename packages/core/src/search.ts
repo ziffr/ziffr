@@ -6,6 +6,7 @@
 // a word used only on hidden Metrics answers exactly as a word nobody uses.
 // Metric names may be sealed (spec 0028, step 2): this searches the visible list in the app, after the core has opened
 // the names, never in the database, so it works the same sealed or plain.
+import { latestPeriodTaken } from "./forecasts";
 import { assertScope, type Actor, type KeyActor } from "./actor";
 import { getGroups, visibleMetricIds, visibleSight, visibleToPrograms } from "./access";
 import { yearStartOf } from "./fiscal-year";
@@ -152,7 +153,7 @@ function resultsFor(visible: readonly Metric[], q: SearchQuery, yearStart: YearS
   for (const m of byName) {
     for (const p of q.periods) {
       const period = periodFor(m, p.span, p.start, yearStart);
-      if (period === null || period > periodStart(today, m.period, yearStart)) continue;
+      if (period === null || period > latestPeriodTaken(m, periodStart(today, m.period, yearStart))) continue;
       if (periodResults.some((r) => r.kind === "period" && r.slug === m.slug && r.period === period)) continue;
       periodResults.push({ kind: "period", slug: m.slug, name: m.name, archived: Boolean(m.archived_at), period, label: periodLabel(period, m.period, yearStart) });
     }

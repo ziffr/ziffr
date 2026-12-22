@@ -9,7 +9,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { canReadThread, deckMetricIds, expandGroupShares, objectRoles, visibleMetricIdsFrom, withEveryone } from "./visibility";
 import { cleanLogo } from "./theme-look";
 import { withCurrentFonts } from "./themes";
-import { allRows, heldPeriods, memberRows, mustRead, STRICT_WORDS, getActions, getAllSeries, getBreakdowns, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
+import { allRows, heldPeriods, memberRows, mustRead, STRICT_WORDS, getActions, getAllSeries, getBreakdowns, getForecastSeries, getMetrics, getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
 import { Forbidden, type Actor } from "./actor";
 import { peopleIn, peopleToHide } from "./submissions";
 import { nameHider } from "./hide-names";
@@ -494,6 +494,14 @@ async function allSeriesRead(actor: Actor, opts: { points?: number; slugs?: read
  * sees the Metric: the page asks visibleMetricIds before it shows a number. */
 export async function metricSeriesFor(actor: Actor, slug: string) {
   return allSeriesFor(actor, { slugs: [slug] });
+}
+
+/** The forecasts (GLOSSARY: Forecast) of one Metric, for its chart: none unless the person sees the Metric. */
+export async function forecastsFor(actor: Actor, slug: string): Promise<Point[]> {
+  const metrics = await getMetrics(actor.workspaceId);
+  const metric = metrics.find((m) => m.slug === slug);
+  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) return [];
+  return (await getForecastSeries(actor.workspaceId, metrics, [metric.id]))[slug] ?? [];
 }
 
 /** What sharing these metrics would show each person or Group that they cannot see on their own: they don't

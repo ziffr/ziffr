@@ -99,6 +99,8 @@ export type AnswerContext = {
   yearStart: YearStart;
   /** The first day of the period the Prompt asked for, when the answer is a reply to one. */
   promptPeriod?: string | null;
+  /** The latest period a value may name: later than the running one where the Metric accepts future periods. */
+  latestPeriod?: string;
   /** The Workspace's Answer Languages, the languages period words are tried in; English and German when not given. */
   languages?: readonly string[];
   /** Whether a date such as "11/12" puts the month first, as in the US; day first otherwise. */
@@ -176,7 +178,7 @@ export function readAnswer(text: string, ctx: AnswerContext): AnswerReading {
     const fy = new Set(wordsFor(languages).flatMap((l) => l.byHand.fiscalYear.map((w) => w.toLowerCase())));
     if (attached && !fy.has(attached[1].toLowerCase())) return { ok: false, reason: "year_or_value", named, year: attached[2] };
     if (ctx.promptPeriod && period !== ctx.promptPeriod) return { ok: false, reason: "other_period", named, period, promptPeriod: ctx.promptPeriod };
-    if (!ctx.promptPeriod && period > current) return { ok: false, reason: "future_period", named, period };
+    if (!ctx.promptPeriod && period > (ctx.latestPeriod ?? current)) return { ok: false, reason: "future_period", named, period };
   }
 
   // 3. The value is what is left: exactly one number.

@@ -5,7 +5,8 @@ import { getLastValues } from "@/lib/data";
 /** The last twelve periods' check-ins, oldest first, the latest of a period winning; null where none are wanted (not a Rating, or not the Overview). */
 export async function ratingCheckIns(metricId: number, rating: boolean, tab: string): Promise<{ period: string; value: number }[] | null> {
   if (!rating || tab !== "overview") return null;
-  const rows = await getLastValues(metricId, 12);
+  // A forecast (spec 0131) is no check-in yet.
+  const rows = (await getLastValues(metricId, 12)).filter((r) => !r.forecast);
   return [...new Map(rows.map((o) => [o.period_start, { period: o.period_start, value: o.value }])).values()];
 }
 

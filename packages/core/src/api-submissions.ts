@@ -35,7 +35,7 @@ export const REFUSED: Record<string, string> = {
   rejected_period_condensed: "This period was condensed; it takes no more values.",
   rejected_raw_allowance: RAW_ALLOWANCE_WORDS,
   rejected_source: "This Metric does not take values from the API.",
-  rejected_period: "That is not the first day of one of this Metric's periods, or it is in the future.",
+  rejected_period: "That is not the first day of one of this Metric's periods, or it is further ahead than this Metric takes values for.",
   rejected_no_value: "The value is not a number.",
   rejected_rate_limited: "Too many values were sent today to take another. Try again later.",
   rejected_breakdown: "The breakdown's rows cannot stand as they were given (a parent that is no row, a row that is a part of itself, or too many rows or levels).",

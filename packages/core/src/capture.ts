@@ -15,6 +15,7 @@
 // is asked which period only about one they were asked for themselves.
 // Security: the message and the pick are untrusted. The message's length is bounded before anything reads it, the
 // values in it are counted before any is recorded, and neither is ever part of a query.
+import { latestPeriodTaken } from "./forecasts";
 import { parseISO } from "date-fns";
 import { visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
@@ -260,7 +261,7 @@ export async function captureHeld(actor: Actor, input: CaptureInput, effects: Su
     if (chosen !== undefined) {
       const first = typeof chosen === "string" && /^\d{4}-\d{2}-\d{2}$/.test(chosen) && !Number.isNaN(parseISO(chosen).getTime()) && periodStart(chosen, metric.period, yearStart) === chosen;
       if (!first) return ask("no_such_period", fit.period ? [fit.period] : []);
-      if (chosen > current) return ask("future_period", fit.period ? [fit.period] : []);
+      if (chosen > latestPeriodTaken(metric, current)) return ask("future_period", fit.period ? [fit.period] : []);
       // The message's own period stands: a pick that differs is two periods.
       if (fit.period && fit.period !== chosen) return ask("several_periods", [fit.period]);
     } else if (!fit.period) {

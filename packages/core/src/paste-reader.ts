@@ -3,6 +3,7 @@
 // runs for the preview and for the recording, and for a dropped file's rows later. Nothing here knows who pastes:
 // the caller passes only the Metrics the person may see, so a name that matches none is "not a Metric you can see
 // here" whether it exists or not. Periods are read by the core's period words, numbers by its one reader.
+import { latestPeriodTaken } from "./forecasts";
 import { parseISO } from "date-fns";
 import type { NumberStyle } from "./number-style";
 import { DEFAULT_ANSWER_LANGUAGES, findPeriodWords, readNumber } from "./numbers";
@@ -28,7 +29,7 @@ export type GridProblem = "empty" | "too_large" | "not_cells";
 export type PasteLayout = "wide" | "wide_transposed" | "long" | "one_metric";
 
 /** What the reader needs to know of a Metric the person may see. */
-export type PasteMetric = { id: number; slug: string; name: string; period: Period; unit: string; format: Format };
+export type PasteMetric = { id: number; slug: string; name: string; period: Period; unit: string; format: Format; accepts_future?: boolean };
 
 /** What a paste is read with: the Workspace's Number Style, Fiscal Year and Answer Languages, today, the Metrics the
  * person may see, the Metric the page was opened for (for a two-column paste), and a layout the person picked. */
@@ -314,7 +315,7 @@ function periodFor(cell: string, m: PasteMetric, ctx: PasteContext): { period: s
   if (!read || read.start === null) return { problem: { reason: "not_a_period", text: cell } };
   if (read.span !== m.period && read.span !== "day") return { problem: { reason: "other_length", text: cell, span: read.span } };
   const period = periodStart(parseISO(read.start), m.period, ctx.yearStart);
-  if (period > periodStart(parseISO(ctx.today), m.period, ctx.yearStart)) return { problem: { reason: "future_period", text: cell } };
+  if (period > latestPeriodTaken(m, periodStart(parseISO(ctx.today), m.period, ctx.yearStart))) return { problem: { reason: "future_period", text: cell } };
   return { period };
 }
 
