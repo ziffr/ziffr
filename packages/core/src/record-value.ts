@@ -57,9 +57,13 @@ export type ForecastRow = { given_ahead?: boolean; original_value?: unknown; ori
 export async function isOpenForecast(workspaceId: string, metric: Pick<Metric, "id" | "period">, period: string, latest: ForecastRow | null): Promise<boolean> {
   if (!latest?.given_ahead || (latest.original_value ?? latest.original_value_sealed ?? null) !== null) return false;
   if (!isForecastValue({ given_ahead: true, period_start: period }, metric.period, await workspaceToday(workspaceId))) return false;
-  const { count, error } = await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("purpose", "approval");
+  // A Correction kept as its own row (beside the forecast) leaves no original on any value: its live Raw Record tells.
+  const [approvals, corrections] = await Promise.all([
+    db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("purpose", "approval"),
+    db().from("raw_records").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").eq("source", "correction"),
+  ]);
   // Unread: the rule applies, which never replaces more than it may.
-  return !error && !count;
+  return !approvals.error && !corrections.error && !approvals.count && !corrections.count;
 }
 
 type Stored = { id: number; value?: unknown; value_sealed?: unknown; entered_by?: string | null; submitter_id?: string | null } & ForecastRow;

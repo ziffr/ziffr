@@ -6,6 +6,7 @@ import { db } from "./db";
 import { updateMetricDetails } from "./metrics";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { recordOwnValue } from "./record-own-value";
+import { addCorrectedValue } from "./replace-value";
 import type { SubmissionEffects } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
 import { getLatestObservations } from "./workspace-data";
@@ -70,6 +71,16 @@ describe("forecasts", () => {
     await record("9", 0).then((r) => expect(r).toMatchObject({ ok: false }), () => {});
     expect((await valuesOf(m.id)).length).toBe(1);
     expect((await getLatestObservations(w.id, { metricIds: [m.id], withForecasts: true })).map((o) => o.value)).toEqual([how === "corrected" ? 6 : 5]);
+  });
+
+  it("no longer replaces a figure corrected by a value of its own beside the forecast", async () => {
+    const { w, sara, ann, m, record } = await setUp();
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
+    await db().from("metrics").update({ submission_rule: "keep_both" }).eq("id", m.id).throwOnError();
+    await record("5", 1);
+    await addCorrectedValue({ workspaceId: w.id, metricId: m.id, period: ahead(1) }, 6, ann, false);
+    await record("9", 1);
+    expect((await valuesOf(m.id)).length).toBe(3);
   });
 
   it("can only be switched on by someone who may edit the Metric", async () => {
