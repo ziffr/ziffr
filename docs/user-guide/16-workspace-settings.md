@@ -35,7 +35,7 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Audit log** | Owners and Admins | Below |
 | **Workspace Export** | The Owner | Below |
 
-**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connections](#connections). Your own Access Keys are under **Your settings**. Each Feed has a checkbox, **Feed wins over other channels**, on by default: see [When a person and a Feed disagree](04-connecting.md#feeds-numbers-from-other-systems).
+**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connections](#connections). Your own Access Keys are under **Your settings**. Each Feed has a field, **How often it runs** (every hour, every day, every few days or on chosen weekdays, at a time and in a time zone; once a day at 06:00 until you change it), and a checkbox, **Feed wins over other channels**, on by default: see [When a person and a Feed disagree](04-connecting.md#feeds-numbers-from-other-systems).
 
 On a phone these pages are listed under **More** in the bar at the bottom, and the Ziffr wordmark at the top leads home.
 

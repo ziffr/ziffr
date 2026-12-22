@@ -212,7 +212,7 @@ A message from a signed-in person to the Ziffr team, on hosted Ziffr only: a kin
 _Avoid_: Ticket, support request, report, review
 
 **Feed**:
-A program outside Ziffr that brings in values for some metrics from another system, such as a CRM or a data warehouse. It belongs to the Workspace, not to a person, and only Owners and Admins create one. It is a Submitter of its own, uses a Feed Key, is never sent Prompts, and keeps working when the person who created it leaves. Ziffr never runs its code or holds its credentials for the other system. An n8n or Zapier flow that sends values is an automation, never a Workflow.
+A program outside Ziffr that brings in values for some metrics from another system, such as a CRM or a data warehouse. It belongs to the Workspace, not to a person, and only Owners and Admins create one. It is a Submitter of its own, uses a Feed Key, is never sent Prompts, and keeps working when the person who created it leaves. Ziffr never runs its code or holds its credentials for the other system. An n8n or Zapier flow that sends values is an automation, never a Workflow. A Feed has a **schedule** (how often its automation sends: every hour, every day, every few days or on chosen weekdays, at a time and in a time zone; once a day at 06:00 until set), written into the file an Automation Template downloads.
 _Avoid_: Integration, sync, pipeline, connector, workflow
 
 **Import**:
