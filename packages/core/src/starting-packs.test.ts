@@ -100,7 +100,7 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack("sales-forecast.pack.json"));
     if (!res.ok) throw new Error("does not pass");
     expect(res.pack.contents.metrics!.flatMap((e) => (e.comesFrom ? [[e.key, e.comesFrom.by, e.comesFrom.system ?? ""]] : []))).toEqual([["commit", "person", ""], ["best-case", "person", ""], ["closed-quarter", "system", "CRM"], ["pipeline", "system", "CRM"]]);
-    for (const template of ["hubspot-forecast", "salesforce-forecast", "pipedrive-forecast"]) expect(res.pack.feeds!.find((f) => f.template === template)?.fills, template).toEqual(["closed-quarter", "pipeline"]);
+    for (const template of ["hubspot-forecast", "salesforce-forecast", "pipedrive-forecast", "zoho-forecast"]) expect(res.pack.feeds!.find((f) => f.template === template)?.fills, template).toEqual(["closed-quarter", "pipeline"]);
   });
 
   it("Sales forecast makes four figures for each salesperson and adds each up to the team's, the quota from the salespeople's targets", () => {

@@ -1,6 +1,6 @@
-# CRM sales forecast templates: what the four have in common
+# CRM sales forecast templates: what the five have in common
 
-Four [Automation Templates](../../GLOSSARY.md) send the weekly figures of the **Sales forecast** Pack from a CRM into Ziffr through a [Feed](../guides/feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md) [Pipedrive](pipedrive-forecast-feed.md) and [Attio](attio-forecast-feed.md). You import one into your own n8n. Ziffr never runs it and never holds your CRM login. This page says what they send and when; each CRM's page says how to set it up.
+Five [Automation Templates](../../GLOSSARY.md) send the weekly figures of the **Sales forecast** Pack from a CRM into Ziffr through a [Feed](../guides/feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md), [Pipedrive](pipedrive-forecast-feed.md), [Attio](attio-forecast-feed.md) and [Zoho CRM](zoho-forecast-feed.md). You import one into your own n8n. Ziffr never runs it and never holds your CRM login. This page says what they send and when; each CRM's page says how to set it up.
 
 **Attio is the exception:** its template is not weekly. It sends the figures of the running quarter as they stand now, every day and after a change, to a Feed set to State, with more figures (lost, worst case, next quarter, the year). Read [its page](attio-forecast-feed.md) instead of the weeks and reruns below.
 
@@ -23,6 +23,7 @@ Only a Metric's slug, the week and a number are sent to Ziffr: no deal, company,
 | Salesforce | Totals and counts for each owner id and forecast category. No single opportunity. |
 | Attio | **Whole deals** of the stages you named, since its query cannot be cut down: name, company, every attribute. They may hold personal data. The exchange rates service is asked for currency codes only. |
 | Pipedrive | **Whole deals**, since its list cannot be cut down: title, the ids of the person and organisation, custom fields and the rest. They may hold personal data. |
+| Zoho CRM | Totals and counts for each owner id (and currency, if you name one). No single deal. |
 
 n8n keeps what a run read: see [What n8n keeps](#what-n8n-keeps).
 
@@ -83,7 +84,7 @@ By default n8n may save each run with everything its nodes received, and whoever
 - A locked week takes no value: it goes to the Metric's owner as a proposed Correction.
 - A value Ziffr refuses fails the run, so n8n shows it.
 
-## Limits of all four
+## Limits of all five
 
 - **Read only.** The templates never write to the CRM.
 - **Past weeks are not filled.** For history, type or [paste](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet) it.

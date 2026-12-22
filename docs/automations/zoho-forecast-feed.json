@@ -1,0 +1,819 @@
+{
+  "name": "Zoho CRM forecast to Ziffr (values)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Zoho CRM forecast to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your Zoho data-centre address, your time zone, the names of your won and lost stages and which Metric each figure is for.\n2. Add the credentials: Zoho OAuth2 on the read nodes, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every Monday at 12, for the week that has just ended (UTC).\n\nDeal totals, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Zoho CRM has no forecast category that maps to commit or best case, so there are none.\n\nSalespeople with Metrics of their own go in the node \"Owners\". Pipeline, commit and best case are what the CRM says at the moment of the run and are sent only on a Monday or Tuesday.",
+        "width": 460,
+        "height": 420
+      },
+      "id": "120cb050-7ec4-5f33-a780-0337669cb158",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -500
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 12
+            }
+          ]
+        }
+      },
+      "id": "26702f97-c706-5f2c-8255-36bc160666d3",
+      "name": "Mondays at 12",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "248bf67e-2f3e-5d63-b73d-585dff180e5b",
+              "name": "ziffrUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "68fdeff8-339a-5018-b140-95096cf0a8e2",
+              "name": "zohoApiDomain",
+              "value": "https://REPLACE-WITH-YOUR-ZOHO-API-ADDRESS-SUCH-AS-www.zohoapis.eu",
+              "type": "string"
+            },
+            {
+              "id": "4e7ff498-ff9e-52e7-857f-83798f2b1ab0",
+              "name": "currency",
+              "value": "REPLACE-WITH-THE-CURRENCY-CODE-OR-LEAVE-EMPTY-FOR-ONE-CURRENCY",
+              "type": "string"
+            },
+            {
+              "id": "c66f7b44-8cf7-543b-b397-7403e6487bfd",
+              "name": "wonStages",
+              "value": "REPLACE-WITH-THE-WON-STAGES-OR-LEAVE-TO-USE-Closed Won",
+              "type": "string"
+            },
+            {
+              "id": "49e12a2e-f562-5333-bdc3-54d0bed095ac",
+              "name": "lostStages",
+              "value": "REPLACE-WITH-THE-LOST-STAGES-OR-LEAVE-TO-USE-Closed Lost,Closed Lost to Competition",
+              "type": "string"
+            },
+            {
+              "id": "e5b73050-8848-53af-83be-e65ba17f605c",
+              "name": "timeZone",
+              "value": "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin",
+              "type": "string"
+            },
+            {
+              "id": "623655d5-92dd-50b0-b273-a47307746796",
+              "name": "closedMetric",
+              "value": "REPLACE-WITH-THE-CLOSED-THIS-QUARTER-METRIC-SLUG-OR-EMPTY",
+              "type": "string"
+            },
+            {
+              "id": "91ae228a-f6f6-50bc-adbf-9d05725b7b0f",
+              "name": "pipelineMetric",
+              "value": "REPLACE-WITH-THE-PIPELINE-VALUE-METRIC-SLUG-OR-EMPTY",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "includeBinary": true
+        }
+      },
+      "id": "b594a110-bd61-564e-9199-42162613209c",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1d686dad-712b-59e0-ad21-5ab704fd65ea",
+      "name": "What is filled",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// OWNERS: the one table to edit if salespeople have Metrics of their own, as the Sales forecast Pack makes them (its\n// team figures are Totals, which take no values: leave the team's settings empty). Leave the list empty to send the\n// team's figures only.\n// One line per salesperson:\n//   owner     Zoho's user id of the deal owner (Owner), a long number\n//   others    the slug of that person's Metric (the last part of the Metric's address in Ziffr). Leave one out, or\n//             empty, to send nothing for it.\n// Owner ids stay in n8n: Ziffr is sent only a slug, a week and a number.\nconst OWNERS = [\n  // { owner: '5725767000000123456', closed: 'closed-this-quarter-ana', pipeline: 'pipeline-value-ana' },\n];\nreturn [{ json: { owners: OWNERS } }];\n"
+      },
+      "id": "b8feaa11-3003-5153-a79b-a08118cf6c6b",
+      "name": "Owners",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Which week, and which quarter (the CRM forecast templates share this node). The figures are for the week that ended\n// last (Monday to Sunday, as Ziffr counts weeks) in the time zone of the Settings node. The quarter is the one that\n// week starts in, counted from the month your Workspace's year starts in, which Ziffr says (\"What is filled\").\n//  - Pipeline, commit and best case are what the CRM says at the moment of the run, so they are sent only when the run is\n//    on Monday or Tuesday: a later run never files today's pipeline under last week. Closed this quarter is read by the\n//    close date, so it can be sent on any day.\n//  - A week Ziffr still counts as running (it counts days on its own server, normally in UTC) is not sent: it would not\n//    count as past, and a second run could then replace it.\nconst DAY = 86400000;\nconst s = $('Settings').first().json;\nconst zone = String(s.timeZone ?? '').trim();\nlet clock;\ntry {\n  if (zone === '') throw new Error('empty');\n  clock = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });\n} catch {\n  throw new Error('Settings: timeZone is not a time zone. Write it like Europe/Berlin, America/New_York or UTC.');\n}\n// The time of day a clock in that zone shows at an instant, written as if it were UTC.\nconst wall = (at) => {\n  const p = Object.fromEntries(clock.formatToParts(new Date(at)).map((x) => [x.type, Number(x.value)]));\n  return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);\n};\n// The instant a day begins in that zone (asked twice, since the clocks may change in between).\nconst startOfDay = (day) => {\n  const guess = day - (wall(day) - day);\n  return day - (wall(guess) - guess);\n};\nconst iso = (day) => new Date(day).toISOString().slice(0, 10);\n\nconst today = Math.floor(wall(Date.now()) / DAY) * DAY;\nconst sinceMonday = (new Date(today).getUTCDay() + 6) % 7;\nconst weekFirst = today - (sinceMonday + 7) * DAY;\nconst period = iso(weekFirst);\n\nconst overview = $('What is filled').first().json;\nconst yearStart = overview.year_start_month;\nif (!Number.isInteger(yearStart) || yearStart < 1 || yearStart > 12) throw new Error('Ziffr did not say which month your year starts in; check the Ziffr address and the Feed Key. No figure was sent.');\nconst first = new Date(weekFirst);\nconst into = (first.getUTCMonth() - (yearStart - 1) + 12) % 12;\nconst quarterFirst = Date.UTC(first.getUTCFullYear(), first.getUTCMonth() - (into % 3), 1);\nconst next = new Date(quarterFirst);\nconst quarterEnd = Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 3, 1);\n// Deals won count up to the end of the week, but never past the quarter the week belongs to.\nconst wonLast = Math.min(weekFirst + 6 * DAY, quarterEnd - DAY);\n\n// Every Metric named here must be weekly, and the week must be over for Ziffr too.\nconst named = new Set(['closedMetric', 'pipelineMetric', 'commitMetric', 'bestCaseMetric'].map((k) => String(s[k] ?? '').trim()));\nfor (const line of [].concat($('Owners').first().json.owners ?? [])) for (const v of Object.values(line ?? {})) named.add(String(v).trim());\nconst listed = overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nfor (const m of listed.filter((x) => named.has(x.slug))) {\n  if (m.period !== 'week') throw new Error('The Metric ' + m.slug + ' is not weekly. These figures are weekly: use weekly Metrics. No figure was sent.');\n  if (typeof m.current === 'string' && m.current <= period) throw new Error('Ziffr still counts the week of ' + period + ' as running (it counts days in its server\\'s time, normally UTC). Run this later on Monday, after 00:00 UTC. No figure was sent.');\n}\n// The Zoho login is sent to this address, so only a Zoho one is taken.\nif (!/^https:\\/\\/www\\.zohoapis\\.(com|eu|in|com\\.au|jp|ca|com\\.cn|sa)\\/?$/.test(String(s.zohoApiDomain ?? '').trim())) throw new Error('Settings: zohoApiDomain is the address of your Zoho data centre, such as https://www.zohoapis.com, https://www.zohoapis.eu or https://www.zohoapis.in.');\n\nreturn [{ json: {\n  period,\n  quarterFirst: iso(quarterFirst),\n  quarterLast: iso(quarterEnd - DAY),\n  wonLast: iso(wonLast),\n  // The same bounds as instants, for a CRM that keeps dates with a time of day.\n  fromMs: startOfDay(quarterFirst),\n  wonBeforeMs: startOfDay(wonLast + DAY),\n  beforeMs: startOfDay(quarterEnd),\n  changedSince: new Date(startOfDay(quarterFirst) - DAY).toISOString().slice(0, 19) + 'Z',\n  snapshot: sinceMonday <= 1,\n} }];\n"
+      },
+      "id": "32ba2244-e5f0-56c2-b4cf-4c23c292e3e4",
+      "name": "Week",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zoho CRM: the two COQL questions, written here from the dates the node \"Week\" worked out and the stage names of the\n// Settings. Only checked words go into a question: nothing typed into the Settings is put in as it is.\nconst s = $('Settings').first().json;\nconst week = $('Week').first().json;\nconst WORD = /^[\\p{L}\\p{N} _&.\\/()-]{1,60}$/u;\nconst stages = (value, where, fallback) => {\n  const v = String(value ?? '').trim();\n  const list = (v === '' || v.startsWith('REPLACE-WITH-') ? fallback : v).split(',').map((x) => x.trim()).filter(Boolean);\n  for (const x of list) if (!WORD.test(x)) throw new Error('Settings: ' + where + ' is a list of stage names separated by commas (letters, digits and spaces).');\n  return list;\n};\nconst won = stages(s.wonStages, 'wonStages', 'Closed Won');\nconst lost = stages(s.lostStages, 'lostStages', 'Closed Lost,Closed Lost to Competition');\nconst quoted = (list) => list.map((x) => \"'\" + x + \"'\").join(', ');\nconst currency = String(s.currency ?? '').trim().replace(/^REPLACE-WITH-[\\s\\S]*/, '');\nif (currency !== '' && !/^[A-Za-z]{3}$/.test(currency)) throw new Error('Settings: currency is the three letters of the currency your deals are in, such as EUR, or empty when your Zoho has one currency.');\nconst group = currency === '' ? 'Owner' : 'Owner, Currency';\nconst sums = 'select ' + group + ', SUM(Amount), COUNT(Amount) from Deals where ';\n// Zoho's COQL takes a range only as \"between 'from' and 'to'\"; two comparisons joined by and are a syntax error there.\nconst between = (to) => \"(Closing_Date between '\" + week.quarterFirst + \"' and '\" + week[to] + \"')\";\nreturn [{ json: {\n  won: sums + '(Stage in (' + quoted(won) + ')) and ' + between('wonLast') + ' group by ' + group,\n  open: sums + '(Stage not in (' + quoted([...won, ...lost]) + ')) and ' + between('quarterLast') + ' group by ' + group,\n} }];\n"
+      },
+      "id": "5a52d453-9e07-575a-ba7f-89e451b9b6dc",
+      "name": "Questions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ /^https:\\/\\/www\\.zohoapis\\.(com|eu|in|com\\.au|jp|ca|com\\.cn|sa)\\/?$/.test($('Settings').first().json.zohoApiDomain.trim()) ? $('Settings').first().json.zohoApiDomain.trim().replace(/\\/+$/, '') : '' }}/crm/v7/coql",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "zohoOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ select_query: $('Questions').first().json.won }) }}",
+        "options": {}
+      },
+      "id": "d3c2ce2c-9380-5eef-a602-3ab446aaf78e",
+      "name": "Read won totals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        200
+      ],
+      "credentials": {
+        "zohoOAuth2Api": {
+          "name": "Zoho account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ /^https:\\/\\/www\\.zohoapis\\.(com|eu|in|com\\.au|jp|ca|com\\.cn|sa)\\/?$/.test($('Settings').first().json.zohoApiDomain.trim()) ? $('Settings').first().json.zohoApiDomain.trim().replace(/\\/+$/, '') : '' }}/crm/v7/coql",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "zohoOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ select_query: $('Questions').first().json.open }) }}",
+        "options": {}
+      },
+      "id": "8990d448-fcae-5da6-9865-d5b0756720e6",
+      "name": "Read open totals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        400
+      ],
+      "credentials": {
+        "zohoOAuth2Api": {
+          "name": "Zoho account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "numberInputs": 2
+      },
+      "id": "fc9b6ede-8857-5191-9d8d-49e84ba6aa74",
+      "name": "Totals read",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Zoho CRM -> Ziffr: the week's sales forecast figures. The first part of this node reads what Zoho CRM answered and makes\n// one plain line { owner, kind, amount, category } per deal that counts: kind is 'won' (this quarter, up to the week's end)\n// or 'open' (can still close this quarter), category '' , 'commit' or 'upside'. The next node gets the rows\n// { metric, period, value } and notes for the person running it, which may name owner ids and stay in n8n. Only the rows\n// are sent to Ziffr: no deal, name, email or owner id leaves n8n.\n// What is sent:\n//  - closed: the amounts won;  pipeline: the amounts open (those in the commit too, those won not);\n//  - Zoho CRM has no forecast category, so there is no commit or best case here;\n//  - the team's figures add up every owner; a line in Owners adds up that owner's deals only;\n//  - 0 is sent when the CRM showed deals and the figure's own deals add up to nothing. When it showed no deal at all\n//    (for the team, or for an owner of the table), nothing is sent: that is more often a missing right or a wrong id\n//    than a real nothing, and a missing value can be typed in, while a wrong 0 would stay.\nconst week = $('Week').first().json;\nconst lines = [];\nconst notes = [];\n// Zoho CRM: two grouped COQL queries (SUM ... GROUP BY Owner), so no deal is read, only totals per owner (and per currency\n// when the Settings name one). Closed this quarter counts a deal in a won stage by its Closing_Date; the pipeline counts\n// a deal in no won and no lost stage by its Closing_Date in the quarter. Zoho gives each total in the deal's own currency.\n// An owner is a Zoho user id, a long number; Zoho may hand it as { id, name }, only the id is used.\nconst ownerKey = (id) => String(id);\nconst currency = String($('Settings').first().json.currency ?? '').trim().replace(/^REPLACE-WITH-[\\s\\S]*/, '').toUpperCase();\nconst totalsOf = (node) => {\n  const answer = $(node).first().json;\n  // Zoho answers a query that finds nothing with 204 and no body, which n8n hands over as an empty item.\n  if (answer.data === undefined && Object.keys(answer).length === 0) return [];\n  if (!Array.isArray(answer.data)) throw new Error('Zoho CRM did not answer with totals (' + node + '). No figure was sent.');\n  if (answer.info && answer.info.more_records) throw new Error('Zoho CRM has more groups than one query hands out (' + node + '). No figure was sent.');\n  return answer.data;\n};\nconst others = new Set();\nconst take = (node, kind) => {\n  for (const r of totalsOf(node)) {\n    const amount = r['SUM(Amount)'] === null || r['SUM(Amount)'] === undefined ? 0 : Number(r['SUM(Amount)']);\n    if (!Number.isFinite(amount)) throw new Error('Zoho CRM gave a total that is not a number. No figure was sent.');\n    if (currency !== '' && amount !== 0 && String(r.Currency ?? '').toUpperCase() !== currency) others.add(String(r.Currency ?? '').slice(0, 3).toUpperCase() || 'none');\n    const owner = r.Owner !== null && typeof r.Owner === 'object' ? r.Owner.id : r.Owner;\n    lines.push({ owner: String(owner ?? ''), kind, amount, category: '' });\n  }\n};\ntake('Read won totals', 'won');\ntake('Read open totals', 'open');\nif (others.size) throw new Error('Some deals of this quarter are not in ' + currency + ' (' + [...others].slice(0, 10).join(', ') + '). This template adds up one currency only. No figure was sent.');\n\n// ---- the same for every CRM from here on ----\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst OWNER = /^[A-Za-z0-9-]{1,40}$/;\nconst FIGURES = ['closed', 'pipeline'];\nconst s = $('Settings').first().json;\nconst slugIn = (value, where, optional) => {\n  const v = String(value ?? '').trim();\n  // The commit and best case settings are optional: left as they came, they send nothing.\n  if (v === '' || (optional && v.startsWith('REPLACE-WITH-'))) return '';\n  if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty to skip that figure.');\n  return v;\n};\nconst used = new Set();\nconst once = (slug) => {\n  if (!slug) return slug;\n  if (used.has(slug)) throw new Error('The Metric ' + slug + ' is named twice (Settings or Owners); each figure needs its own. No figure was sent.');\n  used.add(slug);\n  return slug;\n};\nconst team = {};\nfor (const f of FIGURES) team[f] = once(slugIn(s[f + 'Metric'], 'Settings: ' + f + 'Metric', f === 'commit' || f === 'bestCase'));\n\nconst table = $('Owners').first().json.owners;\nif (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');\nconst seenOwners = new Set();\nconst people = table.map((line, i) => {\n  const where = 'Owners, line ' + (i + 1);\n  const owner = String(line?.owner ?? '').trim();\n  if (!OWNER.test(owner)) throw new Error(where + ': owner is not an owner id (letters and digits only, as the CRM shows it).');\n  const extra = Object.keys(line).filter((k) => k !== 'owner' && !FIGURES.includes(k));\n  if (extra.length) throw new Error(where + ': “' + extra[0].slice(0, 40) + '” is not known; a line takes owner, ' + FIGURES.join(', ') + '.');\n  if (seenOwners.has(ownerKey(owner))) throw new Error(where + ': the same owner appears twice.');\n  seenOwners.add(ownerKey(owner));\n  const slugs = {};\n  for (const f of FIGURES) slugs[f] = once(slugIn(line[f], where + ': ' + f, false));\n  return { owner, slugs };\n});\nif (used.size === 0) throw new Error('Name at least one Metric to fill, in the Settings node or in Owners.');\n\nconst sum = (list) => list.reduce((total, l) => total + l.amount, 0);\nconst figuresOf = (list) => {\n  const won = sum(list.filter((l) => l.kind === 'won'));\n  const open = list.filter((l) => l.kind === 'open');\n  return {\n    closed: won,\n    pipeline: sum(open),\n    commit: won + sum(open.filter((l) => l.category === 'commit')),\n    bestCase: won + sum(open.filter((l) => l.category !== '')),\n  };\n};\nconst rows = [];\nlet late = false;\nconst add = (slugs, list, nobody) => {\n  if (!Object.values(slugs).some(Boolean)) return;\n  if (list.length === 0) { notes.push({ why: nobody }); return; }\n  const values = figuresOf(list);\n  for (const f of FIGURES) {\n    if (!slugs[f]) continue;\n    if (f !== 'closed' && !week.snapshot) { late = true; continue; }\n    rows.push({ metric: slugs[f], period: week.period, value: Math.round(values[f] * 100) / 100 });\n  }\n};\nadd(team, lines, 'Zoho CRM showed no deal at all for this quarter: nothing is sent for the team (not 0). Check that the login may see the deals.');\nfor (const p of people) add(p.slugs, lines.filter((l) => ownerKey(l.owner) === ownerKey(p.owner)), 'Zoho CRM showed no deal of owner ' + p.owner + ' for this quarter: nothing is sent for them (not 0). Check the id.');\nif (late) notes.push({ why: 'Pipeline, commit and best case are what the CRM says today, so they are sent only on a Monday or Tuesday. Only closed this quarter was sent for the week of ' + week.period + '.' });\n// Ids only, to help fill the table: whose deals are in this read and have no line.\nconst unlisted = [...new Set(lines.map((l) => l.owner).filter((o) => o !== '' && !seenOwners.has(ownerKey(o))))].filter((o) => OWNER.test(o));\nif (unlisted.length) notes.push({ why: 'Owner ids with deals and no line in Owners (they count towards the team only): ' + unlisted.slice(0, 50).join(', ') + (unlisted.length > 50 ? ' and more' : '') });\nreturn [{ json: { rows, skipped: notes, none: 'Nothing was sent for the week of ' + week.period + '. ' + notes.map((n) => n.why).join(' ') } }];\n"
+      },
+      "id": "29065572-8b72-5aba-abdb-1dffebddd4cb",
+      "name": "Figures",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures alone, so a retried run records nothing twice.\n// Only { metric, period, value } leaves: no other field of a row is read.\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst overview = $('What is filled').first().json;\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.\n  const known = metricOf.get(metric);\n  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }\n  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  items.push(period === '' ? { metric, value: Number(raw) } : { metric, period, value: Number(raw) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst key = 'zoho-forecast-' + h.toString(36) + '-' + send.length;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
+      },
+      "id": "22fbca55-91cb-580f-948d-c08edd69101e",
+      "name": "Shape values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "01825284-0a70-5942-8527-150874e7d597",
+      "name": "Send to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// What now (spec 0043): decides what to do with Ziffr's answer to \"Send to Ziffr\", which keeps the whole answer (status, headers,\n// body) instead of failing on a bad status. The node \"Route\" after it sends the run on:\n//  - done:  Ziffr took the batch (2xx) and refused no value; \"Check the answers\" counts what happened;\n//  - wait:  not now; \"Wait to try again\" waits, then \"Send to Ziffr\" sends the same items with the same key;\n//  - stop:  the batch will not be taken as sent or a value was refused; \"Ziffr did not take the values\" says why;\n//  - lookup: the tries ran out; \"What Ziffr recorded\" asks GET /api/v1/idempotency/{key} first, so the error says how far Ziffr got.\n// The key is made once in \"Shape values\" and never changes for the same figures, so a try whose answer got lost records nothing twice.\nconst MAX_TRIES = 150; // about 24 hours: 30 s, 60 s, 120 s, 240 s, 480 s, then 10 minutes a try\nconst FIRST_WAIT = 30;\nconst LONGEST_WAIT = 600;\nconst CONFLICT_WAIT = 5; // a 409 `in_progress`: Ziffr's first call with this key still runs (or a dead one is taken over after 60 s of quiet)\nconst LONGEST_RETRY_AFTER = 3600;\nconst shaped = $('Shape values').first().json;\nconst answer = $input.first().json;\nconst tries = $runIndex + 1;\nconst status = Number(answer.statusCode ?? answer.status);\nconst body = answer.body !== null && typeof answer.body === 'object' ? answer.body : {};\nconst err = body.error !== null && typeof body.error === 'object' ? body.error : {};\nconst code = String(err.code ?? '');\nconst message = String(err.message ?? '');\nconst headers = answer.headers !== null && typeof answer.headers === 'object' ? answer.headers : {};\nconst sent = Number(headers['retry-after']);\nconst retryAfter = Number.isFinite(sent) && sent >= 0 ? Math.min(Math.ceil(sent), LONGEST_RETRY_AFTER) : null;\nconst backoff = Math.min(LONGEST_WAIT, FIRST_WAIT * Math.pow(2, tries - 1));\nconst out = (action, extra) => [{ json: { action, items: shaped.items, key: shaped.key, tries, ...extra } }];\nconst stop = (why) => out('stop', { why: why.replace(/\\.?$/, '.') + ' Key: ' + shaped.key + '.' });\nconst said = (what) => what + (code ? ' (' + code + ')' : '') + (message ? ': ' + message : '');\n\nif (status >= 200 && status < 300) {\n  const results = Array.isArray(body.results) ? body.results : [];\n  const refused = results.filter((r) => r && r.status === 'refused');\n  if (refused.length === 0) return out('done', { results });\n  // The other values were recorded all the same (each stands on its own); a new key is only for the values after they are fixed.\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  return stop('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : '') + '.');\n}\n// 409 `idempotency_conflict` is the same key with other values: waiting cannot help, and a new key would send the numbers twice.\nif (status === 409 && code === 'idempotency_conflict') return stop('The same Idempotency-Key was used for other numbers.');\n// Any other 409 is waited out with the same key, `in_progress` included. So are a lost answer (no status), 429, 500, 502, 503 and 504.\nconst retry = !Number.isFinite(status) || status === 409 || status === 429 || status === 500 || (status >= 502 && status <= 504);\nif (!retry) return stop(said('Ziffr answered ' + status + ' and will not take this as it is.'));\nif (tries >= MAX_TRIES) return out('lookup', { why: said('Ziffr kept answering ' + (Number.isFinite(status) ? status : 'with a network error') + ' for ' + tries + ' tries.') + ' Key: ' + shaped.key + '.' });\nconst itemsDone = status === 409 && code === 'in_progress' && Number.isFinite(Number(err.items_done)) ? Number(err.items_done) : null;\nconst progress = itemsDone === null ? undefined : 'Ziffr is still working on this batch: ' + itemsDone + ' of ' + shaped.items.length + ' items recorded so far.';\nif (progress) console.log(progress);\nconst waitSeconds = status === 409 ? (retryAfter ?? CONFLICT_WAIT) : (retryAfter ?? backoff);\nreturn out('wait', { waitSeconds, lastStatus: Number.isFinite(status) ? status : 'network error', ...(progress ? { progress } : {}) });\n"
+      },
+      "id": "50a848d0-574b-5e39-9ce6-d676c4c37f30",
+      "name": "What now",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "done",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "done"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "wait",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "wait"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "stop",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "stop"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.action }}",
+                    "rightValue": "lookup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lookup"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bae2afd2-3837-582a-9ad4-f04de52b9f5b",
+      "name": "Route",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr's answer to a batch of values (spec 0043): one result per item, in the order sent. A refused item fails the run,\n// so that n8n shows it as failed and its owner looks; the rest were recorded all the same (each item stands on its own).\nconst results = Array.isArray($input.first().json.results) ? $input.first().json.results : [];\nconst shaped = $('Shape values').first().json;\nconst refused = results.filter((r) => r.status === 'refused');\nif (refused.length) {\n  const why = refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ');\n  throw new Error('Ziffr refused ' + refused.length + ' of ' + results.length + ' values: ' + why + (refused.length > 10 ? '; and more' : ''));\n}\nconst count = (s) => results.filter((r) => r.status === s).length;\nreturn [{ json: { recorded: count('recorded'), waitingForApproval: count('awaiting_approval'), proposedAsCorrection: count('locked'), alreadyThere: shaped.settled, skippedRows: shaped.skipped } }];\n"
+      },
+      "id": "b3423b8f-7c38-5f5a-879d-589fe7860218",
+      "name": "Check the answers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr did not take the values (spec 0043): the one node where a delivery that cannot succeed ends. It fails the run on purpose,\n// with Ziffr's reason, so that n8n shows the run as failed and an Error Trigger or error workflow can tell a person. To tell\n// someone yourself instead, turn on the setting that continues after an error in this node and wire it on to Slack or mail.\n// It is reached two ways: straight from \"Route\" (the batch will not be taken; the item holds `why`), or after \"What Ziffr recorded\"\n// (the tries ran out; the item is that node's answer to GET /api/v1/idempotency/{key}, and \"What now\" holds the reason).\n// If the lookup fails too, the old message is all there is.\nconst here = $input.first().json;\nlet gave = here;\nlet recorded = '';\nif (here.why === undefined) {\n  gave = $('What now').itemMatching(0).json;\n  const status = Number(here.statusCode ?? here.status);\n  const body = here.body !== null && typeof here.body === 'object' ? here.body : {};\n  if (status === 200 && (body.state === 'running' || body.state === 'done') && Number.isFinite(Number(body.items_total))) {\n    const results = Array.isArray(body.results) ? body.results : [];\n    const refused = results.filter((r) => r && r.status === 'refused');\n    recorded = ' Ziffr has ' + Number(body.items_done) + ' of ' + Number(body.items_total) + ' items recorded' + (body.state === 'running' ? ' (the batch is not finished)' : '') + '.';\n    if (refused.length > 0) recorded += ' Refused: ' + refused.slice(0, 10).map((r) => String(r.metric) + ' ' + String(r.period ?? '') + ' (' + String(r.code ?? 'refused') + '): ' + String(r.detail)).join('; ') + (refused.length > 10 ? '; and more' : '') + '. Fix those by hand.';\n    recorded += ' Do not send the recorded ones again, and do not make a new key for the same numbers.';\n  }\n}\nif (gave.why !== undefined) throw new Error('Ziffr did not take the values (try ' + gave.tries + '): ' + gave.why + recorded);\nreturn [];\n"
+      },
+      "id": "9c6bf3bc-0873-566f-8310-0c321685da83",
+      "name": "Ziffr did not take the values",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "98855ad9-a795-5bea-a818-f352b2569cd2",
+      "name": "What Ziffr recorded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        680
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Feed Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": "={{ $json.waitSeconds }}",
+        "unit": "seconds"
+      },
+      "id": "cf51fbf9-1dde-5d8f-a1bf-242f88b86f40",
+      "name": "Wait to try again",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2860,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "45d0b174-a4b5-5883-b0ca-63edc37ed15a",
+      "name": "Note Settings",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        210,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "fb0e4c2e-da76-5e15-bf45-478f8ce0a1de",
+      "name": "Note What is filled",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        430,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "What it reads\n\nDeal totals, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Zoho CRM has no forecast category that maps to commit or best case, so there are none.\n\nCredential: Zoho OAuth2.",
+        "width": 1530,
+        "height": 190
+      },
+      "id": "f76a2bfe-cf5a-5dc4-8add-8ed53c9f0d5d",
+      "name": "Note What it reads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        650,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.",
+        "width": 210,
+        "height": 190
+      },
+      "id": "026435f8-0b79-567c-ba9e-df00ec0f3041",
+      "name": "Note Shape values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2190,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "width": 660,
+        "height": 190
+      },
+      "id": "d25734a4-5a11-53bf-b3dd-b41c00c3ae92",
+      "name": "Note Send to Ziffr",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2410,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.",
+        "width": 300,
+        "height": 120
+      },
+      "id": "af18d10a-034e-5a2c-983a-191a3a9e187c",
+      "name": "Note Ziffr did not take the values",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3070,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Mondays at 12": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "What is filled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What is filled": {
+      "main": [
+        [
+          {
+            "node": "Owners",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Owners": {
+      "main": [
+        [
+          {
+            "node": "Week",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Week": {
+      "main": [
+        [
+          {
+            "node": "Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Questions": {
+      "main": [
+        [
+          {
+            "node": "Read won totals",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read open totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read won totals": {
+      "main": [
+        [
+          {
+            "node": "Totals read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read open totals": {
+      "main": [
+        [
+          {
+            "node": "Totals read",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Totals read": {
+      "main": [
+        [
+          {
+            "node": "Figures",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Figures": {
+      "main": [
+        [
+          {
+            "node": "Shape values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shape values": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Ziffr": {
+      "main": [
+        [
+          {
+            "node": "What now",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What now": {
+      "main": [
+        [
+          {
+            "node": "Route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route": {
+      "main": [
+        [
+          {
+            "node": "Check the answers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait to try again",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "What Ziffr recorded",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What Ziffr recorded": {
+      "main": [
+        [
+          {
+            "node": "Ziffr did not take the values",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait to try again": {
+      "main": [
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

@@ -219,6 +219,27 @@
         "A deal with a value but no currency code stops the run, and so does a currency the exchange rate service has no rate for. Nothing is sent then."
       ]
     },
+    "n8n/zoho-forecast": {
+      "steps": [
+        "In Zoho use a **user who may read all deals**, ideally one that can only read: n8n's Zoho login asks for wider scopes than the workflow needs (it covers the whole Zoho CRM node), so a read-only Zoho user keeps it from writing. The workflow itself only sends two COQL queries, which read.",
+        "In the Zoho **API Console** of your data centre (for .eu: `https://api-console.zoho.eu`) choose **Add Client**, then **Server-based Applications**, not a Self Client: n8n's **Connect** button needs a redirect address, so paste n8n's **OAuth Callback URL** there. The workflow needs the scopes `ZohoCRM.modules.deals.READ` and `ZohoCRM.coql.READ`.",
+        "@crmZiffrPart",
+        "@feedKey",
+        "@crmWhoSubmits",
+        "@import",
+        "In n8n add a credential **Zoho OAuth2 API** named `Zoho account` (pick your Data Center, paste the client id and secret, press **Connect**) and choose it in **Read won totals** and **Read open totals**.",
+        "Open the **Settings** node: your Ziffr address ({address}), `zohoApiDomain` for your data centre (for .eu: `https://www.zohoapis.eu`), your time zone, and the slugs of the Metrics ({slugs}). If your stages are named differently, set `wonStages` and `lostStages`, spelled as in Zoho.",
+        "@headerAuthCrm",
+        "@crmOwners Use their Zoho user ids.",
+        "Press **Test workflow** once on a Monday or Tuesday, compare the figures with Zoho, then switch the workflow on."
+      ],
+      "watch": [
+        "The run ends green and **Send to Ziffr** shows one result for each figure.",
+        "Compare the totals in Ziffr with Zoho's own report: they come from the queries `SUM(Amount)` and `COUNT(Amount)` per Owner, so a difference usually means a different time zone, a currency, or deals the Zoho user cannot see.",
+        "The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's Zoho user id.",
+        "An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric."
+      ]
+    },
     "n8n/any": {
       "steps": [
         "@feedKey",
