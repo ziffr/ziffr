@@ -77,6 +77,7 @@ function wayWords(w: AccessWay): string {
     case "owner": return "owns it";
     case "submitter": return w.standIn ? "stands in to submit it" : "submits it";
     case "direct": return "shared directly";
+    case "item": return "through a Hierarchy";
     case "group": return w.everyone ? "through Everyone in the workspace" : `through Group ${w.name}`;
     case "on":
       if ("hidden" in w) return w.type === "deck" ? "in a deck you cannot see" : "on a dashboard you cannot see";

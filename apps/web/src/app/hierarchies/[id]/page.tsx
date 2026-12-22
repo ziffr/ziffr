@@ -1,5 +1,5 @@
 // One Hierarchy as it stands in a month (spec 0131; GLOSSARY: Hierarchy, Hierarchy Item), with adding, moving and ending
-// items from a month on. Only an Owner or Admin finds the page; the core decides again on every read and change.
+// items from a month on, its numbers, and who has access on which item. Only an Owner or Admin finds the page; the core decides again on every read and change.
 import { notFound } from "next/navigation";
 import { FormPage } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
@@ -11,16 +11,20 @@ import { isDemo } from "@/lib/auth";
 import { currentActor } from "@/lib/viewer";
 import { Refused } from "@ziffr/core/actor";
 import { featureAccess } from "@ziffr/core/feature-access";
-import { getHierarchy, hierarchyPeople, mayUseHierarchies, monthOf, treeIn } from "@ziffr/ee-hierarchies";
+import { accessChoices, getHierarchy, hierarchyPeople, listItemAccess, listNumbers, mayUseHierarchies, monthOf, treeIn } from "@ziffr/ee-hierarchies";
 import { ChangeTree } from "./change";
+import { AccessCard, NumbersCard } from "./numbers";
 
 export default async function HierarchyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ month?: string }> }) {
   const [demo, actor, { id }, query] = await Promise.all([isDemo(), currentActor(), params, searchParams]);
   if (demo || !mayUseHierarchies(actor)) notFound();
-  const [h, people, access] = await Promise.all([
+  const [h, people, access, numbers, grants, choices] = await Promise.all([
     getHierarchy(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     hierarchyPeople(actor),
     featureAccess(actor, "hierarchies"),
+    listNumbers(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
+    listItemAccess(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
+    accessChoices(actor),
   ]);
   // The month asked for, else this month, else the first month the tree has.
   const first = h.places.map((p) => p.from).sort()[0];
@@ -51,6 +55,8 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
             )}
         </CardContent>
       </Card>
+      <NumbersCard hierarchyId={h.id} numbers={numbers} canAdd={access.value !== false} />
+      <AccessCard hierarchyId={h.id} items={h.items.map((i) => ({ id: i.id, name: i.name }))} grants={grants} people={choices.people} groups={choices.groups} canGive={access.value !== false} />
       {access.value !== false && (
         <ChangeTree
           key={`${h.version}-${month}`}

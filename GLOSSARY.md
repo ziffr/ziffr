@@ -16,8 +16,12 @@ _Avoid_: tree (as the name of the object), org chart, taxonomy, dimension
 **Hierarchy Item**: One entry of a Hierarchy, with a name, one Owner and, in any month, at most one parent item. It is added, moved or ended from a month on.
 _Avoid_: node, level, branch, child
 
+**Hierarchy Number**: A number attached to a Hierarchy (at most 10), with its unit, period and rule: added up from the items below, or each item's own value only.
+
+**Item Access**: Access given to a person or Group on a Hierarchy Item. It shows every number at that item and below, nothing above or beside it, and follows the tree as it stands this month.
+
 **Hierarchy cell**:
-A Metric that is one number of one Hierarchy Item (spec 0131). Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.
+A Metric that is one number of one Hierarchy Item (spec 0131). It has the item's owner, counts against no Metric limit and is shared only through the Hierarchy. Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.
 _Avoid_: sub-metric, leaf metric
 
 **Check-in**:

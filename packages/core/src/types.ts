@@ -91,6 +91,9 @@ export type Metric = MetricDescription & {
   hidden_from_lists?: boolean | null;
   /** The Metric is a Hierarchy cell (spec 0131). */
   hierarchy_cell?: boolean;
+  /** The Hierarchy Item and Hierarchy Number a cell is of; null for any other Metric. */
+  hierarchy_item_id?: string | null;
+  hierarchy_number_id?: string | null;
   /** The Retention in force and one confirmed but not yet started, as stored (GLOSSARY: Retention). Only rows read from
    * the database whole carry them; `normalizeMetric` drops them, and `retentionFor` (retention-setting.ts) reads them. */
   retention?: unknown;

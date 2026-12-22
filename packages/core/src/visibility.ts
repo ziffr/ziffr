@@ -127,8 +127,11 @@ export function visibleMetricIdsFrom(ws: string, person: string, f: MetricFacts)
   for (const m of metrics) if (m.owner_id === person) ids.add(m.id);
   for (const t of tokens) if (t.submitter_id === person && tokenValid(t, tokens)) ids.add(t.metric_id);
   for (const s of mine(ws, f.shares)) if (s.object_type === "metric" && s.user_id === person) ids.add(s.object_id);
-  for (const w of mine(ws, f.dashboardWidgets)) for (const id of widgetMetricIds(w.metric_ids, w.settings)) ids.add(id);
-  for (const d of mine(ws, f.deckDocuments)) for (const id of deckMetricIds(d.document, d.made)) ids.add(id);
+  // A Hierarchy cell is shared only through the Hierarchy (spec 0131): a dashboard or deck that shows one gives no sight of it.
+  const cells = new Set(metrics.filter((m) => m.hierarchy_item_id).map((m) => m.id));
+  const shown = (id: number) => { if (!cells.has(id)) ids.add(id); };
+  for (const w of mine(ws, f.dashboardWidgets)) widgetMetricIds(w.metric_ids, w.settings).forEach(shown);
+  for (const d of mine(ws, f.deckDocuments)) deckMetricIds(d.document, d.made).forEach(shown);
   // PROTOTYPE: owners already see their own metrics above, so this only matters once derived metrics can be
   // shown to people who see all their inputs (decided with the metrics ticket, #12).
   const bySlug = new Map(metrics.map((m) => [m.slug, m.id] as const).reverse()); // the first Metric with a slug, as find() would

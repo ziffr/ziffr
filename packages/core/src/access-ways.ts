@@ -2,6 +2,7 @@
 // Editor, Group, Submitter, Guest, Member). Read-only and for the Share panel: "who has access, and where it comes from".
 // The rules are the ones that decide what a person sees (visibility.ts `visibleMetricIdsFrom`: owner, Submitter, a Share
 // on them or on a Group they are in, a dashboard or deck they own or that is shared with them); a Workspace Role grants nothing by itself.
+import { getItemShares } from "./hierarchy-access";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { getGroups, getRawShares, peopleFor, tokenFacts, visibleDashboards, visibleDecks, type ObjectType } from "./access";
@@ -17,6 +18,8 @@ import type { ShareRole } from "./types";
 export type AccessWay =
   | { kind: "owner" }
   | { kind: "submitter"; standIn: boolean }
+  /** Item Access on a Hierarchy cell: given on its item or one above it (spec 0131). */
+  | { kind: "item" }
   | { kind: "direct"; role: ShareRole }
   | { kind: "group"; role: ShareRole; groupId: number; name: string; everyone: boolean }
   | { kind: "on"; type: "dashboard" | "deck"; id: number; name: string }
@@ -44,10 +47,11 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
   const { data: obj } = await db().from(table).select("owner_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (!obj) throw new Forbidden();
   // One read of each fact for everybody, never one per person.
-  const [people, groups, raw, tokens] = await Promise.all([
+  const [people, groups, raw, byItem, tokens] = await Promise.all([
     peopleFor(actor),
     getGroups(ws, true),
     getRawShares(ws, true),
+    type === "metric" ? getItemShares(ws, true) : Promise.resolve([]),
     type === "metric" ? tokenFacts(ws, true) : Promise.resolve([]),
   ]);
   const wanted = new Set(only ?? people.map((p) => p.id));
@@ -63,6 +67,7 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
       if (g) for (const u of g.members) add(u, { kind: "group", role: s.role, groupId: g.id, name: g.name, everyone: !!g.everyone });
     }
   }
+  for (const s of expandGroupShares(ws, byItem, groups)) if (s.object_id === id) add(s.user_id, { kind: "item" });
   if (type === "metric") {
     for (const t of tokens) if (t.metric_id === id && tokenValid(t, tokens)) add(t.submitter_id, { kind: "submitter", standIn: !!t.stands_in_for });
     // Dashboards and decks that show it and that the ACTOR sees: whoever owns them or has them shared sees the Metric through them (#2949).
@@ -103,7 +108,7 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
     const seen = new Set<string>();
     const unique = ways.filter((w) => { const k = JSON.stringify(w); return seen.has(k) ? false : (seen.add(k), true); });
     const level = unique.reduce<AccessLevel>((best, w) => {
-      const l: AccessLevel = w.kind === "owner" ? "owner" : w.kind === "submitter" ? "submitter" : w.kind === "on" ? "viewer" : w.role;
+      const l: AccessLevel = w.kind === "owner" ? "owner" : w.kind === "submitter" ? "submitter" : w.kind === "on" || w.kind === "item" ? "viewer" : w.role;
       return rank[l] > rank[best] ? l : best;
     }, "submitter");
     result.push({ personId, level, ways: unique });

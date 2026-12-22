@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts; terms: Hierarchy, Hierarchy Item -->
+<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
@@ -28,3 +28,26 @@ Open a Hierarchy and pick a month under **As it stands in** to see the tree as i
 - **End an item** from a month on. It counts until the month before. Move or end the items below it first.
 
 A change never touches earlier months: a country that moves to another region in April still belongs to the old region in March.
+
+## Put numbers on it
+
+Open a Hierarchy and go to **Numbers**. Give the number a name, a unit if it has one, say what one value stands for (a day, a week, a month, a quarter or a year) and how it behaves up the tree:
+
+- **Added up from the items below**, such as revenue.
+- **Each item's own value only**, such as a satisfaction score.
+
+A Hierarchy takes at most 10 numbers. A number whose values are never summed cannot be added up.
+
+Every item gets its own copy of each number, called a **Hierarchy cell**: a Metric with the item's owner, its own target, comments and history. Items you add later get theirs too. Cells stay out of your ordinary lists of Metrics and do not count against your Metric limit.
+
+Ziffr does not yet show the sums or a table of the tree.
+
+## Let people see part of it
+
+Under **Who sees what**, choose a person or a Group, then an item, then **Give access**. They see every number at that item and at every item below it, and nothing above or beside it. When an item moves, what they see moves with it.
+
+- Access works the same for a Guest: they see only what it covers.
+- Owning an item gives you its own numbers, not the numbers of the items below it. Give the owner access if they should see those.
+- A cell cannot be shared by itself, shown by a View Link or sent outside the Workspace. A dashboard or deck that shows a cell gives nobody sight of it.
+
+**Remove** takes the access away. Access given on an item higher up still applies.

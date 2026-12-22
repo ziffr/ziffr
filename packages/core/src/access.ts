@@ -3,6 +3,7 @@
 import { withoutAllowedRange } from "./outsider-cut";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
+import { getItemShares } from "./hierarchy-access";
 import { checkViewDesignValue } from "./view-design";
 import { tokenValid } from "./tokens";
 import { widgetMetricIds } from "./widget-metrics";
@@ -59,10 +60,11 @@ export async function getRawShares(ws: string, strict = false): Promise<(Share &
   });
 }
 
-/** Shares per person: a share with a Group counts for each of its members (the stronger role wins). */
+/** Shares per person: a share with a Group counts for each of its members (the stronger role wins). Item Access on
+ * Hierarchy cells counts here as viewer Shares (hierarchy-access.ts). */
 export async function getShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
-  const [raw, groups] = await Promise.all([getRawShares(ws, strict), getGroups(ws, strict)]);
-  return expandGroupShares(ws, raw, groups);
+  const [raw, byItem, groups] = await Promise.all([getRawShares(ws, strict), getItemShares(ws, strict), getGroups(ws, strict)]);
+  return expandGroupShares(ws, [...raw, ...byItem], groups);
 }
 
 /** Periods per Metric in one state (awaiting approval, locked). */
@@ -529,7 +531,8 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
   const table = type === "metric" ? "metrics" : type === "deck" ? "decks" : "dashboards";
   const { data: obj } = await db().from(table).select("owner_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (!obj) return null;
-  const [people, groups, raw, tokens] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), tokenFacts(ws)]);
+  const [people, groups, stored, byItem, tokens] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), getItemShares(ws), tokenFacts(ws)]);
+  const raw = [...stored, ...byItem];
   const how = new Map<string, string[]>(people.map((p) => [p.id, []]));
   const add = (person: string, why: string) => how.get(person)?.push(why);
   add(obj.owner_id, "owner");
