@@ -82,7 +82,7 @@ export function FeedScheduleField({ feedId, setting }: { feedId: string; setting
           ))}
         </div>
       )}
-      <p className="text-muted-foreground">The schedule is written into the file you download, so after a change, download the file again and import it in your tool.</p>
+      <p className="text-muted-foreground">The schedule is written into the file you download, so after a change, download the file again and import it in your tool. It applies only to templates marked as using it; a template without that mark runs on its own timing, and its file says so.</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" className="max-md:h-11" disabled={pending || !valid} onClick={save}>Save schedule</Button>
         <Link href={`/connectors/coming-in/send?feed=${encodeURIComponent(feedId)}`} className={buttonVariants({ variant: "outline" }) + " max-md:h-11"}>Download the file again</Link>

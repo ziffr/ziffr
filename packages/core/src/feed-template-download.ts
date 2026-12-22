@@ -35,7 +35,8 @@ import { n8nScheduleRule, scheduleSentence, type FeedScheduleSetting } from "./f
 /** What the picker shows of a template. */
 export type FeedTemplateInfo = { id: string; label: string; reads: string; needs: string; rows: boolean };
 
-type IndexEntry = { id: string; label: string; file: string; guide: string; reads: string; needs: string; rows?: boolean };
+type IndexEntry = { id: string; label: string; file: string; guide: string; reads: string; needs: string; rows?: boolean; usesFeedSchedule?: boolean };
+// usesFeedSchedule: the template was built to run on whatever schedule its Feed has (spec 0130); false or absent means it runs on its own timing and its Schedule node is never touched.
 type Node = { name: string; type?: string; parameters: { assignments?: { assignments: { name: string; value: string }[] }; rule?: unknown } };
 type Workflow = { name: string; nodes: Node[]; connections?: Record<string, unknown>; settings?: Record<string, unknown> };
 
@@ -97,8 +98,8 @@ export type TemplateDownload = {
   feed: { id: string; name: string };
   key: { secret: string; expiresOn: string } | null;
   metrics: { slug: string; name: string }[];
-  /** The Feed's schedule in words and its time zone, for the note beside the file (Make carries no schedule node of this kind). */
-  scheduleNote: string;
+  /** The Feed's schedule in words and its time zone, for the note beside the file; null for a template that runs on its own timing (only a template marked usesFeedSchedule follows the Feed). */
+  scheduleNote: string | null;
 };
 
 /** The schedule as a sentence a person can read beside a file, with its time zone. */
@@ -182,10 +183,9 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     if (!t) throw new Error("Pick one of the templates offered.");
     const { metrics, feed, key } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`);
     // The address is checked by feedFor; the slugs by the slug rule; the key is never part of the file.
-    const schedule = await feedScheduleOf(actor, feed.id);
     const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug) });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
-    return { fileName: `ziffr-make-${t.id}.blueprint.json`, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), scheduleNote: noteOf(schedule) };
+    return { fileName: `ziffr-make-${t.id}.blueprint.json`, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), scheduleNote: null };
   }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
@@ -199,12 +199,13 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const url = file.nodes.find((n) => n.name === "Settings")?.parameters.assignments?.assignments.find((a) => a.name === "ziffrUrl");
   if (!url) throw new Error("The template has no place for the address.");
   url.value = siteUrl;
-  const schedule = await feedScheduleOf(actor, feed.id);
-  setSchedule(file, schedule);
+  // Only a template that opted in follows the Feed's schedule; the others keep the timing they were made for.
+  const schedule = template.usesFeedSchedule === true ? await feedScheduleOf(actor, feed.id) : null;
+  if (schedule) setSchedule(file, schedule);
 
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
-  return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), scheduleNote: noteOf(schedule) };
+  return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), scheduleNote: schedule && noteOf(schedule) };
 }
 
 /** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */

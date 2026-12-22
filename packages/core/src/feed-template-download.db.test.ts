@@ -1,13 +1,15 @@
 // Getting an n8n template for a Feed against the real database (spec 0043, ticket 5; GLOSSARY: Automation Template, Feed,
 // Feed Key): only Owners and Admins, the file with this Ziffr's address and no key in it, the Feed made a Submitter of the
 // Metrics, a Feed Key made only when asked and shown once, everything named checked before anything is made.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { actorForSecret } from "./access-keys";
 import { Forbidden, type FeedActor } from "./actor";
 import { db } from "./db";
 import { automationTemplateFor, feedTemplates, makeTemplates, zapierBlocksFor } from "./feed-template-download";
 import { createFeed, listFeeds } from "./feeds";
 import { setFeedSchedule } from "./feed-schedule";
+import index from "../../../docs/automations/feed-templates.json";
+import sheetsShipped from "../../../docs/automations/google-sheets-feed.json";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
 
@@ -175,7 +177,27 @@ describe("the Zapier copy blocks for some Metrics and a Feed", () => {
   });
 });
 
+// Only a template marked usesFeedSchedule follows the Feed's schedule; today none is. These tests mark two for their own run.
+const entry = (id: string) => (index as { templates: { id: string; usesFeedSchedule?: boolean }[] }).templates.find((x) => x.id === id)!;
+const mark = (on: boolean) => { for (const id of ["google-sheets", "airtable"]) { if (on) entry(id).usesFeedSchedule = true; else delete entry(id).usesFeedSchedule; } };
+
 describe("the Feed's schedule in the file", () => {
+  beforeEach(() => mark(true));
+  afterEach(() => mark(false));
+
+  it("leaves the Schedule node of a template that has not opted in as shipped, and says it runs on its own timing", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const { id: feedId } = await createFeed(w.actor(sara), "HR sheet");
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "hourly" }, timeZone: "Europe/Berlin" });
+    mark(false);
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const shipped = sheetsShipped as unknown as N8n;
+    expect(triggers(r.workflow)).toEqual(shipped.nodes.filter((n) => n.type === "n8n-nodes-base.scheduleTrigger"));
+    expect(JSON.parse(r.workflow).settings?.timezone).toBe(shipped.settings?.timezone);
+    expect(r.scheduleNote).toBeNull();
+  });
+
   type N8n = { settings?: { timezone?: string }; connections: Record<string, unknown>; nodes: { name: string; type: string; parameters: { rule?: { interval: Record<string, unknown>[] } } }[] };
   const triggers = (text: string) => (JSON.parse(text) as N8n).nodes.filter((n) => n.type === "n8n-nodes-base.scheduleTrigger");
 
@@ -217,13 +239,13 @@ describe("the Feed's schedule in the file", () => {
     expect(nodes.find((n) => n.name !== "Keep the webhook alive")!.parameters.rule!.interval[0].daysInterval).toBe(1);
   });
 
-  it("gives Make and Zapier the schedule as a note, and no key travels with it", async () => {
+  it("gives Zapier the schedule as a note, and Make none (its blueprint does not follow it)", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
     const { id: feedId } = await createFeed(w.actor(sara), "Flow");
     await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "days", every: 3, hour: 5, minute: 0 }, timeZone: "UTC" });
     const make = await automationTemplateFor(w.actor(sara), SITE, { template: "send-values", tool: "make", metrics: [a.id], feed: { id: feedId }, makeKey: false });
-    expect(make.scheduleNote).toBe("Every 3 days at 05:00, UTC");
+    expect(make.scheduleNote).toBeNull(); // a Make blueprint has no Schedule node and follows no Feed schedule yet
     const zap = await zapierBlocksFor(w.actor(sara), SITE, { metrics: [a.id], feed: { id: feedId }, makeKey: false });
     expect(zap.scheduleNote).toBe("Every 3 days at 05:00, UTC");
   });
