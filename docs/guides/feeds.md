@@ -152,6 +152,8 @@ You sent a batch and never saw the answer. Did Ziffr take it?
 
 - About 60 calls a minute and 10,000 values a day per Feed, counted over all its keys. Every value sent counts, refused ones too. A batch that would go over the day's limit is refused as a whole with 429 and `Retry-After`.
 - One batch at a time per Feed: a second one sent while the first runs gets 429 with `Retry-After`. If a batch dies half way, send it again with the same `Idempotency-Key`: after 60 seconds without progress Ziffr releases the dead batch, keeps the results of the items it took, records only the rest, and answers with all items in order. At most the one value in hand when the call died can be taken twice. A batch sent with a new key records the first items again.
+- A batch whose items were refused is kept under its `Idempotency-Key` for 24 hours, and sending it again with that key brings back the same answer (`Idempotent-Replayed: true`), even after you fixed the cause, such as a Metric that could not take values yet. The way out is to change the batch (a new key, or a key that carries something that changes, such as the date) or to wait 24 hours. The Ziffr templates add a salt to their key for this reason.
+- How often an automation sends is the **schedule** of the Feed, set under **Settings, Feeds, How often it runs**: every hour, every day, every few days (1 to 31) or on chosen weekdays, at a time, in a time zone (the Workspace's unless you choose another). It is once a day at 06:00 until you change it. The schedule is written into the file of a template that is marked as using it (no template is yet; a template without the mark runs on its own timing and its Schedule node is never changed), so after a change download and import the file again. Zapier shows it as a line to copy into the Zap.
 - A batch holds at most 500 values (a Feed that updates as state: up to 20,000), and its body at most 4 MB.
 - A Feed Key gets 403 on every endpoint other than `/feed`, and a person's Access Key gets 403 on `/feed`.
 
@@ -175,6 +177,7 @@ There are two kinds of answer, and a program should look at both.
 | **400**, `Idempotency-Key` | Not 1 to 200 visible ASCII characters. | Use a plain string such as `crm-2026-10-01`. |
 | **400**, "larger than 4 MB" | The body is too big. | Send fewer items, or fewer Breakdown rows. |
 | **409** `idempotency_conflict` | The same `Idempotency-Key` with another body. | Use a new key for new values. |
+| The same refusal again, with `Idempotent-Replayed: true` | The batch was refused before and is kept under its key for 24 hours; the answer is replayed even though you fixed the cause. | Change the batch (a new or salted key) or wait 24 hours. |
 | **409** `in_progress` | The first call with this `Idempotency-Key` still runs. The answer has `Retry-After: 5` and `items_done`. | Wait that long and send the same batch again (a call quiet for 60 seconds is carried on by sending it again), or ask `GET /api/v1/idempotency/{key}`. |
 | **429** `rate_limited` | The Feed's 10,000 values a day, its 60 calls a minute, or another batch is still running. `Retry-After` says when. | Wait that many seconds; send fewer values. |
 | **500** `internal` | A fault in Ziffr. Nothing is promised about the batch. | Try again with the same `Idempotency-Key`, so nothing is recorded twice. |
