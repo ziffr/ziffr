@@ -844,8 +844,8 @@ describe("CRM forecast templates: shape", () => {
       }
     });
   }
-  for (const crm of CRMS.filter((c) => c !== "zoho")) {
-    it(`${crm}: runs weekly on Monday, and the table of salespeople is empty as shipped`, async () => {
+  for (const crm of CRMS) {
+    it.skipIf(crm === "zoho")(`${crm}: runs weekly on Monday, and the table of salespeople is empty as shipped`, async () => {
       const wf = load(crm);
       const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
       expect(trigger.parameters).toEqual({ rule: { interval: [{ field: "weeks", triggerAtDay: [1], triggerAtHour: 12 }] } });
