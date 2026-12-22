@@ -483,6 +483,9 @@ const CASES: Record<string, Case> = {
   "metric-delete-actions:archiveInstead": { blocked: (i) => [[i.ownMetric]] },
   "metric-file-actions:previewMetricFile": { blocked: () => ["Name\nA Metric"] },
   "metric-file-actions:createMetricsFromMetricFile": { blocked: () => ["Name\nA Metric", "key"] },
+  "hierarchy-actions:previewTree": { blocked: () => [{ name: "Sales", from: "2026-01", file: "Item,Parent,Owner email\nGroup,," }] },
+  "hierarchy-actions:createTree": { blocked: () => [{ name: "Sales", from: "2026-01", file: "Item,Parent,Owner email\nGroup,,", previewKey: "key" }] },
+  "hierarchy-actions:changeTree": { blocked: () => [{ change: "add", hierarchyId: "x", version: 1, from: "2026-01", name: "North", parentId: "" }] },
   "series-actions:handOverMetricTo": { blocked: (i) => [i.ownMetric, "t-nobody"] },
   "series-actions:archiveMetric": { open: (i) => [i.ownMetric] },
   // Every Metric of the demo is shared or drawn, where switching on is refused in words before any write, so the closed-setting check has no sentence to meet; a visitor's own free Metric is hidden in demo-open-metrics.db.test.ts.

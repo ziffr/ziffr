@@ -577,6 +577,10 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     // Creating many Metrics from a file is for an Owner or Admin of one's own Workspace; the demo refuses it (spec 0115).
     "metric-file-actions:previewMetricFile",
     "metric-file-actions:createMetricsFromMetricFile",
+    // Hierarchies (spec 0131) are not part of the demo: the pages are not found there and the operations refuse it.
+    "hierarchy-actions:previewTree",
+    "hierarchy-actions:createTree",
+    "hierarchy-actions:changeTree",
     "series-actions:handOverMetricTo",
     "series-actions:setAskNoteForMetrics",
     "submitter-actions:removeSubmitter",

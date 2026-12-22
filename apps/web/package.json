@@ -45,6 +45,7 @@
     "@ziffr/ee-ask-ziffr": "workspace:*",
     "@ziffr/ee-peer-standing": "workspace:*",
     "@ziffr/ee-goals": "workspace:*",
+    "@ziffr/ee-hierarchies": "workspace:*",
     "@ziffr/ee-own-powerpoint": "workspace:*",
     "@ziffr/ee-release-lists": "workspace:*",
     "@ziffr/mcp": "workspace:*",
