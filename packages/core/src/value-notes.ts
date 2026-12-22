@@ -22,7 +22,7 @@ import { isLocked, peopleToHide } from "./submissions";
 import { scrubGoalWords } from "./goal-words-scrub";
 import { restsOnTotal } from "./totals";
 import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread, saidOfAtWrite } from "./value-note-store";
-import { allRows, getMetrics, heldPeriods, mustRead } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import type { Metric } from "./types";
 
 /** A note as it stands now, for one reader. */
