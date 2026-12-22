@@ -3,6 +3,7 @@
 // up, so a change to the demo's seed needs nothing here. The demo's people become made-up people, its Owner's place is
 // taken by the person the Workspace is for, and what the file does not carry is added from the demo afterwards.
 // SECURITY: the demo is only read; every write is to the new Workspace named, which the caller has just made.
+import { MAX_PINNED_METRICS } from "./pinned-metrics";
 import { randomUUID } from "node:crypto";
 import type { Actor } from "./actor";
 import { alertConditionOf, alertContext, latestView } from "./alert-firing";
@@ -327,7 +328,7 @@ async function copyAlerts(actor: Actor, maps: CopyMaps, demoOwnerId: string): Pr
 /** The demo Owner's Pinned Metrics, as the person's own, in the same order. The demo's table is closed to visits, so every pin
  * there is the seed's. Written directly: a pinned Rating is shown like the Goals dashboard's tiles, whatever the plan. */
 async function copyPins(actor: Actor, maps: CopyMaps, demoOwnerId: string): Promise<void> {
-  const { data, error } = await db().from("pinned_metrics").select("metric_id, position").eq("workspace_id", DEMO_WORKSPACE_ID).eq("person_id", demoOwnerId).order("position").limit(6);
+  const { data, error } = await db().from("pinned_metrics").select("metric_id, position").eq("workspace_id", DEMO_WORKSPACE_ID).eq("person_id", demoOwnerId).order("position").limit(MAX_PINNED_METRICS);
   if (error) throw new Error("The demo's pins could not be read.");
   const rows = (data ?? []).flatMap((p) => {
     const metric = maps.metric.get(Number(p.metric_id));

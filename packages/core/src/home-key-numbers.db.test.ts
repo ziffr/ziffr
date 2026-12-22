@@ -29,7 +29,7 @@ describe("Home's Key numbers", () => {
     expect(k.heading).toBe("mine");
     expect(k.rows).toHaveLength(1);
     const r = k.rows[0];
-    expect(r).toMatchObject({ name: "Deals won", slug: m.slug, hasValue: true, widget: { metric_ids: [m.id], title: "Deals won" }, goalsByWeek: null });
+    expect(r).toMatchObject({ name: "Deals won", slug: m.slug, hasValue: true, widget: { metric_ids: [m.id], title: "Deals won" } });
     expect(k.data.series[m.slug].map((p) => p.value)).toEqual([100, 150]);
     // Only what the cards draw: the chosen Metrics, nothing a Dashboard also sends.
     expect(k.data.metrics.map((x) => x.id)).toEqual([m.id]);

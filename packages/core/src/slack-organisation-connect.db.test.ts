@@ -7,7 +7,7 @@ import { Forbidden, type Actor } from "./actor";
 import { chatWorkspacesOf } from "./chat-current-workspace";
 import { db } from "./db";
 import { sealSecret, slackBotContext, slackOrganisationContext } from "./secrets";
-import { handOverOrganisationSlack, endOrganisationSlackAfter, disconnectSlack, finishSlackInstallNamed, slackBot, slackBotOfTeam, slackConnection, slackWorkspacesOfBot, startSlackInstall, useSlackHere } from "./slack-connection";
+import { handOverOrganisationSlackResult, revokePracticeSlack, handOverOrganisationSlack, endOrganisationSlackAfter, disconnectSlack, finishSlackInstallNamed, slackBot, slackBotOfTeam, slackConnection, slackWorkspacesOfBot, startSlackInstall, useSlackHere } from "./slack-connection";
 import { slackSends } from "./slack-send";
 import { fakeSlack } from "./test/fake-slack";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
@@ -166,6 +166,39 @@ describe("an Organisation Admin connects, each Workspace switches it on", () => 
     expect(slack.of("auth.revoke").length).toBe(before + 1);
     expect((await db().from("slack_installations").select("revoked_at").eq("workspace_id", b).single()).data!.revoked_at).not.toBeNull();
     expect(await slackBot(b)).toBeNull();
+  });
+
+  it("a Practice Workspace that holds the Organisation's install hands it to another Workspace that uses Slack, and revokes it only where none does", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    const b = await sibling(a.id, "Second"); await join(b, sara, "owner");
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    await useSlackHere(asActor(b, sara, "owner"), true);
+    const before = slack.of("auth.revoke").length;
+    await revokePracticeSlack(a.id);
+    expect(slack.of("auth.revoke").length).toBe(before);
+    expect((await db().from("slack_installations").select("workspace_id, revoked_at").eq("organisation_id", await organisationIdOf(a.id)).single()).data).toMatchObject({ workspace_id: b, revoked_at: null });
+    // Nobody else uses it: now the token is cut at Slack.
+    const c = await ws(); const cs = await c.person("owner"); await admin(await organisationIdOf(c.id), cs);
+    slack.newTeam();
+    await addToSlack(c.actor(cs));
+    const mid = slack.of("auth.revoke").length;
+    await revokePracticeSlack(c.id);
+    expect(slack.of("auth.revoke").length).toBe(mid + 1);
+  });
+
+  it("tells the hand-over outcomes apart", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    const b = await sibling(a.id, "Second"); await join(b, sara, "owner");
+    expect((await handOverOrganisationSlackResult(a.id)).result).toBe("nothing held");
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    expect((await handOverOrganisationSlackResult(b)).result).toBe("nothing held");
+    expect((await handOverOrganisationSlackResult(a.id)).result).toBe("left in place");
+    await useSlackHere(asActor(b, sara, "owner"), true);
+    expect((await handOverOrganisationSlackResult(a.id)).result).toBe("moved");
+    // b now holds it and a is told "nothing held".
+    expect((await handOverOrganisationSlackResult(a.id)).result).toBe("nothing held");
   });
 
   it("moves the install to a Workspace that still has an old revoked install row, and keeps Slack there", async () => {

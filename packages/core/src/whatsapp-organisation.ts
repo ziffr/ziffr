@@ -6,7 +6,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { organisationActor } from "./organisations";
-import { practiceHome, practicesUsing } from "./practice-homes";
+import { isPracticeWorkspace } from "./practice";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The Organisation a Workspace belongs to, as far as a chat app needs it. */
@@ -44,9 +44,8 @@ export async function mayConnectChatApp(actor: Actor, isOwnerOrAdmin: boolean): 
  * Workspace id, never a secret. */
 export async function whatsAppHolderOf(workspaceId: string): Promise<string | null> {
   if (workspaceId === DEMO_WORKSPACE_ID) return null;
-  // A Practice Workspace (spec 0063) borrows the connection of the real Workspace of its person, while its way is on.
-  const home = await practiceHome(workspaceId, "whatsapp");
-  if (home) return whatsAppHolderOf(home);
+  // A Practice Workspace has no WhatsApp (spec 0129): its messages stay in its Inbox.
+  if (await isPracticeWorkspace(workspaceId)) return null;
   const { data: w } = await db().from("workspaces").select("organisation_id, whatsapp_used_at").eq("id", workspaceId).maybeSingle();
   if (!w?.organisation_id) return null;
   const { data: o } = await db().from("organisations").select("implicit").eq("id", w.organisation_id).maybeSingle();
@@ -70,6 +69,5 @@ export async function workspacesUsingWhatsApp(holder: string): Promise<string[]>
     const { data } = await db().from("workspaces").select("id").eq("organisation_id", c.organisation_id).not("whatsapp_used_at", "is", null);
     ids = (data ?? []).map((r) => r.id as string);
   }
-  // The Practice Workspaces that borrow this connection, while their WhatsApp way is switched on.
-  return [...ids, ...(await practicesUsing("whatsapp", ids))];
+  return ids;
 }

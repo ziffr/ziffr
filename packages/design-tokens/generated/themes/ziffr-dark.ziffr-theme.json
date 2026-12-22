@@ -7,20 +7,20 @@
     "ink": "#F0EEE8",
     "muted": "#AAA698",
     "rule": "#34322B",
-    "accent": "#7FA6F0",
+    "accent": "#8EA8D0",
     "data": [
-      "#7FA6F0",
+      "#8EA8D0",
       "#9D998B",
-      "#E3AB4F",
-      "#B996DD",
-      "#55BCCB"
+      "#D2AE6E",
+      "#AB9CCB",
+      "#78B4B8"
     ],
     "good": "#9BE5BD",
-    "bad": "#F07A6C",
+    "bad": "#D97D72",
     "band": "#2C2A25",
     "cover": "#0B0B09",
     "coverText": "#F0EEE8",
-    "coverAccent": "#7FA6F0",
+    "coverAccent": "#8EA8D0",
     "soft": "#223354"
   },
   "fonts": {

@@ -5,30 +5,23 @@
 // and is kept only when `visibleMetricIds` lets this person see it (Share, Group, Token, Stand-in, Guest rules as the
 // Metrics list), so a Metric they may not see never shows by name, value, status or count; no count of Metrics is
 // returned. The data is the Dashboard's own read (`getCanvasData`, which leaves out what this viewer may not get) cut down
-// to the chosen Metrics. The Goals by week card names other weekly Goals too, taken from the same sight-checked list.
+// to the chosen Metrics. The Progress against target card for Ratings holds the first pinned weekly Rating and the next pinned Rating, both from the same sight-checked pins.
 // Nothing comes from the browser.
 import { allSeriesFor, getCanvasData, visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
-import { yearStartOf } from "./fiscal-year";
 import { formulaInputs } from "./formula";
-import { heatmapFacts, type GoalsHeatmapFacts } from "./goals-heatmap-rollup";
 import { controlFigures } from "./methods/control-chart";
 import { isArchived } from "./metric-row";
-import type { YearStart } from "./periods";
-import { storedMetricPins } from "./pinned-metrics";
-import { isNotApplicable } from "./rating-reader";
+import { MAX_HOME_CARDS, storedMetricPins } from "./pinned-metrics";
 import type { CanvasData, Metric, Point, Widget } from "./types";
-import { workspaceToday } from "./workspace-clock";
-import { getRecentObservations } from "./workspace-data";
 
-/** The most Metrics Home shows. */
-const KEY_NUMBERS_MOST = 6;
+/** The most cards Home shows (pins.ts: two Ratings share one). */
+const KEY_NUMBERS_MOST = MAX_HOME_CARDS;
 /** How many of the newest recorded values are looked at to tell which Metrics were updated last. */
 const RECENT_WINDOW = 1000;
-/** The Goals by week card: how many Goals and how many of the newest weeks it shows. */
-const WEEK_GOALS = 3;
-const WEEK_COLUMNS = 5;
+/** The periods a line or usual-range card draws on Home (a Dashboard Widget's own default). */
+const CARD_WINDOW = 12;
 
 /** One card: the Dashboard Widget to draw for one Metric. */
 export type KeyNumber = {
@@ -38,8 +31,6 @@ export type KeyNumber = {
   /** False before the first value. */
   hasValue: boolean;
   widget: Pick<Widget, "template" | "metric_ids" | "settings" | "title">;
-  /** Set for the Goals by week card only: the Goals heatmap, already read for this person. */
-  goalsByWeek: GoalsHeatmapFacts | null;
 };
 
 /** Home's Key numbers: "pinned" are the person's pins, "mine" are Metrics the person owns, "recent" the most recently updated ones they may see. `data` is what the Widgets draw from. */
@@ -53,25 +44,6 @@ function viewOf(m: Metric, points: Point[], data: CanvasData): Widget["template"
   const targeted = m.target_min !== null || m.target_max !== null || !!data.targets[m.id]?.length;
   if ((m.unit ?? "").trim() === "%" && points.length && targeted) return "gauge";
   return controlFigures(m.name, points, m.period, { style: data.numberStyle, yearStart: data.yearStart }).ok ? "control" : "line";
-}
-
-/** The Goals by week card for the pinned weekly Rating: it first, then other weekly Goals by name. `goals` are already sight-checked. */
-async function weeksOf(ws: string, pinned: Metric, goals: Metric[], series: Record<string, Point[]>, yearStart: YearStart, today: string): Promise<GoalsHeatmapFacts> {
-  const others = goals.filter((m) => m.id !== pinned.id && m.period === "week" && !m.hidden_from_lists).sort((a, b) => a.name.localeCompare(b.name));
-  const shown = [pinned, ...others.slice(0, WEEK_GOALS - 1)];
-  // The series leave Not applicable out, so those weeks are read apart.
-  const na: Record<string, string[]> = {};
-  const slugs = new Map(shown.map((m) => [m.id, m.slug]));
-  for (const o of await getRecentObservations(ws, WEEK_COLUMNS, shown.map((m) => m.id))) {
-    const slug = slugs.get(o.metric_id);
-    if (slug && isNotApplicable(o.value)) (na[slug] ??= []).push(o.period_start);
-  }
-  const facts = heatmapFacts(shown, series, na, { chosen: "week", yearStart, today });
-  return {
-    ...facts,
-    columns: facts.columns.slice(-WEEK_COLUMNS),
-    rows: shown.flatMap((m) => facts.rows.filter((r) => r.id === m.id)).map((r) => ({ ...r, cells: r.cells.slice(-WEEK_COLUMNS) })),
-  };
 }
 
 /** The Dashboard's data for these Metrics only: definitions (with the inputs a formula names, which the Widgets check),
@@ -108,7 +80,7 @@ export async function byRecency(ws: string, metrics: Metric[]): Promise<Metric[]
 export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   if ((actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
   const ws = actor.workspaceId;
-  const [{ metrics, series }, yearStart, today] = await Promise.all([allSeriesFor(actor, { points: 30 }), yearStartOf(ws), workspaceToday(ws)]);
+  const { metrics } = await allSeriesFor(actor, { points: 30 });
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
   const inUse = metrics.filter((m) => seen.has(m.id) && !isArchived(m));
   // Without a pin only numbers are picked; a Rating is a Key number when the person pinned it. A pinned Rating stays after a
@@ -119,22 +91,35 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   const byId = new Map(inUse.map((m) => [m.id, m]));
   const pins = actor.key ? [] : (await storedMetricPins(actor)).flatMap((id) => byId.get(id) ?? []);
   const mine = usable.filter((m) => m.owner_id === actor.personId);
-  const chosen = pins.length ? pins.slice(0, KEY_NUMBERS_MOST) : (await byRecency(ws, mine.length ? mine : usable)).slice(0, KEY_NUMBERS_MOST);
+  // Cards are counted, not pins: the first Rating checked in weekly and the next Rating share one card (below).
+  const pool = pins.length ? pins : (await byRecency(ws, mine.length ? mine : usable)).slice(0, KEY_NUMBERS_MOST);
+  const weekly = pool.find((m) => m.kind === "rating" && m.period === "week");
+  const second = weekly ? pool.find((m) => m !== weekly && m.kind === "rating") : undefined;
+  const chosen: Metric[] = [];
+  let cards = 0;
+  for (const m of pool) {
+    if (m === second) { chosen.push(m); continue; }
+    if (cards >= KEY_NUMBERS_MOST) continue;
+    chosen.push(m);
+    cards++;
+  }
+  // The next Rating rides on the weekly Rating's card; without that card (cut off by the limit) it has no place either.
+  if (second && weekly && !chosen.includes(weekly)) chosen.splice(chosen.indexOf(second), 1);
   const ids = chosen.map((m) => m.id);
   const data = only(await getCanvasData(ws, actor.personId, { seriesOf: ids }), new Set(ids));
-  // One Goals by week card: the first pinned Rating checked in weekly. Further Ratings draw their Goal tile.
-  const weekly = chosen.find((m) => m.kind === "rating" && m.period === "week");
-  const goalsByWeek = weekly ? await weeksOf(ws, weekly, inUse.filter((m) => m.kind === "rating"), series, yearStart, today) : null;
-  const rows = chosen.map((m): KeyNumber => {
+  // One Progress against target card: the first pinned Rating checked in weekly, with the next pinned Rating (its bar is
+  // drawn there, not as a Goal tile). Further Ratings draw their Goal tile. Both ids are in `data` and were sight-checked.
+  const shared = second && chosen.includes(second) ? second : undefined;
+  const rows = chosen.filter((m) => m !== shared).map((m): KeyNumber => {
     const points = data.series[m.slug] ?? [];
-    const weeks = m === weekly;
-    return {
-      name: m.name,
-      slug: m.slug,
-      hasValue: points.length > 0,
-      widget: { template: weeks ? "goals-heatmap" : viewOf(m, points, data), metric_ids: [m.id], settings: {}, title: weeks ? "Goals by week" : m.name },
-      goalsByWeek: weeks ? goalsByWeek : null,
-    };
+    if (m === weekly) {
+      const both = shared ? [m.id, shared.id] : [m.id];
+      return { name: m.name, slug: m.slug, hasValue: both.some((id) => (data.series[chosen.find((c) => c.id === id)!.slug] ?? []).length > 0), widget: { template: "progress", metric_ids: both, settings: {}, title: "Progress against target" } };
+    }
+    const template = viewOf(m, points, data);
+    // A line shows the last CARD_WINDOW periods through its own window setting; the usual-range chart has none, so it gets only those periods.
+    if (template === "control") data.series[m.slug] = points.slice(-CARD_WINDOW);
+    return { name: m.name, slug: m.slug, hasValue: points.length > 0, widget: { template, metric_ids: [m.id], settings: template === "line" ? { window: CARD_WINDOW } : {}, title: m.name } };
   });
   return { heading: pins.length ? "pinned" : mine.length ? "mine" : "recent", rows, data };
 }

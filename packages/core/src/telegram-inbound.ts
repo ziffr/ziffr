@@ -5,6 +5,7 @@
 // within 30 days, goes the way an email or Slack reply goes (reply-routing.ts); and the Approve and Stop buttons, taken
 // only from that recipient on that very message. A value sent without being asked, and the buttons on its answer, are
 // telegram-capture.ts's (spec 0077).
+import { channelTestThanks, takeChannelTestReply } from "./channel-test";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { tellOwnersOfStop } from "./email-opt-out";
@@ -21,7 +22,7 @@ import { settingsInEffect } from "./settings-in-effect";
 import { callTelegram, telegramEnabled, telegramOn, telegramPolling, telegramWebhookSecret } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
 import { routeWords } from "./chat-router";
-import { cancelWaitingTelegram, isCapturePress, pressedCapture, takeUnaskedTelegram, takeWorkspaceCommandTelegram, telegramKnows } from "./telegram-capture";
+import { cancelWaitingTelegram, isCapturePress, pressedCapture, sendersOf, takeUnaskedTelegram, takeWorkspaceCommandTelegram, telegramKnows } from "./telegram-capture";
 import { forgetTelegramUser, isTelegramId, linkTelegramByCode, personOfTelegramUser, type TelegramLinkOutcome } from "./telegram-people";
 import { isTelegramTestCode, takeTelegramTestAnswer, takeTelegramTestStart } from "./installation-telegram-test";
 import { trialEnded } from "./trials";
@@ -159,6 +160,8 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
     // The person's own words, replying to nothing, are a value sent without being asked. A forwarded message, one sent
     // through another bot or a command is not.
     // /ziffr, /ziffr week and /ziffr my week are the one command that is taken as words (spec 0119): the router answers them.
+    // A plain message right after a Channel Test is its reply (spec 0129), whatever it says, and is read no further.
+    if (await takeTelegramChannelTest(userId, chatId, null, Number(msg.message_id) || undefined)) return none("replied");
     const ziffr = routed.step === 2 && (routed.command === "round_up" || routed.command === "my_week") && /^\/ziffr(?:@\w{1,64})?(?:\s|$)/i.test(text);
     // /away and /back are taken as words too (chat-away.ts), typed by the person themselves and replying to nothing.
     const away = /^\/(?:away|back)(?:@\w{1,64})?(?:\s|$)/i.test(text) && ownWords(msg, "away");
@@ -169,7 +172,8 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
     // Otherwise it is never taken for an answer: guessing which message it answers could record a number for the wrong Metric.
     if (await quiet(userId)) return none("too_many");
     // An account nobody linked gets the one plain line, naming no Workspace and no Metric (spec 0119).
-    if (ziffr && !(await telegramKnows(userId, chatId))) {
+    // Any private message from an account nobody linked: otherwise the hint about replying would be a dead end.
+    if (!(await telegramKnows(userId, chatId))) {
       await telegramSay(chatId, "I do not know you yet. Link your account first: choose “Connect Telegram” in Ziffr, on the Connections page or on your personal form.", Number(msg.message_id) || undefined);
       return none("hint");
     }
@@ -180,6 +184,16 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
   const test = await takeTelegramTestAnswer({ userId, chatId, repliedTo, text, say: async (t) => { if (!(await quiet(userId))) await telegramSay(chatId, t, Number(msg.message_id) || undefined); } });
   if (test) return none(test === "answered" ? "test_answered" : "test_hint");
   return reply(userId, chatId, repliedTo, Number(msg.message_id) || undefined, text, effects);
+}
+
+/** A message that is the reply to this person's waiting Channel Test, in each Workspace their account is linked in: thanked once, taken by nothing else. */
+async function takeTelegramChannelTest(userId: number, chatId: number, _unused: null, messageId: number | undefined): Promise<boolean> {
+  for (const a of await sendersOf(userId, chatId)) {
+    if (!(await takeChannelTestReply({ workspaceId: a.workspaceId, personId: a.personId, channel: "telegram" }))) continue;
+    await answerIn(a.workspaceId, chatId, await channelTestThanks(a.workspaceId), messageId);
+    return true;
+  }
+  return false;
 }
 
 /** Answers about a Workspace's message in a chat: in a Practice Workspace (spec 0063) only in its person's recorded
@@ -234,6 +248,11 @@ async function reply(userId: number, chatId: number, repliedTo: number, messageI
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return at("expired");
   // Only the person it went to, as linked now: a chat that changed hands answers nothing.
   if ((await personOfTelegramUser(d.workspace_id, userId)) !== d.recipient_id) return at("wrong_user");
+  // A reply to the person's own Channel Test message is the test's (spec 0129): thanked once, never read as a number.
+  if (d.kind === "test" && (await takeChannelTestReply({ workspaceId: d.workspace_id as string, personId: d.recipient_id as string, channel: "telegram", deliveryId: d.id as number }))) {
+    await answerIn(d.workspace_id as string, chatId, await channelTestThanks(d.workspace_id as string), messageId);
+    return at("replied");
+  }
   const { count } = await db().from("telegram_updates").select("update_id", { count: "exact", head: true }).eq("delivery_id", d.id).not("outcome", "in", "(expired,wrong_user,too_many)");
   if ((count ?? 0) >= (await repliesAllowed(d.id as number, MAX_TELEGRAM_REPLIES_PER_DELIVERY))) return at("too_many");
   if (!text) return at("empty");

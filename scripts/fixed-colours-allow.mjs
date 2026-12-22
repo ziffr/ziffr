@@ -12,6 +12,9 @@ export const ALLOWED = [
   // its own look whatever look the page is drawn in.
   { path: "apps/web/src/app/settings/appearance/form.tsx", why: "the Appearance swatches show each look in its own fixed colours" },
 
+  // The Slack mark on the Add to Slack button is Slack's own four-colour logo; its brand rules fix its colours, in every look.
+  { path: "apps/web/src/app/connectors/slack-panel.tsx", why: "the Slack logo keeps Slack's own four brand colours" },
+
   // The Ziffr wordmark is artwork. Its stroke and edge colours are fixed so the logo reads the same in every look.
   { path: "apps/web/src/components/wordmark.tsx", why: "the Ziffr wordmark is artwork and keeps its own colours" },
 

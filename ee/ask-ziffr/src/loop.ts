@@ -255,7 +255,7 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
 }
 
 /** Replies that are no answer: the fixed refusals, never kept as something Ziffr said. */
-const NOT_REMEMBERED = /^(?:I could not (?:answer|check)|I stopped because|Ich konnte|Ich habe .{0,30}angehalten)|could not be checked|nicht prüfen/i;
+const NOT_REMEMBERED = /^(?:I could not (?:answer|check)|Part of this I could not check|I stopped because|Ich konnte|Ich habe .{0,30}angehalten)|could not be checked|nicht prüfen/i;
 
 /** For tests: forgets the running questions. */
 export const _resetRunning = (): void => running.clear();

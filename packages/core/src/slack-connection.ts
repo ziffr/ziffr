@@ -2,7 +2,6 @@
 // one Slack workspace with "Add to Slack" (OAuth v2) and can disconnect it. The bot token is sealed before it is
 // stored (secrets.ts) and only the core's Slack sending opens it: no loader returns it, no page sees it.
 import { assertNotMadeUp } from "./made-up-person";
-import { practiceHome, practicesUsing } from "./practice-homes";
 import { randomBytes } from "node:crypto";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit, recordAudit } from "./audit-log";
@@ -16,7 +15,7 @@ import { callSlack, slackApiBase, slackEnabled, slackOn, SlackError } from "./sl
 import { canCustomize } from "./slack-identity";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { refuseInDemo } from "./demo";
-import { assertWayOpen, wayOpen } from "./practice";
+import { assertWayOpen, isPracticeWorkspace, wayOpen } from "./practice";
 
 /** The bot scopes the Slack app asks for: post, post under the Workspace's own name and logo, open a direct message, read direct messages, find people by address. */
 export const SLACK_SCOPES = ["chat:write", "chat:write.customize", "im:write", "im:history", "commands", "users:read", "users:read.email"];
@@ -59,7 +58,9 @@ function mayManage(actor: Actor) {
 
 /** The Organisation a Workspace belongs to, and whether it is the Installation's implicit one (a self-hosted Installation's, where each Workspace connects its own Slack). Null when it has none. */
 export async function organisationOfSlackWorkspace(workspaceId: string): Promise<{ id: string; name: string; implicit: boolean } | null> {
-  const { data } = await db().from("workspaces").select("organisations!inner(id, name, implicit)").eq("id", workspaceId).maybeSingle();
+  const { data, error } = await db().from("workspaces").select("organisations!inner(id, name, implicit)").eq("id", workspaceId).maybeSingle();
+  // A failed lookup must not read as "no Organisation": callers that end or revoke things would act on it.
+  if (error) throw new Error("The Organisation of a Workspace could not be read.");
   const o = (data as unknown as { organisations: { id: string; name: string; implicit: boolean } | null } | null)?.organisations;
   return o ? { id: o.id, name: o.name, implicit: Boolean(o.implicit) } : null;
 }
@@ -280,6 +281,11 @@ async function auditOrganisation(organisationId: string, kind: "slack.connected"
   for (const w of ws ?? []) await recordAudit(w.id as string, null, { kind, object: { type: "workspace", id: w.id as string }, ...(details ? { details } : {}) }, "An Organisation Admin");
 }
 
+/** Revokes a bot token at Slack. Already revoked, or Slack unreachable: Ziffr stops using it either way, so a SlackError is not thrown. */
+async function revokeAtSlack(token: string): Promise<void> {
+  try { await callSlack("auth.revoke", {}, token); } catch (e) { if (!(e instanceof SlackError)) throw e; }
+}
+
 /** Disconnects Slack. Self-hosted: an Owner or Admin disconnects their Workspace's own. Hosted: only an Organisation Admin,
  * and it ends Slack for every Workspace of the Organisation (the install is theirs together): the token is revoked at
  * Slack where it still works, nothing is sent or taken any more, every Workspace's switch goes off and who was found on
@@ -289,14 +295,7 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
   const org = await mayConnect(actor);
   // A token that cannot be opened any more (its Key is gone) is not revoked at Slack, but Ziffr stops using it all the same.
   const bot = org ? await slackInstallBot(org.id).catch(() => null) : await slackBot(actor.workspaceId).catch(() => null);
-  if (bot) {
-    try {
-      await callSlack("auth.revoke", {}, bot.token);
-    } catch (e) {
-      // Already revoked, or Slack unreachable: Ziffr stops using it either way.
-      if (!(e instanceof SlackError)) throw e;
-    }
-  }
+  if (bot) await revokeAtSlack(bot.token);
   if (!org) {
     await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).is("revoked_at", null);
     await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId);
@@ -313,26 +312,38 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
  * another open Workspace of the Organisation that uses Slack. Where there is none it is left in place and returned, for
  * endOrganisationSlackAfter to end once the Workspace is really gone. A move that fails throws and changes nothing. Null when the Workspace holds no such install. */
 export async function handOverOrganisationSlack(workspaceId: string): Promise<{ organisationId: string; bot: SlackBot | null } | null> {
+  const r = await handOverOrganisationSlackResult(workspaceId);
+  return r.result === "left in place" ? r.held : null;
+}
+
+/** The same hand-over with its outcome told apart: "moved" (another Workspace holds it now), "left in place" (nobody else uses it:
+ * `held` is for endOrganisationSlackAfter), "nothing held" (this Workspace holds no active install of the Organisation) or "not applicable"
+ * (no hosted Organisation). Any failed lookup throws, so nothing is ended or revoked on an error. */
+export async function handOverOrganisationSlackResult(workspaceId: string): Promise<
+  { result: "moved" | "nothing held" | "not applicable" } | { result: "left in place"; held: { organisationId: string; bot: SlackBot | null } }> {
   const org = await organisationOfSlackWorkspace(workspaceId);
-  if (!org || org.implicit) return null;
-  const { data: held } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).eq("organisation_id", org.id).is("revoked_at", null).maybeSingle();
-  if (!held) return null;
-  const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("slack_used_at", "is", null)
+  if (!org || org.implicit) return { result: "not applicable" };
+  const { data: held, error: heldError } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).eq("organisation_id", org.id).is("revoked_at", null).maybeSingle();
+  if (heldError) throw new Error("The Organisation's Slack install could not be read.");
+  if (!held) return { result: "nothing held" };
+  // Practice Workspaces never take it over: they are about to go, and have no Slack.
+  const { data: next, error: nextError } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("slack_used_at", "is", null).is("practice_for", null)
     .is("importing_at", null).is("closed_by_admin_at", null).is("trial_closed_at", null).is("closed_because", null).order("created_at").limit(1).maybeSingle();
+  if (nextError) throw new Error("The Workspaces of the Organisation could not be read.");
   if (next) {
     // One step in the database: the target's old revoked rows go and the active install moves, or nothing happens.
     // Any failure throws, so the caller stops and nothing is ended: ending Slack is only for "no other Workspace uses it".
     const { error } = await db().rpc("move_slack_install", { p_from: workspaceId, p_to: next.id as string });
     if (error) throw new Error("The Organisation's Slack could not be moved to another Workspace.");
-    return null;
+    return { result: "moved" };
   }
-  return { organisationId: org.id, bot: await slackInstallBot(org.id).catch(() => null) };
+  return { result: "left in place", held: { organisationId: org.id, bot: await slackInstallBot(org.id).catch(() => null) } };
 }
 
 /** Ends what handOverOrganisationSlack left: the token revoked at Slack where it still works, the Organisation's Slack ended. */
 export async function endOrganisationSlackAfter(held: { organisationId: string; bot: SlackBot | null } | null): Promise<void> {
   if (!held) return;
-  if (held.bot) { try { await callSlack("auth.revoke", {}, held.bot.token); } catch (e) { if (!(e instanceof SlackError)) throw e; } }
+  if (held.bot) await revokeAtSlack(held.bot.token);
   await endOrganisationSlack(held.organisationId);
   if (held.bot) await auditOrganisation(held.organisationId, "slack.disconnected");
 }
@@ -438,13 +449,8 @@ async function slackInstallBot(organisationId: string): Promise<SlackBot | null>
  * one only while it has switched Slack on ("Use Slack in this Workspace"); the bot is then the Organisation's, bound to this Workspace. */
 export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
   if (!(await slackBotMayBeUsed(workspaceId))) return null;
-  // A Practice Workspace borrows the install of the real Workspace of its person (spec 0063): no second install of the
-  // same team, and the bot answers there only the account that person linked with a code.
-  const home = await practiceHome(workspaceId, "slack");
-  if (home) {
-    const bot = await slackBot(home);
-    return bot ? { ...bot, workspaceId } : null;
-  }
+  // A Practice Workspace has no Slack (spec 0129): its messages stay in its Inbox.
+  if (await isPracticeWorkspace(workspaceId)) return null;
   const org = await organisationOfSlackWorkspace(workspaceId);
   if (org && !org.implicit) {
     if (!(await slackUsedHere(workspaceId))) return null;
@@ -453,6 +459,35 @@ export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
   }
   const { data } = await db().from("slack_installations").select(INSTALL_COLUMNS).eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
   return data ? openInstall(data as InstallRow) : null;
+}
+
+/** Revokes at Slack, and drops, the install a Practice Workspace holds itself (spec 0129: a Practice Workspace has no Slack any more).
+ * Only its own row: a token another Workspace still uses (the same team) is not revoked, that would cut the other off. A Slack that
+ * refuses or is unreachable does not stop it. */
+export async function revokePracticeSlack(workspaceId: string): Promise<void> {
+  const { data, error } = await db().from("slack_installations").select(INSTALL_COLUMNS).eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
+  // A lookup that fails stops everything without revoking: a token cut by mistake would cut other Workspaces off.
+  if (error) throw new Error("The Slack install of a Practice Workspace could not be read.");
+  if (!data) return;
+  // A hosted Organisation's install is the Organisation's (it carries an organisation_id): another non-practice Workspace that
+  // uses it takes it over, and it is revoked only where none does. Fail closed: any error throws, nothing is revoked or deleted.
+  if ((data as InstallRow & { organisation_id?: string | null }).organisation_id || (data as InstallRow).token_sealed_by === "organisation") {
+    const r = await handOverOrganisationSlackResult(workspaceId);
+    // An implicit Organisation (self-hosted) owns nothing shared: that install is the Workspace's own and goes on below.
+    if (r.result !== "not applicable") {
+      if (r.result === "left in place") await endOrganisationSlackAfter(r.held);
+      const { data: still, error: stillError } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).is("revoked_at", null).limit(1);
+      if (stillError || still?.length) throw new Error("The Slack install of a Practice Workspace is still held after the hand-over; it is kept.");
+      return;
+    }
+  }
+  const { data: shared, error: sharedError } = await db().from("slack_installations").select("workspace_id").eq("team_id", (data as InstallRow).team_id).is("revoked_at", null).neq("workspace_id", workspaceId).limit(1);
+  if (sharedError) throw new Error("The Slack install of a Practice Workspace could not be checked.");
+  if (!shared?.length) {
+    const bot = await openInstall(data as InstallRow).catch(() => null);
+    if (bot) await revokeAtSlack(bot.token);
+  }
+  await db().from("slack_installations").delete().eq("workspace_id", workspaceId);
 }
 
 /** The connected bot of a Slack workspace, found by Slack's team id (for events, which name the team). Bound to the
@@ -478,8 +513,7 @@ export async function slackWorkspacesOfBot(bot: SlackBot): Promise<string[]> {
     const { data } = await db().from("workspaces").select("id").eq("organisation_id", org.id).not("slack_used_at", "is", null);
     for (const w of data ?? []) if (await slackBotMayBeUsed(w.id as string)) out.push(w.id as string);
   }
-  // The Practice Workspaces that borrow this install, while their Slack way is switched on.
-  return [...out, ...(await practicesUsing("slack", out))];
+  return out;
 }
 
 /** Ends a Slack workspace's connection because Slack said so: the app was removed, or its token revoked or refused. */

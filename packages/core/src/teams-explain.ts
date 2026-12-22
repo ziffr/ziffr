@@ -20,7 +20,7 @@ export const TEAMS_EXPLAINS_PER_HOUR = 3;
 
 /** What the app says to an account it does not know, also where no Workspace is connected to the organisation: one text,
  * so nobody can tell from it whether an organisation uses Ziffr. */
-export const TEAMS_EXPLAIN_UNKNOWN = "Hello! I don’t know yet who you are in Ziffr. In Ziffr, open Connections and, under Microsoft Teams, choose “Open Teams and send”. If you only have a personal form link, choose “Link my Teams account” on that form. If you find no Microsoft Teams there, ask an Owner or Admin.";
+export const TEAMS_EXPLAIN_UNKNOWN = "Hello! I don’t know yet who you are in Ziffr. To link your account: in Ziffr open Connections, choose Microsoft Teams, then “Open Teams and send”. If you cannot find it, ask an Owner or Admin.";
 
 /** The greeting: what the app can and cannot do. `takes` says a value may be sent unasked. */
 export const teamsGreeting = (takes: boolean): string => [

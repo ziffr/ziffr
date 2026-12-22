@@ -2,7 +2,7 @@
 // spec 0128, "The marker and figure-check rule"). The model's final reply is plain text that may hold markers such as
 // `{{figure:orders:2026-10-01}}`; Ziffr replaces each by the value it read in THIS turn, in the Workspace's Number Style and the Metric's own unit.
 // A number the model types itself is allowed only if it exactly equals a figure read in the same turn and the sentence names the same Metric,
-// unit and period; any other sentence becomes "I could not check part of this", once per reply. Markers are expanded only here, in the model's
+// unit and period; any other sentence is dropped and "Part of this I could not check…" is said once, at the end. Markers are expanded only here, in the model's
 // final text; `neutraliseBraces` is what the loop applies to everything else that reaches the model (question, history, tool results), so a Metric
 // called `{{figure:revenue:latest}}` is data and expands nothing. Kept from the Writer's rules (`compose.ts`): links, images, markup, mentions and
 // invisible characters are stripped, and a cause is never stated. Pure but for the writer it is handed: no database, no network.
@@ -369,7 +369,7 @@ async function expand(kind: string, slug: string, period: string, facts: MarkerF
   return text;
 }
 
-/** Checks the model's final reply: expands exact markers from this turn's reads, checks every typed number, replaces any sentence that fails by one "I could not check part of this", and says which figures were shown. */
+/** Checks the model's final reply: expands exact markers from this turn's reads, checks every typed number, drops any sentence that fails and says "Part of this I could not check…" once, at the end, and says which figures were shown. */
 export async function checkDialogText(raw: string, facts: MarkerFacts, w: MarkerWriter, opts: MarkerOptions): Promise<MarkerResult> {
   const lang = opts.lang ?? "en";
   const maxChars = opts.maxChars ?? MAX_REPLY_CHARS;
@@ -382,7 +382,8 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
   const out: string[] = [];
   const shown: ShownFigure[] = [];
   let failed = 0, good = 0, markers = 0, chars = 0, lineAt = -1;
-  const fail = () => { failed++; if (lineAt < 0) { lineAt = out.length; out.push(line); chars += line.length; } };
+  // The line is reserved when the first sentence fails but written last, after the content: never the first words of an answer that has other content.
+  const fail = () => { failed++; if (lineAt < 0) { lineAt = 0; chars += line.length; } };
   for (const sentence of sentences) {
     if (sentence.length > MAX_SENTENCE_CHARS) { fail(); continue; }
     const found: { kind: string; slug: string; period: string }[] = [];
@@ -427,5 +428,6 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
     good++; chars += final.length + 1; out.push(final); shown.push(...mine);
   }
   if (sentences.length && raw.length > MAX_INPUT_CHARS) fail();
+  if (failed > 0) out.push(line);
   return { text: out.join(" "), shown, unchecked: failed > 0, allUnchecked: failed > 0 && good === 0, markers };
 }

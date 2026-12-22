@@ -7,8 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { PracticeSettingUp, useRefreshWhile } from "@/components/practice-setting-up";
 import { useConfirm } from "@/components/confirm-dialog";
-import { PracticeSamples } from "@/app/connectors/practice-samples";
-import { PracticeChatNotice } from "@/components/practice-chat-notice";
 import { switchWorkspace } from "@/app/auth-actions";
 import { deletePracticeWorkspace, makePracticeWorkspace, startOverPracticeWorkspace } from "@/app/installation-actions";
 import type { PracticeWorkspaceState } from "@ziffr/core/practice-workspace";
@@ -42,7 +40,7 @@ export function PracticeWorkspaceSection({ state, app }: { state: PracticeWorksp
     <section id="practice" aria-labelledby="practice-heading" className="scroll-mt-20 space-y-3">
       {dialog}
       <h2 id="practice-heading" className="text-lg font-medium">Practice Workspace</h2>
-      <p className="max-w-prose text-sm text-muted-foreground">A private Workspace of your own to try everything in: a copy of the demo&apos;s company, with made-up numbers and people. Nothing reaches anyone but you or an address you enter yourself, and nobody else becomes a member.</p>
+      <p className="max-w-prose text-sm text-muted-foreground">A private Workspace of your own to try everything in: a copy of the demo&apos;s company, with made-up numbers and people. Its messages come to your Inbox in it, and nobody else becomes a member.</p>
       {refused ? <p className="text-sm">{refused}</p> : (
         <>
           {demoEndsOn && <p className="text-sm">The demo is not being refreshed here: its numbers end on {demoEndsOn}, and so do those of a fresh copy.</p>}
@@ -54,8 +52,6 @@ export function PracticeWorkspaceSection({ state, app }: { state: PracticeWorksp
           </div>
           {app && <p className="text-sm">Open it in <a href={app} className="underline underline-offset-2">Ziffr</a>: choose it in the Workspace switcher.</p>}
           {making && <PracticeSettingUp stale={workspace.stale} />}
-          {workspace?.ready && <PracticeChatNotice />}
-          {workspace?.ready && <PracticeSamples ownWorkspaceId={workspace.id} />}
         </>
       )}
       <p role="status" className="text-sm">{pending ? "Working. Making a copy of the demo can take a minute; keep this page open." : ""}</p>

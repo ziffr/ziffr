@@ -27,6 +27,9 @@ type Row = { period: string; value?: number; fc?: number; band?: [number, number
 // Theme tokens only: a design names a role, the Theme gives it a colour.
 export const TONE: Record<Exclude<Tone, "status">, string> = { data: "var(--chart-1)", muted: "var(--muted-foreground)", ink: "var(--foreground)", good: "var(--good)", bad: "var(--bad)", accent: "var(--ring)" };
 
+/** The fill of a bar: with status colouring a period that met its target is Good and one that missed it Bad (as gauges, progress bars and Ratings read); a Metric with no target, or a period with no number, keeps `fallback`, the data colour. */
+export const barTone = (tone: Tone | undefined, health: "good" | "bad" | "neutral", fallback: string): string => (tone === "status" ? (health === "bad" ? TONE.bad : health === "good" ? TONE.good : fallback) : fallback);
+
 // Axis words grow with the card (widget scale, #763): 1 in a usual Widget, so they read as they always did.
 const tick = (size: number, figures = false) => ({ fontSize: size, fill: "var(--muted-foreground)", ...(figures ? { fontFamily: "var(--font-mono)" } : {}) });
 
@@ -165,7 +168,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
                 return (
                   <Bar key={i} dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false} onMouseEnter={(d) => (hovered.current = (d as unknown as { period: string }).period)}>
                     {pts.map((p) => (
-                      <Cell key={p.period} data-to-date={p.toDate || undefined} data-partial={isPartial(p) || undefined} fill={p.toDate || isPartial(p) ? `url(#${hatch})` : ctx && p.period !== ctx.last.period ? "var(--border)" : k.tone === "status" && status(p) === "bad" ? TONE.bad : lineTone(k.tone === "status" ? "data" : k.tone)} fillOpacity={0.85} stroke={p.toDate || isPartial(p) ? "var(--chart-1)" : undefined} strokeDasharray={p.toDate ? "3 2" : undefined} />
+                      <Cell key={p.period} data-to-date={p.toDate || undefined} data-partial={isPartial(p) || undefined} fill={p.toDate || isPartial(p) ? `url(#${hatch})` : ctx && p.period !== ctx.last.period ? "var(--border)" : barTone(k.tone, status(p), lineTone(k.tone === "status" ? "data" : k.tone))} fillOpacity={0.85} stroke={p.toDate || isPartial(p) ? "var(--chart-1)" : undefined} strokeDasharray={p.toDate ? "3 2" : undefined} />
                     ))}
                   </Bar>
                 );

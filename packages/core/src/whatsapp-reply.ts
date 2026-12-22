@@ -7,6 +7,7 @@
 // decided from WhatsApp, whatever is said: the answer points to Ziffr and nothing changes (stricter than Telegram,
 // whose button is vouched for by the chat). Security: the sender is the signed message's own `from`, linked to a
 // person in this Workspace; the words are untrusted and cut to size; nothing from them is a query filter.
+import { channelTestThanks, takeChannelTestReply } from "./channel-test";
 import { db } from "./db";
 import { tellOwnersOfStop } from "./email-opt-out";
 import { questionsIn } from "./note-question";
@@ -241,6 +242,12 @@ export async function handleWhatsAppMessage(ws: string, personId: string, m: Wha
   await cancelWaitingAmong([await actorOf(ws, personId)], "whatsapp", m.quoted || m.text === null ? "" : said);
   const quoted = m.quoted ? await quotedDelivery(ws, personId, m.quoted) : null;
   if (STOP.test(said) || (m.pressed !== null && STOP.test(m.pressed.trim()))) return stopThese(ws, personId, quoted?.id ?? null);
+  // A reply to the person's own Channel Test (spec 0129): quoting the test message, or a plain message soon after it. Thanked once, read no further.
+  // A quote of some other message is never the test's reply.
+  if (m.text !== null && (!m.quoted || quoted?.kind === "test") && (await takeChannelTestReply({ workspaceId: ws, personId, channel: "whatsapp", deliveryId: quoted ? quoted.id : undefined }))) {
+    await say(ws, personId, await channelTestThanks(ws));
+    return { outcome: "replied", deliveryId: null };
+  }
   // A typed yes or no that quotes the message showing a Chat Proposal (spec 0123), before anything else is read: only exactly yes, y, ja,
   // no or nein, quoting that very message, from the person it was shown to. Anything else, "yes, but 43" too, is no answer to it: the
   // proposal stays open and the message goes through the ordinary ladder.

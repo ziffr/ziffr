@@ -18,6 +18,8 @@ import { refreshWhatsAppTemplatesForPage } from "@ziffr/core/whatsapp-templates"
 import { myWhatsAppLink } from "@ziffr/core/whatsapp-people";
 import { CONNECTORS } from "@ziffr/core/connectors/index";
 import { isDemo } from "@/lib/auth";
+import { channelTestsOf } from "@ziffr/core/channel-test";
+import { isPracticeWorkspace } from "@ziffr/core/practice";
 import { myWorkspaces, viewerId } from "@/lib/viewer";
 import { appsView } from "../../apps-data";
 import { APP_LABEL, type ChannelId } from "../../channel-row";
@@ -69,14 +71,17 @@ export default async function AppPage({ params, searchParams }: { params: Promis
   // The name of the Workspace looked at: read from the person's own memberships only. The demo is nobody's.
   const mine = demo ? [] : await myWorkspaces(await viewerId());
   const workspaceName = mine.find((w) => w.id === actor.workspaceId)?.name ?? "this Workspace";
-  const head = (i: Exclude<ChannelId, "email">) => ({ connected: connected(i), sentence: CONNECTORS[i].blurb });
+  // The test button is for the person themself: not in the demo (it sends nothing) and not for a Guest. Only their own state is read.
+  const tests = demo || guest || (await isPracticeWorkspace(actor.workspaceId)) ? null : await channelTestsOf(actor);
+  const testOf = (i: ChannelId) => (tests ? { row: tests.find((t) => t.channel === i) ?? null } : undefined);
+  const head = (i: Exclude<ChannelId, "email">) => ({ connected: connected(i), sentence: CONNECTORS[i].blurb, test: testOf(i) });
   // A chat app with nothing to do here: described for the Workspace's people; a Guest has no row for it.
-  const unoffered = (i: Exclude<ChannelId, "email">) => <UnofferedRow id={i} label={APP_LABEL[i]} sentence={CONNECTORS[i].blurb} way={wayOf(i)} demo={demo} canTry={Boolean(CONNECTORS[i].sourceId)} installationHref={i === "slack" || i === "telegram" ? installation : null} />;
+  const unoffered = (i: Exclude<ChannelId, "email">) => <UnofferedRow id={i} label={APP_LABEL[i]} sentence={CONNECTORS[i].blurb} way={wayOf(i)} demo={demo} canTry={Boolean(CONNECTORS[i].sourceId)} installationHref={i === "slack" || i === "telegram" ? installation : null} test={testOf(i)} />;
 
   const panel = async () => {
     if (id === "email") {
       const [optedOut, inbound] = await Promise.all([emailOptedOut(actor), inboundOn()]);
-      return <EmailRow way={wayOf("email")} replies={inbound} optedOut={optedOut} demo={demo} installationHref={wayOf("email")?.state === "simulated" ? installation : null} />;
+      return <EmailRow way={wayOf("email")} replies={inbound} optedOut={optedOut} demo={demo} installationHref={wayOf("email")?.state === "simulated" ? installation : null} test={testOf("email")} />;
     }
     if (id === "slack") {
       if (!hasSlack) return unoffered(id);

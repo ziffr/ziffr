@@ -1,13 +1,13 @@
 // How an answer of Ask Ziffr is made (GLOSSARY: Ask Ziffr, Takeaway; spec 0119, "The model loop", "Prompt injection"): Ziffr writes
 // every figure and every Takeaway sentence itself, copied from this question's tool results; the model only says which ones and in
 // what order, and may add a short reading under a fixed label. The reading is checked and stripped here: it may hold no numeral, currency or percent sign at all, links, images, markup and @mentions are removed, a sentence that fails is replaced by
-// "I could not check part of this", and a cause is never stated. Pure but for the writer it is handed; no database, no network.
+// dropped, with "Part of this I could not check…" said once at the end, and a cause is never stated. Pure but for the writer it is handed; no database, no network.
 import type { Facts, MetricFact } from "./tools";
 
-/** Said in place of anything that could not be checked. */
-export const UNCHECKED = "I could not check part of this";
+/** Said once, at the END of an answer, where any part of it could not be checked: never first, so it does not read as the answer. */
+export const UNCHECKED = "Part of this I could not check, so please look at it in Ziffr before relying on it";
 /** Said in place of anything that could not be checked, in German. */
-export const UNCHECKED_DE = "Einen Teil davon konnte ich nicht prüfen";
+export const UNCHECKED_DE = "Einen Teil davon konnte ich nicht prüfen, bitte sehen Sie in Ziffr nach, bevor Sie sich darauf verlassen";
 /** The language of Ziffr's own fixed words: the asker's (`languageOf` of the QUESTION, never of the model's text). */
 export type Lang = "en" | "de";
 /** The fixed could-not-check sentence in a language. */
@@ -129,7 +129,7 @@ function unchecked(s: string): boolean {
 const READING_MAX_SENTENCES = 2;
 const READING_MAX_CHARS = 300;
 
-/** Checks the model's reading: a sentence with a link, any numeral, currency or percent sign, a number, multiple or fraction in words, or a verb of cause or change is replaced by one "I could not check part of this". At most 2 sentences and 300 characters. Cause detection stays best-effort. Null where nothing is left. */
+/** Checks the model's reading: a sentence with a link, any numeral, currency or percent sign, a number, multiple or fraction in words, or a verb of cause or change is dropped and "Part of this I could not check…" is said once at the end. At most 2 sentences and 300 characters. Cause detection stays best-effort. Null where nothing is left. */
 export function checkReading(raw: string | null, lang: Lang = "en"): string | null {
   if (!raw) return null;
   // Unicode Roman numerals (Ⅰ-Ⅻ) become letters in NFKC, so they are looked for first.
@@ -138,15 +138,16 @@ export function checkReading(raw: string | null, lang: Lang = "en"): string | nu
   const sentences = all.slice(0, READING_MAX_SENTENCES);
   const out: string[] = [];
   let chars = 0;
-  const bad_ = uncheckedLine(lang);
-  const push = (line: string) => { if (!(line === bad_ && out[out.length - 1] === line)) out.push(line); };
+  let dropped = false;
   for (const sentence of sentences) {
     const s = stripMarkup(sentence);
     chars += s.length;
     const bad = roman || !s || chars > READING_MAX_CHARS || hasLink(sentence) || CAUSE.test(s) || CHANGE_WORDS.test(s) || unchecked(s);
-    push(bad ? bad_ : s);
+    if (bad) dropped = true; else out.push(s);
   }
-  if (all.length > sentences.length) push(bad_);
+  if (all.length > sentences.length) dropped = true;
+  // The could-not-check line comes last, once: never as the first words of an answer that has other content.
+  if (dropped) out.push(uncheckedLine(lang));
   return out.length ? out.join(" ") : null;
 }
 

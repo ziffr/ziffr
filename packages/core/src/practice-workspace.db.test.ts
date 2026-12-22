@@ -249,10 +249,12 @@ describe("making a Practice Workspace", () => {
     await expect(startOverPracticeWorkspace(other.actor, made)).rejects.toBeInstanceOf(Forbidden);
     for (const not of [w.id, DEMO_WORKSPACE_ID, randomUUID(), "x"]) await expect(startOverPracticeWorkspace(actor, not)).rejects.toBeInstanceOf(Forbidden);
     const madeUp = [...inside].filter((p) => p !== me);
-    // No Webhook is copied, and none comes back with a fresh one, nor a switch.
+    // No Webhook is copied, and the database refuses a new one: nothing leaves a Practice Workspace.
     expect(await count("webhooks", made)).toBe(0);
-    await db().from("webhooks").insert({ id: randomUUID(), workspace_id: made, name: "Mine", url: "https://example.org/hook", secret: "whsec_x", events: [], created_by: me }).throwOnError();
-    await db().from("practice_ways").insert({ workspace_id: made, way: "telegram" }).throwOnError();
+    const hook = await db().from("webhooks").insert({ id: randomUUID(), workspace_id: made, name: "Mine", url: "https://example.org/hook", secret: "whsec_x", events: [], created_by: me });
+    expect(hook.error?.message).toContain("practice_refused");
+    expect(await count("webhooks", made)).toBe(0);
+    await db().from("practice_ways").insert({ workspace_id: made, way: "telegram" });
     const fresh = await startOverPracticeWorkspace(actor, made);
     expect(fresh).not.toBe(made);
     expect((await db().from("workspaces").select("id").eq("id", made)).data).toEqual([]);
@@ -379,12 +381,12 @@ describe("the demo's Alerts", () => {
 });
 
 describe("the demo's Pinned Metrics", () => {
-  it("are six, seeded once, two of them Ratings, and become the new person's own in a Practice Workspace", async () => {
+  it("are seven, seeded once, two of them Ratings sharing a card (six cards), and become the new person's own in a Practice Workspace", async () => {
     expect((await db().rpc("prototype_seed_home_pins")).error).toBeNull();
     const sara = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
     const demo = await keyNumbers(sara);
     expect(demo.heading).toBe("pinned");
-    expect(demo.rows.map((r) => r.widget.template)).toEqual(["bars", "goals-heatmap", "gauge", "goal", "control", "control"]);
+    expect(demo.rows.map((r) => r.widget.template)).toEqual(["bars", "progress", "gauge", "control", "control", "bars"]);
     const { actor } = await person();
     const made = await makePracticeWorkspace(actor);
     const mine = await keyNumbers({ personId: actor.personId, workspaceId: made, role: "owner" });

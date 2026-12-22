@@ -47,7 +47,10 @@ const labelOf = (k: unknown) => (isBusinessFunction(k) ? BUSINESS_FUNCTION_LABEL
 const followed = (d: Record<string, unknown>) => (d.followed === "default" ? "from the default" : "from the country");
 
 /** A screen link sent through a Connection: the screen, and what became of it. */
-const screenLink = (d: Record<string, unknown>) => `${String(d.screen ?? "")}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
+const channelName = (c: unknown) => ({ email: "email", slack: "Slack", telegram: "Telegram", teams: "Teams", whatsapp: "WhatsApp" })[String(c) as "email"] ?? "";
+/** What became of a test or link message, from fixed words. */
+const outcomeWords = (o: unknown) => (typeof o === "string" && ["sent", "queued", "kept"].includes(o) ? `: ${o === "kept" ? "kept in the Outbox" : o === "queued" ? "waiting to be sent" : "sent"}` : "");
+const screenLink = (d: Record<string, unknown>) => `${String(d.screen ?? "")}${outcomeWords(d.outcome)}`;
 
 /** Offers (spec 0088): the other Workspace's name and, in the target's log, the Metric's name: what an Offered Metric shows its members anyway. */
 /** Counts only: how many Metrics were taken off, or that the check after the hand-over could not finish. */
@@ -103,7 +106,10 @@ function detailText(e: AuditEvent, nameOf: (id: string) => string | undefined): 
     case "workspace.clock_changed": return `${d.from_time_zone} ${d.from_run_hour}:00 → ${d.to_time_zone} ${d.to_run_hour}:00${d.from_week_start !== d.to_week_start ? `, week starts on ${d.to_week_start === 0 ? "Sunday" : "Monday"}` : ""}`;
     // Keys only; the words come from the list.
     // The way and what became of it, from fixed words; never an address (the line holds none).
-    case "connector.test_sent": return `${{ email: "email", slack: "Slack", telegram: "Telegram" }[String(d.way)] ?? ""}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
+    case "connector.test_sent": return `${{ email: "email", slack: "Slack", telegram: "Telegram" }[String(d.way)] ?? ""}${outcomeWords(d.outcome)}`;
+    // The channel only, from fixed words (spec 0129); never an address, text or token.
+    case "connector.channel_test_sent":
+    case "connector.channel_test_confirmed": return channelName(d.channel);
     // The screen's name from Ziffr's fixed list and what became of it; never the path or an address.
     case "connector.screen_link_sent": return screenLink(d);
     case "person.business_function_changed": return `${labelOf(d.from)} → ${labelOf(d.to)}`;

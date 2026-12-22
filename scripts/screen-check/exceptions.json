@@ -103,5 +103,10 @@
     "path": "apps/web/src/lib/app-look-draft.ts",
     "allow": ["#ffffff", "#000000"],
     "reason": "Snaps a colour toward pure white or black to make text read: the two ends of the scale, not styling."
+  },
+  {
+    "path": "apps/web/src/app/connectors/slack-panel.tsx",
+    "allow": ["#e01e5a", "#36c5f0", "#2eb67d", "#ecb22e"],
+    "reason": "The Slack logo on the Add to Slack button keeps Slack's own four brand colours in every Appearance."
   }
 ]

@@ -48,41 +48,28 @@ describe("whether something is held back", () => {
     expect(await heldBack(ws, way, ME)).toBe(true);
     expect(await wayOpen(ws, way as SelfWay)).toBe(false);
   });
-  it("lets a Webhook be set up, and sends only one the person made", async () => {
+  it("holds a Webhook, whoever made it", async () => {
     fake.row = { practice_for: "admin" };
     const ws = fresh();
-    expect(await heldBack(ws, "webhook")).toBe(false);
-    expect(await heldBack(ws, "webhook", { recipientId: "admin" })).toBe(false);
-    for (const other of ["", "made-up", "second-admin"]) expect(await heldBack(ws, "webhook", { recipientId: other })).toBe(true);
+    for (const recipientId of [undefined, "admin", "", "made-up", "second-admin"]) expect(await heldBack(ws, "webhook", { recipientId })).toBe(true);
   });
-  it("lets email go only to its person at the very address switched on and still verified", async () => {
+  it("holds email, even to its person at the very address once switched on and verified", async () => {
     const ws = switchedOn();
-    expect(await heldBack(ws, "email", ME)).toBe(false);
-    expect(await heldBack(ws, "email", { ...ME, destination: " Admin@Example.test " })).toBe(false);
-    const near = ["other@example.test", "admin+x@example.test", "ad.min@example.test", "admin@example.test.evil.org", "admin@example.test, other@example.test", "admin@example.test;other@example.test", "Admin <admin@example.test>", ""];
-    for (const destination of near) expect([destination, await heldBack(ws, "email", { ...ME, destination })]).toEqual([destination, true]);
+    expect(await heldBack(ws, "email", ME)).toBe(true);
+    expect(await heldBack(ws, "email", { ...ME, destination: " Admin@Example.test " })).toBe(true);
+    expect(await heldBack(ws, "email", { ...ME, destination: "other@example.test" })).toBe(true);
     expect(await heldBack(ws, "email", { ...ME, recipientId: "second-admin" })).toBe(true);
-    expect(await heldBack(ws, "email", { destination: ME.destination })).toBe(true);
-    expect(await heldBack(ws, "email", { recipientId: "admin" })).toBe(true);
-    fake.verified = "new@example.test";
-    expect(await heldBack(ws, "email", ME)).toBe(true);
-    expect(await heldBack(ws, "email", { ...ME, destination: "new@example.test" })).toBe(true);
-    fake.verified = "admin@example.test";
-    fake.admin = false;
-    expect(await heldBack(ws, "email", ME)).toBe(true);
     expect(await mayQueue(ws, "email", "admin")).toBe(false);
   });
-  it("compares a chat account with the one recorded, and none recorded reaches nobody", async () => {
+  it("holds a chat account whichever one is recorded, and answers no chat", async () => {
     const ws = switchedOn();
     fake.way = { destination: "4242" };
-    expect(await heldBack(ws, "telegram", { recipientId: "admin", destination: "4242" })).toBe(false);
-    expect(await heldBack(ws, "telegram", { recipientId: "admin", destination: "4243" })).toBe(true);
-    expect(await mayAnswer(ws, "telegram", "4242")).toBe(true);
+    expect(await heldBack(ws, "telegram", { recipientId: "admin", destination: "4242" })).toBe(true);
+    expect(await mayAnswer(ws, "telegram", "4242")).toBe(false);
     expect(await mayAnswer(ws, "telegram", "4243")).toBe(false);
     fake.way = { destination: null };
     expect(await heldBack(ws, "telegram", { recipientId: "admin", destination: "4242" })).toBe(true);
-    expect(await mayQueue(ws, "telegram", "admin")).toBe(true);
-    expect(await mayQueue(ws, "telegram", "made-up")).toBe(false);
+    expect(await mayQueue(ws, "telegram", "admin")).toBe(false);
   });
   it.each(WAYS)("holds nothing back of %s elsewhere", async (way) => {
     fake.row = { practice_for: null };

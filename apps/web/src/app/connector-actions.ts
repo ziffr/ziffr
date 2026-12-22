@@ -11,10 +11,10 @@ import * as telegramPeople from "@ziffr/core/telegram-people";
 import * as whatsappConnection from "@ziffr/core/whatsapp-connection";
 import * as whatsappPeople from "@ziffr/core/whatsapp-people";
 import * as whatsappTemplates from "@ziffr/core/whatsapp-templates";
-import * as practiceWays from "@ziffr/core/practice-ways";
 import * as practiceSamples from "@ziffr/core/practice-samples";
 import * as practiceShow from "@ziffr/core/practice-show";
 import * as testMessage from "@ziffr/core/test-message";
+import * as channelTest from "@ziffr/core/channel-test";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
@@ -42,14 +42,6 @@ export async function showPracticeMe(kind: string) {
 /** The same from Your settings: acts in the person's own Practice Workspace, whichever Workspace is open; the core checks it is theirs. */
 export async function showPracticeMeInOwn(workspaceId: string, kind: string) {
   return attempt(async () => practiceShow.showPracticeMeInOwn(await currentActor(), workspaceId, kind));
-}
-
-/** Switches a way to oneself on or off in a Practice Workspace (spec 0063; the core decides who may, and checks the way). */
-export async function setPracticeWay(way: string, on: boolean) {
-  return attempt(async () => {
-    await practiceWays.switchPracticeWay(await currentActor(), way, on === true);
-    done();
-  });
 }
 
 /** A one-time code that connects a Microsoft Teams organisation when it is sent to the bot (spec 0076; Owners and
@@ -243,6 +235,21 @@ export async function sendTestMessage(way: string) {
     done();
     return result;
   });
+}
+
+/** The "Send a test message" button on a channel's row (spec 0129): the channel is the only input; the core makes the signed-in person the
+ * recipient, keeps the limits and refuses an Access Key, the demo and a Guest. */
+export async function startChannelTest(channel: string) {
+  return attempt(async () => {
+    const result = await channelTest.startChannelTest(await currentActor(), channel);
+    done();
+    return result;
+  });
+}
+
+/** The person's own channel tests, read again while a test waits for the reply. Only their own rows come back. */
+export async function channelTestStatus() {
+  return attempt(async () => channelTest.channelTestsOf(await currentActor()));
 }
 
 /** "Send me the link" on a phone (spec 0055): the address of a screen made for a larger screen, emailed to the person

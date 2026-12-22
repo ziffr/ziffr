@@ -25,9 +25,9 @@
 <path d=M374.5,39.1875A 3,3,0,0,1,377.5,36.1875L 399.5,36.1875A 3,3,0,0,1,
         402.5,39.1875L 402.5,210L 374.5,210Z fill-opacity=0.85 fill=var(--bad) height=173.8125 name=undefined width=28 x=374.5 y=36.1875>
 <path d=M409.5,52.0625A 3,3,0,0,1,412.5,49.0625L 434.5,49.0625A 3,3,0,0,1,
-        437.5,52.0625L 437.5,210L 409.5,210Z fill-opacity=0.85 fill=var(--chart-1) height=160.9375 name=undefined width=28 x=409.5 y=49.0625>
+        437.5,52.0625L 437.5,210L 409.5,210Z fill-opacity=0.85 fill=var(--good) height=160.9375 name=undefined width=28 x=409.5 y=49.0625>
 <path d=M444.5,58.5A 3,3,0,0,1,447.5,55.5L 469.5,55.5A 3,3,0,0,1,
-        472.5,58.5L 472.5,210L 444.5,210Z fill-opacity=0.85 fill=var(--chart-1) height=154.5 name=undefined width=28 x=444.5 y=55.5>
+        472.5,58.5L 472.5,210L 444.5,210Z fill-opacity=0.85 fill=var(--good) height=154.5 name=undefined width=28 x=444.5 y=55.5>
 <line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=420 x1=56 x2=476 x=56 y1=210 y2=210 y=210>
 <line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=420 x1=73.5 x2=73.5 x=56 y1=216 y2=210 y=210>
 <line angle=0 fill=none height=30 orientation=bottom stroke=var(--border) width=420 x1=108.5 x2=108.5 x=56 y1=216 y2=210 y=210>

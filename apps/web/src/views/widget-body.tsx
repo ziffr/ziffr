@@ -132,7 +132,8 @@ export function WidgetBody({ widget, data: live, onPointContext, onRowContext, l
   }
   // A Rating's values are Steps, not figures: a widget made before Ratings were kept out of widgets draws no axis for it (rating-placeholder.tsx).
   const rated = widgetMetricIds(widget.metric_ids, widget.settings).map((id) => data.metrics.find((x) => x.id === id)).filter((x): x is Metric => x?.kind === "rating");
-  if (rated.length) return <RatingPlaceholder metrics={rated} series={data.series} />;
+  // Progress against target is the other widget that draws a Rating: its latest Step against its Target, worked out in the core (progress-bars.ts).
+  if (rated.length && widget.template !== "progress") return <RatingPlaceholder metrics={rated} series={data.series} />;
   if (widget.template === "canvas") return <p className="p-3 text-sm text-muted-foreground">Ziffr no longer draws free layouts. This one is kept as it is.</p>;
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;

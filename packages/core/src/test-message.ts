@@ -37,7 +37,7 @@ export type TestMessageResult = {
 export const isTestWay = (v: unknown): v is TestWay => typeof v === "string" && (TEST_WAYS as readonly string[]).includes(v);
 
 /** The reason this way cannot reach this person now, from what this Ziffr, the Workspace and the person have set up; null when it can. */
-async function missing(ws: string, personId: string, way: TestWay): Promise<string | null> {
+export async function missing(ws: string, personId: string, way: TestWay): Promise<string | null> {
   const settings = await settingsInEffect();
   if (way === "email") {
     if (!mailEnabled(settings)) return NO_WAY_HERE.mail;

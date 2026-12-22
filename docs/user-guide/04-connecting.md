@@ -180,6 +180,15 @@ To check how Ziffr reaches you, send yourself a **Test Message** by email, Slack
 - Test messages work in a trial, where they count towards the messages a day of the Trial Limits, with a smaller cap of 5 a day for each person so they cannot use up the trial's messages. They are not available in the demo, to Guests or through Access Keys.
 - Owners and Admins can see in the Audit Log that someone sent a test, and by which way, never the address.
 
+### Check that a channel works
+
+Each channel on **Connections** and **Your channels** has a **Send a test message** button. Ziffr sends you one short message there and asks you to reply. When your reply arrives, the row shows a green **Works** check mark. The page updates by itself.
+
+- Any short answer counts, such as "ok". It is never taken as a number.
+- By email, the reply must come from the address Ziffr sent to, and your mail provider must vouch for it. Otherwise the row says **Reply not counted** or **Reply not verified**, and the right reply still counts afterwards.
+- In Slack, reply in the thread or write in the same chat. In Telegram, Teams and WhatsApp, reply to the message or write soon after it.
+- A test waits 24 hours. It goes only to you and counts towards the limits of test messages.
+
 ## How numbers go out
 
 - **Dashboards and decks** are shared inside the team with Shares.
