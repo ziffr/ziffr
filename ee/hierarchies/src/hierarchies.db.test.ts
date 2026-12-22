@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
+import { removeMember } from "@ziffr/core/handover";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { addItem, createHierarchy, endItem, getHierarchy, listHierarchies, moveItem, previewHierarchy } from "./hierarchies";
 import { placesIn } from "./tree";
@@ -68,5 +69,47 @@ describe("a Hierarchy", () => {
     }
     const stranger = other.actor(await other.person("owner"), "owner");
     await expect(getHierarchy(stranger, id)).rejects.toThrow("not found");
+  });
+
+  it("hands a removed Member's items to the successor", async () => {
+    const [{ id }] = await listHierarchies(owner);
+    const owned = (h: Awaited<ReturnType<typeof getHierarchy>>) => h.items.find((i) => i.name === "DACH")!.ownerId;
+    expect(owned(await getHierarchy(owner, id))).toBe(member.personId);
+    await removeMember(owner, member.personId!, admin.personId!);
+    expect(owned(await getHierarchy(owner, id))).toBe(admin.personId);
+  });
+
+  it("takes plain names only", async () => {
+    const [{ id }] = await listHierarchies(owner);
+    const h = await getHierarchy(owner, id);
+    await expect(previewHierarchy(owner, { ...input, name: "Sales\u202e2" })).rejects.toThrow("plain text");
+    await expect(previewHierarchy(owner, { ...input, name: "Other", file: "Item,Parent\nGro\u200bup,\n" })).rejects.toThrow("plain text");
+    await expect(addItem(owner, { hierarchyId: id, version: h.version, from: "2026-09", name: "x\u0007y", parentId: null })).rejects.toThrow("plain text");
+    await expect(addItem(owner, { hierarchyId: id, version: h.version, from: "2026-09", name: "x".repeat(121), parentId: null })).rejects.toThrow("at most 120");
+  });
+
+  it("stops at its limits, also when the database is asked directly", async () => {
+    const [{ id }] = await listHierarchies(owner);
+    const h = await getHierarchy(owner, id);
+    const save = (over: Record<string, unknown>) => db().rpc("save_hierarchy", { p_workspace: ws.id, p_id: id, p_name: "x", p_person: owner.personId, p_version: h.version, p_items: [], p_touched: [], p_places: [], p_known: [], ...over });
+    const fill = async (table: string, n: number, row: (i: number) => object) => { await db().from(table).insert(Array.from({ length: n }, (_, i) => row(i))).throwOnError(); };
+
+    // A create that did not see every Hierarchy is refused: its name was not compared with all of them.
+    expect((await save({ p_id: crypto.randomUUID(), p_version: 0 })).error?.code).toBe("ZF4H1");
+
+    await fill("hierarchy_items", 1000 - h.items.length, (i) => ({ id: crypto.randomUUID(), workspace_id: ws.id, hierarchy_id: id, name: `n${i}` }));
+    await expect(addItem(owner, { hierarchyId: id, version: h.version, from: "2026-09", name: "One more", parentId: null })).rejects.toThrow("at most 1,000 items");
+    expect((await save({ p_items: [{ id: crypto.randomUUID(), name: "x", owner_id: owner.personId }] })).error?.code).toBe("ZF4H3");
+
+    const item = h.items[0].id;
+    const month = (i: number) => new Date(Date.UTC(1900, i, 1)).toISOString().slice(0, 10);
+    expect((await save({ p_touched: [item], p_places: Array.from({ length: 5001 }, (_, i) => ({ item_id: item, parent_id: null, from_month: month(i), last_month: month(i) })) })).error?.code).toBe("ZF4H4");
+
+    await fill("hierarchies", 49, (i) => ({ id: crypto.randomUUID(), workspace_id: ws.id, name: `h${i}` }));
+    const all = await listHierarchies(owner);
+    expect(all).toHaveLength(50);
+    expect(all.find((x) => x.id === id)!.items).toBe(1000);
+    expect((await save({ p_id: crypto.randomUUID(), p_version: 0, p_known: all.map((x) => x.id) })).error?.code).toBe("ZF4H2");
+    await expect(previewHierarchy(owner, { ...input, name: "Fifty one" })).rejects.toThrow("at most 50");
   });
 });

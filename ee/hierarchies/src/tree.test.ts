@@ -1,6 +1,6 @@
 // The rules of a Hierarchy's tree and of a tree file (GLOSSARY: Hierarchy, Hierarchy Item; spec 0131).
 import { describe, expect, it } from "vitest";
-import { HIERARCHY_LIMITS, monthOf, placesFrom, placesIn, placesUntil, treeIn, treeProblem, type Place } from "./tree";
+import { HIERARCHY_LIMITS, hierarchyName, monthOf, placesFrom, placesIn, placesUntil, treeIn, treeProblem, type Place } from "./tree";
 import { readTreeFile, TREE_FILE_TEMPLATE } from "./tree-file";
 
 const at = (itemId: string, parentId: string | null, from = "2026-01-01", last: string | null = null): Place => ({ itemId, parentId, from, last });
@@ -58,5 +58,13 @@ describe("a tree in a month", () => {
     const items = ["g", "z", "a", "c"].map((id) => ({ id, name: id }));
     const places = [at("g", null), at("z", "g"), at("a", "g"), at("c", "z", "2026-05-01")];
     expect(treeIn({ items, places }, "2026-01-01").map((r) => [r.item.id, r.level])).toEqual([["g", 1], ["a", 2], ["z", 2]]);
+  });
+});
+
+describe("a name", () => {
+  it("is stored tidied, up to 120 characters, and refused when it is not plain text", () => {
+    expect(hierarchyName("  North\n  East ", "the item")).toEqual({ name: "North East" });
+    for (const bad of ["a\u202eb", "a\u200bb", "x".repeat(121), "   ", 7]) expect(hierarchyName(bad, "the item")).toHaveProperty("error");
+    expect(readTreeFile("Item,Parent\nA\u202e,")).toHaveProperty("error");
   });
 });

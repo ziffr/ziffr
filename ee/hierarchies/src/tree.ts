@@ -2,8 +2,26 @@
 // limits, and what a change from a month does to them. Pure: no database, so the tree file, the changes and the tests
 // share one set of rules. Ziffr Business License, see ../../LICENSE.
 
-/** What one Hierarchy may hold. */
-export const HIERARCHY_LIMITS = { items: 1000, levels: 12, name: 120 } as const;
+import { hasUnsafeCharacters, normaliseOtherName } from "@ziffr/core/other-names";
+
+/** What a Workspace's Hierarchies may hold. `items` counts ended ones too, `places` is every place of every item. The
+ * database function `save_hierarchy` holds the same numbers for hierarchies, items and places. */
+export const HIERARCHY_LIMITS = { hierarchies: 50, items: 1000, places: 5000, levels: 12, name: 120 } as const;
+
+/** The words for each limit, said by the checks here and when the database refuses. */
+export const HIERARCHY_FULL = {
+  hierarchies: `A Workspace holds at most ${HIERARCHY_LIMITS.hierarchies} Hierarchies.`,
+  items: `A Hierarchy holds at most ${HIERARCHY_LIMITS.items.toLocaleString("en")} items, ended ones included.`,
+  places: `A Hierarchy holds at most ${HIERARCHY_LIMITS.places.toLocaleString("en")} places. This change would make more.`,
+} as const;
+
+/** A Hierarchy's or an item's name from untrusted input, as it is stored, or why it is refused (`what` says whose). */
+export function hierarchyName(input: unknown, what: string): { name: string } | { error: string } {
+  const name = typeof input === "string" ? normaliseOtherName(input) : "";
+  if (!name || [...name].length > HIERARCHY_LIMITS.name) return { error: `Give ${what} a name of at most ${HIERARCHY_LIMITS.name} characters.` };
+  if (hasUnsafeCharacters(name)) return { error: `Give ${what} a name of plain text, without control characters.` };
+  return { name };
+}
 
 /** One place of an item: under which parent (null: at the top), from which month and, if it ended, the last one. A month
  * is written as its first day, `YYYY-MM-01`, so months compare as text. */
@@ -41,7 +59,7 @@ function boundaries(places: Place[]): string[] {
 
 /** What is wrong with a tree in some month, in plain words, or null. `nameOf` names an item in the words. */
 export function treeProblem(places: Place[], nameOf: (id: string) => string): string | null {
-  if (new Set(places.map((p) => p.itemId)).size > HIERARCHY_LIMITS.items) return `A Hierarchy holds at most ${HIERARCHY_LIMITS.items.toLocaleString("en")} items.`;
+  if (new Set(places.map((p) => p.itemId)).size > HIERARCHY_LIMITS.items) return HIERARCHY_FULL.items;
   for (const month of boundaries(places)) {
     const parents = new Map<string, string | null>();
     for (const p of placesIn(places, month)) {

@@ -55,12 +55,21 @@ insert into demo_closed_tables (table_name, reason) values
 on conflict (table_name) do nothing;
 
 -- One change to a Hierarchy, all or nothing: makes it (p_version 0) or bumps its version after checking nobody changed it
--- meanwhile, adds the new items, and replaces the places of the items named in p_touched with p_places.
-create or replace function save_hierarchy(p_workspace uuid, p_id uuid, p_name text, p_person text, p_version integer, p_items jsonb, p_touched uuid[], p_places jsonb)
+-- meanwhile, adds the new items, and replaces the places of the items named in p_touched with p_places. One change at a
+-- time per Workspace, so the caps hold when changes run at once. Names are sealed, so the caller compares them: p_known
+-- are the Hierarchies it compared a new name with, and one made since refuses the create.
+create or replace function save_hierarchy(p_workspace uuid, p_id uuid, p_name text, p_person text, p_version integer, p_items jsonb, p_touched uuid[], p_places jsonb, p_known uuid[])
 returns void
 language plpgsql security definer set search_path = public as $$
 begin
+  perform pg_advisory_xact_lock(hashtext('save_hierarchy'), hashtext(p_workspace::text));
   if p_version = 0 then
+    if exists (select 1 from hierarchies where workspace_id = p_workspace and id <> all (p_known)) then
+      raise exception 'This Hierarchy changed meanwhile' using errcode = 'ZF4H1';
+    end if;
+    if (select count(*) from hierarchies where workspace_id = p_workspace) >= 50 then
+      raise exception 'Too many Hierarchies' using errcode = 'ZF4H2';
+    end if;
     insert into hierarchies (id, workspace_id, name, created_by) values (p_id, p_workspace, p_name, p_person);
   else
     update hierarchies set version = version + 1 where id = p_id and workspace_id = p_workspace and version = p_version;
@@ -77,10 +86,74 @@ begin
     from jsonb_to_recordset(p_places) as m(item_id uuid, parent_id uuid, from_month date, last_month date)
     where exists (select 1 from hierarchy_items i where i.id = m.item_id and i.hierarchy_id = p_id)
       and (m.parent_id is null or exists (select 1 from hierarchy_items p where p.id = m.parent_id and p.hierarchy_id = p_id));
+  -- Every item row counts, ended ones too. Raising takes the whole change back.
+  if (select count(*) from hierarchy_items where hierarchy_id = p_id) > 1000 then
+    raise exception 'Too many items' using errcode = 'ZF4H3';
+  end if;
+  if (select count(*) from hierarchy_memberships where hierarchy_id = p_id) > 5000 then
+    raise exception 'Too many places' using errcode = 'ZF4H4';
+  end if;
 end;
 $$;
-revoke all on function save_hierarchy(uuid, uuid, text, text, integer, jsonb, uuid[], jsonb) from public, anon, authenticated;
-grant execute on function save_hierarchy(uuid, uuid, text, text, integer, jsonb, uuid[], jsonb) to service_role;
+revoke all on function save_hierarchy(uuid, uuid, text, text, integer, jsonb, uuid[], jsonb, uuid[]) from public, anon, authenticated;
+grant execute on function save_hierarchy(uuid, uuid, text, text, integer, jsonb, uuid[], jsonb, uuid[]) to service_role;
+
+-- A removed Member's Hierarchy Items go to the successor, like everything else they own. As before, plus one line.
+create or replace function hand_over(ws uuid, leaving text, successor text, actor_role text, actor_id text default null) returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare leaving_role text;
+begin
+  if leaving = successor then raise exception 'the successor must be someone else'; end if;
+  select role into leaving_role from memberships where workspace_id = ws and user_id = leaving for update;
+  if leaving_role is null then raise exception 'not a member'; end if;
+  if leaving_role = 'owner' and actor_role <> 'owner' then raise exception 'only Owners remove an Owner'; end if;
+  if not exists (select 1 from memberships where workspace_id = ws and user_id = successor and role <> 'guest') then
+    raise exception 'the successor must be a member who can own things';
+  end if;
+  -- Taking the Metrics for oneself by one's role is remembered on them, in this same step.
+  update metrics set owner_id = successor, owner_taken_by = case when successor = actor_id then successor else null end where workspace_id = ws and owner_id = leaving;
+  update dashboards set owner_id = successor where workspace_id = ws and owner_id = leaving;
+  update widgets set owner_id = successor where workspace_id = ws and owner_id = leaving;
+  update decks set owner_id = successor where workspace_id = ws and owner_id = leaving;
+  update team_templates set owner_id = successor where workspace_id = ws and owner_id = leaving;
+  update themes set owner_id = successor where workspace_id = ws and owner_id = leaving;
+  update workflows set owner_id = successor where workspace_id = ws and owner_id = leaving;
+  update hierarchy_items set owner_id = successor where workspace_id = ws and owner_id = leaving;
+  -- Approvals the person would have given go to the successor, in the same place in the order; an approver who is
+  -- then named twice keeps their first place.
+  update workflows w set config = jsonb_set(w.config, '{steps}', (
+      select coalesce(jsonb_agg(
+        case when s.step->>'type' = 'approve' then jsonb_set(s.step, '{approvers}', (
+          select coalesce(jsonb_agg(x.who order by x.first), '[]'::jsonb)
+          from (
+            select a.who, min(a.ord) as first
+            from (
+              select case when e.val = to_jsonb(leaving) then to_jsonb(successor) else e.val end as who, e.ord
+              from jsonb_array_elements(coalesce(s.step->'approvers', '[]'::jsonb)) with ordinality as e(val, ord)
+            ) a group by a.who
+          ) x))
+        else s.step end order by s.n), '[]'::jsonb)
+      from jsonb_array_elements(w.config->'steps') with ordinality as s(step, n)))
+    where w.workspace_id = ws and jsonb_path_exists(w.config, '$.steps[*].approvers[*] ? (@ == $p)', jsonb_build_object('p', leaving));
+  -- Open work waiting on them, and threads they asked, go to the successor.
+  update actions set assignee_id = successor where workspace_id = ws and assignee_id = leaving and status in ('open', 'answered');
+  update actions set asker_id = successor where workspace_id = ws and asker_id = leaving and status in ('open', 'answered');
+  -- What let them act or see ends.
+  delete from tokens where workspace_id = ws and (submitter_id = leaving or stands_in_for = leaving);
+  update tokens set stand_in_id = null where workspace_id = ws and stand_in_id = leaving;
+  delete from shares where workspace_id = ws and user_id = leaving;
+  delete from group_members where workspace_id = ws and user_id = leaving;
+  delete from analysis_canvas where workspace_id = ws and user_id = leaving;
+  delete from delivery_preferences where workspace_id = ws and user_id = leaving;
+  update access_keys set revoked_at = now() where workspace_id = ws and created_by = leaving and revoked_at is null;
+  update view_links set revoked_at = now() where workspace_id = ws and created_by = leaving and revoked_at is null;
+  -- Their own open invitations, and every open invite link of the workspace: a link they kept must not let them back.
+  update invitations set revoked_at = now() where workspace_id = ws and revoked_at is null and accepted_at is null and (created_by = leaving or email is null);
+  delete from memberships where workspace_id = ws and user_id = leaving;
+end $$;
 
 -- The sealed columns of every table, with the two new ones.
 create or replace function seal_table(p_table text, out key text, out cols text[], out ncols text[], out extra text[], out scope text) language plpgsql immutable as $$

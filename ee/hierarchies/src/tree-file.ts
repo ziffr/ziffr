@@ -4,7 +4,7 @@
 // Ziffr Business License, see ../../LICENSE.
 import { otherNameKey } from "@ziffr/core/other-names";
 import { PASTE_LIMITS, splitDelimited } from "@ziffr/core/paste-reader";
-import { HIERARCHY_LIMITS } from "./tree";
+import { HIERARCHY_FULL, HIERARCHY_LIMITS, hierarchyName } from "./tree";
 
 /** The columns of a tree file, in the words the template and the page use. */
 export const TREE_FILE_COLUMNS = ["Item", "Parent", "Owner email"] as const;
@@ -30,16 +30,19 @@ export function readTreeFile(input: unknown): { rows: TreeFileRow[] } | { error:
   const at = TREE_FILE_COLUMNS.map((c) => header.findIndex((h) => key(h) === key(c)));
   if (at[0] < 0 || at[1] < 0) return { error: "The first row needs the columns Item and Parent." };
   if (!body.length) return { error: "That file has no items." };
-  if (body.length > HIERARCHY_LIMITS.items) return { error: `A Hierarchy holds at most ${HIERARCHY_LIMITS.items.toLocaleString("en")} items.` };
+  if (body.length > HIERARCHY_LIMITS.items) return { error: HIERARCHY_FULL.items };
 
   const rows: TreeFileRow[] = [];
   const seen = new Map<string, TreeFileRow>();
-  for (const cells of body) {
+  for (const [n, cells] of body.entries()) {
     const cell = (i: number) => (at[i] < 0 ? "" : (cells[at[i]] ?? "").trim());
-    const name = cell(0);
-    const parent = cell(1) || null;
-    if (!name) return { error: "Every row needs a name in the column Item." };
-    if (name.length > HIERARCHY_LIMITS.name) return { error: `A name has at most ${HIERARCHY_LIMITS.name} characters: ${name.slice(0, 40)}…` };
+    if (!cell(0)) return { error: "Every row needs a name in the column Item." };
+    const item = hierarchyName(cell(0), `the item in row ${n + 2}`);
+    const above = cell(1) ? hierarchyName(cell(1), `the parent in row ${n + 2}`) : null;
+    if ("error" in item) return item;
+    if (above && "error" in above) return above;
+    const { name } = item;
+    const parent = above?.name ?? null;
     const before = seen.get(otherNameKey(name));
     if (before) {
       const two = otherNameKey(before.parent ?? "") !== otherNameKey(parent ?? "");

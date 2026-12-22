@@ -13,7 +13,7 @@ import { otherNameKey } from "@ziffr/core/other-names";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 import { peopleIn } from "@ziffr/core/submissions";
 import { personBlockedIn } from "@ziffr/core/user-block";
-import { HIERARCHY_LIMITS, monthBefore, monthOf, placesFrom, placesIn, placesUntil, treeProblem, type Place } from "./tree";
+import { HIERARCHY_FULL, HIERARCHY_LIMITS, hierarchyName, monthBefore, monthOf, placesFrom, placesIn, placesUntil, treeProblem, type Place } from "./tree";
 import { readTreeFile } from "./tree-file";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -55,19 +55,18 @@ export async function hierarchyPeople(actor: Actor): Promise<HierarchyPerson[]> 
   return own.filter((_, i) => !blocked[i]).map((p) => ({ id: p.id, name: p.name, email: (p.email ?? "").toLowerCase() }));
 }
 
-async function hierarchyRows(workspaceId: string): Promise<{ id: string; name: string; version: number }[]> {
-  const { data } = await db().from("hierarchies").select("id, name, version").eq("workspace_id", workspaceId).order("created_at").throwOnError();
-  return (await openRows("hierarchies", workspaceId, data)) as { id: string; name: string; version: number }[];
+type HierarchyRow = { id: string; name: string; version: number; hierarchy_items: { count: number }[] };
+
+/** Every Hierarchy of the Workspace with its item count, in one query (at most 50 rows). */
+async function hierarchyRows(workspaceId: string): Promise<HierarchyRow[]> {
+  const { data } = await db().from("hierarchies").select("id, name, version, hierarchy_items(count)").eq("workspace_id", workspaceId).order("created_at").throwOnError();
+  return (await openRows("hierarchies", workspaceId, data)) as HierarchyRow[];
 }
 
 /** The Workspace's Hierarchies with how many items each holds. Owners and Admins only. */
 export async function listHierarchies(actor: Actor): Promise<{ id: string; name: string; items: number }[]> {
   await assertAdmin(actor);
-  const rows = await hierarchyRows(actor.workspaceId);
-  return Promise.all(rows.map(async (h) => {
-    const { count } = await db().from("hierarchy_items").select("id", { count: "exact", head: true }).eq("hierarchy_id", h.id).throwOnError();
-    return { id: h.id, name: h.name, items: count ?? 0 };
-  }));
+  return (await hierarchyRows(actor.workspaceId)).map((h) => ({ id: h.id, name: h.name, items: h.hierarchy_items[0]?.count ?? 0 }));
 }
 
 /** One Hierarchy with its items and places. Owners and Admins only; another Workspace's reads as not found. */
@@ -84,7 +83,9 @@ export async function getHierarchy(actor: Actor, id: string): Promise<Hierarchy>
   const names = new Map(people.map((p) => [p.id, p.name]));
   const open = (await openRows("hierarchy_items", actor.workspaceId, items)) as typeof items;
   return {
-    ...h,
+    id: h.id,
+    name: h.name,
+    version: h.version,
     items: open.map((i) => ({ id: i.id, name: i.name, ownerId: i.owner_id, ownerName: i.owner_id ? names.get(i.owner_id) ?? null : null })).sort((a, b) => a.name.localeCompare(b.name)),
     places: places.map((p) => ({ itemId: p.item_id, parentId: p.parent_id, from: p.from_month, last: p.last_month })),
   };
@@ -113,16 +114,20 @@ export type TreePreview = {
   previewKey: string;
 };
 
-type Planned = TreePreview & { owners: string[] };
+/** `known` are the Hierarchies the name was compared with: the database refuses a create if there is another by then. */
+type Planned = TreePreview & { owners: string[]; known: string[] };
 
 async function plan(actor: Actor, input: TreeInput): Promise<Planned> {
   await assertAdmin(actor);
   await assertFeature(actor, "hierarchies");
-  const name = typeof input?.name === "string" ? input.name.trim() : "";
-  if (!name || name.length > HIERARCHY_LIMITS.name) throw new Refused(`Give the Hierarchy a name of at most ${HIERARCHY_LIMITS.name} characters.`);
+  const named = hierarchyName(input?.name, "the Hierarchy");
+  if ("error" in named) throw new Refused(named.error);
+  const { name } = named;
   const from = monthOf(input.from);
   if (!from) throw new Refused("Choose the month the Hierarchy starts.");
-  if ((await hierarchyRows(actor.workspaceId)).some((h) => otherNameKey(h.name) === otherNameKey(name))) throw new Refused(`There is already a Hierarchy called ${name}.`);
+  const existing = await hierarchyRows(actor.workspaceId);
+  if (existing.length >= HIERARCHY_LIMITS.hierarchies) throw new Refused(HIERARCHY_FULL.hierarchies);
+  if (existing.some((h) => otherNameKey(h.name) === otherNameKey(name))) throw new Refused(`There is already a Hierarchy called ${name}.`);
   const file = readTreeFile(input.file);
   if ("error" in file) throw new Refused(file.error);
 
@@ -144,27 +149,31 @@ async function plan(actor: Actor, input: TreeInput): Promise<Planned> {
   const items = file.rows.map((r, i) => ({ name: r.name, parent: r.parent ? file.rows[Number(places[i].parentId)].name : null, ownerName: owners[i].name, level: level(i) }));
   const ownerIds = owners.map((o) => o.id);
   const previewKey = createHash("sha256").update(JSON.stringify([name, from, items, ownerIds])).digest("hex");
-  return { name, from, items, notes, previewKey, owners: ownerIds };
+  return { name, from, items, notes, previewKey, owners: ownerIds, known: existing.map((h) => h.id) };
 }
 
 /** What the file would make. Writes nothing. Owners and Admins only. */
 export async function previewHierarchy(actor: Actor, input: TreeInput): Promise<TreePreview> {
-  const { owners, ...preview } = await plan(actor, input);
+  const { owners, known, ...preview } = await plan(actor, input);
   void owners;
+  void known;
   return preview;
 }
 
 type NewItem = { id: string; name: string; ownerId: string };
 
-async function save(actor: Actor, h: { id: string; name: string; version: number }, items: NewItem[], touched: string[], places: Place[]): Promise<void> {
+async function save(actor: Actor, h: { id: string; name: string; version: number }, items: NewItem[], touched: string[], places: Place[], known: string[] = []): Promise<void> {
   const sealedName = (await sealRow("hierarchies", actor.workspaceId, { id: h.id, name: h.name })).name;
   const sealedItems = await Promise.all(items.map(async (i) => ({ id: i.id, owner_id: i.ownerId, name: (await sealRow("hierarchy_items", actor.workspaceId, { id: i.id, name: i.name })).name })));
   const { error } = await db().rpc("save_hierarchy", {
     p_workspace: actor.workspaceId, p_id: h.id, p_name: sealedName, p_person: actor.personId, p_version: h.version,
-    p_items: sealedItems, p_touched: touched,
+    p_items: sealedItems, p_touched: touched, p_known: known,
     p_places: places.map((p) => ({ item_id: p.itemId, parent_id: p.parentId, from_month: p.from, last_month: p.last })),
   });
   if (error?.code === "ZF4H1") throw new Refused(CHANGED);
+  if (error?.code === "ZF4H2") throw new Refused(HIERARCHY_FULL.hierarchies);
+  if (error?.code === "ZF4H3") throw new Refused(HIERARCHY_FULL.items);
+  if (error?.code === "ZF4H4") throw new Refused(HIERARCHY_FULL.places);
   if (error) throw error;
 }
 
@@ -181,7 +190,7 @@ export async function createHierarchy(actor: Actor, input: TreeInput & { preview
   const ids = new Map(p.items.map((i) => [otherNameKey(i.name), randomUUID()]));
   const items = p.items.map((i, n) => ({ id: ids.get(otherNameKey(i.name))!, name: i.name, ownerId: p.owners[n] }));
   const places = p.items.map((i, n) => ({ itemId: items[n].id, parentId: i.parent ? ids.get(otherNameKey(i.parent))! : null, from: p.from, last: null }));
-  await save(actor, { id, name: p.name, version: 0 }, items, items.map((i) => i.id), places);
+  await save(actor, { id, name: p.name, version: 0 }, items, items.map((i) => i.id), places, p.known);
   await record(actor, "hierarchy.created", { hierarchy: id, items: items.length, from: p.from });
   return { id };
 }
@@ -214,8 +223,10 @@ async function apply(actor: Actor, h: Hierarchy, items: NewItem[], itemId: strin
 /** Adds an item from a month on. Without an owner the person adding it owns it. */
 export async function addItem(actor: Actor, input: { hierarchyId: unknown; version: unknown; from: unknown; name: unknown; parentId: unknown; ownerId?: unknown }): Promise<{ id: string }> {
   const { h, from, nameOf } = await change(actor, input);
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  if (!name || name.length > HIERARCHY_LIMITS.name) throw new Refused(`Give the item a name of at most ${HIERARCHY_LIMITS.name} characters.`);
+  if (h.items.length >= HIERARCHY_LIMITS.items) throw new Refused(HIERARCHY_FULL.items);
+  const named = hierarchyName(input.name, "the item");
+  if ("error" in named) throw new Refused(named.error);
+  const { name } = named;
   if (h.items.some((i) => otherNameKey(i.name) === otherNameKey(name))) throw new Refused(`There is already an item called ${name}.`);
   const ownerId = input.ownerId ? String(input.ownerId) : actor.personId!;
   if (!(await hierarchyPeople(actor)).some((p) => p.id === ownerId)) throw new Refused("Choose an owner who is a Member of this Workspace.");
