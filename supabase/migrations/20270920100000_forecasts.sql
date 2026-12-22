@@ -135,11 +135,12 @@ create or replace function public.record_feed_set(
   p_access_key bigint, p_imported boolean, p_expect_id bigint, p_expect_count int, p_expect_value text, p_expect_rows int, p_rows jsonb,
   p_entered_by text, p_hold jsonb, p_fits boolean, p_set jsonb
 ) returns bigint language plpgsql security definer set search_path = public as $$
-declare v_id bigint; v_ws uuid; v_live int; v_max bigint; v_was text; v_rec bigint; v_write bigint;
+declare v_id bigint; v_ws uuid; v_live int; v_max bigint; v_was text; v_rec bigint; v_write bigint; v_given_at timestamptz;
 begin
   if p_set is null or jsonb_typeof(p_set) <> 'object' or (p_set->>'feed_id') is null then raise exception 'Not a Feed set.'; end if;
   perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
   select coalesce(max(id), 0) into v_rec from value_recordings where metric_id = p_metric and period_start = p_period;
+  select o.created_at into v_given_at from observations o where o.id = p_expect_id and o.metric_id = p_metric and o.period_start = p_period;
   v_id := public.record_value_checked(p_metric, p_period, p_op, p_new_id, p_value, p_value_sealed, p_submitter, p_source, p_access_key, p_imported, p_expect_id, p_expect_count, p_expect_value, p_expect_rows, p_rows, p_entered_by, p_hold, p_fits, null);
   select workspace_id into v_ws from metrics where id = p_metric;
   select count(*), coalesce(max(r.id), 0) into v_live, v_max from raw_records r where r.metric_id = p_metric and r.period_start = p_period and r.state = 'live';
@@ -183,7 +184,11 @@ begin
   end if;
   -- A set taken out of a period that holds only forecasts (spec 0131) leaves a forecast: no real value arrived.
   if coalesce((p_set->>'keep_forecast')::boolean, false) then
-    update observations set given_ahead = true where id = v_id and metric_id = p_metric and period_start = p_period;
+    -- The figure keeps the time it was given (the trigger marks it by that time), so a later Undo back to it restores a
+    -- forecast; the recording follows, so this write can still be undone.
+    update observations set created_at = v_given_at where id = v_id and metric_id = p_metric and period_start = p_period;
+    update value_recordings set value_created_at = v_given_at
+      where id > v_rec and metric_id = p_metric and period_start = p_period and observation_id = v_id;
   end if;
   insert into raw_records (id, workspace_id, metric_id, period_start, value, value_sealed, state, source, summary_part, write_id, feed_id, set_fingerprint)
     overriding system value

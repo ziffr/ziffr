@@ -1182,7 +1182,7 @@ async function decideByRange(ws: string, a: { id: number; metric_id: number; per
   const handBack = followed && !value.given_ahead;
   let words = await decideRangeTask(ws, a, by, decision, comment, { sender, enteredBy: value.entered_by }, source, handBack, batch);
   // The decision itself left a forecast as "submitted" (decide_range_hold).
-  if (followed && value.given_ahead) words = "Approved.";
+  if (decision === "approve" && value.given_ahead) words = "Approved.";
   if (handBack) {
     // The Workflow could not take the value on (an error, or it wrote nothing): the range hold and its task come back, so the
     // period never waits with nobody asked.

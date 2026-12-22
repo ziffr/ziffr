@@ -516,9 +516,24 @@ describe("a State Feed over a forecast (spec 0131)", () => {
     await submitFeedObservations(b.feed, [{ metric: a.m.slug, period: later, value: 20 }], quiet());
     const running = periodStart(new Date(), "month", JANUARY);
     for (const table of ["observations", "raw_records", "feed_set_marks", "value_recordings"] as const) await db().from(table).update({ period_start: running }).eq("metric_id", a.m.id).throwOnError();
+    // Given before the period began (the trigger marks by this time).
+    await db().from("observations").update({ created_at: new Date(Date.parse(running) - 86400000).toISOString() }).eq("metric_id", a.m.id).throwOnError();
+    const latest = async () => {
+      const { data } = await db().from("observations").select("id, value, value_sealed, given_ahead, created_at").eq("metric_id", a.m.id).order("created_at", { ascending: false }).limit(1);
+      const [row] = await opened("observations", a.w.id, data);
+      return { was: [Number(row.value), data![0].given_ahead], at: data![0].created_at as string };
+    };
     await submitFeedObservations(a.feed, [{ metric: a.m.slug, period: running, empty: true }], quiet());
-    const { data } = await db().from("observations").select("id, value, value_sealed, given_ahead").eq("metric_id", a.m.id).order("created_at", { ascending: false }).limit(1);
-    const [row] = await opened("observations", a.w.id, data);
-    expect([Number(row.value), data![0].given_ahead]).toEqual([20, true]);
+    const emptied = await latest();
+    expect(emptied.was).toEqual([20, true]);
+    // The empty set's own recording still matches the value, so it can be undone.
+    const { data: recording } = await db().from("value_recordings").select("value_created_at").eq("metric_id", a.m.id).order("id", { ascending: false }).limit(1);
+    expect(recording![0].value_created_at).toBe(emptied.at);
+    const ann = await a.w.person("member");
+    await a.w.token(a.m.id, ann); await a.w.share(a.m.id, ann);
+    expect((await submitObservation(a.w.actor(ann, "member"), a.m.slug, { value: 5, period: running })).ok).toBe(true);
+    expect((await latest()).was).toEqual([5, false]);
+    await undoValue(a.w.actor(ann, "member"), { metric: a.m.slug, period: running });
+    expect((await latest()).was).toEqual([20, true]);
   });
 });
