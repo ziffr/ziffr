@@ -50,7 +50,7 @@ async function setup() {
   const { id } = await createScheduledExport(a, { name: "Warehouse", metricIds: [metric.id], schedule: { kind: "daily", hour: 6, minute: 0 }, timeZone: "UTC", format: "csv" });
   return { w, owner, a, metric, id };
 }
-const destination = (over: Partial<ExportDestinationInput> = {}): ExportDestinationInput => ({ endpoint: `https://localhost:${storage.port}`, bucket: "numbers", prefix: "/team/ziffr/", accessKeyId: KEY_ID, secretKey: SECRET, ...over });
+const destination = (over: Partial<Extract<ExportDestinationInput, { bucket: string }>> = {}): Extract<ExportDestinationInput, { bucket: string }> => ({ endpoint: `https://localhost:${storage.port}`, bucket: "numbers", prefix: "/team/ziffr/", accessKeyId: KEY_ID, secretKey: SECRET, ...over });
 const runRow = async (id: string) => (await must(db().from("export_runs").select("push_state, push_attempts, push_problem, push_mailed_at").eq("id", id).single()))!;
 const later = (ms: number) => new Date(Date.now() + ms);
 function outbox() {

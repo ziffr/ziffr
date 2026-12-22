@@ -14,11 +14,11 @@ import { assertFewEnough, byteMeter, TooMuch } from "./export-bounds";
 import { lastChanged } from "./export-changed";
 import { lastDue } from "./export-due";
 import { mailFailedPushes, pushExportRuns, settleExportPushes } from "./export-push";
+import { PUSH_PROBLEM_WORDS } from "./export-destinations";
 import { exportFiles, pieces, type ExportFile, type LeftOut, type MetricLine, type ValueRow } from "./export-files";
 import { offeredBeyondMembers, type ExportedOffer } from "./offered-metrics";
 import type { MailTransport } from "./mail";
 import { periodEnd } from "./periods";
-import { S3_PROBLEM_WORDS, type S3Problem } from "./s3-put";
 import { assertManagesExports, METRICS_PER_EXPORT, seenByEveryMember, storedScheduledExports, type ExportFormat, type ScheduledExport } from "./scheduled-exports";
 import { EXPORT_KEEP_HOURS, EXPORT_MAX_MB, exportNumber } from "./scheduled-export-settings";
 import { settingsInEffect } from "./settings-in-effect";
@@ -70,7 +70,7 @@ function toRun(r: RunRow): ExportRun {
     filesDeletedAt: (r.files_deleted_at as string | null) ?? null, filesDeletedReason: (r.files_deleted_reason as string | null) ?? null,
     push: r.push_state ? {
       state: r.push_state as NonNullable<ExportRun["push"]>["state"], attempts: r.push_attempts as number, pushedAt: (r.pushed_at as string | null) ?? null,
-      problem: r.push_problem ? S3_PROBLEM_WORDS[r.push_problem as S3Problem] ?? null : null,
+      problem: r.push_problem ? PUSH_PROBLEM_WORDS[r.push_problem as string] ?? null : null,
     } : null,
   };
 }
