@@ -53,6 +53,20 @@ describe("forecasts", () => {
     expect(await forecastsFor(w.actor(bo, "member"), m.slug)).toEqual([]);
   });
 
+  it.each(["reject", "add", "keep_both", "overwrite"] as const)("replaces a forecast under the Submission Rule %s, and then by the actual", async (rule) => {
+    const { w, sara, m, record } = await setUp();
+    await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
+    await db().from("metrics").update({ submission_rule: rule }).eq("id", m.id).throwOnError();
+    after.mockResolvedValue([]);
+    await record("5", 1);
+    expect(await record("7", 1)).toMatchObject({ ok: true });
+    expect((await valuesOf(m.id)).map((o) => Number(o.value))).toEqual([7]);
+    // Its period has begun since: the figure given ahead makes way for what really happened.
+    await db().from("observations").update({ period_start: thisMonth() }).eq("metric_id", m.id).throwOnError();
+    expect(await record("9", 0)).toMatchObject({ ok: true });
+    expect((await valuesOf(m.id)).map((o) => Number(o.value))).toEqual([9]);
+  });
+
   it.each(["corrected", "approved"] as const)("no longer replaces a %s figure whatever the rule, once its period runs", async (how) => {
     const { w, sara, ann, m, record } = await setUp();
     await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });

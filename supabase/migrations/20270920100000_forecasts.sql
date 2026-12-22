@@ -22,7 +22,6 @@ end $$;
 revoke all on function public.mark_given_ahead() from public, anon, authenticated;
 create trigger observations_given_ahead before insert or update of created_at on public.observations for each row execute function public.mark_given_ahead();
 
--- Whether a value is a forecast now: given ahead, and its period is not over on the Workspace's day.
 -- Periods whose figure was corrected or put to Approval (spec 0131): from then on a forecast of theirs is replaced only as the
 -- Submission Rule says. A mark of its own, because Raw Records are folded away and a Correction may be a row of its own.
 create table public.forecast_settled (
@@ -67,6 +66,7 @@ create trigger actions_settle_forecast after insert on public.actions for each r
 create trigger observations_settle_forecast after insert or update of original_value, original_value_sealed on public.observations for each row execute function public.settle_forecast();
 create trigger raw_records_settle_forecast after insert on public.raw_records for each row execute function public.settle_forecast();
 
+-- Whether a value is a forecast now: given ahead, and its period is not over on the Workspace's day.
 create function public.is_forecast(p_metric integer, p_period date, p_ahead boolean) returns boolean language sql stable set search_path = public as $$
   select p_ahead and exists (
     select 1 from metrics m join workspaces w on w.id = m.workspace_id
@@ -198,3 +198,150 @@ begin
   update value_recordings set raw_write_id = v_write where id = (select max(x.id) from value_recordings x where x.metric_id = p_metric and x.period_start = p_period) and id > v_rec;
   return v_id;
 end $$;
+
+-- record_value as before (20270310000100), with the one exception for a forecast, checked here under the period's lock so that
+-- a figure corrected or approved meanwhile is not replaced.
+create or replace function record_value(
+  p_metric int, p_period date, p_op text, p_new_id bigint, p_value numeric, p_value_sealed text, p_submitter text, p_source text,
+  p_access_key bigint, p_imported boolean, p_expect_id bigint, p_expect_count int, p_expect_value text, p_expect_rows int, p_rows jsonb,
+  p_entered_by text default null
+) returns bigint
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  v_rule text;
+  v_id bigint;
+  v_plain numeric;
+  v_sealed text;
+  v_by text;
+  v_who text;
+  v_count int;
+  v_rows int;
+  e jsonb;
+  v_n int;
+  -- What undo_value needs to put the period back (ticket #1521), read before the change.
+  v_ws uuid;
+  v_before bigint;
+  v_old_key bigint;
+  v_old_at timestamptz;
+  v_old_rows int;
+  v_mark_before bigint;
+  v_mark bigint;
+  v_state text;
+  v_state_waits boolean;
+  v_state_for text;
+  v_state_trusted boolean;
+  v_notes bigint[];
+  v_note_mark bigint;
+  v_prompts int[];
+  v_refusal text;
+begin
+  if p_op not in ('insert', 'overwrite', 'add') then raise exception 'Unknown operation %', p_op; end if;
+  select m.submission_rule, m.workspace_id into v_rule, v_ws from metrics m where m.id = p_metric;
+  if v_rule is null then raise exception 'Unknown Metric'; end if;
+  perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
+  -- The latest value is locked as a row too: writers that do not take the advisory lock (a Correction accepted, a value
+  -- corrected by its submitter) wait for this one, and the updates below hold only if the value is still as read.
+  select o.id, o.value, o.value_sealed, o.entered_by, o.submitter_id into v_id, v_plain, v_sealed, v_by, v_who from observations o
+    where o.metric_id = p_metric and o.period_start = p_period order by o.created_at desc, o.id desc limit 1 for update;
+  select count(*) into v_count from observations o where o.metric_id = p_metric and o.period_start = p_period;
+  if v_id is distinct from p_expect_id or v_count is distinct from p_expect_count then raise exception 'The period changed meanwhile.' using errcode = 'ZF409'; end if;
+  if p_entered_by is not null then
+    -- Someone else's value is entered once, for a period with none, under a rule that keeps one value per period.
+    if v_id is not null then raise exception 'The period already has a value.' using errcode = 'ZF450'; end if;
+    if v_rule not in ('reject', 'overwrite') then raise exception 'This Submission Rule combines several people''s values.' using errcode = 'ZF452'; end if;
+    if p_entered_by is not distinct from p_submitter then raise exception 'A value is entered for someone else.' using errcode = 'ZF452'; end if;
+    -- Never a Guest, whoever asks.
+    if exists (select 1 from memberships mm join metrics mt on mt.workspace_id = mm.workspace_id where mt.id = p_metric and mm.user_id = p_entered_by and mm.role = 'guest') then
+      raise exception 'A Guest cannot fill in for someone.' using errcode = 'ZF452';
+    end if;
+  end if;
+  -- The operation follows the Metric's Submission Rule, which the core applied: a call that does not is refused. The one
+  -- exception is the submitter's own value replacing a Filled-in Value for them, which replaces it under any rule.
+  if (p_op = 'overwrite' and v_rule <> 'overwrite' and not (v_by is not null and p_entered_by is null and v_who is not distinct from p_submitter)
+      -- A forecast (spec 0131) that nobody has corrected or put to Approval is replaced under any rule.
+      and not exists (select 1 from observations o where o.id = v_id and o.given_ahead and is_forecast(p_metric, p_period, o.given_ahead)
+        and not exists (select 1 from forecast_settled f where f.metric_id = p_metric and f.period_start = p_period)))
+    or (p_op = 'add' and v_rule <> 'add') or (p_op = 'insert' and v_id is not null and v_rule <> 'keep_both')
+    or (p_op <> 'insert' and v_id is null) then
+    raise exception 'The operation does not follow the Submission Rule.';
+  end if;
+  if p_op in ('overwrite', 'add') then
+    -- Sealed values are compared as stored; a plain one as a double, which is what the core read it as.
+    if not (case when v_sealed is not null then v_sealed = p_expect_value else same_plain_number(v_plain, p_expect_value) end) then
+      raise exception 'The value changed meanwhile.' using errcode = 'ZF409';
+    end if;
+  end if;
+  if p_op = 'add' and p_expect_rows is not null then
+    select count(*) into v_rows from breakdown_rows r where r.observation_id = v_id;
+    if v_rows <> p_expect_rows then raise exception 'The rows changed meanwhile.' using errcode = 'ZF409'; end if;
+  end if;
+
+  v_before := v_id;
+  select o.access_key_id, o.created_at into v_old_key, v_old_at from observations o where o.id = v_before;
+  select count(*) into v_old_rows from breakdown_rows r where r.observation_id = v_before;
+  select coalesce(max(h.id), 0) into v_mark_before from observation_history h where h.observation_id = v_before;
+  -- The state is believed only when it was written after the value that was there then.
+  select s.state, s.lock_waits, s.approval_for,
+      coalesce(s.state_written_at, s.updated_at) >= coalesce(
+        (select max(r.created_at) from value_recordings r where r.metric_id = p_metric and r.period_start = p_period and r.undone_at is null), v_old_at)
+    into v_state, v_state_waits, v_state_for, v_state_trusted
+    from period_states s where s.metric_id = p_metric and s.period_start = p_period;
+  select coalesce(array_agg(n.id), '{}') into v_notes from value_notes n where n.metric_id = p_metric and n.observation_id = v_before and n.replaced_at is null;
+  select coalesce(max(n.id), 0) into v_note_mark from value_notes n where n.metric_id = p_metric and n.period_start = p_period;
+  select coalesce(array_agg(q.id), '{}') into v_prompts from prompts q where q.metric_id = p_metric and q.period_start = p_period and q.answered_at is null;
+
+  if p_op = 'insert' then
+    insert into observations (id, metric_id, period_start, value, value_sealed, submitter_id, entered_by, source, access_key_id, imported)
+      values (p_new_id, p_metric, p_period, p_value, p_value_sealed, p_submitter, p_entered_by, p_source, p_access_key, v_id is null and coalesce(p_imported, false));
+    v_id := p_new_id;
+  elsif p_op = 'overwrite' then
+    update observations set value = p_value, value_sealed = p_value_sealed, submitter_id = p_submitter, entered_by = p_entered_by, source = p_source, access_key_id = p_access_key, created_at = now()
+      where id = v_id and value is not distinct from v_plain and value_sealed is not distinct from v_sealed;
+    get diagnostics v_n = row_count;
+    if v_n <> 1 then raise exception 'The value changed meanwhile.' using errcode = 'ZF409'; end if;
+    delete from breakdown_rows where observation_id = v_id;
+  else
+    update observations set value = p_value, value_sealed = p_value_sealed
+      where id = v_id and value is not distinct from v_plain and value_sealed is not distinct from v_sealed;
+    get diagnostics v_n = row_count;
+    if v_n <> 1 then raise exception 'The value changed meanwhile.' using errcode = 'ZF409'; end if;
+  end if;
+
+  for e in select x from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) with ordinality as t(x, n) order by n loop
+    if e->>'op' = 'update' then
+      update breakdown_rows set value = (e->>'value')::numeric, value_sealed = e->>'value_sealed'
+        where id = (e->>'id')::bigint and observation_id = v_id
+          and case when value_sealed is not null then value_sealed = e->>'expect' else same_plain_number(value, e->>'expect') end;
+      get diagnostics v_n = row_count;
+      if v_n <> 1 then raise exception 'A row changed meanwhile.' using errcode = 'ZF409'; end if;
+    else
+      insert into breakdown_rows (id, observation_id, label, label_index, value, value_sealed, position, parent_id)
+        select (e->>'id')::bigint, v_id, e->>'label', e->>'index', (e->>'value')::numeric, e->>'value_sealed', coalesce(max(r.position) + 1, 0), (e->>'parent')::bigint
+        from breakdown_rows r where r.observation_id = v_id;
+    end if;
+  end loop;
+
+  -- The recording, in the same transaction as the value. None for the demo, which offers no Undo.
+  if v_ws <> 'd3e00000-0000-4000-8000-000000000001' and p_submitter is not null then
+    select coalesce(max(h.id), 0) into v_mark from observation_history h where h.observation_id = v_id;
+    select count(*) into v_count from observations o where o.metric_id = p_metric and o.period_start = p_period;
+    v_refusal := case
+      when p_entered_by is not null or (p_op <> 'insert' and v_by is not null) then 'filled_in'
+      when coalesce(p_imported, false) then 'imported'
+      when jsonb_array_length(coalesce(p_rows, '[]'::jsonb)) > 0 or (p_op <> 'insert' and v_old_rows > 0) then 'breakdown'
+      when p_op <> 'insert' and v_mark <= v_mark_before then 'unchanged'
+    end;
+    -- Only an undone one is part of the history; the others have served their purpose after a day.
+    delete from value_recordings r where r.metric_id = p_metric and r.period_start = p_period and r.undone_at is null and r.created_at < now() - interval '25 hours';
+    insert into value_recordings (workspace_id, metric_id, period_start, observation_id, op, sender_id, access_key_id, previous_access_key_id, refusal,
+        previous_history_id, history_mark, value_count, value_created_at, previous_state, previous_state_trusted, previous_lock_waits, previous_approval_for,
+        standing_notes, note_mark, open_prompts)
+      select v_ws, p_metric, p_period, v_id, p_op, p_submitter, p_access_key, case when p_op <> 'insert' then v_old_key end, v_refusal,
+        case when p_op <> 'insert' and v_mark > v_mark_before then v_mark end, v_mark, v_count, o.created_at, v_state, coalesce(v_state_trusted, false),
+        coalesce(v_state_waits, false), v_state_for, case when p_op = 'insert' then '{}'::bigint[] else v_notes end, v_note_mark, v_prompts
+      from observations o where o.id = v_id;
+  end if;
+  return v_id;
+end;
+$$;
