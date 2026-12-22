@@ -490,6 +490,7 @@ async function assertStillSeesCell(ws: string, metricId: number, by: string): Pr
 
 /** The note of a period that waits because no named Approver of a cell sees it: never counted without one (spec 0131). */
 const NO_SIGHT_NOTE = "Waits for Approval: no Approver can see this number. Give one access on its item of the Hierarchy, then enter the value again.";
+const heldForSight = (about: string): StatePatch => ({ state: "approval", approval_step: null, approval_action_id: null, approval_for: about, note: NO_SIGHT_NOTE });
 
 /** Whether a period is history for a Workflow as of today: before the period it works on (the last one that ended),
  * in the workspace's own time zone. */
@@ -714,7 +715,7 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   // A new value restarts approval: approval and Self-check tasks from an earlier round can no longer decide anything.
   await closeActions(ctx.ws, { ids: earlier }, { type: "workflow" }, "closed");
   if (named.length && !approvers.length) {
-    if (!(await write({ state: "approval", approval_step: null, approval_action_id: null, approval_for: submitterId, note: NO_SIGHT_NOTE }))) return null;
+    if (!(await write(heldForSight(submitterId)))) return null;
     return ["waits for approval: no Approver can see this number"];
   }
   // Approval is needed, but the submitter is the only person who could give it. Never an Approval by them: the step
@@ -768,7 +769,14 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
     // decide the Workflow step is not in `approvers`, and the Workflow asks as it would for any value.
     const by = opts.rangeApprovedBy as string;
     const audit = () => recordAudit(ctx.ws, by, { kind: "approval.given", object: { type: "metric", id: metricId, name: ctx.m.name }, details: { period, step: 1, entered_by: value.entered_by ?? null, with_range: true } });
-    if (approvers.length === 1) {
+    // Whether the round is complete is the named list's answer, not that of who may be asked now.
+    const later = named.slice(named.indexOf(by) + 1);
+    if (later.length && approvers.length === 1) {
+      if ((await setStateIfSameValue(metricId, period, undos, approvedRecording, by, heldForSight(submitterId))) !== "written") return null;
+      await audit();
+      return ["approved for the range; it still waits, because no other Approver can see this number"];
+    }
+    if (!later.length) {
       // The publish itself checks, under the lock, that the yes still stands on the latest value (#2806); if a newer value came
       // in, nothing is written and this run ends: the newer value's own run judges it, from its own reasons. The audit follows the write.
       const next = await publication(ctx);
@@ -1252,7 +1260,7 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   }
   // Later steps exist and nobody of them sees the cell: it waits, rather than counting with fewer Approvals.
   if (later.length) {
-    await setState(a.metric_id, a.period_start, { state: "approval", approval_step: null, approval_action_id: null, approval_for: from, note: NO_SIGHT_NOTE });
+    await setState(a.metric_id, a.period_start, heldForSight(from));
     return "Approved; it still waits, because no other Approver can see this number.";
   }
   const published = await publishDecided(ctx, actionId);

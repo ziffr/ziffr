@@ -203,6 +203,12 @@ describe("what a cell gives away", () => {
     expect(await approve(ws.id, first, member.personId!)).toContain("still waits");
     expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
 
+    // The same with a yes already given for the range: it is the first step's, not the whole round's.
+    const recording = (await db().from("value_recordings").select("id").eq("metric_id", cell).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1).single().throwOnError()).data!.id;
+    await db().from("period_states").update({ state: "submitted", outside_approved_recording_id: recording, outside_approved_by: member.personId }).eq("metric_id", cell).eq("period_start", period).throwOnError();
+    expect((await onValue(cell, period, owner.personId!, { rangeApprovedBy: member.personId! })).join()).toContain("still waits");
+    expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
+
     // Nobody named sees it: held, no Self-check and no count.
     await access(member.personId!, false);
     expect((await onValue(cell, period, owner.personId!)).join()).toContain("no Approver can see");
