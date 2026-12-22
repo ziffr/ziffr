@@ -11,6 +11,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { SettingsSection } from "@/components/page-templates";
@@ -188,15 +189,14 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
           <FieldLabel htmlFor="new-feed-name">Name</FieldLabel>
           <Input id="new-feed-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. HubSpot" maxLength={80} />
         </Field>
-        <fieldset className="space-y-1 text-sm">
-          <legend className="mb-1 font-medium">What sends the numbers</legend>
-          {([["tool", "An automation tool (n8n, Make, Zapier)"], ["program", "My own program or another Feed kit (SQL, GitHub, usage)"]] as const).map(([v, label]) => (
-            <label key={v} className="flex min-h-11 items-center gap-3" htmlFor={`new-feed-kind-${v}`}>
-              <input id={`new-feed-kind-${v}`} type="radio" name="new-feed-kind" className="size-5" checked={kind === v} onChange={() => setKind(v)} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        <div className="space-y-1 text-sm">
+          <p className="mb-1 font-medium">What sends the numbers</p>
+          <RadioGroup aria-label="What sends the numbers" value={kind} onValueChange={(v) => setKind(v as FeedKind)} className="gap-0">
+            {([["tool", "An automation tool (n8n, Make, Zapier)"], ["program", "My own program or another Feed kit (SQL, GitHub, usage)"]] as const).map(([v, label]) => (
+              <label key={v} className="flex min-h-11 items-center gap-3"><RadioGroupItem value={v} /> {label}</label>
+            ))}
+          </RadioGroup>
+        </div>
         <fieldset className="space-y-1 text-sm">
           <legend className="mb-1 font-medium">Metrics it may fill (who submits)</legend>
           {metrics.length === 0 ? <p className="text-muted-foreground">You have no Metric to add yet. You can add the Feed to Metrics later under each Metric’s Settings.</p> : (
