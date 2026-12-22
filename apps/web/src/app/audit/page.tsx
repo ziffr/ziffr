@@ -104,6 +104,9 @@ function detailText(e: AuditEvent, nameOf: (id: string) => string | undefined): 
     // Keys only; the words come from the list.
     // The way and what became of it, from fixed words; never an address (the line holds none).
     case "connector.test_sent": return `${{ email: "email", slack: "Slack", telegram: "Telegram" }[String(d.way)] ?? ""}${typeof d.outcome === "string" && ["sent", "queued", "kept"].includes(d.outcome) ? `: ${d.outcome === "kept" ? "kept in the Outbox" : d.outcome === "queued" ? "waiting to be sent" : "sent"}` : ""}`;
+    // The channel only, from fixed words (spec 0129); never an address, text or token.
+    case "connector.channel_test_sent":
+    case "connector.channel_test_confirmed": return { email: "email", slack: "Slack", telegram: "Telegram", teams: "Teams", whatsapp: "WhatsApp" }[String(d.channel)] ?? "";
     // The screen's name from Ziffr's fixed list and what became of it; never the path or an address.
     case "connector.screen_link_sent": return screenLink(d);
     case "person.business_function_changed": return `${labelOf(d.from)} → ${labelOf(d.to)}`;

@@ -4,6 +4,7 @@
 // the body names proves nothing about a person. An answer counts only from the account the Delivery was sent to and
 // that is the person's now; every message goes to the service address the token names, and only after asking whether
 // the Workspace holds it back. Nothing here goes into the HTTP answer.
+import { channelTestThanks, takeChannelTestReply } from "./channel-test";
 import { combinedAsItStands } from "./internal/combined-delivery";
 import { db } from "./db";
 import { tellOwnersOfStop } from "./email-opt-out";
@@ -218,6 +219,15 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
   await cancelWaitingTeams(event, event.text);
   // An account nobody is linked to is told only what to do about that.
   if (!links.length) return explainTeamsToStranger(request, event, activityKey, event.text);
+  // A message right after the person's own Channel Test is its reply (spec 0129; a Teams chat has no threads): thanked once, read no further.
+  for (const l of links) {
+    if (!(await takeChannelTestReply({ workspaceId: l.workspace_id, personId: l.person_id, channel: "teams" }))) continue;
+    const destination = `${event.tenantId}:${event.userId}`;
+    if (!(await heldBack(l.workspace_id, "teams", { recipientId: l.person_id, destination })) && !(await sendingHeldBack(l.workspace_id, l.person_id))) {
+      await sendTeams(request, event.conversationId, teamsWords(await channelTestThanks(l.workspace_id))).catch(() => undefined);
+    }
+    return;
+  }
   // /workspace (or the word): which Workspace the next value goes to, for an account linked in several (spec 0112).
   // The router (chat-router.ts) decides the order for every chat app: a command, a greeting, then what Quick add takes.
   const routed = routeWords("teams", event.text, false);

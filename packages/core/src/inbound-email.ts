@@ -15,6 +15,7 @@ import { trialEnded } from "./trials";
 import { inboxOf } from "./sign-in-limits";
 import { createHash } from "node:crypto";
 import { takeReplyTest } from "./installation-replies";
+import { sendChannelTestThanks, takeChannelTestEmail } from "./channel-test";
 import { holdReply } from "./held-replies";
 import { noticeWrongSender } from "./reply-notices";
 import { newText, replyHtmlText } from "./reply-cleaning";
@@ -190,6 +191,17 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, connector, created_at").eq("reply_token", token).maybeSingle();
   // A reply to an Installation Admin's test of replies (installation-replies.ts) is no Delivery's and reaches no Workspace.
   if (!d && (await takeReplyTest(token, email))) return "test";
+  // A reply to a person's own Channel Test (spec 0129) is the test's, never a Delivery's reply: it counts only from the address the test went to,
+  // is thanked once, and nothing in it is read as a number. Before the sender and the other limits below, which it would not pass as a Test Message.
+  if (d && d.kind === "test" && d.connector === "email" && d.workspace_id !== DEMO_WORKSPACE_ID) {
+    const result = await takeChannelTestEmail(d, email.from);
+    if (result === "works") {
+      const address = await addressIn(d.workspace_id, d.recipient_id);
+      if (address && (await claimInbound(`channel-test:${d.id}`, 1))) await sendChannelTestThanks(d.workspace_id, address, effects.transport);
+      return "test";
+    }
+    if (result === "wrong_sender") return "wrong_sender";
+  }
   if (!d || d.connector !== "email" || d.workspace_id === DEMO_WORKSPACE_ID) return "unknown_token";
   // An ended trial takes no reply and answers none, as if the message were too old (spec 0021).
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return log(d, "expired");

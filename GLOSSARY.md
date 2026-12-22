@@ -780,6 +780,10 @@ _Avoid_: Magic link, share link, handoff
 A Delivery a person sends to themselves through one Connection (email, Slack or Telegram) to see that it reaches them. It asks for nothing, cannot be answered, and never goes to anyone else.
 _Avoid_: Ping, test notification
 
+**Channel Test**:
+A Test Message that asks the person to reply, sent from the row of a channel on Connections or Your channels. When the person's own reply arrives on that channel, the row shows a check mark: Ziffr reaches the person there and hears back. The reply is used only for the test and is never taken as a number. It ends after 24 hours.
+_Avoid_: Ping, verification message, confirmation message
+
 **Test Metric**:
 The Metric of a Trial Workspace's example, made only when its Owner chooses to try the example: Cups of coffee, asked of the Owner daily, answered by hand and without history, so the first value it holds is the Owner's own. With it come the Workflow Ask me each day and the dashboard Your coffee, which its owner may remove while saying what happens to recorded values.
 _Avoid_: Demo metric, sample metric

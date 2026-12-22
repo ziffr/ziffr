@@ -5,6 +5,7 @@
 // stand before a window opens (**Add a note**, **Enter all**) and before what was typed into it is taken
 // (slack-window.ts). A person's own message in the direct message outside a thread answers no Delivery: it is a link
 // code, or a value sent without being asked (spec 0077, slack-capture.ts).
+import { channelTestThanks, takeChannelTestReply } from "./channel-test";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { tellOwnersOfStop } from "./email-opt-out";
@@ -135,6 +136,14 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
       if (!quiet) await slackSay(bot, channel, null, user, name ? `Linked: you get Ziffr messages for ${name} here.` : why ?? "That code is not known or has run out. Make a new one on the Connections page in Ziffr.");
       return none(name ? "linked" : "refused");
     }
+    // A plain message right after a Channel Test is its reply (spec 0129), whatever it says, and is read no further.
+    for (const ws of bot.workspaceIds ?? [bot.workspaceId]) {
+      const person = await personOfSlackUser(ws, bot.teamId, user);
+      if (person && (await takeChannelTestReply({ workspaceId: ws, personId: person, channel: "slack" }))) {
+        await slackSay({ ...bot, workspaceId: ws }, channel, null, user, await channelTestThanks(ws));
+        return none("replied");
+      }
+    }
     if (ownWords(e, text)) {
       const taken = await takeUnaskedSlack(bot, { user, channel, text, ...(ts ? { messageTs: ts } : {}), quiet: () => keepsQuiet(bot) }, effects.submission);
       if (taken) return none(taken);
@@ -157,6 +166,11 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
   if (Date.now() - new Date(d.created_at).getTime() > REPLY_DAYS * 86_400_000 || (await trialEnded(d.workspace_id))) return at("expired");
   // Only the person it went to, as Slack knows them now: someone else in the thread answers nothing.
   if ((await personOfSlackUser(bot.workspaceId, bot.teamId, user)) !== d.recipient_id) return at("wrong_user");
+  // A reply in the thread of the person's own Channel Test is the test's (spec 0129): thanked once, never read as a number.
+  if (d.kind === "test" && (await takeChannelTestReply({ workspaceId: d.workspace_id, personId: d.recipient_id, channel: "slack", deliveryId: d.id as number }))) {
+    await slackSay(bot, channel, threadTs, user, await channelTestThanks(d.workspace_id));
+    return at("replied");
+  }
   const { count } = await db().from("slack_events").select("id", { count: "exact", head: true }).eq("delivery_id", d.id).not("outcome", "in", "(expired,wrong_user,too_many)");
   if ((count ?? 0) >= (await repliesAllowed(d.id as number, MAX_SLACK_REPLIES_PER_DELIVERY))) return at("too_many");
   if (!text) return at("empty");
