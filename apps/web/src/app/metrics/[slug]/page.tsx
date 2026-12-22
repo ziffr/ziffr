@@ -24,6 +24,7 @@ import { StoppedCalculation } from "./stopped-calculation";
 import { UsesOffered } from "./uses-offered";
 import { calculationStopWords } from "@ziffr/core/calculated-stop";
 import { HideFromListsInEdit, HideFromListsRow } from "./hide-from-lists-row";
+import { SlugRow } from "./slug-row";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
 import { ValuesFlow } from "./values-flow";
@@ -359,6 +360,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                 {/* A display setting for the Metric's owner and the Workspace Owners; the core decides again (spec 0119). */}
                 <HideFromListsRow actor={actor} ownerId={metric.owner_id} metricId={metric.id} hidden={Boolean(metric.hidden_from_lists)} demo={demo} />
                 {otherNames.length > 0 && <Row k="Other names">{otherNames.join(", ")}</Row>}
+                <SlugRow slug={metric.slug} />
                 <Row k={CALCULATION_NOTE_LABEL}>
                   {metric.calculation_note || derived
                     ? <CalculationWords note={metric.calculation_note} derived={derived} formula={formula} />
