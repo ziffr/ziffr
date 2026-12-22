@@ -893,6 +893,9 @@ export async function confirmSelfCheck(ws: string, actionId: number, by: string,
   if (!published) throw new Error("A newer value came in: it is checked instead.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Confirmed by the submitter." }]);
   await recordAudit(ws, by, { kind: "self_check.confirmed", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, entered_by: latest?.entered_by ?? null } });
+  // The value counts from now on, as after an Approval: Alerts and the Workflow's Tell steps look at it here.
+  await checkAlerts(a.metric_id, { period: a.period_start });
+  await checkTells(a.metric_id, { period: a.period_start });
   return `Confirmed by you; ${published}.`;
 }
 
