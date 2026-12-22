@@ -240,6 +240,9 @@ export async function removeFeedFromMetric(actor: Actor, metricId: number, feedI
 /** What a Feed figure may be: 1 to 80 characters of a-z 0-9 : = . _ - (spec 0130). A lookup key for the program that reads it, never text for a query. */
 export const FEED_FIGURE = /^[a-z0-9:=._-]{1,80}$/;
 
+/** Whether a figure's text narrows to one person or another filter (any `key=value` part); such a figure needs an Owner or Admin. */
+export function figureNarrows(text: string): boolean { return text.includes("="); }
+
 /** Sets or clears (`null` or empty) which figure of the other system a Feed brings in for a Metric (spec 0130, GLOSSARY: Feed figure), for whoever may change the
  * Metric's Submitters (addFeedToMetric's rule). The Feed must already be one of the Metric's Submitters. Returns the figure now set, or null. */
 export async function setFeedFigure(actor: Actor, metricId: number, feedId: string, figure: string | null): Promise<string | null> {
@@ -251,6 +254,9 @@ export async function setFeedFigure(actor: Actor, metricId: number, feedId: stri
   if (figure !== null && typeof figure !== "string") throw new Error("A figure is text.");
   const text = typeof figure === "string" ? figure.trim() : "";
   if (text && !FEED_FIGURE.test(text)) throw new Error("A figure is 1 to 80 characters: small letters, digits and : = . _ - only.");
+  // A `key=value` part (such as `owner=<id>`) narrows the figure to one person's data, which the Feed's own token sees for everyone: only an
+  // Owner or Admin may choose it, or a Metric Editor could file another person's numbers into a Metric they control and share.
+  if (figureNarrows(text) && (actor.key || (actor.role !== "owner" && actor.role !== "admin"))) throw new Forbidden("Only an Admin can choose a figure for one person.");
   // The text is only ever a bound value here, never part of a filter built from it.
   if (!text) await db().from("feed_metric_figures").delete().eq("workspace_id", actor.workspaceId).eq("feed_id", feed.person_id).eq("metric_id", m.id);
   else {
