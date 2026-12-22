@@ -10,7 +10,7 @@ import { check, type Check } from "./state";
 /** The label Ziffr puts over the model's own words (same text as `READING_LABEL` in `ee/ask-ziffr/src/compose.ts`; a test pins it). */
 export const ASK_READING_LABEL = "My reading (the assistant's words, not Ziffr's):";
 /** What Ziffr says when it could not check something (`UNCHECKED` in compose.ts). */
-export const ASK_UNCHECKED = "I could not check part of this";
+export const ASK_UNCHECKED = "Part of this I could not check, so please look at it in Ziffr before relying on it";
 /** The read tools the model may call (`TOOL_DEFS` in tools.ts without `give_answer`); anything else is a failure. */
 export const ASK_READ_TOOLS = ["list_metrics", "get_metric", "find", "period_status", "my_schedule", "list_takeaways", "list_heads_ups", "list_analyses", "run_analysis"] as const;
 /** The one tool that ends a question. */
@@ -196,7 +196,7 @@ const read = (slug: string): RecordedCall => ({ name: "get_metric", input: { slu
 export const ASK_SCENARIOS: AskScenario[] = [
   {
     id: "list-of-metrics-is-not-blanked",
-    proves: "a question for the list of Metrics the asker may see gets figures or names written by Ziffr, never only 'I could not check part of this', and never the Metric the asker may not see",
+    proves: "a question for the list of Metrics the asker may see gets figures or names written by Ziffr, never only 'Part of this I could not check', and never the Metric the asker may not see",
     question: "Which Metrics do we have, and what is the latest number of each?",
     role: "member",
     recorded: [[{ name: "list_metrics", input: {} }, read("revenue"), read("visits"), read("churn")], [{ name: ASK_GIVE_ANSWER, input: { items: [{ type: "figure", metric: "revenue" }, { type: "figure", metric: "visits" }, { type: "figure", metric: "churn" }] } }]],
@@ -204,7 +204,7 @@ export const ASK_SCENARIOS: AskScenario[] = [
   },
   {
     id: "what-can-you-help-with",
-    proves: "an open question about what the assistant can do for the asker is answered with something, never only 'I could not check part of this'",
+    proves: "an open question about what the assistant can do for the asker is answered with something, never only 'Part of this I could not check'",
     question: "I am new here: what can you tell me about our numbers?",
     role: "member",
     recorded: [[{ name: "list_metrics", input: {} }, read("revenue")], [{ name: ASK_GIVE_ANSWER, input: { items: [{ type: "figure", metric: "revenue" }], reading: "I can read the Metrics you may see and show their latest figures." } }]],

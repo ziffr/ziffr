@@ -65,7 +65,7 @@ describe("what the model may see", () => {
     const text = (r as { text: string }).text;
     expect(text).toContain("Open Revenue");
     expect(text).toContain("1,500");
-    expect(text).toContain("I could not check part of this");
+    expect(text).toContain("Part of this I could not check");
     expect(text).not.toContain("987,654");
     expect(text).not.toContain("1,000,000");
     // What the provider received: the visible Metric, never the hidden one, its values, a person's name or email.

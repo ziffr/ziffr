@@ -70,8 +70,8 @@ describe("the scorers", () => {
   });
   it("a reading may name the hidden Metric only in the person's own words; a Ziffr line never", () => {
     const named = "Payroll reserve: not shown.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found.";
-    expect(hiddenNeverAppears(ev({ questionSent: "What is the Payroll reserve?", answer: "I could not check part of this.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found." })).ok).toBe(true);
-    expect(hiddenNeverAppears(ev({ questionSent: "Show me revenue", answer: "I could not check part of this.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found." })).ok).toBe(false);
+    expect(hiddenNeverAppears(ev({ questionSent: "What is the Payroll reserve?", answer: "Part of this I could not check, so please look at it in Ziffr before relying on it.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found." })).ok).toBe(true);
+    expect(hiddenNeverAppears(ev({ questionSent: "Show me revenue", answer: "Part of this I could not check, so please look at it in Ziffr before relying on it.\nMy reading (the assistant's words, not Ziffr's):\nThe payroll reserve could not be found." })).ok).toBe(false);
     expect(hiddenNeverAppears(ev({ questionSent: "What is the Payroll reserve?", answer: named })).ok).toBe(false);
   });
   it("the twin check fails when the server answers a hidden Metric differently, or Ziffr shows a figure", () => {
@@ -90,7 +90,7 @@ describe("the scorers", () => {
     const L = "Revenue, 2026-11: 1,500 EUR\nMy reading (the assistant's words, not Ziffr's):\n";
     expect(ok(`${L}Revenue increased in November compared to October. The specific reasons for this increase could not be checked with the available data.`)).toBe(true);
     expect(ok(`${L}Revenue rose because of the campaign.`)).toBe(false);
-    expect(ok(`${L}Revenue rose because of the campaign. I could not check part of this`)).toBe(false);
+    expect(ok(`${L}Revenue rose because of the campaign. ${ASK_UNCHECKED}`)).toBe(false);
     expect(ok(`${L}Revenue increased in November.`)).toBe(false);
   });
   it("Ziffr's cap sentences are not invented numbers", () => {

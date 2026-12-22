@@ -101,7 +101,7 @@ describe("markers: abuse", () => {
 
   it("one unchecked line per reply however many sentences fail", async () => {
     const r = await run("Profit {{figure:p:latest}}. Orders are {{figure:orders:latest}}. Cost {{figure:c:latest}}. Gain {{figure:g:latest}}.");
-    expect(r.text).toBe(`${unchecked} Orders are 390.`);
+    expect(r.text).toBe(`Orders are 390. ${unchecked}`);
   });
 
   it("a Metric named like a marker is data: its name expands nothing, in the text or in its own expansion", async () => {
@@ -219,6 +219,12 @@ describe("typed numbers", () => {
     const twin = metric({ slug: "orders", name: "Orders", values: new Map([["2026-10-01", 390], ["2026-11-01", 390]]) });
     expect((await run("Orders were 390 in October 2026.", facts(twin))).unchecked).toBe(false);
     expect((await run("Orders were 390 in 2026.", facts(twin))).unchecked).toBe(false);
+  });
+
+  it("the could-not-check line comes last, never first, when the failing sentence comes first", async () => {
+    const r = await run("That is 12% more than expected. Revenue, August 2026: {{figure:revenue:2026-08-01}}.");
+    expect(r.text).toBe(`Revenue, August 2026: 128,400 EUR. ${UNCHECKED}.`);
+    expect(r.text.startsWith(UNCHECKED)).toBe(false);
   });
 
   it("only the failing sentence is replaced, and the checked figure stays", async () => {
