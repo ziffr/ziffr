@@ -752,14 +752,6 @@ _Avoid_: Close account, remove company
 The CSV file of the values of the Metrics a person ticked in the Metrics list (or of one Metric, from its History tab): one row per value, written in the Workspace's Number Style as the Workspace's own download is. Any signed-in person gets it for the Metrics they may see, a Guest for what is shared with them; a Metric they may not see is left out as if it did not exist, at most 50 Metrics and 250,000 rows go in one file, and each download is written in the Audit Log in counts. Never for an Access Key, a View Link or the demo. Not a Workspace Export (the Owner's file for another Ziffr to read), and not the Workspace's download of every Metric for Owners and Admins (spec 0056).
 _Avoid_: Bulk export, data dump
 
-**Scheduled Export**:
-A Workspace's standing instruction, set by an Owner or Admin, to write chosen Metrics and their values to files on a schedule, push them to the team's own storage and offer them to a program through the API. It holds only what every Member may see. Not a Feed (values coming in), a Values Download (by hand) or a Workspace Export (the file another Ziffr imports).
-_Avoid_: Sync, pipeline, BI feed, outbound feed
-
-**Export Run**:
-One execution of a Scheduled Export: a numbered, complete and unchanging set of files with a manifest, which Ziffr keeps for a limited time (48 hours unless the Installation says otherwise). Not a Delivery, which is a message to a person.
-_Avoid_: Job, dump, batch
-
 **Metric Record**:
 The ZIP file of everything Ziffr keeps about some Metrics, which their Metric Owner downloads before deleting them in the app: for each its Metric Description and settings, values with their history, Breakdowns, Target Series, Projections, and the Questions, Tasks and replies about it, as CSV files. Only the Metric Owner gets it, holding only what they may see. Deleting unlocks once the record of exactly the Metrics to be deleted, as they are then, was downloaded within the last 24 hours; the download is written in the Audit Log. A program deleting a Metric through the API with its Access Key is not asked for it. An assistant deletes no Metric: its Metric Owner does that in the app. Not a Values Download (values only, for anyone who sees the Metrics), not a Period Record, and Ziffr never reads it back in.
 _Avoid_: Backup, dump, archive, full export
