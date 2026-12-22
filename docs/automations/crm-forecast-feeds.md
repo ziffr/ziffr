@@ -83,6 +83,17 @@ Figure text is data: only digits for ids and listed names are allowed, and a tex
 
 Figure text is data: only digits for ids and listed names are allowed, and a text with a quote or semicolon is skipped and never reaches a query.
 
+### Attio (State mode)
+
+Attio sends the running quarter as it stands now, so it has no range or snapshot choice: every run rebuilds the quarter, and an earlier quarter's closed won and lost, from Attio. The figure of a Metric is one of the names in the list `FIGURES` of `code/attio-figures.js` (`pipeline`, `closedWon`, `nextBest`, ...), or the name narrowed to one salesperson (`closedWon:owner=<Attio member id>`).
+
+1. In `code/attio-figures.js` add the name to `FIGURES` (and to the one in `code/attio-period.js`, which checks the period of the Metric) and the figure's number to `figuresOf`. Check my setup reads the same list (`templateFigureNames`), so a name that is in the list is ready and any other name is flagged.
+2. Match the owner id whole (`OWNER` pattern, compared as written, never cut or lower-cased) and only compare it: it is never put into a request.
+3. Run the fixture test (`pnpm --filter @ziffr/core exec vitest run src/automation-templates.test.ts src/crm-feed-templates.test.ts`) and add a case with your figure to the Attio describe block.
+4. Regenerate with `node scripts/automation-templates/generate.mjs`.
+
+Figure text is data: an unknown name, a key other than `owner`, or an id that is not letters, digits and hyphens is skipped and said in the output of **Figures**; two Metrics of the Feed with the same figure stop the run. A Metric the Settings or the table Owners already name is left to them.
+
 ## How a consultant adds a figure (Salesforce)
 
 The Salesforce template uses the same figure table pattern (spec 0130):

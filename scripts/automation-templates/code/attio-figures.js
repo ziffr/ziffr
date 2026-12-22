@@ -102,7 +102,40 @@ const people = table.map((line, i) => {
   for (const f of FIGURES) slugs[f] = once(slugIn(line[f], where + ': ' + f));
   return { owner, slugs };
 });
-if (used.size === 0) throw new Error('Name at least one Metric to fill, in the Settings node or in Owners.');
+// The Feed's own Metrics: a Metric whose figure text in Ziffr is a figure name (closedWon) or a figure name narrowed to a salesperson
+// (closedWon:owner=<id>) is filled without a slug in Settings or Owners. The text is only a key to look up: the name is matched
+// exactly against FIGURES, the owner id must look like an id (OWNER) and is only ever compared, never put into a request. A Metric
+// the Settings or Owners already name, or a figure the Settings already fill, is left to them. Anything else that is odd is skipped and said.
+const feedMetrics = $('What is filled').all().map((i) => i.json).flatMap((pg) => (pg && pg.metrics && Array.isArray(pg.metrics.items) ? pg.metrics.items : []));
+const byFeed = new Set();
+for (const m of feedMetrics) {
+  if (typeof m?.figure !== 'string' || m.figure === '') continue;
+  const [name, ...narrow] = m.figure.split(':');
+  const slug = typeof m.slug === 'string' && SLUG.test(m.slug) ? m.slug : '';
+  if (!slug) continue;
+  if (!FIGURES.includes(name)) { notes.push({ why: 'The Metric ' + slug + ' has the figure “' + m.figure.slice(0, 40) + '”, which this template does not know: it is skipped.' }); continue; }
+  let owner = '';
+  if (narrow.length) {
+    const m2 = narrow.length === 1 ? /^owner=(.+)$/.exec(narrow[0]) : null;
+    if (!m2 || !OWNER.test(m2[1])) { notes.push({ why: 'The Metric ' + slug + ' has the figure “' + m.figure.slice(0, 40) + '”: only ' + name + ' or ' + name + ':owner=<id> is read here, so it is skipped.' }); continue; }
+    owner = m2[1];
+  }
+  if (used.has(slug)) continue; // already named in Settings or Owners
+  let slugs = team;
+  if (owner) {
+    let person = people.find((x) => ownerKey(x.owner) === ownerKey(owner));
+    if (!person) { person = { owner, slugs: Object.fromEntries(FIGURES.map((f) => [f, ''])), fromFeed: true }; people.push(person); seenOwners.add(ownerKey(owner)); }
+    slugs = person.slugs;
+  }
+  if (slugs[name]) {
+    if (byFeed.has((owner || '-') + '|' + name)) throw new Error('Two Metrics of the Feed have the figure ' + name + (owner ? ' for the same owner' : '') + '; each figure needs its own. No figure was sent.');
+    notes.push({ why: 'The Metric ' + slug + ' has the figure ' + name + ', which the Settings or Owners already fill with another Metric: it is skipped.' });
+    continue;
+  }
+  slugs[name] = once(slug);
+  byFeed.add((owner || '-') + '|' + name);
+}
+if (used.size === 0) throw new Error('Name at least one Metric to fill: give a Metric of the Feed its figure in Ziffr, or name it in the Settings node or in Owners.');
 
 const sum = (list, field) => list.reduce((total, l) => total + (field === undefined ? l.amount : l[field] === null ? 0 : l[field].amount), 0);
 const timed = (l) => l.filter((x) => x.days !== null && x.days !== undefined);

@@ -29,7 +29,9 @@ const iso = (day) => new Date(day).toISOString().slice(0, 10);
 const nowMs = Date.now();
 const today = Math.floor(wall(nowMs) / DAY) * DAY;
 
-const overview = $('What is filled').first().json;
+// Every page of the Feed's Metrics (the reader pages through them); the Feed's own facts are the same on each page.
+const pages = $('What is filled').all().map((i) => i.json);
+const overview = pages[0] ?? {};
 // Only a State Feed takes the figures as they stand now and replaces the earlier ones; an Events Feed would add every run's figures up.
 if (overview.update_mode !== 'state') throw new Error('This Feed is not set to State (Ziffr says ' + String(overview.update_mode ?? 'nothing').slice(0, 20) + '). Open the Feed in Ziffr under Settings, Feeds and set how it updates to State: this template sends the figures as they stand now, again and again. No figure was sent.');
 const yearStart = overview.year_start_month;
@@ -53,7 +55,12 @@ for (const f of FIGURES) {
   wanted.set(String(s[f + 'Metric'] ?? '').trim(), f);
   for (const line of [].concat($('Owners').first().json.owners ?? [])) if (line && line[f] !== undefined) wanted.set(String(line[f]).trim(), f);
 }
-const listed = overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];
+const listed = pages.flatMap((pg) => (pg && pg.metrics && Array.isArray(pg.metrics.items) ? pg.metrics.items : []));
+// A Metric whose figure text in Ziffr names one of the figures (the part before a colon, matched exactly) is checked like one named in the Settings.
+for (const m of listed) {
+  const name = typeof m.figure === 'string' ? m.figure.split(':')[0] : '';
+  if (FIGURES.includes(name) && typeof m.slug === 'string' && !wanted.has(m.slug)) wanted.set(m.slug, name);
+}
 for (const m of listed.filter((x) => wanted.has(x.slug))) {
   const year = wanted.get(m.slug).startsWith('year');
   if (m.period !== (year ? 'year' : 'quarter')) throw new Error('The Metric ' + m.slug + ' is not ' + (year ? 'yearly' : 'quarterly') + '. ' + (year ? 'The Closed this year figure is yearly: use a yearly Metric' : 'These figures are quarterly: use quarterly Metrics') + '. No figure was sent.');

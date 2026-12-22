@@ -968,6 +968,16 @@ describe("attio-forecast-feed.json: shape", () => {
     expect(trigger.parameters).toEqual({ rule: { interval: [{ triggerAtHour: 6 }] } });
     expect((await run(wf, "Owners", {}))[0].json).toEqual({ owners: [] });
   });
+  it("reads the Feed's Metrics page by page and a figure of the Feed is checked like a slug of the Settings", async () => {
+    const wf = load("attio");
+    expect(nodeOf(wf, "What is filled").parameters.options).toBeDefined();
+    const set = attioSettings({ pipelineMetric: "REPLACE-WITH-X", closedWonMetric: "REPLACE-WITH-Y" });
+    const go = (metrics: Param[]) => run(wf, "Period", { Settings: set, "What is filled": attioOverview({ metrics }), Owners: one({ owners: [] }) }, { at: MID_QUARTER });
+    await expect(go([{ slug: "pipe", period: "month", current: "2026-10-01", figure: "pipeline" }])).rejects.toThrow(/pipe is not quarterly/);
+    await expect(go([{ slug: "pipe", period: "quarter", current: "2026-10-01", figure: "pipeline:owner=A" }])).resolves.toBeDefined();
+    // A figure the template does not know is not checked here (the Figures node says it is skipped).
+    await expect(go([{ slug: "x", period: "month", current: "2026-10-01", figure: "other" }])).resolves.toBeDefined();
+  });
   it("the example line of the table works once its comment is taken away", async () => {
     const code = String(nodeOf(load("attio"), "Owners").parameters.jsCode).replace("  // { owner", "  { owner");
     const owners = ((await (vm.runInNewContext(`(async function(){${code}})`) as () => Promise<Item[]>)())[0].json.owners) as Param[];

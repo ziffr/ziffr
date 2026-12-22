@@ -916,13 +916,13 @@ const ATTIO_SLUGS = {
   yearLostCycleMedian: "REPLACE-WITH-THE-YEARLY-MEDIAN-SALES-CYCLE-DAYS-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP",
 };
 const ATTIO_FORECAST = {
-  id: "attio-forecast", system: "attio-forecast", crm: "Attio", label: "Attio forecast", file: "attio-forecast-feed.json", guide: "attio-forecast-feed.md",
+  id: "attio-forecast", system: "attio-forecast", crm: "Attio", label: "Attio forecast", file: "attio-forecast-feed.json", guide: "attio-forecast-feed.md", usesFeedSchedule: true,
   reads: "Deal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline, and if you like commit, worst case and best case (from the deal's own commit flag and worst-case and best-case values), won and lost this year, and the same four for next quarter, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means won, lost or open is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
   needs: "An Attio API key that can read records and the object configuration, and nothing else, and a Feed set to State in Ziffr.",
   fillIn: "your home currency, your time zone, the date attribute of your deals if you have one and which Metric each figure is for", credLabel: "a Header Auth credential named \"Attio API Key\" (name Authorization, value Bearer <your Attio key>)", readNames: ["Read stages", "Read won deals", "Read lost deals", "Read open deals", "Read rates"],
   ownerHelp: "Attio's id of the deal owner",
   own: [["homeCurrency", "REPLACE-WITH-THE-HOME-CURRENCY-SUCH-AS-EUR"], ["closeDateAttribute", "REPLACE-WITH-THE-CLOSE-DATE-ATTRIBUTE-OR-LEAVE-EMPTY"], ["valueAttribute", "REPLACE-WITH-THE-VALUE-ATTRIBUTE-OR-LEAVE-TO-USE-value"], ["commitAttribute", "REPLACE-WITH-THE-COMMIT-CHECKBOX-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["commitTrueValues", "REPLACE-WITH-THE-WORDS-FOR-YES-OR-LEAVE-TO-USE-Yes,True"], ["createdDateAttribute", "REPLACE-WITH-THE-CREATED-ON-DATE-ATTRIBUTE-OR-LEAVE-TO-USE-THE-TIME-ATTIO-CREATED-THE-DEAL"], ["worstAttribute", "REPLACE-WITH-THE-WORST-CASE-VALUE-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["bestAttribute", "REPLACE-WITH-THE-BEST-CASE-VALUE-ATTRIBUTE-OR-LEAVE-TO-SKIP"], ["attioWebhookSecret", "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES"], ["updateDelaySeconds", "REPLACE-WITH-SECONDS-TO-WAIT-AFTER-A-CHANGE-OR-LEAVE-TO-USE-60"]],
-  extraNote: "The Feed must be set to State (Settings, Feeds in Ziffr): every run sends the figures as they stand now and replaces the earlier ones. Salespeople with Metrics of their own go in the node \"Owners\". The webhook \"Attio update\" runs the same work a minute or so after a change to a deal in Attio (see the guide); the daily run is the safety net.",
+  extraNote: "Which figure a Metric is can be decided in Ziffr: its figure is the name of a figure below (for example pipeline, or closedWon:owner=<Attio member id> for one salesperson), and this template fills it; the slugs in Settings and the lines of Owners still work and win. The schedule comes from the Feed when you download this file from Ziffr; the daily run at 6 is only the one in the file you import by hand. The Feed must be set to State (Settings, Feeds in Ziffr): every run sends the figures as they stand now and replaces the earlier ones. Salespeople with Metrics of their own go in the node \"Owners\". The webhook \"Attio update\" runs the same work a minute or so after a change to a deal in Attio (see the guide); the daily run is the safety net.",
   check: `const home = String(s.homeCurrency ?? '').trim();
 if (!/^[A-Za-z]{3}$/.test(home)) throw new Error('Settings: homeCurrency is the three letters of the currency your Metrics are in, such as EUR.');
 const closeAttr = String(s.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\s\S]*/, '');
@@ -974,7 +974,7 @@ function attioFanOut(w) {
 const attioForecast = () => {
   const s = ATTIO_FORECAST;
   const figures = fill(code("attio-figures"), { READ: code("attio-read").trimEnd() });
-  return feedFlow({ ...s, key: s.id, figures, schedule: DAILY_AT_6, sendPast: true, extend: (w) => { attioFanOut(w); attioWebhook(w); },
+  return feedFlow({ ...s, key: s.id, pagedReader: true, figures, schedule: DAILY_AT_6, sendPast: true, extend: (w) => { attioFanOut(w); attioWebhook(w); },
     settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ...s.own, ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...ATTIO_FIGURES.map((f) => [`${f}Metric`, ATTIO_SLUGS[f]])],
   }, (w, x, y) => {
     w.code("Owners", code("attio-owners"), x, y);

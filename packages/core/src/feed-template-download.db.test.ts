@@ -313,6 +313,23 @@ describe("the Feed's schedule in the file", () => {
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
 
+  it("gives the Attio template the Feed's schedule (State mode), the credential slot and the Start here note, with no Metric list and no key in the file", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Pipeline" });
+    const { id: feedId } = await createFeed(w.actor(sara), "Attio");
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "weekdays", days: [1], hour: 8, minute: 0 }, timeZone: "Europe/Berlin" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "attio-forecast", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const file = JSON.parse(r.workflow) as N8n;
+    // The Attio webhook trigger is not a schedule: only the daily trigger follows the Feed.
+    expect(triggers(r.workflow).map((t) => t.name)).toContain("Mondays at 08:00");
+    expect(triggers(r.workflow).some((t) => /Every day at 6/.test(t.name))).toBe(false);
+    expect(file.settings!.timezone).toBe("Europe/Berlin");
+    expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
+    expect(r.workflow).toContain("Ziffr Feed Key: Attio");
+    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    expect(r.workflow).not.toContain(r.metrics[0].slug);
+  });
+
   it("gives Zapier the schedule as a note, and Make none (its blueprint does not follow it)", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
