@@ -48,14 +48,16 @@ export async function getMetrics(ws: string): Promise<Metric[]> {
 }
 
 /** Which Hierarchy cells a read of ordinary Metrics brings as well (spec 0131): those with these ids or slugs, and
- * those a person submits to (their own values due, asked and recorded). */
-export type CellAsk = { ids?: readonly number[]; slugs?: readonly string[]; submits?: string };
+ * those a person submits to or stands in for (their own values due, asked and recorded) and those a person owns. */
+export type CellAsk = { ids?: readonly number[]; slugs?: readonly string[]; submits?: string; owns?: string };
 
 type MetricRow = { id: number; slug: string; total_targets?: string | null; formula?: string | null } & Record<string, unknown>;
 
 // A slug comes from an address: one holding what a filter could read as syntax names no Metric and is dropped.
 const PLAIN_SLUG = /^[^",()\\]{1,200}$/;
 const CHUNK = 200;
+// A read that failed must not pass for a Workspace without Metrics or a person with nothing due.
+const UNREAD = "The Metrics could not be read.";
 
 /** The Metrics of a workspace without Hierarchy cells, plus the cells asked for. A cell not asked for is neither
  * loaded nor opened (spec 0131). What a loaded Total counts or a loaded formula names comes with it, cell or not, so
@@ -64,15 +66,19 @@ const CHUNK = 200;
 export async function getOrdinaryMetrics(ws: string, ask: CellAsk = {}): Promise<Metric[]> {
   const rows = new Map<number, MetricRow>();
   const keep = (found: MetricRow[] | null) => { for (const m of found ?? []) rows.set(m.id, m); };
-  keep(await allRows<MetricRow>((from, to) => db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_cell", false).order("id").range(from, to)));
+  keep(await allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_cell", false).order("id").range(from, to), UNREAD)));
   const add = async (column: "id" | "slug", wanted: readonly (number | string)[]) => {
     const have = new Set([...rows.values()].map((m) => m[column]));
     const missing = [...new Set(wanted)].filter((v) => !have.has(v));
-    for (let i = 0; i < missing.length; i += CHUNK) keep((await db().from("metrics").select("*").eq("workspace_id", ws).in(column, missing.slice(i, i + CHUNK))).data as MetricRow[] | null);
+    for (let i = 0; i < missing.length; i += CHUNK) keep((await mustRead(db().from("metrics").select("*").eq("workspace_id", ws).in(column, missing.slice(i, i + CHUNK)), UNREAD)).data as MetricRow[] | null);
   };
-  const submitted = ask.submits === undefined ? [] : await allRows<{ metric_id: number }>((from, to) =>
-    db().from("tokens").select("metric_id, metrics!inner(workspace_id, hierarchy_cell)").eq("submitter_id", ask.submits!).eq("metrics.workspace_id", ws).eq("metrics.hierarchy_cell", true).order("code").range(from, to));
-  await add("id", [...(ask.ids ?? []).filter((id) => Number.isSafeInteger(id)), ...submitted.map((t) => t.metric_id)]);
+  // The person's own links on cells, and those of others that name them as Stand-in: two reads, so no filter is built from a string.
+  const linked = async (column: "submitter_id" | "stand_in_id") => ask.submits === undefined ? [] : allRows<{ metric_id: number }>((from, to) =>
+    mustRead(db().from("tokens").select("metric_id, metrics!inner(workspace_id, hierarchy_cell)").eq(column, ask.submits!).eq("metrics.workspace_id", ws).eq("metrics.hierarchy_cell", true).order("code").range(from, to), UNREAD));
+  const [submitted, standing, owned] = await Promise.all([linked("submitter_id"), linked("stand_in_id"),
+    ask.owns === undefined ? [] : allRows<{ id: number }>((from, to) =>
+      mustRead(db().from("metrics").select("id").eq("workspace_id", ws).eq("owner_id", ask.owns!).eq("hierarchy_cell", true).order("id").range(from, to), UNREAD))]);
+  await add("id", [...(ask.ids ?? []).filter((id) => Number.isSafeInteger(id)), ...[...submitted, ...standing].map((t) => t.metric_id), ...owned.map((m) => m.id)]);
   await add("slug", (ask.slugs ?? []).filter((s) => PLAIN_SLUG.test(s)));
   // Inputs can have inputs: go round until nothing new is named. Each round only asks for what is not loaded.
   for (let size = -1; size !== rows.size; ) {

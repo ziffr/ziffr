@@ -75,6 +75,8 @@ export type MetricInput = {
   duplicateOf?: number | null;
   /** Hide it from lists from the start (GLOSSARY: Hidden Metric); only `true` sets it, anything else leaves it off. */
   hidden?: boolean;
+  /** Made as a Hierarchy cell (spec 0131), as a Workspace Export file carries it. */
+  hierarchyCell?: boolean;
   /** "rating" makes a Rating (spec 0122; a paid feature): its values are Steps of `scale`, a list of `{ label, value }`, or of the
    * preset named by `scalePreset`. Anything else is a Number Metric. The Scale cannot be changed afterwards. A Rating's Target Range
    * is a Step number (one bound); unit, format, decimals and aggregation are not offered for one. */
@@ -244,6 +246,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     workflow_id: workflowId,
     access_key_id: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null,
     ...(input.hidden === true ? { hidden_from_lists: true } : {}),
+    ...(input.hierarchyCell === true ? { hierarchy_cell: true } : {}),
   }).select("id, slug, from_catalog_id").single();
   // A Metric that was not made gives back the words a kit claimed for it.
   if (error || !metric) await releaseKitWords(actor, fromEntry.names);
