@@ -104,7 +104,7 @@ const pipedrive = (o: { won?: Item[]; open?: Item[] } = {}): Nodes => ({
 
 const PIPEDRIVE_ONLY = { commitMetric: undefined, bestCaseMetric: undefined };
 
-const zt = (Owner: unknown, sum: number | null, extra: Param = {}) => ({ Owner, "SUM(Amount)": sum, "COUNT(Amount)": 2, "COUNT(Stage)": 2, ...extra });
+const zt = (Owner: unknown, sum: number | null, extra: Param = {}) => ({ Owner, "SUM(Amount)": sum, "COUNT(Amount)": 2, ...extra });
 /** Zoho: grouped totals; the owner comes as an object with an id, or as the id alone. */
 const zoho = (o: { won?: Param; open?: Param } = {}): Nodes => ({
   "Read won totals": one(o.won ?? { data: [zt({ id: "11", name: "SECRET Ana" }, 150.25), zt("22", 1000)], info: { count: 2, more_records: false } }),
@@ -757,8 +757,8 @@ describe("zoho-forecast-feed.json", () => {
   });
   it("asks the dates of the week and quarter, grouped by owner, with checked stage names", async () => {
     const q = await questions();
-    expect(q.won).toBe("select Owner, SUM(Amount), COUNT(Amount), COUNT(Stage) from Deals where (Stage in ('Closed Won')) and (Closing_Date >= '2026-10-01') and (Closing_Date <= '2026-10-18') group by Owner");
-    expect(q.open).toContain("(Stage not in ('Closed Won', 'Closed Lost', 'Closed Lost to Competition')) and (Closing_Date >= '2026-10-01') and (Closing_Date <= '2026-12-31')");
+    expect(q.won).toBe("select Owner, SUM(Amount), COUNT(Amount) from Deals where (Stage in ('Closed Won')) and (Closing_Date between '2026-10-01' and '2026-10-18') group by Owner");
+    expect(q.open).toContain("(Stage not in ('Closed Won', 'Closed Lost', 'Closed Lost to Competition')) and (Closing_Date between '2026-10-01' and '2026-12-31')");
     expect((await questions({ currency: "usd", wonStages: "Won, Signed" })).won).toContain("select Owner, Currency, SUM(Amount)");
     await expect(questions({ wonStages: "x') or (1=1" })).rejects.toThrow(/stage names/);
     await expect(questions({ currency: "EURO" })).rejects.toThrow(/three letters/);
@@ -766,7 +766,8 @@ describe("zoho-forecast-feed.json", () => {
   it("adds up the totals, takes the owner as an id or an object, and sends no name", async () => {
     const r = await run_(zoho());
     expect(values(r)).toEqual({ closed: 1150.25, pipeline: 900 });
-    expect(r.notes).toMatch(/1 deal\(s\) have no amount/);
+    // Zoho cannot count the deals without an amount in the same query (COUNT of the stage is refused), so none is reported.
+    expect(r.notes).not.toMatch(/no amount/);
     expect(JSON.stringify(r.sent)).not.toMatch(/SECRET/);
     expect(values(await run_(zoho(), { owners: [{ owner: "11", closed: "closed-ana", pipeline: "pipeline-ana" }] }))).toMatchObject({ "closed-ana": 150.25, "pipeline-ana": 200 });
   });

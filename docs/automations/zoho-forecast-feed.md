@@ -4,7 +4,7 @@ One n8n workflow that asks Zoho CRM for deal totals every Monday and sends the w
 
 **No commit and no best case:** Zoho CRM has no forecast category that maps to them cleanly, so a person sends those, as the Pack expects.
 
-**Tried against a real n8n and Zoho CRM:** not yet. The queries are written after Zoho's COQL description (API v7), and the workflow's code is tested against made-up answers. Two things to look at on the first run: that the totals come back under the names `SUM(Amount)`, `COUNT(Amount)` and `COUNT(Stage)`, and that the owner of a group comes as an id.
+**Tried against a real Zoho CRM:** yes, an account in the EU data centre (API v7, COQL): the two queries run, the totals come back as `SUM(Amount)` and `COUNT(Amount)`, and the owner of a group comes as an object with an id. Not yet tried over a longer time (several weeks, several currencies). A deal without an amount counts as 0; Zoho does not let one query count them, so the run does not tell you how many.
 
 | File | Direction | What it does |
 |---|---|---|
@@ -47,11 +47,11 @@ The workflow reads Zoho with n8n's **Zoho OAuth2 API** credential, so n8n holds 
 
 ## Trying it for the first time
 
-This template has not run against a real Zoho account yet, so go in this order:
+The template has run against a real Zoho CRM once. On your own account go in this order:
 
 1. Import `zoho-forecast-feed.json`, fill the **Settings** node and connect the credential as above. In Ziffr, make the Feed with a Feed Key, and put the Key in n8n as the Header Auth credential `Ziffr Feed Key` ([how](crm-forecast-feeds.md#set-up-the-part-in-ziffr)).
 2. Run the workflow by hand (**Execute workflow**). Nothing is sent until the two reads have answered.
-3. Open **Read won totals** and **Read open totals** in n8n. Look for: an answer with a `data` list (not an error about the scope or the domain); the names `SUM(Amount)`, `COUNT(Amount)` and `COUNT(Stage)`; the `Owner` as an id. If a name differs, tell us what you see; the **Figures** node is the one to adjust.
+3. Open **Read won totals** and **Read open totals** in n8n. Look for: an answer with a `data` list (not an error about the scope or the domain); the names `SUM(Amount)` and `COUNT(Amount)`; the `Owner` as an object with an id.
 4. Open **Figures** and add up the won deals of this quarter by hand in Zoho (**Deals**, filter by stage and Closing Date). The totals must match.
 5. Check the two Metrics in Ziffr show the week's values.
 

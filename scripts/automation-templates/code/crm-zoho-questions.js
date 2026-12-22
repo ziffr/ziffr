@@ -15,8 +15,9 @@ const quoted = (list) => list.map((x) => "'" + x + "'").join(', ');
 const currency = String(s.currency ?? '').trim().replace(/^REPLACE-WITH-[\s\S]*/, '');
 if (currency !== '' && !/^[A-Za-z]{3}$/.test(currency)) throw new Error('Settings: currency is the three letters of the currency your deals are in, such as EUR, or empty when your Zoho has one currency.');
 const group = currency === '' ? 'Owner' : 'Owner, Currency';
-const sums = 'select ' + group + ', SUM(Amount), COUNT(Amount), COUNT(Stage) from Deals where ';
-const between = (to) => "(Closing_Date >= '" + week.quarterFirst + "') and (Closing_Date <= '" + week[to] + "')";
+const sums = 'select ' + group + ', SUM(Amount), COUNT(Amount) from Deals where ';
+// Zoho's COQL takes a range only as "between 'from' and 'to'"; two comparisons joined by and are a syntax error there.
+const between = (to) => "(Closing_Date between '" + week.quarterFirst + "' and '" + week[to] + "')";
 return [{ json: {
   won: sums + '(Stage in (' + quoted(won) + ')) and ' + between('wonLast') + ' group by ' + group,
   open: sums + '(Stage not in (' + quoted([...won, ...lost]) + ')) and ' + between('quarterLast') + ' group by ' + group,

@@ -12,13 +12,11 @@ const totalsOf = (node) => {
   if (answer.info && answer.info.more_records) throw new Error('Zoho CRM has more groups than one query hands out (' + node + '). No figure was sent.');
   return answer.data;
 };
-let unpriced = 0;
 const others = new Set();
 const take = (node, kind) => {
   for (const r of totalsOf(node)) {
     const amount = r['SUM(Amount)'] === null || r['SUM(Amount)'] === undefined ? 0 : Number(r['SUM(Amount)']);
     if (!Number.isFinite(amount)) throw new Error('Zoho CRM gave a total that is not a number. No figure was sent.');
-    unpriced += Math.max(0, Number(r['COUNT(Stage)'] || 0) - Number(r['COUNT(Amount)'] || 0));
     if (currency !== '' && amount !== 0 && String(r.Currency ?? '').toUpperCase() !== currency) others.add(String(r.Currency ?? '').slice(0, 3).toUpperCase() || 'none');
     const owner = r.Owner !== null && typeof r.Owner === 'object' ? r.Owner.id : r.Owner;
     lines.push({ owner: String(owner ?? ''), kind, amount, category: '' });
@@ -27,4 +25,3 @@ const take = (node, kind) => {
 take('Read won totals', 'won');
 take('Read open totals', 'open');
 if (others.size) throw new Error('Some deals of this quarter are not in ' + currency + ' (' + [...others].slice(0, 10).join(', ') + '). This template adds up one currency only. No figure was sent.');
-if (unpriced) notes.push({ why: unpriced + ' deal(s) have no amount and count as 0' });
