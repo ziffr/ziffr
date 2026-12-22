@@ -14,7 +14,7 @@ A list on the left of every page, in groups, leads to the others. On a phone it 
 - **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed, which open the matching filter of Workspaces or Users), each item opening the exact field or page, then headline numbers (Users, Workspaces, active Workspaces, trials running, values of the day) with a small trend each, from the [Usage](#usage) totals and a line on [Health](#health).
 - People: [**Users**](#users), everyone who signed up, [**Workspaces**](#workspaces), with giving a trial more days, and [**Deletions**](#deletions).
 - Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
-- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo), [Tips](#tips) and the Feedback prompt.
+- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Marketplace](#marketplace), [Check against bots](#check-against-bots), [Scheduled Exports](#scheduled-exports), the [Demo](#demo), [Tips](#tips) and the Feedback prompt.
 - Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Second factor** ([Second factor](#second-factor)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
 - [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
@@ -451,6 +451,15 @@ Tips are short emails about one thing Ziffr can do that a person has not used ye
 ## Ask Ziffr
 
 **Ask Ziffr** (`ZIFFR_ASK_ZIFFR`, on unless you choose **Off for the whole Installation**) is the one switch for answers to open questions in the chat apps. Off, no Workspace gets such an answer, whatever its key and plan, and the chat apps give their usual reply. Nothing is deleted: Workspaces keep their keys and limits, and the questions of the last 30 days stay until their own day. Use it when a provider or a bill goes wrong.
+
+## Scheduled Exports
+
+The limits for **Scheduled Exports**, the files a Workspace writes on a schedule, under **Feature access**:
+
+- **Pushing files to a team's storage**: **Allowed** (also when empty) or **Not allowed**.
+- **Hours the files are kept**: 1 to 720, empty means 48.
+- **Largest file, in MB**: 1 to 500, empty means 50.
+- **Private hosts a destination may name**: exact host names, separated by commas, inside this server's network that may still receive files. Empty means none.
 
 ## Demo
 

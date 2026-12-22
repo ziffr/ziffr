@@ -549,6 +549,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with `deleteMetricWithKey` (#1292)
 - `archiveMetrics` (usage-report.ts): the Usage page
 - `setMetricHidden` (hidden-metrics.ts): the switch is set in the app only; programs read `hidden` and never set it (spec 0119, decision 6)
+- `createScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `updateScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `deleteScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)
 - `tellEditorFacts` (tell.ts): what the Workflow editor shows about its Tell steps

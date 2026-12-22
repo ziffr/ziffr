@@ -38,7 +38,7 @@ const SECTION_PAGE: Record<string, PanelPageId> = {
   mail: "connections", replies: "connections", mailbox: "connections", telegram: "connections", slack: "connections", teams: "connections",
   sending: "messaging-limits", keep: "messaging-limits",
   limits: "trials", trial_limits: "trials", trials: "trials", usage: "usage",
-  slides: "feature-access", marketplace: "feature-access", bots: "feature-access", demo: "feature-access", feedback: "feature-access",
+  slides: "feature-access", marketplace: "feature-access", bots: "feature-access", demo: "feature-access", feedback: "feature-access", exports: "feature-access",
 };
 
 /** The path of a page, or of a field on it (`#anchor`), for use inside the app. */
