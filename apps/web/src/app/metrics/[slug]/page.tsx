@@ -140,6 +140,11 @@ function pinState(actor: Actor, metric: { id: number; archived_at?: unknown }, d
   return isMetricPinned(actor, metric.id).then(async (pinned) => (pinned || !rating || (await featureAccess(actor, "goals_ratings")).value ? pinned : null)).catch(() => null);
 }
 
+/** The settings line of a Metric that takes forecasts (GLOSSARY: Forecast); nothing where it takes none. */
+function ForecastsRow({ on }: { on?: boolean }) {
+  return on ? <Row k="Forecasts">Accepted up to 8 periods ahead</Row> : null;
+}
+
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -372,7 +377,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
                   <Row k="How a period's value is made">{RULE_LABEL[metric.submission_rule]}</Row>
-                  {metric.accepts_future && <Row k="Forecasts">Accepted up to 8 periods ahead</Row>}
+                  <ForecastsRow on={metric.accepts_future} />
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>
               )}
