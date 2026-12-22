@@ -5,7 +5,7 @@
 // Security (AGENTS.md rule 3): only published or approved values count (a running total as early as for the other Tell
 // conditions). A message is about the numbers listed in tell_message_rows, and its words are written from those its
 // recipient may see, when it is made and again as it leaves: it names, counts and links nothing else, and a person who
-// sees none of them gets nothing.
+// sees none of them gets nothing. What a quoted Total counted is kept with the words, so the Outbox judges them again.
 import { visibleMetricIds } from "./access";
 import { alertContext, viewAt, ALERT_LIMIT_NOTE, type Ctx, type View } from "./alert-firing";
 import { claimAlertMessage } from "./alert-message-claim";
@@ -16,6 +16,8 @@ import { periodLabel } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { sealedPatch } from "./sealed-columns";
 import { mayPeekWaitingValue } from "./personal-webhook-hearing";
+import { restsOfMessage } from "./total-parts";
+import { mayReadMessage, type Rests } from "./total-views";
 import { queueAlertFired } from "./webhook-events";
 import { getMetrics } from "./workspace-data";
 import { arrivalKind, dueDate } from "./workflow-rules";
@@ -102,7 +104,7 @@ async function tellPerson(ctx: Ctx, person: string, workflowId: number, kind: Ar
   if (room !== "send") return;
   let id: number | null;
   try {
-    id = await deliverAlert(ctx.ws, { recipientId: person, subject: words.subject, text: words.text, link: words.link, tellNamed: words.named, metricId: null, alertId: null, tellWorkflowId: workflowId, tellArrivals: kind, notBefore: new Date(Date.now() + GATHER_MS) });
+    id = await deliverAlert(ctx.ws, { recipientId: person, subject: words.subject, text: words.text, link: words.link, tellNamed: words.named, totalRests: words.rests, metricId: null, alertId: null, tellWorkflowId: workflowId, tellArrivals: kind, notBefore: new Date(Date.now() + GATHER_MS) });
   } catch (e) {
     // Another value made the person's waiting message a moment ago (one open per person): add to that one.
     if (kind === "arrives" && (await addToWaiting(ctx, person, workflowId, items[0]))) return;
@@ -126,19 +128,25 @@ async function addToWaiting(ctx: Ctx, person: string, workflowId: number, item: 
 }
 
 /** The message's subject and body as its recipient may read them now, or null when none of its numbers is left. */
-async function wordsFor(ctx: Ctx, person: string, kind: Arrivals, rows: (Item & { workflow_id: number })[]): Promise<{ subject: string; text: string; link: string; /** The Metrics these words name or count. */ named: number[] } | null> {
+async function wordsFor(ctx: Ctx, person: string, kind: Arrivals, rows: (Item & { workflow_id: number })[]): Promise<{ subject: string; text: string; link: string; /** The Metrics these words name or count. */ named: number[]; /** What the Totals they quote counted (mayReadMessage). */ rests?: Rests } | null> {
   const [{ data: stops }, sight] = await Promise.all([
     db().from("tell_stops").select("workflow_id").eq("workspace_id", ctx.ws).eq("person_id", person),
     visibleMetricIds(ctx.ws, person, ctx.metrics),
   ]);
   const stopped = new Set((stops ?? []).map((s) => Number(s.workflow_id)));
   const found: { metric: Metric; period: string; line: string }[] = [];
+  const rests: Rests = {};
+  // A value that counted when the message was made and no longer does; a row only hidden from this person is not one.
+  let lapsed = false;
   for (const row of rows) {
     const m = ctx.metrics.find((x) => x.id === row.metric_id);
     if (!m || m.archived_at || !sight.has(m.id) || stopped.has(row.workflow_id)) continue;
     // Read for this person; a value sent back or withdrawn since is not told.
     const v = await viewAt(ctx, m, row.period_start, person);
-    if (!v || v.value === null || v.pending || (v.held && !(await mayPeekWaitingValue(ctx.ws, person, m, v.period)))) continue;
+    if (!v || v.value === null || v.pending || (kind === "all_in" && v.soFar)) { lapsed = true; continue; }
+    if (v.held && !(await mayPeekWaitingValue(ctx.ws, person, m, v.period))) continue;
+    const quoted = await restsOfMessage(ctx.ws, ctx.metrics, m, [v.period]);
+    if (quoted) rests[m.id] = { ...rests[m.id], ...quoted[m.id] };
     const label = periodLabel(v.period, m.period, await yearStartFor(ctx.ws, m.period));
     found.push({ metric: m, period: label, line: `${m.name} for ${label}: ${formatValue(m, Number(v.value), ctx.style)}${v.soFar ? " so far" : ""}` });
   }
@@ -146,10 +154,12 @@ async function wordsFor(ctx: Ctx, person: string, kind: Arrivals, rows: (Item & 
   const shown = found.slice(0, LINES).map((f) => f.line);
   if (found.length > LINES) shown.push(`and ${found.length - LINES} more`);
   const periods = [...new Set(found.map((f) => f.period))];
-  const subject = kind === "all_in" ? `All values are in for ${periods.join(", ")}` : found.length === 1 ? `Update: ${found[0].metric.name}` : `${found.length} values are in`;
-  const head = kind === "all_in" ? `${subject}.\n` : found.length === 1 ? "" : "These values are in.\n";
+  const all = kind === "all_in" && !lapsed;
+  const subject = all ? `All values are in for ${periods.join(", ")}` : found.length === 1 ? `Update: ${found[0].metric.name}` : `${found.length} values are in`;
+  const head = all ? `${subject}.\n` : found.length === 1 ? "" : "These values are in.\n";
   return {
     named: [...new Set(found.map((f) => f.metric.id))],
+    rests: Object.keys(rests).length ? rests : undefined,
     subject,
     text: `${head}${shown.join("\n")}\nYou are told by a Workflow; stop these in Your settings.`,
     link: found.length === 1 ? `/metrics/${encodeURIComponent(found[0].metric.slug)}` : "/",
@@ -166,7 +176,7 @@ async function rewrite(ctx: Ctx, ws: string, deliveryId: number, person: string,
   const words = d ? await wordsFor(ctx, person, kind, (rows ?? []).map((r) => ({ workflow_id: Number(r.workflow_id), metric_id: Number(r.metric_id), period_start: String(r.period_start) }))) : null;
   if (!words) return null;
   const written = { subject: words.subject, body: plainBody(d!.connector as never, words.text, words.link) };
-  const { error: failed } = await db().from("deliveries").update({ ...(await sealedPatch("deliveries", ws, deliveryId, written)), tell_named: words.named }).eq("id", deliveryId).eq("workspace_id", ws);
+  const { error: failed } = await db().from("deliveries").update({ ...(await sealedPatch("deliveries", ws, deliveryId, written)), tell_named: words.named, total_rests: words.rests ?? null }).eq("id", deliveryId).eq("workspace_id", ws);
   if (failed) throw new Error("A message's words could not be kept.", { cause: failed });
   return written;
 }
@@ -185,13 +195,23 @@ export async function composeTellArrivals(d: { id: number; workspace_id: string;
   return null;
 }
 
-/** Of these messages, those that may name a Metric the person no longer sees (so the Outbox leaves them out). Decided by
- * what was written with the words: a deleted Metric, or no record at all, hides the message. */
+/** Of these messages, those the person may no longer read (so the Outbox leaves them out): one that may name a Metric
+ * they no longer see, or quotes a Total they may no longer read. Decided by what was written with the words: a deleted
+ * Metric, or no record at all, hides the message. */
 export async function arrivalsNaming(ws: string, person: string, deliveryIds: number[]): Promise<Set<number>> {
   if (!deliveryIds.length) return new Set();
-  const { data, error } = await db().from("deliveries").select("id, tell_named").eq("workspace_id", ws).in("id", deliveryIds);
+  const { data, error } = await db().from("deliveries").select("id, tell_named, total_rests").eq("workspace_id", ws).in("id", deliveryIds);
   if (error) throw new Error("A message's numbers could not be read.", { cause: error });
-  const sight = await visibleMetricIds(ws, person, await getMetrics(ws));
-  const named = new Map((data ?? []).map((d) => [Number(d.id), (d.tell_named as number[] | null) ?? []]));
-  return new Set(deliveryIds.filter((id) => !named.get(id)?.length || named.get(id)!.some((m) => !sight.has(Number(m)))));
+  const metrics = await getMetrics(ws);
+  const sight = await visibleMetricIds(ws, person, metrics);
+  const kept = new Map((data ?? []).map((d) => [Number(d.id), d]));
+  const mayRead = (id: number) => {
+    const d = kept.get(id);
+    const named = (d?.tell_named as number[] | null | undefined) ?? [];
+    return named.length > 0 && named.every((n) => {
+      const m = metrics.find((x) => x.id === Number(n));
+      return !!m && sight.has(m.id) && mayReadMessage(metrics, m, d!.total_rests, (x) => sight.has(x));
+    });
+  };
+  return new Set(deliveryIds.filter((id) => !mayRead(id)));
 }

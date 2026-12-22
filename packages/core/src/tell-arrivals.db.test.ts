@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { archivedMetricHolds } from "./internal/delivery-send";
 import { arrivalsNaming } from "./tell-arrivals";
+import { share } from "./sharing";
 import { checkTells } from "./tell-firing";
+import { createTotal } from "./total-changes";
 import { workspace, opened } from "./test/db-fixtures";
 import { approve, onValue } from "./workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
@@ -164,6 +166,32 @@ describe("who may read a kept message", () => {
   });
 });
 
+describe("a kept message that quotes a Total", () => {
+  it("keeps what the Total counted, and is hidden once that is closed to the person", async () => {
+    const t = await setup(arrives);
+    await t.put(t.sales, 111);
+    await t.put(t.costs, 222);
+    const noEffects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const parts = [await t.w.metric(t.sara, { name: "Commit Ana", aggregation: "last" }), await t.w.metric(t.sara, { name: "Commit Eva", aggregation: "last" })];
+    for (const m of parts) await t.w.value(m.id, NOW, 7, t.sara);
+    const total = await createTotal(t.w.actor(t.sara), { name: "Commit", parts: parts.map((m) => m.id) }, noEffects);
+    for (const id of [total.id, ...parts.map((m) => m.id)]) await share(t.w.actor(t.sara), "metric", id, t.ann, "viewer");
+    const [ann] = await t.told(t.ann);
+    const id = ann.id as number;
+    const hidden = async () => (await arrivalsNaming(t.w.id, t.ann, [id])).has(id);
+    // No Workflow can hold a Total or a formula today; the database is set by hand so that a named Metric reads one.
+    const { error } = await db().from("metrics").update({ formula: `{${total.slug}}`, sources: [], inputs_checked: true }).eq("id", t.costs.id);
+    expect(error).toBeNull();
+    // Nothing kept yet: hidden.
+    expect(await hidden()).toBe(true);
+    expect(await archivedMetricHolds(ann as never)).toBeNull();
+    expect((await db().from("deliveries").select("total_rests").eq("id", id).single()).data!.total_rests).toHaveProperty(String(t.costs.id));
+    expect(await hidden()).toBe(false);
+    await db().from("shares").delete().eq("object_type", "metric").eq("object_id", parts[1].id).eq("user_id", t.ann);
+    expect(await hidden()).toBe(true);
+  });
+});
+
 describe("all values are in", () => {
   it("tells once, only when every value counts, naming nothing a person cannot see", async () => {
     const t = await setup(allIn);
@@ -190,6 +218,25 @@ describe("all values are in", () => {
     await t.w.value(t.costs.id, NOW, 2, t.sara);
     await Promise.all([checkTells(t.sales.id), checkTells(t.costs.id)]);
     expect(await t.told(t.ann)).toHaveLength(1);
+  });
+
+  it("no longer says all when a value was withdrawn before the message left", async () => {
+    const t = await setup(allIn);
+    await t.put(t.sales, 111);
+    await t.put(t.costs, 222);
+    await db().from("observations").delete().eq("metric_id", t.costs.id).throwOnError();
+    const [ann] = await t.told(t.ann);
+    expect(await archivedMetricHolds(ann as never)).toBeNull();
+    expect(ann.subject).toBe("Update: Sales");
+    expect(`${ann.subject}${ann.body}`).not.toMatch(/All values|Costs|222/);
+    // A row only hidden from the person changes nothing about what is true.
+    const u = await setup(allIn);
+    await u.put(u.sales, 111);
+    await u.put(u.costs, 222);
+    await db().from("shares").delete().eq("object_type", "metric").eq("object_id", u.costs.id).eq("user_id", u.ann);
+    const [hers] = await u.told(u.ann);
+    expect(await archivedMetricHolds(hers as never)).toBeNull();
+    expect(hers.subject).toContain("All values are in for");
   });
 
   it("says nothing when an Import completes the period", async () => {
