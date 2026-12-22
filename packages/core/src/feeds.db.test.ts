@@ -22,6 +22,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { feedBatch, logCalls, opened, valuesOf, workspace } from "./test/db-fixtures";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
+import { noteEntries, NOTE_MAX } from "./value-note-store";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); vi.restoreAllMocks(); });
@@ -285,5 +286,23 @@ describe("a Feed's batch", () => {
     const [info] = await listFeeds(w.actor(sara));
     expect(info).toMatchObject({ name: "CRM", recorded_today: 1, refused_today: 1, metrics: [{ id: m.id, name: "Field visits" }] });
     expect(info.last_call).not.toBeNull();
+  });
+  it("keeps a Value Note sent with an item, cleans odd text, refuses a too long one without failing the value, and changes nothing without one (spec 0130)", async () => {
+    const { m, feed, w } = await withFeed();
+    const period = shiftPeriod(thisMonth(), "month", -1);
+    const words = "Approximate: filed 3 days late, read as it stood on 2026-03-28";
+    const [late, plain] = await submitFeedObservations(feed, [{ metric: m.slug, period, value: 5, note: `  ${words}\u202e\u0007 ` }, { metric: m.slug, value: 6 }], quiet());
+    expect(late).toMatchObject({ status: "recorded", note: { saved: true } });
+    expect(plain.note).toBeUndefined();
+    expect((await noteEntries(w.id, m.id, period)).map((e) => e.words)).toEqual([words]);
+    // Too long: the value stands, the note is not saved, and the result says why.
+    const month = thisMonth();
+    const [long] = await submitFeedObservations(feed, [{ metric: m.slug, period: shiftPeriod(month, "month", -2), value: 7, note: "x".repeat(NOTE_MAX + 1) }], quiet());
+    expect(long).toMatchObject({ status: "recorded", note: { saved: false, reason: expect.any(String) } });
+    // Empty words and a refused item (not this Feed's Metric): no note kept, the result says so.
+    const [empty, gone] = await submitFeedObservations(feed, [{ metric: m.slug, period: shiftPeriod(month, "month", -3), value: 8, note: "   " }, { metric: "not-mine", value: 1, note: "hello" }], quiet());
+    expect(empty).toMatchObject({ status: "recorded", note: { saved: false } });
+    expect(gone).toMatchObject({ status: "refused", code: "not_found", note: { saved: false } });
+    expect((await noteEntries(w.id, m.id)).length).toBe(1);
   });
 });
