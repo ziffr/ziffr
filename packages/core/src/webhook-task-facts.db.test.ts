@@ -93,6 +93,14 @@ describe("taskFacts", () => {
     expect(f.history.map((h) => h.period)).not.toContain("2026-04-01");
   });
 
+  it("gives a Workspace Webhook no day of a value that rests on an input not shared with Everyone", async () => {
+    const { w, owner, m, id } = await setup();
+    const over = await w.metric(owner, { name: "Twice churn", formula: `{${m.slug}} * 2`, sources: [] });
+    const f = await taskFacts(w.id, { actionId: id, metricId: over.id, period: PERIOD, due: null, purpose: null });
+    expect(f.value).not.toBeNull();
+    expect(f.valueUpdated).toBeNull();
+  });
+
   it("gives a Workspace Webhook no numbers that rest on a Total with a part not shared with Everyone", async () => {
     const { w, owner, m, id } = await setup();
     const other = await w.metric(owner, { name: "Churn elsewhere" });

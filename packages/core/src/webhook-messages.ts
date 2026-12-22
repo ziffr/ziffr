@@ -49,9 +49,13 @@ export type WebhookMessage = { id: string; type: string; created_at: string; wor
 export const sourceOf = (s: ChangeSource) => (s.type === "webhook" ? { type: s.type, webhook_id: s.webhookId } : { type: s.type });
 
 const cut = (text: string, max: number) => (text.length > max ? `${Array.from(text).slice(0, max - 1).join("")}…` : text);
+// Control characters other than the line break and the tab say nothing and take six bytes each in JSON.
+// eslint-disable-next-line no-control-regex
+const plain = (text: string) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "");
 const cutText = (text: string) => {
-  let out = cut(text, TEXT_MAX);
-  while (Buffer.byteLength(out) > TEXT_BYTES_MAX) out = cut(out, Math.floor(Array.from(out).length * 0.9));
+  let out = cut(plain(text), TEXT_MAX);
+  // Measured as it is sent: quotes, backslashes and line breaks grow when written as JSON.
+  while (Buffer.byteLength(JSON.stringify(out)) > TEXT_BYTES_MAX) out = cut(out, Math.floor(Array.from(out).length * 0.9));
   return out;
 };
 const person = (p: PersonFacts) => ({ id: p.id, name: p.name, email: p.email });
@@ -61,7 +65,7 @@ const factsData = (f: TaskFacts) => ({
   workspace_name: f.workspaceName, period_label: f.periodLabel, ...(f.dueLabel ? { due_label: f.dueLabel } : {}),
   ...(f.value !== null ? { value: f.value } : {}), ...(f.value !== null && f.valueUpdated ? { value_updated: f.valueUpdated.date, value_updated_label: f.valueUpdated.label } : {}), ...(f.target !== null ? { target: f.target } : {}), ...(f.figures !== null ? { figures: f.figures } : {}),
   ...(f.history.length ? { history: f.history } : {}),
-  ...(f.comment ? { comment: { author: f.comment.author, text: cut(f.comment.text, COMMENT_MAX) } } : {}),
+  ...(f.comment ? { comment: { author: f.comment.author, text: cut(plain(f.comment.text), COMMENT_MAX) } } : {}),
 });
 
 /** An Action event. Redacted, it has the structure only (ref, kind, status, due, assignee, updated_at, link) with
@@ -71,7 +75,7 @@ export function buildActionMessage(type: "action.created" | "action.updated" | "
   const structure = { ref: a.ref, kind: a.kind, status: a.status, due: a.due, assignee: person(a.assignee), link: a.link, updated_at: a.updatedAt, source: sourceOf(env.source), external_ids: env.externalIds, ...(type === "action.done" && env.reason ? { reason: env.reason } : {}) };
   const data = hearing === "redacted"
     ? { ...structure, redacted: true }
-    : { ...structure, title: cut(a.title, TITLE_MAX), text: cutText(a.title), metric: a.metric, period: a.period, asker: { name: a.askerName }, ...(a.facts ? factsData(a.facts) : {}), ...(env.replyText ? { reply: { text: cut(env.replyText, REPLY_MAX) } } : {}) };
+    : { ...structure, title: cut(plain(a.title), TITLE_MAX), text: cutText(a.title), metric: a.metric, period: a.period, asker: { name: a.askerName }, ...(a.facts ? factsData(a.facts) : {}), ...(env.replyText ? { reply: { text: cut(plain(env.replyText), REPLY_MAX) } } : {}) };
   return { id: env.eventId, type, created_at: env.createdAt, workspace: { id: env.workspaceId }, data };
 }
 

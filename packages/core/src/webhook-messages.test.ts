@@ -76,6 +76,13 @@ describe("the messages", () => {
     expect(huge.length).toBeLessThanOrEqual(TEXT_MAX);
     expect(Buffer.byteLength(huge)).toBeLessThanOrEqual(TEXT_BYTES_MAX);
   });
+  it("measures the text as it is sent and drops control characters", () => {
+    const data = buildActionMessage("action.created", "full", action({ title: "a\u0001b\n\tc" + '"\\'.repeat(2_000) }), env()).data as { text: string; title: string };
+    expect(data.text.startsWith("ab\n\tc")).toBe(true);
+    expect(data.title).not.toContain("\u0001");
+    expect(Buffer.byteLength(JSON.stringify(data.text))).toBeLessThanOrEqual(TEXT_BYTES_MAX);
+  });
+
   it("alert.fired holds what an Alert's message says: the Metric, period, value, target, condition and a link", () => {
     const m = buildAlertFiredMessage({ metric: { id: 1, name: "Churn" }, period: "2026-10-01", value: "12", target: null, condition: { kind: "share_of_target", level: "80" }, link: "l" }, env());
     expect(Object.keys(m.data).sort()).toEqual(["condition", "link", "metric", "period", "target", "value"]);
