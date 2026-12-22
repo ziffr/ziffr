@@ -8,13 +8,15 @@ import { visibleSight } from "./access";
 import { submittingKeyNames } from "./access-keys";
 import { workflowFacts } from "./api-metric-workflow";
 import { db } from "./db";
+import { visitKey } from "./demo-visit";
 import { feedChoices } from "./feeds";
-import { admitPaced, type Pace } from "./form-pace";
+import { admitPaced, type Pace, type PaceLimit } from "./form-pace";
 import { SOURCE_LABEL } from "./format";
 import { listHeadsUps } from "./heads-ups";
 import { gatherFlow, type FlowKind, type Gathered, type GatheredNode } from "./metric-flow-gather";
 import { readOfferedNames } from "./offered-metrics";
 import { offerTargetsTold } from "./offers";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { openRows } from "./sealed-columns";
 import type { WidgetSettings } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
@@ -29,7 +31,19 @@ export const FLOW_BOXES = 200;
 export const FLOW_PER_MINUTE = 30;
 /** How many of one person's asks may be under way at once. */
 const FLOW_AT_ONCE = 2;
+/** What all demo visitors together may ask: a fresh cookie gives a fresh visit, so visits alone bound nothing. */
+const DEMO_AT_ONCE = 10;
+const DEMO_PER_MINUTE = 300;
 const paces = new Map<string, Pace>();
+
+/** What one ask counts against. In the demo every visitor acts as the same made-up people, so each visit has its own pace
+ * (only the visit's hash is kept), under one ceiling for the whole demo. */
+export function flowPaces(actor: Pick<Actor, "workspaceId" | "personId">, visit?: string | null): PaceLimit[] {
+  const person = `${actor.workspaceId} ${actor.personId}`;
+  const own = (key: string): PaceLimit => ({ key, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 });
+  if (actor.workspaceId !== DEMO_WORKSPACE_ID || !visit) return [own(person)];
+  return [own(`${person} ${visitKey(visit)}`), { key: "demo", atOnce: DEMO_AT_ONCE, perMinute: DEMO_PER_MINUTE, busyRetry: 2 }];
+}
 
 /** One box of the chart. `id` means nothing outside this answer. */
 export type FlowNode = {
@@ -150,10 +164,11 @@ export function boundFlow(nodes: CutNode[], edges: [string, string][], far: CutN
 
 /** Where a Metric's numbers come from and where it is used, as this person may see it. For a Member, Admin or Owner signed in as
  * themselves who may see the Metric. A Guest, an Access Key and anything acting through one get nothing, and every refusal reads
- * the same, naming nothing. Paced per person (`FLOW_PER_MINUTE`). */
-export async function metricFlow(actor: Actor, metricId: number): Promise<MetricFlow> {
+ * the same, naming nothing. Paced per person (`FLOW_PER_MINUTE`);
+ * `visit` is a demo visit's id, so one visitor cannot hold the others back. */
+export async function metricFlow(actor: Actor, metricId: number, visit?: string | null): Promise<MetricFlow> {
   if (actor.key || actor.viaKey || !Number.isSafeInteger(metricId)) throw new Forbidden();
-  const pace = admitPaced(paces, [{ key: `${actor.workspaceId} ${actor.personId}`, atOnce: FLOW_AT_ONCE, perMinute: FLOW_PER_MINUTE, busyRetry: 2 }], Date.now());
+  const pace = admitPaced(paces, flowPaces(actor, visit), Date.now());
   if (!pace.ok) throw new Refused(pace.message);
   try {
     return await asked(actor, metricId);

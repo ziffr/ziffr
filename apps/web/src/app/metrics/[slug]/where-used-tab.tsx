@@ -1,10 +1,12 @@
 // The Where used tab of a Metric's page (GLOSSARY: Where used, spec 0120). Read only when the tab is opened. Everything on it is what
 // `metricFlow` cut to this person, so nothing further is read or sent (AGENTS.md rule 3).
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import type { Actor } from "@ziffr/core/actor";
 import { Refused } from "@ziffr/core/actor";
 import { metricFlow, type MetricFlow } from "@ziffr/core/metric-flow";
 import { PageCard } from "@/components/page-templates";
+import { DEMO_VISIT_COOKIE, visitIdOf } from "@/lib/demo-visit-cookie";
 import { LeftOut, WhereUsedChart } from "./where-used-chart";
 
 const TITLE = "Where it comes from and where it goes";
@@ -29,7 +31,7 @@ export function WhereUsedTab({ open, ...props }: { open: string; actor: Actor; m
 async function Chart({ actor, metricId, slug }: { actor: Actor; metricId: number; slug: string }) {
   let flow: MetricFlow;
   try {
-    flow = await metricFlow(actor, metricId);
+    flow = await metricFlow(actor, metricId, visitIdOf((await cookies()).get(DEMO_VISIT_COOKIE)?.value));
   } catch (error) {
     if (!(error instanceof Refused)) throw error;
     return <PageCard title={TITLE}><p role="status" className="text-sm">{error.message}</p></PageCard>;
