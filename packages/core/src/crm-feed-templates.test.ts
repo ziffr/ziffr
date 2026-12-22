@@ -104,13 +104,8 @@ const pipedrive = (o: { won?: Item[]; open?: Item[] } = {}): Nodes => ({
 
 const PIPEDRIVE_ONLY = { commitMetric: undefined, bestCaseMetric: undefined };
 
+/** One Zoho group: the owner comes as an object with an id, or as the id alone. */
 const zt = (Owner: unknown, sum: number | null, extra: Param = {}) => ({ Owner, "SUM(Amount)": sum, "COUNT(Amount)": 2, ...extra });
-/** Zoho: grouped totals; the owner comes as an object with an id, or as the id alone. */
-const zoho = (o: { won?: Param; open?: Param } = {}): Nodes => ({
-  "Read won totals": one(o.won ?? { data: [zt({ id: "11", name: "SECRET Ana" }, 150.25), zt("22", 1000)], info: { count: 2, more_records: false } }),
-  "Read open totals": one(o.open ?? { data: [zt("11", 200), zt({ id: "22" }, 700, { "COUNT(Amount)": 1 })], info: { count: 2, more_records: false } }),
-});
-const ZOHO_ONLY = { ...PIPEDRIVE_ONLY, zohoApiDomain: "https://www.zohoapis.eu", currency: "", wonStages: "", lostStages: "" };
 
 describe("CRM forecast templates: the week and the quarter", () => {
   const week = async (at: string, o: { zone?: string; yearStart?: number; metrics?: Param[]; settings?: Param } = {}, crm = "hubspot") =>
@@ -734,59 +729,100 @@ describe("attio-forecast-feed.json: near-time updates by Attio's webhook", () =>
   });
 });
 
-describe("zoho-forecast-feed.json", () => {
+describe("zoho-forecast-feed.json (the figure table pattern, spec 0130)", () => {
   const wf = load("zoho");
-  const run_ = (reads: Nodes, o: { settings?: Param; owners?: Param[]; at?: string } = {}) => flow("zoho", reads, { ...o, settings: { ...ZOHO_ONLY, ...o.settings } });
-  const questions = async (settings: Param = {}) => {
-    const nodes: Nodes = { Settings: settings_({ ...ZOHO_ONLY, ...settings }), "What is filled": overview(), Owners: one({ owners: [] }) };
-    nodes.Week = await run(wf, "Week", nodes, { at: MID_QUARTER });
-    return (await run(wf, "Questions", nodes, { at: MID_QUARTER }))[0].json as { won: string; open: string };
-  };
-  const settings_ = (o: Param) => settings(o);
-  it("only reads: two COQL POSTs to the data centre of the Settings, side by side into one merge, retried", () => {
-    expect(crmReads(wf).map((n) => n.name)).toEqual(["Read won totals", "Read open totals"]);
-    for (const n of crmReads(wf)) {
-      expect(n.parameters).toMatchObject({ method: "POST", nodeCredentialType: "zohoOAuth2Api" });
-      expect(String(n.parameters.url)).toContain("/crm/v7/coql");
-      expect(worked(n.parameters.url, { Settings: settings({ zohoApiDomain: "https://www.zohoapis.eu/" }) })).toBe("https://www.zohoapis.eu/crm/v7/coql");
-      expect(worked(n.parameters.url, { Settings: settings({ zohoApiDomain: "https://evil.example" }) })).toBe("/crm/v7/coql");
-      expect((n as N8nNode & { retryOnFail?: boolean }).retryOnFail).toBe(true);
-    }
-    expect(wf.connections.Questions.main[0].map((c) => c.node)).toEqual(["Read won totals", "Read open totals"]);
-    expect(wf.connections["Totals read"].main[0][0].node).toBe("Figures");
+  const SETTINGS = { ziffrUrl: "https://z.example", timeZone: "UTC", zohoApiDomain: "https://www.zohoapis.eu", currency: "", wonStages: "", lostStages: "", closedMetric: "", pipelineMetric: "" };
+  const TODAY = "2026-10-05T12:00:00Z"; // Monday: September and the third quarter have ended
+  const month = (slug: string, figure?: string, extra: Param = {}) => ({ slug, period: "month", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }), ...extra });
+  const quarter = (slug: string, figure?: string) => ({ slug, period: "quarter", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }) });
+  /** The default answers: Zoho groups by owner; the owner comes as an object with an id, or as the id alone. */
+  const WON = { data: [zt({ id: "11", name: "SECRET Ana" }, 150.25), zt("22", 1000)], info: { count: 2, more_records: false } };
+  const OPEN = { data: [zt("11", 200), zt({ id: "22" }, 700, { "COUNT(Amount)": 1 })], info: { count: 2, more_records: false } };
+  /** The whole run after the schedule: Pick periods, Questions, one answer for each question, Figures and the shared Shape values. */
+  async function go(metrics: Param[], o: { settings?: Param; owners?: Param[]; at?: string; answer?: (q: { key: string; query: string }) => Param } = {}) {
+    const at = o.at ?? TODAY;
+    const nodes: Nodes = { Settings: one({ ...SETTINGS, ...o.settings }), "What is filled": one({ name: "CRM", year_start_month: 1, metrics: { items: metrics, next: null } }), Owners: one({ owners: o.owners ?? [] }) };
+    nodes["Pick periods"] = await run(wf, "Pick periods", nodes, { at });
+    nodes.Questions = await run(wf, "Questions", nodes, { at });
+    const answer = o.answer ?? ((q) => (q.key === "open" ? OPEN : WON));
+    nodes["Read totals"] = nodes.Questions.map((i) => ({ json: answer(i.json as { key: string; query: string }) }));
+    const figures = await run(wf, "Figures", nodes, { at });
+    const out = figures.length ? await run(wf, "Shape values", nodes, { input: figures, at }) : [];
+    return { picked: nodes["Pick periods"][0].json as { skipped: { metric: string; why: string }[] }, questions: nodes.Questions.map((i) => i.json as { key: string; query: string; idle?: boolean }), figures, items: (out[0]?.json.items ?? []) as { metric: string; period: string; value: number; note?: string }[], sent: out };
+  }
+  const by = (r: { items: { metric: string; value: number }[] }) => Object.fromEntries(r.items.map((i) => [i.metric, i.value]));
+
+  it("runs every day, and only reads: one COQL POST to the data centre of the Settings, once for each question, retried", () => {
+    const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
+    expect(trigger.parameters).toEqual({ rule: { interval: [{ triggerAtHour: 9 }] } });
+    expect(crmReads(wf).map((n) => n.name)).toEqual(["Read totals"]);
+    const n = crmReads(wf)[0];
+    expect(n.parameters).toMatchObject({ method: "POST", nodeCredentialType: "zohoOAuth2Api" });
+    expect(String(n.parameters.url)).toContain("/crm/v7/coql");
+    expect(worked(n.parameters.url, { Settings: one({ zohoApiDomain: "https://www.zohoapis.eu/" }) })).toBe("https://www.zohoapis.eu/crm/v7/coql");
+    expect(worked(n.parameters.url, { Settings: one({ zohoApiDomain: "https://evil.example" }) })).toBe("/crm/v7/coql");
+    expect((n as N8nNode & { retryOnFail?: boolean }).retryOnFail).toBe(true);
+    expect(wf.connections["Pick periods"].main[0][0].node).toBe("Questions");
+    expect(wf.connections.Questions.main[0][0].node).toBe("Read totals");
+    expect(wf.connections["Read totals"].main[0][0].node).toBe("Figures");
   });
-  it("asks the dates of the week and quarter, grouped by owner, with checked stage names", async () => {
-    const q = await questions();
-    expect(q.won).toBe("select Owner, SUM(Amount), COUNT(Amount) from Deals where (Stage in ('Closed Won')) and (Closing_Date between '2026-10-01' and '2026-10-18') group by Owner");
-    expect(q.open).toContain("(Stage not in ('Closed Won', 'Closed Lost', 'Closed Lost to Competition')) and (Closing_Date between '2026-10-01' and '2026-12-31')");
-    expect((await questions({ currency: "usd", wonStages: "Won, Signed" })).won).toContain("select Owner, Currency, SUM(Amount)");
-    await expect(questions({ wonStages: "x') or (1=1" })).rejects.toThrow(/stage names/);
-    await expect(questions({ currency: "EURO" })).rejects.toThrow(/three letters/);
+  it("asks Zoho for the days of the ended period, grouped by owner, with checked stage names, and the open pipeline as it stands", async () => {
+    const r = await go([month("m", "closed"), month("p", "pipeline")]);
+    expect(r.questions.find((q) => q.key.startsWith("won"))!.query).toBe("select Owner, SUM(Amount), COUNT(Amount) from Deals where (Stage in ('Closed Won')) and (Closing_Date between '2026-09-01' and '2026-09-30') group by Owner");
+    expect(r.questions.find((q) => q.key === "open")!.query).toContain("Stage not in ('Closed Won', 'Closed Lost', 'Closed Lost to Competition')");
+    expect((await go([month("m", "closed")], { settings: { currency: "usd", wonStages: "Won, Signed" }, answer: () => ({ data: [zt("11", 7, { Currency: "USD" })] }) })).questions[0].query).toContain("select Owner, Currency, SUM(Amount)");
+    await expect(go([month("m", "closed")], { settings: { wonStages: "x') or (1=1" } })).rejects.toThrow(/stage names/);
+    await expect(go([month("m", "closed")], { settings: { currency: "EURO" } })).rejects.toThrow(/three letters/);
   });
-  it("adds up the totals, takes the owner as an id or an object, and sends no name", async () => {
-    const r = await run_(zoho());
-    expect(values(r)).toEqual({ closed: 1150.25, pipeline: 900 });
-    // Zoho cannot count the deals without an amount in the same query (COUNT of the stage is refused), so none is reported.
-    expect(r.notes).not.toMatch(/no amount/);
+  it("fills a month and a quarter in one run, each for its own ended period, and asks one question for what Metrics share", async () => {
+    const r = await go([month("won-month", "closed"), quarter("won-quarter", "closed"), month("won-ana", "closed:owner=11"), quarter("pipe-quarter", "pipeline")]);
+    expect(r.questions.map((q) => q.key).sort()).toEqual(["open", "won|2026-07-01|2026-09-30", "won|2026-09-01|2026-09-30"]);
+    expect(r.items.map((i) => [i.metric, i.period, i.value])).toEqual([
+      ["won-month", "2026-09-01", 1150.25], ["won-quarter", "2026-07-01", 1150.25], ["won-ana", "2026-09-01", 150.25], ["pipe-quarter", "2026-07-01", 900],
+    ]);
     expect(JSON.stringify(r.sent)).not.toMatch(/SECRET/);
-    expect(values(await run_(zoho(), { owners: [{ owner: "11", closed: "closed-ana", pipeline: "pipeline-ana" }] }))).toMatchObject({ "closed-ana": 150.25, "pipeline-ana": 200 });
   });
-  it("has no commit or best case", async () => {
-    await expect(run_(zoho(), { owners: [{ owner: "11", commit: "commit-ana" }] })).rejects.toThrow(/“commit” is not known/);
-    expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/commit|bestCase/);
+  it("files the open pipeline of an ended period with a note that says it is approximate once the closing days are over, and none inside them", async () => {
+    const late = (await go([month("p", "pipeline")])).items[0];
+    expect(late).toMatchObject({ metric: "p", period: "2026-09-01", value: 900 });
+    expect(late.note).toMatch(/pproximate/);
+    expect((await go([month("p", "pipeline")], { at: "2026-10-02T12:00:00Z" })).items[0].note).toBeUndefined();
+    // Closed deals are read for the ended period itself, so they are exact whenever they are read.
+    expect((await go([month("c", "closed")])).items[0].note).toBeUndefined();
   });
-  it("takes a query that found nothing (no body) as an empty list, and stops on a refused or oversized answer", async () => {
-    await expect(run_(zoho({ won: {}, open: {} }))).rejects.toThrow(/showed no deal at all/);
-    await expect(run_(zoho({ won: {} }))).resolves.toBeTruthy();
-    await expect(run_(zoho({ open: { data: [], info: { more_records: true } } }))).rejects.toThrow(/more groups/);
-    await expect(run_(zoho({ open: { message: "no" } }))).rejects.toThrow(/did not answer/);
+  it("takes the figure text as data: one with a quote, a semicolon or an id that is not digits is skipped and never reaches a question", async () => {
+    const bad = ["closed:owner=1'", "closed;drop", "closed:owner=abc", "closed:stage=won", "forecast", "closed:owner=1' or (1=1"];
+    const r = await go([month("good", "closed"), ...bad.map((f, i) => month(`bad${i}`, f))]);
+    expect(r.items.map((i) => i.metric)).toEqual(["good"]);
+    expect(r.picked.skipped.map((s) => s.metric).sort()).toEqual(bad.map((_, i) => `bad${i}`));
+    expect(JSON.stringify(r.questions)).not.toMatch(/drop|owner=|abc|1' or|1=1/);
   });
-  it("adds up one currency only when one is named, and takes only a Zoho address", async () => {
-    const eur = (Owner: string, sum: number, Currency: string) => zt(Owner, sum, { Currency });
-    const reads = (c: string) => zoho({ won: { data: [eur("11", 5, "EUR")] }, open: { data: [eur("11", 7, c)] } });
-    await expect(run_(reads("USD"), { settings: { currency: "eur" } })).rejects.toThrow(/not in EUR \(USD\)/);
-    await expect(run_(reads("EUR"), { settings: { currency: "eur" } })).resolves.toBeTruthy();
-    await expect(run_(zoho(), { settings: { zohoApiDomain: "https://www.zohoapis.evil.example" } })).rejects.toThrow(/zohoApiDomain/);
+  it("keeps the old settings as the fallback: the slugs in the Settings and the table Owners name the figure of a Metric that has none", async () => {
+    const r = await go([month("closed-team"), month("pipe-team"), month("closed-ana"), month("other")], {
+      settings: { closedMetric: "closed-team", pipelineMetric: "pipe-team" }, owners: [{ owner: "11", closed: "closed-ana" }],
+    });
+    expect(by(r)).toEqual({ "closed-team": 1150.25, "pipe-team": 900, "closed-ana": 150.25 });
+    expect(r.picked.skipped.map((s) => s.metric)).toEqual(["other"]);
+    await expect(go([month("a")], { settings: { closedMetric: "Not A Slug" } })).rejects.toThrow(/closedMetric/);
+    // A figure the Feed names wins over the Settings.
+    expect(by(await go([month("closed-team", "pipeline")], { settings: { closedMetric: "closed-team" } }))).toEqual({ "closed-team": 900 });
+  });
+  it("ends quietly when every period already has a value, and fails with the reason when nothing can be read", async () => {
+    expect((await go([month("m", "closed", { filled: ["2026-09-01"] })])).sent).toEqual([]);
+    await expect(go([month("m", "closed")], { answer: () => ({}) })).rejects.toThrow(/no deal/);
+    // A figure that finds nothing is skipped by itself: the others still go.
+    expect(by(await go([month("m", "closed:owner=99"), month("t", "closed")]))).toEqual({ t: 1150.25 });
+  });
+  it("stops on a refused or oversized answer, and adds up one currency only when one is named", async () => {
+    await expect(go([month("m", "pipeline")], { answer: () => ({ data: [], info: { more_records: true } }) })).rejects.toThrow(/more groups/);
+    await expect(go([month("m", "pipeline")], { answer: () => ({ message: "no" }) })).rejects.toThrow(/did not answer/);
+    const eur = (c: string) => () => ({ data: [zt("11", 7, { Currency: c })] });
+    await expect(go([month("m", "closed")], { settings: { currency: "eur" }, answer: eur("USD") })).rejects.toThrow(/not in EUR \(USD\)/);
+    await expect(go([month("m", "closed")], { settings: { currency: "eur" }, answer: eur("EUR") })).resolves.toBeTruthy();
+    await expect(go([month("m", "closed")], { settings: { zohoApiDomain: "https://www.zohoapis.evil.example" } })).rejects.toThrow(/zohoApiDomain/);
+  });
+  it("has no commit or best case, and the Settings hold no Metric list", () => {
+    expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/commit|bestCase|closingDays|lookback/);
   });
 });
 
@@ -808,7 +844,7 @@ describe("CRM forecast templates: shape", () => {
       }
     });
   }
-  for (const crm of CRMS) {
+  for (const crm of CRMS.filter((c) => c !== "zoho")) {
     it(`${crm}: runs weekly on Monday, and the table of salespeople is empty as shipped`, async () => {
       const wf = load(crm);
       const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
