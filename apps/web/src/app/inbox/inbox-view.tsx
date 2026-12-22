@@ -16,6 +16,9 @@ const NOTE = "rounded-md bg-muted px-3 py-2 text-sm text-foreground";
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** The Inbox with its two tabs; `channel` is the open one. */
+// A message of a Workspace carries a placeholder where a real send puts a link to the one page for the numbers; the Inbox has no such page, so its line is left out.
+const noPlaceholder = (body: string) => body.split("\n").filter((l) => !l.includes("[the one page for your numbers]")).join("\n").trimEnd();
+
 export function InboxView({ channel, view }: { channel: "email" | "chat"; view: View }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -41,8 +44,8 @@ export function InboxView({ channel, view }: { channel: "email" | "chat"; view: 
             {newestFirst.length === 0 && <li className="text-sm text-muted-foreground">Nothing yet. Use the buttons below to see a message arrive.</li>}
             {newestFirst.map((i) => (
               <li key={i.id}>
-                <Button type="button" variant="outline" onClick={() => open(i)} className="flex h-auto min-h-11 w-full flex-col items-start px-3 py-2 text-left text-sm font-normal">
-                  <span className={i.read ? "" : "font-semibold"}>{i.read ? "" : "• "}{i.subject}</span>
+                <Button type="button" variant="outline" onClick={() => open(i)} className="flex h-auto min-h-11 w-full min-w-0 flex-col items-start overflow-hidden px-3 py-2 text-left text-sm font-normal">
+                  <span className={`block w-full min-w-0 truncate ${i.read ? "" : "font-semibold"}`}>{i.read ? "" : "• "}{i.subject}</span>
                   <span className="text-xs text-muted-foreground">Ziffr · {when(i.at)}</span>
                 </Button>
               </li>
@@ -53,7 +56,7 @@ export function InboxView({ channel, view }: { channel: "email" | "chat"; view: 
               <p className={NOTE}>Practice: this message stays inside Ziffr. Nothing was sent to a real address.</p>
               <p className="text-xs text-muted-foreground">From: Ziffr · To: you · {when(current.at)}</p>
               <h2 className="text-base font-semibold">{current.subject}</h2>
-              <p className="whitespace-pre-wrap text-sm">{current.body}</p>
+              <p className="whitespace-pre-wrap break-words text-sm">{noPlaceholder(current.body)}</p>
               {answers.map((a) => <p key={a.id} className="whitespace-pre-wrap rounded-md bg-muted px-3 py-2 text-sm">{a.body}</p>)}
               {current.canReply && current.deliveryId !== null && (
                 <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); const id = current.deliveryId!; run(async () => unwrap(await replyInInbox(id, text)), () => setText("")); }}>
