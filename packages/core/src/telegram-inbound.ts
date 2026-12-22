@@ -172,7 +172,8 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
     // Otherwise it is never taken for an answer: guessing which message it answers could record a number for the wrong Metric.
     if (await quiet(userId)) return none("too_many");
     // An account nobody linked gets the one plain line, naming no Workspace and no Metric (spec 0119).
-    if (ziffr && !(await telegramKnows(userId, chatId))) {
+    // Any private message from an account nobody linked: otherwise the hint about replying would be a dead end.
+    if (!(await telegramKnows(userId, chatId))) {
       await telegramSay(chatId, "I do not know you yet. Link your account first: choose “Connect Telegram” in Ziffr, on the Connections page or on your personal form.", Number(msg.message_id) || undefined);
       return none("hint");
     }
