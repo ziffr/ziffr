@@ -7,6 +7,8 @@ A **Dashboard** is where you watch your Metrics as their values come in. This ch
 
 Everyone in a Workspace can open the dashboards they own and those shared with them. Members, Admins and Owners can also create dashboards. A Guest only looks at the dashboards shared with them and creates none. A Guest is never shown who else is in the Workspace: in a dashboard or a Snapshot, owners, Submitters and authors read as "Someone", and a dashboard that is not shared with them says to ask "the owner" without a name. Who may change what is said for each option below.
 
+Dashboards show actual values only: a [forecast](10-metrics.md#forecasts-values-for-periods-still-to-come) for a period still to come is not counted or drawn. In a widget's list of history it is marked "(forecast)".
+
 ## The Dashboards list
 
 Choose **Dashboards** in the sidebar to see every dashboard you may open, in two groups:
