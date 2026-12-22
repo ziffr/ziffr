@@ -1,22 +1,18 @@
-// Practice Workspaces (spec 0063; GLOSSARY: Practice Workspace, Made-up Person): nothing reaches anyone but the person
-// one was made for, or an address they entered themselves. Every place that sends, or that would let somebody else in,
-// asks here first. It fails closed: a question that cannot be answered sends nothing. The database holds the same rule
-// where it can see it (practice_allows), so a place that forgets to ask still cannot queue a message to anybody else or
-// keep a connection that was not switched on.
-// What may leave, and nothing more:
-//  - email, Slack, Telegram, Teams and WhatsApp to the person themself, each only while switched on, and only to the one address or chat
-//    account recorded for it, compared with where the message would really go, at the moment it goes;
-//  - View Links, Calendar Links, Spreadsheet Links and Webhooks the person makes.
+// Practice Workspaces (spec 0063, spec 0129; GLOSSARY: Practice Workspace, Inbox, Made-up Person): nothing leaves one. Every
+// message it would send stays in Ziffr and comes to the Inbox of the person it was made for (practice-inbox.ts). Every place
+// that sends, or that would let somebody else in, asks here first. It fails closed: a question that cannot be answered sends
+// nothing. The database holds the same rule where it can see it (practice_allows).
+// What may leave, and nothing more: View Links, Calendar Links and Spreadsheet Links the person makes. No email, chat message,
+// Webhook, connection, Access Key or MCP use.
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { isInstallationAdmin } from "./installation-admins";
 import { ServerFault } from "./server-fault";
 import { showcaseOnly } from "./showcase-switch";
 
 /** Why a Delivery of a Practice Workspace stays in the Outbox, as the Outbox says it. */
 export const PRACTICE_HELD = "Practice Workspace: nothing is sent.";
 /** The refusal of something that would reach somebody else from a Practice Workspace, or let them in. */
-export const PRACTICE_REFUSED = "This is a Practice Workspace: nothing reaches anyone but you or an address you entered yourself, and nobody else can be let in.";
+export const PRACTICE_REFUSED = "This is a Practice Workspace: nothing is sent or connected from it, and nobody can be let in. Its messages come to your Inbox.";
 /** The refusal of the same in a Showcase Workspace, where not even a way to oneself exists. */
 export const SHOWCASE_REFUSED = "This is a Showcase Workspace: nothing is sent from it or connected to it, and nobody can be let in.";
 
@@ -32,7 +28,7 @@ export class PracticeRefused extends Forbidden {
  * has to be named by whoever adds it. */
 export type WayOut = "email" | "slack" | "telegram" | "teams" | "whatsapp" | "webhook" | "invitation" | "view_link" | "calendar_link" | "spreadsheet_link" | "billing" | "feedback" | "marketplace_report" | "marketplace_publish" | "ask_ziffr";
 
-/** The ways the person of a Practice Workspace may switch on, to reach themself. */
+/** The chat and email ways a message can go by to a person. */
 export const SELF_WAYS = ["email", "slack", "telegram", "teams", "whatsapp"] as const;
 /** One of the ways to oneself. */
 export type SelfWay = (typeof SELF_WAYS)[number];
@@ -91,13 +87,6 @@ export async function isPracticeOrShowcase(workspaceId: string): Promise<boolean
 /** An address or account as it is recorded and compared. */
 export const asDestination = (value: string): string => value.trim().toLowerCase();
 
-/** The destination recorded for a way that is switched on, or undefined when it is off. Read every time: a switch changes. */
-async function switched(workspaceId: string, way: SelfWay): Promise<{ destination: string | null } | undefined> {
-  const { data, error } = await db().from("practice_ways").select("destination").eq("workspace_id", workspaceId).eq("way", way).maybeSingle();
-  if (error) throw new ServerFault("Whether this way is switched on could not be read, so nothing was sent.");
-  return data ? { destination: (data.destination as string | null) ?? null } : undefined;
-}
-
 /** The address the sign-in service holds as verified for a person now, or null. Never the one a profile merely says. */
 export async function verifiedSignInAddress(personId: string): Promise<string | null> {
   const { data: profile, error } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
@@ -109,14 +98,11 @@ export async function verifiedSignInAddress(personId: string): Promise<string | 
   return user?.email && user.email_confirmed_at ? asDestination(user.email) : null;
 }
 
-/** Whether a way is open in a Workspace at all: always in an ordinary one; in a Practice Workspace only a way to oneself
- * that is switched on, while its person is still an Installation Admin. What connects or hands out a bot asks this;
- * what sends asks `heldBack` with where it would go. */
-export async function wayOpen(workspaceId: string, way: SelfWay): Promise<boolean> {
+/** Whether a way is open in a Workspace at all: always in an ordinary one, never in a Practice or Showcase Workspace, whose
+ * messages stay in its Inbox. What connects or hands out a bot asks this; what sends asks `heldBack`. */
+export async function wayOpen(workspaceId: string, _way: SelfWay): Promise<boolean> {
   if (await isShowcaseWorkspace(workspaceId)) return false;
-  const madeFor = await practiceFor(workspaceId);
-  if (madeFor === null) return true;
-  return madeFor !== "" && (await switched(workspaceId, way)) !== undefined && (await isInstallationAdmin({ personId: madeFor }));
+  return (await practiceFor(workspaceId)) === null;
 }
 
 /** What a person is told when a code is used by an account that is not theirs (spec 0063). */
@@ -137,42 +123,26 @@ export async function wayClosed(workspaceId: string, way: SelfWay, recipientId?:
   return !(recipientId === undefined ? await wayOpen(workspaceId, way) : await mayQueue(workspaceId, way, recipientId));
 }
 
-/** Whether a new message to this person by this way may be queued. Where it would go is compared again when it is sent. */
-export async function mayQueue(workspaceId: string, way: SelfWay, recipientId: string): Promise<boolean> {
-  if (await isShowcaseWorkspace(workspaceId)) return false;
-  const madeFor = await practiceFor(workspaceId);
-  return madeFor === null || (recipientId === madeFor && (await wayOpen(workspaceId, way)));
+/** Whether a new message to this person by this way may be queued: in a Practice Workspace it is kept for the Inbox instead. */
+export async function mayQueue(workspaceId: string, _way: SelfWay, _recipientId: string): Promise<boolean> {
+  return (await wayOpen(workspaceId, _way));
 }
 
-/** A message to oneself may go only when it is for the person, to the very destination recorded for the way. */
-async function toOneself(workspaceId: string, way: SelfWay, madeFor: string, reaches: Reaches): Promise<boolean> {
-  if (reaches.recipientId !== madeFor || !reaches.destination) return false;
-  const on = await switched(workspaceId, way);
-  if (!on?.destination || on.destination !== asDestination(reaches.destination)) return false;
-  if (!(await isInstallationAdmin({ personId: madeFor }))) return false;
-  // Email also only while the sign-in service still holds that address as theirs.
-  return way !== "email" || (await verifiedSignInAddress(madeFor)) === on.destination;
-}
-
-/** Whether a Practice Workspace may do this. Everything not named here is held back. */
-async function allowed(workspaceId: string, way: WayOut, madeFor: string, reaches: Reaches): Promise<boolean> {
-  if (!madeFor) return false;
-  if (way === "view_link" || way === "calendar_link" || way === "spreadsheet_link") return true;
-  // A Webhook the person made: asked in general when one is set up, and with its maker when it is sent.
-  if (way === "webhook") return reaches.recipientId === undefined || reaches.recipientId === madeFor;
-  return isSelfWay(way) && toOneself(workspaceId, way, madeFor, reaches);
+/** Whether a Practice Workspace may do this: only the Links the person makes. Everything else is held back. */
+function allowed(way: WayOut, madeFor: string): boolean {
+  return Boolean(madeFor) && (way === "view_link" || way === "calendar_link" || way === "spreadsheet_link");
 }
 
 /** Whether this must not leave the Workspace by this way. Asked where it would leave, with who and where it would reach.
  * Throws, so nothing leaves, when it cannot be answered. */
-export async function heldBack(workspaceId: string, way: WayOut, reaches: Reaches = {}): Promise<boolean> {
+export async function heldBack(workspaceId: string, way: WayOut, _reaches: Reaches = {}): Promise<boolean> {
   // A Showcase-only Installation allows no way out for any Workspace (spec 0101 decision 30).
   if (showcaseOnly()) return true;
   // A Showcase Workspace allows no way out at all: not a View Link, not a Webhook, not a message to its own owner.
   const m = await marks(workspaceId);
   if (m?.showcase) return true;
   const madeFor = m ? m.madeFor : "";
-  return madeFor !== null && !(await allowed(workspaceId, way, madeFor, reaches));
+  return madeFor !== null && !allowed(way, madeFor);
 }
 
 /** Whether Ziffr may answer a chat that wrote to it: in a Practice Workspace only the account recorded for its person,
@@ -189,10 +159,10 @@ export async function assertMayLeave(workspaceId: string, way: WayOut, reaches: 
   if (await heldBack(workspaceId, way, reaches)) throw new PracticeRefused(showcaseOnly() || (await isShowcaseWorkspace(workspaceId)) ? SHOWCASE_REFUSED : PRACTICE_REFUSED);
 }
 
-/** Refuses to set up a way to oneself that is not switched on, saying where it is switched on. */
+/** Refuses to set up a way a Practice or Showcase Workspace does not have, in plain words. */
 export async function assertWayOpen(workspaceId: string, way: SelfWay): Promise<void> {
   if (await isShowcaseWorkspace(workspaceId)) throw new PracticeRefused(SHOWCASE_REFUSED);
-  if (!(await wayOpen(workspaceId, way))) throw new PracticeRefused("This is a Practice Workspace: switch this way on under Connections, Send to yourself, first.");
+  if (!(await wayOpen(workspaceId, way))) throw new PracticeRefused(PRACTICE_REFUSED);
 }
 
 /** Whether an address is under the reserved name .invalid, which can never be routed: a made-up person's address. The

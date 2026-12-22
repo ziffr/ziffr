@@ -2,7 +2,6 @@
 // one Slack workspace with "Add to Slack" (OAuth v2) and can disconnect it. The bot token is sealed before it is
 // stored (secrets.ts) and only the core's Slack sending opens it: no loader returns it, no page sees it.
 import { assertNotMadeUp } from "./made-up-person";
-import { practiceHome, practicesUsing } from "./practice-homes";
 import { randomBytes } from "node:crypto";
 import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit, recordAudit } from "./audit-log";
@@ -16,7 +15,7 @@ import { callSlack, slackApiBase, slackEnabled, slackOn, SlackError } from "./sl
 import { canCustomize } from "./slack-identity";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { refuseInDemo } from "./demo";
-import { assertWayOpen, wayOpen } from "./practice";
+import { assertWayOpen, isPracticeWorkspace, wayOpen } from "./practice";
 
 /** The bot scopes the Slack app asks for: post, post under the Workspace's own name and logo, open a direct message, read direct messages, find people by address. */
 export const SLACK_SCOPES = ["chat:write", "chat:write.customize", "im:write", "im:history", "commands", "users:read", "users:read.email"];
@@ -438,13 +437,8 @@ async function slackInstallBot(organisationId: string): Promise<SlackBot | null>
  * one only while it has switched Slack on ("Use Slack in this Workspace"); the bot is then the Organisation's, bound to this Workspace. */
 export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
   if (!(await slackBotMayBeUsed(workspaceId))) return null;
-  // A Practice Workspace borrows the install of the real Workspace of its person (spec 0063): no second install of the
-  // same team, and the bot answers there only the account that person linked with a code.
-  const home = await practiceHome(workspaceId, "slack");
-  if (home) {
-    const bot = await slackBot(home);
-    return bot ? { ...bot, workspaceId } : null;
-  }
+  // A Practice Workspace has no Slack (spec 0129): its messages stay in its Inbox.
+  if (await isPracticeWorkspace(workspaceId)) return null;
   const org = await organisationOfSlackWorkspace(workspaceId);
   if (org && !org.implicit) {
     if (!(await slackUsedHere(workspaceId))) return null;
@@ -478,8 +472,7 @@ export async function slackWorkspacesOfBot(bot: SlackBot): Promise<string[]> {
     const { data } = await db().from("workspaces").select("id").eq("organisation_id", org.id).not("slack_used_at", "is", null);
     for (const w of data ?? []) if (await slackBotMayBeUsed(w.id as string)) out.push(w.id as string);
   }
-  // The Practice Workspaces that borrow this install, while their Slack way is switched on.
-  return [...out, ...(await practicesUsing("slack", out))];
+  return out;
 }
 
 /** Ends a Slack workspace's connection because Slack said so: the app was removed, or its token revoked or refused. */

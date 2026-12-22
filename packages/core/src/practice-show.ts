@@ -1,10 +1,10 @@
 // "Show me" in a Practice Workspace (spec 0063; GLOSSARY: Practice Workspace, Made-up Person): one press makes a made-up
-// person do something TO the person the Workspace was made for, so they see it arrive on their own chosen channel: a
+// person do something TO the person the Workspace was made for, so they see it arrive in their Inbox (practice-inbox.ts): a
 // Task, a Question, a value to approve, a notice that someone submitted a value, an Alert. Owner decision 2026-12-21.
 // SECURITY: the only input is the kind, from a closed set. No parameter names a recipient, a Metric, a person or any
 // words: the recipient is always the acting person, who must be the one the Workspace was made for (never a key, never the
 // demo); the doer is a made-up person of this Workspace who already holds a Token on a Metric the person sees. The send
-// path asks practice.ts for every message, so nothing leaves but to the person's own verified address or chat account.
+// path asks practice.ts for every message, so nothing leaves: it is kept and read in the Inbox.
 // Limited like every message to oneself (internal/self-send.ts); a press that finds nothing to show uses none of it.
 import type { Actor } from "./actor";
 import { visibleMetricIds, allSeriesFor } from "./access";
@@ -16,11 +16,10 @@ import { openRows } from "./sealed-columns";
 import { refuseInDemo } from "./demo";
 import { deliverNotice } from "./deliveries";
 import { yearStartFor } from "./fiscal-year";
-import { isInstallationAdmin } from "./installation-admins";
 import { claimSelfSend } from "./internal/self-send";
 import { periodStart } from "./periods";
 import { PracticeRefused, practiceFor } from "./practice";
-import { ADMIN_ONLY, sampleWay, sendPracticeSample, type ChatWay, type SampleResult } from "./practice-samples";
+import { assertOwnPractice, INBOX_WAY, sendPracticeSample, type SampleResult } from "./practice-samples";
 import { ask } from "./questions";
 import { submitValue } from "./submissions";
 import { withApprovalWay } from "./approval-way";
@@ -97,7 +96,7 @@ async function approvedByPerson(actor: Actor): Promise<Map<number, boolean>> {
 /** The thing to do once the press has a place under the limit: who did it and a line about it, or null if nothing fit. */
 type Do = () => Promise<{ by: string; what: string } | null>;
 
-async function find(actor: Actor, kind: Exclude<ShowKind, "alert">, via: ChatWay): Promise<Do> {
+async function find(actor: Actor, kind: Exclude<ShowKind, "alert">, via: typeof INBOX_WAY): Promise<Do> {
   const ws = actor.workspaceId;
   const list = await candidates(actor);
   if (!list.length) throw new PracticeRefused(NOTHING);
@@ -144,25 +143,23 @@ async function find(actor: Actor, kind: Exclude<ShowKind, "alert">, via: ChatWay
   };
 }
 
-/** Lets a made-up person do one thing to the person of their own Practice Workspace; it arrives on the way they switched
- * on. Refused anywhere else, for an Access Key, with no way switched on, once the person is no Installation Admin, and for
+/** Lets a made-up person do one thing to the person of their own Practice Workspace; it arrives in their Inbox. Refused anywhere else, for an Access Key, and for
  * a kind that is not one of the five. Over a limit it sends nothing. */
 export async function showPracticeMe(actor: Actor, kind: unknown): Promise<ShowResult> {
   refuseInDemo(actor);
   const chosen = SHOW_KINDS.find((k) => k === kind);
   if (!chosen) throw new PracticeRefused("Choose what you want to be shown.");
-  if (actor.viaKey || (await practiceFor(actor.workspaceId)) !== actor.personId) throw new PracticeRefused("This is only for your own Practice Workspace.");
+  await assertOwnPractice(actor);
   if (chosen === "alert") return { ...(await sendPracticeSample(actor, "alert")), by: null, what: "An Alert on a Metric." };
-  const way = await sampleWay(actor);
-  if (!(await isInstallationAdmin({ personId: actor.personId }))) throw new PracticeRefused(ADMIN_ONLY);
+  const way = INBOX_WAY;
   // The slot of the limit is taken first, so a press that finds nothing still counts and cannot be used to search for free.
   const claim = await claimSelfSend(actor.workspaceId, actor.personId, way, FAILED);
-  if (!claim.ok) return { way, state: "limited", note: limitWords(claim.limit, claim.resetsAt, Date.now(), claim.perDay), by: null, what: "" };
+  if (!claim.ok) return { state: "limited", note: limitWords(claim.limit, claim.resetsAt, Date.now(), claim.perDay), by: null, what: "" };
   const act = await find(actor, chosen, way);
   const done = await act();
   if (!done) throw new PracticeRefused(NOTHING);
-  await audit(actor, { kind: "practice.shown", details: { way, shown: chosen } });
-  return { way, state: "sent", note: null, ...done };
+  await audit(actor, { kind: "practice.shown", details: { way: "email", shown: chosen } });
+  return { state: "inbox", note: null, ...done };
 }
 
 /** The same as `showPracticeMe`, for the person's own Practice Workspace when they are in another Workspace (Your settings).

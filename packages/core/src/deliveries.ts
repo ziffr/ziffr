@@ -10,7 +10,7 @@ import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
-import { practiceFor } from "./practice";
+import { isPracticeWorkspace, practiceFor } from "./practice";
 import { numberIsIn } from "./period-still-asked";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
@@ -51,6 +51,8 @@ export const refFor = (actionId: number) => `ZIF-${actionId}`;
 
 /** Where this person gets this kind of message: the same place as earlier messages about this Action, else their preference, else the team's. */
 export async function connectorFor(ws: string, recipientId: string, kind: DeliveryKind, actionId: number | null): Promise<ConnectorId> {
+  // A Practice Workspace has one place for everything: the Inbox, shown as email (spec 0129).
+  if (await isPracticeWorkspace(ws)) return "email";
   if (actionId && PREFERENCE_KIND[kind] === "update") {
     const { data: earlier } = await db().from("deliveries").select("connector").eq("action_id", actionId).eq("recipient_id", recipientId).order("id").limit(1);
     // An earlier ticket sent nothing, so what follows it goes where the person is reached now. The demo keeps its examples.
@@ -65,6 +67,7 @@ export async function connectorFor(ws: string, recipientId: string, kind: Delive
  * account-wide way this Workspace cannot send by, or that does not reach the person here, is skipped, so the message
  * goes by the next choice and is not lost (never by a channel they have no working link for). */
 export async function waysFor(ws: string, recipientId: string, kind: DeliveryKind): Promise<ConnectorId[]> {
+  if (await isPracticeWorkspace(ws)) return ["email"];
   const pk = PREFERENCE_KIND[kind];
   const [{ override, account }, { data: teams }] = await Promise.all([
     ownRows(ws, recipientId, [pk]),
