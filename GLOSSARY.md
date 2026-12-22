@@ -725,7 +725,7 @@ A private Workspace made for every person (a Guest, a Rating-only visitor and th
 _Avoid_: Sandbox, test workspace, playground, demo copy
 
 **Made-up Person**:
-A person of a Practice Workspace who does not exist: a member with a name, a Workspace Role and whatever is shared with them or asked of them, no way to sign in and an address ending in `.invalid`, which can never be routed. They belong to that Workspace alone. Not a Contact (a real person without an account) and not one of the demo's people, though a Practice Workspace's first ones are named after them.
+A person of a Practice Workspace who does not exist: a member with a name, a Workspace Role and whatever is shared with them or asked of them, no way to sign in and an address ending in `.invalid`, which can never be routed. They belong to that Workspace alone. In a Practice Workspace they respond: asked a Question or given a Task by the person, they answer after a moment with a ready-made reply, and a **Show me** button makes one give the person a Task, Question, value to approve or notice, or fires an Alert; nowhere else do they act. Not a Contact (a real person without an account) and not one of the demo's people, though a Practice Workspace's first ones are named after them.
 _Avoid_: Fake user, test user, dummy, bot
 
 **Workspace Export**:

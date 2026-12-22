@@ -108,7 +108,7 @@ Database tests for each trigger (a Delivery cannot be queued; each refused table
 
 Microsoft Teams to oneself (2026-12-21): not built. Teams connects a whole organisation to a Workspace and finds people by address, which the Practice rule forbids. A safe Teams way needs a decision: see the open question in the pull request that added the guide section "Trying the chat apps from your Practice Workspace".
 
-Answering a message as a made-up person (as the demo's simulated channels do); several Practice Workspaces per person; sending messages to yourself for people who are not Installation Admins (they stay in the Outbox).
+Several Practice Workspaces per person; sending messages to yourself for people who are not Installation Admins (they stay in the Outbox).
 
 ## Decisions taken while writing (the owner may change them)
 
@@ -118,3 +118,4 @@ Answering a message as a made-up person (as the demo's simulated channels do); s
 4. Feedback to the Ziffr team and the Marketplace report link stay off.
 5. One per person, for everyone; only switching on a way to send to yourself needs an Installation Admin.
 6. There is no "delete and make none": Start over is the only way to remove it.
+7. Made-up people act, inside a Practice Workspace only (owner decision 2026-12-21; this reverses the earlier "out of scope"): asked a Question or given a Task by the person, they answer after a short moment with a canned reply (no AI; `practice-responsive.ts`, a list in `practice_replies`, run by the deliveries job). A **Show me** press makes one give the person a Task, a Question, a value to approve or a notice that a value was submitted, or fires an Alert (`practice-show.ts`; closed set of kinds, the acting person is the only recipient, limited like every message to oneself). Asking oneself in a Practice Workspace now sends the notice too. No new way out: everything still goes only to the person, by a way they switched on, and made-up people stay without accounts.

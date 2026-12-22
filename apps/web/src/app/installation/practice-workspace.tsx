@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { PracticeSettingUp, useRefreshWhile } from "@/components/practice-setting-up";
 import { useConfirm } from "@/components/confirm-dialog";
+import { PracticeSamples } from "@/app/connectors/practice-samples";
 import { PracticeChatNotice } from "@/components/practice-chat-notice";
 import { switchWorkspace } from "@/app/auth-actions";
 import { deletePracticeWorkspace, makePracticeWorkspace, startOverPracticeWorkspace } from "@/app/installation-actions";
@@ -54,6 +55,7 @@ export function PracticeWorkspaceSection({ state, app }: { state: PracticeWorksp
           {app && <p className="text-sm">Open it in <a href={app} className="underline underline-offset-2">Ziffr</a>: choose it in the Workspace switcher.</p>}
           {making && <PracticeSettingUp stale={workspace.stale} />}
           {workspace?.ready && <PracticeChatNotice />}
+          {workspace?.ready && <PracticeSamples ownWorkspaceId={workspace.id} />}
         </>
       )}
       <p role="status" className="text-sm">{pending ? "Working. Making a copy of the demo can take a minute; keep this page open." : ""}</p>
