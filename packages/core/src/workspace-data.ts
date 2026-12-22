@@ -1,5 +1,7 @@
 // Data of one Workspace (GLOSSARY: Metric, Observation, Action, Target Series, Projection, Breakdown). Every loader
 // takes the workspace and reads nothing outside it; what a person may see is decided in access.ts.
+import { holdsForecast } from "./forecasts";
+import { currentForecasts, forecastObservation } from "./forecast-values";
 import { db } from "./db";
 import { withoutRound } from "./approval-takers";
 import { openRow, openRows } from "./sealed-columns";
@@ -353,4 +355,27 @@ export function memberRows(ws: string, strict = false) {
     const q = db().from("memberships").select("user_id, role, workspace_id").eq("workspace_id", ws).order("user_id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
   });
+}
+
+/** The forecasts (GLOSSARY: Forecast, spec 0131) among these Metrics' series: the periods a forecast goes into, their own
+ * or, for a Derived Metric or Total, one it is worked out from, with the value they make, each point marked. Kept apart
+ * from `getSeriesOf`, so nothing takes one for an actual. `reader` as there. */
+export async function getForecastSeries(ws: string, metrics: Metric[], ids: number[], reader?: TotalsReader): Promise<Record<string, Point[]>> {
+  const wanted = withInputs(metrics, ids);
+  const accepting = metrics.filter((m) => wanted.includes(m.id) && m.accepts_future).map((m) => m.id);
+  const forecasts = await currentForecasts(ws, accepting);
+  if (!forecasts.length) return {};
+  const values = [...(await getLatestObservations(ws, { metricIds: wanted })), ...forecasts.map(forecastObservation)]
+    .sort((a, b) => a.metric_id - b.metric_id || a.period_start.localeCompare(b.period_start));
+  const periods = forecasts.map((f) => f.period);
+  const [targets, totals, yearStart, today] = await Promise.all([formulaTargets(ws, metrics, wanted), reader ? totalParts(ws, metrics, reader) : undefined, yearStartOf(ws), workspaceToday(ws)]);
+  const series = buildSeries(metrics, values, targets, totals, yearStart, today);
+  const asked = metrics.filter((m) => ids.includes(m.id));
+  return Object.fromEntries(asked.map((m) => [m.slug, (series[m.slug] ?? []).filter((p) => holdsForecast(p.period, m.period, periods)).map((p) => ({ ...p, forecast: true }))]));
+}
+
+/** The forecasts of one Metric as rows for its list of values, latest period first, each marked. The caller has checked
+ * that the person sees the Metric. */
+export async function getForecastRows(ws: string, metricId: number): Promise<Observation[]> {
+  return (await currentForecasts(ws, [metricId])).reverse().map((f) => ({ ...forecastObservation(f), id: -f.seq }));
 }

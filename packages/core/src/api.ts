@@ -1,6 +1,7 @@
 // What a program reads and does through the API with an Access Key (spec 0002, GLOSSARY: Access Key). Each function
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
+import { currentForecasts } from "./forecast-values";
 import { scaleOf } from "./rating-scale";
 import { ASK_NOTE_DEFAULT, type AskNote } from "./ask-note";
 import { apiAllowedRange, type ApiAllowedRange } from "./allowed-range-view";
@@ -22,7 +23,7 @@ import { openRows } from "./sealed-columns";
 import { workflowFacts, type ApiMetricWorkflow, type ApiNextAsked, type ApiNextDue } from "./api-metric-workflow";
 import { linkTo } from "./deliveries";
 import { recordView } from "./usage";
-import { buildSeries, getBreakdowns, getLatestObservations, getSeriesValues, withInputs, formulaTargets, heldPeriods, getOrdinaryMetrics, getMetrics } from "./workspace-data";
+import { buildSeries, getBreakdowns, getForecastSeries, getLatestObservations, getSeriesValues, withInputs, formulaTargets, heldPeriods, getOrdinaryMetrics, getMetrics } from "./workspace-data";
 import { attainment, targetFor } from "./compare";
 import { attainmentMethodOf } from "./workspace-settings";
 import { listRows, type ListedRow } from "./breakdown-parts";
@@ -46,6 +47,8 @@ export type ApiMetric = Pick<Metric, "slug" | "name" | "description" | "period" 
   /** **Ask for a note** (spec 0064): when it asks for a Value Note after only a number came in; null for a Derived
    * Metric or Total, which nobody sends values. */
   ask_for_note: AskNote | null;
+  /** It takes values for periods not yet begun, its forecasts (GLOSSARY: Forecast). */
+  accepts_future_periods: boolean;
   derived: boolean; archived: boolean; tags: string[];
   /** Hidden from lists (GLOSSARY: Hidden Metric; spec 0119): a display setting only, read-only for programs. It never changes who may see the Metric. */
   hidden: boolean;
@@ -65,6 +68,7 @@ export const toApi = (m: Metric, stored?: StoredColumns | null, tags: string[] =
   decimals: m.decimals, polarity: m.polarity, aggregation: m.aggregation, target_min: m.target_min, target_max: m.target_max,
   attainment_method: m.attainment_method ?? null, sources: [...(m.sources ?? [])], derived: Boolean(m.formula),
   ask_for_note: m.formula || m.total ? null : (m.ask_note ?? ASK_NOTE_DEFAULT),
+  accepts_future_periods: m.accepts_future === true,
   archived: Boolean(m.archived_at), tags, hidden: isHidden(m), kind: m.kind === "rating" ? "rating" : "number", scale: m.kind === "rating" ? scaleOf(m.scale) : null, ...retentionForApi(stored?.retention, stored?.retention_pending),
 });
 
@@ -217,6 +221,8 @@ export type ApiObservation = {
   /** Read only (spec 0046): the id and name of the person who entered the value for its submitter (a Filled-in Value),
    * or null when the submitter entered it. Always null for a key whose creator is a Guest. */
   entered_by?: string | null; entered_by_name?: string | null;
+  /** Given before its period began and not replaced by an actual value yet: not an actual, and not judged against the target. */
+  forecast?: true;
   /** True only on a running total that is not final yet (GLOSSARY: In-period Aggregation): it can still grow. Left out otherwise. */
   so_far?: true;
   /** Only on a Condensed Value (spec 0033): how many of the Metric's periods it was made from, so a program never
@@ -251,7 +257,12 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
     return value === undefined ? [] : [{ period: c.period, value, condensed: c }];
   }).filter(inRange);
   // A period a Condensed Value stands for is listed once, as it, even while its originals are not deleted yet.
-  const points: { period: string; value: number; condensed?: CondensedPoint }[] = [...(buildSeries(metrics, observations, await formulaTargets(ws, metrics, withInputs(metrics, [metric.id])), totals, await yearStartOf(ws), await workspaceToday(ws))[metric.slug] ?? []).filter((p) => inRange(p) && !inCondensed(spans, p.period)), ...condensed].sort((a, b) => a.period.localeCompare(b.period));
+  const actual: { period: string; value: number; condensed?: CondensedPoint }[] = [...(buildSeries(metrics, observations, await formulaTargets(ws, metrics, withInputs(metrics, [metric.id])), totals, await yearStartOf(ws), await workspaceToday(ws))[metric.slug] ?? []).filter((p) => inRange(p) && !inCondensed(spans, p.period)), ...condensed].sort((a, b) => a.period.localeCompare(b.period));
+  // Forecasts (spec 0131) are read by name and listed too, each marked and never judged.
+  const ahead = ((await getForecastSeries(ws, metrics, [metric.id], seen ? { sees: (id) => seen.has(id) } : undefined))[metric.slug] ?? []).filter(inRange);
+  const aheadOf = new Set(ahead.map((p) => p.period));
+  const given = new Map(aheadOf.size && !metric.formula ? (await currentForecasts(ws, [metric.id])).map((f) => [f.period, f] as const) : []);
+  const points: typeof actual = [...actual.filter((p) => !aheadOf.has(p.period)), ...ahead.map((p) => ({ period: p.period, value: p.value }))].sort((a, b) => a.period.localeCompare(b.period));
   const limit = clampLimit(range.limit);
   const page = points.slice(0, limit);
   if (!page.length) return { items: [], next: null };
@@ -279,7 +290,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
     for (const p of page) { const by = byId.get(latest.get(p.period)?.id as number); if (by) enteredBy.set(p.period, by); }
   }
   const [names, threads] = await Promise.all([
-    namesOf(actor, [...latest.values()].map((o) => o.submitter_id).concat([...enteredBy.values()])),
+    namesOf(actor, [...latest.values(), ...given.values()].map((o) => ("submitterId" in o ? o.submitterId : o.submitter_id) ?? "").concat([...enteredBy.values()])),
     readableThreads(actor, metric, page.map((p) => p.period)),
   ]);
   const withThread = new Set(threads.map((t) => t.period_start));
@@ -295,7 +306,9 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
     return { target_min: bounds.min, target_max: bounds.max, attainment: attainment(metric, value, bounds, method) };
   };
   return {
-    items: page.map((p) => p.condensed
+    items: page.map((p) => aheadOf.has(p.period)
+      ? { period: p.period, value: p.value, forecast: true as const, state: "recorded" as const, submitter: shownSubmitter(given.get(p.period)?.submitterId), submitter_name: names.get(shownSubmitter(given.get(p.period)?.submitterId) ?? "") ?? null, submitted_at: given.get(p.period)?.createdAt ?? null, source: given.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: given.get(p.period)?.breakdown?.map((r) => ({ label: r.label, value: r.value, ...(r.parent ? { parent: r.parent } : {}) })) ?? null, entered_by: guest ? null : (given.get(p.period)?.enteredBy ?? null), entered_by_name: guest ? null : (names.get(given.get(p.period)?.enteredBy ?? "") ?? null), target_min: null, target_max: null, attainment: null }
+      : p.condensed
       ? { period: p.period, period_end: p.condensed.periodEnd, condensed_from: p.condensed.held, value: p.value, state: "locked" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null, target_min: null, target_max: null, attainment: null }
       : { period: p.period, value: p.value, ...aim(p.period, p.value), state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
     next: points.length > limit ? page[page.length - 1].period : null,

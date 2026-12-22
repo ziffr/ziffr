@@ -11,6 +11,9 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { latestPeriodTaken } from "./forecasts";
+import { periodStart, toYearStart, type Span } from "./periods";
+import { importForecast } from "./forecast-values";
 import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { assertFreshInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { assertNotMadeUp } from "./made-up-person";
@@ -29,7 +32,7 @@ import { sendingLimit } from "./sending-limit";
 import { assertMayOwnDefault, defaultLimitFrom } from "./workspace-limits";
 import { ensureWorkspaceKey, undoImportingWorkspace, workspaceCipher } from "./workspace-keys";
 import { readVerifiedWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
-import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-clock";
+import { knownTimeZone, setWorkspaceClock, workspaceClock, workspaceToday } from "./workspace-clock";
 import { setYearStart } from "./fiscal-year";
 import { setAttainmentMethod } from "./workspace-settings";
 import { STARTER_THEME } from "./standard-themes";
@@ -134,6 +137,8 @@ export const importOffered = (env: Record<string, string | undefined> = process.
 
 /** What an import did, as counts the progress page shows. Never a name or a number from the file. */
 export type ImportCounts = Partial<Record<"groups" | "themes" | "people" | "metrics" | "totals" | "dashboards" | "decks" | "workflows" | "shares" | "targets" | "projections" | "values", number>> & {
+  /** Values of a period that has not begun that are no forecast, or further ahead than a forecast is taken (spec 0131). */
+  futureValuesSkipped?: number;
   /** Values of Derived Metrics, which are computed and take none. */
   derivedValuesSkipped?: number;
   /** Values of Ratings that are no Step of the Scale or carry a breakdown: a Rating holds Steps only, so they are left out (spec 0122). */
@@ -696,7 +701,7 @@ export async function createPlace(personId: string, header: HeaderRecord, practi
 }
 
 /** What the import knows of a Metric it made. */
-export type MadeMetric = { id: number; slug: string; derived: boolean; polarity: string; rule: string; /** The Scale of a Rating (spec 0122), whose values must be Steps; absent for a Number Metric. */ scale?: Scale };
+export type MadeMetric = { id: number; slug: string; derived: boolean; polarity: string; rule: string; period: Span; /** The Scale of a Rating (spec 0122), whose values must be Steps; absent for a Number Metric. */ scale?: Scale };
 /** What the writer knows of what it made, as saved in a checkpoint: every label and the row it became, the figures so far. */
 export type SavedState = {
   groups: [string, number][]; themes: [string, number][]; metrics: [string, MadeMetric][]; dashboards: [string, number][]; decks: [string, number][]; workflows: [string, number][];
@@ -1002,6 +1007,15 @@ export async function writeInto(personId: string, workspaceId: string, header: H
           figures.set(r.metric, f);
           return bump("ratingValuesSkipped");
         }
+        // A forecast goes into its own place, and a period that has not begun takes nothing else (spec 0131); the file is untrusted.
+        today ??= await workspaceToday(workspaceId);
+        if (r.forecast === true) {
+          const far = latestPeriodTaken({ period: m.period, accepts_future: true }, periodStart(today, m.period, toYearStart(w.yearStart)));
+          if (r.period > far) return bump("futureValuesSkipped");
+          await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown });
+          return bump("values");
+        }
+        if (r.period > today) return bump("futureValuesSkipped");
         // Counted, not checked: a restore holds nothing (spec 0107, decision on a Workspace restore).
         const held = ranges.get(m.id);
         if (held && judgeAgainstRange(held.range, r.value).verdict !== "inside") held.outside += 1;
@@ -1013,6 +1027,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       }
     }
   };
+
+  // The Workspace's day, read once its time zone is set.
+  let today: string | undefined;
 
   const metric = async (r: MetricRecord) => {
     const f = r.metric;
@@ -1034,7 +1051,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       // A Rating (spec 0122) goes through createMetric, which holds the plan's gate and reads the Scale in full.
       ...(f.kind === "rating" ? { kind: "rating" as const, scale: f.scale } : {}),
       // The file is untrusted: only a real `true` hides (the check holds it to a boolean); an older file has none.
-      hidden: r.hidden === true,
+      hidden: r.hidden === true, acceptsFuture: !computed && r.acceptsFuture === true,
       hierarchyCell: r.hierarchyCell === true,
       // A Derived Metric takes no values, so no Source.
       sources: computed ? [] : f.sources,
@@ -1050,7 +1067,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     }
     // The Owner owns every Metric: the file's owner is applied when that person joins (never a Guest).
     figures.set(r.id, { id: made.id, derived: computed, count: 0, sum: 0, sumAbs: 0 });
-    metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite", ...(f.kind === "rating" ? { scale: readScale(f.scale) } : {}) });
+    metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite", period: f.period, ...(f.kind === "rating" ? { scale: readScale(f.scale) } : {}) });
     if (derived) formulas.push({ id: made.id, name: f.name, formula: f.formula! });
     if (r.tags?.length) {
       try {

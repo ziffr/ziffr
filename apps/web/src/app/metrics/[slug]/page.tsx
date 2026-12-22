@@ -5,7 +5,7 @@ import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense, type ComponentProps } from "react";
 import { notFound, redirect } from "next/navigation";
 import { Info, Sigma } from "lucide-react";
-import { getAttainmentMethod, getLastValues, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
+import { getAttainmentMethod, getForecastRows, getLastValues, getForecasts, getMetricSeries, getNumberStyle, getProfiles, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { ATTAINMENT_METHOD_LABEL, methodFor } from "@ziffr/core/attainment-method";
 import { ComparisonsCard } from "./comparisons-card";
 import { resolverFrom } from "@ziffr/core/compare";
@@ -144,6 +144,11 @@ function pinState(actor: Actor, metric: { id: number; archived_at?: unknown }, d
   return isMetricPinned(actor, metric.id).then(async (pinned) => (pinned || !rating || (await featureAccess(actor, "goals_ratings")).value ? pinned : null)).catch(() => null);
 }
 
+/** The settings line of a Metric that takes forecasts (GLOSSARY: Forecast); nothing where it takes none. */
+function ForecastsRow({ on }: { on?: boolean }) {
+  return on ? <Row k="Forecasts">Accepted up to 8 periods ahead</Row> : null;
+}
+
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -152,7 +157,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const asked: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
     // The acting person is read with the rest: it only names who asks, and every read below still checks what they may see.
   // Only the Analysis tab sets this Metric against the others; every other tab reads this one's values and inputs only.
-  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
+  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor, given] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor(), getForecasts(slug)]);
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
@@ -235,7 +240,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // Tables on this page read like the chart: oldest on top, newest at the bottom. Which were pasted shows in History (spec 0026),
   // which reads its own rows (HistoryTab); only Description asks here whether any exist.
   const rowsShown = tab === "settings";
-  const obs = rowsShown ? (await getLastValues(metric.id, 12)).reverse() : [];
+  const obs = rowsShown ? [...(await getForecastRows(metric.id)), ...(await getLastValues(metric.id, 12)).reverse()] : [];
   // A Rating's Overview reads its last check-ins as recorded, Not applicable (-1) among them: the series above leave -1 out (the one reader, rating-reader.ts), so a
   // Rating's blocks and its timeline take the values here, one per period (the latest of the period wins). Never drawn as numbers.
   const checkIns = await ratingCheckIns(metric.id, rating, tab);
@@ -324,7 +329,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             // A Rating's values are Steps: its check-ins over time, never the number chart.
             ratingParts.timeline
           ) : (
-            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
+            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}
@@ -377,6 +382,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
                 <SettingsGroup title="Where values come from">
                   <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
                   <Row k="How a period's value is made">{RULE_LABEL[metric.submission_rule]}</Row>
+                  <ForecastsRow on={metric.accepts_future} />
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
                 </SettingsGroup>
               )}

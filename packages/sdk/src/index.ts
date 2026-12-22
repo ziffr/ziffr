@@ -37,6 +37,7 @@ export type Metric = {
   attainment_method: "ratio" | "distance" | null;
   /** Ask for a note: when Ziffr asks whoever sent only a number what is behind it; null for a Derived Metric. */
   ask_for_note: AskForNote | null;
+  accepts_future_periods: boolean;
   /** Its Sources: the ways values may arrive. The personal form link works apart from them. */
   sources: Source[];
   /** A Derived Metric: computed from others, takes no values. */
@@ -108,6 +109,8 @@ export type Observation = {
   state: "recorded" | "awaiting_approval" | "locked";
   /** True only on a running total that is not final yet: the number can still grow. */
   so_far?: true;
+  /** Given before its period began, which is not over: not an actual. */
+  forecast?: true;
   /** The target that applied to the period: its Target Series value, else the Metric's Target Range; null for none, and on a Condensed Value. */
   target_min: number | null;
   target_max: number | null;
@@ -188,6 +191,7 @@ export type NewMetric = {
   attainment_method?: Metric["attainment_method"];
   /** When Ziffr asks for a note after only a number came in; left out, always. */
   ask_for_note?: AskForNote;
+  accepts_future_periods?: boolean;
   submit?: boolean;
   /** Its Sources; left out, every one. */
   sources?: Source[];
@@ -230,6 +234,7 @@ export type MetricPatch = {
   attainment_method?: "ratio" | "distance" | null;
   /** When Ziffr asks for a note after only a number came in; not for a Derived Metric. */
   ask_for_note?: AskForNote;
+  accepts_future_periods?: boolean;
   /** A Derived Metric's new formula (scope metrics:read too); only its owner and Editors. */
   formula?: string;
   /** All its Tags (at most 10): it carries exactly these afterwards; [] takes them all off. Only its owner and Editors. */

@@ -5,6 +5,8 @@
 // one in plain words. Who may: only someone who holds a valid Token for the Metric (their own, or a Stand-in's while
 // they stand in) and sees it; an Owner or Admin who does not submit it does not record it here either. Nothing is
 // recorded in a demo.
+import { currentForecasts } from "./forecast-values";
+import { FORECAST_PERIODS } from "./forecasts";
 import { Forbidden, type Actor } from "./actor";
 import { assertSeesMetrics } from "./sharing";
 import { oldestAsked } from "./asked-periods";
@@ -27,6 +29,12 @@ import { workspaceToday } from "./workspace-clock";
 
 /** How many periods the form offers: the current one and the ones before it. */
 export const RECORDABLE_PERIODS = 12;
+
+/** The periods the form offers, latest first: those a Metric that accepts future periods takes ahead, then the running one and the ones before it. */
+function offeredPeriods(metric: { period: Metric["period"]; accepts_future?: boolean }, current: string): string[] {
+  const ahead = metric.accepts_future ? FORECAST_PERIODS : 0;
+  return Array.from({ length: ahead + RECORDABLE_PERIODS }, (_, i) => shiftPeriod(current, metric.period, ahead - i));
+}
 /** The longest text of a total or a Breakdown the form takes; more is cut off, as on the form link. */
 const MAX_VALUE_TEXT = 40;
 const MAX_BREAKDOWN_TEXT = 5000;
@@ -96,24 +104,27 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
   const spans = submits.map((metric) => {
     const ys = metric.period === "quarter" || metric.period === "year" ? yearStart : JANUARY;
     const current = periodStart(today, metric.period, ys);
-    return { metric, ys, starts: Array.from({ length: RECORDABLE_PERIODS }, (_, i) => shiftPeriod(current, metric.period, -i)) };
+    return { metric, ys, starts: offeredPeriods(metric, current) };
   });
   // One read of the values for all: from the oldest period offered to the newest, then each Metric takes its own.
   const all = spans.flatMap((s) => s.starts).sort();
   // SECURITY: a value waiting for approval or rejected is shown to the person recording, never to a Guest (ticket #2595).
   const found = await getLatestObservations(ws, { metricIds: submits.map((m) => m.id), from: all[0], to: all[all.length - 1], withHeld: actor.role !== "guest" });
   const values = new Map(spans.map(({ metric }) => [metric.id, new Map(found.filter((o) => o.metric_id === metric.id).map((o) => [o.period_start, Number(o.value)]))]));
+  // Forecasts the form shows beside their periods, asked for by name. They answer no question, so `asked` reads actuals only.
+  const ahead = await currentForecasts(ws, submits.filter((m) => m.accepts_future).map((m) => m.id), { from: all[0], to: all[all.length - 1] });
+  const shown = (id: number) => new Map([...ahead.filter((f) => f.metricId === id).map((f) => [f.period, f.value] as const), ...values.get(id)!]);
   const asked = await oldestAsked(ws, person, spans.map(({ metric, starts }) => ({ metric, token: mine.get(metric.id)!, starts, has: values.get(metric.id)! })));
   const offers: Record<number, RecordingOffer> = {};
   for (const { metric, ys, starts } of spans) {
-    const have = values.get(metric.id)!;
+    const have = shown(metric.id);
     offers[metric.id] = {
       metricId: metric.id,
       name: metric.name,
       rule: RULE_LABEL[metric.submission_rule],
       placeholder: metric.unit || (metric.format === "currency" ? "€" : metric.format === "percent" ? "%" : "Value"),
       numberStyle: style,
-      periods: starts.map((start) => ({ start, label: periodLabel(start, metric.period, ys), has: have.has(start) ? formatValue(metric, have.get(start)!, style) : null })),
+      periods: starts.map((start) => ({ start, label: periodLabel(start, metric.period, ys) + (start > periodStart(today, metric.period, ys) ? " (forecast)" : ""), has: have.has(start) ? formatValue(metric, have.get(start)!, style) : null })),
       asked: asked.get(metric.id) ?? null,
       ...(noteFieldsOn(ws) ? { notes: true } : {}),
     };
@@ -148,7 +159,7 @@ export async function recordOwnValue(actor: Actor, metricId: number, input: Reco
   // Only a period the form offers: the current one, or one of the periods before it.
   const current = periodStart(await workspaceToday(actor.workspaceId), metric.period, yearStart);
   const period = input.period ? String(input.period) : current;
-  const offered = Array.from({ length: RECORDABLE_PERIODS }, (_, i) => shiftPeriod(current, metric.period, -i));
+  const offered = offeredPeriods(metric, current);
   if (!offered.includes(period)) return refused("rejected_period", `Choose one of the ${metric.period}s the form lists.`);
   const result = await submitValue({ source: "web_form", sender: code, workspaceId: actor.workspaceId, text: typed || "breakdown", typed: true, value: { value, ...(bd ? { breakdown: bd.rows } : {}) }, period, ...formNote(input.note) }, effects);
   return askedAfter(withNoteWords(result), actor.workspaceId, { personId: actor.personId });

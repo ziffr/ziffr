@@ -4,7 +4,7 @@
 // each read below checks again. Which program sent a value is shown as the key's name, never the key.
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
-import { getLastValues } from "@/lib/data";
+import { getForecastRows, getLastValues } from "@/lib/data";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
 import { submittingKeyNames } from "@ziffr/core/access-keys";
 import { feedNames } from "@ziffr/core/feeds";
@@ -44,7 +44,7 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
   demo: boolean;
   paste: boolean;
 }) {
-  const obs = (await getLastValues(metric.id, 12)).reverse();
+  const obs = [...(await getForecastRows(metric.id)), ...(await getLastValues(metric.id, 12)).reverse()];
   const [pasted, keyNames, feeds, notes, notRecorded] = await once(() => Promise.all([
     pastedValueIds(actor, metric.id, obs.map((o) => o.id)),
     // Which program sent a value: the names of the Access Keys behind this Metric's values (spec 0002).
@@ -72,7 +72,7 @@ export async function HistoryTab({ once, actor, metric, tokens, people: known, a
               <TableBody>
                 {obs.map((o) => (
                   <RowWithNote key={o.id} notes={notes} row={o} metric={metric} numberStyle={numberStyle}>
-                    <TableCell><Link href={periodRecordUrl(metric.slug, o.period_start)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(o.period_start, metric.period, yearStart)}</Link>{pending.includes(o.period_start) && <> {soFar.includes(o.period_start) ? <SoFarMark /> : <NotApprovedMark short />}</>}</TableCell>
+                    <TableCell><Link href={periodRecordUrl(metric.slug, o.period_start)} className="hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center">{periodLabel(o.period_start, metric.period, yearStart)}</Link>{o.forecast && <> <span className="rounded-full border border-dashed px-2 py-0.5 text-xs text-muted-foreground">Forecast</span></>}{pending.includes(o.period_start) && <> {soFar.includes(o.period_start) ? <SoFarMark /> : <NotApprovedMark short />}</>}</TableCell>
                     <TableCell className="text-right">
                       <span className="fig">{formatValue(metric, o.value, numberStyle)}</span>
                       {o.original_value !== null && <span className="block text-xs text-muted-foreground"><span className="line-through">{formatValue(metric, o.original_value, numberStyle)}</span> corrected</span>}

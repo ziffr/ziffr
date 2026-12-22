@@ -151,7 +151,9 @@ export type MetricRecord = { kind: "metric"; id: string; key: string; metric: Me
   /** The Metric is hidden from lists (GLOSSARY: Hidden Metric; spec 0119); left out when it is not, and an older file without it means not hidden. */
   hidden?: boolean;
   /** The Metric is a Hierarchy cell (GLOSSARY: Hierarchy cell; spec 0131); left out when it is not. */
-  hierarchyCell?: boolean };
+  hierarchyCell?: boolean;
+  /** The Metric takes values for periods not yet begun (GLOSSARY: Forecast); left out when it does not. */
+  acceptsFuture?: boolean };
 /** What makes a Metric of this file a Total (GLOSSARY: Total): the Metrics of the file it adds up, each from the first
  * period it counts in and, once it has left, up to its last, and where its target comes from. `open` says its owner had
  * opened it to people who do not see every one of them; an import leaves it closed. */
@@ -171,7 +173,7 @@ export type TargetRecord = { kind: "target"; metric: string; period: string; min
 /** A Projection: a value for a future period. */
 export type ProjectionRecord = { kind: "projection"; metric: string; period: string; value: number };
 /** A value: one observation, with who submitted it as a name and its Breakdown. */
-export type ValueRecord = { kind: "value"; metric: string; period: string; value: number; recordedAt?: string; source?: SourceId | "import"; submittedBy?: string; enteredBy?: string; breakdown?: { label: string; value: number; parent?: string }[] };
+export type ValueRecord = { kind: "value"; metric: string; period: string; value: number; recordedAt?: string; source?: SourceId | "import"; submittedBy?: string; enteredBy?: string; breakdown?: { label: string; value: number; parent?: string }[]; /** A forecast: given before its period began, with no actual since. */ forecast?: boolean };
 /** An Offer (GLOSSARY: Offer, Offered Metric; spec 0088) of this Workspace's Metric to another Workspace, or one made to it: who
  * and what, never a value. `made` names a Metric of this file (`metric`); `received` has no such Metric here, only its name, listed
  * only when the person sees it. `workspace` is the other Workspace's name. An import leaves Offers behind: they are made again. */
@@ -334,6 +336,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       allowedMax: number("The highest value the Metric can hold (its Allowed range); not below the lowest. Left out when it has none."),
       hidden: { type: "boolean", description: "The Metric is hidden from lists (a Hidden Metric): it is left out of lists and pickers and still takes values and can be used in calculations. A display setting, not a permission. Left out when it is not hidden, as in a file written before this existed." },
       hierarchyCell: { type: "boolean", description: "The Metric is a Hierarchy cell: it is left out of ordinary lists and reads and loaded only where a Hierarchy or its own people ask for it. A display and load setting, not a permission. Left out when it is not one, as in a file written before this existed." },
+      acceptsFuture: { type: "boolean", description: "The Metric takes values for periods not yet begun (its forecasts). Left out when it does not." },
     }, ["id", "key", "metric"]),
     record("total", "What makes a Metric of the file a Total, a sum over a list of Metrics: its record then has no formula. A file with such a record is read by a Ziffr that knows Totals.", {
       metric: ref("the Metric that is the Total"),
@@ -417,6 +420,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       source: { enum: ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api", "import"], description: "Where it arrived from; an import records every value as an Import whatever this says." },
       submittedBy: { ...appText(L.name), minLength: 1, description: "Who submitted it, as a name, never an id." },
       enteredBy: { ...appText(L.name), minLength: 1, description: "Who entered it for the submitter (a Filled-in Value), as a name, never an id. Left out when the submitter entered it." },
+      forecast: { type: "boolean", description: "The value is a forecast: given before its period began, with no actual since. A period that has not begun takes no other value, and an import leaves any other out. Left out when it is none." },
       breakdown: { type: "array", maxItems: L.breakdown, items: obj({ label: { ...appText(L.label), minLength: 1 }, value: number("The part of the value."), parent: { ...appText(L.label), minLength: 1, description: "The label of the row of this Breakdown that this one is a part of: a row of the same list, at most 4 levels down; left out for a row at the top." } }, ["label", "value"]), description: "Labelled values that split the observation, each optionally a part of another row of the list (parent)." },
     }, ["metric", "period", "value"]),
     record("end", "The last line: how many records of each kind the file holds.", {

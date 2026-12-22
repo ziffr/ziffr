@@ -5,7 +5,7 @@
 import { db } from "./db";
 import type { Actor } from "./actor";
 import { getGroups, peopleFor, systemTextFor, threadReader, visibleMetricIds, withoutHeldFigures } from "./access";
-import { allRows, getMetrics, getSeriesOf, heldPeriods } from "./workspace-data";
+import { allRows, getMetrics, getForecastSeries, getSeriesOf, heldPeriods } from "./workspace-data";
 import { openRows } from "./sealed-columns";
 import { yearStartOf } from "./fiscal-year";
 import { periodStart } from "./periods";
@@ -49,6 +49,8 @@ export type PeriodRecord = {
   period: string;
   /** The value now, null while there is none. */
   value: number | null;
+  /** The value was given before the period began and no actual has replaced it (GLOSSARY: Forecast). */
+  forecast?: true;
   /** The value it was submitted as when a Correction replaced it. */
   originalValue: number | null;
   /** Where the period is in its Workflow; null for a Metric without one, or before it started. */
@@ -275,6 +277,10 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   let value: number | null = obs.length ? Number(obs[obs.length - 1].value) : null;
   // A Derived Metric has no values of its own: its value for the period is computed from its inputs.
   if (metric.formula) value = (await getSeriesOf(ws, metrics, [metric.id]))[metric.slug]?.find((p) => p.period === period)?.value ?? null;
+  // Forecasts (spec 0131), asked for by name, for a period with no actual value.
+  const ahead = (await getForecastSeries(ws, metrics, [metric.id]))[metric.slug]?.find((p) => p.period === period);
+  const forecast = ahead !== undefined && (metric.formula ? true : value === null);
+  if (forecast) value = ahead.value;
   const { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position } = metric;
-  return { metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note, steps, threads, fillIn };
+  return { ...(forecast ? { forecast: true as const } : {}), metric: { id, name, slug: key, period: span, owner_id, decimals, unit, unit_position }, period, value, originalValue, state, ...(state === "submitted" && stateRow?.so_far ? { soFar: true } : {}), note, steps, threads, fillIn };
 }

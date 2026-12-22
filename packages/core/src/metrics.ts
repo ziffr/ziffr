@@ -1,5 +1,6 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
+import { deleteForecasts } from "./forecast-values";
 import { personBlockedIn } from "./user-block";
 import { track } from "./analytics";
 import { closeForSystem } from "./system-closes";
@@ -69,6 +70,8 @@ export type MetricInput = {
   attainmentMethod?: string | null;
   /** When it asks for a Value Note (spec 0064); anything else is the default, "always". */
   askNote?: string;
+  /** It takes values for periods not yet begun (GLOSSARY: Forecast; spec 0131). */
+  acceptsFuture?: boolean;
   /** The Workflow its values take; must be one of the workspace's. */
   workflowId?: number | null;
   /** The Metric this one duplicates; the actor must see it. */
@@ -239,6 +242,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     target_min: words.target_min, target_max: words.target_max, target_min_sealed: words.target_min_sealed, target_max_sealed: words.target_max_sealed,
     attainment_method: methodOrNull(input.attainmentMethod),
     ask_note: pick(input.askNote, ASK_NOTE, ASK_NOTE_DEFAULT),
+    accepts_future: input.acceptsFuture === true,
     // Left out, every Source, as the new-Metric form offers: a Metric no way is open for would never be asked or answered.
     // A Feed sends through the API only, so naming one turns that Source on.
     sources: [...new Set([...(input.sources ?? ALL_SOURCES).filter((s): s is SourceId => SOURCES.includes(s as SourceId)), ...(feedIds.length ? ["api" as SourceId] : [])])],
@@ -310,7 +314,7 @@ export async function metricDraftFrom(actor: Actor, metricId: number): Promise<M
     name: `${m.name} (copy)`.slice(0, 120), description: m.description, calculation_note: m.calculation_note ?? null, unit: m.unit, unit_position: m.unit_position, format: m.format, decimals: m.decimals, period: m.period,
     submission_rule: m.submission_rule, polarity: m.polarity, aggregation: m.aggregation,
     target_min: m.target_min === null ? null : Number(m.target_min), target_max: m.target_max === null ? null : Number(m.target_max),
-    attainment_method: methodOrNull(m.attainment_method), ask_note: pick(m.ask_note, ASK_NOTE, ASK_NOTE_DEFAULT),
+    attainment_method: methodOrNull(m.attainment_method), ask_note: pick(m.ask_note, ASK_NOTE, ASK_NOTE_DEFAULT), accepts_future: m.accepts_future === true,
     sources: m.sources, workflow: workflow ? { id: workflow.id as number, name: workflow.name as string } : null, submitters: [...new Set((tokens ?? []).map((t) => t.submitter_id as string))].filter((s) => !feeds.has(s)), duplicateOf: m.id,
   };
 }
@@ -388,6 +392,7 @@ export async function deleteMetric(actor: Actor, metricId: number, confirmName: 
  * that history under the default workspace (the demo). Here every row is removed explicitly, in its own workspace.
  * Checks nobody: for the deletion and the operations figures (operations-figures.ts), which have. */
 export async function removeValuesAndHistory(ws: string, metricId: number): Promise<void> {
+  await deleteForecasts(ws, metricId);
   const live = await allRows<{ id: number }>((from, to) => db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).order("id").range(from, to));
   const replaced = await allRows<{ observation_id: number }>((from, to) => db().from("observation_history").select("observation_id").eq("workspace_id", ws).eq("metric_id", metricId).order("observation_id").range(from, to));
   const ids = [...new Set([...live.map((o) => o.id), ...replaced.map((o) => o.observation_id)])];
@@ -651,6 +656,8 @@ export type MetricDetails = {
   attainmentMethod?: string | null;
   /** When it asks for a Value Note (spec 0064). Refused for a Derived Metric or Total, which nobody sends values. */
   askNote?: string;
+  /** It takes values for periods not yet begun (GLOSSARY: Forecast; spec 0131). Refused for a Derived Metric or Total. */
+  acceptsFuture?: boolean;
 };
 
 /** Changes a Metric's description, for its owner and its Editors: name, description, Calculation Note, Other Names, unit and its side, format, decimals, Polarity, Submission
@@ -710,6 +717,11 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
       update.allowed_min = sent.range.min;
       update.allowed_max = sent.range.max;
     }
+  }
+  if (p.acceptsFuture !== undefined && p.acceptsFuture !== m.accepts_future) {
+    if (typeof p.acceptsFuture !== "boolean") throw new Refused("Accepting future periods is on or off.");
+    if (takesNoValues(m)) throw new Refused("A calculated Metric takes no values, so it has no forecasts of its own.");
+    update.accepts_future = p.acceptsFuture;
   }
   if (p.askNote !== undefined && p.askNote !== m.ask_note) {
     if (!isAskNote(p.askNote)) throw new Refused(`${ASK_NOTE_SETTING} takes ${ASK_NOTE.join(", ")}.`);

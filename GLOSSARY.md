@@ -113,6 +113,10 @@ A Metric that adds up (its Aggregation is sum) added up from the start of its Fi
 A value for a future period, from an outside forecast or Ziffr's own, uploaded like an observation and always shown as a projection, never as an observation. On screen it is called **Planned values** ("use this for numbers you expect for future periods"), a section of the Targets tab apart from the targets, and drawn on the Metric's Overview chart as a dashed line after the last actual value, with the legend entry "Planned values". It is never judged green or red.
 _Avoid_: Forecast value, estimate, prediction
 
+**Forecast** (a given value):
+A Metric's own value for a period that had not begun when it was given, which only a Metric set to **accept future periods** takes, up to 8 periods ahead. It is stored like any value, can be replaced, and is marked "Forecast" until an actual value replaces it, also once its period is over: it is no actual, so it is not judged against the target, starts no Workflow, check or Alert, goes into no dashboard figure or Derived Metric, and the period is still asked for. A **Projection** is a different thing: Planned values kept beside the Metric, which never become its values. The **Forecast** Ziffr calculates from the history, on a Metric's chart, is a third: nobody gives it, and it is not stored.
+_Avoid_: Estimate, prediction
+
 **Polarity**:
 Which direction is good for a metric: higher is better, lower is better, or closer to target is better.
 _Avoid_: Direction, trend preference
