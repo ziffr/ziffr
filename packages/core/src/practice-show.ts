@@ -20,7 +20,7 @@ import { isInstallationAdmin } from "./installation-admins";
 import { claimSelfSend } from "./internal/self-send";
 import { periodStart } from "./periods";
 import { PracticeRefused, practiceFor } from "./practice";
-import { ADMIN_ONLY, sampleWay, sendPracticeSample, type SampleResult } from "./practice-samples";
+import { ADMIN_ONLY, sampleWay, sendPracticeSample, type ChatWay, type SampleResult } from "./practice-samples";
 import { ask } from "./questions";
 import { submitValue } from "./submissions";
 import { withApprovalWay } from "./approval-way";
@@ -97,7 +97,7 @@ async function approvedByPerson(actor: Actor): Promise<Map<number, boolean>> {
 /** The thing to do once the press has a place under the limit: who did it and a line about it, or null if nothing fit. */
 type Do = () => Promise<{ by: string; what: string } | null>;
 
-async function find(actor: Actor, kind: Exclude<ShowKind, "alert">, via: "slack" | "telegram"): Promise<Do> {
+async function find(actor: Actor, kind: Exclude<ShowKind, "alert">, via: ChatWay): Promise<Do> {
   const ws = actor.workspaceId;
   const list = await candidates(actor);
   if (!list.length) throw new PracticeRefused(NOTHING);

@@ -6,6 +6,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { organisationActor } from "./organisations";
+import { practiceHome, practicesUsing } from "./practice-homes";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The Organisation a Workspace belongs to, as far as a chat app needs it. */
@@ -43,6 +44,9 @@ export async function mayConnectChatApp(actor: Actor, isOwnerOrAdmin: boolean): 
  * Workspace id, never a secret. */
 export async function whatsAppHolderOf(workspaceId: string): Promise<string | null> {
   if (workspaceId === DEMO_WORKSPACE_ID) return null;
+  // A Practice Workspace (spec 0063) borrows the connection of the real Workspace of its person, while its way is on.
+  const home = await practiceHome(workspaceId, "whatsapp");
+  if (home) return whatsAppHolderOf(home);
   const { data: w } = await db().from("workspaces").select("organisation_id, whatsapp_used_at").eq("id", workspaceId).maybeSingle();
   if (!w?.organisation_id) return null;
   const { data: o } = await db().from("organisations").select("implicit").eq("id", w.organisation_id).maybeSingle();
@@ -60,7 +64,12 @@ export async function workspacesUsingWhatsApp(holder: string): Promise<string[]>
   const { data: c } = await db().from("whatsapp_connections").select("organisation_id").eq("workspace_id", holder).maybeSingle();
   if (!c) return [];
   const { data: o } = await db().from("organisations").select("implicit").eq("id", c.organisation_id).maybeSingle();
-  if (o?.implicit) return [holder];
-  const { data } = await db().from("workspaces").select("id").eq("organisation_id", c.organisation_id).not("whatsapp_used_at", "is", null);
-  return (data ?? []).map((r) => r.id as string);
+  let ids: string[];
+  if (o?.implicit) ids = [holder];
+  else {
+    const { data } = await db().from("workspaces").select("id").eq("organisation_id", c.organisation_id).not("whatsapp_used_at", "is", null);
+    ids = (data ?? []).map((r) => r.id as string);
+  }
+  // The Practice Workspaces that borrow this connection, while their WhatsApp way is switched on.
+  return [...ids, ...(await practicesUsing("whatsapp", ids))];
 }

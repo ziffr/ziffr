@@ -1,6 +1,6 @@
 "use client";
 // The three sample buttons on the Connections page of a Practice Workspace (spec 0063; GLOSSARY: Practice Workspace,
-// Prompt, Round-up, Alert): each sends the person one real message on Slack or Telegram. The core decides who may.
+// Prompt, Round-up, Alert): each sends the person one real message on the chat app you switched on. The core decides who may.
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ export function PracticeSamples({ ownWorkspaceId }: { ownWorkspaceId?: string } 
   const send = (kind: string) => start(async () => {
     try {
       const done = unwrap(await sendPracticeSample(kind));
-      const app = done.way === "slack" ? "Slack" : "Telegram";
+      const app = { slack: "Slack", teams: "Microsoft Teams", telegram: "Telegram", whatsapp: "WhatsApp" }[done.way];
       if (done.state === "sent") toast.success(kind === "prompt" ? `Sent on ${app}. Reply to the message with a number.` : `Sent on ${app}.`);
       else if (done.state === "queued") toast.success(`On its way to ${app}.`);
       else toast.error(done.note ?? "It was not sent.");

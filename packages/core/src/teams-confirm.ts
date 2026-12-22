@@ -15,7 +15,8 @@ import { workspaceNameOf } from "./chat-people";
 import { db } from "./db";
 import { deliverEmailNotice, deliverNotice } from "./deliveries";
 import { headerSafe, mailOn } from "./mail";
-import { heldBack } from "./practice";
+import { heldBack, practiceFor } from "./practice";
+import { practiceHome } from "./practice-homes";
 import { confirmationAddressOrHelp, mailOnItsWay, mailStateOf } from "./confirm-mail";
 import { openNames } from "./sealed-columns";
 import { secretsKey } from "./secrets";
@@ -47,7 +48,18 @@ export async function teamsTenantOf(workspaceId: string): Promise<string | null>
   if (!(await teamsOn())) return null;
   const { data, error } = await db().from("teams_connections").select("tenant_id").eq("workspace_id", workspaceId).maybeSingle();
   if (error) throw new Error("The Teams connection could not be read.");
-  return (data?.tenant_id as string | undefined) ?? null;
+  const tenant = (data?.tenant_id as string | undefined) ?? null;
+  if (!tenant) return null;
+  // A Practice Workspace (spec 0063) holds only a copy of its home's tenant: it counts only while the home still holds the
+  // same tenant, its person is still Owner or Admin there and the way is on. Else nothing is sent or linked through it.
+  if (await practiceFor(workspaceId)) {
+    const home = await practiceHome(workspaceId, "teams");
+    if (!home) return null;
+    const { data: own, error: unread } = await db().from("teams_connections").select("tenant_id").eq("workspace_id", home).maybeSingle();
+    if (unread) throw new Error("The Teams connection could not be read.");
+    if ((own?.tenant_id as string | undefined) !== tenant) return null;
+  }
+  return tenant;
 }
 
 /** The marks a person's address may be stored under, newest key first: what a link keeps to know the address it was

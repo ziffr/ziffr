@@ -140,7 +140,7 @@ Everything works as in any Workspace, with these differences:
 - Only you see it. It does not count towards any limit, is never deleted for being unused, and Retention does not run in it.
 - You can take its Workspace Export; the file holds only made-up people and you.
 
-**Chat apps.** Messages sent from a Practice Workspace come from the practice data; your other Workspaces keep sending you theirs. If you link Telegram there and in another Workspace, send `/workspace` and choose one before you type a number on your own. Until you do, nothing is recorded, unless only one of them has Quick add switched on: then the number goes there. A Slack that is already connected to another Workspace cannot be connected to the Practice Workspace too.
+**Chat apps.** Messages sent from a Practice Workspace come from the practice data; your other Workspaces keep sending you theirs. If you link Telegram there and in another Workspace, send `/workspace` and choose one before you type a number on your own. Until you do, nothing is recorded, unless only one of them has Quick add switched on: then the number goes there. Slack, Microsoft Teams and WhatsApp in a Practice Workspace use the connection of your real Workspace, and you link your own account there with a code; messages go to that account alone.
 
 Where the demo has no numbers from the start of the previous Fiscal Year, or a Metric where a target makes sense has no Target Series, the copy gets made-up ones, so progress over the year and the year before can be looked at; the demo itself is not changed. After setting up a Starter Kit there you can [fill its Metrics with made-up numbers](19-starter-kits.md#made-up-numbers-in-a-practice-workspace).
 

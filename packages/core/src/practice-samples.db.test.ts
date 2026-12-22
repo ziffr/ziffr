@@ -62,7 +62,7 @@ describe("sample messages", () => {
     const { data: about } = await db().from("metrics").select("period").eq("id", asked![0]!.metric_id as number).single();
     expect(question!.question).toContain(`this ${about!.period as string}’s figure`);
 
-    await expect(sendPracticeSample(p.actor, "prompt")).rejects.toThrow("Switch on Slack or Telegram first");
+    await expect(sendPracticeSample(p.actor, "prompt")).rejects.toThrow("Switch on a chat way to yourself first");
     await switchPracticeWay(p.actor, "telegram", true);
     await setTelegramEnabled(p.actor, true);
     const chat = Date.now() * 100 + 11;

@@ -8,7 +8,7 @@
 // came over: no identity in it proves anything, and answers go only to the token's address.
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { db } from "./db";
-import { heldBack } from "./practice";
+import { heldBack, wayClosed } from "./practice";
 import { submissionEffects } from "./submissions";
 import { of, teamsEventOf } from "./teams-activity";
 import { sendTeamsActivity, teamsAppNow, teamsSigningKey, TeamsError } from "./teams-api";
@@ -113,8 +113,8 @@ async function say(request: TeamsRequest, conversationId: string, text: string):
  * Workspace the code was made in holds messages back. */
 async function link(request: TeamsRequest, event: { tenantId: string; conversationId: string; userId: string; code: string }): Promise<void> {
   const result = await linkTeamsByCode({ serviceUrl: request.serviceUrl, tenantId: event.tenantId, conversationId: event.conversationId, userId: event.userId }, event.code);
-  if (result.workspaceId && (await heldBack(result.workspaceId, "teams", result.personId ? { recipientId: result.personId } : {}))) return;
-  await say(request, event.conversationId, result.outcome === "refused" ? TEAMS_LINK_REFUSED : teamsLinkWords(result));
+  if (result.workspaceId && (await wayClosed(result.workspaceId, "teams", result.personId || undefined))) return;
+  await say(request, event.conversationId, result.outcome === "refused" ? result.reason ?? TEAMS_LINK_REFUSED : teamsLinkWords(result));
 }
 
 /** What the HTTP answer to a card's button says: the same words for every one, so it tells nothing about any

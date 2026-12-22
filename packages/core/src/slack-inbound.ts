@@ -19,7 +19,7 @@ import { SLACK_BUTTONS } from "./slack-send";
 import type { SubmissionEffects } from "./submissions";
 import { approve } from "./workflow-engine";
 import { trialEnded } from "./trials";
-import { mayAnswer } from "./practice";
+import { mayAnswer, PracticeRefused } from "./practice";
 import { closeQuestions, questionsIn } from "./note-question";
 import { SLACK_ANSWER_BUTTONS } from "./slack-buttons";
 import { isSlackCapturePress, pressedSlackCapture, takeUnaskedSlack } from "./slack-capture";
@@ -123,8 +123,16 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
     if (/\bZIF-[A-Z2-7]{16}\b/i.test(text)) {
       const quiet = await keepsQuiet(bot);
       // A code still links when the bot keeps quiet: a flood by others must not stop someone linking.
-      const name = await linkSlackByCode(bot, user, text);
-      if (!quiet) await slackSay(bot, channel, null, user, name ? `Linked: you get Ziffr messages for ${name} here.` : "That code is not known or has run out. Make a new one on the Connections page in Ziffr.");
+      let name: string | null = null;
+      let why: string | null = null;
+      try {
+        name = await linkSlackByCode(bot, user, text);
+      } catch (e) {
+        // Only a Practice Workspace's refusal is worded to the sender; any other error goes on.
+        if (!(e instanceof PracticeRefused)) throw e;
+        why = e.message;
+      }
+      if (!quiet) await slackSay(bot, channel, null, user, name ? `Linked: you get Ziffr messages for ${name} here.` : why ?? "That code is not known or has run out. Make a new one on the Connections page in Ziffr.");
       return none(name ? "linked" : "refused");
     }
     if (ownWords(e, text)) {

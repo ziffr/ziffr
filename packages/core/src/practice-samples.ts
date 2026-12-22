@@ -1,5 +1,5 @@
 // The three sample messages of a Practice Workspace (spec 0063; GLOSSARY: Practice Workspace, Prompt, Round-up, Alert):
-// one press sends one real message to the person themself on Slack or Telegram, so one person can try the chat apps.
+// one press sends one real message to the person themself on a chat app, so one person can try the chat apps.
 // SECURITY: the only input is the kind, from a closed set. No parameter names a recipient, a Metric, a way or any text:
 // the recipient is the acting person, the way is one they switched on for their own Practice Workspace with their own
 // linked account (practice-ways.ts), and the usual send path asks practice.ts again for every message. What a message
@@ -27,21 +27,23 @@ export const SAMPLE_KINDS = ["prompt", "roundup", "alert"] as const;
 export type SampleKind = (typeof SAMPLE_KINDS)[number];
 
 /** What became of a press: the way it went by, whether it left, and in Ziffr's own words why not. */
-export type SampleResult = { way: "slack" | "telegram"; state: "sent" | "queued" | "kept" | "limited"; note: string | null };
+export type SampleResult = { way: ChatWay; state: "sent" | "queued" | "kept" | "limited"; note: string | null };
 
-const SWITCH_ON_FIRST = "Switch on Slack or Telegram first";
+/** The chat ways a sample may go by. */
+export type ChatWay = "slack" | "teams" | "telegram" | "whatsapp";
+const SWITCH_ON_FIRST = "Switch on a chat way to yourself first";
 const ONLY_HERE = "Sample messages are only for your own Practice Workspace.";
 /** What is said when the person is no Installation Admin: nothing is sent to them then. */
 export const ADMIN_ONLY = "Sample messages are only sent while you are an Installation Admin.";
 const NOTHING_TO_ASK = "All your numbers for this period are in, so there is nothing to ask for.";
 const FAILED = "The sample could not be sent. Try again in a moment.";
 
-/** The way a sample or a Show me goes by: Slack or Telegram, switched on here with the person's account as recorded. */
-export async function sampleWay(actor: Actor): Promise<"slack" | "telegram"> {
+/** The way a sample or a Show me goes by: a chat app, switched on here with the person's account as recorded. */
+export async function sampleWay(actor: Actor): Promise<ChatWay> {
   // Null for anyone but the person of their own Practice Workspace, and for an Access Key.
   const states = await practiceWays(actor);
   if (!states) throw new PracticeRefused(ONLY_HERE);
-  for (const way of ["slack", "telegram"] as const) if (states.some((s) => s.way === way && s.on && s.account === "recorded")) return way;
+  for (const way of ["slack", "teams", "telegram", "whatsapp"] as const) if (states.some((s) => s.way === way && s.on && s.account === "recorded")) return way;
   throw new PracticeRefused(SWITCH_ON_FIRST);
 }
 
@@ -49,7 +51,7 @@ export async function sampleWay(actor: Actor): Promise<"slack" | "telegram"> {
 type Send = () => Promise<Pick<SampleResult, "state" | "note">>;
 
 /** A real Prompt for one of the person's own Metrics whose number is not in yet, so a reply records it. */
-async function samplePrompt(actor: Actor, way: "slack" | "telegram"): Promise<Send> {
+async function samplePrompt(actor: Actor, way: ChatWay): Promise<Send> {
   const { data: tokens } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", actor.personId).is("stands_in_for", null).limit(500);
   const ids = (tokens ?? []).map((t) => t.metric_id as number);
   const { data: metrics } = ids.length ? await db().from("metrics").select("id, sources").eq("workspace_id", actor.workspaceId).in("id", ids).eq("kind", "number").is("formula", null).is("archived_at", null).order("id") : { data: [] };
@@ -67,7 +69,7 @@ async function samplePrompt(actor: Actor, way: "slack" | "telegram"): Promise<Se
 }
 
 /** The person's own Round-up, in the words the chat apps answer with. */
-async function sampleRoundup(actor: Actor, way: "slack" | "telegram"): Promise<Send> {
+async function sampleRoundup(actor: Actor, way: ChatWay): Promise<Send> {
   const text = (await roundupAnswer(actor, null, "en")).map((r) => r.text).join("\n\n");
   return async () => {
     const id = await deliverTest(actor.workspaceId, { recipientId: actor.personId, subject: "Your Round-up", text, via: way });
@@ -76,7 +78,7 @@ async function sampleRoundup(actor: Actor, way: "slack" | "telegram"): Promise<S
 }
 
 /** An Alert's words about one Metric the person sees: its latest number against the one before. */
-async function sampleAlert(actor: Actor, way: "slack" | "telegram"): Promise<Send> {
+async function sampleAlert(actor: Actor, way: ChatWay): Promise<Send> {
   const ws = actor.workspaceId;
   const [{ metrics, series }, yearStart, style, method] = await Promise.all([allSeriesFor(actor, { points: 3 }), yearStartOf(ws), numberStyleOf(ws), attainmentMethodOf(ws)]);
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
@@ -95,7 +97,7 @@ async function sampleAlert(actor: Actor, way: "slack" | "telegram"): Promise<Sen
   throw new PracticeRefused("No Metric here has two numbers to compare yet.");
 }
 
-/** Sends the person one sample message of this kind on Slack or Telegram. Refused outside their own Practice Workspace,
+/** Sends the person one sample message of this kind by a chat app. Refused outside their own Practice Workspace,
  * with no way switched on, once the person is no Installation Admin, and for a kind that is not one of the three; over a
  * limit it sends nothing. A press that finds nothing to send uses none of the limit. */
 export async function sendPracticeSample(actor: Actor, kind: unknown): Promise<SampleResult> {

@@ -104,7 +104,7 @@ describe("made-up people respond", () => {
 describe("Show me", () => {
   it("is refused without a way, outside the person's own Practice Workspace and for another kind", async () => {
     const p = await practice();
-    await expect(showPracticeMe(p.actor, "task")).rejects.toThrow("Switch on Slack or Telegram first");
+    await expect(showPracticeMe(p.actor, "task")).rejects.toThrow("Switch on a chat way to yourself first");
     await expect(showPracticeMe({ ...p.actor, workspaceId: p.home.id }, "task")).rejects.toBeInstanceOf(PracticeRefused);
     await expect(showPracticeMe({ ...p.actor, key: { id: 1 } as never }, "task")).rejects.toBeInstanceOf(PracticeRefused);
     await expect(showPracticeMe(p.actor, "everything")).rejects.toBeInstanceOf(PracticeRefused);

@@ -29,7 +29,7 @@ import type { ConnectorId, PreferenceKind } from "@ziffr/core/connectors/index";
 
 const done = () => revalidatePath("/", "layout");
 
-/** Sends the person one sample message on Slack or Telegram from their Practice Workspace; the core checks the kind and who may. */
+/** Sends the person one sample message on a chat app from their Practice Workspace; the core checks the kind and who may. */
 export async function sendPracticeSample(kind: string) {
   return attempt(async () => practiceSamples.sendPracticeSample(await currentActor(), kind));
 }
