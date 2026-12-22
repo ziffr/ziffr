@@ -13,7 +13,8 @@ import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
 import { FEED_SCOPE, Forbidden, type Actor, type FeedActor } from "./actor";
 import { insertKey } from "./internal/key-store";
-import { REFUSED, resumedResults, type BatchProgress } from "./api-submissions";
+import { ownNoteProblem, REFUSED, resumedResults, type BatchProgress } from "./api-submissions";
+import type { NoteSaved } from "./value-note-store";
 import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
@@ -29,7 +30,8 @@ import { periodStart, type YearStart } from "./periods";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { refuseInDemo } from "./demo";
 import { assertKeysAllowed } from "./access-keys";
-import { workspaceToday } from "./workspace-clock";
+import { workspaceClock, workspaceToday } from "./workspace-clock";
+import { resolveFeedSchedule, type FeedScheduleSetting } from "./feed-schedule-rules";
 
 /** Values one Feed may record in any 24 hours, across all its keys. */
 export const FEED_VALUES_PER_DAY = sendingLimitDefault("valuesPerFeed");
@@ -54,6 +56,8 @@ export type FeedInfo = {
   metrics: { id: number; name: string }[];
   /** "Feed wins over other channels": on, a changed set from this Feed replaces a value a person entered by hand; off, that value stays and the changed set is refused. */
   wins_over_people: boolean;
+  /** How often the Feed's automation runs (spec 0130): its own, or once a day at 06:00 in the Workspace's time zone. */
+  schedule: FeedScheduleSetting;
   /** The last call with any of its keys. */
   last_call: string | null;
   /** What the last batch came to, in words (never a value): unchanged, changed or refused; null before the first one. */
@@ -160,7 +164,8 @@ export async function deleteFeed(actor: Actor, feedId: string): Promise<void> {
 export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
   assertManagesFeeds(actor);
   const ws = actor.workspaceId;
-  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
+  const zone = (await workspaceClock(actor)).timeZone;
+  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people, schedule, schedule_time_zone").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
   if (!feeds?.length) return [];
   const ids = feeds.map((f) => f.person_id as string);
   const since = new Date(Date.now() - DAY).toISOString();
@@ -177,7 +182,7 @@ export async function listFeeds(actor: Actor): Promise<FeedInfo[]> {
     const outcomes = (intake ?? []).filter((r) => r.sender_id === f.person_id).map((r) => String(r.outcome));
     const recorded = outcomes.filter((o) => !o.startsWith("rejected_") && o !== "proposed_locked").length;
     return {
-      id: f.person_id, name: f.name, created_at: f.created_at, wins_over_people: f.wins_over_people !== false,
+      id: f.person_id, name: f.name, created_at: f.created_at, wins_over_people: f.wins_over_people !== false, schedule: resolveFeedSchedule(f, zone),
       keys: own.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, expires_on: k.expires_on, revoked: Boolean(k.revoked_at), last_used_at: k.last_used_at })),
       metrics: (tokens ?? []).filter((t) => t.submitter_id === f.person_id).map((t) => ({ id: t.metric_id as number, name: named.get(t.metric_id as number) ?? "" })),
       last_call: own.map((k) => k.last_used_at as string | null).filter(Boolean).sort().at(-1) ?? null,
@@ -309,16 +314,16 @@ export async function feedOverview(feed: FeedActor, page: { after?: number | nul
 
 /** One value in a Feed's batch: a Metric's slug, a period's first day (the current period if left out), the value,
  * and its Breakdown if any. Shapes are checked by the API before they get here; this checks them again. */
-export type FeedItem = { metric: string; period?: string | null; value?: number; /** State mode: the Feed says the period is empty, so its earlier set is removed (without it a set of no values is refused). */ empty?: boolean; breakdown?: { label: string; value: number; parent?: string | null }[] | null };
+export type FeedItem = { metric: string; period?: string | null; value?: number; /** A Value Note on the value (spec 0064): at most 1,000 characters, untrusted text; Feeds that update as events only. */ note?: string | null; /** State mode: the Feed says the period is empty, so its earlier set is removed (without it a set of no values is refused). */ empty?: boolean; breakdown?: { label: string; value: number; parent?: string | null }[] | null };
 
 /** What became of one item, in words that hold no earlier value: recorded (or awaiting Approval), locked (it went to
  * the Metric's owner as a proposed Correction), or refused with a stable code. `imported` marks an Import. */
-export type FeedItemResult =
+export type FeedItemResult = { /** Only for an item that sent a note: kept or not, and why not (only about its own words, a Feed may not read values). */ note?: NoteSaved } & (
   | { metric: string; period: string | null; status: "recorded" | "awaiting_approval"; imported: boolean; detail: string }
   | { metric: string; period: string | null; status: "locked"; detail: string }
   /** State mode: the set is the one the Feed sent before, so nothing was written and nothing happened (no history, Approval, Workflow run or notification). */
   | { metric: string; period: string | null; status: "unchanged"; detail: string }
-  | { metric: string; period: string | null; status: "refused"; code: string; detail: string };
+  | { metric: string; period: string | null; status: "refused"; code: string; detail: string });
 
 /** Words for what the In-period Aggregation did, without the numbers: a Feed may not read values. */
 const DONE: Record<string, string> = {
@@ -379,7 +384,11 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
   const already = results.length;
   const add = async (r: FeedItemResult) => { results.push(r); await progress?.record(r); };
   const day = await workspaceToday(feed.workspaceId);
-  if (mode === "state") return submitState(feed, items, mine, day, effects, results, add, progress);
+  if (mode === "state") {
+    // A set is the Feed's whole answer for a period, so a note on one of its items has no value to belong to: it is not kept, and the item says so.
+    const done = await submitState(feed, items, mine, day, effects, results, add, progress);
+    return done.map((r, i) => items[i]?.note != null && !r.note ? { ...r, note: { saved: false, reason: "A Feed that updates as state takes no notes." } } : r);
+  }
   for (const [at, raw] of items.entries()) {
     if (at < already) continue;
     await progress?.alive?.();
@@ -387,21 +396,24 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
     const named = raw?.period ? String(raw.period) : null;
     const target = mine.get(slug);
     // A Metric of another workspace, one the Feed does not feed and one whose API is off all read the same.
-    if (!target) { await add({ metric: slug, period: named, status: "refused", code: "not_found", detail: "This Feed does not submit values to that Metric." }); continue; }
-    if (typeof raw.value !== "number" || !Number.isFinite(raw.value)) { await add({ metric: slug, period: named, status: "refused", code: "not_a_number", detail: "A value is a finite number." }); continue; }
+    if (!target) { await add({ metric: slug, period: named, status: "refused", code: "not_found", ...(raw?.note != null ? { note: { saved: false, reason: "The value was not recorded, so the note was not saved." } } : {}), detail: "This Feed does not submit values to that Metric." }); continue; }
+    if (typeof raw.value !== "number" || !Number.isFinite(raw.value)) { await add({ metric: slug, period: named, status: "refused", code: "not_a_number", ...(raw?.note != null ? { note: { saved: false, reason: "The value was not recorded, so the note was not saved." } } : {}), detail: "A value is a finite number." }); continue; }
     const value = Number(raw.value);
+    const hasNote = raw.note !== undefined && raw.note !== null;
     const breakdown = (Array.isArray(raw.breakdown) ? raw.breakdown : []).slice(0, 500).map((r) => ({ label: Array.from(String(r?.label ?? "")).slice(0, 200).join(""), value: Number(r?.value), ...(typeof r?.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
     const period = named ?? periodStart(day, target.metric.period, await yearStartFor(feed.workspaceId, target.metric.period));
     const r = await submitValue({
       source: "api", sender: target.token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id) || undefined, import: true,
       text: JSON.stringify({ value, period, breakdown: breakdown.length ? breakdown : undefined }).slice(0, 4000),
-      value: { value, breakdown }, period: named ?? undefined,
+      value: { value, breakdown }, period: named ?? undefined, valueNote: hasNote ? raw.note : undefined,
     }, effects);
-    if (r.outcome === "proposed_locked") { await add({ metric: slug, period, status: "locked", detail: "The period is locked; the value went to the Metric's owner as a proposed correction." }); continue; }
-    if (!r.ok) { await add({ metric: slug, period, status: "refused", code: r.outcome.replace(/^rejected_/, ""), detail: r.outcome === "rejected_breakdown" || r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the value." }); continue; }
+    // Visibility: a Feed may not read values, so why a note was not kept is only ever about its own words.
+    const noted = (kept?: NoteSaved): { note?: NoteSaved } => !hasNote ? {} : { note: kept && !kept.saved ? { saved: false, reason: ownNoteProblem(raw.note) } : kept ?? { saved: false, reason: "The value was not recorded, so the note was not saved." } };
+    if (r.outcome === "proposed_locked") { await add({ metric: slug, period, status: "locked", ...noted(r.valueNote), detail: "The period is locked; the value went to the Metric's owner as a proposed correction." }); continue; }
+    if (!r.ok) { await add({ metric: slug, period, status: "refused", ...noted(), code: r.outcome.replace(/^rejected_/, ""), detail: r.outcome === "rejected_breakdown" || r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the value." }); continue; }
     const { data: state } = await db().from("period_states").select("state").eq("metric_id", target.metric.id).eq("period_start", period).maybeSingle();
     const waiting = state?.state === "approval";
-    await add({ metric: slug, period, status: waiting ? "awaiting_approval" : "recorded", imported: Boolean(r.imported), detail: r.imported ? "Imported." : waiting ? `${DONE[r.outcome] ?? "Recorded."} It waits for Approval.` : DONE[r.outcome] ?? "Recorded." });
+    await add({ metric: slug, period, status: waiting ? "awaiting_approval" : "recorded", ...noted(r.valueNote), imported: Boolean(r.imported), detail: r.imported ? "Imported." : waiting ? `${DONE[r.outcome] ?? "Recorded."} It waits for Approval.` : DONE[r.outcome] ?? "Recorded." });
   }
   return results;
 }
