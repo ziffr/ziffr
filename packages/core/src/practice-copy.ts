@@ -31,7 +31,7 @@ import { checkDeckDescription } from "@ziffr/pack/deck-description";
 import { madeBySeed } from "./demo-seeded-rows";
 
 /** The name a Practice Workspace starts with; its Owner may change it like any Workspace's. */
-export const PRACTICE_NAME = "Practice Workspace";
+export const PRACTICE_NAME = "Nordwind Demo";
 
 /** What each row of the demo became in the new Workspace. */
 export type CopyMaps = {

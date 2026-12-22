@@ -151,5 +151,13 @@ describe("where a new Workspace goes (#2105)", () => {
     expect(await organisationNamesOfWorkspaces([{ id: a, role: "owner" }])).toBeNull();
     const a2 = await made(person, "A2");
     expect(await organisationNamesOfWorkspaces([{ id: a, role: "owner" }, { id: a2, role: "owner" }])).toBeNull();
+    // A Practice Workspace in its own personal Organisation is no second Organisation, and never gets a heading.
+    const practice = randomUUID();
+    await db().from("workspaces").insert({ id: practice, name: "Nordwind Demo", organisation_id: second.id, practice_for: person }).throwOnError();
+    cleanups.push(async () => { await db().from("workspaces").delete().eq("id", practice); });
+    expect(await organisationNamesOfWorkspaces([{ id: a, role: "owner" }, { id: practice, role: "owner", practice: true }])).toBeNull();
+    const withPractice = await organisationNamesOfWorkspaces([{ id: a, role: "owner" }, { id: b, role: "owner" }, { id: practice, role: "owner", practice: true }]);
+    expect(withPractice?.has(practice)).toBe(false);
+    expect(withPractice?.get(b)).toBe("Second org");
   });
 });

@@ -43,7 +43,7 @@ describe("the profile section while the Practice Workspace is being made", () =>
 describe("the Workspace list entry", () => {
   it("names the Practice Workspace, says it is being set up and cannot be chosen", () => {
     const html = renderToStaticMarkup(<PracticeMakingRow />);
-    expect(html).toContain("Practice Workspace");
+    expect(html).toContain("Nordwind Demo");
     expect(html).toContain("Being set up, a few moments");
     expect(html).toContain("animate-spin");
     expect(html).toContain("disabled");
