@@ -130,6 +130,8 @@ On an Approval waiting for you, the Action shows the value, its period, the peri
 
 ### From open to closed
 
+Each time somebody marks a Task done, reopens or closes an Action, the Thread gets one line under their name: **Marked done**, **Reopened** or **Closed**, with the note if one was given (**Marked done: …**). The same happens from a chat, mail, an assistant or a program, which the line names. The line is not a reply: it answers nothing and sends no extra message. Closes that Ziffr makes itself, such as when a Metric is archived, add no line.
+
 An Action moves like this:
 
 1. **Open**: just asked.

@@ -1343,7 +1343,7 @@ The user an action is assigned to.
 _Avoid_: Owner, responsible
 
 **Thread**:
-The replies between asker and assignee on an action. Everyone who sees its Metric can read it, unless the asker limits it to a Group; the people on it and the Metric's owner can always read it.
+The replies between asker and assignee on an action. Everyone who sees its Metric can read it, unless the asker limits it to a Group; the people on it and the Metric's owner can always read it. When a person marks a Task done, reopens or closes an Action, the Thread also gets one line saying so, with the note if one was given; that line is not a reply.
 _Avoid_: Conversation, chat, comments
 
 **Correction**:

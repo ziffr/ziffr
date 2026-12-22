@@ -6,6 +6,8 @@
 // `actions.status`, so a new channel cannot bypass this. Security: callers decide who may change what (`guard` only
 // narrows further); a Workspace is checked in the same statement, and nothing here reads a Workspace's words.
 import { db } from "./db";
+import { REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
+import { insertSealed } from "./sealed-columns";
 import { track } from "./analytics";
 import { checkFinishedPeriod } from "./send-snapshot";
 import { FROM_APP, queueWebhookEvent, type ChangeSource, type DoneReason } from "./webhook-events";
@@ -27,10 +29,33 @@ export type StateChange = {
   guard?: { assigneeId?: string; askerId?: string; kind?: "task" | "question"; purpose?: PurposeRule };
   /** The Thread message that came with the change (a reply that answered): its text goes with the event. */
   messageId?: number | null;
+  /** The person whose act this is: the change is then written as one status line in the Thread. Left out for the system's
+   * own closes, and where the caller already writes the line or the person's words (an approval, a note). */
+  line?: StatusLine;
   /** Work the change depends on, done once the row has changed and before anyone is told: when it throws, the Action
    * goes back to the state it was in, nothing is sent, and the error is thrown on. */
   whileHeld?: () => Promise<void>;
 };
+
+/** A short line in the Thread saying who changed an Action's state: not a reply, so it answers, tells and sends nothing.
+ * `text` and `via` are for a Webhook or a key; the words follow from the change when `text` is left out. */
+export type StatusLine = { by: string; text?: string; via?: string; viaWebhookId?: string; /** Came through a key: written only within the day's limit. */ limited?: boolean };
+
+/** Writes a status line. The Thread's own visibility covers it. A line that cannot be saved never undoes the change. */
+export async function writeStatusLine(workspaceId: string, actionId: number, line: StatusLine & { text: string }): Promise<void> {
+  try {
+    // A key could mark done and reopen without end and push the replies out of the Thread: above the day's limit the line
+    // is left out, the change itself stays. Counted before the insert, so a few at the same moment may slip past.
+    if (line.limited) {
+      const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+      const { count } = await db().from("thread_messages").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("author_id", line.by).eq("status_line", true).not("via", "is", null).is("via_webhook_id", null).gte("created_at", since);
+      if ((count ?? 0) >= REPLIES_PER_KEY_CREATOR_PER_DAY) return;
+    }
+    await insertSealed("thread_messages", workspaceId, [{ action_id: actionId, author_id: line.by, body: line.text, via: line.via ?? null, via_webhook_id: line.viaWebhookId ?? null, status_line: true }]);
+  } catch (e) {
+    console.error("The status line of an Action could not be saved:", actionId, e instanceof Error ? e.message : e);
+  }
+}
 
 type Row = { id: number; kind: "task" | "question"; status: ActionStatus; purpose: string | null; asker_id: string; assignee_id: string; metric_id: number | null; period_start: string; workflow_id: number | null };
 
@@ -77,6 +102,7 @@ export async function changeActionState(workspaceId: string, actionId: number, c
     if (back !== true) console.error("An Action could not be put back to the state it was in:", row.id);
     throw e;
   }
+  if (change.line) await writeStatusLine(workspaceId, row.id, { ...change.line, text: change.line.text ?? (change.to === "open" ? "Reopened." : change.to === "answered" || change.reason === "done" ? "Marked done." : "Closed.") });
   const event = eventForChange(row.kind, row.status, change.to, change.reason);
   // Webhooks hear nothing of a Checklist Task (spec 0045): their events name a Metric (queueWebhookEvent).
   if (event) await queueWebhookEvent(workspaceId, event.type, source, { actionId: row.id, metricId: row.metric_id, period: row.period_start, threadMessageId: change.messageId ?? null, reason: event.reason });
