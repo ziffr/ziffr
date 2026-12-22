@@ -86,3 +86,21 @@ describe("a Pack's set-up", () => {
     expect(sidebar().querySelector('a[href="/"]')!.getAttribute("aria-current")).toBeNull();
   });
 });
+
+describe("the phone top bar", () => {
+  it("shows the Workspace button instead of the Help button on a phone", async () => {
+    at.path = "/";
+    host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+    const account = { name: "Ann", workspaces: [{ id: "a", name: "Acme" }, { id: "b", name: "Beta" }], current: "a" } as never;
+    await act(async () => { root.render(<AppShell workspace={workspaceTree("owner", true)} settings={settingsGroups("owner", true)} pinned={[]} due={0} account={account} guide="/guide" collapsed={false}>page</AppShell>); });
+    const trigger = document.querySelector<HTMLElement>('header button[aria-label^="Workspace: Acme"]')!;
+    expect(trigger.className).toContain("md:hidden");
+    expect(trigger.textContent).toBe("Acme");
+    expect(trigger.querySelector(".truncate")).not.toBeNull();
+    expect(document.querySelector("header button[aria-label='Help for this screen']")!.className).toContain("max-md:hidden");
+  });
+  it("keeps the Help button in the demo, which has no Workspaces", async () => {
+    await show(0);
+    expect(document.querySelector("header button[aria-label='Help for this screen']")!.className).not.toContain("max-md:hidden");
+  });
+});
