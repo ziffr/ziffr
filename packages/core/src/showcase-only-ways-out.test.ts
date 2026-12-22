@@ -111,7 +111,9 @@ const KEPT_BY: Record<string, How> = {
   "ee/ask-ziffr/src/evals-dialog-run.ts": via("a developer command run by hand in a terminal with their own API key (never imported by the app); nothing runs it on an Installation"),
   "packages/core/src/installation-address.ts": via("only isIP from node:net: it parses an address and opens no socket"),
   "packages/core/src/s3-put.ts": via("the one request is outboundRequest, which rejects: no file leaves for a team's storage"),
-  "packages/core/src/export-push.ts": via("its files go through s3-put, which ends in outboundRequest, and its email through sendMail, which refuses"),
+  "packages/core/src/export-push.ts": via("its files go through s3-put, which ends in outboundRequest, or sftp-put, which refuses, and its email through sendMail, which refuses"),
+  "packages/core/src/sftp-put.ts": lock("opens the one connection to a team's SFTP server: refused before the name is looked up"),
+  "packages/core/src/export-destinations.ts": via("only isIP from node:net; Test connection goes through s3-put or sftp-put, which refuse"),
   "packages/core/src/webhooks.ts": via("only isIP from node:net: it parses an address; the send is outboundRequest, which rejects"),
   "packages/core/src/showcase-cli.ts": via("a local server on this machine for the Runner's one-time link; it calls nobody"),
   // Programs and scripts outside the app: they run beside Ziffr, not in it, and the stack never starts them with Showcase-only on.
