@@ -23,6 +23,6 @@ describe("POST /api/jobs/exports", () => {
   it("runs what is due and says only how many", async () => {
     const res = await call(`Bearer ${SECRET}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ run: 2, dropped: 1, failed: 0 });
+    expect(await res.json()).toEqual({ run: 2, dropped: 1, failed: 0, pushed: 0, mailed: 0 });
   });
 });
