@@ -10,6 +10,7 @@ import { DEMO_TAKES_NO_WORKSPACES, refuseNewWorkspaceInDemoOnly } from "./demo-o
 import { recordInstallationEvent } from "./installation-admins";
 import { makeFromDemo } from "./practice-copy";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { revokePracticeSlack } from "./slack-connection";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 /** How long a Practice Workspace may take to be made before it is taken for abandoned (its server stopped). */
@@ -116,6 +117,8 @@ export async function practiceWorkspaceState(actor: PracticeActor, now = new Dat
 
 /** Deletes the person's own Practice Workspace with its key and the rows made for it. Refuses any other. */
 async function remove(personId: string, workspaceId: string): Promise<void> {
+  // A Slack bot the Practice Workspace connected earlier is revoked at Slack first: once it is deleted its token cannot be opened.
+  await revokePracticeSlack(workspaceId);
   forgetWorkspaceKey(workspaceId);
   const { data, error } = await db().rpc("delete_practice_workspace", { p_workspace: workspaceId, p_person: personId });
   forgetWorkspaceKey(workspaceId);
@@ -208,4 +211,22 @@ export async function offerPracticeWorkspaceAtSignIn(actor: PracticeActor): Prom
   } catch (e) {
     console.error("A Practice Workspace was not made at sign-in:", (e as Error).message);
   }
+}
+
+/** Tables whose rows connected a Practice Workspace to a chat app; a Practice Workspace has none any more (spec 0129). */
+const CHAT_TABLES = ["slack_install_states", "slack_links", "slack_link_codes", "telegram_workspaces", "telegram_links", "telegram_link_codes", "teams_connections", "teams_links", "teams_link_codes", "whatsapp_links", "whatsapp_link_codes", "whatsapp_opt_outs", "practice_ways"] as const;
+
+/** One-off, for Practice Workspaces made before the Inbox: revokes a Slack install at Slack, then clears every chat link, code,
+ * connection and "send here" switch of every Practice Workspace. Safe to run again. Returns how many Practice Workspaces it went through. */
+export async function closeChatWaysOfPracticeWorkspaces(): Promise<number> {
+  const { data } = await db().from("workspaces").select("id").not("practice_for", "is", null).is("showcase_id", null);
+  for (const w of data ?? []) {
+    const id = w.id as string;
+    await revokePracticeSlack(id);
+    for (const table of CHAT_TABLES) {
+      const { error } = await db().from(table).delete().eq("workspace_id", id);
+      if (error) throw new Error(`${table} of a Practice Workspace could not be cleared.`);
+    }
+  }
+  return (data ?? []).length;
 }

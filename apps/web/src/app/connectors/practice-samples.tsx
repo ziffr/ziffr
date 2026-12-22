@@ -1,6 +1,6 @@
 "use client";
-// The three sample buttons on the Connections page of a Practice Workspace (spec 0063; GLOSSARY: Practice Workspace,
-// Prompt, Round-up, Alert): each sends the person one real message on the chat app you switched on. The core decides who may.
+// The sample buttons on the Inbox page of a Practice Workspace (spec 0063; GLOSSARY: Practice Workspace,
+// Prompt, Round-up, Alert): each puts one sample message into the Inbox. The core decides who may.
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,21 +17,18 @@ export function PracticeSamples({ ownWorkspaceId }: { ownWorkspaceId?: string } 
   const send = (kind: string) => start(async () => {
     try {
       const done = unwrap(await sendPracticeSample(kind));
-      const app = { slack: "Slack", teams: "Microsoft Teams", telegram: "Telegram", whatsapp: "WhatsApp" }[done.way];
-      if (done.state === "sent") toast.success(kind === "prompt" ? `Sent on ${app}. Reply to the message with a number.` : `Sent on ${app}.`);
-      else if (done.state === "queued") toast.success(`On its way to ${app}.`);
-      else toast.error(done.note ?? "It was not sent.");
+      if (done.state === "inbox") toast.success("It is in your Inbox.");
+      else toast.error(done.note ?? "It was not made.");
     } catch (err) {
       toast.error(shown(err));
     }
   });
-  // A made-up person does it to you ("Show me"); it arrives on the way you switched on.
+  // A made-up person does it to you ("Show me"); it arrives in the Inbox.
   const show = (kind: string) => start(async () => {
     try {
       const done = unwrap(ownWorkspaceId ? await showPracticeMeInOwn(ownWorkspaceId, kind) : await showPracticeMe(kind));
-      const app = done.way === "slack" ? "Slack" : "Telegram";
-      if (done.state === "sent" || done.state === "queued") toast.success(`${done.by ? `${done.by}: ` : ""}${done.what} Look in ${app}.`);
-      else toast.error(done.note ?? "It was not sent.");
+      if (done.state === "inbox") toast.success(`${done.by ? `${done.by}: ` : ""}${done.what} It is in your Inbox.`);
+      else toast.error(done.note ?? "It was not made.");
     } catch (err) {
       toast.error(shown(err));
     }
@@ -42,7 +39,7 @@ export function PracticeSamples({ ownWorkspaceId }: { ownWorkspaceId?: string } 
         {SAMPLES.map(([kind, label]) => <Button key={kind} variant="outline" size="sm" className="min-h-11 sm:min-h-8" disabled={pending} onClick={() => send(kind)}>{label}</Button>)}
       </div>}
       <div>
-        <p className="mb-2 text-sm text-muted-foreground">Show me: a made-up person does it, and you see it arrive. Ask a made-up person something yourself and they answer after a moment.</p>
+        <p className="mb-2 text-sm text-muted-foreground">Show me: a made-up person does something and you see it arrive here.</p>
         <div className="flex flex-wrap gap-2">
           {SHOWS.map(([kind, label]) => <Button key={kind} variant="outline" size="sm" className="min-h-11 sm:min-h-8" disabled={pending} onClick={() => show(kind)}>{label}</Button>)}
         </div>

@@ -8,6 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
+import { openRows, sealRow } from "./sealed-columns";
 import { captureReplies, CAPTURE_FAILED, CAPTURE_LIMITED, type CaptureReply } from "./capture-chat";
 import { captureValue } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
@@ -34,15 +35,16 @@ const CHAT = "chat";
 const NOT_YOURS = "This is only for your own Practice Workspace.";
 
 /** One item of the Inbox: `direction` "in" arrived for the person, "out" is what they wrote. */
-export type InboxItem = { id: string; channel: "email" | "chat"; direction: "in" | "out"; threadKey: string; subject: string; body: string; at: string; read: boolean; canReply: boolean };
+export type InboxItem = { id: string; channel: "email" | "chat"; direction: "in" | "out"; threadKey: string; deliveryId: number | null; subject: string; body: string; at: string; read: boolean; canReply: boolean };
 /** What the Inbox page shows: the items of one channel, and how many unread items each channel holds. */
 export type InboxView = { items: InboxItem[]; unread: { email: number; chat: number } };
 
 type Sealed = { subject: string; body: string };
-const seal = async (ws: string, id: string, value: Sealed) => (await workspaceCipher(ws)).seal({ table: TABLE, column: "content", row: id }, JSON.stringify(value));
+// Written and read through sealRow / openRows, so the registry of sealed columns (and its tests and the re-encryption job) covers the table.
+const seal = async (ws: string, id: string, value: Sealed): Promise<string> => String((await sealRow(TABLE, ws, { id, content: JSON.stringify(value) })).content);
 async function open(ws: string, id: string, sealed: string): Promise<Sealed | null> {
-  const text = (await workspaceCipher(ws)).open({ table: TABLE, column: "content", row: id }, sealed);
-  if (text === null) return null;
+  const text = (await openRows(TABLE, ws, [{ id, content: sealed }]))[0]?.content;
+  if (typeof text !== "string") return null;
   try { const v = JSON.parse(text) as Sealed; return typeof v.body === "string" ? { subject: String(v.subject ?? ""), body: v.body } : null; } catch { return null; }
 }
 
@@ -99,7 +101,7 @@ export async function listInbox(actor: Actor, channel: "email" | "chat"): Promis
   for (const r of [...(rows ?? [])].reverse()) {
     const words = await open(actor.workspaceId, r.id as string, r.content as string);
     if (!words) continue;
-    items.push({ id: r.id as string, channel: r.channel as "email" | "chat", direction: r.direction as "in" | "out", threadKey: r.thread_key as string, subject: words.subject, body: words.body, at: r.created_at as string, read: r.read_at !== null, canReply: r.channel === "email" && r.delivery_id !== null });
+    items.push({ id: r.id as string, channel: r.channel as "email" | "chat", direction: r.direction as "in" | "out", threadKey: r.thread_key as string, deliveryId: (r.delivery_id as number | null) ?? null, subject: words.subject, body: words.body, at: r.created_at as string, read: r.read_at !== null, canReply: r.channel === "email" && r.delivery_id !== null });
   }
   const count = (c: string) => (unread ?? []).filter((u) => u.channel === c).length;
   return { items, unread: { email: count("email"), chat: count("chat") } };

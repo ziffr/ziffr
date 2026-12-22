@@ -449,6 +449,20 @@ export async function slackBot(workspaceId: string): Promise<SlackBot | null> {
   return data ? openInstall(data as InstallRow) : null;
 }
 
+/** Revokes at Slack, and drops, the install a Practice Workspace holds itself (spec 0129: a Practice Workspace has no Slack any more).
+ * Only its own row: a token another Workspace still uses (the same team) is not revoked, that would cut the other off. A Slack that
+ * refuses or is unreachable does not stop it. */
+export async function revokePracticeSlack(workspaceId: string): Promise<void> {
+  const { data } = await db().from("slack_installations").select(INSTALL_COLUMNS).eq("workspace_id", workspaceId).is("revoked_at", null).maybeSingle();
+  if (!data) return;
+  const { data: shared } = await db().from("slack_installations").select("workspace_id").eq("team_id", (data as InstallRow).team_id).is("revoked_at", null).neq("workspace_id", workspaceId).limit(1);
+  if (!shared?.length) {
+    const bot = await openInstall(data as InstallRow).catch(() => null);
+    if (bot) { try { await callSlack("auth.revoke", {}, bot.token); } catch (e) { if (!(e instanceof SlackError)) throw e; } }
+  }
+  await db().from("slack_installations").delete().eq("workspace_id", workspaceId);
+}
+
 /** The connected bot of a Slack workspace, found by Slack's team id (for events, which name the team). Bound to the
  * Workspace that installed it; a hosted Organisation's other Workspaces are found with slackWorkspacesOfBot. */
 export async function slackBotOfTeam(teamId: string): Promise<SlackBot | null> {
