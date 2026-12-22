@@ -2,7 +2,7 @@
 // Editor, Group, Submitter, Guest, Member). Read-only and for the Share panel: "who has access, and where it comes from".
 // The rules are the ones that decide what a person sees (visibility.ts `visibleMetricIdsFrom`: owner, Submitter, a Share
 // on them or on a Group they are in, a dashboard or deck they own or that is shared with them); a Workspace Role grants nothing by itself.
-import { getItemShares } from "./hierarchy-access";
+import { cellsAmong, getItemShares } from "./hierarchy-access";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { getGroups, getRawShares, peopleFor, tokenFacts, visibleDashboards, visibleDecks, type ObjectType } from "./access";
@@ -69,7 +69,9 @@ export async function accessWays(actor: Actor, type: ObjectType, id: number, onl
   }
   for (const s of expandGroupShares(ws, byItem, groups)) if (s.object_id === id) add(s.user_id, { kind: "item" });
   if (type === "metric") {
-    for (const t of tokens) if (t.metric_id === id && tokenValid(t, tokens)) add(t.submitter_id, { kind: "submitter", standIn: !!t.stands_in_for });
+    // A Token gives no sight of a Hierarchy cell (visibility.ts).
+    const cell = (await cellsAmong(ws, [id])).has(id);
+    for (const t of cell ? [] : tokens) if (t.metric_id === id && tokenValid(t, tokens)) add(t.submitter_id, { kind: "submitter", standIn: !!t.stands_in_for });
     // Dashboards and decks that show it and that the ACTOR sees: whoever owns them or has them shared sees the Metric through them (#2949).
     // Widgets and decks of every dashboard are read (paged, strictly) so a way through one the actor cannot see is still found; only the actor's own are named.
     // Cost: the filter by Metric is made here, not in SQL, because a Metric can be named in a widget's settings or a deck's document, not only in `metric_ids`;

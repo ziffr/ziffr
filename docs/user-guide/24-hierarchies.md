@@ -48,6 +48,7 @@ Under **Who sees what**, choose a person or a Group, then an item, then **Give a
 
 - Access works the same for a Guest: they see only what it covers.
 - Owning an item gives you its own numbers, not the numbers of the items below it. Give the owner access if they should see those.
-- A cell cannot be shared by itself, shown by a View Link or sent outside the Workspace, and a deck that shows one cannot be mailed. A dashboard or deck that shows a cell gives nobody sight of it.
+- Naming someone as a Submitter of a cell does not let them open it. They can still send the value by their form link or by replying when Ziffr asks.
+- A cell cannot be shared by itself, added to a Release List, shown by a View Link or sent outside the Workspace, and a deck that shows one cannot be mailed. A dashboard or deck that shows a cell gives nobody sight of it.
 
 **Remove** takes the access away. Access given on an item higher up still applies.

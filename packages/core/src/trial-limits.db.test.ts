@@ -60,6 +60,15 @@ async function trial() {
 const fulfilled = (r: PromiseSettledResult<unknown>[]) => r.filter((x) => x.status === "fulfilled").length;
 const firstError = (r: PromiseSettledResult<unknown>[]) => (r.find((x) => x.status === "rejected") as PromiseRejectedResult | undefined)?.reason?.message as string | undefined;
 
+describe("the trial's Metric limit", () => {
+  it("is the one that was set, not a number in the database function", async () => {
+    await setCloudTrialLimits(caller, { metrics: 5 });
+    const t = await trial();
+    for (let i = 0; i < 5; i++) await t.metric(t.owner);
+    await expect(t.metric(t.owner)).rejects.toThrow();
+  });
+});
+
 describe("Ziffr Cloud sets the Trial Limits", () => {
   it("answers numbers and where each comes from, and nothing else", async () => {
     const before = await cloudTrialLimits(caller);

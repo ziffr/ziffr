@@ -85,7 +85,7 @@ begin
   if tg_table_name = 'shares' then
     if new.object_type <> 'metric' then return new; end if;
     v_ids := array[new.object_id];
-  elsif tg_table_name = 'offers' then v_ids := array[new.metric_id];
+  elsif tg_table_name in ('offers', 'release_list_items', 'releases') then v_ids := array[new.metric_id];
   else v_ids := array[new.total_id, new.part_id];
   end if;
   if exists (select 1 from metrics where id = any (v_ids) and hierarchy_item_id is not null) then
@@ -96,6 +96,9 @@ end $$;
 create trigger hierarchy_cell_not_shared before insert or update on shares for each row execute function hierarchy_cell_not_shared();
 create trigger hierarchy_cell_not_shared before insert or update of metric_id on offers for each row execute function hierarchy_cell_not_shared();
 create trigger hierarchy_cell_not_shared before insert or update on total_parts for each row execute function hierarchy_cell_not_shared();
+-- Nor released to a Release List's Recipients (spec 0081).
+create trigger hierarchy_cell_not_shared before insert or update of metric_id on release_list_items for each row execute function hierarchy_cell_not_shared();
+create trigger hierarchy_cell_not_shared before insert or update of metric_id on releases for each row execute function hierarchy_cell_not_shared();
 
 create function hierarchy_cell_not_calculated() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -154,7 +157,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform 1 from workspaces where id = new.workspace_id and trial_ends_at is not null for update;
   if not found then return new; end if;
-  if (select count(*) from metrics where workspace_id = new.workspace_id and hierarchy_item_id is null) >= 25 then
+  if (select count(*) from metrics where workspace_id = new.workspace_id and hierarchy_item_id is null) >= (trial_limit_numbers()).metrics then
     raise exception using errcode = 'ZF430', message = 'metrics_per_trial';
   end if;
   return new;

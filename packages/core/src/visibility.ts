@@ -125,11 +125,12 @@ export function visibleMetricIdsFrom(ws: string, person: string, f: MetricFacts)
   const tokens = mine(ws, f.tokens);
   const ids = new Set<number>();
   for (const m of metrics) if (m.owner_id === person) ids.add(m.id);
-  for (const t of tokens) if (t.submitter_id === person && tokenValid(t, tokens)) ids.add(t.metric_id);
   for (const s of mine(ws, f.shares)) if (s.object_type === "metric" && s.user_id === person) ids.add(s.object_id);
-  // A Hierarchy cell is shared only through the Hierarchy (spec 0131): a dashboard or deck that shows one gives no sight of it.
+  // A Hierarchy cell is shared only through the Hierarchy (spec 0131): neither a Token nor a dashboard or deck that shows one
+  // gives sight of it, or whoever may name a Submitter could get round Item Access. A Token still takes a value by its link.
   const cells = new Set(metrics.filter((m) => m.hierarchy_item_id).map((m) => m.id));
   const shown = (id: number) => { if (!cells.has(id)) ids.add(id); };
+  for (const t of tokens) if (t.submitter_id === person && tokenValid(t, tokens)) shown(t.metric_id);
   for (const w of mine(ws, f.dashboardWidgets)) widgetMetricIds(w.metric_ids, w.settings).forEach(shown);
   for (const d of mine(ws, f.deckDocuments)) deckMetricIds(d.document, d.made).forEach(shown);
   // PROTOTYPE: owners already see their own metrics above, so this only matters once derived metrics can be

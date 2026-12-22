@@ -7,6 +7,7 @@ import { accessWays } from "@ziffr/core/access-ways";
 import { db } from "@ziffr/core/db";
 import { assertOutsidersMayReceive } from "@ziffr/core/derived-offered";
 import { share, shareWithGroup } from "@ziffr/core/sharing";
+import { submitValue } from "@ziffr/core/submissions";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { visibleMetricIdsFrom } from "@ziffr/core/visibility";
 import { getMetrics } from "@ziffr/core/workspace-data";
@@ -100,5 +101,23 @@ describe("Item Access", () => {
     const metrics = await getMetrics(ws.id);
     const facts = { metrics: metrics.map((m) => ({ ...m, workspace_id: ws.id })), tokens: [], shares: [], deckDocuments: [], dashboardWidgets: [{ workspace_id: ws.id, metric_ids: [cell], settings: {} }] };
     expect(visibleMetricIdsFrom(ws.id, member.personId!, facts as Parameters<typeof visibleMetricIdsFrom>[2]).has(cell)).toBe(false);
+  });
+
+  it("is not got round by naming a Submitter, who may still send the value by their link", async () => {
+    const cell = await cellOf("Austria");
+    const submitter = ws.actor(await ws.person("member"), "member");
+    const code = await ws.token(cell, submitter.personId!);
+    expect(await sees(submitter)).toEqual([]);
+    expect((await accessWays(owner, "metric", cell)).some((w) => w.personId === submitter.personId)).toBe(false);
+    expect(await submitValue({ source: "web_form", sender: code, text: "7" }, { notifyCorrection: async () => {}, afterValue: async () => [] })).toMatchObject({ ok: true });
+  });
+
+  it("keeps cells out of Release Lists", async () => {
+    const cell = await cellOf("Austria");
+    const list = (await db().from("release_lists").insert({ workspace_id: ws.id, owner_id: owner.personId, name: "Investors" }).select("id").single().throwOnError()).data!.id as string;
+    const item = await db().from("release_list_items").insert({ workspace_id: ws.id, list_id: list, metric_id: cell, position: 1 });
+    expect(item.error?.code).toBe("ZF4H6");
+    const release = await db().from("releases").insert({ workspace_id: ws.id, list_id: list, metric_id: cell, version: 1, metric_name: "Revenue", format: "number", period_start: "2026-01-01", value: 1, reason: "test" });
+    expect(release.error?.code).toBe("ZF4H6");
   });
 });
