@@ -78,20 +78,26 @@ import { appearanceFor, appearanceForPerson } from "@/lib/appearance";
 import type { Appearance } from "@ziffr/core/appearance";
 import { SlideOverProvider } from "@/components/slide-over-host";
 import { atAdminAddress, signedInActor } from "@/lib/installation";
-import { installationHref } from "@ziffr/core/admin-address";
+import { installationHref, requestSide } from "@ziffr/core/admin-address";
+import { environmentName } from "@/lib/environment-name";
 import { SITE_URL } from "@/lib/sign-in";
 import { signOut } from "@/app/auth-actions";
 import { isPracticeWorkspace } from "@ziffr/core/practice";
 import { FONTS } from "@ziffr/core/themes";
 
-export const metadata: Metadata = {
-  title: "Ziffr",
-  description: "Ziffr keeps the record of your numbers: define any number you care about, collect its values from people and systems, and see, share and discuss them over time. A metric tracker for anyone.",
-  // Installable (#143): manifest.ts is linked by Next itself; iOS reads its own tags for "Add to Home Screen". There is
-  // deliberately no viewport-fit=cover: without it a phone keeps the page clear of the notch and the home bar by itself.
-  icons: { icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }], apple: "/icons/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "Ziffr", statusBarStyle: "default" },
-};
+/** The tab title carries the environment's name where Ziffr runs its own other addresses (lib/environment-name.ts), so tabs of admin, demo, next and dev differ. */
+export async function generateMetadata(): Promise<Metadata> {
+  const h = await headers();
+  const name = environmentName(h.get("x-forwarded-host") ?? h.get("host"), requestSide(h) === "admin");
+  return {
+    title: name === "Ziffr" ? "Ziffr" : { default: name, template: `%s · ${name}` },
+    description: "Ziffr keeps the record of your numbers: define any number you care about, collect its values from people and systems, and see, share and discuss them over time. A metric tracker for anyone.",
+    // Installable (#143): manifest.ts is linked by Next itself; iOS reads its own tags for "Add to Home Screen". There is
+    // deliberately no viewport-fit=cover: without it a phone keeps the page clear of the notch and the home bar by itself.
+    icons: { icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }], apple: "/icons/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: name, statusBarStyle: "default" },
+  };
+}
 
 export const dynamic = "force-dynamic";
 
