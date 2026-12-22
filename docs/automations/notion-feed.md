@@ -22,16 +22,28 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 ## Set up
 
-1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
-2. On each Metric the database should fill, open **Who submits** and add the Feed.
-3. In Notion, make an internal integration: open [notion.so/profile/integrations](https://www.notion.so/profile/integrations), choose **New integration**, type **Internal**, and give it **Read content** access only. Copy its secret.
-4. **Share the database with the integration.** This is the step people miss: an integration sees nothing until a page is shared with it, and asking for a database it cannot see fails as "not found". Open the database in Notion, choose the **...** menu at the top right, then **Connections**, and add your integration. Without this, the workflow stops with an error saying the database cannot be found.
-5. Copy the database's id: it is the 32 characters in its address, between the last `/` and the `?` (open the database as a full page first).
-6. In n8n, import `notion-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
-7. Open the **Settings** node and fill in your Ziffr address and the database id.
+<!-- steps:start n8n/notion (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+3. In Notion make an internal integration: open notion.so/profile/integrations, choose **New integration**, type **Internal**, and give it **Read content** access only. Copy its secret.
+4. **Share the database with the integration.** This is the step people miss: an integration sees nothing until a page is shared with it. Open the database in Notion, choose the **...** menu at the top right, then **Connections**, and add your integration. Without this the run stops with an error saying the database cannot be found.
+5. Copy the database's id: the 32 characters in its address, between the last `/` and the `?` (open the database as a full page first).
+6. In n8n choose **Workflows, Import from file** and pick `notion-feed.json`.
+7. Open the **Settings** node and fill in your Ziffr address (`https://your-ziffr.example`) and the database id. The database needs a property `metric` and a property `value` (and, if you like, `period`): put `metric-slug` in `metric`.
 8. Add the credential **Notion API** in n8n with the integration's secret and choose it in **Read the database**.
-9. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-10. Press **Execute workflow** once. In Ziffr the Metrics show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+9. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+10. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
+- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- An error saying the database cannot be found means it is not shared with the integration yet.
+
+<!-- steps:end -->
 
 ## What it does with a value
 

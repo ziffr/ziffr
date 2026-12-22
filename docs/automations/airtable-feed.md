@@ -36,15 +36,27 @@ Field names are read without regard to capitals or spaces around them. The date 
 
 ## Set up
 
-1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
-2. On each Metric the table should fill, open **Who submits** and add the Feed.
-3. In Airtable, make a personal access token at [airtable.com/create/tokens](https://airtable.com/create/tokens). Give it the scope `data.records:read` (and `webhook:manage` only if you use the change path below) and access to **that one base**. Copy the token (shown once).
+<!-- steps:start n8n/airtable (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+3. In Airtable make a personal access token at airtable.com/create/tokens. Give it the scope `data.records:read` (and `webhook:manage` only if you use the change path in the guide) and access to **that one base**. Copy the token: it is shown once.
 4. Find the ids: open the table in Airtable; its address looks like `https://airtable.com/appXXXXXXXXXXXXXX/tblYYYYYYYYYYYYYY/...`. The part starting with `app` is the base id, the part starting with `tbl` is the table id.
-5. In n8n, import `airtable-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
-6. Open the **Settings** node and fill in your Ziffr address, the base id and the table id. If the table has its own field names, fill in the optional entries too (see above).
+5. In n8n choose **Workflows, Import from file** and pick `airtable-feed.json`.
+6. Open the **Settings** node and fill in your Ziffr address (`https://your-ziffr.example`), the base id and the table id. If the table has its own field names, fill in the optional entries too. The table's `metric` field holds `metric-slug`.
 7. Add the credential **Airtable Personal Access Token API** in n8n with your token and choose it in **Read the table**.
-8. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-9. Press **Execute workflow** once. In Ziffr the Metrics show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+8. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+9. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
+- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- If the run stops at **Read the table**, the token has no access to that base or the ids are wrong.
+
+<!-- steps:end -->
 
 ## How it updates
 

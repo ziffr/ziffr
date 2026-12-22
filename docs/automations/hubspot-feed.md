@@ -21,14 +21,27 @@ Only HubSpot's own total comes back: the template asks for one record (only its 
 
 ## Set up
 
-1. In HubSpot, **Settings → Integrations → Private Apps → Create a private app**, with the scopes **`crm.objects.deals.read`** and **`crm.objects.contacts.read`** and no other. Copy its access token.
-2. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
-3. Make the Metrics (monthly, any names), and on each open **Who submits** and add the Feed.
-4. In n8n, import `hubspot-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
-5. Open the **Settings** node: your Ziffr address and the slug of each Metric (the slug is in the Metric's address; leave a figure's slug empty to skip it).
-6. Add the credential **HubSpot App Token** (the private app's token) in n8n and choose it in both **Count** nodes.
-7. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-8. Press **Execute workflow** once. In Ziffr the Metrics show last month's values, from "Feed". Then activate the workflow.
+<!-- steps:start n8n/hubspot (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In HubSpot open **Settings, Integrations, Private Apps, Create a private app**, with the scopes `crm.objects.deals.read` and `crm.objects.contacts.read` and no other. Copy its access token.
+2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+3. Make the Metrics (monthly, any names). This file fills `metric-slug`.
+4. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+5. In n8n choose **Workflows, Import from file** and pick `hubspot-feed.json`.
+6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`) and the slug of each Metric (`metric-slug`; leave a figure's slug empty to skip it).
+7. Add the credential **HubSpot App Token** (the private app's token) in n8n and choose it in both **Count** nodes.
+8. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+9. Press **Execute workflow** once. In Ziffr the Metrics show last month's values, from "Feed". Then activate the workflow.
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
+- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- Compare the counts with a HubSpot report for the same month.
+
+<!-- steps:end -->
 
 ## Limits
 

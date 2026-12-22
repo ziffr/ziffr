@@ -24,12 +24,28 @@ Forecast categories can differ between accounts. When commit or best case is ask
 
 ## Set up
 
-1. In HubSpot, make a **service key** (or a private app, which HubSpot now calls a legacy app) with the one scope **`crm.objects.deals.read`**. Copy its token.
-2. Do [the part in Ziffr](crm-forecast-feeds.md#set-up-the-part-in-ziffr).
-3. In n8n, import `hubspot-forecast-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address in it (**Fill from n8n**).
-4. **Settings** node: your Ziffr address, your time zone, and the slugs of the Metrics. After setting up the Pack they are usually `closed-this-quarter`, `pipeline-value`, `commit` and `best-case`; check each Metric's address. Leave commit and best case as they are to skip them.
-5. Add the credential for the token in n8n (**HubSpot App Token**; newer n8n versions call it **HubSpot Service Key**) and choose it in **Read won deals**, **Read open deals** and **Read forecast categories**.
-6. For salespeople with their own Metrics, fill in the **Owners** node. The id is HubSpot's owner id. A first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.
+<!-- steps:start n8n/hubspot-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In HubSpot make a **service key** (or a private app, which HubSpot now calls a legacy app) with the one scope `crm.objects.deals.read`. Copy its token.
+2. In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.
+3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+4. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, add the Feed under **Who submits** on each Metric. A person who stays a Submitter is still asked on Monday while the week has no value: take them off to stop that, and keep whoever should be able to correct a figure.
+5. In n8n choose **Workflows, Import from file** and pick `hubspot-forecast-feed.json`.
+6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), your time zone, and the slugs of the Metrics (`metric-slug`). After setting up the Pack they are usually `closed-this-quarter`, `pipeline-value`, `commit` and `best-case`; leave commit and best case as they are to skip them.
+7. Add the credential for the token in n8n (**HubSpot App Token**; newer n8n versions call it **HubSpot Service Key**) and choose it in **Read won deals**, **Read open deals** and **Read forecast categories**.
+8. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.
+9. For salespeople with their own Metrics, fill in the **Owners** node. The id is HubSpot's owner id; HubSpot's Owners API says who each one is.
+10. Press **Execute workflow** once on a Monday or Tuesday, compare the figures with your CRM, and activate the workflow.
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- Compare **Closed this quarter** and **Pipeline value** in Ziffr with your CRM's own report. A difference usually means a different time zone, currency or visibility of deals.
+- The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's id.
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric.
+- If commit or best case is asked for and HubSpot's forecast categories differ from `COMMIT` and `UPSIDE`, the run stops and lists the ones it found: change them at the top of the node **Figures**.
+
+<!-- steps:end -->
 
 ## Limits
 

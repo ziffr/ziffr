@@ -22,13 +22,25 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 ## Set up
 
-1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
-2. On each Metric the table should fill, open **Who submits** and add the Feed.
-3. In n8n, import `excel-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**). The same page offers a **starter workbook**: an .xlsx with the table `ZiffrValues` on a sheet `Values`, the columns `metric`, `value` and `period`, and a row for each Metric you picked.
-4. Open the **Settings** node and fill in your Ziffr address, the workbook's id (OneDrive or SharePoint item id), the name of the sheet and the name of the table.
-5. Add the credential **Microsoft Excel OAuth2 API** in n8n and choose it in **Read the table**. n8n's credential needs an app registration in Microsoft Entra (a client id and secret); n8n's [Microsoft credentials guide](https://docs.n8n.io/integrations/builtin/credentials/microsoft/) says how. Ask for the least access you can: the template only reads, but the credential allows what you grant it, so grant read access to files if n8n lets you choose.
-6. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-7. Press **Execute workflow** once. In Ziffr the Metrics show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+<!-- steps:start n8n/excel (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+3. In n8n choose **Workflows, Import from file** and pick `excel-feed.json`.
+4. Open the **Settings** node and fill in your Ziffr address (`https://your-ziffr.example`), the workbook's id (the OneDrive or SharePoint item id), the name of the sheet and the name of the table. The starter workbook from Ziffr has the table `ZiffrValues` on a sheet `Values`, with the columns `metric`, `value` and `period` and a row for each of `metric-slug`.
+5. Add the credential **Microsoft Excel OAuth2 API** in n8n and choose it in **Read the table**. n8n's credential needs an app registration in Microsoft Entra (a client id and secret); n8n's Microsoft credentials guide says how. Ask for the least access you can: the template only reads, so grant read access to files if n8n lets you choose.
+6. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+7. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
+- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- If the run stops at **Read the table**, the app registration or the table name is wrong: check the credential first.
+
+<!-- steps:end -->
 
 ## What it does with a value
 

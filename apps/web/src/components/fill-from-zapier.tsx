@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { TemplateNextSteps } from "@/components/template-next-steps";
 import { makeZapierBlocks } from "@/app/feed-template-actions";
 import type { ZapierBlocks } from "@ziffr/core/feed-template-download";
 
@@ -57,6 +58,7 @@ export function FillFromZapier({ metrics, feeds }: { metrics: { id: number; name
         {made.headers.map((h) => <Block key={h.name} label={`Header ${h.name}`} text={h.value} />)}
         <Block label="Data" text={made.data} />
         <p className="text-xs text-muted-foreground">Without a period a value goes to the one running when it arrives. The step can succeed while a value is refused: how to check, and what to do when a send fails, is in the <a className="underline" href="https://docs.ziffr.net/feeds/zapier/" target="_blank" rel="noreferrer">Zapier guide</a>.</p>
+        <TemplateNextSteps next={made.next} mail={{ tool: "zapier", template: "custom-request", metrics: metrics.map((m) => m.id), feedId: made.feed.id }} />
         <Button size="sm" variant="ghost" onClick={() => { setMade(null); setOpen(false); }}>Done</Button>
       </div>
     );

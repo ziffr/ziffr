@@ -13,10 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { TemplateNextSteps } from "@/components/template-next-steps";
+import type { TemplateSteps } from "@ziffr/core/template-steps";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 
 type Template = { id: string; label: string; reads: string; needs: string; rows: boolean };
-export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[] };
+export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[]; next: TemplateSteps };
 
 /** Hands the browser a file to save. */
 export function save(name: string, text: string | Uint8Array<ArrayBuffer>, type: string) {
@@ -54,12 +56,8 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
       <div className="mt-3 space-y-2 rounded-[var(--radius-control)] border border-input p-3 text-sm" aria-live="polite">
         <p className="font-medium">The n8n workflow for {chosen.label} is downloaded</p>
         <p className="text-xs text-muted-foreground">It is the Feed “{made.feed.name}” that sends the values, and it now takes values for {made.metrics.map((m) => m.name).join(", ")}.</p>
-        <ol className="list-decimal space-y-1 pl-5 text-xs">
-          <li>In n8n, import <code>{made.fileName}</code> (Workflows → Import from file) and fill in its <strong>Settings</strong> node{chosen.rows ? ": the sheet's id and the tab's name" : `: which Metric each figure is for (${made.metrics.map((m) => m.slug).join(", ")}) and what it asks`}. Your Ziffr&rsquo;s address is in it already.</li>
-          {chosen.rows && made.startSheet && <li>Put the Metrics in your sheet. For Google Sheets: <Button type="button" variant="link" className="h-auto p-0 align-baseline text-xs font-normal text-foreground underline" onClick={() => save("ziffr-metrics.csv", csvFile(made.startSheet!), "text/csv;charset=utf-8")}>download the starter sheet</Button>, then in a new Google Sheet choose File, Import, Upload. For Excel: <Button type="button" variant="link" className="h-auto p-0 align-baseline text-xs font-normal text-foreground underline" onClick={() => save("ziffr-metrics.xlsx", starterWorkbook(made.metrics.map((m) => m.slug)) as Uint8Array<ArrayBuffer>, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}>download the starter workbook</Button> (sheet <code>{STARTER_SHEET_NAME}</code>, table <code>{STARTER_TABLE_NAME}</code>). Both have a column <code>metric</code> with these slugs, <code>value</code>, and an optional <code>period</code>. They are made here for you and kept nowhere.</li>}
-          <li>{made.key ? "Make a Header Auth credential in n8n named Ziffr Feed Key: name Authorization, value Bearer followed by the key below." : "Use a Feed Key of this Feed (Connections → Coming in → Feeds) in a Header Auth credential in n8n named Ziffr Feed Key: name Authorization, value Bearer followed by the key."}</li>
-          <li>You need: {chosen.needs}</li>
-        </ol>
+        {chosen.rows && made.startSheet && <p className="text-xs">Put the Metrics in your sheet. For Google Sheets: <Button type="button" variant="link" className="h-auto p-0 align-baseline text-xs font-normal text-foreground underline" onClick={() => save("ziffr-metrics.csv", csvFile(made.startSheet!), "text/csv;charset=utf-8")}>download the starter sheet</Button>, then in a new Google Sheet choose File, Import, Upload. For Excel: <Button type="button" variant="link" className="h-auto p-0 align-baseline text-xs font-normal text-foreground underline" onClick={() => save("ziffr-metrics.xlsx", starterWorkbook(made.metrics.map((m) => m.slug)) as Uint8Array<ArrayBuffer>, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}>download the starter workbook</Button> (sheet <code>{STARTER_SHEET_NAME}</code>, table <code>{STARTER_TABLE_NAME}</code>). Both have a column <code>metric</code> with these slugs, <code>value</code>, and an optional <code>period</code>. They are made here for you and kept nowhere.</p>}
+        <TemplateNextSteps next={made.next} mail={{ tool: "n8n", template, metrics: metrics.map((m) => m.id), feedId: made.feed.id }} />
         {made.key && (
           <div className="rounded-[var(--radius-control)] bg-muted p-2 text-xs">
             <p className="font-medium">Your Feed Key, shown once (works until {made.key.expiresOn})</p>

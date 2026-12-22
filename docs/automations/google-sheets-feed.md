@@ -26,13 +26,25 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 ## Set up
 
-1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
-2. On each Metric the sheet should fill, open **Who submits** and add the Feed. A Metric that does not take values through a Feed, or is not one the Feed submits to, is refused with `not_found` or `source`.
-3. In n8n, import `google-sheets-feed.json` (**Workflows → Import from file**).
-4. Open the **Settings** node and fill in your Ziffr address, the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab.
+<!-- steps:start n8n/google-sheets (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+3. In n8n choose **Workflows, Import from file** and pick `google-sheets-feed.json`.
+4. Open the **Settings** node and fill in your Ziffr address (`https://your-ziffr.example`), the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab. The sheet needs the columns `metric`, `value` and, if you like, `period`: put `metric-slug` in the column `metric`.
 5. Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet**.
-6. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-7. Press **Execute workflow** once. In Ziffr the Metrics show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+6. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+7. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
+- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- A row whose `metric` is not one of `metric-slug` is refused: check the spelling of the slug.
+
+<!-- steps:end -->
 
 ## What it does with a value
 

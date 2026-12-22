@@ -24,14 +24,27 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 
 ## Set up
 
-1. In Snowflake, make a **user and a role** that may use one warehouse and has `SELECT` on the tables the query reads, and nothing else.
-2. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
-3. Make the Metrics (monthly), and on each open **Who submits** and add the Feed.
-4. In n8n, import `snowflake-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Pack**).
-5. Open **Settings**: your Ziffr address. Open **Your query** and write your query.
-6. Add the credential **Snowflake** in n8n (account, database, warehouse, user and its login, role) and choose it in **Your query**.
-7. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-8. Press **Execute workflow** once. In Ziffr the Metrics show the values, from "Feed". Then activate the workflow.
+<!-- steps:start n8n/snowflake (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Snowflake make a **user and a role** that may use one warehouse and has `SELECT` on the tables the query reads, and nothing else.
+2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+3. Make the Metrics (monthly). This file fills `metric-slug`.
+4. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+5. In n8n choose **Workflows, Import from file** and pick `snowflake-feed.json`.
+6. Open **Settings**: your Ziffr address (`https://your-ziffr.example`). Open **Your query** and write your query. It returns a column `metric` (one of `metric-slug`) and a column `value` and a column `period` (the period's first day).
+7. Add the credential **Snowflake** in n8n (account, database, warehouse, user and its login, role) and choose it in **Your query**.
+8. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+9. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow.
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
+- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- Run the query in Snowflake first: it must return one row for each figure and nothing else.
+
+<!-- steps:end -->
 
 ## What it does with a value
 

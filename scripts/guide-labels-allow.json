@@ -56,5 +56,9 @@
   "Add phone number": "Meta's own screen or word, not Ziffr's",
   "System users": "Meta's own screen or word, not Ziffr's",
   "Add assets": "Meta's own screen or word, not Ziffr's",
-  "Generate token": "Meta's own screen or word, not Ziffr's"
+  "Generate token": "Meta's own screen or word, not Ziffr's",
+  "Workflows, Import from file": "written in the shared template steps (docs/automations/template-steps.json), which the app shows in its Next steps panel and the guides repeat",
+  "Import Blueprint": "written in the shared template steps (docs/automations/template-steps.json), which the app shows in its Next steps panel and the guides repeat",
+  "Connections, Coming in, Feeds": "written in the shared template steps (docs/automations/template-steps.json), which the app shows in its Next steps panel and the guides repeat",
+  "Ziffr Feed Key": "written in the shared template steps (docs/automations/template-steps.json), which the app shows in its Next steps panel and the guides repeat ; the name of the n8n credential and the screens of other tools"
 }
