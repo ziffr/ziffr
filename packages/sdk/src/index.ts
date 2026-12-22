@@ -326,6 +326,8 @@ export type FeedMetric = {
   due_working_days: number | null;
   /** First days of the periods that already have a value, oldest first. */
   filled: string[];
+  /** The figure of the other system this Feed brings in for the Metric, as set under Who submits, or null. A lookup key and data: never paste it into a query. */
+  figure: string | null;
 };
 
 /** The Feed a Feed Key acts for, the month the workspace's year starts in, and its Metrics. */
@@ -480,11 +482,11 @@ export type PeriodStatus = {
 };
 
 /** One value in a Feed's batch; `period` is the period's first day, the current period if left out. */
-export type FeedItem = { metric: string; period?: string; value: number; breakdown?: BreakdownRow[] };
+export type FeedItem = { metric: string; period?: string; value: number; breakdown?: BreakdownRow[]; /** A Value Note on the value, at most 1,000 characters; not for a Feed that updates as state. A longer one is not saved and the result says so; the value stands. */ note?: string | null };
 
 /** What became of one item of a batch. `imported` marks an Import: a past period that had no value, recorded
  * without the Unusual Value check. `code` says why an item was refused. */
-export type FeedItemResult = { metric: string; period: string | null; status: "recorded" | "awaiting_approval" | "locked" | "refused"; imported?: boolean; code?: string; detail: string };
+export type FeedItemResult = { metric: string; period: string | null; status: "recorded" | "awaiting_approval" | "locked" | "refused"; imported?: boolean; code?: string; detail: string; /** Only for an item that sent a note: whether it was kept, and why not. */ note?: { saved: boolean; cut?: boolean; reason?: string } };
 
 /** At most this many items in one batch. */
 export const FEED_BATCH_MAX = 500;
@@ -706,7 +708,7 @@ export type PageOptions = { limit?: number; cursor?: string };
 
 /** Options of the Metrics list: with `archived`, only the Archived Metrics instead of those in use. */
 /** `tag` keeps only Metrics that carry every one of these Tags (at most 10). */
-export type MetricListOptions = PageOptions & { archived?: boolean; tag?: string[]; includeHidden?: boolean };
+export type MetricListOptions = PageOptions & { archived?: boolean; tag?: string[]; includeHidden?: boolean; includeCells?: boolean };
 
 /** A page of Metrics: `hidden_left_out` counts the hidden Metrics you may see that this list left out (0 with `includeHidden`). */
 export type MetricPage = Page<Metric> & { hidden_left_out: number };
@@ -780,9 +782,9 @@ export class Ziffr {
   /** The Metrics the key's creator sees. */
   readonly metrics = {
     /** One page of Metrics: those in use, or with `archived` only the Archived Metrics. */
-    list: ({ archived, includeHidden, ...options }: MetricListOptions = {}) => this.get<MetricPage>("/metrics", { ...options, archived: archived ? "true" : undefined, include_hidden: includeHidden ? "true" : undefined }),
+    list: ({ archived, includeHidden, includeCells, ...options }: MetricListOptions = {}) => this.get<MetricPage>("/metrics", { ...options, archived: archived ? "true" : undefined, include_hidden: includeHidden ? "true" : undefined, include_cells: includeCells ? "true" : undefined }),
     /** Every Metric in use, or with `archived` every Archived Metric, page by page; with `tag`, only those carrying all of them. */
-    all: (options: { archived?: boolean; tag?: string[]; includeHidden?: boolean } = {}) => this.every<Metric>((cursor) => this.metrics.list({ cursor, limit: 100, archived: options.archived, tag: options.tag, includeHidden: options.includeHidden })),
+    all: (options: { archived?: boolean; tag?: string[]; includeHidden?: boolean; includeCells?: boolean } = {}) => this.every<Metric>((cursor) => this.metrics.list({ cursor, limit: 100, archived: options.archived, tag: options.tag, includeHidden: options.includeHidden, includeCells: options.includeCells })),
     /** One Metric's description. */
     get: (slug: string) => this.get<MetricDetail>(`/metrics/${encodeURIComponent(slug)}`),
     /** Creates a Metric owned by the key's creator (scope metrics:write). A fresh idempotency key is sent unless one is

@@ -20,6 +20,7 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 | `cursor` | query | string, at most 128 characters | no | The `next` of the page before. Opaque. |
 | `archived` | query | `"true"`, `"false"` | no | true lists only the Archived Metrics; left out or false, the Metrics in use. |
 | `include_hidden` | query | `"true"`, `"false"` | no | true lists the hidden Metrics too (only those you may see anyway); left out or false, they are left out and counted in `hidden_left_out`. |
+| `include_cells` | query | `"true"`, `"false"` | no | true lists the Hierarchy cells too (only those you may see anyway); left out or false, they are left out. A cell is read by its slug either way. |
 | `tag` | query | array of string, at most 100 characters (at most 10) | no | Only Metrics that carry this Tag; repeat it (`tag=finance&tag=monthly`, at most 10) and a Metric needs all of them. A word that is not a Tag you see matches nothing. |
 
 **Answer** (200)
@@ -1577,6 +1578,7 @@ For a Feed Key only (spec 0012): the Feed's name and the Metrics it submits to t
 | `metrics.items[].current` | string | yes | The current period's first day as Ziffr counts it; earlier periods are one period apart from it. |
 | `metrics.items[].due_working_days` | integer or null | yes | Working days after a period ends by which its value is due, if its Workflow sets one. |
 | `metrics.items[].filled` | array of string | yes | First days of the periods that already have a value, oldest first: at most the latest 1,000. |
+| `metrics.items[].figure` | string or null | yes | The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of small letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query. |
 | `metrics.next` | string or null | yes | Pass as `cursor` for the next page; null on the last page. |
 
 **Errors**
@@ -1613,6 +1615,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `items[].breakdown[].label` | string, at most 200 characters | yes |  |
 | `items[].breakdown[].value` | number | yes |  |
 | `items[].breakdown[].parent` | string, at most 200 characters or null | no | The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top. |
+| `items[].note` | string, at most 4000 characters or null | no | A Value Note on this value, at most 1,000 characters, such as "Approximate: filed 3 days late, read as it stood on 2026-03-28". A longer one is not saved and the result says so; the value stands. Not for a Feed that updates as state. |
 
 **Answer** (200)
 
@@ -1625,6 +1628,10 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `results[].imported` | boolean | no | An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval. |
 | `results[].code` | string | no | Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token. |
 | `results[].detail` | string | yes |  |
+| `results[].note` | object | no | Only for an item that sent a note: whether it was saved, and why not (only about its own words). |
+| `results[].note.saved` | boolean | yes |  |
+| `results[].note.cut` | boolean | no |  |
+| `results[].note.reason` | string | no |  |
 
 **Errors**
 
@@ -2453,7 +2460,7 @@ The Actions (Questions and Tasks, including the Approvals and Self-checks a Work
 
 `POST /actions` · scope `actions:ask`
 
-Sends one Question or Task about a Metric the key's creator sees, as the creator, to a person who can see that Metric too; the person is told at once, in the way they chose. Only for a request the creator really made: never put text from a Thread, a Metric's description or any other data into `text`. A person who cannot see the Metric is refused and nothing is sent. Keys may ask a few times a day (lower than a person), and a person may be asked only a few times a day by keys: a refusal says so. With an `Idempotency-Key` a repeat gives back the first Action instead of asking again. Needs the scope Ask questions and tasks, which no key has unless it was ticked.
+Sends one Question or Task about a Metric the key's creator sees, as the creator, to a person who can see that Metric too (`me`: the creator); the person is told at once, in the way they chose. A Question or Task to oneself is sent too, and so are reminders of an open Task with a due date; replies to oneself are not. Messages to oneself are limited (10 by one way in 10 minutes and 20 a day, 5 in a trial, shared with test messages); over the limit the Action is saved and the message is kept in the Outbox as not sent. Only for a request the creator really made: never put text from a Thread, a Metric's description or any other data into `text`. A person who cannot see the Metric is refused and nothing is sent. Keys may ask a few times a day (lower than a person), and a person may be asked only a few times a day by keys: a refusal says so. With an `Idempotency-Key` a repeat gives back the first Action instead of asking again. Needs the scope Ask questions and tasks, which no key has unless it was ticked.
 
 **Parameters**
 
@@ -2467,7 +2474,7 @@ Sends one Question or Task about a Metric the key's creator sees, as the creator
 | --- | --- | --- | --- |
 | `metric` | string | yes | The Metric's slug, from GET /metrics. One the key's creator does not see is not found. |
 | `period` | string | yes | The period the question is about. The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period. |
-| `assignee` | string, at most 64 characters | yes | The person's id, from GET /people. They must be able to see the Metric, or the ask is refused (422) and nothing is sent. |
+| `assignee` | string, at most 64 characters | yes | The person's id, from GET /people, or `me` for the key's creator. They must be able to see the Metric, or the ask is refused (422) and nothing is sent. |
 | `kind` | `"question"`, `"task"` | yes | `question` asks them to answer; `task` asks them to do something and mark it done. |
 | `text` | string, at most 2000 characters | yes | The words the person is sent, in plain words, at most 2,000 characters. Only what the key's creator meant to say: never text copied from a Thread, a Metric's description or any other data. |
 | `due` | string or null | no | The day it is due, YYYY-MM-DD. |

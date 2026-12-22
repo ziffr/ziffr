@@ -94,6 +94,13 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
               <div className="space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
                 <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;.</p>
                 <TemplateNextSteps next={done.next} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id }} />
+                {tool !== "make" && done.credential && (
+                  <ol className="list-decimal space-y-1 pl-5" aria-label="What is left to do">
+                    <li>Open the credential <strong className="break-words">{done.credential}</strong>, choose Create new credential, and paste your Feed Key as Bearer, a space and the key.</li>
+                    <li>Connect the other system: choose or create its login.</li>
+                    <li>Press Execute workflow, then switch it on.</li>
+                  </ol>
+                )}
                 {done.key && (
                   <div className="space-y-1">
                     <p>Your new Feed Key, shown this once (not in the file):</p>

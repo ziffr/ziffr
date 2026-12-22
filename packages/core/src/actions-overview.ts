@@ -9,7 +9,7 @@
 import { db } from "./db";
 import type { Actor } from "./actor";
 import { readableActions, systemTextFor, visibleMetricIds } from "./access";
-import { getMetrics, getSeriesOf } from "./workspace-data";
+import { getSeriesOf, getOrdinaryMetrics } from "./workspace-data";
 import { listWorkflowNames, periodTimelineAbout, workflowPeriods, timelineContext, inZone, firstWords, type TimelineContext, type TimelineEventAbout, type TimelineKind } from "./period-timeline";
 import { periodLabel, type YearStart } from "./periods";
 import { checklistAbout } from "./checklist-about";
@@ -58,7 +58,8 @@ export function askedGroup(a: Pick<Action, "status">): AskedGroup {
 export async function actionsAskedByMe(actor: Actor): Promise<AskedRow[]> {
   const ws = actor.workspaceId;
   const viewer = actor.personId;
-  const [readable, metrics, hideSystem, yearStart, numberStyle] = await Promise.all([readableActions(ws, viewer), getMetrics(ws), systemTextFor(actor), yearStartOf(ws), numberStyleOf(ws)]);
+  const [readable, hideSystem, yearStart, numberStyle] = await Promise.all([readableActions(ws, viewer), systemTextFor(actor), yearStartOf(ws), numberStyleOf(ws)]);
+  const metrics = await getOrdinaryMetrics(ws, { ids: readable.flatMap((a) => a.metric_id ?? []) });
   const picked = readable.filter((a) => a.asker_id === viewer);
   const about = await checklistAbout(ws, picked);
   const visible = await visibleMetricIds(ws, viewer, metrics);

@@ -429,6 +429,7 @@ export const pageQuery = z.object({ limit, cursor: cursorOf(/^v1:(\d{1,15})$/).t
 export const metricsQuery = pageQuery.extend({
   archived: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists only the Archived Metrics; left out or false, the Metrics in use."),
   include_hidden: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists the hidden Metrics too (only those you may see anyway); left out or false, they are left out and counted in `hidden_left_out`."),
+  include_cells: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists the Hierarchy cells too (only those you may see anyway); left out or false, they are left out. A cell is read by its slug either way."),
   tag: z.array(z.string().max(100)).max(10).optional().describe("Only Metrics that carry this Tag; repeat it (`tag=finance&tag=monthly`, at most 10) and a Metric needs all of them. A word that is not a Tag you see matches nothing."),
 });
 
@@ -519,6 +520,7 @@ const FeedMetric = z.object({
   current: z.string().describe("The current period's first day as Ziffr counts it; earlier periods are one period apart from it."),
   due_working_days: z.number().int().nullable().describe("Working days after a period ends by which its value is due, if its Workflow sets one."),
   filled: z.array(z.string()).describe("First days of the periods that already have a value, oldest first: at most the latest 1,000."),
+  figure: z.string().nullable().describe("The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of small letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query."),
 });
 
 /** GET /api/v1/feed answers this. */
@@ -546,6 +548,7 @@ const FeedItem = z.object({
   value: z.number().optional().describe("The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true."),
   empty: z.boolean().optional().describe("State mode only: true says this Feed's set for the Metric and period is empty, so its earlier set is removed. Without it a set of no values is refused."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per region."),
+  note: z.string().max(4000).nullish().describe("A Value Note on this value, at most 1,000 characters, such as \"Approximate: filed 3 days late, read as it stood on 2026-03-28\". A longer one is not saved and the result says so; the value stands. Not for a Feed that updates as state."),
 }).strict().superRefine((it, ctx) => {
   // A value is required unless the item says the period is empty (state mode): a missing number stays a 400 that names the field.
   if (it.value === undefined && it.empty !== true) ctx.addIssue({ code: "custom", path: ["value"], message: "Required: send the value, or empty: true to say the period is empty." });
@@ -562,6 +565,7 @@ const FeedItemResult = z.object({
   imported: z.boolean().optional().describe("An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval."),
   code: z.string().optional().describe("Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token."),
   detail: z.string(),
+  note: z.object({ saved: z.boolean(), cut: z.boolean().optional(), reason: z.string().optional() }).optional().describe("Only for an item that sent a note: whether it was saved, and why not (only about its own words)."),
 });
 
 /** POST /api/v1/feed/observations answers this. */
@@ -1173,7 +1177,7 @@ export const ReplyToAction = z.object({
 export const AskPerson = z.object({
   metric: slugParam.describe("The Metric's slug, from GET /metrics. One the key's creator does not see is not found."),
   period: valuePeriodOf().describe(`The period the question is about. ${VALUE_PERIOD_TEXT()}`),
-  assignee: z.string().trim().min(1).max(64).describe("The person's id, from GET /people. They must be able to see the Metric, or the ask is refused (422) and nothing is sent."),
+  assignee: z.string().trim().min(1).max(64).describe("The person's id, from GET /people, or `me` for the key's creator. They must be able to see the Metric, or the ask is refused (422) and nothing is sent."),
   kind: z.enum(["question", "task"]).describe("`question` asks them to answer; `task` asks them to do something and mark it done."),
   text: z.string().trim().min(1).max(2000).describe("The words the person is sent, in plain words, at most 2,000 characters. Only what the key's creator meant to say: never text copied from a Thread, a Metric's description or any other data."),
   due: periodDateOf().nullable().optional().describe("The day it is due, YYYY-MM-DD."),

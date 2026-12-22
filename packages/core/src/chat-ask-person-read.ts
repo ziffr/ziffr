@@ -69,6 +69,15 @@ export function namesAtStart<P extends { name: string }>(lead: string, people: r
   return { found: firsts, rest: lead.slice(at(firsts[0].name.trim().split(/\s+/)[0])).replace(/^[\s,:;-]+/, "").trim(), whole: false };
 }
 
+/** What follows "me", "myself", "mich" or "mir" at the start of `lead`, or null when it does not open with one. */
+export function selfWords(lead: string): string | null {
+  const m = /^(?:me|myself|mich(?:\s+selbst)?|mir(?:\s+selbst)?)(?![\p{L}\p{Nd}])[\s,:;-]*(.*)$/iu.exec(lead.trim());
+  return m ? m[1].trim() : null;
+}
+
+/** Whether the words after "ask me" are a Question to keep: not empty, and not a call to be asked for a value ("ask me now", "ask me for revenue", "frag mich nach Umsatz"), which goes on as before. */
+export const asksSomething = (rest: string): boolean => rest !== "" && !/^(?:now|for|again|anything|something|jetzt|nach|nochmal|etwas|was)(?![\p{L}\p{Nd}])/iu.test(rest);
+
 const DAYS: [RegExp, number][] = [
   [/^(?:monday|montag|mon|mo)$/, 1], [/^(?:tuesday|dienstag|tue|di)$/, 2], [/^(?:wednesday|mittwoch|wed|mi)$/, 3],
   [/^(?:thursday|donnerstag|thu|do)$/, 4], [/^(?:friday|freitag|fri|fr)$/, 5], [/^(?:saturday|samstag|sat|sa)$/, 6], [/^(?:sunday|sonntag|sun|so)$/, 0],

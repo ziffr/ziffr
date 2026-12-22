@@ -34,7 +34,7 @@ import { EXPORT_METRICS } from "@ziffr/core/metric-values-export";
 import { SPREADSHEET_METRICS, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
 import { QuickLookButton } from "@/components/metric-quick-look";
 import { TagChips } from "@/components/tag-chips";
-import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
+import { metricIdsWithTags, ordinaryTagSight } from "@ziffr/core/tag-sight";
 import { MetricSortSelect } from "@/components/metric-sort-select";
 import { DEFAULT_SORT, reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
 import { FilterMenu, FiltersSheet, Hint } from "@/components/metric-list-controls";
@@ -100,7 +100,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
     demo || sp.show === "archived" ? null : listOfferedForPicker(actor).catch(() => null),
     // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
     demo ? false : spreadsheetLinksOn(actor),
-    tagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all),
+    ordinaryTagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all),
   ]);
   // One source for who may start things: the core's `can`. A Guest sees no button that would be refused.
   const creates = can(actor, "create");

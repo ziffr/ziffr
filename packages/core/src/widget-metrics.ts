@@ -35,3 +35,15 @@ export function widgetMetricIds(ids: number[], settings?: WidgetSettings, depth 
   const all = [...listOf(ids), ...panels, ...pinned, ...seed, ...inLayout];
   return [...new Set(all.map(Number))];
 }
+
+/** The widgets a free layout or a slide document draws, nested ones included, to the same depth: each one's kind and settings.
+ * For what a shape draws without naming it ("all"); what it names is `widgetMetricIds`. */
+export function layoutShapes(settings: unknown, depth = 0): { template: string; settings: WidgetSettings }[] {
+  const store = (settings as { canvas?: { document?: { store?: Record<string, { type?: string; props?: { template?: unknown; settings?: unknown } } | null> } } } | null | undefined)?.canvas?.document?.store;
+  if (depth >= MAX_DEPTH || !store || typeof store !== "object") return [];
+  return Object.values(store).flatMap((r) => {
+    if (r?.type !== "ziffr-widget") return [];
+    const inner = (settingsOf(r.props?.settings) ?? {}) as WidgetSettings;
+    return [{ template: String(r.props?.template), settings: inner }, ...layoutShapes(inner, depth + 1)];
+  });
+}

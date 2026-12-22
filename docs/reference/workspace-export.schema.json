@@ -289,6 +289,10 @@
         "hidden": {
           "type": "boolean",
           "description": "The Metric is hidden from lists (a Hidden Metric): it is left out of lists and pickers and still takes values and can be used in calculations. A display setting, not a permission. Left out when it is not hidden, as in a file written before this existed."
+        },
+        "hierarchyCell": {
+          "type": "boolean",
+          "description": "The Metric is a Hierarchy cell: it is left out of ordinary lists and reads and loaded only where a Hierarchy or its own people ask for it. A display and load setting, not a permission. Left out when it is not one, as in a file written before this existed."
         }
       },
       "required": [

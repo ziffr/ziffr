@@ -881,7 +881,7 @@ To make a key, type a **Key name** (such as "Nightly run"; if you leave it empty
 
 Only Owners and Admins see Feed Keys and their Access Logs.
 
-To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** on the page after [Choose parts yourself](19-starter-kits.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow.
+To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** on the page after [Choose parts yourself](19-starter-kits.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow. The file arrives preconfigured: Ziffr's address and, on each step that talks to Ziffr, an empty credential named for the Feed (**Ziffr Feed Key:** and the Feed's name), plus a note called **Start here** with the three things left (paste the Feed Key into that credential once, connect the other system, press **Execute workflow**). It holds no list of Metrics and never the key.
 
 ## Webhooks
 

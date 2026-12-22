@@ -161,3 +161,16 @@ export function assertSameWorkspace(actor: Actor, ...rows: ({ workspace_id: stri
 export function assertCan(actor: Actor, capability: Capability): void {
   if (!can(actor, capability)) throw new Forbidden(`Your role cannot ${capability.replace("-", " ")}.`);
 }
+
+declare const lineageMark: unique symbol;
+
+/** The party that reads where a Metric is used, across the Workspaces of one Organisation (GLOSSARY: Where used; spec 0120). It is no
+ * person: no sign-in, Access Key, role or invitation can produce one. Only `gatherFlow` makes it, for one call, and what it reads is cut
+ * to the person by `metricFlow` before anything leaves the core. */
+export type LineageReader = {
+  readonly [lineageMark]: true;
+  readonly metricId: number;
+  readonly workspaceId: string;
+  /** The Workspaces that may be read: the Metric's own and the others of its Organisation, never one outside it. */
+  readonly workspaces: ReadonlySet<string>;
+};

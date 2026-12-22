@@ -158,7 +158,7 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
 }
 
 /** What is wrong with a note's own words, for a sender who may be told nothing about the period. */
-function ownNoteProblem(words: unknown): string {
+export function ownNoteProblem(words: unknown): string {
   const cleaned = cleanNote(words, "refuse");
   return "problem" in cleaned ? cleaned.problem : "The note could not be saved. The value stands.";
 }

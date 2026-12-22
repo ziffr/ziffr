@@ -26,7 +26,7 @@ import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { LAST_NOTE_MAX } from "./value-notes";
 import { firstSentence } from "./goal-tile";
 import { isPast, noteEntries, noteThreads } from "./value-note-store";
-import { getMetrics, getObservation, getSeriesOf, heldPeriods } from "./workspace-data";
+import { getObservation, getSeriesOf, heldPeriods, getOrdinaryMetrics, getMetrics } from "./workspace-data";
 import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
 import { peopleIn, peopleToHide } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
@@ -104,7 +104,7 @@ export async function connectorsView(actor: Actor) {
   const opened = await openRows("deliveries", ws, deliveries);
   // An Alert message (GLOSSARY: Alert) about a Metric the person can no longer see disappears from the Outbox too:
   // its subject, its text and a "not sent" reason would each confirm the Metric (AGENTS.md rule 3).
-  const about = opened.some((d) => d.alert_metric_id || d.heads_up_metric_a) ? await getMetrics(ws) : [];
+  const about = opened.some((d) => d.alert_metric_id || d.heads_up_metric_a) ? await getOrdinaryMetrics(ws, { ids: opened.flatMap((d) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b]).filter((id): id is number => typeof id === "number") }) : [];
   const alertMetrics = about.length ? await visibleMetricIds(ws, actor.personId, about) : new Set<number>();
   // A message that quotes a Total stays listed only while they may still read what it quotes (mayReadMessage).
   const mayRead = (d: (typeof opened)[number]) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b].every((id) => {
@@ -157,7 +157,8 @@ export async function sourcesView(actor: Actor) {
   const shown = (await openRows("intake_log", ws, log)).map((l) => (!l.token_code || mine.has(l.token_code) ? l : { ...l, token_code: null, sender: viaCode(l.source) ? "" : l.sender }));
   // The names of Metrics the page shows next to a line: only Metrics this person sees (their own, Shared, through a Group),
   // never the Workspace's whole list; a line about one they cannot see, or no longer see, shows no name.
-  const all = await getMetrics(ws);
+  // Hierarchy cells only where the person submits to them (spec 0131).
+  const all = await getOrdinaryMetrics(ws, { submits: actor.personId });
   const seen = await visibleMetricIds(ws, actor.personId, all);
   const metrics = all.filter((m) => seen.has(m.id)).map((m) => ({ id: m.id, name: String(m.name), sources: m.sources as string[] }));
   return { prompts: (await openRows("prompts", ws, asked)).reverse(), log: shown.reverse(), tokens: own ?? [], metrics };
@@ -408,7 +409,7 @@ export async function actionThread(actor: Actor, id: number) {
   const hideSystem = await systemTextFor(actor);
   const [shown] = await withoutHeldFigures(ws, actor.personId, actor.role, [opened]);
   const action = { ...withoutRound(shown), question: hideSystem(shown.question, Boolean(shown.purpose)) } as Action;
-  const [groups, metrics] = await Promise.all([getGroups(ws), getMetrics(ws)]);
+  const [groups, metrics] = await Promise.all([getGroups(ws), getOrdinaryMetrics(ws, { ids: action.metric_id === null ? [] : [action.metric_id] })]);
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   const can = threadReader(actor.personId, groups, (m) => metrics.find((x) => x.id === m)?.owner_id, ws, visible, actor.role);
   if (!can(action as Action & { workspace_id: string })) return null;

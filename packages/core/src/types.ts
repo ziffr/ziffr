@@ -89,6 +89,8 @@ export type Metric = MetricDescription & {
   archived_at?: string | null;
   /** Hidden Metric (spec 0119): left out of lists and pickers, still calculated and asked for. */
   hidden_from_lists?: boolean | null;
+  /** The Metric is a Hierarchy cell (spec 0131). */
+  hierarchy_cell?: boolean;
   /** The Retention in force and one confirmed but not yet started, as stored (GLOSSARY: Retention). Only rows read from
    * the database whole carry them; `normalizeMetric` drops them, and `retentionFor` (retention-setting.ts) reads them. */
   retention?: unknown;
