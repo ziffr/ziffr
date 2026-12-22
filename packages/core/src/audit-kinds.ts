@@ -63,6 +63,7 @@ export const AUDIT_KINDS = {
   "feed.update_mode_changed": "changed how the Feed updates",
   "feed.wins_over_people_changed": "changed whether the Feed wins over other channels",
   "feed.deleted": "deleted the Feed",
+  "feed.figure_set": "set the figure a Feed brings in for a Metric of",
   "feed.key_created": "created a Feed Key for",
   "feed.key_revoked": "revoked a Feed Key of",
   "feed.template_downloaded": "downloaded an automation template for",

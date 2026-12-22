@@ -326,6 +326,8 @@ export type FeedMetric = {
   due_working_days: number | null;
   /** First days of the periods that already have a value, oldest first. */
   filled: string[];
+  /** The figure of the other system this Feed brings in for the Metric, as set under Who submits, or null. A lookup key and data: never paste it into a query. */
+  figure: string | null;
 };
 
 /** The Feed a Feed Key acts for, the month the workspace's year starts in, and its Metrics. */

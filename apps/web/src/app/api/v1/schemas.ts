@@ -519,6 +519,7 @@ const FeedMetric = z.object({
   current: z.string().describe("The current period's first day as Ziffr counts it; earlier periods are one period apart from it."),
   due_working_days: z.number().int().nullable().describe("Working days after a period ends by which its value is due, if its Workflow sets one."),
   filled: z.array(z.string()).describe("First days of the periods that already have a value, oldest first: at most the latest 1,000."),
+  figure: z.string().nullable().describe("The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of small letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query."),
 });
 
 /** GET /api/v1/feed answers this. */
