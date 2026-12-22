@@ -47,7 +47,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const READ_FAILED = "Scheduled Exports could not be read. Try again in a moment.";
 const SAVE_FAILED = "The Scheduled Export could not be saved. Try again in a moment.";
 
-function assertManages(actor: Actor): void {
+/** Only a person who is an Owner or Admin, never an Access Key, never in the demo. */
+export function assertManagesExports(actor: Actor): void {
   if ((actor as { key?: unknown }).key) throw new Forbidden("Scheduled Exports are set up by a person in Ziffr, not with an Access Key.");
   if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins set up Scheduled Exports.");
   refuseInDemo(actor);
@@ -90,25 +91,35 @@ function clean(input: unknown): Clean {
   return { name, metricIds, tagIds, schedule, timeZone: i.timeZone, format: i.format, webhookId: webhookId as string | null };
 }
 
+/** Which of these Metrics of a Workspace every Member sees: shared with the Everyone Group, not Archived and not calculated over
+ * offered numbers that may not go beyond members. One rule for choosing a Metric and for every Export Run. Fails closed. */
+export async function seenByEveryMember(ws: string, metrics: readonly Metric[]): Promise<Set<number>> {
+  if (!metrics.length) return new Set();
+  const groups = await db().from("groups").select("id, everyone, workspace_id").eq("workspace_id", ws).eq("everyone", true);
+  if (groups.error) throw new Error(READ_FAILED);
+  const everyone = (groups.data ?? []).map((g) => g.id as number);
+  if (!everyone.length) return new Set();
+  const asGroups = (groups.data ?? []).map((g) => ({ ...g, members: [] })) as never;
+  const shares: Record<string, unknown>[] = [];
+  for (let at = 0; at < metrics.length; at += OFFERED_AT_ONCE) {
+    const read = await db().from("shares").select("object_type, object_id, group_id, workspace_id").eq("workspace_id", ws).eq("object_type", "metric").in("group_id", everyone).in("object_id", metrics.slice(at, at + OFFERED_AT_ONCE).map((m) => m.id));
+    if (read.error) throw new Error(READ_FAILED);
+    shares.push(...((read.data ?? []) as Record<string, unknown>[]));
+  }
+  const hidden = await hiddenFromOutsiders(ws, metrics);
+  return new Set(metrics.filter((m) => !m.archived_at && !hidden.has(m.id) && metricSeenByEveryone(ws, m.id, asGroups, shares as never)).map((m) => m.id));
+}
+
 /** Refuses Metrics that not every Member sees: the Workspace's own must be shared with the Everyone Group, not Archived and not
  * calculated over offered numbers that may not go beyond members; any other id must be an Offered Metric with Beyond members on. */
 async function assertExportableMetrics(actor: Actor, ids: number[]): Promise<void> {
   if (!ids.length) return;
   const ws = actor.workspaceId;
-  const [own, groups] = await Promise.all([
-    db().from("metrics").select("*").eq("workspace_id", ws).in("id", ids),
-    db().from("groups").select("id, everyone, workspace_id").eq("workspace_id", ws).eq("everyone", true),
-  ]);
-  if (own.error || groups.error) throw new Error(READ_FAILED);
+  const own = await db().from("metrics").select("*").eq("workspace_id", ws).in("id", ids);
+  if (own.error) throw new Error(READ_FAILED);
   const metrics = (own.data ?? []) as Metric[];
-  const everyone = (groups.data ?? []).map((g) => g.id as number);
-  const shares = metrics.length && everyone.length
-    ? await db().from("shares").select("object_type, object_id, group_id, workspace_id").eq("workspace_id", ws).eq("object_type", "metric").in("group_id", everyone).in("object_id", metrics.map((m) => m.id))
-    : { data: [], error: null };
-  if (shares.error) throw new Error(READ_FAILED);
-  const asGroups = (groups.data ?? []).map((g) => ({ ...g, members: [] })) as never;
-  if (metrics.some((m) => m.archived_at || !metricSeenByEveryone(ws, m.id, asGroups, (shares.data ?? []) as never))) throw new Forbidden(NO_METRIC);
-  if ((await hiddenFromOutsiders(ws, metrics)).size) throw new Forbidden(NO_METRIC);
+  const seen = await seenByEveryMember(ws, metrics);
+  if (metrics.some((m) => !seen.has(m.id))) throw new Forbidden(NO_METRIC);
   const rest = ids.filter((id) => !metrics.some((m) => m.id === id));
   if (!rest.length) return;
   if (!(await offersAreOn())) throw new Forbidden(NO_METRIC);
@@ -147,8 +158,9 @@ async function chosen(ws: string, table: "scheduled_export_metrics" | "scheduled
   }
 }
 
-/** The Scheduled Exports of one Workspace (all, or the one with this id), oldest first. */
-async function read(ws: string, id?: string): Promise<ScheduledExport[]> {
+/** The Scheduled Exports of one Workspace (all, or the one with this id), oldest first. Asks nobody: for the functions here and
+ * for the Export Run, which is nobody's (spec 0132). Never hand its answer to a person without `assertManagesExports`. */
+export async function storedScheduledExports(ws: string, id?: string): Promise<ScheduledExport[]> {
   let query = db().from("scheduled_exports").select("*").eq("workspace_id", ws);
   if (id) query = query.eq("id", id);
   const rows = await query.order("created_at").order("id");
@@ -168,20 +180,20 @@ async function read(ws: string, id?: string): Promise<ScheduledExport[]> {
 
 async function find(actor: Actor, id: unknown): Promise<ScheduledExport> {
   if (!isUuid(id)) throw new Forbidden(NOT_FOUND);
-  const [found] = await read(actor.workspaceId, id as string);
+  const [found] = await storedScheduledExports(actor.workspaceId, id as string);
   if (!found) throw new Forbidden(NOT_FOUND);
   return found;
 }
 
 /** The Workspace's Scheduled Exports, for its Owners and Admins. */
 export async function listScheduledExports(actor: Actor): Promise<ScheduledExport[]> {
-  assertManages(actor);
-  return read(actor.workspaceId);
+  assertManagesExports(actor);
+  return storedScheduledExports(actor.workspaceId);
 }
 
 /** One Scheduled Export of the Workspace, for its Owners and Admins. */
 export async function getScheduledExport(actor: Actor, id: string): Promise<ScheduledExport> {
-  assertManages(actor);
+  assertManagesExports(actor);
   return find(actor, id);
 }
 
@@ -189,7 +201,7 @@ const facts = (c: Clean) => ({ format: c.format, metrics: c.metricIds.length, ta
 
 /** Makes a Scheduled Export (at most 10 per Workspace) and answers its id. */
 export async function createScheduledExport(actor: Actor, input: ScheduledExportInput): Promise<{ id: string }> {
-  assertManages(actor);
+  assertManagesExports(actor);
   await assertMayLeave(actor.workspaceId, "webhook");
   const c = clean(input);
   await assertExportableMetrics(actor, c.metricIds);
@@ -210,7 +222,7 @@ export async function createScheduledExport(actor: Actor, input: ScheduledExport
 /** Changes the fields given; the others stay. A Metric already chosen may stay though not every Member sees it any more (every
  * run leaves it out); a newly chosen one must pass as on creation. */
 export async function updateScheduledExport(actor: Actor, id: string, patch: Partial<ScheduledExportInput>): Promise<void> {
-  assertManages(actor);
+  assertManagesExports(actor);
   await assertMayLeave(actor.workspaceId, "webhook");
   const before = await find(actor, id);
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw new Forbidden("Say what changes.");
@@ -235,7 +247,7 @@ export async function updateScheduledExport(actor: Actor, id: string, patch: Par
 
 /** Deletes a Scheduled Export of the Workspace. */
 export async function deleteScheduledExport(actor: Actor, id: string): Promise<void> {
-  assertManages(actor);
+  assertManagesExports(actor);
   const before = await find(actor, id);
   const { data, error } = await db().from("scheduled_exports").delete().eq("id", before.id).eq("workspace_id", actor.workspaceId).select("id");
   if (error) throw new Error("The Scheduled Export could not be deleted. Try again in a moment.");
