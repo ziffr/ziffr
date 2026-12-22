@@ -312,7 +312,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
   async function scheduledExports(): Promise<void> {
     const { count, error } = await db().from("scheduled_exports").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
     if (error) throw new Error("The Scheduled Exports could not be counted.");
-    if (count) skip("Scheduled Exports", `${count} Scheduled Export${count === 1 ? "" : "s"}`, "Stay behind: Scheduled Exports are not carried; set them up again.");
+    if (count) skip("Scheduled Exports", `${count} Scheduled Export${count === 1 ? "" : "s"}`, "Stay behind: Scheduled Exports and their storage logins are not carried; set them up again.");
   }
 
   await scheduledExports();

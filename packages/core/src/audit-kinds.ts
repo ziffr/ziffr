@@ -299,6 +299,9 @@ export const AUDIT_KINDS = {
   "scheduled_export.created": "made the Scheduled Export",
   "scheduled_export.changed": "changed the Scheduled Export",
   "scheduled_export.deleted": "deleted the Scheduled Export",
+  "scheduled_export.destination_set": "set where a Scheduled Export sends its files",
+  "scheduled_export.destination_removed": "removed the destination of the Scheduled Export",
+  "scheduled_export.destination_tested": "tested the destination of the Scheduled Export",
   "scheduled_export.run_now": "ran the Scheduled Export",
   "scheduled_export.file_read": "read a file of the Scheduled Export",
 } as const;
