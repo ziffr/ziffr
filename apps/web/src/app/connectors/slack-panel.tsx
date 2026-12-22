@@ -14,6 +14,18 @@ import type { SlackConnectionView } from "@ziffr/core/slack-connection";
 import { ChannelRow, QUIET, TAP, type ChannelHead } from "./channel-row";
 import { SetupGuide } from "./channels";
 
+/** Slack's own four-colour mark, as Slack's brand guidelines show it beside "Add to Slack"; decorative, the button's text says it. */
+function SlackMark() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 123 123" className="size-4 shrink-0">
+      <path fill="#E01E5A" d="M25.8 77.6c0 7.1-5.8 12.9-12.9 12.9S0 84.7 0 77.6s5.8-12.9 12.9-12.9h12.9v12.9zm6.5 0c0-7.1 5.8-12.9 12.9-12.9s12.9 5.8 12.9 12.9v32.3c0 7.1-5.8 12.9-12.9 12.9s-12.9-5.8-12.9-12.9V77.6z" />
+      <path fill="#36C5F0" d="M45.2 25.8c-7.1 0-12.9-5.8-12.9-12.9S38.1 0 45.2 0s12.9 5.8 12.9 12.9v12.9H45.2zm0 6.5c7.1 0 12.9 5.8 12.9 12.9s-5.8 12.9-12.9 12.9H12.9C5.8 58.1 0 52.3 0 45.2s5.8-12.9 12.9-12.9h32.3z" />
+      <path fill="#2EB67D" d="M97 45.2c0-7.1 5.8-12.9 12.9-12.9s12.9 5.8 12.9 12.9-5.8 12.9-12.9 12.9H97V45.2zm-6.5 0c0 7.1-5.8 12.9-12.9 12.9s-12.9-5.8-12.9-12.9V12.9C64.7 5.8 70.5 0 77.6 0s12.9 5.8 12.9 12.9v32.3z" />
+      <path fill="#ECB22E" d="M77.6 97c7.1 0 12.9 5.8 12.9 12.9s-5.8 12.9-12.9 12.9-12.9-5.8-12.9-12.9V97h12.9zm0-6.5c-7.1 0-12.9-5.8-12.9-12.9s5.8-12.9 12.9-12.9h32.3c7.1 0 12.9 5.8 12.9 12.9s-5.8 12.9-12.9 12.9H77.6z" />
+    </svg>
+  );
+}
+
 /** Connect, disconnect and link Slack. `link` is how the viewer is known there; `stopped`, whether they stopped
  * Prompts and reminders on Slack; `notice`, what "Add to Slack" did; `holder`, the person's own Workspace that already has that Slack workspace. */
 export function SlackPanel({ connection, link, stopped, notice, holder, organisation, head }: { connection: SlackConnectionView; link: "code" | "email" | null; stopped: boolean; notice?: string; holder?: { id: string; name: string }; organisation?: { name: string }; head: ChannelHead }) {
@@ -63,7 +75,7 @@ export function SlackPanel({ connection, link, stopped, notice, holder, organisa
       <p>Until it is connected, messages by Slack stay in the Outbox.{mayConnect ? "" : org ? " An Organisation Admin can connect it for all Workspaces of your organisation." : " An Owner or Admin can connect it."}</p>
       {mayConnect && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <AnsweredForm action={connectSlack}><Button type="submit" className={TAP} disabled={pending}>Add to Slack</Button></AnsweredForm>
+          <AnsweredForm action={connectSlack}><Button type="submit" className={`${TAP} gap-2`} disabled={pending}><SlackMark />Add to Slack</Button></AnsweredForm>
           <SetupGuide id="slack" label="Slack" />
         </div>
       )}
