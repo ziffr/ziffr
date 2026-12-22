@@ -578,7 +578,8 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
 
 function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: { kind: ActionKind; setKind: (k: ActionKind) => void; metric: CanvasData["metrics"][number]; data: CanvasData; initialPeriod: string | null; row: string | null; onDone: (id: number, who: string) => void }) {
   const pts = [...(data.series[metric.slug] ?? [])].reverse();
-  const candidates = data.people.filter((p) => p.id !== data.viewer && !p.contact); // Contacts are not asked in threads
+  // Oneself is offered too, last. Contacts are not asked in threads.
+  const candidates = [...data.people.filter((p) => p.id !== data.viewer && !p.contact), ...data.people.filter((p) => p.id === data.viewer)];
   // Only people who can see the Metric are offered: the core refuses asking anyone else, so the list never invites it.
   const [seeing, setSeeing] = useState<Set<string> | null>(null);
   useEffect(() => { void peopleWhoSee(metric.id, candidates.map((p) => p.id)).then((ids) => setSeeing(new Set(ids)), () => setSeeing(new Set())); }, [metric.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -587,6 +588,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   // Default recipient: whoever reports the metric, else its owner.
   const preferred = [...(data.submitters[metric.id] ?? []), metric.owner_id].find((id) => id !== data.viewer);
   const [chosen, setAssignee] = useState(preferred ?? others[0]?.id);
+  const toMe = (id: string | undefined) => id !== undefined && id === data.viewer;
   const assignee = others.some((p) => p.id === chosen) ? chosen : others[0]?.id;
   const draft = (p: string) => {
     const label = periodLabel(p, metric.period, data.yearStart);
@@ -612,7 +614,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
         start(async () => {
           const id = await assignInPlace({ metricId: metric.id, period, assigneeId: assignee!, kind, text, due: kind === "task" ? due : null, breakdownLabel: row, via: via || null, readGroupId: readers ? Number(readers) : null });
           if (told(id, kind === "task" ? "No Task assigned" : "No Question asked")) return;
-          onDone(id, others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "");
+          onDone(id, toMe(assignee) ? "you" : others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "");
         });
       }}
     >
@@ -631,7 +633,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
         <Field className="gap-1">
           <FieldLabel htmlFor={`${fieldId}-who`}>{kind === "task" ? "Assign to" : "Ask"}</FieldLabel>
           <NativeSelect id={`${fieldId}-who`} value={assignee} onChange={(e) => setAssignee(e.target.value)} className="w-full">
-            {others.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name.split(" ")[0]}</NativeSelectOption>)}
+            {others.map((p) => <NativeSelectOption key={p.id} value={p.id}>{toMe(p.id) ? "Me" : p.name.split(" ")[0]}</NativeSelectOption>)}
           </NativeSelect>
         </Field>
       </div>
@@ -653,7 +655,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
         <Field className="gap-1">
           <FieldLabel htmlFor={`${fieldId}-via`}>Send via</FieldLabel>
           <NativeSelect id={`${fieldId}-via`} value={via} onChange={(e) => setVia(e.target.value as ConnectorId | "")} className="w-full">
-            <NativeSelectOption value="">{others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}&rsquo;s choice</NativeSelectOption>
+            <NativeSelectOption value="">{toMe(assignee) ? "My choice" : `${others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "Their"}’s choice`}</NativeSelectOption>
             {/* Teams is not among the ways picked for one message here (spec 0076). */}
             {(data.ticketsOffered ? CONNECTOR_IDS : CHOOSABLE_CONNECTOR_IDS).filter((c) => c !== "teams").map((c) => <NativeSelectOption key={c} value={c}>{CONNECTORS[c].label}</NativeSelectOption>)}
           </NativeSelect>

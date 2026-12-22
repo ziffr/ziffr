@@ -26,6 +26,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `saveLayout` (dashboards.ts): the dashboard canvas
 - `createTotal` (total-changes.ts): a Total is made on the new-Metric page in the app (spec 0058); a program reads its values through the API
+- `setMetricCells` (metric-cells.ts): marks a Metric as a Hierarchy cell (spec 0131); the Hierarchy makes its own cells, a program never marks one by hand
+- `ordinaryTagSight` (tag-sight.ts): what a person may see of the ordinary Metrics, for the Metrics list in the app; a read, a program asks the API for its list of Metrics
 - `addTotalPart` (total-changes.ts): what a Total adds up is changed on its page in the app, where a person confirms what others learn (spec 0058)
 - `setTotalPartPeriods` (total-changes.ts): ending a Metric's counting in a Total, on its page or when it is archived in the app (spec 0058)
 - `removeTotalPart` (total-changes.ts): taking a Metric out of a Total changes past totals; a person does it at the screen (spec 0058)
@@ -639,6 +641,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 
 Reads for a screen that also note that something was seen or logged; the API has its own reads.
 
+- `metricFlow` (metric-flow.ts): Where used (spec 0120), a chart drawn on a Metric's page for the person who is signed in; a key gets nothing from it
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules

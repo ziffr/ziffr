@@ -389,7 +389,7 @@ Where the Metric has [Planned values](#the-targets-tab) for periods after its la
 
 | Option | What it does |
 | --- | --- |
-| **Assign to** | The colleague who should answer. Contacts are not listed. The first other person is suggested. |
+| **Assign to** | The colleague who should answer, or **Me** for yourself (see [Asking yourself](15-actions.md#asking-yourself)). Contacts are not listed. The first other person is suggested. |
 | The question | Filled in for you, such as "Why is cost so high in March?" when the value is off target. Change it as you like. |
 | **Assign Action** | Sends the **Question** and opens its page, where the **Thread** continues. |
 

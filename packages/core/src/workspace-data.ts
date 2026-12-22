@@ -9,7 +9,7 @@ import { buildSeries, widenedWindow } from "./series";
 import { yearStartOf } from "./fiscal-year";
 import { workspaceToday } from "./workspace-clock";
 import { withheldDerived } from "./derived-owner";
-import { asTotals, totalParts } from "./total-parts";
+import { asTotals, readParts, totalParts } from "./total-parts";
 import type { TotalsRead, TotalsReader } from "./totals";
 import { normalizeMetric } from "./metric-row";
 import { nestRows } from "./breakdown-parts";
@@ -41,14 +41,65 @@ export async function mustRead<T>(page: PromiseLike<{ data: T[] | null; error: u
   return read;
 }
 
-/** The Metrics of a workspace. */
+/** Every Metric of a workspace, Hierarchy cells too: for records, jobs and writes. A list a person or program reads
+ * takes getOrdinaryMetrics. Read page by page: with cells a Workspace passes the database's row limit. */
 export async function getMetrics(ws: string): Promise<Metric[]> {
-  const { data } = await db().from("metrics").select("*").eq("workspace_id", ws).order("id");
-  // A description is sealed with the Workspace Key (spec 0028) and read opened.
-  // A Total is given a formula that names its parts, so every rule for a calculated Metric holds for it too.
-  const rows = await asTotals(ws, await openRows("metrics", ws, data));
-  const withheld = await withheldDerived(ws, rows);
-  return rows.map((m) => (withheld.has(m.id) ? { ...normalizeMetric(m), inputs_withheld: true } : normalizeMetric(m)));
+  return loadedMetrics(ws, await allRows<MetricRow>((from, to) => db().from("metrics").select("*").eq("workspace_id", ws).order("id").range(from, to)));
+}
+
+/** Which Hierarchy cells a read of ordinary Metrics brings as well (spec 0131): those with these ids or slugs, and
+ * those a person submits to or stands in for (their own values due, asked and recorded) and those a person owns. */
+export type CellAsk = { ids?: readonly number[]; slugs?: readonly string[]; submits?: string; owns?: string };
+
+type MetricRow = { id: number; slug: string; total_targets?: string | null; formula?: string | null } & Record<string, unknown>;
+
+// A slug comes from an address: one holding what a filter could read as syntax names no Metric and is dropped.
+const PLAIN_SLUG = /^[^",()\\]{1,200}$/;
+const CHUNK = 200;
+// A read that failed must not pass for a Workspace without Metrics or a person with nothing due.
+const UNREAD = "The Metrics could not be read.";
+
+/** The Metrics of a workspace without Hierarchy cells, plus the cells asked for. A cell not asked for is neither
+ * loaded nor opened (spec 0131). What a loaded Total counts or a loaded formula names comes with it, cell or not, so
+ * no number is worked out from part of its inputs. This narrows what is read, never what a person may see: that stays
+ * with visibleMetricIds. */
+export async function getOrdinaryMetrics(ws: string, ask: CellAsk = {}): Promise<Metric[]> {
+  const rows = new Map<number, MetricRow>();
+  const keep = (found: MetricRow[] | null) => { for (const m of found ?? []) rows.set(m.id, m); };
+  keep(await allRows<MetricRow>((from, to) => mustRead(db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_cell", false).order("id").range(from, to), UNREAD)));
+  const add = async (column: "id" | "slug", wanted: readonly (number | string)[]) => {
+    const have = new Set([...rows.values()].map((m) => m[column]));
+    const missing = [...new Set(wanted)].filter((v) => !have.has(v));
+    for (let i = 0; i < missing.length; i += CHUNK) keep((await mustRead(db().from("metrics").select("*").eq("workspace_id", ws).in(column, missing.slice(i, i + CHUNK)), UNREAD)).data as MetricRow[] | null);
+  };
+  // The person's own links on cells, and those of others that name them as Stand-in: two reads, so no filter is built from a string.
+  const linked = async (column: "submitter_id" | "stand_in_id") => ask.submits === undefined ? [] : allRows<{ metric_id: number }>((from, to) =>
+    mustRead(db().from("tokens").select("metric_id, metrics!inner(workspace_id, hierarchy_cell)").eq(column, ask.submits!).eq("metrics.workspace_id", ws).eq("metrics.hierarchy_cell", true).order("code").range(from, to), UNREAD));
+  const [submitted, standing, owned] = await Promise.all([linked("submitter_id"), linked("stand_in_id"),
+    ask.owns === undefined ? [] : allRows<{ id: number }>((from, to) =>
+      mustRead(db().from("metrics").select("id").eq("workspace_id", ws).eq("owner_id", ask.owns!).eq("hierarchy_cell", true).order("id").range(from, to), UNREAD))]);
+  await add("id", [...(ask.ids ?? []).filter((id) => Number.isSafeInteger(id)), ...[...submitted, ...standing].map((t) => t.metric_id), ...owned.map((m) => m.id)]);
+  await add("slug", (ask.slugs ?? []).filter((s) => PLAIN_SLUG.test(s)));
+  // Inputs can have inputs: go round until nothing new is named. Each round only asks for what is not loaded.
+  for (let size = -1; size !== rows.size; ) {
+    size = rows.size;
+    const loaded = [...rows.values()];
+    const totals = loaded.filter((m) => m.total_targets);
+    if (totals.length) {
+      const parts = await readParts(ws);
+      await add("id", totals.flatMap((t) => (parts[t.id] ?? []).map((p) => p.part)));
+    }
+    await add("slug", loaded.flatMap((m) => (m.formula ? formulaInputs(m.formula) : [])).filter((s) => PLAIN_SLUG.test(s)));
+  }
+  return loadedMetrics(ws, [...rows.values()].sort((a, b) => a.id - b.id));
+}
+
+// A description is sealed with the Workspace Key (spec 0028) and read opened. A Total is given a formula that names its
+// parts, so every rule for a calculated Metric holds for it too.
+async function loadedMetrics(ws: string, data: MetricRow[]): Promise<Metric[]> {
+  const rows = await asTotals(ws, (await openRows("metrics", ws, data)) as unknown as Parameters<typeof asTotals>[1]);
+  const withheld = await withheldDerived(ws, rows as unknown as Parameters<typeof withheldDerived>[1]);
+  return (rows as unknown as Parameters<typeof normalizeMetric>[0][]).map((m) => (withheld.has((m as unknown as Metric).id) ? { ...normalizeMetric(m), inputs_withheld: true } : normalizeMetric(m)));
 }
 
 /** A stored value with its numbers as numbers (the database sends numeric columns as text or JSON numbers). Values are
@@ -171,8 +222,8 @@ const TARGETS_UNREAD = "Targets could not be read. Try again in a moment.";
  * lists; the inputs of Derived Metrics are then still read in full, so a derived series ends as it would otherwise.
  * With `slugs`, every Metric still comes back but only those named and what they are computed from have a series (and
  * targets and Condensed Values), so one Metric's page does not read the values of all the others. */
-export async function getAllSeries(ws: string, opts: { points?: number; reader?: TotalsReader; slugs?: readonly string[] } = {}) {
-  const metrics = await getMetrics(ws);
+export async function getAllSeries(ws: string, opts: { points?: number; reader?: TotalsReader; slugs?: readonly string[]; ids?: readonly number[] } = {}) {
+  const metrics = await getOrdinaryMetrics(ws, { slugs: opts.slugs, ids: opts.ids });
   // Slugs come from an address: they are only matched against the Metrics read here, never put in a filter.
   const only = opts.slugs && withInputs(metrics, metrics.filter((m) => opts.slugs!.includes(m.slug)).map((m) => m.id));
   const targets = await formulaTargets(ws, metrics, only ?? metrics.map((m) => m.id));
@@ -183,7 +234,7 @@ export async function getAllSeries(ws: string, opts: { points?: number; reader?:
   const yearStart = await yearStartOf(ws);
   const today = await workspaceToday(ws);
   if (only) return { metrics, series: await seriesOnly(ws, metrics, only, targets, yearStart, today, totals), targets, condensed };
-  if (!opts.points) return { metrics, series: buildSeries(metrics, await getLatestObservations(ws), targets, totals, yearStart, today), targets, condensed };
+  if (!opts.points) return { metrics, series: buildSeries(metrics, await getLatestObservations(ws, { metricIds: metrics.map((m) => m.id) }), targets, totals, yearStart, today), targets, condensed };
   const inputs = new Set(withInputs(metrics, metrics.filter((m) => m.formula).map((m) => m.id)));
   const rest = metrics.filter((m) => !m.formula && !inputs.has(m.id)).map((m) => m.id);
   const [recent, full] = await Promise.all([

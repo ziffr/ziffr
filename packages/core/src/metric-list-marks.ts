@@ -14,7 +14,7 @@ import { peopleFor, readableActions, visibleMetricIds } from "./access";
 import { firstName } from "./metric-list-words";
 import { othersValuesDue, schedule, type OthersDue, type Schedule } from "./schedule";
 import { calendarSpan } from "./schedule-calendar";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
 
 /** How many days ahead a value due still shows "Due {date}"; the same reach as Home's list. */
@@ -34,7 +34,7 @@ export async function metricListMarks(actor: Actor, now = new Date(), sharedSche
   const { timeZone, weekStart } = await workspaceClock(actor);
   const today = localTime(now, timeZone).day;
   const last = format(addDays(parseISO(today), DAYS_AHEAD - 1), "yyyy-MM-dd");
-  const all = await getMetrics(ws);
+  const all = await getOrdinaryMetrics(ws);
   const seen = await visibleMetricIds(ws, actor.personId, all);
   // `all` and `seen` are read once and handed to the others' read, which would otherwise read them again.
   const [s, readable, others] = await Promise.all([sharedSchedule ? sharedSchedule(actor) : schedule(actor, calendarSpan(today, weekStart), now), readableActions(ws, actor.personId), othersValuesDue(actor, DAYS_AHEAD, now, { all, seen })]);

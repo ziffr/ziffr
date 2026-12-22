@@ -194,7 +194,9 @@ export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source
   // A Guest asks nobody, the Metric must be one the creator sees (a missing one and a hidden one answer the same, after the same work), and the
   // assignee must be in the Workspace and see it: all by the one helper the retry uses too.
   const ws = actor.workspaceId;
-  const metric = await assertMayAsk(actor, { slug: String(input.metric) }, String(input.assignee));
+  // "me" is the key's creator: an assistant is not told which of the people the user is.
+  const assigneeId = input.assignee === "me" ? actor.personId : String(input.assignee);
+  const metric = await assertMayAsk(actor, { slug: String(input.metric) }, assigneeId);
   const kind = input.kind;
   if (kind !== "question" && kind !== "task") throw new ActionRefused("Say whether this is a question or a task.");
   // Control and invisible characters (bidi overrides, zero-width marks) never reach the person, and links in the words are broken.
@@ -217,7 +219,7 @@ export async function askWithKey(actor: KeyActor, input: AskWithKeyInput, source
   const viaLabel = creator.viaLabel;
   let id: number | undefined;
   try {
-    await ask(creator, { metricId: metric.id, period, assigneeId: String(input.assignee), kind, text, due }, { source, viaLabel, reservedId, onSaved: async (saved) => { id = saved; await onSaved?.(saved); } });
+    await ask(creator, { metricId: metric.id, period, assigneeId, kind, text, due }, { source, viaLabel, reservedId, onSaved: async (saved) => { id = saved; await onSaved?.(saved); } });
   } catch (e) {
     // Saved already: a failure after that (telling the person) must not read as "nothing was sent" nor make a retry ask twice.
     if (id !== undefined) { console.error("An Action was saved but telling the person failed.", e); throw new AskedNotTold(id); }

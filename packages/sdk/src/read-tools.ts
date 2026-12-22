@@ -46,6 +46,7 @@ export const SHARED_READ_TOOLS: readonly ReadToolDef[] = [
       properties: {
         archived: { type: "boolean", description: "true lists only the Archived Metrics." },
         include_hidden: { type: "boolean", description: "true lists the Metrics hidden from lists too; left out, they are left out and counted in `hidden_left_out`. Only when the user asks for them or a Metric they named is missing." },
+        include_cells: { type: "boolean", description: "true lists the cells of Hierarchies too (very many); left out, they are left out. Only when the user asks about a Hierarchy's numbers." },
         tag: { anyOf: [{ type: "string", minLength: 1, maxLength: 100 }, { type: "array", items: { type: "string", minLength: 1, maxLength: 100 }, maxItems: 10 }], description: "A Tag, or several: only Metrics that carry all of them. A word that is not one of list_tags's matches nothing." },
       },
     },

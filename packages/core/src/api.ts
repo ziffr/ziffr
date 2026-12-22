@@ -22,7 +22,7 @@ import { openRows } from "./sealed-columns";
 import { workflowFacts, type ApiMetricWorkflow, type ApiNextAsked, type ApiNextDue } from "./api-metric-workflow";
 import { linkTo } from "./deliveries";
 import { recordView } from "./usage";
-import { buildSeries, getBreakdowns, getLatestObservations, getMetrics, getSeriesValues, withInputs, formulaTargets, heldPeriods } from "./workspace-data";
+import { buildSeries, getBreakdowns, getLatestObservations, getSeriesValues, withInputs, formulaTargets, heldPeriods, getOrdinaryMetrics, getMetrics } from "./workspace-data";
 import { attainment, targetFor } from "./compare";
 import { attainmentMethodOf } from "./workspace-settings";
 import { listRows, type ListedRow } from "./breakdown-parts";
@@ -89,16 +89,17 @@ export const TAG_FILTERS_MAX = 10;
  * With `tags`, only the Metrics that carry every one of those Tags (GLOSSARY: Tag): a word that is not a Tag the creator
  * sees matches nothing, whatever else the Workspace holds. Each Metric lists its Tags (those the creator sees, sorted).
  * Hidden Metrics (spec 0119) are left out through `listable` unless `includeHidden`; `hidden_left_out` counts them. */
-export async function listMetrics(actor: Actor | KeyActor, page: { after?: number | null; limit: number; archived?: boolean; tags?: string[]; includeHidden?: boolean }): Promise<Page<ApiMetric> & { hidden_left_out: number }> {
+export async function listMetrics(actor: Actor | KeyActor, page: { after?: number | null; limit: number; archived?: boolean; tags?: string[]; includeHidden?: boolean; includeCells?: boolean }): Promise<Page<ApiMetric> & { hidden_left_out: number }> {
   assertScope(actor, "metrics:read");
   const limit = clampLimit(page.limit);
   const after = Number.isInteger(page.after) ? (page.after as number) : 0;
-  const metrics = await getMetrics(actor.workspaceId);
+  // Hierarchy cells come only when asked (spec 0131): a Hierarchy makes thousands.
+  const metrics = await (page.includeCells === true ? getMetrics : getOrdinaryMetrics)(actor.workspaceId);
   const visible = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const archived = page.archived === true;
   // The filter is untrusted text, compared in memory over the Tags the creator sees: never a query filter.
   const asked = [...new Set((page.tags ?? []).slice(0, TAG_FILTERS_MAX).map(normaliseTagName).map(tagKey))];
-  const tagged = asked.length ? new Set(await metricIdsWithTags(creatorOf(actor), asked)) : null;
+  const tagged = asked.length ? new Set(await metricIdsWithTags(creatorOf(actor), asked, page.includeCells === true)) : null;
   // What the key's creator sees and asked for; hidden ones are left out unless asked (a display setting, never a permission:
   // `include_hidden` brings back only Metrics they already see), and counted over the whole answer, not one page.
   const asked_for = metrics.filter((m) => visible.has(m.id) && Boolean(m.archived_at) === archived && (!tagged || tagged.has(m.id)));
@@ -128,7 +129,7 @@ const clampLimit = (limit: number) => Math.min(Math.max(Math.trunc(limit) || 1, 
 /** The Metric with this slug if the key's creator sees it. A Metric of another workspace, a hidden one and a missing
  * one are all Forbidden, so a key cannot tell them apart. */
 async function visibleMetric(actor: Actor | KeyActor, slug: string): Promise<{ metric: Metric; metrics: Metric[] }> {
-  const metrics = await getMetrics(actor.workspaceId);
+  const metrics = await getOrdinaryMetrics(actor.workspaceId, { slugs: [slug] });
   const metric = metrics.find((m) => m.slug === slug);
   if (!metric || !(await visibleToPrograms(actor.workspaceId, actor.personId, metrics)).has(metric.id)) throw new Forbidden();
   return { metric, metrics };
@@ -171,7 +172,7 @@ export type ApiMetricDeletion = {
 // and for a Total (whose formula only names its parts for the core's own rules: none anyone wrote) what it is instead.
 async function calculated(actor: Actor | KeyActor, metric: Metric): Promise<Pick<ApiMetricDetail, "formula" | "total">> {
   if (!metric.formula) return { formula: null };
-  const metrics = await getMetrics(actor.workspaceId);
+  const metrics = await getOrdinaryMetrics(actor.workspaceId, { ids: [metric.id] });
   const seen = await visibleToPrograms(actor.workspaceId, actor.personId, metrics);
   const loaded = metrics.find((m) => m.id === metric.id);
   if (loaded?.total) {

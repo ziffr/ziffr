@@ -59,7 +59,7 @@ export async function dashboardEdition(actor: Actor, dashboardId: number, opts: 
   const widgets = await dashboardWidgets(actor, dashboardId);
   const drawn = [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))];
   const onIt = new Set(drawn);
-  const data = await getCanvasData(ws, actor.personId, { seriesOf: (visible) => visible.filter((m) => onIt.has(m.id)).map((m) => m.id) });
+  const data = await getCanvasData(ws, actor.personId, { cells: [...onIt], seriesOf: (visible) => visible.filter((m) => onIt.has(m.id)).map((m) => m.id) });
   // Visibility: only the Metrics this viewer sees, in the dashboard's reading order. A hidden one is left out here,
   // before anything is counted, so it moves no placement, rank, count, period or word (spec 0074, Security).
   const seen = new Map(data.metrics.map((m) => [m.id, m]));

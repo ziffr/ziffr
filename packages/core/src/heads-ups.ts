@@ -36,7 +36,7 @@ import { ScanBudget, limiter, signature } from "./heads-up-budget";
 import { periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import { NOT_FINAL_STATES } from "./value-state";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { allRows, buildSeries, getLatestObservations, getMetrics, formulaTargets } from "./workspace-data";
+import { allRows, buildSeries, getLatestObservations, formulaTargets, getOrdinaryMetrics } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
 import type { NumberStyle } from "./number-style";
 import type { Metric, Point } from "./types";
@@ -141,7 +141,7 @@ function ingredients(metrics: readonly Metric[]): Map<number, Set<number>> {
  * a yearly Metric has few values. A value that is not final (waiting for Approval, or sent back; value-state.ts, the rule Alerts read too) is not used: the period is left
  * out (a gap), so no Heads-up rests on a value not approved yet. */
 async function finalValues(ws: string, day: string, sees?: (metricId: number) => boolean, only?: ReadonlySet<number>) {
-  const [metrics, yearStart] = await Promise.all([getMetrics(ws), yearStartOf(ws)]);
+  const [metrics, yearStart] = await Promise.all([getOrdinaryMetrics(ws, { ids: only ? [...only] : [] }), yearStartOf(ws)]);
   // With `only`, just those Metrics and what they are worked out from are read, so a few chosen Metrics do not load the whole Workspace.
   const inputsOf = only ? ingredients(metrics) : null;
   const wanted = inputsOf ? [...new Set([...only!].flatMap((id) => [id, ...(inputsOf.get(id) ?? [])]))] : undefined;
@@ -362,7 +362,7 @@ export type HeadsUpMetric = { id: number; name: string; slug: string };
  * the Metrics of a Heads-up without reading them twice). Only Metrics the person may see are in `metrics`. */
 export async function listHeadsUpsWith(actor: Actor, opts: { now?: number; lane?: "page" | "job"; audience?: OfferedAudience } = {}): Promise<{ heads: HeadsUp[]; metrics: Map<number, HeadsUpMetric> }> {
   const ws = actor.workspaceId;
-  const metrics = await getMetrics(ws);
+  const metrics = await getOrdinaryMetrics(ws);
   // A key (audience "beyond") is outside the members: calculated Metrics over offered numbers not opened beyond members are not its to read (spec 0104).
   const seen = opts.audience === "beyond" ? await visibleToPrograms(ws, actor.personId, metrics) : await visibleMetricIds(ws, actor.personId, metrics);
   const mine = inUse(metrics.filter((m) => seen.has(m.id)));

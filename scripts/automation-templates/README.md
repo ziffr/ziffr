@@ -21,6 +21,17 @@ Everything else comes from `feedFlow` and is not yours to write: the schedule an
 
 `automation-templates.test.ts` runs one contract over every template in `feed-templates.json`, with one fixture each (`SOURCES`): the test fails until you add yours, and then checks that your template sends only what Ziffr accepts, never resends a filled past period, keeps one key for the same figures, has the shared node word for word, and reaches Ziffr only through its two nodes. Tests for what is particular to your source (a currency's units, a cancellation's date) go next to the Stripe and HubSpot ones.
 
+## Periods and figures (spec 0130, `helpers/periods.js`)
+
+A flow that fills "the last ended period" of any Metric (day, week, month, quarter, year) uses the shared helper instead of its own date code. `periodNodes` in `generate.mjs` adds `What is filled` (a paged `GET /api/v1/feed`, every page of 100) and `Pick periods` (`code/feed-pick.js`); `reportNode` adds `Run report` (`code/feed-report.js`). The helper text is the same file the tests run (`packages/core/src/automation-periods.test.ts`), so a change reaches every template and its test.
+
+- **Which period:** the last ended period in the Settings `timeZone`, quarters and years counted from the Feed's `year_start_month`, weeks from the weekday of the Metric's `current`. Periods in `filled` are dropped; `lookback` (1 as shipped) also takes earlier empty ones.
+- **Figures:** the Metric's `figure` text (`name` or `name:key=value`) is only a lookup key into the template's table `{ name: { kind: 'range' | 'snapshot', keys } }`; an unknown name or a value the table does not allow is skipped with its reason. A Metric without `figure` is looked up in the old slug settings (`fallback`).
+- **Range or snapshot:** a range figure is read for the period's `from` to `to`, however late. A snapshot figure inside the closing window (`closingDays`, 2 as shipped) is read as it stands (`mode: now`); after it, it is still filed, as `mode: late` with the note "Approximate: filed N days late, read as it stood on 17 Dec". N counts the days since the period's last day.
+- **The run report:** one line for each Metric filed, late or skipped, and a run that sent nothing and skipped no Metric with a reason fails.
+
+`node scripts/automation-templates/generate.mjs` also writes `fixtures/period-test-flow.json` (a flow made only for the test, never a template). Sending the note with a value needs the Feed's batch item to accept one; today it does not, so a template keeps `note` on the row and leaves it out of the batch.
+
 ## What a crash looks like
 
 Ziffr dies half way through a batch of 40 values, after taking 34.

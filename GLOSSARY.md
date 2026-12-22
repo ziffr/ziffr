@@ -10,6 +10,10 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
+**Hierarchy cell**:
+A Metric that is one number of one Hierarchy Item (spec 0131). Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.
+_Avoid_: sub-metric, leaf metric
+
 **Check-in**:
 How a Rating is asked for: the Prompt asks "How is this going, and what changed?" and offers the Scale's Steps in order (Not applicable last, where the Scale has it); the person picks one and may add a Value Note, and both are recorded together as one value. Paid with the Rating (`goals_ratings`): after a lapse no Prompt is sent and no new check-in is taken. Weekly is the default How often when making a Rating.
 _Avoid_: Survey, poll, pulse
@@ -586,6 +590,10 @@ _Avoid_: Script, model, custom analysis, formula
 **Formula Tree**:
 The formula of a Derived Metric drawn as boxes by a View Design's `tree` mark: the Metric's value for its own newest period at the top, and under it each part of the formula (the terms of a sum, the factors of a product or a ratio, a bracket as a box with parts of its own), every box an exact number. The parts of a sum share the width of their box by size, a part taken away is hatched, and the factors of a product are laid side by side, equal and not to scale. It is drawn only from inputs the person may see; with one hidden, the whole tree is refused, never drawn with a rest.
 _Avoid_: Driver tree (a Driver is a Metric that moved with another, which a formula's parts do not say), decision tree, treemap
+
+**Where used**:
+A Metric's chart of where its numbers come from and everything that uses it, shown as "Where it comes from and where it goes": how values arrive or which Metrics it is calculated from, the Metric, the Metrics calculated from it, where those are shown (Dashboards, saved and pinned analyses, Alerts, Heads-ups) and the Decks and Offers that carry them on, across the Workspaces of its Organisation and at most four calculated steps either way. It is worked out on each look and never stored. Each person gets it cut to what they may see: anything else is a box with its kind and a count, no name and no link. Not Comes From (what a Starter Kit says), not a Source (the way a value arrives) and not the Formula Tree (a number drawn as the parts of its formula).
+_Avoid_: Lineage, provenance, dependency graph, data flow
 
 **Common Period**:
 The period two Metrics are compared on in an Analysis: the longer of their own periods, the shorter Metric combined to it by its Aggregation ("compared by month"). A Metric whose Aggregation is none has no Common Period with Metrics of another period.
@@ -1359,7 +1367,7 @@ A reply by email, or a value emailed to a **Quick add address**, that no provide
 _Avoid_: Quarantined reply, pending reply
 
 **Delivery**:
-One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread.
+One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread. Nobody gets one about their own doing, except a Question or Task they give themself and its reminders.
 _Avoid_: Notification, outbox item, message
 
 **Inbox**:
