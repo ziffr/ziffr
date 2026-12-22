@@ -47,7 +47,14 @@ An Action is a Task or a Question, so there are no separate question events: rea
 | `asker` | `name` only. |
 | `link` | A link into the app. Signing in applies; it is never a View Link. |
 | `updated_at` | When the Action last changed. |
-| `reply` | On a reply or an answer: `text`, cut to 1,000 characters. Never the Thread's older messages. |
+| `workspace_name` | The Workspace's name. |
+| `period_label`, `due_label` | The period and the Due Date written as Ziffr writes them, such as `October 2026` and `27 Nov`. |
+| `value`, `target`, `figures` | The value and Target of the Action's period, as text; `figures` is the line made of both, such as `12,400 € of 15,000 € target (83 %)`. Each is left out when there is none to tell. |
+| `history` | Up to three periods before it, newest first: `period`, `label`, `value` and `target` (may be `null`). |
+| `comment` | The latest message in the Thread: `author` (the name only) and `text`, cut to 500 characters. |
+| `reply` | On a reply or an answer: `text`, cut to 1,000 characters. |
+
+A number is only there once it is final: a value that waits for Approval or a Self-check, was rejected or is an Unusual Value still open is left out, as are the numbers of an archived Metric. A Task that asks someone to approve or check a value carries no comment. A proposed Correction is never carried as the comment.
 | `reason` | On `action.done` only: `done`, `answered`, `closed`, `metric_archived`, `metric_deleted`, `assignee_left` or `workspace_closing`. The last four are Ziffr closing the Action itself, so no external task lingers. |
 | `source` | Where the change came from: `app`, `api`, `mcp`, `email`, `slack`, `telegram`, `whatsapp`, `web_form`, `ticket_system`, `workflow`, `system` or `webhook`. For `webhook`, `webhook_id` is the id of the Webhook that reported it. Nothing about the person. |
 | `external_ids` | The external tasks **this** Webhook linked to the Action (see `link` under [Status back into Ziffr](#status-back-into-ziffr)): `system`, `external_id` and `url`. Use them to find the task to update or close. Never another Webhook's. |
@@ -59,13 +66,13 @@ Metric and value events carry `metric` (`id`, `name`), `period` and `link`; `val
 A Webhook is not a person. It hears what every Member of the Workspace may see, and other things reach it with their words left out:
 
 - A value event for a Metric that is not shared with Everyone is not sent at all, and nothing in the log hints at it.
-- An Action event for such a Metric, or for a Thread limited to a Group, is sent **redacted**: `ref`, `kind`, `status`, `due`, `assignee`, `link`, `updated_at`, `source`, `external_ids`, `reason` when done, and `"redacted": true`. No title, Metric, asker or reply. The assignee's own list can still say "A Ziffr task for you, due Friday, open it here".
+- An Action event for such a Metric, or for a Thread limited to a Group, is sent **redacted**: `ref`, `kind`, `status`, `due`, `assignee`, `link`, `updated_at`, `source`, `external_ids`, `reason` when done, and `"redacted": true`. No title, Metric, asker, reply, numbers, comment or Workspace name. The assignee's own list can still say "A Ziffr task for you, due Friday, open it here".
 
 Check `data.redacted` before reading `title`. The decision is made when the message is sent, not when the thing happened.
 
 ### What is never sent
 
-Breakdowns, Contacts, dashboards, Share lists, the names of people other than the assignee and (in a full message) the asker, the Thread's older messages, and the value of an Unusual Value. A Personal Webhook (spec 0037) is the exception to the words and the value: it acts as its person and gets a message in full for what that person may see when it is sent, and for an Unusual Value the number only where they may see a value waiting for Approval; it is never sent another person's email address. Personal Alerts never go to a Workspace Webhook. A change that came in from a Webhook is not sent back to that Webhook.
+Breakdowns, Contacts, dashboards, Share lists, the names of people other than the assignee and (in a full message) the asker and the latest comment's author, the Thread's messages before the latest one, and the value of an Unusual Value. A Personal Webhook (spec 0037) is the exception to the words and the value: it acts as its person and gets a message in full for what that person may see when it is sent, and for an Unusual Value the number only where they may see a value waiting for Approval; it is never sent another person's email address. Personal Alerts never go to a Workspace Webhook. A change that came in from a Webhook is not sent back to that Webhook.
 
 Messages go out in **clear text over TLS**. Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption.
 
@@ -223,7 +230,7 @@ A **Personal Webhook** is a Webhook that one person adds for themselves, under *
 
 None is chosen by default. A picked Metric the person has lost sight of is skipped, and the page says so.
 
-**The full message** has every field described under [What you get](#what-you-get) and nothing else: no Breakdowns, Contacts, dashboards, Share lists or older Thread messages. Of people, a message names the assignee and the asker, and carries an email address only when it is the person's own: a Personal Webhook is not a way to collect teammates' addresses, so `assignee.email` can be `null` on a Task the person asked of someone else.
+**The full message** has every field described under [What you get](#what-you-get) and nothing else: no Breakdowns, Contacts, dashboards, Share lists or Thread messages before the latest one. The numbers are the ones that person sees (a Total's sum is of the parts they may see). Of people, a message names the assignee, the asker and the latest comment's author, and carries an email address only when it is the person's own: a Personal Webhook is not a way to collect teammates' addresses, so `assignee.email` can be `null` on a Task the person asked of someone else.
 
 **Alerts.** An Alert's form has **Also send to** with the person's Personal Webhooks (up to 3 per Alert; none ticked at first). The Alert still tells the person as usual; a ticked Webhook also gets `alert.fired` with `metric`, `period`, `value`, `target`, the condition and a link, once each time the Alert fires. It is judged again when it is sent: if the person lost sight of the Metric, the Alert is paused or no longer names the Webhook, the Webhook is off or gone, or the value no longer meets the condition, nothing is sent. Only the person can tick a Webhook on their Alert: an Access Key, an API call or an assistant cannot. A Workspace Webhook never gets an Alert.
 
