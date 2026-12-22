@@ -7,6 +7,7 @@ import type { Actor } from "./actor";
 import { CAPTURE_OFF } from "./capture-chat";
 import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
 import { db } from "./db";
+import { keepChange, pendingChange } from "./chat-act-state";
 import { claimKeptMessage, listKeptMessages } from "./kept-messages";
 import { NO_LONGER_OFFERED } from "./metric-offer";
 import { finishSlackInstall, slackBot, startSlackInstall, type SlackBot } from "./slack-connection";
@@ -88,6 +89,37 @@ const press = (bot: SlackBot, who: Who, on: ReturnType<typeof last>, button: But
 });
 const count = async (metricId: number) => (await valuesOf(metricId)).length;
 const named = async (workspaceId: string, name: string) => (await getMetrics(workspaceId)).filter((m) => m.name === name);
+
+describe("a change waiting for a plain yes lapses on every inbound path, not only an unasked message", () => {
+  it("lapses with a thread reply, a forwarded message and a button press", async () => {
+    const s = await setup();
+    const keep = () => keepChange(s.actor, "slack", { actionId: 1, verb: "approve", body: "", language: "en" }, "0".repeat(32));
+    const lapsed = async () => { expect(await pendingChange(s.actor, "slack")).toBeNull(); await keep(); };
+    await keep();
+    await send(s.bot, s.ann, "thanks", { thread_ts: "1700000000.000100" }); await lapsed();
+    await send(s.bot, s.ann, "Calories 5", { attachments: [{ text: "forwarded" }] }); await lapsed();
+    const note = { ts: "1700000000.000100", blocks: [], buttons: [] };
+    await receiveSlackInteraction(press(s.bot, s.ann, note as never, { action_id: "unknown_button", value: "v", text: { text: "x" } }), effects); await lapsed();
+    await send(s.bot, s.ann, "yes", { thread_ts: "1700000000.000100" });
+    expect(await pendingChange(s.actor, "slack")).not.toBeNull();
+  });
+});
+
+describe("a change waiting for a plain yes (spec 0119)", () => {
+  it("lapses with any other message to the app, also one a sibling branch answers, and survives a plain yes", async () => {
+    const s = await setup();
+    const keep = () => keepChange(s.actor, "slack", { actionId: 1, verb: "approve", body: "", language: "en" }, "0".repeat(32));
+    await keep();
+    await send(s.bot, s.ann, "forget this");
+    expect(await pendingChange(s.actor, "slack")).toBeNull();
+    await keep();
+    await send(s.bot, s.ann, "thanks a lot");
+    expect(await pendingChange(s.actor, "slack")).toBeNull();
+    await keep();
+    await send(s.bot, s.ann, "yes");
+    expect(await pendingChange(s.actor, "slack")).not.toBeNull();
+  });
+});
 
 describe("a value sent to the Slack app without being asked", () => {
   it("is recorded once per event, answered with the total and Undo, and taken back by its sender once", async () => {
@@ -275,7 +307,7 @@ describe("a question to the Slack app", () => {
     for (const w of work) await w();
     expect(await receiveSlackEvent(event, { ...effects, later })).toEqual({ outcome: "duplicate" });
     expect(said(s.ann.channel)).toHaveLength(1);
-    expect(last(s.ann.channel).text).toMatch(/Round-up/);
+    expect(last(s.ann.channel).text).toMatch(/Where you stand/);
   });
 });
 

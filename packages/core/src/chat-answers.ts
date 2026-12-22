@@ -31,7 +31,7 @@ const plain = (text: string): CaptureReply[] => [{ text, buttons: [] }];
 const say = (language: Language, en: string, de: string) => (language === "de" ? de : en);
 
 /** The Workspace's address without a closing slash, or "" where none is set (links then stay paths). */
-async function siteOf(): Promise<string> {
+export async function siteOf(): Promise<string> {
   return String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
 }
 

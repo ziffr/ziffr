@@ -14,6 +14,7 @@ import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, capture
 import type { AskProposal } from "./ask-chat";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { answerUnasked, forgetAmong } from "./chat-route";
+import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import { awayAmong, pressAway } from "./chat-away";
 import { languageOf, routeWords } from "./chat-router";
 import { takeCaptureTurn } from "./capture-limit";
@@ -82,6 +83,14 @@ async function sendersAmong(bot: SlackBot, user: string): Promise<Actor[]> {
   return ofOnePerson(found.filter((a): a is Actor => a !== null));
 }
 
+/** Cancels the waiting change of this Slack user in every Workspace of the Slack team they are linked in, for any inbound turn (a thread
+ * reply, a button press), before anything else answers it. Never throws; a plain yes cancels nothing. */
+export async function cancelWaitingSlack(bot: SlackBot, user: string, text: string): Promise<void> {
+  const ids = (bot.workspaceIds ?? [bot.workspaceId]).filter((id) => id !== DEMO_WORKSPACE_ID);
+  const found = await Promise.all(ids.map((id) => slackSenderOf(id, bot.teamId, user).catch(() => null)));
+  await cancelWaitingAmong(found.filter((a): a is Actor => a !== null), "slack", text).catch(() => undefined);
+}
+
 /** Of the proven senders, those whose Workspace takes values unasked (Quick add on). */
 async function quickAddOpen(among: Actor[]): Promise<Actor[]> {
   const on = await Promise.all(among.map((a) => quickAddOf(a.workspaceId)));
@@ -118,6 +127,9 @@ export async function takeUnaskedSlack(
   // The word `workspace` (Slack swallows a slash typed in a message): read before anything is routed or recorded, only
   // for a person proven in several Workspaces here; the answer names only those and goes to them alone.
   // The router (chat-router.ts) reads the words, as for Teams.
+  // Resolved as the away and forget branches do, so the cancel reaches the same actors they do.
+  const earlyProven = await senderWorkspaceOf(bot, user);
+  await cancelWaitingAmong(earlyProven ? [await slackSenderOf(earlyProven, bot.teamId, user)].filter((x): x is Actor => x !== null) : await sendersAmong(bot, user), "slack", text);
   const routedWords = routeWords("slack", text, false);
   const command = routedWords.step === 2 && routedWords.command === "workspace" ? routedWords : null;
   if (command && !(await senderWorkspaceOf(bot, user))) {

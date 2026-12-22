@@ -95,7 +95,7 @@ function only(data: CanvasData, ids: ReadonlySet<number>): CanvasData {
 }
 
 /** The Metrics ordered by when a value was last recorded, newest first; those not seen in the newest values come last, by name. */
-async function byRecency(ws: string, metrics: Metric[]): Promise<Metric[]> {
+export async function byRecency(ws: string, metrics: Metric[]): Promise<Metric[]> {
   if (!metrics.length) return [];
   const { data } = await db().from("observations").select("metric_id, created_at").eq("workspace_id", ws).in("metric_id", metrics.map((m) => m.id)).order("created_at", { ascending: false }).limit(RECENT_WINDOW);
   const last = new Map<number, string>();

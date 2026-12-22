@@ -18,6 +18,7 @@ import { whatsAppLinkOf } from "./whatsapp-people";
 import { cannotAnswerHere, languageOf, routeWords, thanksReply } from "./chat-router";
 import type { AskProposal } from "./ask-chat";
 import { answerUnasked, askOfOffer, forgetAmong } from "./chat-route";
+import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import { proposalNotSetUp, showChatProposal, typedProposalPress, whatsAppAnswerLine } from "./chat-proposal-press";
 import { takeCaptureTurn } from "./capture-limit";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
@@ -236,6 +237,8 @@ export async function handleWhatsAppMessage(ws: string, personId: string, m: Wha
   const none: WhatsAppHandled = { outcome: "ignored", deliveryId: null };
   if (!(await whatsAppSends(ws))) return none;
   const said = (m.text ?? "").trim();
+  // A change waiting for a plain yes lapses with any other message before anything can answer it; a quoted message or a button press is no plain yes.
+  await cancelWaitingAmong([await actorOf(ws, personId)], "whatsapp", m.quoted || m.text === null ? "" : said);
   const quoted = m.quoted ? await quotedDelivery(ws, personId, m.quoted) : null;
   if (STOP.test(said) || (m.pressed !== null && STOP.test(m.pressed.trim()))) return stopThese(ws, personId, quoted?.id ?? null);
   // A typed yes or no that quotes the message showing a Chat Proposal (spec 0123), before anything else is read: only exactly yes, y, ja,

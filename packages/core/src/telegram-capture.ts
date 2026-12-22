@@ -11,6 +11,7 @@
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
+import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
@@ -46,6 +47,12 @@ async function say(actor: Actor, chatId: number, text: string, replyTo?: number,
   } catch {
     // The update itself was handled.
   }
+}
+
+/** Cancels the waiting change of this Telegram account in every Workspace it is linked in, for any inbound turn (a press, a reply to a
+ * Delivery or test message, a forwarded message or a command), before anything else answers it. Never throws; a plain yes cancels nothing. */
+export async function cancelWaitingTelegram(userId: number, chatId: number, text: string): Promise<void> {
+  await cancelWaitingAmong(await sendersOf(userId, chatId), "telegram", text).catch(() => undefined);
 }
 
 /** The people this Telegram account stands for in this very chat, one for each Workspace that has Telegram on. */
@@ -110,6 +117,8 @@ function proposalOf(actor: Actor, chatId: number, sourceMessageId: number, quest
 export async function takeUnaskedTelegram(input: { userId: number; chatId: number; messageId: number | undefined; text: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects): Promise<TelegramCaptured | null> {
   const { userId, chatId, messageId, text, quiet } = input;
   let senders = await sendersOf(userId, chatId);
+  // Before the Workspace is narrowed: a waiting change lapses in every Workspace of the person.
+  await cancelWaitingAmong(senders, "telegram", text);
   // An account in several Workspaces sends to the one the person chose with /workspace (spec 0112); none chosen, none guessed.
   let where: string | null = null;
   if (senders.length > 1 && ofOnePerson(senders).length) {
@@ -164,6 +173,7 @@ export async function pressedCapture(cq: { pressId: string; data: string; userId
 export async function takeWorkspaceCommandTelegram(input: { userId: number; chatId: number; argument: string; messageId: number | undefined; quiet: () => Promise<boolean> }): Promise<boolean> {
   const senders = ofOnePerson(await sendersOf(input.userId, input.chatId));
   if (!senders.length) return false;
+  await cancelWaitingAmong(await sendersOf(input.userId, input.chatId), "telegram", "workspace");
   if (await input.quiet()) return true;
   const answered = await chatWorkspaceAnswer(senders[0], { app: "telegram", within: senders.map((a) => a.workspaceId) }, input.argument);
   await say(senders[0], input.chatId, answered.text, input.messageId);

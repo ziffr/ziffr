@@ -916,3 +916,13 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `whatChanged` (what-changed.ts): the What changed (Metrics) widget's read (spec 0126), as the person; the widget's own route `/api/canvas/what-changed` is a canvas read the scan does not follow
 - `budgetedRank` (heads-ups.ts): the Heads-up budget lane the What changed (Metrics) read runs in (spec 0126); only `whatChanged` calls it, so no route reaches it
 - `overdueBoard` (overdue-board.ts): the Overdue board widget's read (spec 0126), as the person; the widget's own route `/api/canvas/overdue-board` is a canvas read the scan does not follow, and `askAgain` there is a server action, never an API route (the board names people, so no View Link or API carries it)
+- `homeAnswer` (chat-home.ts): the "how are we doing" answer of Ask Ziffr in chat (spec 0119), called only by `answerUnasked`; chat text made as the asker from the Metrics they see, and the API has the data behind it
+- `waitingItems` (chat-waiting.ts): the numbered list of what waits for the person in chat (spec 0119), as the person; the API lists the same Actions with `listActionsWithKey`
+- `waitingAnswer` (chat-waiting.ts): the chat text of that list, called only by `answerUnasked`
+- `actOnWaiting` (chat-waiting.ts): done, reply, close, approve and send back from chat (spec 0119), as the linked person, called only by `answerUnasked`; each change is the same core function the API and the web call, behind the chat changes switch
+- `cancelWaitingChange` (chat-waiting.ts): drops a pending chat confirmation when the next message is not a plain yes, called only by `answerUnasked`
+- `keepList` (chat-act-state.ts): stores the numbered chat list as shown (person and chat app), used only by chat-waiting.ts
+- `shownList` (chat-act-state.ts): reads that stored list, used only by chat-waiting.ts
+- `keepChange` (chat-act-state.ts): stores the one change waiting for a plain yes, used only by chat-waiting.ts
+- `pendingChange` (chat-act-state.ts): reads the change waiting for a plain yes, used only by chat-waiting.ts
+- `cancelChange` (chat-act-state.ts): ends the change waiting for a yes, used only by chat-waiting.ts

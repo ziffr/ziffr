@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { CAPTURE_OFF } from "./capture-chat";
 import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
 import { db } from "./db";
+import { keepChange, pendingChange } from "./chat-act-state";
 import { deliverPrompt } from "./deliveries";
 import { listKeptMessages } from "./kept-messages";
 import { TEAMS_EXPLAIN_UNKNOWN } from "./teams-explain";
@@ -94,6 +95,19 @@ async function setup(tenantId: string = randomUUID()) {
   await answered();
   return { w, sara, tenantId, ann, chat: ann.chat, colleague, m, prompt, answered, actor: w.actor(ann.person, "member") };
 }
+
+describe("a change waiting for a plain yes lapses on every inbound path, not only an unasked message", () => {
+  it("lapses with a typed reply that answers no request and with a button press, and survives a plain yes", async () => {
+    const s = await setup();
+    const keep = () => keepChange(s.actor, "teams", { actionId: 1, verb: "approve", body: "", language: "en" }, "0".repeat(32));
+    const lapsed = async () => { expect(await pendingChange(s.actor, "teams")).toBeNull(); await keep(); };
+    await keep();
+    await send(s.chat, "thanks 3"); await lapsed();
+    await press(s.chat, "not-a-press"); await lapsed();
+    await send(s.chat, "yes");
+    expect(await pendingChange(s.actor, "teams")).not.toBeNull();
+  });
+});
 
 describe("a value sent to the Teams bot without being asked", () => {
   it("is recorded once per activity, answered with the total and Undo, and taken back by its sender once", async () => {

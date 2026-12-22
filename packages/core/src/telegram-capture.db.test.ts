@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import { captureValue } from "./capture";
 import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
 import { db } from "./db";
+import { keepChange, pendingChange } from "./chat-act-state";
 import { claimKeptMessage, listKeptMessages } from "./kept-messages";
 import { setTelegramEnabled, TELEGRAM_COMMANDS } from "./telegram-connection";
 import { receiveTelegramUpdate } from "./telegram-inbound";
@@ -74,6 +75,37 @@ const said = (chatId: number) => tg.of("sendMessage").filter((c) => c.params.cha
 const last = (chatId: number) => said(chatId).at(-1)!;
 const noticed = () => String(tg.of("answerCallbackQuery").at(-1)!.params.text ?? "");
 const count = async (metricId: number) => (await valuesOf(metricId)).length;
+
+describe("a change waiting for a plain yes (spec 0119)", () => {
+  it("lapses with any other message at the bot, also one a sibling branch answers, and survives a plain yes", async () => {
+    const s = await setup();
+    const keep = () => keepChange(s.actor, "telegram", { actionId: 1, verb: "approve", body: "", language: "en" }, "0".repeat(32));
+    await keep();
+    await send(text(s.user, "forget this"));
+    expect(await pendingChange(s.actor, "telegram")).toBeNull();
+    await keep();
+    await send(text(s.user, "thanks a lot"));
+    expect(await pendingChange(s.actor, "telegram")).toBeNull();
+    await keep();
+    await send(text(s.user, "yes"));
+    expect(await pendingChange(s.actor, "telegram")).not.toBeNull();
+  });
+});
+
+describe("a change waiting for a plain yes lapses on every inbound path, not only an unasked message", () => {
+  it("lapses with a forwarded message, a reply to a message of the bot, a command and a button press", async () => {
+    const s = await setup();
+    const keep = () => keepChange(s.actor, "telegram", { actionId: 1, verb: "approve", body: "", language: "en" }, "0".repeat(32));
+    const lapsed = async () => { expect(await pendingChange(s.actor, "telegram")).toBeNull(); await keep(); };
+    await keep();
+    await send(text(s.user, "Calories 5", { forward_origin: { type: "user" } })); await lapsed();
+    await send(text(s.user, "thanks", { reply_to_message: { message_id: 4242 } })); await lapsed();
+    await send(text(s.user, "/help")); await lapsed();
+    await send(press(s.user, "a:999999")); await lapsed();
+    await send(text(s.user, "yes", { reply_to_message: { message_id: 4242 } }));
+    expect(await pendingChange(s.actor, "telegram")).not.toBeNull();
+  });
+});
 
 describe("a value sent to the bot without being asked", () => {
   it("is recorded, answered with the total and Undo, and taken back by it once", async () => {

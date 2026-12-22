@@ -22,7 +22,7 @@ import { trialEnded } from "./trials";
 import { mayAnswer, PracticeRefused } from "./practice";
 import { closeQuestions, questionsIn } from "./note-question";
 import { SLACK_ANSWER_BUTTONS } from "./slack-buttons";
-import { isSlackCapturePress, pressedSlackCapture, takeUnaskedSlack } from "./slack-capture";
+import { cancelWaitingSlack, isSlackCapturePress, pressedSlackCapture, takeUnaskedSlack } from "./slack-capture";
 import { openEntryWindow, openNotesWindow, SLACK_WINDOWS, slackSay, takeWindow } from "./slack-window";
 import { personBlockedIn } from "./user-block";
 
@@ -139,10 +139,14 @@ async function handle(bot: SlackBot, e: Obj, effects: { submission?: SubmissionE
       const taken = await takeUnaskedSlack(bot, { user, channel, text, ...(ts ? { messageTs: ts } : {}), quiet: () => keepsQuiet(bot) }, effects.submission);
       if (taken) return none(taken);
     }
+    // Forwarded, shared or attached words, a command or a code: not taken as a value, but still a message that ends a waiting change.
+    await cancelWaitingSlack(bot, user, text);
     if (await keepsQuiet(bot)) return none("too_many");
     await slackSay(bot, channel, null, user, "To answer, reply in the thread of the message you are answering.");
     return none("hint");
   }
+  // A reply in a thread ends a waiting change like any other message (before the Workspace is narrowed to the Delivery's).
+  await cancelWaitingSlack(bot, user, text);
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, created_at")
     .in("workspace_id", bot.workspaceIds ?? [bot.workspaceId]).eq("connector", "slack").eq("slack_channel", channel).eq("slack_ts", threadTs).maybeSingle();
   if (!d) return none("unknown_thread");
@@ -208,6 +212,8 @@ async function pressed(bot: SlackBot, p: Obj, submission?: SubmissionEffects, pr
   const channel = str(container.channel_id);
   const ts = str(container.message_ts);
   const presser = str(obj(p.user).id);
+  // Any button press ends a waiting change (a press is never a typed yes).
+  if (isSlackId(presser)) await cancelWaitingSlack(bot, presser, "");
   if (isSlackCapturePress(str(action.action_id))) {
     if (!isSlackId(channel) || !TS.test(ts) || !isSlackId(presser)) return "ignored";
     const blocks = obj(p.message).blocks;

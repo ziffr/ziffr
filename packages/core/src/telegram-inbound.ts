@@ -21,7 +21,7 @@ import { settingsInEffect } from "./settings-in-effect";
 import { callTelegram, telegramEnabled, telegramOn, telegramPolling, telegramWebhookSecret } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
 import { routeWords } from "./chat-router";
-import { isCapturePress, pressedCapture, takeUnaskedTelegram, takeWorkspaceCommandTelegram, telegramKnows } from "./telegram-capture";
+import { cancelWaitingTelegram, isCapturePress, pressedCapture, takeUnaskedTelegram, takeWorkspaceCommandTelegram, telegramKnows } from "./telegram-capture";
 import { forgetTelegramUser, isTelegramId, linkTelegramByCode, personOfTelegramUser, type TelegramLinkOutcome } from "./telegram-people";
 import { isTelegramTestCode, takeTelegramTestAnswer, takeTelegramTestStart } from "./installation-telegram-test";
 import { trialEnded } from "./trials";
@@ -125,6 +125,8 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
   // Only a person's own message in a private chat with the bot; nothing from groups, channels or other bots.
   if (!u.message || chat.type !== "private" || from(msg).is_bot === true || !isTelegramId(chatId)) return none("ignored");
   const text = str(msg.text).trim();
+  // Every message of a linked person ends a waiting change first (a yes alone keeps it), whichever path answers it below.
+  await cancelWaitingTelegram(userId, chatId, text);
   const start = /^\/start(?:@\w+)?(?:\s+(\S+))?$/.exec(text);
   if (start) {
     const silent = await quiet(userId);
@@ -266,6 +268,9 @@ async function answerPress(id: string, text?: string) {
 async function pressed(cq: Obj, userId: number, effects: { submission?: SubmissionEffects }): Promise<Handled> {
   const pressId = str(cq.id);
   if (!pressId || pressId.length > 100) return none("ignored");
+  // Any button press ends a waiting change (a press is never a typed yes).
+  const pressChat = obj(obj(cq.message).chat).id;
+  if (isTelegramId(pressChat)) await cancelWaitingTelegram(userId, pressChat, "");
   if (isCapturePress(str(cq.data))) {
     const on = obj(cq.message);
     const chat = obj(on.chat);
