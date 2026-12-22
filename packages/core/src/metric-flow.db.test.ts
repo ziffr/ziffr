@@ -366,7 +366,7 @@ describe("what a cut must not give away", () => {
   it("splits a grey box fed by an Offer the person is told about and by one they are not", async () => {
     const s = await setup();
     await s.src.patchMetric(s.calculated.id, { owner_id: s.member });
-    const told = ((await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: s.calculated.id, created_by: s.member }).select("id").single())) as { id: string }).id;
+    await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: s.calculated.id, created_by: s.member }));
     // The company board draws the centre (an Offer not this person's to know) and the calculated Metric (their own Offer).
     await must(db().from("widgets").update({ metric_ids: [s.centre.id, s.calculated.id] }).eq("dashboard_id", s.targetDashboard));
     const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
