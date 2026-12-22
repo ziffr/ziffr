@@ -254,8 +254,9 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     // Another person's Analysis Canvas is their private working set: no box at all, not even a grey one.
     if (n.kind === "analysis-canvas" && !(own(n) && n.personId === me)) continue;
     const shown = show(n);
-    // A box of another Workspace says which only when it was reached through an Offer the person is told about.
-    const told = n.via?.find((id) => offers.has(id));
+    // A box of another Workspace says which only when every Offer behind its lines is one the person is told about: one that is not
+    // would otherwise say where that Offer went.
+    const told = n.via?.length && n.via.every((id) => offers.has(id)) ? n.via[0] : undefined;
     const away = !own(n) ? { elsewhere: true as const, ...(told === undefined ? {} : { workspaceName: offers.get(told) }) } : {};
     nodes.push({ key: n.key, kind: n.kind, column: n.column, ...(n.step === undefined ? {} : { step: n.step }), count: 1, ...away, ...(shown ?? { unseen: true as const }) });
   }

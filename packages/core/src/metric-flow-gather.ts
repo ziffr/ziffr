@@ -11,7 +11,7 @@ import { lostOffers } from "./offers";
 import { GOALS_HEATMAP_KIND, GOALS_THEN_NOW_KIND } from "./rating-widget-kinds";
 import { readsAllRatings } from "./rating-widget-guard";
 import { allDeckMetricIds } from "./visibility";
-import { widgetMetricIds } from "./widget-metrics";
+import { layoutShapes, widgetMetricIds } from "./widget-metrics";
 import { allRows, getMetrics } from "./workspace-data";
 import type { Metric, SourceId, WidgetSettings } from "./types";
 
@@ -42,7 +42,7 @@ export type GatheredNode = {
   widgets?: number[];
   /** The way values arrive, for a Connection box. */
   way?: SourceId;
-  /** The Offers into its Workspace through which a box of another Workspace was reached. */
+  /** Every Offer into its Workspace behind the lines that lead to a box of another Workspace. */
   via?: string[];
 };
 
@@ -54,7 +54,7 @@ export type Gathered = {
   beyond: number;
   /** The walk or the gathering stopped early: there is more than `beyond` counts. */
   truncated: boolean;
-  /** The lines (`from>to`) that come only from a widget naming no Metric (by Tag, or "all"). */
+  /** The lines (`from>to`) that come only from a widget or a slide's shape naming no Metric (by Tag, or "all"). */
   matched: Set<string>;
   /** For each widget that draws by Tag or "all" only: the Metrics it matches. */
   byMatch: Map<number, number[]>;
@@ -167,14 +167,16 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
   // Calculated from it: in its own Workspace, and in the Workspaces it is offered to.
   const down: { ws: string; m: Metric; step: number }[] = [{ ws: who.workspaceId, m: centre, step: 0 }];
   const seenDown = new Set([centre.id]);
-  // Which Offers into its Workspace each calculated Metric was reached through.
+  // The Offers into its Workspace behind the lines that lead to each calculated Metric: an Offer's own line names that Offer, a line
+  // inside a Workspace hands on what led to its source.
   const via = new Map<number, Set<string>>();
+  const links: { from: number; to: number; offer?: string }[] = [];
   for (let i = 0; i < down.length; i++) {
     const { ws, m, step } = down[i];
-    const readers: { ws: string; m: Metric; through: string[] }[] = (await metricsOf(ws)).filter((x) => x.formula && formulaInputs(x.formula).includes(m.slug)).map((x) => ({ ws, m: x, through: [...(via.get(m.id) ?? [])] }));
+    const readers: { ws: string; m: Metric; offer?: string }[] = (await metricsOf(ws)).filter((x) => x.formula && formulaInputs(x.formula).includes(m.slug)).map((x) => ({ ws, m: x }));
     for (const offer of offersOf(ws, m.id)) {
       const target = offer.target_workspace_id as string;
-      readers.push(...(await metricsOf(target)).filter((x) => x.formula && offeredInputIds(x.formula).includes(m.id) && (taken.get(x.id) ?? []).some((e) => e.metric === m.id && e.offer === offer.id)).map((x) => ({ ws: target, m: x, through: [offer.id as string] })));
+      readers.push(...(await metricsOf(target)).filter((x) => x.formula && offeredInputIds(x.formula).includes(m.id) && (taken.get(x.id) ?? []).some((e) => e.metric === m.id && e.offer === offer.id)).map((x) => ({ ws: target, m: x, offer: offer.id as string })));
     }
     for (const r of readers) {
       const known = seenDown.has(r.m.id);
@@ -182,16 +184,32 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
       if (step + 1 > FLOW_WALK) { if (!known) truncated = true; continue; }
       if (step + 1 > FLOW_STEPS) { if (!known) beyond++; }
       else {
-        if (!add({ key: `metric:${r.m.id}`, kind: "metric", column: 3, workspaceId: r.ws, ref: r.m.id, step: step + 1, via: r.through })) continue;
+        if (!add({ key: `metric:${r.m.id}`, kind: "metric", column: 3, workspaceId: r.ws, ref: r.m.id, step: step + 1 })) continue;
         join(`metric:${m.id}`, `metric:${r.m.id}`);
-        via.set(r.m.id, new Set([...(via.get(r.m.id) ?? []), ...r.through]));
+        links.push({ from: m.id, to: r.m.id, offer: r.offer });
       }
       if (!known) down.push({ ...r, step: step + 1 });
     }
   }
 
+  // Handed on until nothing changes: a Metric may gain an Offer after those calculated from it were reached.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const { from, to, offer } of links) {
+      const set = via.get(to) ?? new Set<string>();
+      const before = set.size;
+      for (const id of offer ? [offer] : (via.get(from) ?? [])) set.add(id);
+      via.set(to, set);
+      if (set.size > before) grew = true;
+    }
+  }
+  for (const [id, set] of via) {
+    const box = nodes.get(`metric:${id}`);
+    if (box && box.column === 3 && set.size) box.via = [...set];
+  }
+
   const shown = down.filter((d) => d.step <= FLOW_STEPS);
-  await uses(who, shown, offersOf, via, byMatch, add, join);
+  await uses(who, shown, offersOf, via, byMatch, add, join, (key) => nodes.get(key));
   return { nodes: [...nodes.values()], edges: [...edges.values()].filter(([a, b]) => nodes.has(a) && nodes.has(b)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
 }
 
@@ -223,7 +241,7 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
 }
 
 /** Where the Metric, and the Metrics calculated from it, are shown. */
-async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offersOf: (ws: string, id: number) => Row[], via: ReadonlyMap<number, ReadonlySet<string>>, byMatch: Map<number, number[]>, add: Add, join: Join): Promise<void> {
+async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offersOf: (ws: string, id: number) => Row[], via: ReadonlyMap<number, ReadonlySet<string>>, byMatch: Map<number, number[]>, add: Add, join: Join, boxAt: (key: string) => GatheredNode | undefined): Promise<void> {
   // Which of these Metrics each Workspace can draw: its own, and those offered to it.
   const perWorkspace = new Map<string, { own: Metric[]; offered: Metric[] }>();
   const at = (ws: string) => { if (!perWorkspace.has(ws)) perWorkspace.set(ws, { own: [], offered: [] }); return perWorkspace.get(ws)!; };
@@ -253,7 +271,9 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
 
     const widgets = await paged((from, to) => db().from("widgets").select("id, dashboard_id, template, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to));
     const onDashboard = new Set<number>();
-    const dashboardVia = new Map<number, string[]>();
+    // The Offers behind lines that only match, per box: they count where something names an Offer too, and alone name none.
+    const alsoVia = new Map<string, string[]>();
+    const also = (key: string, ids: number[]) => alsoVia.set(key, [...(alsoVia.get(key) ?? []), ...through(ids)]);
     for (const w of widgets) {
       const { named, matched } = drawnBy(w, own, wanted, tagged, withWorkflow);
       const hit = [...named, ...matched];
@@ -265,13 +285,14 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
       const box = add({ key, kind: "dashboard", column: 4, workspaceId: ws, ref: dashboard, widgets: [], via: reached });
       if (!box) continue;
       onDashboard.add(dashboard);
-      dashboardVia.set(dashboard, [...(dashboardVia.get(dashboard) ?? []), ...reached]);
       box.widgets!.push(w.id as number);
+      also(key, matched);
       if (!named.length) byMatch.set(w.id as number, matched);
       const lines = (to: string) => { for (const id of hit) join(`metric:${id}`, to, !named.includes(id)); };
       if (w.template === "analysis") {
         const analysis = `analysis:${w.id}`;
         if (!add({ key: analysis, kind: "analysis", column: 4, workspaceId: ws, ref: w.id as number, via: reached })) continue;
+        also(analysis, matched);
         lines(analysis);
         join(analysis, key);
       } else lines(key);
@@ -298,13 +319,26 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
     const decks = await paged((from, to) => db().from("decks").select("id, document, made").eq("workspace_id", ws).order("id").range(from, to));
     const parts: { deck: number; snapshot: number }[] = [];
     for (const d of decks) {
-      for (const s of describedDeck(d.document, d.made)?.slides ?? []) if (s.type === "snapshot") parts.push({ deck: d.id as number, snapshot: s.snapshot.id });
-      const hit = allDeckMetricIds(d.document, d.made).filter((id) => wanted.has(id));
+      const described = describedDeck(d.document, d.made);
+      for (const s of described?.slides ?? []) if (s.type === "snapshot") parts.push({ deck: d.id as number, snapshot: s.snapshot.id });
+      const named = allDeckMetricIds(d.document, d.made).filter((id) => wanted.has(id));
+      // A slide of the editor may hold a widget that reads "all"; a made deck's description lists every Metric it draws.
+      const shapes = described === undefined ? layoutShapes({ canvas: { document: d.document } }) : [];
+      const matched = [...new Set(shapes.flatMap((s) => matchedBy(s.template, s.settings, own, tagged, withWorkflow)))].filter((id) => !named.includes(id));
+      const hit = [...named, ...matched];
       if (!hit.length) continue;
       const key = `deck:${d.id}`;
-      add({ key, kind: "deck", column: 5, workspaceId: ws, ref: d.id as number, via: through(hit) });
-      for (const id of hit) join(`metric:${id}`, key);
+      add({ key, kind: "deck", column: 5, workspaceId: ws, ref: d.id as number, via: through(named) });
+      also(key, matched);
+      for (const id of hit) join(`metric:${id}`, key, !named.includes(id));
     }
+    const widen = () => {
+      for (const [key, ids] of alsoVia) {
+        const box = boxAt(key);
+        if (box?.via?.length) box.via = [...new Set([...box.via, ...ids])];
+      }
+    };
+    widen();
     // Through a Dashboard: a slide that keeps a Snapshot's numbers of a Dashboard that draws it.
     if (parts.length && onDashboard.size) {
       const snapshots = await read(db().from("dashboard_snapshots").select("id, dashboard_id").eq("workspace_id", ws).in("id", parts.map((p) => p.snapshot)).in("dashboard_id", [...onDashboard]));
@@ -312,18 +346,28 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
         const from = snapshots.find((s) => s.id === p.snapshot);
         if (!from) continue;
         const key = `deck:${p.deck}`;
-        add({ key, kind: "deck", column: 5, workspaceId: ws, ref: p.deck, via: dashboardVia.get(from.dashboard_id as number) });
+        add({ key, kind: "deck", column: 5, workspaceId: ws, ref: p.deck, via: boxAt(`dashboard:${from.dashboard_id}`)?.via });
         join(`dashboard:${from.dashboard_id}`, key);
       }
+      // A deck first reached here may have lines that only match too.
+      widen();
     }
   }
 }
 
-/** Which of the Metrics a widget draws: those it names, and apart from them those it draws without naming them (by Tag, or "all I may see"). */
+/** Which of the Metrics a widget draws: those it names, and apart from them those it, or a widget on its free layout, draws without
+ * naming them (by Tag, or "all I may see"). */
 function drawnBy(w: Row, own: Metric[], wanted: ReadonlySet<number>, tagged: ReadonlyMap<string, Set<number>>, withWorkflow: ReadonlySet<number>): { named: number[]; matched: number[] } {
   const settings = (w.settings ?? {}) as WidgetSettings;
-  const template = w.template as string;
   const named = widgetMetricIds((w.metric_ids ?? []) as number[], settings).filter((id) => wanted.has(id));
+  // A Tag is a source of the widget itself only: inside a free layout or on a slide every Tag source is taken out (spec 0038).
+  const inside = layoutShapes(settings).map((s) => ({ template: s.template, settings: { ...s.settings, tagSource: null } }));
+  const hit = new Set([{ template: w.template as string, settings }, ...inside].flatMap((s) => matchedBy(s.template, s.settings, own, tagged, withWorkflow)));
+  return { named, matched: [...hit].filter((id) => !named.includes(id)) };
+}
+
+/** The Metrics one widget or shape of this kind draws without naming them. */
+function matchedBy(template: string, settings: WidgetSettings, own: Metric[], tagged: ReadonlyMap<string, Set<number>>, withWorkflow: ReadonlySet<number>): number[] {
   const hit = new Set<number>();
   // A widget that names none draws only Metrics in use that lists may show.
   const listed = own.filter((m) => !m.archived_at && !m.hidden_from_lists);
@@ -344,5 +388,5 @@ function drawnBy(w: Row, own: Metric[], wanted: ReadonlySet<number>, tagged: Rea
       hit.add(m.id);
     }
   }
-  return { named, matched: [...hit].filter((id) => !named.includes(id)) };
+  return [...hit];
 }
