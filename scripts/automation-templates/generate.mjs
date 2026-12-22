@@ -74,7 +74,7 @@ const SELF_HOSTED = "Self-hosted n8n: set NODE_FUNCTION_ALLOW_BUILTIN=crypto.";
 function verifyCode(s, { extra = "() => ({})", close = "patch", title = "String(d.title || d.ref)", helperFile }) {
   return fill(code("verify"), { LABEL: s.label, SYSTEM: s.system, HELPERS: helpers(helperFile), EXTRA: extra, TITLE: title, CLOSE: close });
 }
-const findCode = (s, helperFile, match) => fill(code("find"), { SYSTEM: s.system, HELPERS: helpers(helperFile), MATCH: match ?? "t.notes.replace(/\\r\\n/g, '\\n').trim() === String(v.notes).trim()" });
+const findCode = (s, helperFile, match) => fill(code("find"), { SYSTEM: s.system, HELPERS: helpers(helperFile), MATCH: match ?? "isOwn(t.notes, v)" });
 const prepareCode = (s, helperFile) => fill(code("prepare"), { SYSTEM: s.system, HELPERS: helpers(helperFile) });
 function changesCode(s, helperFile, { gettasks = "TASKS($input.first().json)", refcheck = "", whole = "tasks.length < LIMIT" } = {}) {
   return fill(code("changes"), { LABEL: s.label, SYSTEM: s.system, HELPERS: helpers(helperFile), GETTASKS: gettasks, WHOLE: whole }).replace("@@REFCHECK@@\n", refcheck);
@@ -616,31 +616,60 @@ function crmFeed(s, reads) {
 }
 
 const HUBSPOT_FORECAST = {
-  id: "hubspot-forecast", system: "hubspot", crm: "HubSpot", label: "HubSpot forecast", file: "hubspot-forecast-feed.json", guide: "hubspot-forecast-feed.md",
-  reads: "Deal amounts, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson.",
+  id: "hubspot-forecast", system: "hubspot", crm: "HubSpot", label: "HubSpot forecast", file: "hubspot-forecast-feed.json", guide: "hubspot-forecast-feed.md", usesFeedSchedule: true,
+  reads: "Deal amounts, read only: deals won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
   needs: "A HubSpot service key or private app token that can read deals and nothing else.",
   fillIn: "your time zone and which Metric each figure is for", credLabel: "HubSpot App Token", readNames: ["Read won deals", "Read open deals"],
   figures: WITH_CATEGORIES, ownerHelp: "HubSpot's owner id of the deal owner (the property hubspot_owner_id), a number", ownerExample: "1234567",
 };
 const HUBSPOT_CREDENTIAL = ["predefined", "hubspotAppToken", "HubSpot App Token"];
-/** Every page of one deal search: 200 deals a page, under 5 searches a second, and no further than the 10,000 it gives. */
-function hubspotSearch(w, name, filters, x, y) {
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as digits, get any further. */
+const HUBSPOT_FIGURE_NAMES = { closed: "closed", pipeline: "pipeline", commit: "commit", bestCase: "best-case" }; // a figure text is lower case, so best case is "best-case"
+const HUBSPOT_FIGURES = Object.fromEntries(Object.values(HUBSPOT_FIGURE_NAMES).map((f) => [f, { kind: f === "closed" ? "range" : "snapshot", keys: { owner: "^[0-9]{1,30}$" } }]));
+/** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
+const HUBSPOT_FALLBACK = `(() => {
+  const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+  const FIGURES = ${JSON.stringify(HUBSPOT_FIGURE_NAMES).replaceAll('"', "'")};
+  const out = {};
+  const put = (value, where, text) => {
+    const v = String(value ?? '').trim();
+    if (v === '' || v.startsWith('REPLACE-WITH-')) return;
+    if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
+    out[v] = text;
+  };
+  for (const f of Object.keys(FIGURES)) put(s[f + 'Metric'], 'Settings: ' + f + 'Metric', FIGURES[f]);
+  const table = $('Owners').first().json.owners;
+  if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
+  table.forEach((line, i) => {
+    const owner = String(line?.owner ?? '').trim().toLowerCase();
+    for (const f of Object.keys(FIGURES)) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, FIGURES[f] + ':owner=' + owner);
+  });
+  return out;
+})()`;
+/** Every page of one deal search: 200 deals a page, under 5 searches a second, and no further than the 10,000 it gives. The search itself is written by the node "Questions". */
+function hubspotSearch(w, name, which, x, y) {
   const n = w.http(name, "POST", "https://api.hubapi.com/crm/objects/2026-09/deals/search", HUBSPOT_CREDENTIAL, x, y, {
-    body: `={{ JSON.stringify({ filterGroups: [{ filters: [${filters}] }], properties: ['amount', 'amount_in_home_currency', 'deal_currency_code', 'hubspot_owner_id', 'hs_manual_forecast_category'], limit: 200 }) }}`,
+    body: `={{ JSON.stringify($('Questions').first().json.${which}) }}`,
   });
   n.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "body", name: "after", value: "={{ $pageCount ? $response.body.paging.next.after : 0 }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.paging || !$response.body.paging.next }}", limitPagesFetched: true, maxRequests: 50, requestInterval: 300 } } };
   return n;
 }
-const hubspotForecast = () => crmFeed(HUBSPOT_FORECAST, (w, x, y) => {
-  const is = (prop, value) => `{ propertyName: '${prop}', operator: 'EQ', value: '${value}' }`;
-  const between = (to) => `{ propertyName: 'closedate', operator: 'GTE', value: String(${WEEK}.fromMs) }, { propertyName: 'closedate', operator: 'LT', value: String(${WEEK}.${to}) }`;
-  hubspotSearch(w, "Read won deals", `${is("hs_is_closed_won", "true")}, ${between("wonBeforeMs")}`, x, y);
-  hubspotSearch(w, "Read open deals", `${is("hs_is_closed", "false")}, ${between("beforeMs")}`, x + 220, y).executeOnce = true; // asked once, not once a page of the read before
+const hubspotForecast = () => feedFlow({
+  ...HUBSPOT_FORECAST, key: HUBSPOT_FORECAST.id, system: HUBSPOT_FORECAST.id, pagedReader: true,
+  figures: fill(code("hubspot-forecast-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: crmSettings(WITH_CATEGORIES, HUBSPOT_FORECAST.own),
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"best-case\", or for one salesperson \"closed:owner=<HubSpot owner id>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Pipeline, commit and best case use what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  w.code("Owners", fill(code("crm-owners"), { OWNER: HUBSPOT_FORECAST.ownerHelp, EXAMPLE: HUBSPOT_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
+  pickNode(w, x + 220, y, { figures: HUBSPOT_FIGURES, fallbackCode: HUBSPOT_FALLBACK });
+  w.code("Questions", code("crm-hubspot-questions"), x + 440, y);
+  hubspotSearch(w, "Read won deals", "won", x + 660, y);
+  hubspotSearch(w, "Read open deals", "open", x + 880, y).executeOnce = true; // asked once, not once a page of the read before
   // Which forecast categories this portal has; needed for commit and best case only, so a failure here stops nothing else.
-  const options = w.http("Read forecast categories", "GET", "https://api.hubapi.com/crm/properties/2026-09/deals/hs_manual_forecast_category", HUBSPOT_CREDENTIAL, x + 440, y);
+  const options = w.http("Read forecast categories", "GET", "https://api.hubapi.com/crm/properties/2026-09/deals/hs_manual_forecast_category", HUBSPOT_CREDENTIAL, x + 1100, y);
   options.executeOnce = true;
   options.onError = "continueRegularOutput";
-  return ["Read won deals", "Read open deals", "Read forecast categories"];
+  return ["Owners", "Pick periods", "Questions", "Read won deals", "Read open deals", "Read forecast categories"];
 });
 
 // The Salesforce login is sent to the address of the Settings, so only a Salesforce one is taken: checked in the node
@@ -651,21 +680,65 @@ const SALESFORCE_CHECK = `// The Salesforce login is sent to this address, so on
 if (!${SALESFORCE_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new Error('Settings: instanceUrl is your Salesforce address, such as https://yourcompany.my.salesforce.com.');
 `;
 const SALESFORCE_FORECAST = {
-  id: "salesforce-forecast", system: "salesforce", crm: "Salesforce", label: "Salesforce forecast", file: "salesforce-forecast-feed.json", guide: "salesforce-forecast-feed.md",
-  reads: "Opportunity totals, read only: closed this quarter and pipeline value, and if you like commit and best case, for the week that has just ended, for the team and per salesperson.",
+  id: "salesforce-forecast", system: "salesforce", crm: "Salesforce", label: "Salesforce forecast", file: "salesforce-forecast-feed.json", guide: "salesforce-forecast-feed.md", usesFeedSchedule: true,
+  reads: "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
   needs: "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n.",
-  fillIn: "your Salesforce address, your time zone and which Metric each figure is for", credLabel: "Salesforce OAuth2", readNames: ["Read won totals", "Read open totals"],
+  fillIn: "your Salesforce address, your time zone and which Metric each figure is for", credLabel: "Salesforce OAuth2", readNames: ["Read totals"],
   figures: WITH_CATEGORIES, ownerHelp: "the Salesforce User id of the opportunity owner, 15 or 18 characters starting with 005", ownerExample: "005000000000001AAA",
   own: [["instanceUrl", "https://REPLACE-WITH-YOUR-DOMAIN.my.salesforce.com"]], check: SALESFORCE_CHECK,
 };
-/** One grouped query. Only dates the node "Week" worked out go into it: nothing typed into the Settings or read from the CRM. */
-const salesforceQuery = (w, name, soql, x, y) => w.http(name, "GET", `={{ ${SALESFORCE_ADDRESS}.test(${SALESFORCE_INSTANCE}) ? ${SALESFORCE_INSTANCE}.replace(/\\/+$/, '') : '' }}/services/data/v62.0/query`, ["predefined", "salesforceOAuth2Api", "Salesforce account"], x, y, { query: [["q", `={{ ${soql} }}`]] });
-const salesforceForecast = () => crmFeed(SALESFORCE_FORECAST, (w, x, y) => {
-  const sums = "SUM(Amount) amountSum, COUNT(Id) dealCount, COUNT(Amount) pricedCount FROM Opportunity";
-  const between = (to) => `" AND CloseDate >= " + ${WEEK}.quarterFirst + " AND CloseDate <= " + ${WEEK}.${to}`;
-  salesforceQuery(w, "Read won totals", `"SELECT OwnerId, ${sums} WHERE IsWon = true" + ${between("wonLast")} + " GROUP BY OwnerId"`, x, y);
-  salesforceQuery(w, "Read open totals", `"SELECT OwnerId, ForecastCategory, ${sums} WHERE IsClosed = false" + ${between("quarterLast")} + " GROUP BY OwnerId, ForecastCategory"`, x + 220, y);
-  return ["Read won totals", "Read open totals"];
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as 18 letters and digits (written in lower case, as every figure text is), get any further. */
+const SALESFORCE_OWNER = "^[a-z0-9]{18}$";
+const SALESFORCE_FIGURES = {
+  closed: { kind: "range", keys: { owner: SALESFORCE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
+  commit: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } }, bestcase: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
+};
+/** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
+const SALESFORCE_FALLBACK = `(() => {
+  const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+  const out = {};
+  const put = (value, where, text) => {
+    const v = String(value ?? '').trim();
+    if (v === '' || v.startsWith('REPLACE-WITH-')) return;
+    if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
+    out[v] = text;
+  };
+  const FIGURES = [['closed', 'closed'], ['pipeline', 'pipeline'], ['commit', 'commit'], ['bestCase', 'bestcase']];
+  for (const [setting, name] of FIGURES) put(s[setting + 'Metric'], 'Settings: ' + setting + 'Metric', name);
+  const table = $('Owners').first().json.owners;
+  if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
+  table.forEach((line, i) => {
+    let owner = String(line?.owner ?? '').trim();
+    if (FIGURES.every(([setting]) => String(line?.[setting] ?? '').trim() === '')) return;
+    // Salesforce's 15-character id is case sensitive: it is made 18 characters long with the checksum of its case, then written in lower case, so two ids that differ only in case stay two.
+    if (/^[A-Za-z0-9]{15}$/.test(owner)) {
+      let sum = '';
+      for (let c = 0; c < 3; c++) { let v = 0; for (let k = 0; k < 5; k++) if (/[A-Z]/.test(owner[c * 5 + k])) v += 1 << k; sum += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ012345'[v]; }
+      owner += sum;
+    }
+    if (!/^[A-Za-z0-9]{18}$/.test(owner)) throw new Error('Owners, line ' + (i + 1) + ': owner is not a Salesforce user id (15 or 18 letters and digits).');
+    owner = owner.toLowerCase();
+    for (const [setting, name] of FIGURES) put(line?.[setting], 'Owners, line ' + (i + 1) + ': ' + setting, name + ':owner=' + owner);
+  });
+  return out;
+})()`;
+/** One grouped SOQL question asked as written by the node "Questions", once for each item it hands over. Only days the helper worked out and checked words go into it: nothing typed into the Settings or read from the CRM. Reads can be retried: nothing is changed by asking again. */
+const salesforceRead = (w, x, y) => {
+  const n = w.http("Read totals", "GET", `={{ ${SALESFORCE_ADDRESS}.test(${SALESFORCE_INSTANCE}) ? ${SALESFORCE_INSTANCE}.replace(/\\/+$/, '') : '' }}/services/data/v62.0/query`, ["predefined", "salesforceOAuth2Api", "Salesforce account"], x, y, { query: [["q", "={{ $json.query }}"]] });
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+};
+const salesforceForecast = () => feedFlow({
+  ...SALESFORCE_FORECAST, key: SALESFORCE_FORECAST.id, pagedReader: true,
+  figures: fill(code("salesforce-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: crmSettings(WITH_CATEGORIES, SALESFORCE_FORECAST.own),
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id of 18 characters, in lower case>\" and so on. The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+}, (w, x, y) => {
+  w.code("Owners", fill(code("crm-owners"), { OWNER: SALESFORCE_FORECAST.ownerHelp, EXAMPLE: SALESFORCE_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
+  pickNode(w, x + 220, y, { figures: SALESFORCE_FIGURES, fallbackCode: SALESFORCE_FALLBACK });
+  w.code("Questions", fill(code("salesforce-questions"), { CHECK: SALESFORCE_FORECAST.check.trimEnd() }), x + 440, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  salesforceRead(w, x + 660, y);
+  return ["Owners", "Pick periods", "Questions", "Read totals"];
 });
 
 const PIPEDRIVE_FORECAST = {

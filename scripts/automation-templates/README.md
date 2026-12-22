@@ -36,6 +36,8 @@ The Pipedrive template (`pipedriveForecast` in `generate.mjs`, `code/pipedrive-f
 
 The Zoho CRM template (`zohoForecast` in `generate.mjs`, `code/zoho-figures.js`, `code/crm-zoho-questions.js`) is the first on this pattern: `Pick periods`, `Questions` (one COQL query for each distinct question), one `Read totals` request for each, and `Figures`, which works out each Metric's value and ends in `runReport`.
 
+The HubSpot template (`hubspotForecast` in `generate.mjs`, `code/hubspot-forecast-figures.js`, `code/crm-hubspot-questions.js`) is on the same pattern, with `closed`, `pipeline`, `commit` and `best-case`. A search cannot be summed, so `Questions` writes one search for the won deals of all periods and one for the open deals, the two reads run page by page, and `Figures` sorts the deals into periods and owners.
+
 ## What a crash looks like
 
 Ziffr dies half way through a batch of 40 values, after taking 34.
@@ -45,3 +47,5 @@ Ziffr dies half way through a batch of 40 values, after taking 34.
 3. After 60 seconds without progress, Ziffr takes the batch over, keeps the 34 results, records the other 6 and answers 200. `Check the answers` counts all 40. Nothing is counted twice.
 4. If the run cannot finish (about 24 hours of tries), `What Ziffr recorded` asks for the key's status and `Ziffr did not take the values` fails the run with, for example, "Ziffr has 34 of 40 items recorded. Refused: ... Do not send the recorded ones again." If that lookup fails too, the error shows the plain reason without the counts.
 5. If the same key comes with other numbers (409 `idempotency_conflict`), the run stops at once: "The same Idempotency-Key was used for other numbers."
+
+The Salesforce template (`salesforceForecast`, `code/salesforce-questions.js`, `code/salesforce-figures.js`) follows the same pattern with SOQL: figures `closed`, `pipeline`, `commit`, `bestcase` (lowercase, since the shared helper takes lowercase figure text) and `:owner=` with an 18 character User id (in lower case).

@@ -67,4 +67,4 @@ export type WorkflowTemplateFileStep =
   | (Extract<WorkflowTemplateStep, { type: "checklist"; kind: "info" }> & { to?: string[] })
   | (Extract<WorkflowTemplateStep, { type: "checklist"; kind: "tick" }> & { assignee?: string; standIn?: string })
   | { type: "send_snapshot"; to?: string[]; dashboard?: string }
-  | { type: "tell"; condition: { kind: "share_of_target" | "changed_more"; share: string }; to?: string[] };
+  | { type: "tell"; condition: { kind: "share_of_target" | "changed_more"; share: string } | { kind: "value_arrives" | "all_values_in"; share?: undefined }; to?: string[] };

@@ -3,6 +3,7 @@
 // key. A secret value is sealed before it is stored and never comes back: the page learns that it is set and at
 // most its last four characters. A value set on the server wins and cannot be changed here. Every change is in the
 // Installation's audit by the setting's name, never its value.
+import { EXPORT_KEEP_HOURS, EXPORT_MAX_MB, exportHostsProblem, exportNumber, exportNumberProblem, exportPushAllowed } from "./scheduled-export-settings";
 import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { INSTALLATION_SETTINGS, MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
 import { db } from "./db";
@@ -105,6 +106,9 @@ function senderProblem(v: string): string | null {
 }
 
 const CHECKS: Record<string, (v: string) => string | null> = {
+  ZIFFR_EXPORT_KEEP_HOURS: (v) => exportNumberProblem(EXPORT_KEEP_HOURS, v),
+  ZIFFR_EXPORT_MAX_MB: (v) => exportNumberProblem(EXPORT_MAX_MB, v),
+  ZIFFR_EXPORT_PRIVATE_HOSTS: exportHostsProblem,
   ZIFFR_SMTP_URL: (v) => {
     let url: URL;
     try { url = new URL(v); } catch { return "The mail server looks like smtps://user:password@smtp.example.com:465."; }
@@ -280,6 +284,10 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     const on = feedbackPromptOn(settings, hostedByCloud(settings));
     const mode = hostedByCloud(settings) ? ` New feedback from people is ${feedbackMode(settings) === "review" ? "reviewed first" : "posted directly"}.` : "";
     return on ? { working: true, detail: `Signed-in people are asked now and then whether they like Ziffr.${mode}` } : { working: false, detail: `Nobody is asked.${mode}` };
+  }
+  if (id === "exports") {
+    const push = exportPushAllowed(settings) ? "Files may be pushed to a team's storage." : "Files are not pushed anywhere.";
+    return { working: true, detail: `${push} Kept ${exportNumber(EXPORT_KEEP_HOURS, settings)} hours, at most ${exportNumber(EXPORT_MAX_MB, settings)} MB a file.` };
   }
   if (id === "keep") {
     const wrong = daysOutOfRange(settings);

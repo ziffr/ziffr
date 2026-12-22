@@ -323,7 +323,7 @@ If a Widget draws a Metric you may not see, it shows "No access to this metric. 
 
 ### History
 
-**History** opens beside the Widget: the Metric's name and how many periods are on record, a small chart of its values (with marks where questions were asked), under **Notes** the newest [Value Note](10-metrics.md#value-notes) of up to four recent periods that have one (each leads to the period's page), a table of its Comparisons, its **Questions and tasks** (an Approval reads as a plain question, without the chat words "Reply approve"), any **Superseded values** (with when they were replaced or removed), and every value with its period, how it came in and who sent it. A value that someone entered for the person who should have sent it says "entered by" and that name beneath theirs; a Guest is not told that.
+**History** opens beside the Widget: the Metric's name and how many periods are on record, a small chart of its values (with marks where questions were asked), under **Notes** the newest [Value Note](10-metrics.md#value-notes) of up to four recent periods that have one (each leads to the period's page), a table of its Comparisons, its **Questions and tasks** (an Approval reads as a plain question, without the chat words "Reply approve"; a row opens its Thread in place, [as on the Metric's page](10-metrics.md)), any **Superseded values** (with when they were replaced or removed), and every value with its period, how it came in and who sent it. A value that someone entered for the person who should have sent it says "entered by" and that name beneath theirs; a Guest is not told that.
 
 ### Asking a question or assigning a task
 

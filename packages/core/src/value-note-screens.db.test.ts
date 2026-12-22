@@ -16,7 +16,7 @@ import { submitValue } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { createTotal } from "./total-changes";
-import { currentValueNotes, noteKey, periodsWithNotes, periodValueNotes, writeValueNote } from "./value-notes";
+import { currentValueNotes, currentValueNotesOfMany, noteKey, periodsWithNotes, periodValueNotes, writeValueNote } from "./value-notes";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 
 // Mail is set up, to a port nothing listens on: a message waits in the queue until the test sends it to itself.
@@ -70,6 +70,26 @@ describe("notes in lists", () => {
     expect([await may(s.sara), await may(s.ann), await may(s.ben), await may(s.gus)]).toEqual([true, true, false, false]);
     await archiveMetric(s.as(s.sara), s.m.id);
     expect(await may(s.sara)).toBe(false);
+  });
+
+  it("gives several Metrics' notes together exactly as each is given alone, a held value's never to a Guest", async () => {
+    const s = await setup();
+    await s.send(40, "February was quiet.", BEFORE);
+    await s.send(45, "Two fairs.");
+    const two = await s.w.metric(s.sara, { sources: ["web_form", "api"] });
+    await s.w.share(two.id, s.gus);
+    await s.w.value(two.id, P, 7);
+    await writeValueNote(s.as(s.sara), { metricId: two.id, period: P, words: "Second Metric." });
+    await db().from("period_states").insert({ workspace_id: s.w.id, metric_id: s.m.id, period_start: BEFORE, state: "approval" });
+    const asks = [s.m.id, two.id].map((metricId) => ({ metricId, periods: [P, BEFORE] }));
+    for (const who of [s.sara, s.ann, s.ben, s.cleo, s.gus]) {
+      const alone = await Promise.all(asks.map(async (a) => [a.metricId, await currentValueNotes(s.as(who), a.metricId, a.periods)] as const));
+      expect(await currentValueNotesOfMany(s.as(who), asks)).toEqual(Object.fromEntries(alone.filter(([, n]) => Object.keys(n).length)));
+      const marks = alone.flatMap(([id, n]) => Object.keys(n).map((p) => noteKey(id, p)));
+      expect([...(await periodsWithNotes(s.as(who), asks.flatMap((a) => a.periods.map((period) => ({ metricId: a.metricId, period })))))].sort()).toEqual(marks.sort());
+    }
+    expect(Object.keys((await currentValueNotesOfMany(s.as(s.gus), asks))[s.m.id]!)).toEqual([P]);
+    expect(Object.keys((await currentValueNotesOfMany(s.as(s.ben), asks))[s.m.id]!).sort()).toEqual([BEFORE, P]);
   });
 
   it("shows nothing of a Total's notes to someone who is not shown what it adds up", async () => {

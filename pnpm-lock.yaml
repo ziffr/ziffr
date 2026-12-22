@@ -157,6 +157,9 @@ importers:
       '@ziffr/ee-goals':
         specifier: workspace:*
         version: link:../../ee/goals
+      '@ziffr/ee-hierarchies':
+        specifier: workspace:*
+        version: link:../../ee/hierarchies
       '@ziffr/ee-own-powerpoint':
         specifier: workspace:*
         version: link:../../ee/own-powerpoint
@@ -324,6 +327,22 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
 
   ee/goals:
+    dependencies:
+      '@ziffr/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@types/node':
+        specifier: ^20
+        version: 20.19.43
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@20.19.43)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(vite@7.3.8(@types/node@20.19.43)(jiti@2.7.0)(lightningcss@1.33.0)(yaml@2.9.1))
+
+  ee/hierarchies:
     dependencies:
       '@ziffr/core':
         specifier: workspace:*

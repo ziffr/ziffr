@@ -42,6 +42,7 @@ const PINNED: string[] = [
   "list_workflow_templates",
   "list_workflows",
   "my_schedule",
+  "metric_flow",
   "period_status",
   "run_analysis",
 ];

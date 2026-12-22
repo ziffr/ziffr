@@ -18,7 +18,7 @@ const hits = (re: RegExp) => files.filter(([, s]) => re.test(s)).map(([f]) => f)
 const core = (names: string[]) => names.map((n) => `packages/core/src/${n}.ts`).sort();
 
 /** Files that ask the Workspace-scoped answer: the account block and the Organisation Block both stop the person here. */
-const IN_WORKSPACE = core([
+const IN_CORE = core([
   "user-block", "organisation-block", "invitations", "action-links", "combined-form", "submissions", "email-resume", "workflows",
   "approval-digest", "teams-replies", "held-replies", "note-question", "slack-inbound", "teams-connection", "page-data",
   "reply-routing", "access-keys", "calendar-links", "spreadsheet-links", "mail-capture", "telegram-inbound", "whatsapp-reply",
@@ -35,6 +35,7 @@ const IN_WORKSPACE = core([
   // The Setup Reminder mail asks both answers before it sends to a person in a Workspace.
   "onboarding-reminders",
 ]);
+const IN_WORKSPACE = [...IN_CORE, "ee/hierarchies/src/hierarchies.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/user-block.ts": "defines both answers; sendingHeldBack asks the account first",

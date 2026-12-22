@@ -37,7 +37,7 @@ When Ziffr is waiting for a value from you, the Metric's row says so with the da
 
 Under a Metric's name, its **Tags** show as small chips, at most three and then "+2". Above the list, the **Tag** row offers the Tags of the Metrics you may see, each with how many Metrics of this view carry it (Archived Metrics count under **Archived** only). Click a Tag to show only the Metrics that carry it; click a second one to narrow further, so "finance" and "monthly" show the Metrics that carry both. **Clear** shows all again. The picked Tags are in the page address, so a filtered list can be bookmarked or sent to someone, who sees only the Metrics they may see themselves. You are offered a Tag only through a Metric you may see; a Tag that only Metrics out of your sight carry is not in the row.
 
-**Create metric** above the list is a group of three buttons, each opening its own page: **Singular** (a Metric people report), **Calculated** (worked out from other Metrics) and **Import** (many from a file; for Owners and Admins). On a phone only their icons show.
+**Create metric** above the list is a group of three buttons, each opening its own page: **Singular** (a Metric people report), **Calculated** (worked out from other Metrics) and **Import** (many from a file; for Owners and Admins). On a phone only their icons show. Owners and Admins also find **Hierarchies** there, a tree of items with owners; see [Hierarchies](24-hierarchies.md).
 
 Beside the search, a pill for each filter opens its list of choices: **Tags**, **Kind**, **Updated** (the start of the Metric's latest period: **Last 7 days**, **Last 30 days**, **Last 90 days**, **Older than 90 days** or **No value yet**) and, where there is more than one, **Origin**. A number on a pill says how many of its choices are on. What is on shows in a line under the search, each as a chip with a cross that takes it off, and **Clear all** takes every one off, search included. On a phone the pills are behind **Filters**.
 
@@ -320,7 +320,7 @@ A Rating asks "How is this going, and what changed?" once a week unless you chos
 
 The top of the page shows the Metric's name, a **Derived** badge if it is calculated from other Metrics (**Total** if it [adds up a list of them](#adding-up-metrics-a-total)), and its description, with [the buttons](#the-buttons-at-the-top) beside them. Under it, **How it is defined** opens the Metric's **Calculation Note** and, for a Derived Metric, its formula written with the names of the Metrics it uses; it is not shown when there is neither. If the formula uses a Metric that is not shared with you, the page says so instead of writing the formula.
 
-Then come four tabs: **Overview**, **Targets**, **History** and **Settings**. On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
+Then come five tabs: **Overview**, **Targets**, **History**, **Where used** and **Settings** (a Guest sees no **Where used**). On a phone they do not all fit: swipe them sideways, a fade at the edge shows where more are, and the open tab is brought into view.
 
 A Metric with no values says so where its chart would be. If you submit it on the web form, the page says "The line appears after your first value." and offers **Record today's value** (**Record a value** for a Metric that is not daily).
 
@@ -473,7 +473,7 @@ Where one of these periods has a [Value Note](#value-notes), the table has a **N
 
 A Derived Metric and a [Total](#adding-up-metrics-a-total) have no values sent to them, so they have no such table. Where a period of theirs has a note, or you may write one, **Latest values** lists the last 12 periods with their value and note instead. If you submit values for the Metric on the web form, **Paste history** beside the heading opens [Paste values](#paste-values-from-a-spreadsheet) for this Metric.
 
-**Questions and tasks** lists every **Action** on this Metric that you may read, with its status (**Open**, **Answered**, **Done** for a finished task, or **Closed**), its period and its **Assignee**. Click one to open its Thread. With none yet, the tab reminds you to click a point on the chart.
+**Questions and tasks** lists every **Action** on this Metric that you may read, with its status (**Open**, **Answered**, **Done** for a finished task, or **Closed**), its period and its **Assignee**. Click a row (or move to it with Tab and press Enter) to open its Thread right there: who asked whom, every reply with its author and time, "via" and a name where it came through a Webhook or a key, and any proposed figure. If you asked, are the Assignee or own the Metric, you can reply in the same place while the question or task is not closed. **Open the question page** (for a task, **Open the task page**) under it leads to everything else, such as accepting a proposed figure, marking a task done or closing. With none yet, the tab reminds you to click a point on the chart.
 
 ### A period's page
 
@@ -535,6 +535,26 @@ The question never says why it is asked.
 | **Record a value**, **Fill in for …** | Under the result, in the panel | Type, then **Save note** |
 
 A message with several numbers asks one question for all of them: reply "1: your words" with the number of the one you mean. "no", "thanks" or "-" alone saves nothing and closes the question. The field under a form's result takes one note, for a day, on the value just sent; if that value has been replaced meanwhile, your words are filed in the history under it. For a locked period your words travel with the proposed Correction and become the note only if it is accepted. Programs, Feeds and pasted values are never asked.
+
+## The Where used tab
+
+**Where used** shows one chart, **Where it comes from and where it goes**, so you can see what depends on a number before you change, hide, archive or delete it. Read it from left to right:
+
+1. **Where its numbers come from:** how values arrive (people are asked, a Feed, a Connection, an Import, an Access Key, a Workflow) and, for a calculated Metric, the Metrics it is calculated from. **Show its inputs** under one of them goes a step further back.
+2. The Metric itself.
+3. The Metrics calculated from it, up to four steps on.
+4. Where it is shown: Dashboards with the widgets that draw it, analyses, your Alerts and your Analysis Canvas, Heads-ups.
+5. Decks that draw it, and Offers to other Workspaces.
+
+Click a box to open it. On a phone the same chart is a list from top to bottom, indented step by step; a box further on says what it is fed by.
+
+You see names only for what you may see. Anything else stays as a grey box with its kind (and how many there are), so the path is never broken; it says "in another Workspace" where that applies. A Metric that is hidden from lists is marked **Hidden**. The chart stops at 4 steps either way and at 200 boxes. Under it, **And 37 more. Show the list** opens exactly what was left out, with the same names, links and grey boxes as the chart. Where the search itself stops early, a line says that not everything is shown or listed. You can open the tab 30 times a minute; after that it asks you to slow down a little.
+
+**From a refusal.** Where Ziffr will not delete, hide or archive a Metric, **See what depends on it** opens this tab.
+
+**The whole picture, without names.** An Organisation Admin who opens **Where used** on a Metric they can open gets a second card under the chart. It is there for Metrics of an Organisation they administer (on a self-hosted Ziffr, the Installation Admin administers only the Installation's own Organisation). **Show the structure** draws a chart with boxes by kind, Workspace name and count, and nothing else: no name, value or link of anything. It needs a sign-in from the last 10 minutes, so it may ask you to **Sign in again**. Every look is written to the Organisation Log.
+
+**For programs and assistants.** `GET /api/v1/metrics/{slug}/flow` and the MCP tool `metric_flow` give the chart as the Access Key's creator sees it, within what the key may read: dashboards are named only with the scope to read dashboards, decks with the scope to read decks, Alerts with the scope to manage them. A key is never told the names of Access Keys, the numbers offered by another Workspace or the Workspaces an Offer goes to; those boxes show only a kind and a count. Each key may ask 30 times a minute. Guests, View Links and Personal Webhooks get nothing.
 
 ## The Settings tab
 
@@ -719,7 +739,7 @@ Under each person a line says where their next **Prompt** will go and why, for e
 
 A Feed is listed with the word "Feed". The owner and Editors see **Remove** next to it; after you confirm, that Feed can no longer send values for the Metric. The values it already sent stay.
 
-The owner and Editors also see a **Figure** field under a Feed, with **Save**: a short text for this Feed and this Metric (1 to 80 characters: small letters, digits and `: = . _ -`) that the Feed reads back with the list of its Metrics, so one Feed that brings in many Metrics knows which is which. Empty the field and save to clear it. It goes away when the Feed is removed here.
+The owner and Editors also see a **Figure** field under a Feed, with **Save**: a short text for this Feed and this Metric (1 to 80 characters: small letters, digits and `: = . _ -`) that the Feed reads back with the list of its Metrics, so one Feed that brings in many Metrics knows which is which. A figure for one person, with a part such as `owner=…`, can be chosen only by an Owner or Admin; for anyone else the field says so and Save stays off. Empty the field and save to clear it. It goes away when the Feed is removed here.
 
 A Metric's Who submits has no n8n or Zapier buttons. To have n8n or Zapier send values, use **Fill from n8n** or **Fill from Zapier** on the page after [Set up](19-starter-kits.md#set-up-with-positions): they make the Feed and its key and give you the workflow or the copy blocks. The Feed then appears here, and you add or remove it like any other.
 

@@ -113,6 +113,12 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "`unprocessable`: the period word names another unit than the Metric's period; the message names the Metric's period." }],
   },
   {
+    method: "get", path: "/metrics/{slug}/flow", scope: "metrics:read", ok: { status: 200, name: "MetricFlow", schema: S.MetricFlowAnswer },
+    summary: "Read where a Metric is used",
+    description: "Where the Metric's numbers come from and everything that uses it, as its Where used tab shows the key's creator: boxes (`nodes`) in five columns, joined by `edges`, and the boxes left out of the chart in `left`. A box the key may not read carries a kind and a count only (`unseen`). Dashboards are named only with `dashboards:read`, decks with `decks:read`, Alerts with `alerts:write`, and a number offered by another Workspace is never named to a key. A key is sent no Access Key names and no Workspace an Offer goes to: those boxes carry a kind and a count only. Each key may ask 30 times a minute, then `rate_limited` (429) with `Retry-After`. Guests and keys that record a Feed's values get nothing.",
+    errors: [{ status: 404, description: "A Metric the key's creator does not see; the answer is the same whether it exists or not." }],
+  },
+  {
     method: "get", path: "/metrics/{slug}/takeaways", scope: "metrics:read", ok: { status: 200, name: "MetricTakeaways", schema: S.MetricTakeaways },
     summary: "Read what Ziffr knows about a Metric",
     description: "The analyses Ziffr already works out for one Metric, as its page shows them: its forecast, its usual range, whether it will reach its target and when it changed. Only the ones that gave an answer; a Metric with too few values has none. Worked out from the Metric's own values, which the key's creator sees.",

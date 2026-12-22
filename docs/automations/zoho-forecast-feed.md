@@ -45,7 +45,7 @@ The addresses differ by data centre. Set `zohoApiDomain` to yours: `https://www.
 3. In n8n, import `zoho-forecast-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address in it (**Fill from n8n**).
 4. **Settings** node: your Ziffr address, `zohoApiDomain` (see above), your time zone, and if your stages are named differently `wonStages` and `lostStages` (names separated by commas, spelled as in Zoho).
 5. Connect n8n to Zoho (the exact steps are in [Connect n8n to Zoho CRM](#connect-n8n-to-zoho-crm) below), then choose the credential `Zoho account` in **Read totals**.
-6. In Ziffr, give each Metric its figure text on the Feed (see [The figures](#the-figures)). For a salesperson's own Metric use `closed:owner=<their Zoho user id>`. (The old way still works: the slugs in **Settings** and the **Owners** table.)
+6. In Ziffr, give each Metric its figure text on the Feed (see [The figures](#the-figures)). For a salesperson's own Metric use `closed:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one. (The old way still works: the slugs in **Settings** and the **Owners** table.)
 
 ## Connect n8n to Zoho CRM
 

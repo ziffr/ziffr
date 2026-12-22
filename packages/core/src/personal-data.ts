@@ -252,6 +252,13 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const files = await rows(budget, "PowerPoint files", mine("own_powerpoints", "person_id", "id, name, created_at, updated_at"));
   const openFiles = new Map((sight ? await opened("own_powerpoints", ws, files) ?? [] : []).map((r) => [r.id, r]));
 
+  // Hierarchy Items the person owns and Hierarchies they made (spec 0131): the names only for someone who may see Hierarchies (an Owner or Admin).
+  const seesHierarchies = sight?.role === "owner" || sight?.role === "admin";
+  const items = await rows(budget, "Hierarchy Items", mine("hierarchy_items", "owner_id", "id, name, created_at"));
+  const openItems = new Map((seesHierarchies ? await opened("hierarchy_items", ws, items) ?? [] : []).map((r) => [r.id, r]));
+  const trees = await rows(budget, "Hierarchies", mine("hierarchies", "created_by", "id, name, created_at"));
+  const openTrees = new Map((seesHierarchies ? await opened("hierarchies", ws, trees) ?? [] : []).map((r) => [r.id, r]));
+
   const groupIds = (await rows(budget, "groups", mine("group_members", "user_id"), "group_id")).map((g) => g.group_id as number);
   const groups = sight && groupIds.length ? (await rows(budget, "groups", () => db().from("groups").select("name").eq("workspace_id", ws).in("id", groupIds))).map((g) => g.name) : [];
 
@@ -319,6 +326,8 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
     askZiffrForgotten: forgottenRows.map((r) => ({ app: r.app, date: r.forgotten_at })),
     askZiffrMemory: memoryRows.map((r) => (openMemory.has(r.id) ? { app: r.app, date: r.created_at, deletedAfter: r.delete_after, question: memoryQuestion(r.id) } : { app: r.app, date: r.created_at, hidden: true })),
     askZiffrCounts: askCounts.map((r) => ({ day: r.day, questions: r.questions, inputTokens: r.input_tokens, outputTokens: r.output_tokens, refusals: r.refusals })),
+    hierarchyItemsYouOwn: items.map((i) => ({ ...(openItems.get(i.id)?.name ? { name: openItems.get(i.id)!.name } : {}), since: i.created_at })),
+    hierarchiesYouMade: trees.map((h) => ({ ...(openTrees.get(h.id)?.name ? { name: openTrees.get(h.id)!.name } : {}), made: h.created_at })),
     powerPointFiles: files.map((f) => ({ ...(openFiles.get(f.id)?.name ? { name: openFiles.get(f.id)!.name } : {}), uploaded: f.created_at, replaced: f.updated_at })),
     accessKeys: keys.map((k) => ({ ...(sight ? { name: k.name, may: ((k.scopes ?? []) as Scope[]).map((s) => SCOPE_LABEL[s] ?? s) } : {}), kind: k.kind, created: k.created_at, expires: k.expires_on, revoked: k.revoked_at, lastUsed: k.last_used_at })),
     personalWebhooks: (await rows(budget, "personal webhooks", mine("webhooks", "owner_id", "id, name, created_at, disabled_at"))).map((w) => ({ ...(sight ? { name: w.name } : {}), created: w.created_at, switchedOff: w.disabled_at })),

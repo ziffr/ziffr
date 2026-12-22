@@ -15,7 +15,7 @@ import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
 import { listShareProposals } from "@ziffr/core/share-proposals";
 import { listDeckMails } from "@ziffr/core/deck-mails";
-import { codesFor } from "@/app/home-parts/sections";
+import { codesFor } from "@/app/home-parts/form-codes";
 import { WaitingSection } from "@/app/home-parts/waiting-for-you";
 import { waitingForYouOnce } from "@/lib/request-reads";
 import { format, parseISO } from "date-fns";
@@ -50,12 +50,16 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const workflowId = num(one("workflow"));
   const metricId = num(one("metric"));
   const mine = one("mine") !== "0";
-  const first = await scheduleTimeline(actor, { earlier: true, workflowId, metricId });
+  // Independent reads start together. Filtering by Workflow or Metric is a look at the Schedule itself, so what waits is left out then.
+  const [first, waiting] = await Promise.all([
+    scheduleTimeline(actor, { earlier: true, workflowId, metricId }),
+    workflowId || metricId ? null : waitingForYouOnce(actor),
+  ]);
   const today = first.today;
   // The look-ahead reaches the end of next month, which may lie in the next quarter: ask for it too.
   const end = lookAheadEnd(today);
-  const second = quarterOf(end) !== first.quarter ? await scheduleTimeline(actor, { quarter: quarterOf(end), workflowId, metricId }) : null;
-  const [people, link, demo, proposals, quickAddOn, deckMails] = await Promise.all([
+  const [second, people, link, demo, proposals, quickAddOn, deckMails] = await Promise.all([
+    quarterOf(end) !== first.quarter ? scheduleTimeline(actor, { quarter: quarterOf(end), workflowId, metricId }) : null,
     getProfileMap(),
     myCalendarLink(actor),
     isDemo(),
@@ -66,9 +70,6 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const quickAdd = !demo && quickAddOn;
   const sp: Params = { workflow: workflowId ? String(workflowId) : "", metric: metricId ? String(metricId) : "", mine: mine ? "" : "0" };
   const address = href(sp, {});
-
-  // Filtering by Workflow or Metric is a look at the Schedule itself, so what waits is left out then.
-  const waiting = workflowId || metricId ? null : await waitingForYouOnce(actor);
   const waits = waiting && waiting.rows.length > 0 ? waiting : null;
   const codes = waits ? await codesFor(actor, waits.rows) : {};
   const rows = [...first.rows, ...(second?.rows ?? [])];

@@ -65,7 +65,7 @@ const typeInto = async (input: HTMLInputElement, text: string) => act(async () =
 
 describe("the figure of a Feed", () => {
   it("shows what is set, saves a changed text and clears an emptied one, with a field a phone does not zoom into", async () => {
-    await mount(<FeedFigure metricId={7} feedId="feed-1" name="CRM" figure="closed" />);
+    await mount(<FeedFigure metricId={7} feedId="feed-1" name="CRM" figure="closed" canNarrow />);
     const input = document.querySelector<HTMLInputElement>("input")!;
     expect(input.value).toBe("closed");
     expect(input.className).toContain("text-base");
@@ -79,8 +79,18 @@ describe("the figure of a Feed", () => {
     expect(actions.setFeedFigure).toHaveBeenLastCalledWith(7, "feed-1", "");
   });
 
+  it("tells a person who is not an Admin that a figure for one person is the Admin's, and does not send it", async () => {
+    await mount(<FeedFigure metricId={7} feedId="feed-1" name="CRM" figure={null} canNarrow={false} />);
+    const input = document.querySelector<HTMLInputElement>("input")!;
+    await typeInto(input, "closed");
+    expect(button("Save").disabled).toBe(false);
+    await typeInto(input, "closed:owner=1234567");
+    expect(host.textContent).toContain("Only an Admin can choose a figure for one person.");
+    expect(button("Save").disabled).toBe(true);
+  });
+
   it("says what is allowed and does not send an odd text", async () => {
-    await mount(<FeedFigure metricId={7} feedId="feed-1" name="CRM" figure={null} />);
+    await mount(<FeedFigure metricId={7} feedId="feed-1" name="CRM" figure={null} canNarrow />);
     const input = document.querySelector<HTMLInputElement>("input")!;
     await typeInto(input, "Closed; drop");
     expect(host.textContent).toContain("Small letters, digits and : = . _ - only");

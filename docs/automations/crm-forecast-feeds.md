@@ -83,6 +83,28 @@ Figure text is data: only digits for ids and listed names are allowed, and a tex
 
 Figure text is data: only digits for ids and listed names are allowed, and a text with a quote or semicolon is skipped and never reaches a query.
 
+## How a consultant adds a figure (Salesforce)
+
+The Salesforce template uses the same figure table pattern (spec 0130):
+
+1. In **Pick periods**, add an entry to `FIGURES` (name in lowercase, `range` or `snapshot`, and its keys, such as `owner` with a pattern of letters and digits).
+2. In **Questions** add the SOQL it needs, and in **Figures** the function that turns the answer into a number. **Read totals** runs one request for each question.
+3. Run `pnpm --filter @ziffr/core exec vitest run src/automation-templates.test.ts src/crm-feed-templates.test.ts` and add a case to the Salesforce describe block.
+4. Regenerate with `node scripts/automation-templates/generate.mjs`.
+
+Figure text is data: ids carry letters and digits only, and a text with a quote or semicolon is skipped and never reaches a query.
+
+## How a consultant adds a figure (HubSpot)
+
+The HubSpot template is built on the figure table pattern (spec 0130): the Feed tells it which figure each Metric is, and the template looks that up in one table. To add a figure, for example "deals lost in the period":
+
+1. In the node **Pick periods**, add one entry to the table `FIGURES` (name, `range` or `snapshot`, and which keys it allows, such as `owner` with a pattern of digits). A range figure is read for the period's own days, a snapshot figure as it stands now.
+2. In **Questions** make sure the searches read what it needs, and in **Figures** add the line that turns the deals into a number.
+3. Run the fixture test (`pnpm --filter @ziffr/core exec vitest run src/automation-templates.test.ts src/crm-feed-templates.test.ts`) and add a case with your figure to the HubSpot describe block.
+4. Regenerate with `node scripts/automation-templates/generate.mjs` and import the new file next to the old flow in n8n; compare the figures and switch when they match.
+
+Figure text is data: only digits for ids and listed names are allowed, and a text with a quote or semicolon is skipped and never reaches a search.
+
 ## Set up, the part in Ziffr
 
 1. Install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.

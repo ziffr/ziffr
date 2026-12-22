@@ -33,6 +33,7 @@ export function wordOrganisationLogLine(l: OrganisationLogWords): string {
     case "Billing offer withdrawn": return `${who} withdrew the offer of billing to ${whom}.`;
     case "Billing default changed": return `${whom} no longer holds billing; the first Organisation Admin does.`;
     case "Billing taken by first buyer": return `${who} became the Billing Owner by buying the Plan.`;
+    case "Where used structure viewed": return `${who} looked at the structure of where a Metric is used, without any names.`;
     default: return `${who}: ${l.kind}.`;
   }
 }

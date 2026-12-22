@@ -2,6 +2,7 @@
 // (slack-send.ts), Teams (teams-send.ts) and Telegram (telegram-send.ts). Internal to the core: these check no Actor and no claim, so only a
 // sender that has read the queued Delivery itself, and claimed it before it adds the link, calls them. The app never
 // imports from core/internal (.github/scripts/app-db-access.mjs).
+import { composeTellArrivals } from "../tell-arrivals";
 import { createHash, randomBytes } from "node:crypto";
 import { mayReadMessage } from "../total-views";
 import { restsOnTotal } from "../totals";
@@ -22,7 +23,7 @@ export const FORM_LINK = "[your personal form link]";
 /** The queued Delivery of a chat Connector that this send is about, its sealed words opened; null where it is no longer queued
  * or has used up its attempts. Only the columns a chat send needs. */
 export async function queuedChatDelivery(id: number, connector: "slack" | "telegram" | "teams" | "whatsapp", maxAttempts: number) {
-  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, created_at, form_token_id, prompt_id, alert_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined")
+  const { data: found } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, body, attempts, created_at, form_token_id, prompt_id, alert_id, alert_metric_id, heads_up_metric_a, heads_up_metric_b, heads_up_key, heads_up_told_id, tell_workflow_id, snapshot_dashboard_id, sender_id, filled_in_observation_id, total_rests, combined, tell_arrivals")
     .eq("id", id).eq("connector", connector).eq("mail_state", "queued").lt("attempts", maxAttempts).maybeSingle();
   if (!found) return null;
   const [d] = await openRows("deliveries", found.workspace_id, [found]);
@@ -104,7 +105,7 @@ export const PROMPT_ANSWERED = "Not sent: the request was answered another way f
 export const NUMBER_ALREADY_IN = "Not sent: the number is already in.";
 
 /** What a Delivery is about, as far as its Metric goes. */
-type AboutMetric = { id: number; alert_id?: number | null; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null; total_rests?: unknown; /** A Combined Prompt, with the words read from the row: they are written anew as it leaves. */ combined?: boolean | null; subject?: unknown; body?: unknown };
+type AboutMetric = { id: number; alert_id?: number | null; workspace_id: string; kind: string; recipient_id?: string; alert_metric_id?: number | null; heads_up_metric_a?: number | null; heads_up_metric_b?: number | null; heads_up_key?: string | null; heads_up_told_id?: number | null; tell_workflow_id?: number | null; snapshot_dashboard_id?: number | null; prompt_id?: number | null; form_token_id?: number | null; action_id?: number | null; sender_id?: string | null; filled_in_observation_id?: number | null; total_rests?: unknown; /** A Combined Prompt, with the words read from the row: they are written anew as it leaves. */ combined?: boolean | null; /** A message of "a value arrives" or "all values are in": written anew as it leaves. */ tell_arrivals?: string | null; subject?: unknown; body?: unknown };
 
 /** Why a message of a Workflow's (a Tell or a Checklist Item) must not go out: its recipient said "stop telling me" after it was queued. Null otherwise. */
 async function toldStop(d: AboutMetric): Promise<string | null> {
@@ -134,6 +135,8 @@ async function offeredAlertStands(d: AboutMetric & { alert_id?: number | null })
 export async function archivedMetricHolds(d: AboutMetric): Promise<string | null> {
   // A Combined Prompt (spec 0064) says only what is still open and allowed at this moment: its words are written now.
   if (d.combined) return composeAtSend(d);
+  // "A value arrives" and "all values are in" (#3510): the same, from what the recipient may see now, stops included.
+  if (d.tell_arrivals) return composeTellArrivals(d);
   const ws = d.workspace_id;
   // A Checklist Item's message (spec 0045) stops when the person said "stop telling me" after it was queued; it names no Metric.
   if (d.kind === "checklist") {
