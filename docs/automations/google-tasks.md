@@ -22,6 +22,8 @@ Import one or both: each works alone, but without the first, tasks have no ref i
 
 The secret sits in the Settings node of your n8n, so only people who may edit workflows there can read it. On a self-hosted n8n the Code nodes need `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
 
+**Heading and text.** A Task whose text is one line of at most 100 characters is headed by that text. A longer or many-lined one is headed by its Metric and period (without a Metric, its first line, cut), and the whole text comes first in the details, line by line, above what Ziffr says about it. The value is followed by the day it was last recorded. A `Reply:` line that is part of the Task's text is not sent back.
+
 ## Limits
 
 - **Up to five minutes** out of Ziffr: messages are sent by the deliveries job, so a new or changed Task may take that long to arrive.
@@ -35,7 +37,7 @@ The limits of the To Do templates apply, with these differences:
 - **Memory is n8n's static data**, which holds only while the workflow is active; the worst case after losing it is a `done` sent twice, which Ziffr takes as `changed: false`.
 - **Ziffr allows 60 requests a minute** per Webhook; a run sends at most 30.
 - Editing the title or date in Google Tasks does not change it in Ziffr. Ziffr's rules win: a Task Ziffr closed itself cannot be reopened from Google Tasks.
-- **Details are written safely.** Every value Ziffr sends (a name, the link) has line breaks and other control characters stripped before it goes into the details, and only a `Reply:` line **after** the last line Ziffr wrote is read, so no name can forge a reply.
+- **Details are written safely.** Every value Ziffr sends (a name, the link, each line of the Task's text) has line breaks and other control characters stripped before it goes into the details, and only a `Reply:` line **after** the last line Ziffr wrote is read, so no name can forge a reply.
 - **A task speaks only for its own Action.** Ticks and replies name the Action by the task's id (the link made when it was created), never by a ref written in a task, so someone who can edit the list cannot act on other Actions by typing a ref.
 - **The secret is in n8n's saved runs.** The Settings node's output is stored with each execution. In the workflow's settings, set **Save successful production executions** to *Do not save* (and failed ones too, if you can spare them), and keep who may open executions small.
 - **An existing task is taken as the workflow's own only if it ends as the workflow would have written it** (its last two lines: the link and the ref line), so a task someone else made with just a ref in it is not. A task made by the earlier template has the old text and is taken only if that text is unchanged. Numbers or a comment that changed in the meantime do not make a second task.

@@ -71,8 +71,8 @@ const ASSIGNEE_FIELD = ["assigneeEmail", "REPLACE-WITH-THE-EMAIL-OF-THE-LIST-OWN
 const BASE_FIELDS = [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["webhookId", "REPLACE-WITH-THE-WEBHOOK-ID"], ["secret", "REPLACE-WITH-THE-WEBHOOK-SECRET"]];
 const SELF_HOSTED = "Self-hosted n8n: set NODE_FUNCTION_ALLOW_BUILTIN=crypto.";
 
-function verifyCode(s, { extra = "() => ({})", close = "patch", title = "String(d.title || d.ref)", helperFile }) {
-  return fill(code("verify"), { LABEL: s.label, SYSTEM: s.system, HELPERS: helpers(helperFile), EXTRA: extra, TITLE: title, CLOSE: close });
+function verifyCode(s, { extra = "() => ({})", close = "patch", helperFile }) {
+  return fill(code("verify"), { LABEL: s.label, SYSTEM: s.system, HELPERS: helpers(helperFile), EXTRA: extra, HEADING: code("heading").trimEnd(), CLOSE: close });
 }
 const findCode = (s, helperFile, match) => fill(code("find"), { SYSTEM: s.system, HELPERS: helpers(helperFile), MATCH: match ?? "isOwn(t.notes, v)" });
 const prepareCode = (s, helperFile) => fill(code("prepare"), { SYSTEM: s.system, HELPERS: helpers(helperFile) });
@@ -206,7 +206,7 @@ function plannerFrom() {
   const w = new WF("planner-from", "Ziffr to Planner");
   w.note("Ziffr to Planner\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the email address you have in Ziffr (assigneeEmail) and the id of the plan and of the bucket new tasks go into (Microsoft Graph: GET /me/planner/plans, GET /planner/plans/{id}/buckets).\n2. Add a credential \"OAuth2 API\" for Microsoft Graph (scope Tasks.ReadWrite) to the HTTP Request nodes.\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr " + FROM_EVENTS + ".\n\n" + SELF_HOSTED + " Details: docs/automations/planner.md", 340);
   w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, ASSIGNEE_FIELD, ["planId", "REPLACE-WITH-THE-PLAN-ID"], ["bucketId", "REPLACE-WITH-THE-BUCKET-ID"]], 220, 300);
-  w.code("Verify and filter", verifyCode(s, { helperFile: "planner", extra: "(notes) => ({ detailsBody: { description: notes } })", title: "clean(d.title || d.ref)" }), 440, 300);
+  w.code("Verify and filter", verifyCode(s, { helperFile: "planner", extra: "(notes) => ({ detailsBody: { description: notes } })" }), 440, 300);
   w.copy(BASE.answer, 660, 300); w.copy(BASE.switch, 880, 300);
   w.http("List tasks", "GET", `=${PLAN_API}/plans/{{ $('Settings').first().json.planId }}/tasks`, s.cred, 1100, 200);
   w.code("Find by ref", findCode(s, "planner", "t.title === v.createBody.title"), 1320, 200);
@@ -246,7 +246,7 @@ function slackFrom() {
   const w = new WF("slack-from", "Ziffr to Slack");
   w.note("Ziffr to Slack\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the Slack channel id and your Slack app's bot user id (Slack: auth.test).\n2. Add the Slack credential (the bot token) to the HTTP Request nodes. The bot must be a member of the channel.\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr (events: action.created, action.done, alert.fired).\n\n" + SELF_HOSTED + " Details: docs/automations/slack.md", 340);
   w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, ...SLACK_FIELDS], 220, 300);
-  w.code("Verify and filter", code("slack-verify"), 440, 300);
+  w.code("Verify and filter", fill(code("slack-verify"), { HEADING: code("heading").trimEnd() }), 440, 300);
   w.copy(BASE.answer, 660, 300);
   const sw = clone(BASE.switch);
   const vals = sw.parameters.rules.values;
