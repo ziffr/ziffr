@@ -11,11 +11,14 @@ const number = (s: string) => (/^[1-9][0-9]{0,9}$/.test(s) ? Number(s) : 0);
 /** The file, as CSV or JSON. */
 export const GET = keyRoute<{ params: Promise<{ id: string; run: string; name: string }> }>("exports:read", async (actor, req, ctx) => {
   const p = await ctx.params;
-  const release = takeSlot(Number(actor.key?.id));
+  const release = takeSlot(Number(actor.key?.id), actor.workspaceId);
   if (!release) throw new ApiError("rate_limited", `Too many files are being fetched; a key fetches at most ${PER_KEY} at once. Fetch them one after the other.`);
   const file = await apiExportFile(actor, p.id, number(p.run), p.name).catch((e: unknown) => { release(); throw e; });
   const bytes = new TextEncoder().encode(file.content);
-  return new Response(heldBody(bytes, release, req.signal), {
+  // Nobody reads the body of a HEAD request (Next answers it with this handler), so it takes none and keeps no slot.
+  const head = req.method === "HEAD";
+  if (head) release();
+  return new Response(head ? null : heldBody(bytes, release, req.signal), {
     headers: {
       "content-length": String(bytes.length),
       "content-type": file.name.endsWith(".csv") ? "text/csv; charset=utf-8" : "application/json; charset=utf-8",

@@ -42,6 +42,11 @@ describe("GET /api/v1/exports/{id}/runs", () => {
     expect((await (await LIST(request(`${id}/runs?after=1`, secret), at({ id }))).json()).items).toEqual([]);
     expect((await LIST(request(`${id}/runs?after=x`, secret), at({ id }))).status).toBe(400);
     const latest = await (await LATEST(request(`${id}/runs/latest`, secret), at({ id }))).json();
+    // HEAD requests read no body, so more of them than there are slots must all be answered.
+    for (let n = 0; n < 4; n += 1) {
+      const head = await FILE(new Request(request(`${id}/runs/1/files/values.csv`, secret), { method: "HEAD" }), at({ id, run: "1", name: "values.csv" }));
+      expect([head.status, head.body]).toEqual([200, null]);
+    }
     const res = await FILE(request(`${id}/runs/1/files/values.csv`, secret), at({ id, run: "1", name: "values.csv" }));
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store, private");
