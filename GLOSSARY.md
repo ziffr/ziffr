@@ -10,6 +10,12 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
+**Hierarchy**: A named tree of Hierarchy Items, such as a sales organisation by region or a product range, that changes from a month on while earlier months keep their place (spec 0131). It knows nothing about what is counted. Until access on items exists, only Owners and Admins see or change it. A Business feature.
+_Avoid_: tree (as the name of the object), org chart, taxonomy, dimension
+
+**Hierarchy Item**: One entry of a Hierarchy, with a name, one Owner and, in any month, at most one parent item. It is added, moved or ended from a month on.
+_Avoid_: node, level, branch, child
+
 **Hierarchy cell**:
 A Metric that is one number of one Hierarchy Item (spec 0131). Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.
 _Avoid_: sub-metric, leaf metric

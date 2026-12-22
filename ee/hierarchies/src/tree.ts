@@ -1,0 +1,77 @@
+// The rules of a Hierarchy's tree (GLOSSARY: Hierarchy, Hierarchy Item; spec 0131): places of items over months, the
+// limits, and what a change from a month does to them. Pure: no database, so the tree file, the changes and the tests
+// share one set of rules. Ziffr Business License, see ../../LICENSE.
+
+/** What one Hierarchy may hold. */
+export const HIERARCHY_LIMITS = { items: 1000, levels: 12, name: 120 } as const;
+
+/** One place of an item: under which parent (null: at the top), from which month and, if it ended, the last one. A month
+ * is written as its first day, `YYYY-MM-01`, so months compare as text. */
+export type Place = { itemId: string; parentId: string | null; from: string; last: string | null };
+
+/** A month from untrusted input (`YYYY-MM` or `YYYY-MM-01`), as its first day, or null. */
+export function monthOf(input: unknown): string | null {
+  const m = typeof input === "string" ? /^((?:19|20|21)\d\d)-(0[1-9]|1[0-2])(?:-01)?$/.exec(input.trim()) : null;
+  return m ? `${m[1]}-${m[2]}-01` : null;
+}
+
+/** The month before a month. */
+export function monthBefore(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10);
+}
+
+/** The places in effect in a month. */
+export function placesIn(places: Place[], month: string): Place[] {
+  return places.filter((p) => p.from <= month && (p.last === null || month <= p.last));
+}
+
+/** Every month at which the tree can differ from the month before. */
+function boundaries(places: Place[]): string[] {
+  const months = new Set<string>();
+  for (const p of places) {
+    months.add(p.from);
+    if (p.last !== null) {
+      const [y, m] = p.last.split("-").map(Number);
+      months.add(new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10));
+    }
+  }
+  return [...months].sort();
+}
+
+/** What is wrong with a tree in some month, in plain words, or null. `nameOf` names an item in the words. */
+export function treeProblem(places: Place[], nameOf: (id: string) => string): string | null {
+  if (new Set(places.map((p) => p.itemId)).size > HIERARCHY_LIMITS.items) return `A Hierarchy holds at most ${HIERARCHY_LIMITS.items.toLocaleString("en")} items.`;
+  for (const month of boundaries(places)) {
+    const parents = new Map<string, string | null>();
+    for (const p of placesIn(places, month)) {
+      if (parents.has(p.itemId) && parents.get(p.itemId) !== p.parentId) return `${nameOf(p.itemId)} would have two parents. An item has one.`;
+      parents.set(p.itemId, p.parentId);
+    }
+    for (const [id, parent] of parents) {
+      if (parent !== null && !parents.has(parent)) return `${nameOf(id)} would sit under ${nameOf(parent)}, which is not in the Hierarchy from ${month.slice(0, 7)}.`;
+    }
+    for (const id of parents.keys()) {
+      const seen = new Set<string>();
+      for (let at: string | null = id; at !== null; at = parents.get(at) ?? null) {
+        if (seen.has(at)) return `${nameOf(at)} would sit under itself. A Hierarchy has no circles.`;
+        seen.add(at);
+      }
+      if (seen.size > HIERARCHY_LIMITS.levels) return `A Hierarchy has at most ${HIERARCHY_LIMITS.levels} levels. ${nameOf(id)} would be at level ${seen.size}.`;
+    }
+  }
+  return null;
+}
+
+/** An item's places after it goes under `parentId` from `month` on: what was before stays, what came later is replaced.
+ * An item that was to end later still ends then. */
+export function placesFrom(own: Place[], itemId: string, parentId: string | null, month: string): Place[] {
+  const ends = own.some((p) => p.last === null) ? null : own.map((p) => p.last!).sort().at(-1) ?? null;
+  return [...placesUntil(own, month), { itemId, parentId, from: month, last: ends }];
+}
+
+/** An item's places when it is in the tree no longer from `month` on. */
+export function placesUntil(own: Place[], month: string): Place[] {
+  const before = monthBefore(month);
+  return own.filter((p) => p.from < month).map((p) => (p.last === null || p.last > before ? { ...p, last: before } : p));
+}
