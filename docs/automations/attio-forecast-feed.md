@@ -117,14 +117,15 @@ For salespeople with Metrics of their own, fill in the node **Owners**: one line
 <!-- steps:start n8n/attio-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
 1. In Attio make an **API key** (Workspace settings, Developers) with the scopes **Read** for records (`record_permission:read`) and the object configuration (`object_configuration:read`), and nothing else.
-2. In Ziffr open **Connections, Coming in, Feeds**, make a Feed that stays on **State** (the default for a new Feed) and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
-3. Make sure the Metrics `metric-slug` are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**. your Feed is already a Submitter of them if you got this file from Ziffr; if you took it from the docs, add the Feed under **Who submits** on each Metric.
-4. In n8n choose **Workflows, Import from file** and pick `attio-forecast-feed.json`.
-5. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), `homeCurrency`, your time zone, `closeDateAttribute` if you have one, the attributes of your deals that hold the commit flag and the worst and best case, and the slugs of the Metrics (`metric-slug`). Leave a figure's slug as it came to skip it.
-6. Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.
-7. In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.
-8. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-9. Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.
+2. In Ziffr the Feed must stay on **State** (the default for a new Feed): Ziffr then keeps the newest figures.
+3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+4. Make sure the Metrics `metric-slug` are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**. your Feed is already a Submitter of them if you got this file from Ziffr; if you took it from the docs, add the Feed under **Who submits** on each Metric.
+5. In n8n choose **Workflows, Import from file** and pick `attio-forecast-feed.json`.
+6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), `homeCurrency`, your time zone, `closeDateAttribute` if you have one, the attributes of your deals that hold the commit flag and the worst and best case, and the slugs of the Metrics (`metric-slug`). Leave a figure's slug as it came to skip it.
+7. Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.
+8. In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.
+9. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+10. Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.
 
 On the first run, watch for:
 

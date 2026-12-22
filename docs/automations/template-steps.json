@@ -202,7 +202,8 @@
     "n8n/attio-forecast": {
       "steps": [
         "In Attio make an **API key** (Workspace settings, Developers) with the scopes **Read** for records (`record_permission:read`) and the object configuration (`object_configuration:read`), and nothing else.",
-        "In Ziffr open **Connections, Coming in, Feeds**, make a Feed that stays on **State** (the default for a new Feed) and make a Feed Key for {feed}, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.",
+        "In Ziffr the Feed must stay on **State** (the default for a new Feed): Ziffr then keeps the newest figures.",
+        "@feedKey",
         "Make sure the Metrics {slugs} are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**. {feed} is already a Submitter of them if you got this file from Ziffr; if you took it from the docs, add the Feed under **Who submits** on each Metric.",
         "@import",
         "Open the **Settings** node: your Ziffr address ({address}), `homeCurrency`, your time zone, `closeDateAttribute` if you have one, the attributes of your deals that hold the commit flag and the worst and best case, and the slugs of the Metrics ({slugs}). Leave a figure's slug as it came to skip it.",
