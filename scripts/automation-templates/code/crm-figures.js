@@ -16,7 +16,7 @@ const notes = [];
 
 // ---- the same for every CRM from here on ----
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
-const OWNER = /^[A-Za-z0-9]{1,40}$/;
+const OWNER = /^[A-Za-z0-9-]{1,40}$/;
 const FIGURES = [@@FIGURES@@];
 const s = $('Settings').first().json;
 const slugIn = (value, where, optional) => {
