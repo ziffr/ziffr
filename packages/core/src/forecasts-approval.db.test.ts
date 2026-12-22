@@ -1,7 +1,9 @@
 // A forecast held for Approval in the Approvals message and by Action link (ticket #3507; GLOSSARY: Forecast, Approval,
-// Action link): listed and decided like a value, and left alone once it was replaced.
+// Action link): listed and decided by reply like a value and left alone once replaced; like a value outside the Allowed
+// range it gets no Action link.
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { actOnActionLink, makeActionLink, openActionLink } from "./action-links";
+import { makeActionLink, openActionLink } from "./action-links";
 import { setAllowedRange } from "./allowed-range-set";
 import { sendApprovalDigests, takeApprovalsReply } from "./approval-digest";
 import { db } from "./db";
@@ -52,20 +54,17 @@ describe("a held forecast", () => {
     expect((await rows()).at(-1)).toMatchObject({ held: true, approved_by: null });
   });
 
-  it("is approved by its Action link", async () => {
+  it("gets no Action link, like a value held outside the range: that Approval needs signing in", async () => {
     const { w, sara, task, rows } = await held();
-    const link = (await makeActionLink(w.id, await task(), sara))!;
-    expect(link).not.toBeNull();
-    const page = await openActionLink(link.code, ADDR);
-    if (page.status !== "ok") throw new Error(page.status);
-    expect(await actOnActionLink(link.code, page.token, { kind: "approve" }, ADDR)).toMatchObject({ status: "done" });
-    expect(await rows()).toMatchObject([{ held: false, approved_by: sara }]);
+    expect(await makeActionLink(w.id, await task(), sara)).toBeNull();
+    expect((await db().from("action_links").select("id").eq("workspace_id", w.id).throwOnError()).data).toEqual([]);
+    expect(await rows()).toMatchObject([{ held: true, approved_by: null }]);
   });
 
-  it("that was replaced has a link that no longer works", async () => {
-    const { w, sara, task, record } = await held();
-    const link = (await makeActionLink(w.id, await task(), sara))!;
-    await record("888");
-    expect(await openActionLink(link.code, ADDR)).toEqual({ status: "gone" });
+  it("does not open by a link row that names its task", async () => {
+    const { w, sara, task } = await held();
+    const code = "f".repeat(43);
+    await db().from("action_links").insert({ workspace_id: w.id, person_id: sara, action_id: await task(), purpose: "approval", step: null, code_hash: createHash("sha256").update(code).digest("hex"), code_prefix: "test0000", expires_at: new Date(Date.now() + 3_600_000).toISOString(), created_by: sara }).throwOnError();
+    expect(await openActionLink(code, ADDR)).toEqual({ status: "gone" });
   });
 });
