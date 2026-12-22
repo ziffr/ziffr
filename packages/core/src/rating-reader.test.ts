@@ -56,6 +56,7 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/retention-setting.ts", "packages/core/src/schedule.ts", "packages/core/src/setup-first-metric.ts", "packages/core/src/showcase-history.ts", "packages/core/src/tips.ts",
   "packages/core/src/total-page.ts", "packages/core/src/trial-end.ts", "packages/core/src/undo-offer.ts", "packages/core/src/undo-recheck.ts", "packages/core/src/undo-value.ts", "packages/core/src/usage-report.ts",
   "packages/core/src/usage-set-up.ts", "packages/core/src/value-notes.ts", "packages/core/src/webhook-send.ts", "packages/core/src/what-works-here.ts", "packages/core/src/workspace-import-after.ts",
+  "packages/core/src/webhook-task-facts.ts", // reads only the day a value was recorded; its numbers come from getSeriesOf
   // Loaders that hand the observations to buildSeries (and to nothing that calculates on its own).
   "packages/core/src/workspace-data.ts",
   // Files that refuse or guard a Rating but also read: workflow-engine reads the value to compare (guarded, see UNUSUAL_CHECK_GUARDS).
