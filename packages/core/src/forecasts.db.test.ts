@@ -57,7 +57,7 @@ describe("forecasts", () => {
     const { w, sara, m, record } = await setUp();
     await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
     await db().from("metrics").update({ submission_rule: rule }).eq("id", m.id).throwOnError();
-    after.mockResolvedValue([]);
+    after.mockResolvedValue([] as never);
     await record("5", 1);
     expect(await record("7", 1)).toMatchObject({ ok: true });
     expect((await valuesOf(m.id)).map((o) => Number(o.value))).toEqual([7]);
