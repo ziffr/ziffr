@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { archivedMetricHolds } from "./internal/delivery-send";
+import { arrivalsNaming } from "./tell-arrivals";
 import { checkTells } from "./tell-firing";
 import { workspace, opened } from "./test/db-fixtures";
 import { approve, onValue } from "./workflow-engine";
@@ -132,6 +133,34 @@ describe("a value arrives", () => {
     expect(`${ann.subject}${ann.body}`).not.toMatch(/Costs|222/);
     expect(ann.body).toContain("Sales");
     expect(await archivedMetricHolds((await t.told(t.bob))[0] as never)).toBe("Not sent.");
+  });
+});
+
+describe("who may read a kept message", () => {
+  const hidden = async (t: Awaited<ReturnType<typeof setup>>, id: number) => (await arrivalsNaming(t.w.id, t.ann, [id])).has(id);
+  async function about() {
+    const t = await setup(arrives);
+    await t.put(t.sales, 111);
+    await t.put(t.costs, 222);
+    const [told] = await t.told(t.ann);
+    expect(await hidden(t, told.id as number)).toBe(false);
+    return { t, id: told.id as number };
+  }
+
+  it("is nobody once one of the Metrics it names is deleted, also with others left", async () => {
+    const { t, id } = await about();
+    const { error } = await db().from("metrics").delete().eq("id", t.costs.id);
+    expect(error).toBeNull();
+    expect(await hidden(t, id)).toBe(true);
+  });
+
+  it("is still decided by sight after the Workflow is deleted", async () => {
+    const { t, id } = await about();
+    const { error } = await db().from("workflows").delete().eq("id", t.flow);
+    expect(error).toBeNull();
+    expect(await hidden(t, id)).toBe(false);
+    await db().from("shares").delete().eq("object_type", "metric").eq("object_id", t.costs.id).eq("user_id", t.ann);
+    expect(await hidden(t, id)).toBe(true);
   });
 });
 

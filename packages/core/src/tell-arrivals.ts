@@ -102,7 +102,7 @@ async function tellPerson(ctx: Ctx, person: string, workflowId: number, kind: Ar
   if (room !== "send") return;
   let id: number | null;
   try {
-    id = await deliverAlert(ctx.ws, { recipientId: person, ...words, metricId: null, alertId: null, tellWorkflowId: workflowId, tellArrivals: kind, notBefore: new Date(Date.now() + GATHER_MS) });
+    id = await deliverAlert(ctx.ws, { recipientId: person, subject: words.subject, text: words.text, link: words.link, tellNamed: words.named, metricId: null, alertId: null, tellWorkflowId: workflowId, tellArrivals: kind, notBefore: new Date(Date.now() + GATHER_MS) });
   } catch (e) {
     // Another value made the person's waiting message a moment ago (one open per person): add to that one.
     if (kind === "arrives" && (await addToWaiting(ctx, person, workflowId, items[0]))) return;
@@ -126,7 +126,7 @@ async function addToWaiting(ctx: Ctx, person: string, workflowId: number, item: 
 }
 
 /** The message's subject and body as its recipient may read them now, or null when none of its numbers is left. */
-async function wordsFor(ctx: Ctx, person: string, kind: Arrivals, rows: (Item & { workflow_id: number })[]): Promise<{ subject: string; text: string; link: string } | null> {
+async function wordsFor(ctx: Ctx, person: string, kind: Arrivals, rows: (Item & { workflow_id: number })[]): Promise<{ subject: string; text: string; link: string; /** The Metrics these words name or count. */ named: number[] } | null> {
   const [{ data: stops }, sight] = await Promise.all([
     db().from("tell_stops").select("workflow_id").eq("workspace_id", ctx.ws).eq("person_id", person),
     visibleMetricIds(ctx.ws, person, ctx.metrics),
@@ -149,6 +149,7 @@ async function wordsFor(ctx: Ctx, person: string, kind: Arrivals, rows: (Item & 
   const subject = kind === "all_in" ? `All values are in for ${periods.join(", ")}` : found.length === 1 ? `Update: ${found[0].metric.name}` : `${found.length} values are in`;
   const head = kind === "all_in" ? `${subject}.\n` : found.length === 1 ? "" : "These values are in.\n";
   return {
+    named: [...new Set(found.map((f) => f.metric.id))],
     subject,
     text: `${head}${shown.join("\n")}\nYou are told by a Workflow; stop these in Your settings.`,
     link: found.length === 1 ? `/metrics/${encodeURIComponent(found[0].metric.slug)}` : "/",
@@ -165,7 +166,7 @@ async function rewrite(ctx: Ctx, ws: string, deliveryId: number, person: string,
   const words = d ? await wordsFor(ctx, person, kind, (rows ?? []).map((r) => ({ workflow_id: Number(r.workflow_id), metric_id: Number(r.metric_id), period_start: String(r.period_start) }))) : null;
   if (!words) return null;
   const written = { subject: words.subject, body: plainBody(d!.connector as never, words.text, words.link) };
-  const { error: failed } = await db().from("deliveries").update(await sealedPatch("deliveries", ws, deliveryId, written)).eq("id", deliveryId).eq("workspace_id", ws);
+  const { error: failed } = await db().from("deliveries").update({ ...(await sealedPatch("deliveries", ws, deliveryId, written)), tell_named: words.named }).eq("id", deliveryId).eq("workspace_id", ws);
   if (failed) throw new Error("A message's words could not be kept.", { cause: failed });
   return written;
 }
@@ -184,15 +185,13 @@ export async function composeTellArrivals(d: { id: number; workspace_id: string;
   return null;
 }
 
-/** Of these messages, those that may name a Metric the person no longer sees (so the Outbox leaves them out). */
+/** Of these messages, those that may name a Metric the person no longer sees (so the Outbox leaves them out). Decided by
+ * what was written with the words: a deleted Metric, or no record at all, hides the message. */
 export async function arrivalsNaming(ws: string, person: string, deliveryIds: number[]): Promise<Set<number>> {
   if (!deliveryIds.length) return new Set();
-  const { data, error } = await db().from("tell_message_rows").select("delivery_id, metric_id").eq("workspace_id", ws).in("delivery_id", deliveryIds);
+  const { data, error } = await db().from("deliveries").select("id, tell_named").eq("workspace_id", ws).in("id", deliveryIds);
   if (error) throw new Error("A message's numbers could not be read.", { cause: error });
-  const metrics = await getMetrics(ws);
-  const sight = await visibleMetricIds(ws, person, metrics);
-  // One without any row left (its Metrics deleted) is left out too.
-  const hidden = new Set(deliveryIds.filter((id) => !(data ?? []).some((r) => Number(r.delivery_id) === id)));
-  for (const r of data ?? []) if (!sight.has(Number(r.metric_id))) hidden.add(Number(r.delivery_id));
-  return hidden;
+  const sight = await visibleMetricIds(ws, person, await getMetrics(ws));
+  const named = new Map((data ?? []).map((d) => [Number(d.id), (d.tell_named as number[] | null) ?? []]));
+  return new Set(deliveryIds.filter((id) => !named.get(id)?.length || named.get(id)!.some((m) => !sight.has(Number(m)))));
 }
