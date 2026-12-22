@@ -195,7 +195,7 @@ describe("what goes", () => {
     expect((await db().from("value_notes").select("id").eq("workspace_id", s.w.id).throwOnError()).data).toEqual([]);
   });
 
-  it("copies no note into a Practice Workspace, and starting over takes the ones written there", async () => {
+  it("copies the demo's notes into a Practice Workspace, and starting over takes the ones written there", async () => {
     const home = await workspace("Home");
     cleanups.push(home.cleanup);
     const me = await home.person("owner", { email: `admin-${randomUUID().slice(0, 8)}@example.test`, signIn: true });
@@ -207,13 +207,18 @@ describe("what goes", () => {
     });
     const made = await makePracticeWorkspace({ personId: me });
     const notesOf = async (ws: string) => (await db().from("value_notes").select("id").eq("workspace_id", ws).throwOnError()).data!;
-    expect([await notesOf(made), await notesOf(DEMO_WORKSPACE_ID)]).toEqual([[], []]);
+    // The demo's seeded notes are copied (the demo takes none from visitors); the copy holds only those that found their value.
+    const copied = await notesOf(made);
+    expect((await notesOf(DEMO_WORKSPACE_ID)).length).toBeGreaterThan(0);
+    expect(copied.length).toBeGreaterThan(0);
     const { data: values } = await db().from("observations").select("metric_id, period_start").eq("workspace_id", made).limit(1).throwOnError();
     // The copy belongs to made-up people; the note needs a Metric that is the person's own.
     await db().from("metrics").update({ owner_id: me }).eq("id", values![0]!.metric_id).eq("workspace_id", made).throwOnError();
     await writeValueNote({ personId: me, workspaceId: made, role: "owner" }, { metricId: Number(values![0]!.metric_id), period: String(values![0]!.period_start), words: "Practising." });
-    expect(await notesOf(made)).toHaveLength(1);
+    const written = (await notesOf(made)).filter((n) => !copied.some((c) => c.id === n.id));
+    expect(written).toHaveLength(1);
     await startOverPracticeWorkspace({ personId: me }, made);
-    expect(await notesOf(made)).toEqual([]);
+    // The note written there is gone; the demo's copies come again.
+    expect((await notesOf(made)).some((n) => n.id === written[0]!.id)).toBe(false);
   }, 120_000);
 });

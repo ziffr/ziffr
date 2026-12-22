@@ -160,6 +160,10 @@ On **WhatsApp**, which has no buttons, you answer by typing: reply to Ziffr's me
 
 If the value changed while you were deciding (someone else recorded one), Ziffr says "That changed while you were deciding", shows what stands now and records nothing. Say it again if you still want it. If a value would wait for approval, the summary says so before you press.
 
+### Ask a colleague in chat
+
+In your direct message you can type "ask Anna why cost went up in November" or "give Anna a task to add a note to Revenue by Friday" (in German "frag Anna ...", "gib Anna eine Aufgabe ..."). Ziffr finds the person among those you may see and the Metric among those you and they may see; where a name fits several, it lists numbered choices and you answer "pick 2". Then it shows who gets what and waits for "yes send 48213" (the number it showed) within ten minutes. Only that yes sends the Question or Task, once, as you, under the same rules as in the app. This needs no AI model; it is off only where your Workspace has switched **Chat writes** off, and a Guest cannot ask people.
+
 What Ziffr **never** does in chat: delete anything, share anything, approve or send back a value, or change who may see what. It records values and takes recorded values back, nothing else. A day allows a limited number of prepared changes and values for you and for the Workspace (see [Workspace settings](16-workspace-settings.md#ask-ziffr)); whoever has used them is told so, and it starts again at midnight. Switching Ask Ziffr or Chat writes off also stops a change that is waiting for a Yes.
 
 If you have not linked your account yet, Ziffr only asks you to link it. If you are in several Workspaces, the answer names the Workspace it is about; see [Chat apps when you are in several Workspaces](#chat-apps-when-you-are-in-several-workspaces). In Slack, a slash command typed in a channel shows a fixed line pointing to your direct message, with no numbers. WhatsApp stays a preview where it is switched on. It answers these same questions in your direct chat, and only while the 24-hour window is open (you wrote to it within the last 24 hours).

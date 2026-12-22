@@ -7,6 +7,7 @@
 // Security: a message that reads as a question is never a value (`unasked_value` is never returned for one); where it
 // holds one Metric and one number it is offered as "Did you mean to record 42 for Revenue?" and nothing is recorded
 // until a press of Yes, which goes through the existing Quick add choice button and its checks.
+import { readAskPersonCommand } from "./chat-ask-person-read";
 import { CAPTURE_CHARS, figuresMentioned, readCapture, type CaptureContext, type CaptureFigure } from "./capture-reading";
 
 /** The chat apps. */
@@ -16,7 +17,7 @@ export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
 export const CHAT_QUESTION_CHARS = 300;
 
 /** What a message is about, from the first fixed word. */
-export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget";
+export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget" | "ask_person";
 
 /** The shapes step 4 knows (spec 0119): each is answered by a rule, no model. */
 export type ChatShape = "round_up" | "one_metric" | "my_week" | "who_not_answered" | "why";
@@ -147,6 +148,8 @@ function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Rou
   if (FORGET.test(t) && !startsWithName(t, figures)) return at("forget");
   // A Metric literally named like the phrase is looked up by its name, as readsAsQuestion does for question words.
   if (MY_METRICS.test(t) && !startsWithName(t, figures)) return at("my_metrics");
+  // "ask Anna why ...", "give Anna a task ...", "yes send 48213", "pick 2" (spec 0123): a Metric literally named like the words is looked up by its name.
+  if (readAskPersonCommand(t) && !startsWithName(t, figures)) return at("ask_person", t.slice(0, 700));
   const ask = /^\/ziffr(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i.exec(t);
   if (ask) {
     const arg = (ask[1] ?? "").trim().toLowerCase().replace(/[\s!.]+$/, "");
