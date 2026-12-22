@@ -210,6 +210,15 @@ export async function forecastOfTask(ws: string, actionId: number): Promise<Fore
   return data ? toForecast(((await openRows("forecasts", ws, [data as Row])) as Row[])[0]) : null;
 }
 
+/** The held forecast that still waits at this very Approval task (not replaced, no actual value since), or null: what a
+ * message or a link may still list and decide. */
+export async function waitingForecast(ws: string, actionId: number): Promise<Forecast | null> {
+  const f = await forecastOfTask(ws, actionId);
+  if (!f?.held) return null;
+  const [standing] = await currentForecasts(ws, [f.metricId], { from: f.period, to: f.period }, { held: true });
+  return standing?.id === f.id ? f : null;
+}
+
 /** Approves or rejects a held forecast: approved, it shows as the forecast; rejected, it is deleted and the one before it
  * stands again. Nobody decides what they sent or entered. Returns the words for the person. */
 export async function decideForecastTask(ws: string, a: { id: number; metric_id: number; period_start: string }, f: Forecast, by: string, decision: "approve" | "reject", comment: string, source: ChangeSource = FROM_APP, batch?: SentBackBatch): Promise<string> {

@@ -11,6 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
+import { waitingForecast } from "./forecast-values";
 import { awayAmong } from "./away-counts";
 import { deliverNotice } from "./deliveries";
 import { openNames, openOne, openRows } from "./sealed-columns";
@@ -82,7 +83,10 @@ async function linkContext(code: unknown, now: Date): Promise<Context | null> {
   if (purpose === "approval" ? sealed.purpose !== "approval" : sealed.kind !== "question" || sealed.purpose !== null) return null;
   const actor: Actor = { personId: person, workspaceId: ws, role: member.role as WorkspaceRoleName };
   if (!(await canSee(actor, "metric", Number(sealed.metric_id)))) return null;
-  if (purpose === "approval") {
+  // A forecast's Approval has no period state behind it (spec 0131): it stands while the forecast still waits at this task.
+  const ahead = purpose === "approval" ? await waitingForecast(ws, Number(sealed.id)) : null;
+  if (ahead && (l.step !== null || ahead.submitterId === person || ahead.enteredBy === person)) return null;
+  if (purpose === "approval" && !ahead) {
     // Still waiting for this approval, at this step, and not flagged as an Unusual Value: those need signing in.
     const state = await getState(Number(sealed.metric_id), String(sealed.period_start));
     if (state?.state !== "approval" || state.approval_action_id !== Number(sealed.id) || state.approval_step !== l.step || (state.note ?? "").trim() !== "") return null;
@@ -146,7 +150,7 @@ export async function makeActionLink(workspaceId: string, actionId: number, made
   if (!a || a.status !== "open" || a.metric_id === null || (a.purpose === "approval" ? false : a.kind !== "question" || a.purpose !== null)) return null;
   const purpose = a.purpose === "approval" ? "approval" : "question";
   let step: number | null = null;
-  if (purpose === "approval") {
+  if (purpose === "approval" && !(await waitingForecast(workspaceId, Number(a.id)))) {
     const state = await getState(Number(a.metric_id), String(a.period_start));
     if (state?.state !== "approval" || state.approval_action_id !== Number(a.id) || (state.note ?? "").trim() !== "") return null;
     step = state.approval_step;
@@ -210,7 +214,7 @@ export type ActionLinkAct = { kind: "answer"; text: unknown } | { kind: "approve
 export type ActedActionLink = { status: "done"; message: string } | { status: "refused"; message: string } | { status: "gone" } | { status: "limited" };
 
 /** The refusals of `approve` and `sendBack` that change nothing and say so in plain words: only these give a link back. */
-const KNOWN_REFUSAL = /^(Nobody approves|This (approval|value))/;
+const KNOWN_REFUSAL = /^(Nobody approves|This (approval|value|forecast))/;
 
 /** Takes the one act of a link. The checks are those of opening, made again against the live state, then the page's
  * one-time token and the link's single use are taken in one statement; the existing operation runs as the link's
