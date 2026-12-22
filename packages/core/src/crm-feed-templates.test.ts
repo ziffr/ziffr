@@ -93,7 +93,6 @@ const pd = (id: number, owner_id: number, value: number, extra: Param = {}) => (
 const won = (id: number, owner: number, value: number, won_time: string, extra: Param = {}) => pd(id, owner, value, { status: "won", won_time, ...extra });
 const open = (id: number, owner: number, value: number, expected_close_date: string | null, extra: Param = {}) => pd(id, owner, value, { status: "open", expected_close_date, ...extra });
 const page = (data: unknown, next: string | null = null) => ({ json: { success: true, data, additional_data: { next_cursor: next } } });
-const PIPEDRIVE_ONLY = { commitMetric: undefined, bestCaseMetric: undefined };
 
 /** One Zoho group: the owner comes as an object with an id, or as the id alone. */
 const zt = (Owner: unknown, sum: number | null, extra: Param = {}) => ({ Owner, "SUM(Amount)": sum, "COUNT(Amount)": 2, ...extra });
