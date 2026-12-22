@@ -169,7 +169,7 @@ describe("forecasts", () => {
     expect(await valuesOf(m.id)).toEqual([]);
     await updateMetricDetails(w.actor(sara, "owner"), m.id, { acceptsFuture: true });
     expect(await paste()).not.toContain("has not begun yet");
-    expect(await send()).toMatchObject({ ok: true });
+    expect(await send()).toMatchObject({ ok: true, detail: expect.stringContaining("(a forecast)") });
     const { csv } = await exportMetricValues(actor, [m.slug]);
     expect(csv.trim().split("\r\n")[1]).toContain('"Forecast"');
   });
