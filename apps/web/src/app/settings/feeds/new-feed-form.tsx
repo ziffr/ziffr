@@ -1,0 +1,248 @@
+"use client";
+// Making a Feed in one form with one Save (spec 0130, option C; GLOSSARY: Feed, Feed Key, Feed figure, Automation Template): the name, what
+// sends the numbers, the Metrics it may fill with each one's figure, how often it runs (an automation tool only) and a key. After Save the
+// key is shown once, with the template downloads for an automation tool. Editing a Feed keeps its small Save buttons (feeds.tsx). Owners
+// and Admins only; the core checks everything first and again.
+import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
+import Link from "next/link";
+import { Download } from "lucide-react";
+import { shown, unwrap } from "@/lib/action-error";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { NativeSelect } from "@/components/ui/native-select";
+import { SettingsSection } from "@/components/page-templates";
+import { CopyButton } from "@/components/copy-button";
+import { save } from "@/components/fill-from-n8n";
+import { createFeedWithSetup } from "@/app/feed-actions";
+import { downloadFeedTemplate } from "@/app/feed-template-actions";
+import type { FeedSchedule } from "@ziffr/core/feed-schedule-rules";
+import type { FeedSetupResult } from "@ziffr/core/feed-setup";
+
+/** What sends the numbers: an automation tool has a schedule and files to download; a program of one's own or another Feed kit has neither. */
+export type FeedKind = "tool" | "program";
+type TemplateInfo = { id: string; label: string; reads: string };
+
+const DAYS = [["Sun", 0], ["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5], ["Sat", 6]] as const;
+const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+
+/** The schedule's own fields: kind, then only what that kind needs, and the time zone. */
+function ScheduleFields({ zoneDefault, value, onChange }: { zoneDefault: string; value: { kind: FeedSchedule["kind"]; time: string; every: number; days: number[]; zone: string }; onChange: (v: { kind: FeedSchedule["kind"]; time: string; every: number; days: number[]; zone: string }) => void }) {
+  const zones = useMemo(() => {
+    const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+    return ["UTC", ...all.filter((z) => z !== "UTC")];
+  }, []);
+  const set = (p: Partial<typeof value>) => onChange({ ...value, ...p });
+  return (
+    <fieldset className="space-y-3 rounded-[var(--radius-control)] border border-border p-3">
+      <legend className="px-1 font-medium">How often it runs</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field>
+          <FieldLabel htmlFor="new-feed-sched-kind">Runs</FieldLabel>
+          <NativeSelect id="new-feed-sched-kind" className="w-full" value={value.kind} onChange={(e) => set({ kind: e.target.value as FeedSchedule["kind"] })}>
+            <option value="hourly">every hour</option>
+            <option value="daily">every day</option>
+            <option value="days">every few days</option>
+            <option value="weekdays">on chosen weekdays</option>
+          </NativeSelect>
+        </Field>
+        {value.kind === "days" && (
+          <Field>
+            <FieldLabel htmlFor="new-feed-sched-every">Every how many days (1 to 31)</FieldLabel>
+            <Input id="new-feed-sched-every" type="number" inputMode="numeric" min={1} max={31} value={value.every} onChange={(e) => set({ every: Number(e.target.value) })} />
+          </Field>
+        )}
+        {value.kind !== "hourly" && (
+          <Field>
+            <FieldLabel htmlFor="new-feed-sched-time">At</FieldLabel>
+            <Input id="new-feed-sched-time" type="time" value={value.time} onChange={(e) => set({ time: e.target.value })} />
+          </Field>
+        )}
+        <Field className={value.kind === "hourly" ? "" : "sm:col-span-2"}>
+          <FieldLabel htmlFor="new-feed-sched-zone">Time zone</FieldLabel>
+          <NativeSelect id="new-feed-sched-zone" className="w-full" value={value.zone} onChange={(e) => set({ zone: e.target.value })}>
+            {(zones.includes(value.zone) ? zones : [value.zone, ...zones]).map((z) => <option key={z} value={z}>{z.replace(/_/g, " ")}</option>)}
+          </NativeSelect>
+        </Field>
+      </div>
+      {value.kind === "weekdays" && (
+        <div role="group" aria-label="Weekdays" className="flex flex-wrap gap-x-4 gap-y-1">
+          {DAYS.map(([label, n]) => (
+            <label key={n} className="flex min-h-11 items-center gap-2" htmlFor={`new-feed-day-${n}`}>
+              <NativeCheckbox id={`new-feed-day-${n}`} className="size-5" checked={value.days.includes(n)} onChange={(e) => set({ days: e.target.checked ? [...value.days, n].sort() : value.days.filter((d) => d !== n) })} />
+              {label}
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="text-muted-foreground">The schedule is written into the file you download. Its default time zone is the Workspace’s ({zoneDefault.replace(/_/g, " ")}).</p>
+    </fieldset>
+  );
+}
+
+/** The schedule as the core wants it, or null while the fields are not complete. */
+export function scheduleOf(v: { kind: FeedSchedule["kind"]; time: string; every: number; days: number[] }): FeedSchedule | null {
+  if (v.kind === "hourly") return { kind: "hourly" };
+  if (!/^\d\d:\d\d$/.test(v.time)) return null;
+  const [hour, minute] = v.time.split(":").map(Number);
+  if (v.kind === "daily") return { kind: "daily", hour, minute };
+  if (v.kind === "days") return Number.isInteger(v.every) && v.every >= 1 && v.every <= 31 ? { kind: "days", every: v.every, hour, minute } : null;
+  return v.days.length ? { kind: "weekdays", days: v.days, hour, minute } : null;
+}
+
+/** The one form that makes a Feed. `onClose` is called when the person is done with the result (or cancels). */
+export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, onClose, canCancel }: { metrics: { id: number; name: string }[]; workspaceZone: string; templates: TemplateInfo[]; makeTemplates: TemplateInfo[]; onClose: () => void; canCancel: boolean }) {
+  const [pending, start] = useTransition();
+  const [name, setName] = useState("");
+  const [kind, setKind] = useState<FeedKind>("tool");
+  const [ticked, setTicked] = useState<Record<number, string>>({});
+  const [sched, setSched] = useState({ kind: "daily" as FeedSchedule["kind"], time: "06:00", every: 2, days: [1] as number[], zone: workspaceZone });
+  const [makeKey, setMakeKey] = useState(true);
+  const [keyName, setKeyName] = useState("Main key");
+  const [expires, setExpires] = useState(inDays(90));
+  const [result, setResult] = useState<{ made: FeedSetupResult; kind: FeedKind } | null>(null);
+  const [downloaded, setDownloaded] = useState<string | null>(null);
+  const ids = Object.keys(ticked).map(Number);
+  const schedule = scheduleOf(sched);
+  const blocker = !name.trim() ? "Name the Feed." : kind === "tool" && !schedule ? "Finish how often it runs." : makeKey && !keyName.trim() ? "Name the key." : null;
+  const submit = () => start(async () => {
+    try {
+      const made = unwrap(await createFeedWithSetup({
+        name,
+        metrics: ids.map((metricId) => ({ metricId, figure: ticked[metricId] || null })),
+        schedule: kind === "tool" && schedule ? { schedule, timeZone: sched.zone } : null,
+        key: makeKey ? { name: keyName, expiresOn: expires } : null,
+      })) as FeedSetupResult;
+      setResult({ made, kind });
+      toast.success("Feed created");
+    } catch (err) {
+      // The core's words say exactly what was saved and what was not.
+      toast.error("Not done", { description: shown(err), duration: 15000 });
+    }
+  });
+  const download = (template: string, tool: "n8n" | "make") => start(async () => {
+    if (!result) return;
+    try {
+      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false })) as { fileName: string; workflow: string };
+      save(r.fileName, r.workflow, "application/json");
+      setDownloaded(r.fileName);
+    } catch (err) { toast.error("Nothing was made", { description: shown(err) }); }
+  });
+
+  if (result) {
+    const { made } = result;
+    const list = [...templates.map((t) => ({ ...t, tool: "n8n" as const, group: "n8n" })), ...makeTemplates.map((t) => ({ ...t, tool: "make" as const, group: "Make" }))];
+    return (
+      <SettingsSection title={`Feed “${made.name}” is ready`} footer={<Button type="button" onClick={onClose}>Done</Button>}>
+        {made.secret ? (
+          <div className="space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-sm">
+            <Field>
+              <FieldLabel htmlFor="new-feed-secret">Your Feed Key. It is shown only once: copy it now and keep it secret.</FieldLabel>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input id="new-feed-secret" readOnly value={made.secret} onFocus={(e) => e.target.select()} aria-label="New Feed Key" className="min-w-0 flex-1 font-mono" />
+                <CopyButton text={made.secret} what="the Feed Key" className="max-md:h-11" />
+              </div>
+            </Field>
+            <p className="text-xs text-muted-foreground">Where the Feed runs, set it as <code className="font-mono">ZIFFR_FEED_KEY</code>; in an automation tool, paste it as Bearer, a space and the key.</p>
+          </div>
+        ) : <p className="text-sm text-muted-foreground">No key was made. Make one on the Feed below when it should start sending.</p>}
+        {result.kind === "tool" ? (
+          <div className="space-y-2 text-sm">
+            <p className="font-medium">Download the file for your tool</p>
+            {made.metricIds.length === 0 ? <p className="text-muted-foreground">Choose a Metric on the Feed first: a file is made for the Metrics a Feed fills.</p> : (
+              <ul className="divide-y divide-border">
+                {list.map((t) => (
+                  <li key={`${t.tool}-${t.id}`} className="flex items-center gap-3 py-2">
+                    <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span> <span className="text-xs text-muted-foreground">({t.group})</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
+                    <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {downloaded && <p role="status" className="text-muted-foreground">Downloaded <code>{downloaded}</code>. Import it in your tool, then follow the steps in its Start here note.</p>}
+            <p className="text-muted-foreground">Zapier takes text to copy instead of a file: <Link className="underline underline-offset-4" href={`/connectors/coming-in/send?feed=${encodeURIComponent(made.feedId)}`}>open Templates for this Feed</Link>.</p>
+          </div>
+        ) : (
+          <p className="text-sm"><Link href={`/connectors/coming-in/send?feed=${encodeURIComponent(made.feedId)}`} className={buttonVariants({ size: "sm" }) + " max-md:h-11"}>Next: send values</Link></p>
+        )}
+      </SettingsSection>
+    );
+  }
+
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (!blocker) submit(); }}>
+      <SettingsSection
+        title="New Feed"
+        description="Everything on one page: what sends the numbers, which Metrics it may fill and a key. One Save makes it all."
+        footer={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="submit" className="max-md:h-11" disabled={pending || blocker !== null}>{pending ? "Creating…" : "Create Feed"}</Button>
+            {canCancel && <Button type="button" variant="ghost" className="max-md:h-11" disabled={pending} onClick={onClose}>Cancel</Button>}
+            {blocker && <span className="text-sm text-muted-foreground" role="status">{blocker}</span>}
+          </div>
+        }
+      >
+        <Field>
+          <FieldLabel htmlFor="new-feed-name">Name</FieldLabel>
+          <Input id="new-feed-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. HubSpot" maxLength={80} />
+        </Field>
+        <fieldset className="space-y-1 text-sm">
+          <legend className="mb-1 font-medium">What sends the numbers</legend>
+          {([["tool", "An automation tool (n8n, Make, Zapier)"], ["program", "My own program or another Feed kit (SQL, GitHub, usage)"]] as const).map(([v, label]) => (
+            <label key={v} className="flex min-h-11 items-center gap-3" htmlFor={`new-feed-kind-${v}`}>
+              <input id={`new-feed-kind-${v}`} type="radio" name="new-feed-kind" className="size-5" checked={kind === v} onChange={() => setKind(v)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="space-y-1 text-sm">
+          <legend className="mb-1 font-medium">Metrics it may fill (who submits)</legend>
+          {metrics.length === 0 ? <p className="text-muted-foreground">You have no Metric to add yet. You can add the Feed to Metrics later under each Metric’s Settings.</p> : (
+            <ul className="max-h-72 space-y-1 overflow-y-auto">
+              {metrics.map((m) => {
+                const on = m.id in ticked;
+                return (
+                  <li key={m.id} className="space-y-1">
+                    <label className="flex min-h-11 items-center gap-3" htmlFor={`new-feed-metric-${m.id}`}>
+                      <NativeCheckbox id={`new-feed-metric-${m.id}`} className="size-5" checked={on} onChange={(e) => setTicked((t) => { const n = { ...t }; if (e.target.checked) n[m.id] = ""; else delete n[m.id]; return n; })} />
+                      <span className="min-w-0 break-words">{m.name}</span>
+                    </label>
+                    {on && (
+                      <Field className="ml-8">
+                        <FieldLabel htmlFor={`new-feed-figure-${m.id}`}>Figure for {m.name} (optional)</FieldLabel>
+                        <Input id={`new-feed-figure-${m.id}`} value={ticked[m.id]} onChange={(e) => setTicked((t) => ({ ...t, [m.id]: e.target.value }))} placeholder="e.g. closed or closed:owner=1234567" maxLength={80} />
+                      </Field>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-muted-foreground">A figure says which number of the other system this Metric takes. Small letters, digits and : = . _ - only.</p>
+        </fieldset>
+        {kind === "tool" && <ScheduleFields zoneDefault={workspaceZone} value={sched} onChange={setSched} />}
+        <fieldset className="space-y-2 text-sm">
+          <legend className="mb-1 font-medium">Key</legend>
+          <label className="flex min-h-11 items-center gap-3" htmlFor="new-feed-make-key">
+            <NativeCheckbox id="new-feed-make-key" className="size-5" checked={makeKey} onChange={(e) => setMakeKey(e.target.checked)} />
+            Create a key now and show it once
+          </label>
+          {makeKey && (
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+              <Field>
+                <FieldLabel htmlFor="new-feed-key-name">Key name</FieldLabel>
+                <Input id="new-feed-key-name" value={keyName} onChange={(e) => setKeyName(e.target.value)} maxLength={80} />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="new-feed-key-until">Until</FieldLabel>
+                <Input id="new-feed-key-until" type="date" value={expires} min={inDays(1)} max={inDays(365)} onChange={(e) => setExpires(e.target.value)} />
+              </Field>
+            </div>
+          )}
+        </fieldset>
+      </SettingsSection>
+    </form>
+  );
+}
