@@ -42,6 +42,12 @@ export async function teamsLinksOf(from: TeamsFrom): Promise<TeamsLink[]> {
   return (data ?? []) as TeamsLink[];
 }
 
+/** Cancels the waiting change of this Teams account in every Workspace it is linked in, for any inbound turn (a card or capture press,
+ * a typed reply), before anything else answers it. Never throws; a plain yes cancels nothing. */
+export async function cancelWaitingTeams(event: TeamsFrom, text: string): Promise<void> {
+  await cancelWaitingAmong(await sendersOf(await teamsLinksOf(event), event), "teams", text).catch(() => undefined);
+}
+
 /** The people this account stands for in this chat now, one for each Workspace that may answer them. */
 async function sendersOf(links: TeamsLink[], from: TeamsFrom): Promise<Actor[]> {
   const found = await Promise.all(links.map(async ({ workspace_id: workspaceId, person_id: personId }): Promise<Actor | null> => {
@@ -122,6 +128,7 @@ export async function takeUnaskedTeams(request: TeamsRequest, event: Extract<Tea
 /** A press of a choice, Yes or Undo button, taken only from the account and chat it is proven for, and only for that
  * person's own value or Kept Message. */
 export async function pressedTeamsCapture(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "capture" }>, activityKey: string, effects: SubmissionEffects): Promise<void> {
+  await cancelWaitingTeams(event, "");
   if (isProposalPress(event.data)) return pressedTeamsProposal(request, event, activityKey);
   const press = readCapturePress(event.data);
   if (!press) return;

@@ -223,6 +223,15 @@ describe("approving and sending back from chat shows the value first and waits f
     expect(await said(a.actor, "yes")).toMatch(/Approved: /);
   });
 
+  it("fails closed when two requests keep a change at once: no error, and at most one change waits", async () => {
+    const a = await approval();
+    await said(a.actor, "waiting");
+    const both = await Promise.all([said(a.actor, "approve 1"), said(a.actor, "approve 1")]);
+    for (const r of both) expect(r).toMatch(/Approve this value\?|could not prepare/);
+    const { count } = await db().from("chat_act_state").select("id", { count: "exact", head: true }).eq("person_id", a.sara).eq("kind", "confirm").eq("state", "open");
+    expect(count).toBeLessThanOrEqual(1);
+  });
+
   it("refuses a yes when the value changed since it was shown, shows it again, and the next yes confirms the new one", async () => {
     const a = await approval();
     await said(a.actor, "waiting"); await said(a.actor, "approve 1");

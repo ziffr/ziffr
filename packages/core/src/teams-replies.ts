@@ -18,7 +18,7 @@ import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
 import { routeWords } from "./chat-router";
-import { takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
+import { cancelWaitingTeams, takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
 import { explainTeamsToPerson, explainTeamsToStranger } from "./teams-explain";
 import type { TeamsRequest } from "./teams-inbound";
@@ -169,6 +169,8 @@ export async function takeTeamsCard(request: TeamsRequest, event: Extract<TeamsE
   const { data, error } = await db().from("deliveries").select(COLUMNS).eq("id", event.deliveryId).eq("connector", "teams").eq("mail_state", "sent").maybeSingle();
   if (error) throw new Error("The Teams message could not be read.");
   const d = data as Delivery | null;
+  // A button on a card ends a waiting change like any message (a press is never a typed yes).
+  await cancelWaitingTeams(event, "");
   // A Blocked User changes nothing and is not answered (spec 0066).
   if (!d || !(await itsOwn(d, event)) || (await personBlockedIn(d.recipient_id, d.workspace_id))) return;
   if (!(await turn(activityKey, d.id))) return;
@@ -212,6 +214,8 @@ async function about(ws: string, metricId: number, period: string): Promise<stri
  * value sent unasked where a Workspace takes one; otherwise the account is asked to use the card. */
 export async function takeTeamsTyped(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, activityKey: string, effects: SubmissionEffects = submissionEffects): Promise<void> {
   const links = await teamsLinksOf(event);
+  // Every typed message ends a waiting change first (a yes alone keeps it), whichever path answers it below.
+  await cancelWaitingTeams(event, event.text);
   // An account nobody is linked to is told only what to do about that.
   if (!links.length) return explainTeamsToStranger(request, event, activityKey, event.text);
   // /workspace (or the word): which Workspace the next value goes to, for an account linked in several (spec 0112).

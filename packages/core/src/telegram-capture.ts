@@ -49,6 +49,12 @@ async function say(actor: Actor, chatId: number, text: string, replyTo?: number,
   }
 }
 
+/** Cancels the waiting change of this Telegram account in every Workspace it is linked in, for any inbound turn (a press, a reply to a
+ * Delivery or test message, a forwarded message or a command), before anything else answers it. Never throws; a plain yes cancels nothing. */
+export async function cancelWaitingTelegram(userId: number, chatId: number, text: string): Promise<void> {
+  await cancelWaitingAmong(await sendersOf(userId, chatId), "telegram", text).catch(() => undefined);
+}
+
 /** The people this Telegram account stands for in this very chat, one for each Workspace that has Telegram on. */
 export async function sendersOf(userId: number, chatId: number): Promise<Actor[]> {
   const { data, error } = await db().from("telegram_links").select("workspace_id").eq("telegram_user_id", userId).eq("chat_id", chatId);

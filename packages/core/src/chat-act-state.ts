@@ -31,7 +31,9 @@ export const shownHash = (parts: unknown[]): string => createHash("sha256").upda
 
 async function put(actor: Actor, app: App, kind: "list" | "confirm", args: unknown, hash: string | null, minutes: number): Promise<void> {
   const id = randomUUID();
-  await db().from(TABLE).update({ state: "ended" }).eq("person_id", actor.personId).eq("app", app).eq("kind", kind).eq("state", "open");
+  // A failed "end the old one" must not go on: two open rows of one kind would let an old confirm outlive the new one.
+  const ended = await db().from(TABLE).update({ state: "ended" }).eq("person_id", actor.personId).eq("app", app).eq("kind", kind).eq("state", "open");
+  if (ended.error) throw new Error("The list could not be kept.");
   const { error } = await db().from(TABLE).insert({ id, workspace_id: actor.workspaceId, person_id: actor.personId, app, kind, args: await seal(actor.workspaceId, id, args), shown_hash: hash, expires_at: inMinutes(minutes) });
   if (error) throw new Error("The list could not be kept.");
 }

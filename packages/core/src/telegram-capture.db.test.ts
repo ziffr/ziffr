@@ -92,6 +92,21 @@ describe("a change waiting for a plain yes (spec 0119)", () => {
   });
 });
 
+describe("a change waiting for a plain yes lapses on every inbound path, not only an unasked message", () => {
+  it("lapses with a forwarded message, a reply to a message of the bot, a command and a button press", async () => {
+    const s = await setup();
+    const keep = () => keepChange(s.actor, "telegram", { actionId: 1, verb: "approve", body: "", language: "en" }, "0".repeat(32));
+    const lapsed = async () => { expect(await pendingChange(s.actor, "telegram")).toBeNull(); await keep(); };
+    await keep();
+    await send(text(s.user, "Calories 5", { forward_origin: { type: "user" } })); await lapsed();
+    await send(text(s.user, "thanks", { reply_to_message: { message_id: 4242 } })); await lapsed();
+    await send(text(s.user, "/help")); await lapsed();
+    await send(press(s.user, "a:999999")); await lapsed();
+    await send(text(s.user, "yes", { reply_to_message: { message_id: 4242 } }));
+    expect(await pendingChange(s.actor, "telegram")).not.toBeNull();
+  });
+});
+
 describe("a value sent to the bot without being asked", () => {
   it("is recorded, answered with the total and Undo, and taken back by it once", async () => {
     const s = await setup();

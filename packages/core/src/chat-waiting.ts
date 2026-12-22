@@ -72,7 +72,9 @@ export async function waitingAnswer(actor: Actor, app: ActingChat, language: Lan
   const [{ items, total }, site] = await Promise.all([waitingItems(actor), siteOf()]);
   if (!items.length) return plain(say(language, `Nothing is waiting for you.\n${site}/schedule`, `Auf dich wartet nichts.\n${site}/schedule`));
   // The numbers stay what was shown here: a later "approve 1" reads this list, not the list as it is then.
-  await keepList(actor, app, items.map(({ n, kind, actionId }) => ({ n, kind, actionId }))).catch(() => undefined);
+  // A list that was not stored is never sent: "approve 1" would read an older list and act on another item.
+  const stored = await keepList(actor, app, items.map(({ n, kind, actionId }) => ({ n, kind, actionId }))).then(() => true, () => false);
+  if (!stored) return plain(say(language, "I could not prepare your list just now. Nothing was changed; please try again.", "Ich konnte deine Liste gerade nicht vorbereiten. Es wurde nichts geändert; versuch es bitte noch einmal."));
   const lines = items.map((i) => `${i.n}. ${i.kind === "answered" ? `${say(language, "Answered", "Beantwortet")}: ` : ""}${i.words}`);
   const kinds = new Set(items.map((i) => i.kind));
   const how: string[] = [];
@@ -186,7 +188,7 @@ export async function actOnWaiting(actor: Actor, app: ActingChat, text: string, 
     if (!now) { await cancelChange(actor, app); return openZiffr(change.verb === "approve" ? "approve" : "send"); }
     if (now.hash !== waiting.hash) {
       // What would be shown now is not what was shown: nothing is done, it is shown again and the next yes is for this.
-      await keepChange(actor, app, change, now.hash);
+      if (!(await keepChange(actor, app, change, now.hash).then(() => true, () => false))) return wrong("I could not prepare that change just now. Nothing was changed; please try again.", "Ich konnte diese Änderung gerade nicht vorbereiten. Es wurde nichts geändert; versuch es bitte noch einmal.");
       return plain(`${say(language, "The value changed since I showed it. Here it is again:", "Der Wert hat sich geändert, seit ich ihn gezeigt habe. Hier ist er noch einmal:")}\n${now.text}`);
     }
     // Used once, in one statement: two yes at once act once.
@@ -221,6 +223,8 @@ export async function actOnWaiting(actor: Actor, app: ActingChat, text: string, 
   }
   const p = await preview(item, change);
   if (!p) { await cancelChange(actor, app); return openZiffr(change.verb === "approve" ? "approve" : "send"); }
-  await keepChange(actor, app, change, p.hash);
+  // Two requests at once can meet the one-open-confirm unique index: the loser (or any failure) shows nothing a yes could confirm.
+  const kept = await keepChange(actor, app, change, p.hash).then(() => true, () => false);
+  if (!kept) return wrong("I could not prepare that change just now. Nothing was changed; please try again.", "Ich konnte diese Änderung gerade nicht vorbereiten. Es wurde nichts geändert; versuch es bitte noch einmal.");
   return plain(p.text);
 }
