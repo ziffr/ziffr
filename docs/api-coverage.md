@@ -474,13 +474,13 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `licenseStatus` (license.ts): the License page; it reads, and notes the end of a License once in the Installation's audit
 - `recordSecondFactorVerified` (admin-second-factor.ts): Installation administration; a second factor is a browser sign-in step (spec 0084 B3)
 - `fillSetUpNumbers` (practice-fill.ts): made-up numbers, asked at the screen by the person of a Practice Workspace; a key never writes them
-- `practiceWays` (practice-ways.ts): what Send to yourself shows its person on the Connectors page of a Practice Workspace
-- `switchPracticeWay` (practice-ways.ts): switching on or off at the screen what a Practice Workspace may send to its own person; a key never does
-- `switchOffPracticeWays` (practice-ways.ts): Start over switching every way off before it deletes
+- `listInbox` (practice-inbox.ts): what the Inbox of a Practice Workspace shows its person; a key never reads it
+- `markInboxRead` (practice-inbox.ts): marking a message of the Inbox read at the screen
+- `replyInInbox` (practice-inbox.ts): an answer to an email of the Inbox, written at the screen; a key never does it
+- `sendInboxChat` (practice-inbox.ts): a message to Ziffr in the Inbox chat, written at the screen; a key never does it
 - `involvePerson` (practice-involve.ts): part of copying the demo into a person's own Practice Workspace; not an operation of its own
 - `showPracticeMeInOwn` (practice-show.ts): the same buttons on Your settings, acting in the person's own Practice Workspace; a key never does it
 - `showPracticeMe` (practice-show.ts): a button at the screen that makes a made-up person of a Practice Workspace give the person a Task, Question, value to approve, notice or Alert on their own chat app; a key never does it
-- `sampleWay` (practice-samples.ts): the way a sample or Show me goes by, read for the person in their own Practice Workspace; no route of its own
 - `sendPracticeSample` (practice-samples.ts): a button at the screen that messages the person of a Practice Workspace on their own chat app; a key never sends it
 - `createInstallationAnnouncement` (installation-announcements.ts): Installation administration
 - `updateInstallationAnnouncement` (installation-announcements.ts): Installation administration

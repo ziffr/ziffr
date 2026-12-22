@@ -7,7 +7,7 @@ import { Forbidden, type Actor } from "./actor";
 import { chatWorkspacesOf } from "./chat-current-workspace";
 import { db } from "./db";
 import { sealSecret, slackBotContext, slackOrganisationContext } from "./secrets";
-import { revokePracticeSlack, handOverOrganisationSlack, endOrganisationSlackAfter, disconnectSlack, finishSlackInstallNamed, slackBot, slackBotOfTeam, slackConnection, slackWorkspacesOfBot, startSlackInstall, useSlackHere } from "./slack-connection";
+import { handOverOrganisationSlackResult, revokePracticeSlack, handOverOrganisationSlack, endOrganisationSlackAfter, disconnectSlack, finishSlackInstallNamed, slackBot, slackBotOfTeam, slackConnection, slackWorkspacesOfBot, startSlackInstall, useSlackHere } from "./slack-connection";
 import { slackSends } from "./slack-send";
 import { fakeSlack } from "./test/fake-slack";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
@@ -185,6 +185,20 @@ describe("an Organisation Admin connects, each Workspace switches it on", () => 
     const mid = slack.of("auth.revoke").length;
     await revokePracticeSlack(c.id);
     expect(slack.of("auth.revoke").length).toBe(mid + 1);
+  });
+
+  it("tells the hand-over outcomes apart", async () => {
+    const a = await ws(); const sara = await a.person("owner"); await admin(await organisationIdOf(a.id), sara);
+    const b = await sibling(a.id, "Second"); await join(b, sara, "owner");
+    expect((await handOverOrganisationSlackResult(a.id)).result).toBe("nothing held");
+    slack.newTeam();
+    await addToSlack(a.actor(sara));
+    expect((await handOverOrganisationSlackResult(b)).result).toBe("nothing held");
+    expect((await handOverOrganisationSlackResult(a.id)).result).toBe("left in place");
+    await useSlackHere(asActor(b, sara, "owner"), true);
+    expect((await handOverOrganisationSlackResult(a.id)).result).toBe("moved");
+    // b now holds it and a is told "nothing held".
+    expect((await handOverOrganisationSlackResult(a.id)).result).toBe("nothing held");
   });
 
   it("moves the install to a Workspace that still has an old revoked install row, and keeps Slack there", async () => {

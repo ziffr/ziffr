@@ -58,7 +58,9 @@ function mayManage(actor: Actor) {
 
 /** The Organisation a Workspace belongs to, and whether it is the Installation's implicit one (a self-hosted Installation's, where each Workspace connects its own Slack). Null when it has none. */
 export async function organisationOfSlackWorkspace(workspaceId: string): Promise<{ id: string; name: string; implicit: boolean } | null> {
-  const { data } = await db().from("workspaces").select("organisations!inner(id, name, implicit)").eq("id", workspaceId).maybeSingle();
+  const { data, error } = await db().from("workspaces").select("organisations!inner(id, name, implicit)").eq("id", workspaceId).maybeSingle();
+  // A failed lookup must not read as "no Organisation": callers that end or revoke things would act on it.
+  if (error) throw new Error("The Organisation of a Workspace could not be read.");
   const o = (data as unknown as { organisations: { id: string; name: string; implicit: boolean } | null } | null)?.organisations;
   return o ? { id: o.id, name: o.name, implicit: Boolean(o.implicit) } : null;
 }
@@ -312,20 +314,32 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
  * another open Workspace of the Organisation that uses Slack. Where there is none it is left in place and returned, for
  * endOrganisationSlackAfter to end once the Workspace is really gone. A move that fails throws and changes nothing. Null when the Workspace holds no such install. */
 export async function handOverOrganisationSlack(workspaceId: string): Promise<{ organisationId: string; bot: SlackBot | null } | null> {
+  const r = await handOverOrganisationSlackResult(workspaceId);
+  return r.result === "left in place" ? r.held : null;
+}
+
+/** The same hand-over with its outcome told apart: "moved" (another Workspace holds it now), "left in place" (nobody else uses it:
+ * `held` is for endOrganisationSlackAfter), "nothing held" (this Workspace holds no active install of the Organisation) or "not applicable"
+ * (no hosted Organisation). Any failed lookup throws, so nothing is ended or revoked on an error. */
+export async function handOverOrganisationSlackResult(workspaceId: string): Promise<
+  { result: "moved" | "nothing held" | "not applicable" } | { result: "left in place"; held: { organisationId: string; bot: SlackBot | null } }> {
   const org = await organisationOfSlackWorkspace(workspaceId);
-  if (!org || org.implicit) return null;
-  const { data: held } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).eq("organisation_id", org.id).is("revoked_at", null).maybeSingle();
-  if (!held) return null;
-  const { data: next } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("slack_used_at", "is", null).is("practice_for", null)
+  if (!org || org.implicit) return { result: "not applicable" };
+  const { data: held, error: heldError } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).eq("organisation_id", org.id).is("revoked_at", null).maybeSingle();
+  if (heldError) throw new Error("The Organisation's Slack install could not be read.");
+  if (!held) return { result: "nothing held" };
+  // Practice Workspaces never take it over: they are about to go, and have no Slack.
+  const { data: next, error: nextError } = await db().from("workspaces").select("id").eq("organisation_id", org.id).neq("id", workspaceId).not("slack_used_at", "is", null).is("practice_for", null)
     .is("importing_at", null).is("closed_by_admin_at", null).is("trial_closed_at", null).is("closed_because", null).order("created_at").limit(1).maybeSingle();
+  if (nextError) throw new Error("The Workspaces of the Organisation could not be read.");
   if (next) {
     // One step in the database: the target's old revoked rows go and the active install moves, or nothing happens.
     // Any failure throws, so the caller stops and nothing is ended: ending Slack is only for "no other Workspace uses it".
     const { error } = await db().rpc("move_slack_install", { p_from: workspaceId, p_to: next.id as string });
     if (error) throw new Error("The Organisation's Slack could not be moved to another Workspace.");
-    return null;
+    return { result: "moved" };
   }
-  return { organisationId: org.id, bot: await slackInstallBot(org.id).catch(() => null) };
+  return { result: "left in place", held: { organisationId: org.id, bot: await slackInstallBot(org.id).catch(() => null) } };
 }
 
 /** Ends what handOverOrganisationSlack left: the token revoked at Slack where it still works, the Organisation's Slack ended. */
@@ -457,13 +471,17 @@ export async function revokePracticeSlack(workspaceId: string): Promise<void> {
   // A lookup that fails stops everything without revoking: a token cut by mistake would cut other Workspaces off.
   if (error) throw new Error("The Slack install of a Practice Workspace could not be read.");
   if (!data) return;
-  const org = await organisationOfSlackWorkspace(workspaceId);
-  // A hosted Organisation's install is the Organisation's: another (non-practice) Workspace that uses it takes it over, and it
-  // is revoked only where none does.
-  if ((org && !org.implicit) || (data as InstallRow).token_sealed_by === "organisation") {
-    const held = await handOverOrganisationSlack(workspaceId);
-    if (held) await endOrganisationSlackAfter(held);
-    return;
+  // A hosted Organisation's install is the Organisation's (it carries an organisation_id): another non-practice Workspace that
+  // uses it takes it over, and it is revoked only where none does. Fail closed: any error throws, nothing is revoked or deleted.
+  if ((data as InstallRow & { organisation_id?: string | null }).organisation_id || (data as InstallRow).token_sealed_by === "organisation") {
+    const r = await handOverOrganisationSlackResult(workspaceId);
+    // An implicit Organisation (self-hosted) owns nothing shared: that install is the Workspace's own and goes on below.
+    if (r.result !== "not applicable") {
+      if (r.result === "left in place") await endOrganisationSlackAfter(r.held);
+      const { data: still, error: stillError } = await db().from("slack_installations").select("workspace_id").eq("workspace_id", workspaceId).is("revoked_at", null).limit(1);
+      if (stillError || still?.length) throw new Error("The Slack install of a Practice Workspace is still held after the hand-over; it is kept.");
+      return;
+    }
   }
   const { data: shared, error: sharedError } = await db().from("slack_installations").select("workspace_id").eq("team_id", (data as InstallRow).team_id).is("revoked_at", null).neq("workspace_id", workspaceId).limit(1);
   if (sharedError) throw new Error("The Slack install of a Practice Workspace could not be checked.");

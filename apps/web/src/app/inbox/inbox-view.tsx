@@ -7,11 +7,12 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import type { InboxItem, InboxView as View } from "@ziffr/core/practice-inbox";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { shown, unwrap } from "@/lib/action-error";
 import { markInboxRead, replyInInbox, sendInboxChat } from "./actions";
 
 const TAB = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm";
-const NOTE = "rounded-md bg-yellow-100 px-3 py-2 text-sm text-yellow-950 dark:bg-yellow-900/40 dark:text-yellow-100";
+const NOTE = "rounded-md bg-muted px-3 py-2 text-sm text-foreground";
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 /** The Inbox with its two tabs; `channel` is the open one. */
@@ -40,10 +41,10 @@ export function InboxView({ channel, view }: { channel: "email" | "chat"; view: 
             {newestFirst.length === 0 && <li className="text-sm text-muted-foreground">Nothing yet. Use the buttons below to see a message arrive.</li>}
             {newestFirst.map((i) => (
               <li key={i.id}>
-                <button type="button" onClick={() => open(i)} className="flex min-h-11 w-full flex-col items-start rounded-md border px-3 py-2 text-left text-sm">
+                <Button type="button" variant="outline" onClick={() => open(i)} className="flex h-auto min-h-11 w-full flex-col items-start px-3 py-2 text-left text-sm font-normal">
                   <span className={i.read ? "" : "font-semibold"}>{i.read ? "" : "• "}{i.subject}</span>
                   <span className="text-xs text-muted-foreground">Ziffr · {when(i.at)}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -56,7 +57,7 @@ export function InboxView({ channel, view }: { channel: "email" | "chat"; view: 
               {answers.map((a) => <p key={a.id} className="whitespace-pre-wrap rounded-md bg-muted px-3 py-2 text-sm">{a.body}</p>)}
               {current.canReply && current.deliveryId !== null && (
                 <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); const id = current.deliveryId!; run(async () => unwrap(await replyInInbox(id, text)), () => setText("")); }}>
-                  <input aria-label="Reply" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} className="min-h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-base" />
+                  <Input aria-label="Reply" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} className="min-h-11 min-w-0 flex-1 text-base" />
                   <Button type="submit" disabled={pending || !text.trim()} className="min-h-11">Reply</Button>
                 </form>
               )}
@@ -70,7 +71,7 @@ export function InboxView({ channel, view }: { channel: "email" | "chat"; view: 
             {view.items.map((i) => <li key={i.id} className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${i.direction === "out" ? "ml-auto bg-foreground text-background" : "bg-muted"}`}>{i.body}</li>)}
           </ul>
           <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => unwrap(await sendInboxChat(text)), () => setText("")); }}>
-            <input aria-label="Write to Ziffr" placeholder="Write to Ziffr" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} className="min-h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-base" />
+            <Input aria-label="Write to Ziffr" placeholder="Write to Ziffr" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} className="min-h-11 min-w-0 flex-1 text-base" />
             <Button type="submit" disabled={pending || !text.trim()} className="min-h-11">Send</Button>
           </form>
         </div>
