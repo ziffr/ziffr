@@ -40,6 +40,7 @@ export const SFTP_PROBLEM_WORDS: Record<Exclude<SftpProblem, "unreachable">, str
 
 const CHUNK = 32_768;
 const AT_ONCE = 16;
+/** What a server may send in one connection, besides its short answer to each piece written. */
 const MOST_FROM_SERVER = 1024 * 1024;
 /** The most bcrypt rounds a private key's passphrase may ask for; more would hold up the whole server while it is opened. */
 const MOST_KDF_ROUNDS = 200;
@@ -103,7 +104,7 @@ type Outcome<T> = { done: T } | { problem: SftpProblem | "time"; seen?: HostKey 
 
 /** One connection: looked up, checked, the host key judged, logged in, `act` run, closed. All of it ends after `ms` at the
  * latest, or at `until`. With `peek` the key is read and the connection ended before any login is sent. */
-async function session<T>(target: SftpTarget, privateHosts: readonly string[], until: number, ms: number, peek: boolean, act: (sftp: SFTPWrapper) => Promise<T>): Promise<Outcome<T>> {
+async function session<T>(target: SftpTarget, privateHosts: readonly string[], until: number, ms: number, peek: boolean, act: (sftp: SFTPWrapper) => Promise<T>, writes = 0): Promise<Outcome<T>> {
   // On a Showcase-only Installation nothing leaves.
   refuseWayOutInShowcaseOnly();
   const left = until - Date.now();
@@ -160,7 +161,8 @@ async function session<T>(target: SftpTarget, privateHosts: readonly string[], u
     let read = 0;
     socket.on("data", (c: Buffer) => {
       read += c.length;
-      if (read > MOST_FROM_SERVER) { fail(new Error("too much")); socket.destroy(); }
+      // Every piece written is answered, so the bound grows with what is sent (500 MB is some 16,000 answers).
+      if (read > MOST_FROM_SERVER + Math.ceil(writes / CHUNK) * 256) { fail(new Error("too much")); socket.destroy(); }
     });
     const sftp = await Promise.race([ready, failed]);
     return { done: await Promise.race([act(sftp), failed]) };
@@ -240,6 +242,6 @@ export async function putSftpFile(target: SftpTarget, path: string, body: string
     await writeAt(sftp, temporary, bytes, "wx");
     // SFTP's rename refuses a name that is already there.
     await step((cb) => sftp.rename(temporary, path, cb));
-  });
+  }, bytes.length);
   return "problem" in got ? got.problem : null;
 }
