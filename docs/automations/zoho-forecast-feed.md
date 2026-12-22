@@ -49,7 +49,7 @@ The workflow reads Zoho with n8n's **Zoho OAuth2 API** credential, so n8n holds 
 
 This template has not run against a real Zoho account yet, so go in this order:
 
-1. Import `zoho-forecast-feed.json`, fill the **Settings** node and connect the credential as above. In Ziffr, make the Feed with a Feed Key, and put the Key in n8n (the Feed Key credential the other templates use).
+1. Import `zoho-forecast-feed.json`, fill the **Settings** node and connect the credential as above. In Ziffr, make the Feed with a Feed Key, and put the Key in n8n as the Header Auth credential `Ziffr Feed Key` ([how](crm-forecast-feeds.md#set-up-the-part-in-ziffr)).
 2. Run the workflow by hand (**Execute workflow**). Nothing is sent until the two reads have answered.
 3. Open **Read won totals** and **Read open totals** in n8n. Look for: an answer with a `data` list (not an error about the scope or the domain); the names `SUM(Amount)`, `COUNT(Amount)` and `COUNT(Stage)`; the `Owner` as an id. If a name differs, tell us what you see; the **Figures** node is the one to adjust.
 4. Open **Figures** and add up the won deals of this quarter by hand in Zoho (**Deals**, filter by stage and Closing Date). The totals must match.
