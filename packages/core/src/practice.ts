@@ -32,7 +32,6 @@ export type WayOut = "email" | "slack" | "telegram" | "teams" | "whatsapp" | "we
 export const SELF_WAYS = ["email", "slack", "telegram", "teams", "whatsapp"] as const;
 /** One of the ways to oneself. */
 export type SelfWay = (typeof SELF_WAYS)[number];
-const isSelfWay = (way: WayOut): way is SelfWay => (SELF_WAYS as readonly string[]).includes(way);
 
 /** Who something would reach, where the place that sends knows it. */
 export type Reaches = {
@@ -100,6 +99,7 @@ export async function verifiedSignInAddress(personId: string): Promise<string | 
 
 /** Whether a way is open in a Workspace at all: always in an ordinary one, never in a Practice or Showcase Workspace, whose
  * messages stay in its Inbox. What connects or hands out a bot asks this; what sends asks `heldBack`. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers still name the way
 export async function wayOpen(workspaceId: string, _way: SelfWay): Promise<boolean> {
   if (await isShowcaseWorkspace(workspaceId)) return false;
   return (await practiceFor(workspaceId)) === null;
@@ -124,6 +124,7 @@ export async function wayClosed(workspaceId: string, way: SelfWay, recipientId?:
 }
 
 /** Whether a new message to this person by this way may be queued: in a Practice Workspace it is kept for the Inbox instead. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers still name the way and the person
 export async function mayQueue(workspaceId: string, _way: SelfWay, _recipientId: string): Promise<boolean> {
   return (await wayOpen(workspaceId, _way));
 }
@@ -135,6 +136,7 @@ function allowed(way: WayOut, madeFor: string): boolean {
 
 /** Whether this must not leave the Workspace by this way. Asked where it would leave, with who and where it would reach.
  * Throws, so nothing leaves, when it cannot be answered. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers still say who it would reach
 export async function heldBack(workspaceId: string, way: WayOut, _reaches: Reaches = {}): Promise<boolean> {
   // A Showcase-only Installation allows no way out for any Workspace (spec 0101 decision 30).
   if (showcaseOnly()) return true;

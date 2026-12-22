@@ -281,6 +281,11 @@ async function auditOrganisation(organisationId: string, kind: "slack.connected"
   for (const w of ws ?? []) await recordAudit(w.id as string, null, { kind, object: { type: "workspace", id: w.id as string }, ...(details ? { details } : {}) }, "An Organisation Admin");
 }
 
+/** Revokes a bot token at Slack. Already revoked, or Slack unreachable: Ziffr stops using it either way, so a SlackError is not thrown. */
+async function revokeAtSlack(token: string): Promise<void> {
+  try { await callSlack("auth.revoke", {}, token); } catch (e) { if (!(e instanceof SlackError)) throw e; }
+}
+
 /** Disconnects Slack. Self-hosted: an Owner or Admin disconnects their Workspace's own. Hosted: only an Organisation Admin,
  * and it ends Slack for every Workspace of the Organisation (the install is theirs together): the token is revoked at
  * Slack where it still works, nothing is sent or taken any more, every Workspace's switch goes off and who was found on
@@ -290,14 +295,7 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
   const org = await mayConnect(actor);
   // A token that cannot be opened any more (its Key is gone) is not revoked at Slack, but Ziffr stops using it all the same.
   const bot = org ? await slackInstallBot(org.id).catch(() => null) : await slackBot(actor.workspaceId).catch(() => null);
-  if (bot) {
-    try {
-      await callSlack("auth.revoke", {}, bot.token);
-    } catch (e) {
-      // Already revoked, or Slack unreachable: Ziffr stops using it either way.
-      if (!(e instanceof SlackError)) throw e;
-    }
-  }
+  if (bot) await revokeAtSlack(bot.token);
   if (!org) {
     await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).is("revoked_at", null);
     await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId);
@@ -345,7 +343,7 @@ export async function handOverOrganisationSlackResult(workspaceId: string): Prom
 /** Ends what handOverOrganisationSlack left: the token revoked at Slack where it still works, the Organisation's Slack ended. */
 export async function endOrganisationSlackAfter(held: { organisationId: string; bot: SlackBot | null } | null): Promise<void> {
   if (!held) return;
-  if (held.bot) { try { await callSlack("auth.revoke", {}, held.bot.token); } catch (e) { if (!(e instanceof SlackError)) throw e; } }
+  if (held.bot) await revokeAtSlack(held.bot.token);
   await endOrganisationSlack(held.organisationId);
   if (held.bot) await auditOrganisation(held.organisationId, "slack.disconnected");
 }
@@ -487,7 +485,7 @@ export async function revokePracticeSlack(workspaceId: string): Promise<void> {
   if (sharedError) throw new Error("The Slack install of a Practice Workspace could not be checked.");
   if (!shared?.length) {
     const bot = await openInstall(data as InstallRow).catch(() => null);
-    if (bot) { try { await callSlack("auth.revoke", {}, bot.token); } catch (e) { if (!(e instanceof SlackError)) throw e; } }
+    if (bot) await revokeAtSlack(bot.token);
   }
   await db().from("slack_installations").delete().eq("workspace_id", workspaceId);
 }

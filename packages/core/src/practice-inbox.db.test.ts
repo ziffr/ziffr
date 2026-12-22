@@ -3,6 +3,7 @@
 // person it was made for may use it.
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { actorOfKey, assertKeysAllowed } from "./access-keys";
 import { PracticeRefused } from "./practice";
 import { db } from "./db";
 import { markDemoSeedDone, readDemoState } from "./demo-reset";
@@ -113,5 +114,12 @@ describe("the Inbox", () => {
     }
     const hook = await db().from("webhooks").insert({ workspace_id: p.id, url: "https://example.test/hook", created_by: p.me });
     expect(hook.error).not.toBeNull();
+  });
+
+  it("has no Access Keys, assistants or Feed Keys, and a key made there before does nothing", async () => {
+    const p = await practice();
+    await expect(assertKeysAllowed(p.id)).rejects.toBeInstanceOf(PracticeRefused);
+    const { data: key } = await db().from("access_keys").insert({ workspace_id: p.id, created_by: p.me, name: "old", prefix: "zk_test", secret_hash: randomBytes(16).toString("hex"), scopes: ["metrics:read"], expires_on: "2099-01-01" }).select("id, workspace_id, created_by, scopes, expires_on, revoked_at, feed_id").maybeSingle();
+    if (key) expect(await actorOfKey(key as Parameters<typeof actorOfKey>[0])).toBeNull();
   });
 });
