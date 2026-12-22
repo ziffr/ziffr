@@ -999,20 +999,26 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const m = metrics.need(r.metric);
         // A Derived Metric is computed: a file that carries values for one has them left out, and says so.
         if (m.derived) return bump("derivedValuesSkipped");
-        // A Rating holds only a Step of its Scale and no breakdown (spec 0122): the file is untrusted, so anything else is left out and counted.
-        if (m.scale && (r.breakdown?.length || !takesValue(m.scale, r.value))) {
+        // What the file holds of a Metric and is not written as a value: still counted when the Metric is added up.
+        const aside = () => {
           const f = figures.get(r.metric) ?? { id: m.id, derived: false, count: 0, sum: 0, sumAbs: 0 };
           const left = f.left ?? { count: 0, sum: 0, sumAbs: 0 };
           f.left = { count: left.count + 1, sum: left.sum + r.value, sumAbs: left.sumAbs + Math.abs(r.value) };
           figures.set(r.metric, f);
+        };
+        // A Rating holds only a Step of its Scale and no breakdown (spec 0122): the file is untrusted, so anything else is left out and counted.
+        if (m.scale && (r.breakdown?.length || !takesValue(m.scale, r.value))) {
+          aside();
           return bump("ratingValuesSkipped");
         }
         // A forecast goes into its own place, and a period that has not begun takes nothing else (spec 0131); the file is untrusted.
         today ??= await workspaceToday(workspaceId);
         if (r.forecast === true) {
+          // Kept apart from values (spec 0131), so none of it is among the values written.
+          aside();
           const far = latestPeriodTaken({ period: m.period, accepts_future: true }, periodStart(today, m.period, toYearStart(w.yearStart)));
           if (r.period > far) return bump("futureValuesSkipped");
-          await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown, note: r.note, held: r.waitsForApproval });
+          await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown, note: r.note, held: r.waitsForApproval, approved: r.approvedBy !== undefined });
           return bump("values");
         }
         if (r.period > today) return bump("futureValuesSkipped");

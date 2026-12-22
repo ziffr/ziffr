@@ -1484,6 +1484,13 @@
           "type": "boolean",
           "description": "A forecast outside the Allowed range that still waits for Approval: an import keeps it waiting. Left out when it does not."
         },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "Who approved a forecast that was outside the Allowed range, as a name, never an id. An import keeps it approved, so it cannot be undone. Only a value marked `forecast` has one; left out when nobody approved it.",
+          "minLength": 1
+        },
         "breakdown": {
           "type": "array",
           "maxItems": 200,
