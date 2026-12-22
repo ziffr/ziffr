@@ -15,7 +15,7 @@ import { heldBack } from "./practice";
 import { deliverNotice, linkTo, refFor } from "./deliveries";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
 import { openNames, openOne, openRows } from "./sealed-columns";
-import { metricSeenByEveryone, webhookMayHear } from "./visibility";
+import { webhookMayHear } from "./visibility";
 import { buildActionMessage, buildAlertFiredMessage, buildPingMessage, buildValueRecordedMessage, buildValueUnusualMessage, type ActionFacts, type MessageEnvelope, type PersonFacts, type WebhookMessage } from "./webhook-messages";
 import { daysStrict } from "./keep-days";
 import { WEBHOOK_DAYS_FAILING_BEFORE_OFF, WEBHOOK_FAILURES_BEFORE_OFF, PERSONAL_WEBHOOK_SENDS_PER_PERSON_PER_DAY, WEBHOOK_MESSAGE_MAX_BYTES, WEBHOOK_RETRY_AFTER_MAX_MS, WEBHOOK_RETRY_WAITS_MS, WEBHOOK_SEND_CONCURRENCY, WEBHOOK_SEND_NOW_BUDGET_MS } from "./webhook-limits";
@@ -28,7 +28,7 @@ import { offeredAlertHearing } from "./webhook-offered-alert";
 import { alertHolds, waitsForFinal } from "./alert-rules";
 import { tellCondition, type TellStep } from "./tell-firing";
 import { formatValue } from "./format";
-import { taskFacts } from "./webhook-task-facts";
+import { seenByEveryone, taskFacts } from "./webhook-task-facts";
 import type { DoneReason } from "./webhook-events";
 
 /** One row of `webhook_sends` as the job reads it. */
@@ -73,16 +73,6 @@ export function retryWaitMs(attempts: number, retryAfter?: string, now = Date.no
     if (Number.isFinite(seconds) && seconds > 0) asked = Math.min(seconds, WEBHOOK_RETRY_AFTER_MAX_MS);
   }
   return Math.max(base, asked);
-}
-
-/** Whether the Metric is shared with the Everyone Group now: the Groups and the Metric's Shares, as stored. */
-async function seenByEveryone(ws: string, metricId: number): Promise<boolean> {
-  const [{ data: groups }, { data: shares }] = await Promise.all([
-    db().from("groups").select("id, name, everyone").eq("workspace_id", ws).eq("everyone", true),
-    db().from("shares").select("id, object_type, object_id, user_id, role, group_id").eq("workspace_id", ws).eq("object_type", "metric").eq("object_id", metricId).not("group_id", "is", null),
-  ]);
-  const inWs = <T extends object>(rows: T[] | null) => (rows ?? []).map((r) => ({ ...r, workspace_id: ws }));
-  return metricSeenByEveryone(ws, metricId, inWs(groups as never[]).map((g) => ({ ...(g as object), members: [] })) as never, inWs(shares as never[]) as never);
 }
 
 /** An Approval or Self-check names the pending value and why it is unusual in its title, which `value.unusual` leaves out on purpose: a fixed title goes out instead. */

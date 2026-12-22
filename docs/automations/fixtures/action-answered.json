@@ -22,6 +22,7 @@
     },
     "external_ids": [],
     "title": "Why did revenue drop in October?",
+    "text": "Why did revenue drop in October?",
     "metric": {
       "id": 3,
       "name": "Monthly revenue"
@@ -34,6 +35,8 @@
     "period_label": "October 2026",
     "due_label": "27 Nov",
     "value": "12,400 €",
+    "value_updated": "2026-11-03",
+    "value_updated_label": "3 Nov",
     "target": "15,000 €",
     "figures": "12,400 € of 15,000 € target (83 %)",
     "history": [

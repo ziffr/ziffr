@@ -12,10 +12,11 @@ import { db } from "./db";
 import { hiddenFromOutsiders } from "./derived-offered";
 import { yearStartOf } from "./fiscal-year";
 import { formatValue } from "./format";
-import { owningStart } from "./periods";
+import { owningStart, periodEnd, shiftPeriod, type YearStart } from "./periods";
 import { openNames, openRows } from "./sealed-columns";
 import { restsOnTotal } from "./totals";
 import type { Period, Point } from "./types";
+import { metricSeenByEveryone } from "./visibility";
 import { isFinalState } from "./value-state";
 import { getSeriesOf, getSeriesValues, withInputs } from "./workspace-data";
 
@@ -28,9 +29,21 @@ const PERIOD_ORDER: readonly Period[] = ["day", "week", "month", "quarter", "yea
 export type TaskFacts = {
   periodLabel: string; dueLabel: string | null; workspaceName: string;
   value: string | null; target: string | null; figures: string | null;
+  /** The day the value was last recorded; only beside a value. */
+  valueUpdated: { date: string; label: string } | null;
   history: { period: string; label: string; value: string; target: string | null }[];
   comment: { author: string; text: string } | null;
 };
+
+/** Whether the Metric is shared with the Everyone Group now: the Groups and the Metric's Shares, as stored. */
+export async function seenByEveryone(ws: string, metricId: number): Promise<boolean> {
+  const [{ data: groups }, { data: shares }] = await Promise.all([
+    db().from("groups").select("id, name, everyone").eq("workspace_id", ws).eq("everyone", true),
+    db().from("shares").select("id, object_type, object_id, user_id, role, group_id").eq("workspace_id", ws).eq("object_type", "metric").eq("object_id", metricId).not("group_id", "is", null),
+  ]);
+  const inWs = <T extends object>(rows: T[] | null) => (rows ?? []).map((r) => ({ ...r, workspace_id: ws }));
+  return metricSeenByEveryone(ws, metricId, inWs(groups as never[]).map((g) => ({ ...(g as object), members: [] })) as never, inWs(shares as never[]) as never);
+}
 
 /** The facts of one Task for a receiver who hears it in full; `personId` is a Personal Webhook's person, none for a Workspace Webhook. */
 export async function taskFacts(ws: string, task: { actionId: number; metricId: number; period: string; due: string | null; purpose: unknown }, personId?: string): Promise<TaskFacts> {
@@ -39,7 +52,7 @@ export async function taskFacts(ws: string, task: { actionId: number; metricId: 
   const out: TaskFacts = {
     periodLabel: m && task.period ? writePeriod(task.period, m.period, yearStart) : "",
     dueLabel: task.due ? writePeriod(task.due, "day", yearStart, true) : null,
-    workspaceName: String(workspace?.name ?? ""), value: null, target: null, figures: null, history: [], comment: null,
+    workspaceName: String(workspace?.name ?? ""), value: null, target: null, figures: null, valueUpdated: null, history: [], comment: null,
   };
   if (!m) return out;
   const vouching = task.purpose === "approval" || task.purpose === "self_check";
@@ -82,6 +95,16 @@ export async function taskFacts(ws: string, task: { actionId: number; metricId: 
   if (now) {
     out.value = at(now.value);
     const share = target.value !== null && target.value > 0 ? `${Math.round((now.value / target.value) * 100)} %` : null;
+    // SECURITY: the day says when a value arrived. A Personal Webhook's person learns it only of Metrics they see; a
+    // Workspace Webhook only when every Metric the number rests on is Everyone's (the caller checked the Metric itself).
+    const read = withInputs(ctx.metrics, [m.id]);
+    if (restsOnTotal(m)) {
+      const { data } = await db().from("total_parts").select("part_id").eq("workspace_id", ws).in("total_id", read);
+      read.push(...(data ?? []).map((p) => Number(p.part_id)));
+    }
+    const inputs = sight ? [] : await Promise.all(read.filter((id) => id !== m.id).map((id) => seenByEveryone(ws, id)));
+    const day = inputs.every(Boolean) ? await lastRecorded(ws, ctx.metrics, read.filter((id) => !sight || sight.has(id)), task.period, m.period, yearStart) : null;
+    if (day) out.valueUpdated = { date: day, label: writePeriod(day, "day", yearStart, true) };
     out.figures = target.value !== null ? `${out.value} of ${target.text} target${share ? ` (${share})` : ""}` : target.text ? `${out.value} (target ${target.text})` : out.value;
   }
   out.history = final.filter((p) => p.period < task.period).sort((a, b) => b.period.localeCompare(a.period)).slice(0, HISTORY_PERIODS).map((p) => {
@@ -91,6 +114,18 @@ export async function taskFacts(ws: string, task: { actionId: number; metricId: 
     return { period: p.period, label, value: at(p.value), target: aim(p.period).text };
   });
   return out;
+}
+
+// The day (UTC) of the newest value recorded in one period of these Metrics, their shorter periods included.
+async function lastRecorded(ws: string, metrics: readonly { id: number; period: Period }[], ids: number[], period: string, span: Period, yearStart: YearStart): Promise<string | null> {
+  // A week counted in this period may start before it.
+  const { data } = await db().from("observations").select("metric_id, period_start, created_at").eq("workspace_id", ws).in("metric_id", ids)
+    .gte("period_start", shiftPeriod(period, "day", -6)).lte("period_start", periodEnd(period, span)).order("created_at", { ascending: false }).limit(500);
+  const newest = (data ?? []).find((o) => {
+    const own = metrics.find((x) => x.id === o.metric_id)?.period;
+    return !!own && (own === span ? String(o.period_start) === period : owningStart(String(o.period_start), own, span, yearStart) === period);
+  });
+  return newest ? new Date(String(newest.created_at)).toISOString().slice(0, 10) : null;
 }
 
 // The newest words of the Task's Thread and who wrote them, by name only. A proposed Correction names a value nobody has
