@@ -13,13 +13,11 @@ import { recordAudit, audit } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { deliverTest } from "./deliveries";
-import { claimSelfSend, maySendToSelf, selfSendOutcome } from "./internal/self-send";
 import { addressIn, brandedParts, mailOn, sendMail, type MailTransport } from "./mail";
 import { mayQueue, PRACTICE_HELD } from "./practice";
 import { reachOf } from "./prompt-reach";
 import { teamsSends } from "./teams-send";
 import { whatsAppSends } from "./whatsapp-send";
-import { missing } from "./test-message";
 import { limitWords } from "./test-message-words";
 import { answerReadingOf } from "./workspace-settings";
 import {
@@ -50,7 +48,7 @@ const THANKS_LANGUAGE = async (workspaceId: string): Promise<"en" | "de"> => {
 async function reasonMissing(ws: string, personId: string, channel: ChannelTestChannel): Promise<string | null> {
   if (channel === "teams") return !(await teamsSends(ws)) ? "Microsoft Teams is not connected in this Workspace yet. An Owner or Admin adds it on the Connections page." : (await reachOf(ws, personId)).teams ? null : "Teams does not know you yet. Link your Teams account on the Connections page.";
   if (channel === "whatsapp") return !(await whatsAppSends(ws)) ? "WhatsApp is not connected in this Workspace yet. An Owner or Admin adds it on the Connections page." : (await reachOf(ws, personId)).whatsapp ? null : "You have not connected WhatsApp yet. Connect it on the Connections page.";
-  return missing(ws, personId, channel);
+  return (await import("./test-message")).missing(ws, personId, channel);
 }
 
 /** Sends the actor a Channel Test by one channel, to themself and nobody else, and asks them to reply. The earlier waiting test of
@@ -58,6 +56,8 @@ async function reasonMissing(ws: string, personId: string, channel: ChannelTestC
 export async function startChannelTest(actor: Actor, channel: unknown): Promise<ChannelTestStart> {
   if (actor.key) throw new Forbidden();
   refuseInDemo(actor);
+  // Loaded here, not at the top: the inbound code of every channel imports this file, and the send path imports those in turn.
+  const { claimSelfSend, maySendToSelf, selfSendOutcome } = await import("./internal/self-send");
   if (!isChannelTestChannel(channel)) throw new Forbidden("Choose email, Slack, Telegram, Teams or WhatsApp.");
   // The membership is read again: a Guest, or someone who left, sends nothing (the role on the Actor may be old).
   if (!(await maySendToSelf(actor.workspaceId, actor.personId))) throw new Forbidden("Guests cannot send test messages.");

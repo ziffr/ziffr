@@ -33,7 +33,7 @@ export function ChannelTest({ channel, connected, row }: { channel: ChannelTestR
   const state: ChannelTestState = now?.state ?? "none";
   const words = channelRowWords(state, { channel, address: now?.address ?? null, when: when(now?.repliedAt ?? now?.sentAt ?? null) });
   const sentAt = now?.sentAt ? Date.parse(now.sentAt) : 0;
-  const waits = state === "waiting" || state === "wrong_sender";
+  const waits = state === "waiting" || state === "wrong_sender" || state === "unverified";
 
   const look = useCallback(async () => {
     const r = await channelTestStatus();

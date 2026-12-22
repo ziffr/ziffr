@@ -777,7 +777,7 @@ A Delivery a person asks Ziffr to email to themselves from their phone: the addr
 _Avoid_: Magic link, share link, handoff
 
 **Test Message**:
-A Delivery a person sends to themselves through one Connection (email, Slack or Telegram) to see that it reaches them. It asks for nothing, cannot be answered, and never goes to anyone else.
+A Delivery a person sends to themselves through one Connection (email, Slack or Telegram) to see that it reaches them. It asks for nothing, cannot be answered (except as a **Channel Test**, which asks for a reply), and never goes to anyone else.
 _Avoid_: Ping, test notification
 
 **Channel Test**:
