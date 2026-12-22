@@ -808,13 +808,13 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
   }
   if (m.derived) return;
   // Forecasts (spec 0131), asked for by name: written as values marked `forecast`, which an import puts back into their own place.
-  const given = await currentForecasts(ws, [m.id]);
+  const given = await currentForecasts(ws, [m.id], {}, { held: true });
   const givenBy = await names([...new Set(given.flatMap((f) => [f.submitterId, f.enteredBy]).filter((x): x is string => typeof x === "string"))]);
   for (const f of given) {
     if (typeof f.value !== "number" || !Number.isFinite(f.value)) { tally.leftOut++; continue; }
     const submittedBy = f.submitterId ? givenBy.get(f.submitterId) : undefined;
     const at = new Date(f.createdAt);
-    const record: ValueRecord = { kind: "value", metric: m.label, period: f.period, value: f.value, forecast: true, ...(Number.isNaN(at.getTime()) ? {} : { recordedAt: at.toISOString() }), ...(SOURCES.has(f.source) ? { source: f.source as ValueRecord["source"] } : {}), ...(submittedBy ? { submittedBy } : {}) };
+    const record: ValueRecord = { kind: "value", metric: m.label, period: f.period, value: f.value, forecast: true, ...(Number.isNaN(at.getTime()) ? {} : { recordedAt: at.toISOString() }), ...(SOURCES.has(f.source) ? { source: f.source as ValueRecord["source"] } : {}), ...(submittedBy ? { submittedBy } : {}), ...(f.note ? { note: f.note } : {}), ...(f.held ? { waitsForApproval: true } : {}) };
     const parts = (f.breakdown ?? []).map((b) => ({ label: b.label, value: b.value, ...(b.parent ? { parent: b.parent } : {}) }));
     const full: ValueRecord = parts.length && parts.length <= WORKSPACE_EXPORT_LIMITS.breakdown ? { ...record, breakdown: parts } : record;
     if (!exportNumbersProblem(full, m.period, yearStart)) { tally.values++; yield full; }

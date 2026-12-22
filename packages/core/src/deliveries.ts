@@ -386,7 +386,7 @@ export async function deliverChecklist(ws: string, input: { recipientId: string;
  * about one Metric, named here so that it is checked again at the moment it leaves (internal/delivery-send.ts). A Contact
  * has no sign-in: `formTokenId` is their own Token, whose personal form link is put in only as it is sent. */
 export async function deliverFilledIn(ws: string, input: { recipientId: string; senderId: string | null; observationId: number; subject: string; text: string; link: string; metricId: number; formTokenId: number | null }): Promise<number | null> {
-  return deliverPlain(ws, "filled_in", { recipientId: input.recipientId, senderId: input.senderId, filledInObservationId: input.observationId, subject: input.subject, text: input.text, link: input.link, alertMetricId: input.metricId, formTokenId: input.formTokenId, queue: true });
+  return deliverPlain(ws, "filled_in", { recipientId: input.recipientId, senderId: input.senderId, filledInObservationId: input.observationId || undefined, subject: input.subject, text: input.text, link: input.link, alertMetricId: input.metricId, formTokenId: input.formTokenId, queue: true });
 }
 
 /** A Test Message (GLOSSARY: Test Message; spec 0052) to the person themself, by the one Connection they test: its own kind, sent at

@@ -99,7 +99,7 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
     if (corrections) throw refuse("corrected");
     // The same window as for a value, and the very forecast the person was shown when they name one.
     if (Date.now() - new Date(ahead.createdAt).getTime() > 24 * 3600_000 || (recording !== undefined && recording !== ahead.seq)) throw refuse("not_found");
-    await deleteForecast(ws, ahead.id);
+    await deleteForecast(ws, ahead);
     const left = await latestForecast(ws, metric.id, period);
     return reads ? { metric: slug, period, empty: !left, value: left?.value ?? null } : { metric: slug, period };
   }

@@ -168,7 +168,9 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
     // It is about a value that still has someone who entered it (the submitter may have replaced it meanwhile), and one that
     // names who entered it does not go to someone who is a Guest by now: a Guest reads no names.
     const { data: obs } = d.filled_in_observation_id ? await db().from("observations").select("entered_by").eq("id", d.filled_in_observation_id).eq("workspace_id", ws).maybeSingle() : { data: null };
-    if (!obs?.entered_by) return "Not sent.";
+    // A forecast is no observation: it stands while this recipient has one that someone else entered.
+    const ahead = !d.filled_in_observation_id && d.alert_metric_id && d.recipient_id ? (await db().from("forecasts").select("id").eq("workspace_id", ws).eq("metric_id", d.alert_metric_id).eq("submitter_id", d.recipient_id).not("entered_by", "is", null).limit(1)).data : null;
+    if (!obs?.entered_by && !ahead?.length) return "Not sent.";
     if (d.sender_id && (member as { role?: string } | null)?.role === "guest") return "Not sent.";
     return null;
   }

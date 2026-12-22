@@ -21,10 +21,16 @@ create table public.forecasts (
   entered_by_name text,
   source text not null,
   access_key_id int,
+  -- The Value Note given with it (GLOSSARY: Value Note), sealed. Kept here, so that no reader of actual values sees it.
+  note text,
+  -- Outside the Allowed range: waits for Approval and shows as no forecast until then.
+  held boolean not null default false,
+  approval_action_id int references public.actions (id) on delete set null,
   created_at timestamptz not null default now()
 );
 create index forecasts_metric_period on public.forecasts (metric_id, period_start, seq);
 create index forecasts_workspace on public.forecasts (workspace_id);
+create index forecasts_approval_action on public.forecasts (approval_action_id) where approval_action_id is not null;
 comment on table public.forecasts is 'Values given ahead for periods not yet begun (GLOSSARY: Forecast). Never read where actual values are meant.';
 
 alter table public.forecasts enable row level security;
@@ -68,7 +74,7 @@ begin
     -- An imported value keeps who sent it, and who entered it for them, as sealed names (spec 0040, ticket 9; spec 0046).
     when 'observations' then key := 'id'; cols := array['submitted_by_name', 'entered_by_name']; ncols := array['value', 'original_value']; scope := 'workspace_id = $1';
     -- A history entry's number is sealed for the observation it was a value of.
-    when 'forecasts' then key := 'id'; cols := array['breakdown', 'submitted_by_name', 'entered_by_name']; ncols := array['value']; scope := 'workspace_id = $1';
+    when 'forecasts' then key := 'id'; cols := array['breakdown', 'note', 'submitted_by_name', 'entered_by_name']; ncols := array['value']; scope := 'workspace_id = $1';
     when 'observation_history' then key := 'id'; cols := array[]::text[]; ncols := array['value']; extra := array['observation_id']; scope := 'workspace_id = $1';
     when 'series_values' then key := 'id'; cols := array[]::text[]; ncols := array['value']; extra := array['metric_id', 'kind', 'period_start']; scope := 'workspace_id = $1';
     -- A period's note, named by its Metric and period through the generated row_key.

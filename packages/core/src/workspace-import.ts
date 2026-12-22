@@ -1012,7 +1012,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         if (r.forecast === true) {
           const far = latestPeriodTaken({ period: m.period, accepts_future: true }, periodStart(today, m.period, toYearStart(w.yearStart)));
           if (r.period > far) return bump("futureValuesSkipped");
-          await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown });
+          await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown, note: r.note, held: r.waitsForApproval });
           return bump("values");
         }
         if (r.period > today) return bump("futureValuesSkipped");

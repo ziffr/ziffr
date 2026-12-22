@@ -173,7 +173,7 @@ export type TargetRecord = { kind: "target"; metric: string; period: string; min
 /** A Projection: a value for a future period. */
 export type ProjectionRecord = { kind: "projection"; metric: string; period: string; value: number };
 /** A value: one observation, with who submitted it as a name and its Breakdown. */
-export type ValueRecord = { kind: "value"; metric: string; period: string; value: number; recordedAt?: string; source?: SourceId | "import"; submittedBy?: string; enteredBy?: string; breakdown?: { label: string; value: number; parent?: string }[]; /** A forecast: given before its period began, with no actual since. */ forecast?: boolean };
+export type ValueRecord = { kind: "value"; metric: string; period: string; value: number; recordedAt?: string; source?: SourceId | "import"; submittedBy?: string; enteredBy?: string; breakdown?: { label: string; value: number; parent?: string }[]; /** A forecast: given before its period began, with no actual since. */ forecast?: boolean; /** The Value Note a forecast was given with. */ note?: string; /** A forecast outside the Allowed range that still waits for Approval. */ waitsForApproval?: boolean };
 /** An Offer (GLOSSARY: Offer, Offered Metric; spec 0088) of this Workspace's Metric to another Workspace, or one made to it: who
  * and what, never a value. `made` names a Metric of this file (`metric`); `received` has no such Metric here, only its name, listed
  * only when the person sees it. `workspace` is the other Workspace's name. An import leaves Offers behind: they are made again. */
@@ -421,6 +421,8 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       submittedBy: { ...appText(L.name), minLength: 1, description: "Who submitted it, as a name, never an id." },
       enteredBy: { ...appText(L.name), minLength: 1, description: "Who entered it for the submitter (a Filled-in Value), as a name, never an id. Left out when the submitter entered it." },
       forecast: { type: "boolean", description: "The value is a forecast: given before its period began, with no actual since. A period that has not begun takes no other value, and an import leaves any other out. Left out when it is none." },
+      note: { ...appText(1000), minLength: 1, description: "The Value Note a forecast was given with. Only a value marked `forecast` has one here." },
+      waitsForApproval: { type: "boolean", description: "A forecast outside the Allowed range that still waits for Approval: an import keeps it waiting. Left out when it does not." },
       breakdown: { type: "array", maxItems: L.breakdown, items: obj({ label: { ...appText(L.label), minLength: 1 }, value: number("The part of the value."), parent: { ...appText(L.label), minLength: 1, description: "The label of the row of this Breakdown that this one is a part of: a row of the same list, at most 4 levels down; left out for a row at the top." } }, ["label", "value"]), description: "Labelled values that split the observation, each optionally a part of another row of the list (parent)." },
     }, ["metric", "period", "value"]),
     record("end", "The last line: how many records of each kind the file holds.", {
