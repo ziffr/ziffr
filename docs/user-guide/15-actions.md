@@ -46,7 +46,7 @@ The form has these options:
 |---|---|
 | **Question** / **Task** | Choose what kind of Action this is. You can switch at any time. |
 | **About** | The period the Action is about, with its value. The list shows the most recent 36 periods. If you started from a Breakdown row, the form says which row. |
-| **Ask** / **Assign to** | The person who should answer or do it. Ziffr suggests whoever sends in the Metric's values, else its Metric Owner. Only people who sign in and can see the Metric can be chosen, not Contacts; to ask someone else, share the Metric with them first. |
+| **Ask** / **Assign to** | The person who should answer or do it. Ziffr suggests whoever sends in the Metric's values, else its Metric Owner. You can choose yourself (**Me**); see [Asking yourself](#asking-yourself). Only people who sign in and can see the Metric can be chosen, not Contacts; to ask someone else, share the Metric with them first. |
 | The text | What you want to know or want done. Ziffr writes a first draft, such as "Why is cost so high in March 2026?" when the value is outside its Target Range. Change it as you like. |
 | **Due** | For a Task only: the day it should be done. Leave it empty for no Due Date. |
 | **Who can read** | **Everyone**, or one Group, such as "Management only". See [Who can read an Action](#who-can-read-an-action). |
@@ -56,9 +56,15 @@ Choose **Send question** or **Assign task**. Ziffr says who it was sent to and o
 
 ### From a Metric's page
 
-On a Metric's page, click or tap a point in the chart ("Click a point to ask someone about it"). A small form appears with **Assign to**, a drafted question and **Assign Action**. This always makes a Question about that period. For a Task, a Due Date or a limited Thread, use a Widget's menu instead.
+On a Metric's page, click or tap a point in the chart ("Click a point to ask someone about it"). A small form appears with **Assign to** (**Me** is one of the choices), a drafted question and **Assign Action**. This always makes a Question about that period. For a Task, a Due Date or a limited Thread, use a Widget's menu instead.
 
 The chart on a Metric's page marks the periods that already have Actions, so others can see a value was asked about.
+
+### Asking yourself
+
+You can give a Question or a Task to yourself, for example as a reminder of something to check. Choose **Me** in the form, ask an assistant ("give me a task to check cash by Friday"), or write it to Ziffr in a chat ("give me a task …", "ask me why cash is down", in German "gib mir eine Aufgabe …" or "frag mich …").
+
+It is sent to you the way you chose, like any other, and an open Task with a Due Date reminds you as usual. Replies and other messages about your own doing are not sent to you. Up to 10 such messages go by one way in 10 minutes and 20 a day in all (5 in a trial), counted together with [test messages](04-connecting.md). Over a limit, or if the way you chose cannot carry a message to yourself, the Question or Task is still saved and the message stays in the Outbox marked **Not sent**, with why.
 
 ### Who can ask
 

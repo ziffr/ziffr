@@ -126,3 +126,17 @@ describe("askPersonInChat", () => {
     expect((refs ?? []).map((r) => r.column_name).sort()).toEqual(["asked_id", "person_id"]);
   });
 });
+
+describe("asking oneself in chat", () => {
+  it("takes \"give me a task\" and \"ask me why\", and leaves \"ask me now\" to others", async () => {
+    const s = await setup();
+    expect(await askPersonInChat(s.actor, "slack", "ask me now", "en")).toBeNull();
+    for (const words of ["give me a task to check Cost", "ask me why Cost went up"]) {
+      const c = code(text(await askPersonInChat(s.actor, "slack", words, "en")))!;
+      await askPersonInChat(s.actor, "slack", `yes send ${c}`, "en");
+    }
+    const rows = await actions(s.w.id);
+    expect(rows.map((r) => r.assignee_id)).toEqual([s.owner, s.owner]);
+    expect(rows.map((r) => r.kind).sort()).toEqual(["question", "task"]);
+  });
+});

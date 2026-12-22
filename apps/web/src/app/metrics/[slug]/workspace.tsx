@@ -56,7 +56,8 @@ export function MetricWorkspace({
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string | null>(null);
-  const others = people.filter((p) => p.id !== viewer && !p.contact);
+  // Oneself is offered too, last.
+  const others = [...people.filter((p) => p.id !== viewer && !p.contact), ...people.filter((p) => p.id === viewer)];
   const [assignee, setAssignee] = useState(others[0]?.id);
   const [question, setQuestion] = useState("");
   const [pending, start] = useTransition();
@@ -117,11 +118,11 @@ export function MetricWorkspace({
             <Link href={periodRecordUrl(metric.slug, selected)} className="text-xs underline">Open this period</Link>
             <Button variant="ghost" size="icon-sm" onClick={() => setSelected(null)} className="ml-auto" aria-label="Cancel"><X /></Button>
           </div>
-          {others.length === 0 ? <p className="text-sm text-muted-foreground">Nobody else can see this Metric yet. Share it first to ask about it.</p> : <div className="flex flex-col gap-2 sm:flex-row">
+          {others.length === 0 ? <p className="text-sm text-muted-foreground">Nobody can be asked about this Metric yet. Share it first to ask about it.</p> : <div className="flex flex-col gap-2 sm:flex-row">
             <label className="flex shrink-0 items-center gap-2 text-sm">
               Assign to
               <NativeSelect aria-label="Assign to" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-                {others.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name.split(" ")[0]} ({p.role})</NativeSelectOption>)}
+                {others.map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.id === viewer ? "Me" : `${p.name.split(" ")[0]} (${p.role})`}</NativeSelectOption>)}
               </NativeSelect>
             </label>
             <Textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={1} className="min-h-9 min-w-0 flex-1" />

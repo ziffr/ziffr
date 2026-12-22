@@ -389,7 +389,7 @@ Where the Metric has [Planned values](#the-targets-tab) for periods after its la
 
 | Option | What it does |
 | --- | --- |
-| **Assign to** | The colleague who should answer. Contacts are not listed. The first other person is suggested. |
+| **Assign to** | The colleague who should answer, or **Me** for yourself (see [Asking yourself](15-actions.md#asking-yourself)). Contacts are not listed. The first other person is suggested. |
 | The question | Filled in for you, such as "Why is cost so high in March?" when the value is off target. Change it as you like. |
 | **Assign Action** | Sends the **Question** and opens its page, where the **Thread** continues. |
 
@@ -718,6 +718,8 @@ The **Submitters** of this Metric: who may send values for it. Ziffr recognises 
 Under each person a line says where their next **Prompt** will go and why, for example "Next request: by Slack", or "Can't reach: link Slack" when none of the ways this Metric accepts reaches them. The owner and Editors see it for everyone; anyone else who submits sees their own line. On your own line the fix is a link: **Link Slack** or **Connect Telegram** on **Connections**, or **Add an email address** in your profile. A request goes only by a way the Metric accepts values by (see **Values arrive by**) and that reaches the person: if your usual way is not one, the line names the way it goes instead and why. When nothing reaches the person the request waits in the **Outbox** as "Not sent: …", is never sent by email or anywhere else instead, and the owner gets one message about it.
 
 A Feed is listed with the word "Feed". The owner and Editors see **Remove** next to it; after you confirm, that Feed can no longer send values for the Metric. The values it already sent stay.
+
+The owner and Editors also see a **Figure** field under a Feed, with **Save**: a short text for this Feed and this Metric (1 to 80 characters: small letters, digits and `: = . _ -`) that the Feed reads back with the list of its Metrics, so one Feed that brings in many Metrics knows which is which. Empty the field and save to clear it. It goes away when the Feed is removed here.
 
 A Metric's Who submits has no n8n or Zapier buttons. To have n8n or Zapier send values, use **Fill from n8n** or **Fill from Zapier** on the page after [Set up](19-starter-kits.md#set-up-with-positions): they make the Feed and its key and give you the workflow or the copy blocks. The Feed then appears here, and you add or remove it like any other.
 

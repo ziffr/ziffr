@@ -8,7 +8,7 @@ import { visibleMetricIds } from "./access";
 import { isArchived } from "./metric-row";
 import { readLinks, readTags } from "./tag-rows";
 import { tagKey } from "./tag-names";
-import { getMetrics } from "./workspace-data";
+import { getMetrics, getOrdinaryMetrics } from "./workspace-data";
 import type { Metric } from "./types";
 
 /** A Tag as one person sees it: `metrics` counts the Metrics they may see that carry it (archived ones included), and
@@ -18,7 +18,13 @@ export type VisibleTag = { id: string; name: string; metrics: number; archived: 
 /** The Tags the actor sees, by name (ignoring case), each with the Metrics they see it on. Only Metrics the actor may see
  * are counted and a Tag none of them carries is not listed, whatever else the Workspace holds. */
 export async function visibleTags(actor: Actor): Promise<VisibleTag[]> {
-  return (await tagSight(actor)).tags;
+  return (await ordinaryTagSight(actor)).tags;
+}
+
+/** tagSight over the Metrics that are no Hierarchy cells (spec 0131), for lists: a cell is not loaded for it. */
+export async function ordinaryTagSight(actor: Actor): ReturnType<typeof tagSight> {
+  const metrics = await getOrdinaryMetrics(actor.workspaceId);
+  return tagSight(actor, { metrics, seen: await visibleMetricIds(actor.workspaceId, actor.personId, metrics) });
 }
 
 /** The same sight with what callers filter and list by: the Tags, the Tag names of each Metric the actor sees (sorted, ignoring
@@ -51,7 +57,13 @@ export async function tagSight(actor: Actor, known?: { metrics: Metric[]; seen: 
 /** The Tag names of the Metrics the actor sees, sorted: a Metric the actor does not see is not in the answer, and a Metric
  * with no Tags is there with an empty list. With `metricIds`, only those that are among them. */
 export async function metricTagNames(actor: Actor, metricIds?: readonly number[]): Promise<Map<number, string[]>> {
-  const sight = await tagSight(actor);
+  // Only the Metrics asked about bring their Hierarchy cells (spec 0131).
+  let known: { metrics: Metric[]; seen: Set<number> } | undefined;
+  if (metricIds) {
+    const metrics = await getOrdinaryMetrics(actor.workspaceId, { ids: metricIds });
+    known = { metrics, seen: await visibleMetricIds(actor.workspaceId, actor.personId, metrics) };
+  }
+  const sight = await (known ? tagSight(actor, known) : ordinaryTagSight(actor));
   const wanted = metricIds ? metricIds.filter((id) => sight.seen.has(id)) : [...sight.seen];
   return new Map(wanted.map((id) => [id, sight.namesByMetric.get(id) ?? []]));
 }
@@ -59,9 +71,9 @@ export async function metricTagNames(actor: Actor, metricIds?: readonly number[]
 /** The Metrics the actor sees that carry every one of these Tags (names compared ignoring case): narrowing is the use of
  * picking several. A name that is not one of the Tags the actor sees matches nothing, so a filter says no more about a
  * Tag on Metrics the actor does not see than a name nobody uses. */
-export async function metricIdsWithTags(actor: Actor, names: readonly string[]): Promise<number[]> {
+export async function metricIdsWithTags(actor: Actor, names: readonly string[], includeCells = false): Promise<number[]> {
   if (!names.length) return [];
-  const sight = await tagSight(actor);
+  const sight = await (includeCells ? tagSight(actor) : ordinaryTagSight(actor));
   const wanted = names.map((n) => sight.tags.find((t) => tagKey(t.name) === tagKey(n))?.id);
   if (wanted.some((id) => id === undefined)) return [];
   return [...sight.idsByMetric].filter(([, ids]) => wanted.every((w) => ids.includes(w as string))).map(([metric]) => metric).sort((a, b) => a - b);

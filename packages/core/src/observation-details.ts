@@ -9,7 +9,7 @@ import { db } from "./db";
 import type { Actor } from "./actor";
 import { getGroups, threadReader, visibleMetricIds } from "./access";
 import { openNames } from "./sealed-columns";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { yearStartOf } from "./fiscal-year";
 import { periodStart } from "./periods";
 import { SOURCE_LABEL } from "./format";
@@ -29,7 +29,7 @@ export type ObservationDetails = {
 export async function observationDetails(actor: Actor, slug: unknown, period: unknown): Promise<ObservationDetails | null> {
   const ws = actor.workspaceId;
   if (typeof slug !== "string" || slug.length > 200 || typeof period !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(period) || Number.isNaN(Date.parse(`${period}T00:00:00Z`))) return null;
-  const metrics = await getMetrics(ws);
+  const metrics = await getOrdinaryMetrics(ws, { slugs: [slug] });
   const metric = metrics.find((m) => m.slug === slug);
   if (!metric) return null;
   const [visible, yearStart] = await Promise.all([visibleMetricIds(ws, actor.personId, metrics), yearStartOf(ws)]);

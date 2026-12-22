@@ -10,6 +10,10 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
+**Hierarchy cell**:
+A Metric that is one number of one Hierarchy Item (spec 0131). Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.
+_Avoid_: sub-metric, leaf metric
+
 **Check-in**:
 How a Rating is asked for: the Prompt asks "How is this going, and what changed?" and offers the Scale's Steps in order (Not applicable last, where the Scale has it); the person picks one and may add a Value Note, and both are recorded together as one value. Paid with the Rating (`goals_ratings`): after a lapse no Prompt is sent and no new check-in is taken. Weekly is the default How often when making a Rating.
 _Avoid_: Survey, poll, pulse
@@ -1183,6 +1187,10 @@ _Avoid_: Active Workspace, context
 **Connected assistants**:
 The page under You where a person sees the assistants they connected to Ziffr by its address, what each may do in each Workspace, when it was last used and until when, and disconnects them.
 
+**Feed figure**:
+A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from small letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction.
+_Avoid_: Mapping, field mapping, selector
+
 **Feed Key**:
 An Access Key that acts for a Feed instead of a person. It can only record values for the metrics that Feed submits to, and see their descriptions and which periods already have a value, never the values themselves or the workspace's people. Owners and Admins create and revoke it.
 _Avoid_: Service account, bot token, connector key
@@ -1355,7 +1363,7 @@ A reply by email, or a value emailed to a **Quick add address**, that no provide
 _Avoid_: Quarantined reply, pending reply
 
 **Delivery**:
-One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread.
+One message Ziffr sends through a Connection to one person: a new question or task, a reminder, a reply, a proposed correction or a closed task. Answers to it come back into the Thread. Nobody gets one about their own doing, except a Question or Task they give themself and its reminders.
 _Avoid_: Notification, outbox item, message
 
 **Inbox**:

@@ -1035,6 +1035,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       ...(f.kind === "rating" ? { kind: "rating" as const, scale: f.scale } : {}),
       // The file is untrusted: only a real `true` hides (the check holds it to a boolean); an older file has none.
       hidden: r.hidden === true,
+      hierarchyCell: r.hierarchyCell === true,
       // A Derived Metric takes no values, so no Source.
       sources: computed ? [] : f.sources,
     }, noEffects);

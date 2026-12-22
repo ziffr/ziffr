@@ -51,5 +51,10 @@
   "ZIFFR_STRESS_SHEET": "Dev only: a picture file the slide check puts the hardest cases into, side by side.",
   "ZIFFR_TEST_SECRET": "Test only: a made-up secret the Extension checks' test uses to see that a secret never shows in a report.",
   "ZIFFR_TEST_URL": "Dev only: the address of the running local app the Playwright tests (apps/web/e2e, apps/web/phone) open.",
+  "ZIFFR_TIMING": "Dev only: set to run the hand-run timing database test of a large Workspace (spec 0131); unset, it is skipped.",
+  "ZIFFR_TIMING_CELLS": "Dev only: how many Hierarchy cells that timing test seeds.",
+  "ZIFFR_TIMING_ORDINARY": "Dev only: how many ordinary Metrics that timing test seeds.",
+  "ZIFFR_TIMING_RUNS": "Dev only: how many runs that timing test takes the median of.",
+  "ZIFFR_TIMING_WEEKS": "Dev only: how many weeks of values that timing test seeds for each Metric.",
   "ZIFFR_TRIAL_LIMIT_OTHER": "Test only: an example of a name that is not a Trial Limit."
 }

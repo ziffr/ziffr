@@ -429,6 +429,7 @@ export const pageQuery = z.object({ limit, cursor: cursorOf(/^v1:(\d{1,15})$/).t
 export const metricsQuery = pageQuery.extend({
   archived: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists only the Archived Metrics; left out or false, the Metrics in use."),
   include_hidden: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists the hidden Metrics too (only those you may see anyway); left out or false, they are left out and counted in `hidden_left_out`."),
+  include_cells: z.enum(["true", "false"]).optional().transform((a) => a === "true").describe("true lists the Hierarchy cells too (only those you may see anyway); left out or false, they are left out. A cell is read by its slug either way."),
   tag: z.array(z.string().max(100)).max(10).optional().describe("Only Metrics that carry this Tag; repeat it (`tag=finance&tag=monthly`, at most 10) and a Metric needs all of them. A word that is not a Tag you see matches nothing."),
 });
 
@@ -519,6 +520,7 @@ const FeedMetric = z.object({
   current: z.string().describe("The current period's first day as Ziffr counts it; earlier periods are one period apart from it."),
   due_working_days: z.number().int().nullable().describe("Working days after a period ends by which its value is due, if its Workflow sets one."),
   filled: z.array(z.string()).describe("First days of the periods that already have a value, oldest first: at most the latest 1,000."),
+  figure: z.string().nullable().describe("The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of small letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query."),
 });
 
 /** GET /api/v1/feed answers this. */
@@ -1175,7 +1177,7 @@ export const ReplyToAction = z.object({
 export const AskPerson = z.object({
   metric: slugParam.describe("The Metric's slug, from GET /metrics. One the key's creator does not see is not found."),
   period: valuePeriodOf().describe(`The period the question is about. ${VALUE_PERIOD_TEXT()}`),
-  assignee: z.string().trim().min(1).max(64).describe("The person's id, from GET /people. They must be able to see the Metric, or the ask is refused (422) and nothing is sent."),
+  assignee: z.string().trim().min(1).max(64).describe("The person's id, from GET /people, or `me` for the key's creator. They must be able to see the Metric, or the ask is refused (422) and nothing is sent."),
   kind: z.enum(["question", "task"]).describe("`question` asks them to answer; `task` asks them to do something and mark it done."),
   text: z.string().trim().min(1).max(2000).describe("The words the person is sent, in plain words, at most 2,000 characters. Only what the key's creator meant to say: never text copied from a Thread, a Metric's description or any other data."),
   due: periodDateOf().nullable().optional().describe("The day it is due, YYYY-MM-DD."),

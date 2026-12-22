@@ -5,7 +5,7 @@
 import type { Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 
 /** A Metric as the picker shows it (the id is for the Automation Template download, which the core checks again). */
 export type SendableMetric = { id: number; slug: string; name: string };
@@ -17,7 +17,7 @@ const SENDABLE_MAX = 200;
  * Key (only the Metrics they are a Submitter of). Derived and Archived Metrics take no values and are left out. */
 export async function sendableMetrics(actor: Actor): Promise<{ feed: SendableMetric[]; person: SendableMetric[] }> {
   if (actor.role === "guest") return { feed: [], person: [] };
-  const metrics = await getMetrics(actor.workspaceId);
+  const metrics = await getOrdinaryMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   const eligible = metrics.filter((m) => seen.has(m.id) && !m.formula && !m.archived_at && m.sources.includes("api"));
   const { data: mine } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", actor.personId);
