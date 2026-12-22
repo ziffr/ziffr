@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { closeActions } from "./action-state";
+import { REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
 import { actionThreadLines } from "./page-data";
 import { markTaskDone, reply, setActionStatus } from "./questions";
 import { openRows } from "./sealed-columns";
@@ -58,6 +59,22 @@ describe("the line a change of state leaves in the Thread", () => {
     const viaKey = { ...t.w.actor(t.sara), viaKey: true, viaLabel: "Claude" } as never;
     await setActionStatus(viaKey, id, "closed");
     expect((await t.lines(id)).at(-1)).toEqual({ by: t.sara, body: "Closed.", line: true, via: "Claude" });
+  });
+
+  it("stops writing lines through a key above the day's limit, while the change still happens", async () => {
+    const t = await setup();
+    const id = await t.make("question");
+    const viaKey = { ...t.w.actor(t.sara), viaKey: true, viaLabel: "Claude" } as never;
+    await setActionStatus(viaKey, id, "closed");
+    for (let i = 1; i < REPLIES_PER_KEY_CREATOR_PER_DAY; i++) await setActionStatus(viaKey, id, i % 2 ? "open" : "closed");
+    expect(await t.lines(id)).toHaveLength(REPLIES_PER_KEY_CREATOR_PER_DAY);
+    await setActionStatus(viaKey, id, "closed");
+    await setActionStatus(viaKey, id, "open");
+    expect(await t.lines(id)).toHaveLength(REPLIES_PER_KEY_CREATOR_PER_DAY);
+    expect((await db().from("actions").select("status").eq("id", id).single()).data?.status).toBe("open");
+    // By hand in the app there is no limit.
+    await setActionStatus(t.w.actor(t.sara), id, "closed");
+    expect(await t.lines(id)).toHaveLength(REPLIES_PER_KEY_CREATOR_PER_DAY + 1);
   });
 
   it("is one line for a Webhook, and none for a close nobody made", async () => {

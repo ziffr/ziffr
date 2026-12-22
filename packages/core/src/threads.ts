@@ -109,7 +109,7 @@ export async function finishTask(ws: string, actionId: number, byId: string, sou
   const { data: row } = await db().from("actions").select("purpose").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   const checklist = row?.purpose === "checklist";
   const words = String(note ?? "").trim().slice(0, DONE_NOTE_MAX);
-  const line = { by: byId, via: via.via, viaWebhookId: via.viaWebhookId, text: via.text };
+  const line = { by: byId, via: via.via, viaWebhookId: via.viaWebhookId, text: via.text, limited: via.limited };
   const { changed } = await changeActionState(ws, actionId, { to: checklist ? "closed" : "answered", from: ["open"], reason: "done", line: words ? undefined : line, guard: { assigneeId: byId, kind: "task", purpose: checklist ? "checklist" : "plain_or_escalation" } }, source);
   if (!changed) return false;
   const { data } = await db().from("actions").select("asker_id").eq("id", actionId).eq("workspace_id", ws).maybeSingle();

@@ -268,7 +268,7 @@ export async function applyWebhookAction(actor: WebhookActor, input: unknown): P
     return { changed: true, status: await statusOf(ws, row.id) };
   }
   // A repeat of the last message, said the same way by the same Webhook, adds nothing.
-  const { data: last } = await db().from("thread_messages").select("id, body, via_webhook_id, author_id").eq("action_id", row.id).eq("workspace_id", ws).order("id", { ascending: false }).limit(1).maybeSingle();
+  const { data: last } = await db().from("thread_messages").select("id, body, via_webhook_id, author_id").eq("action_id", row.id).eq("workspace_id", ws).eq("status_line", false).order("id", { ascending: false }).limit(1).maybeSingle();
   if (last) {
     const [open] = await openRows("thread_messages", ws, [last as Record<string, unknown>]);
     if (open.body === text && open.via_webhook_id === actor.webhookId && open.author_id === by) return { changed: false, status: row.status };
