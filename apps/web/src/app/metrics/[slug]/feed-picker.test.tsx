@@ -5,12 +5,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ createFeed: vi.fn(async () => ({ ok: true, value: "feed-1" })), addFeedToMetric: vi.fn(async () => ({ ok: true })), removeFeedFromMetric: vi.fn(async () => ({ ok: true })) }));
+const actions = vi.hoisted(() => ({ createFeed: vi.fn(async () => ({ ok: true, value: "feed-1" })), addFeedToMetric: vi.fn(async () => ({ ok: true })), removeFeedFromMetric: vi.fn(async () => ({ ok: true })), setFeedFigure: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/app/feed-actions", () => actions);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/action-error", () => ({ shown: (e: unknown) => String(e), unwrap: (r: unknown) => (r as { value?: unknown }).value ?? r }));
-import { FeedControls } from "./feed-picker";
+import { FeedControls, FeedFigure } from "./feed-picker";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLElement; let root: Root;
@@ -55,5 +55,37 @@ describe("values from a Feed", () => {
     expect(host.querySelector("select")?.disabled).toBe(false);
     expect(button("Add")).toBeTruthy();
     expect(button("Create a Feed…")).toBeTruthy();
+  });
+});
+
+const typeInto = async (input: HTMLInputElement, text: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+describe("the figure of a Feed", () => {
+  it("shows what is set, saves a changed text and clears an emptied one, with a field a phone does not zoom into", async () => {
+    await mount(<FeedFigure metricId={7} feedId="feed-1" name="CRM" figure="closed" />);
+    const input = document.querySelector<HTMLInputElement>("input")!;
+    expect(input.value).toBe("closed");
+    expect(input.className).toContain("text-base");
+    expect(document.querySelector("label")!.textContent).toBe("Figure for CRM");
+    expect(button("Save").disabled).toBe(true);
+    await typeInto(input, "closed:owner=1234567");
+    await act(async () => { button("Save").click(); await new Promise((r) => setTimeout(r, 5)); });
+    expect(actions.setFeedFigure).toHaveBeenCalledWith(7, "feed-1", "closed:owner=1234567");
+    await typeInto(input, "");
+    await act(async () => { button("Save").click(); await new Promise((r) => setTimeout(r, 5)); });
+    expect(actions.setFeedFigure).toHaveBeenLastCalledWith(7, "feed-1", "");
+  });
+
+  it("says what is allowed and does not send an odd text", async () => {
+    await mount(<FeedFigure metricId={7} feedId="feed-1" name="CRM" figure={null} />);
+    const input = document.querySelector<HTMLInputElement>("input")!;
+    await typeInto(input, "Closed; drop");
+    expect(host.textContent).toContain("Small letters, digits and : = . _ - only");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(button("Save").disabled).toBe(true);
+    expect(actions.setFeedFigure).not.toHaveBeenCalled();
   });
 });

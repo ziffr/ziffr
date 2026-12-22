@@ -7,10 +7,11 @@ import { buttonVariants } from "@/components/ui/button";
 import type { Actor } from "@ziffr/core/actor";
 import { SOURCE_LABEL } from "@ziffr/core/format";
 import { submitterChoices } from "@ziffr/core/who-submits";
+import { feedFiguresOfMetric } from "@ziffr/core/feeds";
 import type { RouteView } from "@ziffr/core/prompt-route";
 import type { Metric, Profile } from "@ziffr/core/types";
 import { Person } from "@/components/avatar";
-import { FeedControls, RemoveFeed } from "./feed-picker";
+import { FeedControls, FeedFigure, RemoveFeed } from "./feed-picker";
 import { NextPrompt } from "./next-prompt";
 import type { StoppedSubmitter } from "@ziffr/core/prompt-preview";
 import { StandInSelect } from "./stand-in-select";
@@ -62,6 +63,8 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
   // An Editor, not the owner: the core offers and takes only people who see the Metric already.
   const editor = metric.owner_id !== actor.personId;
   const choices = changes ? await submitterChoices(actor, metric.id) : [];
+  // The figure each Feed brings in for this Metric: set and shown only to who may change the Submitters.
+  const figures = changes && tokens.some((t) => t.feed) ? await feedFiguresOfMetric(actor, metric.id).catch(() => ({} as Record<string, string>)) : {};
   // Nothing leaves a Practice or Showcase Workspace and the demo lets nobody in or out: no Invitation or Feed is offered there.
   const closed = demo || (canEdit && await isPracticeOrShowcase(actor.workspaceId));
   const invite = closed ? "closed" : can(actor, "manage-members") ? "may" : "ask";
@@ -109,9 +112,10 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
           <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. An Owner or Admin makes Feeds on Connections.</p>
           <ul className="space-y-2">
             {tokens.filter((t) => t.feed).map((t) => (
-              <li key={t.id} className="flex items-center justify-between gap-2">
+              <li key={t.id} className="flex flex-wrap items-center justify-between gap-2">
                 <Person p={people[t.submitter_id]} />
                 {canEdit && <RemoveFeed metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} />}
+                {changes && <FeedFigure metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} figure={figures[t.submitter_id] ?? null} />}
               </li>
             ))}
             {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}

@@ -719,6 +719,8 @@ Under each person a line says where their next **Prompt** will go and why, for e
 
 A Feed is listed with the word "Feed". The owner and Editors see **Remove** next to it; after you confirm, that Feed can no longer send values for the Metric. The values it already sent stay.
 
+The owner and Editors also see a **Figure** field under a Feed, with **Save**: a short text for this Feed and this Metric (1 to 80 characters: small letters, digits and `: = . _ -`) that the Feed reads back with the list of its Metrics, so one Feed that brings in many Metrics knows which is which. Empty the field and save to clear it. It goes away when the Feed is removed here.
+
 A Metric's Who submits has no n8n or Zapier buttons. To have n8n or Zapier send values, use **Fill from n8n** or **Fill from Zapier** on the page after [Set up](19-starter-kits.md#set-up-with-positions): they make the Feed and its key and give you the workflow or the copy blocks. The Feed then appears here, and you add or remove it like any other.
 
 **Values from a Feed** (for the owner and Editors) adds one of the Workspace's Feeds as a Submitter: pick it and choose **Add**. Its values arrive through the API, so the **API and Feeds** Source is turned on by itself. Owners and Admins create Feeds (see [Connecting Ziffr](04-connecting.md#feeds-numbers-from-other-systems)); a Feed is never sent Prompts. With no Feed left to add, the choice gives way to **Create a Feed…** for an Owner or Admin: name it, and it is made and added to this Metric at once; its key is made next under Connections, Coming in, Feeds. Everyone else is told to ask an Owner or Admin to make a Feed. With Feeds left, **Create a Feed…** sits beside **Add**.
