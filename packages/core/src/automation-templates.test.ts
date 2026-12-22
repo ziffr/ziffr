@@ -111,6 +111,7 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
     const listed = feedTemplates().map((t) => t.id);
     expect(listed.sort()).toEqual(index.templates.map((t) => t.id).sort());
     expect(listed).toContain("attio-forecast");
+    expect(listed).toContain("zoho-forecast");
   });
   for (const file of feedFiles) {
     const wf = load(file);
