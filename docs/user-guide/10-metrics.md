@@ -370,7 +370,9 @@ A value for a later period is a **forecast**:
 - You give it as you give any value: in the app, through a Feed, the API or an assistant, or by naming the period in a reply or on a form link. Give it again to replace it; the earlier one stays in the history.
 - It is marked **Forecast** on the Metric's chart (a dotted line, "Given forecast" in the legend), in the list of latest values, on the period's page and in downloads.
 - It is never an actual: it is not judged against the target and does not count in dashboards or calculations, also once its period is over. You are still asked for the period's value as usual.
-- A forecast starts no Workflow, check, Alert, Tell step or Webhook, needs no Approval and is never published or locked. Those follow the actual.
+- A forecast starts no Workflow, check, Alert, Tell step or Webhook and is never published or locked. Those follow the actual.
+- A forecast outside the **Allowed range** is not refused: it waits for approval and shows as no forecast until then. The Metric's page says so; approved it appears, sent back it is deleted and the one before it stands again. Once somebody approved it, its sender can no longer undo it. Guests are not told the waiting figure or the range.
+- A note given with a forecast stays with it, shown under its value. You can also enter a forecast for the person who submits the Metric, as a filled-in value.
 - The first value you give once the period has begun, also after it has ended, replaces the forecast, whatever the Metric does with a second value. A locked period stays locked.
 - A period that only has a forecast still counts as missing its value: it is asked for and reminded, and a missing-value Alert applies. Feeds and the file for pasting history still ask for it.
 - A forecast that is never replaced stays marked **Forecast** and counts nowhere.
