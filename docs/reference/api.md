@@ -1613,6 +1613,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `items[].breakdown[].label` | string, at most 200 characters | yes |  |
 | `items[].breakdown[].value` | number | yes |  |
 | `items[].breakdown[].parent` | string, at most 200 characters or null | no | The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top. |
+| `items[].note` | string, at most 4000 characters or null | no | A Value Note on this value, at most 1,000 characters, such as "Approximate: filed 3 days late, read as it stood on 2026-03-28". A longer one is not saved and the result says so; the value stands. Not for a Feed that updates as state. |
 
 **Answer** (200)
 
@@ -1625,6 +1626,10 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `results[].imported` | boolean | no | An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval. |
 | `results[].code` | string | no | Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token. |
 | `results[].detail` | string | yes |  |
+| `results[].note` | object | no | Only for an item that sent a note: whether it was saved, and why not (only about its own words). |
+| `results[].note.saved` | boolean | yes |  |
+| `results[].note.cut` | boolean | no |  |
+| `results[].note.reason` | string | no |  |
 
 **Errors**
 

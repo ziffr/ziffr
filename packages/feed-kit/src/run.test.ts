@@ -65,6 +65,14 @@ describe("runFeed", () => {
     expect(report.counts).toEqual({ recorded: 1, imported: 1, awaitingApproval: 0, locked: 0, refused: 0 });
     expect(summary(report)).toMatch(/^CRM: sent 2 values: 1 recorded, 1 imported/);
   });
+  it("sends a note a fetch gives with its value, and none when it gives no words", async () => {
+    const ziffr = fakeZiffr([metric()]);
+    const fetch = vi.fn(async ({ period }: FetchContext) => (period === "2026-10-01" ? { value: 10, note: "Approximate: filed 3 days late" } : { value: 20, note: "  " }));
+    await runFeed(defineFeed({ name: "CRM", metrics: { revenue: { fetch } } }), { client: ziffr, backfill: 2 });
+    const items = ziffr.sent.flatMap((s) => s.items);
+    expect(items.find((i) => i.period === "2026-10-01")).toEqual({ metric: "revenue", period: "2026-10-01", value: 10, note: "Approximate: filed 3 days late" });
+    expect(items.find((i) => i.period === "2026-11-01")).toEqual({ metric: "revenue", period: "2026-11-01", value: 20 });
+  });
   it("sends nothing on a dry run, and nothing new on a repeated run with the same values", async () => {
     const ziffr = fakeZiffr([metric()]);
     const feed = defineFeed({ name: "CRM", metrics: { revenue: { fetch: () => 5 } } });

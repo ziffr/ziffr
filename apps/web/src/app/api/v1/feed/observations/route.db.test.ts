@@ -34,6 +34,18 @@ async function setup() {
 }
 
 describe("POST /api/v1/feed/observations", () => {
+  it("takes an optional note per item, answers whether it was kept, and refuses a note that is not text (400)", async () => {
+    const { m, secret } = await setup();
+    const res = await call(secret, { items: [{ metric: m.slug, value: 5, note: "Approximate: filed 3 days late" }, { metric: m.slug, period: monthsAgo(1), value: 6, note: "x".repeat(1001) }, { metric: m.slug, period: monthsAgo(2), value: 7 }] });
+    expect(res.status).toBe(200);
+    const { results } = await res.json();
+    expect(results[0]).toMatchObject({ status: "recorded", note: { saved: true } });
+    expect(results[1]).toMatchObject({ status: "recorded", note: { saved: false, reason: expect.any(String) } });
+    expect(results[2].note).toBeUndefined();
+    expect((await call(secret, { items: [{ metric: m.slug, value: 5, note: 12 }] })).status).toBe(400);
+    expect((await call(secret, { items: [{ metric: m.slug, value: 5, note: "x".repeat(4001) }] })).status).toBe(400);
+  });
+
   it("answers 200 with a result per item in order, logs the values taken, and replays a repeated Idempotency-Key", async () => {
     const { m, id, secret } = await setup();
     const items = [{ metric: m.slug, value: 5 }, { metric: m.slug, value: 6 }, { metric: "not-mine", value: 1 }];
