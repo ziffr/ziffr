@@ -44,19 +44,23 @@ export function s3Authorization(req: { method: string; url: URL; headers: Record
   return `AWS4-HMAC-SHA256 Credential=${req.accessKeyId}/${scope},SignedHeaders=${signed},Signature=${hmac(key, toSign).toString("hex")}`;
 }
 
-/** Writes `body` to `key` in the bucket. Null when it arrived, else the problem. */
-export async function putS3Object(target: S3Target, key: string, body: string, privateHosts: readonly string[]): Promise<S3Problem | null> {
+/** Writes `body` to `key` in the bucket. Null when it arrived, else the problem; "time" when `until` (ms since 1970) ended
+ * the upload, or left no time for it, which says nothing about the storage. */
+export async function putS3Object(target: S3Target, key: string, body: string, privateHosts: readonly string[], until = Infinity): Promise<S3Problem | "time" | null> {
+  const left = until - Date.now();
+  if (left <= 0) return "time";
   try {
     const url = new URL(`${target.endpoint}/${s3Path(`${target.bucket}/${key}`)}`);
     const headers: Record<string, string> = { "x-amz-date": new Date().toISOString().replace(/[-:]|\.\d{3}/g, ""), "x-amz-content-sha256": sha256(body) };
     headers.authorization = s3Authorization({ method: "PUT", url, headers, region: target.region, accessKeyId: target.accessKeyId, secretKey: target.secretKey });
     // Ten seconds and a second for every 100 kB, so a slow line still gets a large file across.
-    const answer = await outboundRequest(url, { method: "PUT", body, headers, privateHosts, maxBytes: 4096, uploadDeadlineMs: Math.min(10_000 + Buffer.byteLength(body) / 100, UPLOAD_MAX_MS) });
+    const answer = await outboundRequest(url, { method: "PUT", body, headers, privateHosts, maxBytes: 4096, uploadDeadlineMs: Math.min(10_000 + Buffer.byteLength(body) / 100, UPLOAD_MAX_MS, left) });
     if (answer.status >= 200 && answer.status < 300) return null;
     if (answer.status >= 300 && answer.status < 400) return "redirect";
     if (answer.status === 401 || answer.status === 403) return "refused";
     return answer.status === 404 ? "no_bucket" : "storage";
   } catch {
-    return "unreachable";
+    // The timer may fire a few milliseconds early.
+    return Date.now() >= until - 50 ? "time" : "unreachable";
   }
 }

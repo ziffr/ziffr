@@ -14,6 +14,8 @@ import { trialEnded } from "./trials";
 
 const MANIFEST = "manifest.json";
 const AT_ONCE = 200;
+const RUNS_EACH = 10;
+const SHARE_MS = 60_000;
 const CLAIM_MS = 20 * 60_000;
 const UNREAD = "The export could not be read.";
 
@@ -26,10 +28,13 @@ export const pushFolder = (prefix: string, run: { createdAt: string; number: num
   `${prefix}${new Date(run.createdAt).toISOString().slice(0, 19).replace(/:/g, "-")}Z-run-${run.number}-${run.exportId.slice(0, 8)}/`;
 
 type Run = { id: string; workspace_id: string; export_id: string; number: number; created_at: string; files: { name: string }[] | null };
-/** `stopped`: nothing was wrong with the storage (switched off, destination changed, files withdrawn); try again later. */
+/** `stopped`: nothing was wrong with the storage (switched off, destination changed, files withdrawn, this call's time
+ * used up); try again later. */
 type Outcome = "pushed" | "stopped" | S3Problem;
 
-async function send(run: Run): Promise<Outcome> {
+/** Sends the files of one run, none of them past `until`. A new kind of storage (SFTP, ticket #3519) takes `until` the
+ * same way; claiming, shares and retries stay here. */
+async function send(run: Run, until: number): Promise<Outcome> {
   let target = await openExportTarget(run.workspace_id, run.export_id);
   if (!target) return "stopped";
   const version = target.updatedAt;
@@ -37,35 +42,42 @@ async function send(run: Run): Promise<Outcome> {
   // The manifest is the "done" file: last, and only when every other file has arrived.
   const names = (run.files ?? []).map((f) => f.name);
   for (const name of [...names.filter((n) => n !== MANIFEST), ...names.filter((n) => n === MANIFEST)]) {
+    if (Date.now() >= until) return "stopped";
     const settings = await settingsInEffectFresh();
     if (!exportPushAllowed(settings)) return "stopped";
     const file = await openExportRunFile(run.workspace_id, run.id, name);
     if (!file) return "stopped";
     target = await openExportTarget(run.workspace_id, run.export_id);
     if (!target || target.updatedAt !== version) return "stopped";
-    const problem = await putS3Object(target, folder + name, file.content, exportPrivateHosts(settings));
-    if (problem) return problem;
+    const problem = await putS3Object(target, folder + name, file.content, exportPrivateHosts(settings), until);
+    if (problem) return problem === "time" ? "stopped" : problem;
   }
   return names.length ? "pushed" : "stopped";
 }
 
-/** Pushes every waiting run that is due for an attempt, one at a time, until `until`. Safe to call at the same moment from
- * several places: a run is claimed first. */
-export async function pushExportRuns(now = new Date(), until = Date.now() + 240_000): Promise<{ pushed: number }> {
+/** Pushes the waiting runs that are due for an attempt, one at a time, and sends nothing past `until`. Workspaces take
+ * turns, and each has a share of the time (never less than `shareMs`) and of the number of runs in one call, so that one slow
+ * storage does not hold up the others. Safe to call at the same moment from several places: a run is claimed first. */
+export async function pushExportRuns(now = new Date(), until = Date.now() + 240_000, shareMs = SHARE_MS): Promise<{ pushed: number }> {
   let pushed = 0;
   if (!exportPushAllowed(await settingsInEffectFresh())) return { pushed };
-  const { data, error } = await db().from("export_runs").select("id, workspace_id, export_id, number, created_at, files")
-    .eq("push_state", "waiting").is("files_deleted_at", null).lte("push_next_at", now.toISOString()).order("push_next_at").limit(AT_ONCE);
+  const { data, error } = await db().rpc("due_export_pushes", { p_now: now.toISOString(), p_per_workspace: RUNS_EACH, p_limit: AT_ONCE });
   if (error) throw new Error(UNREAD);
-  for (const run of (data ?? []) as Run[]) {
-    if (Date.now() > until) break;
+  const due = (data ?? []) as Run[];
+  const share = Math.max(shareMs, (until - Date.now()) / Math.max(1, new Set(due.map((r) => r.workspace_id)).size));
+  const spent = new Map<string, number>();
+  for (const run of due) {
+    const started = Date.now();
+    if (started >= until) break;
+    const used = spent.get(run.workspace_id) ?? 0;
+    if (used >= share) continue;
     const claimed = await db().rpc("claim_export_push", { p_run: run.id, p_now: now.toISOString(), p_until: new Date(now.getTime() + CLAIM_MS).toISOString() });
     if (claimed.error) throw new Error(UNREAD);
     const claim = claimed.data as { claim: string; attempts: number } | null;
     if (!claim) continue;
     let outcome: Outcome = "stopped";
     try {
-      outcome = await send(run);
+      outcome = await send(run, Math.min(until, started + share - used));
     } catch (e) {
       console.error("An Export Run could not be pushed:", run.id, e instanceof Error ? e.name : "unknown");
     }
@@ -76,6 +88,7 @@ export async function pushExportRuns(now = new Date(), until = Date.now() + 240_
     // Only while the claim is still this one: a destination removed meanwhile has ended the push.
     const done = await db().from("export_runs").update(set).eq("id", run.id).eq("push_claim", claim.claim);
     if (done.error) console.error("The push of an Export Run could not be recorded:", run.id);
+    spent.set(run.workspace_id, used + Date.now() - started);
     if (outcome === "pushed") pushed += 1;
   }
   return { pushed };

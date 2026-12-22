@@ -44,7 +44,7 @@ create function export_run_wants_push() returns trigger language plpgsql securit
 begin
   if exists (select 1 from export_destinations where export_id = new.export_id and workspace_id = new.workspace_id) then
     new.push_state := 'waiting';
-    new.push_next_at := now();
+    new.push_next_at := now() - interval '1 minute'; -- due at once, also where the job's clock is a little behind
   end if;
   return new;
 end $$;
@@ -72,6 +72,22 @@ begin
   if not found then return null; end if;
   return jsonb_build_object('claim', r.push_claim, 'attempts', r.push_attempts);
 end $$;
+
+-- The pushes that are due, the Workspaces taking turns: everyone's oldest first, then everyone's second, and at most
+-- p_per_workspace of one Workspace, so a Workspace with many runs cannot fill the list.
+create function due_export_pushes(p_now timestamptz, p_per_workspace integer, p_limit integer)
+returns table (id uuid, workspace_id uuid, export_id uuid, number integer, created_at timestamptz, files jsonb)
+language sql stable set search_path = public as $$
+  select id, workspace_id, export_id, number, created_at, files from (
+    select r.id, r.workspace_id, r.export_id, r.number, r.created_at, r.files, r.push_next_at,
+      row_number() over (partition by r.workspace_id order by r.push_next_at, r.number) as turn
+    from export_runs r
+    where r.push_state = 'waiting' and r.files_deleted_at is null and r.push_next_at <= p_now
+      and (r.push_claimed_until is null or r.push_claimed_until < p_now)
+  ) due where turn <= p_per_workspace order by turn, push_next_at limit p_limit
+$$;
+revoke execute on function due_export_pushes(timestamptz, integer, integer) from public, anon, authenticated;
+grant execute on function due_export_pushes(timestamptz, integer, integer) to service_role;
 
 -- What can no longer be pushed. Expired files, or files gone after a push had already failed, are a failure the Owners hear of;
 -- an export deleted, a Workspace closed or files withdrawn before any attempt are not.

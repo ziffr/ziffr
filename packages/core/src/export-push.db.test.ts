@@ -10,7 +10,7 @@ import type { Actor } from "./actor";
 import { db } from "./db";
 import { getExportDestination, removeExportDestination, setExportDestination, testExportDestination, TEST_OBJECT, type ExportDestinationInput } from "./export-destinations";
 import { mailFailedPushes, pushExportRuns, pushWaitMs, settleExportPushes } from "./export-push";
-import { listExportRuns, runScheduledExportNow } from "./export-runs";
+import { listExportRuns, runDueExports, runScheduledExportNow } from "./export-runs";
 import type { MailTransport } from "./mail";
 import { outboundTls } from "./outbound-request";
 import { createScheduledExport, deleteScheduledExport } from "./scheduled-exports";
@@ -164,6 +164,54 @@ describe.skipIf(!hasOpenssl)("pushing a run", () => {
     expect((await runRow(run.id)).push_state).toBe("pushed");
     expect([pushWaitMs(1), pushWaitMs(2), pushWaitMs(50)]).toEqual([300_000, 900_000, 21_600_000]);
   });
+
+  it("ends an upload when the time of the call is used up: no manifest, tried again later", async () => {
+    const { a, id } = await setup();
+    await setExportDestination(a, id, destination());
+    const run = await runScheduledExportNow(a, id);
+    status = (path) => (path.endsWith("metrics.csv") ? -1 : 200);
+    const began = Date.now();
+    await pushExportRuns(new Date(), began + 1500);
+    expect(Date.now() - began).toBeLessThan(5000);
+    expect(storage.seen.map((r) => r.path.split("/").pop())).toEqual(["values.csv", "metrics.csv"]);
+    expect(await runRow(run.id)).toMatchObject({ push_state: "waiting", push_attempts: 1, push_problem: null });
+    status = () => 200;
+    await pushExportRuns(later(pushWaitMs(1) + 1000));
+    expect((await runRow(run.id)).push_state).toBe("pushed");
+    // No time left: nothing is claimed.
+    const next = await runScheduledExportNow(a, id);
+    storage.seen.splice(0);
+    await pushExportRuns(new Date(), Date.now());
+    expect(storage.seen).toEqual([]);
+    expect((await runRow(next.id)).push_attempts).toBe(0);
+  });
+
+  it("does not let one slow storage hold up another Workspace", async () => {
+    const slow = await setup();
+    const fine = await setup();
+    await setExportDestination(slow.a, slow.id, destination({ prefix: "slow" }));
+    await setExportDestination(fine.a, fine.id, destination({ prefix: "fine" }));
+    const stuck = [await runScheduledExportNow(slow.a, slow.id), await runScheduledExportNow(slow.a, slow.id), await runScheduledExportNow(slow.a, slow.id)];
+    const other = await runScheduledExportNow(fine.a, fine.id);
+    status = (path) => (path.includes("/slow/") ? -1 : 200);
+    await pushExportRuns(new Date(), Date.now() + 4000, 500);
+    expect((await runRow(other.id)).push_state).toBe("pushed");
+    // The slow one had its share with one run; the others were not even claimed.
+    const tried = await Promise.all(stuck.map(async (r) => (await runRow(r.id)).push_attempts));
+    expect(tried).toEqual([1, 0, 0]);
+  }, 30_000);
+
+  it("keeps half of the job's time for due exports, whatever the storage does", async () => {
+    const { a, id } = await setup();
+    await setExportDestination(a, id, destination());
+    await runScheduledExportNow(a, id);
+    status = () => -1;
+    const began = Date.now();
+    const answer = await runDueExports(later(25 * 3_600_000), 4000);
+    expect(answer.run).toBeGreaterThanOrEqual(1);
+    expect(Date.now() - began).toBeLessThan(8000);
+    expect((await listExportRuns(a, id)).map((r) => r.status)).toEqual(["ready", "ready"]);
+  }, 30_000);
 
   it("gives up when the files expire and tells each Owner once, without values", async () => {
     const { w, a, id } = await setup();

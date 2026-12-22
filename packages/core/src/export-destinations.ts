@@ -134,5 +134,5 @@ export async function testExportDestination(actor: Actor, exportId: string): Pro
   if (!taken.data?.length) throw new Refused("The connection was tested a moment ago. Wait a few seconds.");
   await audit(actor, { kind: "scheduled_export.destination_tested", object: { type: "scheduled_export", id: exp.id, name: exp.name } });
   const problem = await putS3Object(target, `${target.prefix}${TEST_OBJECT}`, "Ziffr can write here.\n", privateHosts);
-  return problem ? { ok: false, reason: S3_PROBLEM_WORDS[problem] } : { ok: true };
+  return problem ? { ok: false, reason: S3_PROBLEM_WORDS[problem === "time" ? "unreachable" : problem] } : { ok: true };
 }
