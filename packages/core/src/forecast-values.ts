@@ -96,10 +96,14 @@ export function forecastObservation(f: Forecast): Observation {
 
 /** Why a Metric does not take this value as a forecast, or null: there is no Approval for a forecast, so one outside the
  * Allowed range is refused. */
-export async function forecastRefusal(ws: string, metric: Metric, value: number): Promise<string | null> {
+export async function forecastRefusal(ws: string, metric: Metric, value: number, personId: string | null): Promise<string | null> {
   const range = await rangeForWrite(ws, metric.id);
   if (range.min === null && range.max === null) return null;
   if (judgeAgainstRange(range, value).verdict === "inside") return null;
+  // Visibility: the range's numbers go to an Owner, Admin or member only. Fails closed, as `guestMayNotSeeEarlier` does.
+  // (A key without metrics:read never gets these words: api-submissions.ts answers it with its own.)
+  const { data: member, error } = personId ? await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle() : { data: null, error: null };
+  if (error || !member || !["owner", "admin", "member"].includes(member.role)) return `The value is outside the range ${metric.name} allows, so the forecast was not recorded.`;
   return `The value is outside the range ${metric.name} allows (${rangeWords(range, (v) => String(v))}), so the forecast was not recorded.`;
 }
 

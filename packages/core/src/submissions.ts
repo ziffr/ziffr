@@ -182,9 +182,9 @@ function trackValueSubmitted(senderId: string | null, workspaceId: string, sourc
 }
 
 /** Why a forecast is not taken: it is nobody's to enter for another, and stays inside the Allowed range. */
-async function forecastGate(ws: string, metric: Metric, value: number, filled: boolean): Promise<{ outcome: "rejected_fill_in" | "rejected_out_of_range"; detail: string } | null> {
+async function forecastGate(ws: string, metric: Metric, value: number, filled: boolean, senderId: string | null): Promise<{ outcome: "rejected_fill_in" | "rejected_out_of_range"; detail: string } | null> {
   if (filled) return { outcome: "rejected_fill_in", detail: "A forecast is given by the person who submits the value, not entered for them." };
-  const outside = await forecastRefusal(ws, metric, value);
+  const outside = await forecastRefusal(ws, metric, value, senderId);
   return outside ? { outcome: "rejected_out_of_range", detail: outside } : null;
 }
 
@@ -360,7 +360,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
   const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId]);
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
-  const refused = forecast ? await forecastGate(workspaceId, metric, value, !!filled) : null;
+  const refused = forecast ? await forecastGate(workspaceId, metric, value, !!filled, senderId ?? null) : null;
   if (refused) return log({ ...base, ok: false, ...refused });
   const write = writerFor(forecast, preview, record);
   const { data, error } = await write(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
@@ -954,7 +954,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     await assertPeriodTaken(actor.workspaceId, metric.id, act.period_start);
     if ((await latestForecast(actor.workspaceId, metric.id, act.period_start))?.enteredBy === actor.personId) throw new Error("You entered this value, so someone else decides its Correction: hand the Metric over to someone else first.");
     const value = Number((await openRows("thread_messages", actor.workspaceId, [msg]))[0]?.correction_value ?? NaN);
-    const refusal = Number.isFinite(value) ? await forecastRefusal(actor.workspaceId, metric, value) : "The Correction has no value.";
+    const refusal = Number.isFinite(value) ? await forecastRefusal(actor.workspaceId, metric, value, actor.personId) : "The Correction has no value.";
     if (refusal) throw new Error(refusal);
     const { data: took } = await db().from("thread_messages").update({ correction_status: "accepted" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
     if (!took?.length) return;

@@ -79,7 +79,8 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
   if (!metric) throw refuse("not_found");
 
   // A forecast (spec 0131) has no recording: its own row is taken back, and only by the person or key that sent it.
-  const { count: actuals } = await db().from("value_recordings").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period);
+  const { count: actuals, error: uncounted } = await db().from("value_recordings").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period);
+  if (uncounted) broke(NOT_UNDONE, uncounted);
   const ahead = actuals ? null : await latestForecast(ws, metric.id, period);
   if (ahead) {
     const theirs = ahead.submitterId === actor.personId && (!ahead.enteredBy || ahead.enteredBy === actor.personId) && (!key || ahead.accessKeyId === Number(key.id));
@@ -87,6 +88,15 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
     const { data: own, error: untold } = await db().from("tokens").select("code").eq("workspace_id", ws).eq("metric_id", metric.id).eq("submitter_id", actor.personId).is("stands_in_for", null).limit(1);
     if (untold) broke(NOT_UNDONE, untold);
     if (!own?.length) throw refuse("not_submitter");
+    // The same refusals as an actual value's Undo (the database's undo_value): each read stops on an error.
+    if (metric.archived_at) throw refuse("archived");
+    const { data: state, error: unstated } = await db().from("period_states").select("state").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).maybeSingle();
+    if (unstated) broke(NOT_UNDONE, unstated);
+    if (state?.state === "locked") throw refuse("locked");
+    const { count: corrections, error: unasked } = await db().from("thread_messages").select("id, actions!inner(metric_id, period_start)", { count: "exact", head: true })
+      .eq("workspace_id", ws).eq("correction_status", "accepted").eq("actions.metric_id", metric.id).eq("actions.period_start", period);
+    if (unasked) broke(NOT_UNDONE, unasked);
+    if (corrections) throw refuse("corrected");
     // The same window as for a value, and the very forecast the person was shown when they name one.
     if (Date.now() - new Date(ahead.createdAt).getTime() > 24 * 3600_000 || (recording !== undefined && recording !== ahead.seq)) throw refuse("not_found");
     await deleteForecast(ws, ahead.id);
