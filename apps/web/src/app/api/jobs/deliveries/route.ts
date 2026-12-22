@@ -3,6 +3,7 @@
 // (lib/jobs.ts). It answers only how many were sent, never what or to whom.
 import { purgeExpiredHeldReplies } from "@ziffr/core/held-replies";
 import { purgeExpiredKeptMessages } from "@ziffr/core/kept-messages";
+import { setupReminderMailJob } from "@ziffr/core/onboarding-reminders";
 import { sendAllWaiting } from "@ziffr/core/outbound";
 import { trialSummaryJob } from "@ziffr/core/trial-summary";
 import { welcomeMailJob } from "@ziffr/core/welcome-mail";
@@ -17,6 +18,8 @@ export async function POST(req: Request) {
   await purgeExpiredKeptMessages();
   // And the Welcome Email to people who just joined (ticket #2301), where it is on. Its trouble holds up nothing else.
   await welcomeMailJob().catch((e) => console.error(`Welcome emails: ${(e as Error).message}`));
+  // And the two Setup Reminder emails (after 2 and 7 days) to people whose steps are not done, where it is on.
+  await setupReminderMailJob().catch((e) => console.error(`Setup reminder emails: ${(e as Error).message}`));
   // Once a day, the Trial Summary to the Installation Admins, where it is on.
   await trialSummaryJob().catch((e) => console.error(`Trial summary: ${(e as Error).message}`));
   return Response.json(await sendAllWaiting(), { headers: { "cache-control": "no-store" } });

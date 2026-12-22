@@ -14,12 +14,13 @@ import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import type { SetupStepId } from "@ziffr/core/setup-steps";
 
 /** The line: "Setup: 2 of 5 done. Next: Ways in and out." with Continue and Hide. */
-export function SetupLine({ done, total, next }: { done: number; total: number; next: SetupStepId | null }) {
+export function SetupLine({ done, total, next, remindedOnHome = false }: { done: number; total: number; next: SetupStepId | null; remindedOnHome?: boolean }) {
   const path = usePathname();
   const router = useRouter();
   const open = useOpenSetup();
   const [pending, start] = useTransition();
-  if (path === "/setup" || path.startsWith("/setup/") || path === FIRST_STEPS_PATH || path.startsWith("/use-pack/")) return null;
+  // On Home the Setup Reminder is the one line (it says the same and more): never both.
+  if ((remindedOnHome && path === "/") || path === "/setup" || path.startsWith("/setup/") || path === FIRST_STEPS_PATH || path.startsWith("/use-pack/")) return null;
   return (
     <section aria-label="Setup Guide" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-xs sm:px-6">
       <p className="text-muted-foreground">
