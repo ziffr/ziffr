@@ -379,12 +379,12 @@ describe("the demo's Alerts", () => {
 });
 
 describe("the demo's Pinned Metrics", () => {
-  it("are six, seeded once, two of them Ratings, and become the new person's own in a Practice Workspace", async () => {
+  it("are seven, seeded once, two of them Ratings sharing a card (six cards), and become the new person's own in a Practice Workspace", async () => {
     expect((await db().rpc("prototype_seed_home_pins")).error).toBeNull();
     const sara = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
     const demo = await keyNumbers(sara);
     expect(demo.heading).toBe("pinned");
-    expect(demo.rows.map((r) => r.widget.template)).toEqual(["bars", "goals-heatmap", "gauge", "goal", "control", "control"]);
+    expect(demo.rows.map((r) => r.widget.template)).toEqual(["bars", "progress", "gauge", "control", "control", "bars"]);
     const { actor } = await person();
     const made = await makePracticeWorkspace(actor);
     const mine = await keyNumbers({ personId: actor.personId, workspaceId: made, role: "owner" });

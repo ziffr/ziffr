@@ -13,11 +13,11 @@ import { db } from "./db";
 import { formulaInputs } from "./formula";
 import { controlFigures } from "./methods/control-chart";
 import { isArchived } from "./metric-row";
-import { storedMetricPins } from "./pinned-metrics";
+import { MAX_HOME_CARDS, storedMetricPins } from "./pinned-metrics";
 import type { CanvasData, Metric, Point, Widget } from "./types";
 
-/** The most Metrics Home shows. */
-const KEY_NUMBERS_MOST = 6;
+/** The most cards Home shows (pins.ts: two Ratings share one). */
+const KEY_NUMBERS_MOST = MAX_HOME_CARDS;
 /** How many of the newest recorded values are looked at to tell which Metrics were updated last. */
 const RECENT_WINDOW = 1000;
 /** The periods a line or usual-range card draws on Home (a Dashboard Widget's own default). */
@@ -91,17 +91,29 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   const byId = new Map(inUse.map((m) => [m.id, m]));
   const pins = actor.key ? [] : (await storedMetricPins(actor)).flatMap((id) => byId.get(id) ?? []);
   const mine = usable.filter((m) => m.owner_id === actor.personId);
-  const chosen = pins.length ? pins.slice(0, KEY_NUMBERS_MOST) : (await byRecency(ws, mine.length ? mine : usable)).slice(0, KEY_NUMBERS_MOST);
+  // Cards are counted, not pins: the first Rating checked in weekly and the next Rating share one card (below).
+  const pool = pins.length ? pins : (await byRecency(ws, mine.length ? mine : usable)).slice(0, KEY_NUMBERS_MOST);
+  const weekly = pool.find((m) => m.kind === "rating" && m.period === "week");
+  const second = weekly ? pool.find((m) => m !== weekly && m.kind === "rating") : undefined;
+  const chosen: Metric[] = [];
+  let cards = 0;
+  for (const m of pool) {
+    if (m === second) { chosen.push(m); continue; }
+    if (cards >= KEY_NUMBERS_MOST) continue;
+    chosen.push(m);
+    cards++;
+  }
+  // The next Rating rides on the weekly Rating's card; without that card (cut off by the limit) it has no place either.
+  if (second && weekly && !chosen.includes(weekly)) chosen.splice(chosen.indexOf(second), 1);
   const ids = chosen.map((m) => m.id);
   const data = only(await getCanvasData(ws, actor.personId, { seriesOf: ids }), new Set(ids));
   // One Progress against target card: the first pinned Rating checked in weekly, with the next pinned Rating (its bar is
   // drawn there, not as a Goal tile). Further Ratings draw their Goal tile. Both ids are in `data` and were sight-checked.
-  const weekly = chosen.find((m) => m.kind === "rating" && m.period === "week");
-  const second = weekly ? chosen.find((m) => m !== weekly && m.kind === "rating") : undefined;
-  const rows = chosen.filter((m) => m !== second).map((m): KeyNumber => {
+  const shared = second && chosen.includes(second) ? second : undefined;
+  const rows = chosen.filter((m) => m !== shared).map((m): KeyNumber => {
     const points = data.series[m.slug] ?? [];
     if (m === weekly) {
-      const both = second ? [m.id, second.id] : [m.id];
+      const both = shared ? [m.id, shared.id] : [m.id];
       return { name: m.name, slug: m.slug, hasValue: both.some((id) => (data.series[chosen.find((c) => c.id === id)!.slug] ?? []).length > 0), widget: { template: "progress", metric_ids: both, settings: {}, title: "Progress against target" } };
     }
     const template = viewOf(m, points, data);

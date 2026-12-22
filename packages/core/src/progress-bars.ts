@@ -40,6 +40,19 @@ export type ProgressData = Pick<CanvasData, "series" | "targets" | "numberStyle"
 /** Where `x` sits on the scale from `lo` to `hi`, from 0 to 1. */
 const place = (x: number, lo: number, hi: number): number => (x - lo) / (hi - lo);
 
+/** A Rating's latest Step as words ("4 (Good)", or just "4" when the Step has no other label); read from the stored Scale here, not through rating-scale.ts, which reaches the database. */
+function stepWords(m: Metric, value: number): string {
+  const label = Array.isArray(m.scale) ? (m.scale as { label?: unknown; value?: unknown }[]).find((s) => s.value === value)?.label : undefined;
+  return typeof label === "string" && label !== String(value) ? `${value} (${label})` : String(value);
+}
+
+/** A Rating's Target in words: "4 or better" (higher is better), "2 or lower". */
+function ratingTarget(m: Metric, min: number | null, max: number | null): string | null {
+  if (min !== null && max !== null) return min === max ? `= ${min}` : `${min} – ${max}`;
+  if (min !== null) return `${min} or better`;
+  return max !== null ? `${max} or lower` : null;
+}
+
 /** One Metric's bar: the latest value of its own series against the target of that period. */
 function row(m: Metric, data: ProgressData, method: AttainmentMethod, style: NumberStyle): ProgressRow {
   const last = latestOfEach(data.series[m.slug] ?? []).at(-1);
@@ -55,7 +68,8 @@ function row(m: Metric, data: ProgressData, method: AttainmentMethod, style: Num
   const lo = Math.min(0, value, ...bounds);
   const top = Math.max(value, ...bounds);
   const hi = top > lo ? top + (top - lo) * 0.1 : lo + 1;
-  const base = { ...none, value: formatValue(m, value, style), fill: place(value, lo, hi) };
+  const rating = m.kind === "rating";
+  const base = { ...none, value: rating ? stepWords(m, value) : formatValue(m, value, style), fill: place(value, lo, hi) };
   if (!bounds.length) return { ...base, words: data.targets[m.id]?.length ? "No target for this period" : "No target" };
   const status = targetStatus({ target_min: min, target_max: max }, value);
   const att = attainment(m, value, { min, max }, method);
@@ -70,7 +84,7 @@ function row(m: Metric, data: ProgressData, method: AttainmentMethod, style: Num
     words: label && !words.endsWith(label) ? `${words}, ${label}` : words,
     band: min !== null && max !== null ? { from: place(min, lo, hi), to: place(max, lo, hi) } : null,
     tick: min !== null && max !== null ? null : place(bounds[0], lo, hi),
-    target: targetText({ ...m, target_min: min, target_max: max }, style),
+    target: rating ? ratingTarget(m, min, max) : targetText({ ...m, target_min: min, target_max: max }, style),
   };
 }
 

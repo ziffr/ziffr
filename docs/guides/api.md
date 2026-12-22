@@ -352,7 +352,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |
 | `ZF541` | The kind and the Scale of a Metric cannot be changed. |
-| `ZF542` | At most 6 Metrics can be pinned |
+| `ZF542` | At most 6 Metrics can be pinned; At most 7 Metrics can be pinned |
 | `ZF5P1` | This person has the most Own PowerPoints one may have |
 | `ZF5P2` | This person may have no Own PowerPoint in this Workspace |
 | `ZFD01` | Too many Deck Mails waiting. |

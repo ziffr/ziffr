@@ -6,7 +6,7 @@ import { db } from "./db";
 import { DemoReadOnly } from "./demo";
 import { keyNumbers } from "./home-key-numbers";
 import { createMetric } from "./metrics";
-import { isMetricPinned, MAX_PINNED_METRICS, pinMetric, storedMetricPins, unpinMetric } from "./pinned-metrics";
+import { isMetricPinned, MAX_HOME_CARDS, MAX_PINNED_METRICS, pinMetric, storedMetricPins, unpinMetric } from "./pinned-metrics";
 import { share } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
@@ -62,15 +62,30 @@ describe("Pinned Metrics", () => {
     await expect(pinMetric({ ...w.actor(sara), key: { id: "k", scopes: ["metrics:read"] } } as never, open.id)).rejects.toEqual(expect.any(Forbidden));
   });
 
-  it("holds at six, and a place freed by lost sight can be used", async () => {
+  it("holds at six cards, and a place freed by lost sight can be used", async () => {
     const w = await ws(); const sara = await w.person("owner"); const a = w.actor(sara);
     const ids: number[] = [];
-    for (let i = 0; i < MAX_PINNED_METRICS + 1; i++) ids.push((await w.metric(sara, { name: `M${i}` })).id);
-    for (const id of ids.slice(0, MAX_PINNED_METRICS)) await pinMetric(a, id);
-    await expect(pinMetric(a, ids[MAX_PINNED_METRICS])).rejects.toThrow(/up to 6 numbers/);
+    for (let i = 0; i < MAX_HOME_CARDS + 1; i++) ids.push((await w.metric(sara, { name: `M${i}` })).id);
+    for (const id of ids.slice(0, MAX_HOME_CARDS)) await pinMetric(a, id);
+    await expect(pinMetric(a, ids[MAX_HOME_CARDS])).rejects.toThrow(/up to 6 cards/);
     await db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", ids[0]);
-    await pinMetric(a, ids[MAX_PINNED_METRICS]);
+    await pinMetric(a, ids[MAX_HOME_CARDS]);
+    expect((await storedMetricPins(a)).length).toBe(MAX_HOME_CARDS);
+  });
+
+  it("lets a seventh Metric in when two Ratings, one checked in weekly, share a card, and Home then shows six cards", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const a = w.actor(sara);
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    const goal = (name: string, period: "week" | "month") => createMetric(a, { name, kind: "rating", scalePreset: "1-5", period } as never, effects);
+    const ids: number[] = [(await goal("Weekly mood", "week")).id, (await goal("Monthly mood", "month")).id];
+    for (let i = 0; i < 5; i++) ids.push((await w.metric(sara, { name: `N${i}` })).id);
+    for (const id of ids) await pinMetric(a, id);
     expect((await storedMetricPins(a)).length).toBe(MAX_PINNED_METRICS);
+    const k = await keyNumbers(a);
+    expect(k.rows).toHaveLength(MAX_HOME_CARDS);
+    expect(k.rows[0].widget).toMatchObject({ template: "progress", metric_ids: [ids[0], ids[1]] });
+    const extra = (await w.metric(sara, { name: "Too many" })).id;
+    await expect(pinMetric(a, extra)).rejects.toThrow(/up to 6 cards/);
   });
 
   it("pins a Rating, which Home draws as its Goal tile when not checked in weekly", async () => {
