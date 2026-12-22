@@ -286,8 +286,25 @@ describe("what is one person's own", () => {
     expect(of(mine, "analysis-canvas")).toHaveLength(1);
     expect(mine.nodes.find((n) => n.name === "Secret forecast")!.hidden).toBe(true);
     const theirs = await metricFlow(s.actor(s.member, "member"), s.centre.id);
-    expect(of(theirs, "alert")).toEqual([expect.objectContaining({ unseen: true })]);
+    expect(of(theirs, "alert")).toEqual([]);
     expect(of(theirs, "analysis-canvas")).toEqual([]);
+  });
+
+  it("leaves another person's Alerts out of every view, with no box, line or count", async () => {
+    const s = await setup();
+    const member = s.actor(s.member, "member");
+    const all: Scope[] = ["metrics:read", "dashboards:read", "decks:read", "alerts:write"];
+    const program = (await actorForSecret((await createAccessKey(member, { name: "Program", scopes: all, expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) })).secret)) as KeyActor;
+    const bare = (await actorForSecret((await createAccessKey(member, { name: "Bare", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) })).secret)) as KeyActor;
+    const views = async () => [await metricFlow(member, s.centre.id), await metricFlowWithKey(program, s.centre.slug), await metricFlowWithKey(bare, s.centre.slug)];
+    const size = (f: MetricFlow) => [f.nodes.map((n) => [n.kind, n.column, n.count].join()).sort(), f.edges.length, f.more, f.left.length];
+    const before = (await views()).map(size);
+    await must(db().from("alerts").insert({ workspace_id: s.src.id, person_id: s.owner, metric_id: s.centre.id, kind: "below", level: "1" }));
+    await must(db().from("alerts").insert({ workspace_id: s.target, person_id: s.owner, metric_id: s.centre.id, source_workspace_id: s.src.id, kind: "below", level: "1" }));
+    const after = await views();
+    expect(after.map(size)).toEqual(before);
+    for (const flow of after) expect([...of(flow, "alert"), ...flow.left.filter((n) => n.kind === "alert")]).toEqual([]);
+    expect((await gatherFlow(s.centre.id, s.member))!.nodes.filter((n) => n.kind === "alert")).toEqual([]);
   });
 });
 
@@ -338,7 +355,7 @@ describe("what a cut must not give away", () => {
     expect(away("Secret forecast")).toEqual([expect.objectContaining({ kind: "offer", name: "Company", workspaceName: "Company" })]);
   });
 
-  it("names no target on a box one of whose Offers the person is not told about", async () => {
+  it("splits a grey box fed by an Offer the person is told about and by one they are not", async () => {
     const s = await setup();
     await s.src.patchMetric(s.calculated.id, { owner_id: s.member });
     const told = ((await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: s.calculated.id, created_by: s.member }).select("id").single())) as { id: string }).id;
@@ -347,10 +364,48 @@ describe("what a cut must not give away", () => {
     expect((await gatherFlow(s.centre.id))!.nodes.find((n) => n.key === `dashboard:${s.targetDashboard}`)!.via!.sort()).toEqual([s.offer, told].sort());
     const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
     const from = flow.nodes.find((n) => n.name === "Secret forecast")!.id;
-    const there = of(flow, "dashboard").filter((n) => n.elsewhere && flow.edges.some((e) => e.from === from && e.to === n.id));
-    expect(there).toHaveLength(1);
-    expect(there[0].unseen).toBe(true);
-    expect(there[0].workspaceName).toBeUndefined();
+    const centre = flow.nodes.find((n) => n.name === "Pipeline")!.id;
+    const fedBy = (id: string) => of(flow, "dashboard").filter((n) => n.elsewhere && flow.edges.some((e) => e.from === id && e.to === n.id));
+    expect(fedBy(from)).toEqual([expect.objectContaining({ unseen: true, count: 1, workspaceName: "Company" })]);
+    expect(fedBy(centre)).toEqual([expect.objectContaining({ unseen: true, count: 1 })]);
+    expect(fedBy(centre)[0].workspaceName).toBeUndefined();
+    expect(fedBy(centre)[0].id).not.toBe(fedBy(from)[0].id);
+  });
+
+  it("keeps the two halves apart in everything a split box feeds", async () => {
+    const s = await setup();
+    await s.src.patchMetric(s.calculated.id, { owner_id: s.member });
+    const told = ((await must(db().from("offers").insert({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: s.calculated.id, created_by: s.member }).select("id").single())) as { id: string }).id;
+    const id = `t-${randomUUID()}`;
+    await must(db().from("profiles").insert({ id, name: "Target owner", role: "", color: "#000" }));
+    await must(db().from("memberships").insert({ workspace_id: s.target, user_id: id, role: "owner" }));
+    cleanups.unshift(async () => { await db().from("profiles").delete().eq("id", id); });
+    const metric = (slug: string, formula: string, over: Record<string, unknown> = {}) => insert("metrics", { name: "There", slug, owner_id: id, workspace_id: s.target, period: "month", description: "", unit: "", format: "number", submission_rule: "overwrite", polarity: "higher", formula, ...over });
+    const slug = `both-${randomUUID().slice(0, 8)}`;
+    const both = await metric(slug, `{offered:${s.centre.id}} + {offered:${s.calculated.id}}`, { uses_offered_inputs: true, offered_inputs: [{ metric: s.centre.id, offer: s.offer }, { metric: s.calculated.id, offer: told }] });
+    const next = await metric(`next-${randomUUID().slice(0, 8)}`, `{${slug}} + 1`);
+    await insert("widgets", { owner_id: id, dashboard_id: s.targetDashboard, workspace_id: s.target, template: "line", metric_ids: [both] });
+    expect(next).toBeGreaterThan(0);
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const box = new Map(flow.nodes.map((n) => [n.id, n]));
+    const reached = (start: string) => {
+      const got = new Set([start]);
+      for (let size = 0; size !== got.size; ) { size = got.size; for (const e of flow.edges) if (got.has(e.from)) got.add(e.to); }
+      return [...got].map((i) => box.get(i)!).filter((n) => n.elsewhere);
+    };
+    const named = flow.nodes.find((n) => n.name === "Secret forecast")!.id;
+    // Everything over there that is named "Company" is reached only from the told Metric, and the rest of it names nothing.
+    const toldHalf = reached(named).filter((n) => n.workspaceName === "Company");
+    expect(toldHalf.map((n) => n.kind)).toEqual(expect.arrayContaining(["offer", "metric", "dashboard"]));
+    const all = flow.nodes.filter((n) => n.elsewhere);
+    const incoming = (n: FlowNode) => flow.edges.filter((e) => e.to === n.id).map((e) => box.get(e.from)!);
+    for (const n of all) {
+      const sources = incoming(n).filter((a) => a.elsewhere);
+      expect(sources.every((a) => a.workspaceName === n.workspaceName)).toBe(true);
+    }
+    const centre = flow.nodes.find((n) => n.name === "Pipeline")!.id;
+    for (const n of all) expect(incoming(n).some((a) => a.id === centre) && incoming(n).some((a) => a.id === named)).toBe(false);
+    expect(flow.edges.filter((e) => e.from === centre && box.get(e.to)!.elsewhere).every((e) => box.get(e.to)!.workspaceName === undefined)).toBe(true);
   });
 
   it("hands an Offer found late on to what was already reached", async () => {
@@ -468,6 +523,17 @@ describe("the structure view for an Organisation Admin", () => {
     for (const secret of ["Secret", "Pipeline", "Foreign", s.centre.slug, s.offer, s.target]) expect(text).not.toContain(secret);
     const log = await must(db().from("organisation_log").select("kind, actor_id").eq("organisation_id", organisationId));
     expect(log).toEqual([{ kind: "Where used structure viewed", actor_id: s.owner }]);
+  });
+
+  it("counts no other person's Alerts, only the Admin's own", async () => {
+    const s = await apart();
+    await admin(s, s.owner, s.src.id);
+    const alerts = async () => { const f = await metricFlowStructure(s.actor(s.owner, "owner"), s.centre.id, now()); return [...f.nodes, ...f.left].filter((n) => n.kind === "alert").reduce((sum, n) => sum + n.count, 0); };
+    const add = (person: string) => must(db().from("alerts").insert({ workspace_id: s.src.id, person_id: person, metric_id: s.centre.id, kind: "below", level: "1" }));
+    await add(s.member);
+    expect(await alerts()).toBe(0);
+    await add(s.owner);
+    expect(await alerts()).toBe(1);
   });
 
   it("needs a sign-in from the last 10 minutes, and writes nothing without one", async () => {

@@ -79,6 +79,11 @@ Other rules:
 4. **Scope:** one Metric only.
 5. **Names:** the tab is "Where used", the chart title "Where it comes from and where it goes".
 
+2026-12-22, later:
+
+6. **Other people's Alerts** are left out entirely, in every view: no box, no count, no line. Only your own Alerts are on your chart. A grey box for them told a Workspace that offers a Metric how many Alerts the receiver had set on it. This replaces what answer 2 said of them.
+7. **Grey boxes and Offers:** a grey box is never fed both by an Offered Metric the reader is told the Offer of and by one they are not. It is split in two, one for each, and so is what the two feed, so a shared box cannot show where the second was offered.
+
 ## Checked against `main`, 2026-12-22
 
 - Spec 0119 (hidden from lists) is built; the "Hidden" mark applies.

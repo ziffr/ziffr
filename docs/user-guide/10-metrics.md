@@ -543,12 +543,12 @@ A message with several numbers asks one question for all of them: reply "1: your
 1. **Where its numbers come from:** how values arrive (people are asked, a Feed, a Connection, an Import, an Access Key, a Workflow) and, for a calculated Metric, the Metrics it is calculated from. **Show its inputs** under one of them goes a step further back.
 2. The Metric itself.
 3. The Metrics calculated from it, up to four steps on.
-4. Where it is shown: Dashboards with the widgets that draw it, analyses, your Alerts and your Analysis Canvas, Heads-ups.
+4. Where it is shown: Dashboards with the widgets that draw it, analyses, your Alerts and your Analysis Canvas, Heads-ups. Other people's Alerts are not on the chart at all.
 5. Decks that draw it, and Offers to other Workspaces.
 
 Click a box to open it. On a phone the same chart is a list from top to bottom, indented step by step; a box further on says what it is fed by.
 
-You see names only for what you may see. Anything else stays as a grey box with its kind (and how many there are), so the path is never broken; it says "in another Workspace" where that applies. A Metric that is hidden from lists is marked **Hidden**. The chart stops at 4 steps either way and at 200 boxes. Under it, **And 37 more. Show the list** opens exactly what was left out, with the same names, links and grey boxes as the chart. Where the search itself stops early, a line says that not everything is shown or listed. You can open the tab 30 times a minute; after that it asks you to slow down a little.
+You see names only for what you may see. Anything else stays as a grey box with its kind (and how many there are), so the path is never broken; it says "in another Workspace" where that applies. Where something in another Workspace uses both a number whose Offer you know of and one whose Offer you do not, it is drawn as two boxes, one for each. A Metric that is hidden from lists is marked **Hidden**. The chart stops at 4 steps either way and at 200 boxes. Under it, **And 37 more. Show the list** opens exactly what was left out, with the same names, links and grey boxes as the chart. Where the search itself stops early, a line says that not everything is shown or listed. You can open the tab 30 times a minute; after that it asks you to slow down a little.
 
 **From a refusal.** Where Ziffr will not delete, hide or archive a Metric, **See what depends on it** opens this tab.
 

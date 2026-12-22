@@ -36,7 +36,7 @@ export type GatheredNode = {
   ref?: number | string;
   /** Calculated steps from the Metric, for Metric boxes. */
   step?: number;
-  /** Who it belongs to, for the things only that person sees (Alerts, the Analysis Canvas). */
+  /** Who it belongs to, for the things only that person has a box for (Alerts, the Analysis Canvas). */
   personId?: string;
   /** The widgets of a Dashboard that draw it. */
   widgets?: number[];
@@ -60,6 +60,8 @@ export type Gathered = {
   matched: Set<string>;
   /** For each widget that draws by Tag or "all" only: the Metrics it matches. */
   byMatch: Map<number, number[]>;
+  /** The lines (`from>to`) that carry an Offered Metric into another Workspace, with the Offers behind each. */
+  crossed: Map<string, string[]>;
 };
 
 type Row = Record<string, unknown>;
@@ -85,8 +87,9 @@ async function lineageReader(metricId: number): Promise<LineageReader | null> {
   return { metricId, workspaceId, workspaces: new Set([workspaceId, ...others.map((w) => w.id as string)]) } as unknown as LineageReader;
 }
 
-/** Everything that feeds the Metric and everything that uses it, in its Organisation. Null when there is no such Metric. */
-export async function gatherFlow(metricId: number): Promise<Gathered | null> {
+/** Everything that feeds the Metric and everything that uses it, in its Organisation. Of the Alerts only `personId`'s are read: another
+ * person's are no part of anyone's chart, not even as a count. Null when there is no such Metric. */
+export async function gatherFlow(metricId: number, personId?: string): Promise<Gathered | null> {
   const who = await lineageReader(metricId);
   if (!who) return null;
   const nodes = new Map<string, GatheredNode>();
@@ -218,8 +221,16 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
   }
 
   const shown = down.filter((d) => d.step <= FLOW_STEPS);
-  await uses(who, shown, offersOf, via, byMatch, add, join, (key) => nodes.get(key));
-  return { nodes: [...nodes.values()], edges: [...edges.values()].filter(([a, b]) => nodes.has(a) && nodes.has(b)), far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
+  await uses(who, personId, shown, offersOf, via, byMatch, add, join, (key) => nodes.get(key));
+  const lines = [...edges.values()].filter(([a, b]) => nodes.has(a) && nodes.has(b));
+  const crossed = new Map<string, string[]>();
+  for (const [a, b] of lines) {
+    const from = nodes.get(a)!, to = nodes.get(b)!;
+    if (from.kind !== "metric" || to.kind === "offer" || to.column < 3 || from.workspaceId === to.workspaceId) continue;
+    const behind = offersOf(from.workspaceId, from.ref as number).filter((o) => o.target_workspace_id === to.workspaceId);
+    if (behind.length) crossed.set(`${a}>${b}`, behind.map((o) => o.id as string));
+  }
+  return { crossed, nodes: [...nodes.values()], edges: lines, far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
 }
 
 /** Adds a box, or null when the gathering is full. */
@@ -250,7 +261,7 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
 }
 
 /** Where the Metric, and the Metrics calculated from it, are shown. */
-async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offersOf: (ws: string, id: number) => Row[], via: ReadonlyMap<number, ReadonlySet<string>>, byMatch: Map<number, number[]>, add: Add, join: Join, boxAt: (key: string) => GatheredNode | undefined): Promise<void> {
+async function uses(who: LineageReader, personId: string | undefined, chain: { ws: string; m: Metric }[], offersOf: (ws: string, id: number) => Row[], via: ReadonlyMap<number, ReadonlySet<string>>, byMatch: Map<number, number[]>, add: Add, join: Join, boxAt: (key: string) => GatheredNode | undefined): Promise<void> {
   // Which of these Metrics each Workspace can draw: its own, and those offered to it.
   const perWorkspace = new Map<string, { own: Metric[]; offered: Metric[] }>();
   const at = (ws: string) => { if (!perWorkspace.has(ws)) perWorkspace.set(ws, { own: [], offered: [] }); return perWorkspace.get(ws)!; };
@@ -316,7 +327,7 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
       join(`metric:${row.metric_id}`, key);
     }
 
-    const alerts = await read(db().from("alerts").select("id, person_id, metric_id, source_workspace_id").eq("workspace_id", ws).in("metric_id", [...wanted]));
+    const alerts = personId ? await read(db().from("alerts").select("id, person_id, metric_id, source_workspace_id").eq("workspace_id", ws).eq("person_id", personId).in("metric_id", [...wanted])) : [];
     for (const a of alerts) {
       const list = a.source_workspace_id ? offered : own;
       if (!list.some((m) => m.id === a.metric_id)) continue;

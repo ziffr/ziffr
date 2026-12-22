@@ -125,6 +125,55 @@ export function collapseUnseen(nodes: CutNode[], edges: [string, string][]): { n
   }
 }
 
+/** A grey box fed both by an Offered Metric the person is told the Offer of and by one they are not becomes two, one for each, so
+ * that the shared box cannot say where the second was offered. What the two feed is split in the same way. `crossed` holds the Offers
+ * behind each line that carries an Offered Metric; `nameOf` is the Workspace name for the half the person is told about. */
+export function splitByTold(nodes: CutNode[], edges: [string, string][], crossed: ReadonlyMap<string, string[]>, told: (offer: string) => boolean, nameOf: (key: string) => string | undefined): { nodes: CutNode[]; edges: [string, string][] } {
+  // What leads to each box: no Offer at all, only Offers the person is told about, or at least one they are not.
+  type Side = "plain" | "told" | "untold";
+  const led = new Set(edges.map(([, to]) => to));
+  const sides = new Map<string, Set<Side>>(nodes.map((n) => [n.key, new Set<Side>(led.has(n.key) ? [] : ["plain"])]));
+  const through = (from: string, to: string, side: Side): Side => {
+    const offers = crossed.get(`${from}>${to}`);
+    if (!offers) return side;
+    return side === "untold" || !offers.every(told) ? "untold" : "told";
+  };
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [from, to] of edges) {
+      const into = sides.get(to)!;
+      for (const side of sides.get(from)!) {
+        const next = through(from, to, side);
+        if (!into.has(next)) { into.add(next); grew = true; }
+      }
+    }
+  }
+  const split = new Set(nodes.filter((n) => n.unseen && sides.get(n.key)!.has("told") && sides.get(n.key)!.has("untold")).map((n) => n.key));
+  if (!split.size) return { nodes, edges };
+  const half = (key: string, side: Side) => (split.has(key) && side === "untold" ? `${key}#untold` : key);
+  const lines = new Map<string, [string, string]>();
+  for (const [from, to] of edges)
+    for (const side of sides.get(from)!) {
+      const line: [string, string] = [half(from, side), half(to, through(from, to, side))];
+      lines.set(line.join(">"), line);
+    }
+  const halves = nodes.flatMap((n) => {
+    if (!split.has(n.key)) return [n];
+    const unnamed = { ...n };
+    delete unnamed.workspaceName;
+    const name = nameOf(n.key);
+    return [{ ...unnamed, ...(n.elsewhere && name !== undefined ? { workspaceName: name } : {}) }, { ...unnamed, key: `${n.key}#untold` }];
+  });
+  // A half is as many steps on as what leads to it, not as what led to the whole box.
+  const byKey = new Map(halves.map((n) => [n.key, n]));
+  const stepped = halves.filter((n) => n.step !== undefined && split.has(n.key.replace("#untold", ""))).sort((a, b) => a.step! - b.step!);
+  for (const n of stepped) {
+    const before = [...lines.values()].flatMap(([from, to]) => (to === n.key ? [byKey.get(from)!.step ?? 0] : []));
+    if (before.length) n.step = 1 + Math.min(...before);
+  }
+  return { nodes: halves, edges: [...lines.values()] };
+}
+
 const numbered = (box: CutNode, id: string): FlowNode => {
   const n: Omit<CutNode, "key"> & { key?: string } = { ...box };
   delete n.key;
@@ -235,7 +284,7 @@ async function asked(actor: Actor, metricId: number, scopes?: readonly string[])
   const seen = programs ? new Set([...sight.seen].filter((id) => programs.has(id))) : sight.seen;
   const centre = metrics.find((m) => m.id === metricId);
   if (!centre || !seen.has(centre.id)) throw new Forbidden();
-  const graph = await gatherFlow(metricId);
+  const graph = await gatherFlow(metricId, me);
   if (!graph) throw new Forbidden();
   const may = (scope: Scope) => !scopes || scopes.includes(scope);
   return cut(actor, role, graph, { metrics, centre, seen, forKey: Boolean(scopes), dashboards: may("dashboards:read") ? dashboards : [], decks: may("decks:read") ? decks : [], alerts: may("alerts:write") });
@@ -363,7 +412,9 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     edges.push([`metric:${centre.id}`, "heads-up"]);
   }
 
-  const collapsed = collapseUnseen(nodes, edges);
+  const via = new Map(graph.nodes.map((n) => [n.key, n.via]));
+  const split = splitByTold(nodes, edges, graph.crossed, (id) => offers.has(id), (key) => offers.get(via.get(key)?.find((id) => offers.has(id)) ?? ""));
+  const collapsed = collapseUnseen(split.nodes, split.edges);
   return { ...boundFlow(collapsed.nodes, collapsed.edges, graph.far.map(cutOne)), ...(graph.truncated ? { truncated: true as const } : {}) };
 }
 
@@ -406,7 +457,7 @@ export async function metricFlowStructure(actor: Actor, metricId: number, option
   try {
     // First the record, then the answer: a log that cannot be written refuses the ask.
     await writeOrganisationLog({ organisationId, kind: "Where used structure viewed", actorId: actor.personId, workspaceId });
-    const graph = await gatherFlow(metricId);
+    const graph = await gatherFlow(metricId, actor.personId);
     if (!graph) throw new Forbidden(STRUCTURE_REFUSED);
     return await structure(organisationId, graph);
   } finally {
