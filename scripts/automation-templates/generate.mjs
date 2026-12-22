@@ -688,6 +688,40 @@ const pipedriveForecast = () => crmFeed(PIPEDRIVE_FORECAST, (w, x, y) => {
   return ["Read won deals", "Read open deals"];
 });
 
+// The Zoho address the login is sent to is checked like the Salesforce one: the node "Week" says what is wrong, and the address of each read checks again.
+const ZOHO_ADDRESS = String.raw`/^https:\/\/www\.zohoapis\.(com|eu|in|com\.au|jp|ca|com\.cn|sa)\/?$/`;
+const ZOHO_DOMAIN = "$('Settings').first().json.zohoApiDomain.trim()";
+const ZOHO_FORECAST = {
+  id: "zoho-forecast", system: "zoho", crm: "Zoho CRM", label: "Zoho CRM forecast", file: "zoho-forecast-feed.json", guide: "zoho-forecast-feed.md",
+  reads: "Deal totals, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
+  needs: "A Zoho CRM user who may read all deals and a Zoho OAuth2 credential in n8n (scopes ZohoCRM.coql.READ and ZohoCRM.modules.deals.READ).",
+  fillIn: "your Zoho data-centre address, your time zone, the names of your won and lost stages and which Metric each figure is for", credLabel: "Zoho OAuth2", readNames: ["Read won totals", "Read open totals"],
+  figures: ["closed", "pipeline"], ownerHelp: "Zoho's user id of the deal owner (Owner), a long number", ownerExample: "5725767000000123456",
+  own: [["zohoApiDomain", "https://REPLACE-WITH-YOUR-ZOHO-API-ADDRESS-SUCH-AS-www.zohoapis.eu"], ["currency", "REPLACE-WITH-THE-CURRENCY-CODE-OR-LEAVE-EMPTY-FOR-ONE-CURRENCY"], ["wonStages", "REPLACE-WITH-THE-WON-STAGES-OR-LEAVE-TO-USE-Closed Won"], ["lostStages", "REPLACE-WITH-THE-LOST-STAGES-OR-LEAVE-TO-USE-Closed Lost,Closed Lost to Competition"]],
+  check: `// The Zoho login is sent to this address, so only a Zoho one is taken.
+if (!${ZOHO_ADDRESS}.test(String(s.zohoApiDomain ?? '').trim())) throw new Error('Settings: zohoApiDomain is the address of your Zoho data centre, such as https://www.zohoapis.com, https://www.zohoapis.eu or https://www.zohoapis.in.');
+`,
+};
+/** One grouped COQL question, asked as written by the node "Questions". Reads can be retried: nothing is changed by asking again. */
+const zohoQuery = (w, name, which, x, y) => {
+  const n = w.http(name, "POST", `={{ ${ZOHO_ADDRESS}.test(${ZOHO_DOMAIN}) ? ${ZOHO_DOMAIN}.replace(/\\/+$/, '') : '' }}/crm/v7/coql`, ["predefined", "zohoOAuth2Api", "Zoho account"], x, y, { body: `={{ JSON.stringify({ select_query: $('Questions').first().json.${which} }) }}` });
+  return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
+};
+const zohoForecast = () => crmFeed({
+  ...ZOHO_FORECAST,
+  // "Questions" starts both reads at once and "Totals read" waits for both: the time of the slower, not of the two added up.
+  extend: (w) => {
+    w.conn.Questions = { main: [["Read won totals", "Read open totals"].map((node) => ({ node, type: "main", index: 0 }))] };
+    ["Read won totals", "Read open totals"].forEach((r, i) => { w.conn[r] = { main: [[{ node: "Totals read", type: "main", index: i }]] }; });
+  },
+}, (w, x, y) => {
+  w.code("Questions", code("crm-zoho-questions"), x, y);
+  zohoQuery(w, "Read won totals", "won", x + 220, y - 100);
+  zohoQuery(w, "Read open totals", "open", x + 220, y + 100);
+  w.add("Totals read", "n8n-nodes-base.merge", { numberInputs: 2 }, x + 440, y, 3);
+  return ["Questions", "Read won totals", "Read open totals", "Totals read"];
+});
+
 // ---- Any system (spec 0043): the Ziffr half only, with yellow notes on the canvas that say what each part is for ----
 const ANY = {
   key: "any", id: "any", system: "any", label: "Any system", file: "any-feed.json", guide: "any-feed.md",
@@ -834,7 +868,7 @@ const attioForecast = () => {
 };
 
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ANY];
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, ANY];
 
 export function generate() {
   const [todo, google, asana] = SYSTEMS_LIST;
@@ -846,7 +880,7 @@ export function generate() {
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
   const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),

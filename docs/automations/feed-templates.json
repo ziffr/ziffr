@@ -107,6 +107,14 @@
       "needs": "An Attio API key that can read records and the object configuration, and nothing else, and a Feed set to State in Ziffr."
     },
     {
+      "id": "zoho-forecast",
+      "label": "Zoho CRM forecast",
+      "file": "zoho-forecast-feed.json",
+      "guide": "zoho-forecast-feed.md",
+      "reads": "Deal totals, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
+      "needs": "A Zoho CRM user who may read all deals and a Zoho OAuth2 credential in n8n (scopes ZohoCRM.coql.READ and ZohoCRM.modules.deals.READ)."
+    },
+    {
       "id": "any",
       "label": "Any system",
       "file": "any-feed.json",

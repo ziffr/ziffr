@@ -22,6 +22,7 @@ import hubspotForecastFeed from "../../../docs/automations/hubspot-forecast-feed
 import salesforceForecastFeed from "../../../docs/automations/salesforce-forecast-feed.json";
 import pipedriveForecastFeed from "../../../docs/automations/pipedrive-forecast-feed.json";
 import attioForecastFeed from "../../../docs/automations/attio-forecast-feed.json";
+import zohoForecastFeed from "../../../docs/automations/zoho-forecast-feed.json";
 import index from "../../../docs/automations/feed-templates.json";
 import { MAKE_TEMPLATES, makeFeedBlueprint, type MakeTemplateInfo } from "./make-blueprint";
 import { audit } from "./audit-log";
@@ -50,6 +51,7 @@ const WORKFLOWS: Record<string, Workflow> = {
   "hubspot-forecast-feed.json": hubspotForecastFeed as unknown as Workflow,
   "salesforce-forecast-feed.json": salesforceForecastFeed as unknown as Workflow,
   "pipedrive-forecast-feed.json": pipedriveForecastFeed as unknown as Workflow,
+  "zoho-forecast-feed.json": zohoForecastFeed as unknown as Workflow,
   "any-feed.json": anyFeed as unknown as Workflow,
   "attio-forecast-feed.json": attioForecastFeed as unknown as Workflow,
 };
