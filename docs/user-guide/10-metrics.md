@@ -473,7 +473,7 @@ Where one of these periods has a [Value Note](#value-notes), the table has a **N
 
 A Derived Metric and a [Total](#adding-up-metrics-a-total) have no values sent to them, so they have no such table. Where a period of theirs has a note, or you may write one, **Latest values** lists the last 12 periods with their value and note instead. If you submit values for the Metric on the web form, **Paste history** beside the heading opens [Paste values](#paste-values-from-a-spreadsheet) for this Metric.
 
-**Questions and tasks** lists every **Action** on this Metric that you may read, with its status (**Open**, **Answered**, **Done** for a finished task, or **Closed**), its period and its **Assignee**. Click one to open its Thread. With none yet, the tab reminds you to click a point on the chart.
+**Questions and tasks** lists every **Action** on this Metric that you may read, with its status (**Open**, **Answered**, **Done** for a finished task, or **Closed**), its period and its **Assignee**. Click a row (or move to it with Tab and press Enter) to open its Thread right there: who asked whom, every reply with its author and time, "via" and a name where it came through a Webhook or a key, and any proposed figure. If you asked, are the Assignee or own the Metric, you can reply in the same place while the question or task is not closed. **Open the question page** (for a task, **Open the task page**) under it leads to everything else, such as accepting a proposed figure, marking a task done or closing. With none yet, the tab reminds you to click a point on the chart.
 
 ### A period's page
 

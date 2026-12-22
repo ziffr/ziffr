@@ -37,6 +37,7 @@ const READS: readonly string[] = [
   "actions:simulateMessage",
   "setup/actions:readSetupSteps",
   "canvas-actions:getHistory",
+  "canvas-actions:readThread",
   "canvas-actions:offeredPick",
   "canvas-actions:metricsWithBreakdown",
   "canvas-actions:peopleWhoSee",

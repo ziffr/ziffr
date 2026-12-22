@@ -457,6 +457,24 @@ export async function actionThread(actor: Actor, id: number) {
   return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, late, chart, messages: thread, deliveries: deliveries ?? [], externalLinks };
 }
 
+/** What a list of Questions and tasks shows when one is opened in place (GLOSSARY: Action, Thread). Null when the actor may
+ * not read the Action. */
+export async function actionThreadLines(actor: Actor, id: number) {
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  // Security: who may read it, and what is held back from them, is exactly what the Action's page decides (actionThread);
+  // only these fields go on to the browser, none of the value, chart, Deliveries or external links.
+  const found = await actionThread(actor, id);
+  if (!found) return null;
+  const { action: a, metric } = found;
+  return {
+    status: a.status, kind: a.kind, askerId: a.asker_id, assigneeId: a.assignee_id, createdAt: a.created_at,
+    // Whether the reply field is offered, as on the Action's page; the core checks again when the reply is sent.
+    mayReply: a.status !== "closed" && [a.asker_id, a.assignee_id, metric?.owner_id].includes(actor.personId),
+    unit: metric ? { decimals: metric.decimals, unit: metric.unit, unit_position: metric.unit_position } : null,
+    messages: (found.messages as ThreadMessage[]).map((m) => ({ id: m.id, authorId: m.author_id, body: m.body, createdAt: m.created_at, via: m.via ?? null, correction: m.correction_value === null ? null : { value: Number(m.correction_value), status: m.correction_status, apply: m.correction_apply ?? null } })),
+  };
+}
+
 // A Thread's messages without the rows a late value keeps until it is accepted: no page shows them.
 function withoutKeptRows<T extends object>(messages: T[]): T[] {
   return messages.map((m) => ({ ...m, correction_rows: undefined }));
