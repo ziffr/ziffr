@@ -99,11 +99,16 @@ export type FlowNode = {
  * `truncated`: the search stopped early, so there is more than that. */
 export type MetricFlow = { nodes: FlowNode[]; edges: { from: string; to: string }[]; more: number; left: FlowNode[]; truncated?: true };
 
-/** A box as it is cut, still carrying its gathering key. */
-export type CutNode = Omit<FlowNode, "id"> & { key: string };
+/** A box as it is cut, still carrying its gathering key, and, for a half of a split box, the key of the box it was split from. */
+export type CutNode = Omit<FlowNode, "id"> & { key: string; of?: string };
+
+/** The boxes behind a box, each with its count, so that two halves of one are not counted twice. */
+const originals = (box: CutNode) => new Map([[box.of ?? box.key, box.count]]);
+const total = (counts: Map<string, number>) => [...counts.values()].reduce((sum, n) => sum + n, 0);
 
 /** Puts unseen boxes of one kind with the same lines into one box with a count, until nothing more merges. */
 export function collapseUnseen(nodes: CutNode[], edges: [string, string][]): { nodes: CutNode[]; edges: [string, string][] } {
+  const behind = new Map(nodes.map((n) => [n.key, originals(n)]));
   for (;;) {
     const into = new Map<string, string>();
     const first = new Map<string, CutNode>();
@@ -116,7 +121,9 @@ export function collapseUnseen(nodes: CutNode[], edges: [string, string][]): { n
       const like = JSON.stringify([n.column, n.step, n.kind, n.elsewhere, n.workspaceName, before.get(n.key)?.sort() ?? [], after.get(n.key)?.sort() ?? []]);
       const kept = first.get(like);
       if (!kept) { first.set(like, n); continue; }
-      kept.count += n.count;
+      const counts = behind.get(kept.key)!;
+      for (const [of, count] of behind.get(n.key)!) counts.set(of, count);
+      kept.count = total(counts);
       into.set(n.key, kept.key);
     }
     if (!into.size) return { nodes, edges };
@@ -160,7 +167,7 @@ export function splitByTold(nodes: CutNode[], edges: [string, string][], crossed
       const line: [string, string] = [half(from, side), half(to, through(from, to, side))];
       lines.set(line.join(">"), { line, offers: crossed.get(`${from}>${to}`) });
     }
-  const halves = nodes.flatMap((n) => (split.has(n.key) ? [...sides.get(n.key)!].map((side) => ({ ...n, key: half(n.key, side) })) : [{ ...n }]));
+  const halves = nodes.flatMap((n) => (split.has(n.key) ? [...sides.get(n.key)!].map((side) => ({ ...n, key: half(n.key, side), of: n.key })) : [{ ...n }]));
   const byKey = new Map(halves.map((n) => [n.key, n]));
   // The Offers into its Workspace behind each box's lines: a line that carries an Offered Metric has its own, a line inside a
   // Workspace hands on what led to its source. An Offer's own box lies in another Workspace and takes nothing over.
@@ -203,6 +210,7 @@ export function splitByTold(nodes: CutNode[], edges: [string, string][], crossed
 const numbered = (box: CutNode, id: string): FlowNode => {
   const n: Omit<CutNode, "key"> & { key?: string } = { ...box };
   delete n.key;
+  delete n.of;
   return { id, ...n };
 };
 
@@ -215,11 +223,16 @@ function shuffle<T>(list: T[]): T[] {
  * Workspace. Nothing about its order or its ids comes from the database. */
 function leftOut(boxes: CutNode[]): FlowNode[] {
   const grouped = new Map<string, CutNode>();
+  const behind = new Map<string, Map<string, number>>();
   for (const box of boxes.filter((b) => b.unseen)) {
     const like = JSON.stringify([box.column, box.kind, box.elsewhere ?? false, box.workspaceName ?? ""]);
     const kept = grouped.get(like);
-    if (kept) kept.count += box.count;
-    else {
+    if (kept) {
+      const counts = behind.get(like)!;
+      for (const [of, count] of originals(box)) counts.set(of, count);
+      kept.count = total(counts);
+    } else {
+      behind.set(like, originals(box));
       const first = { ...box };
       delete first.step;
       grouped.set(like, first);
@@ -333,7 +346,7 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   const own = (n: GatheredNode) => n.workspaceId === ws;
 
   // Offers: a target is named only to those the Offers list names it to, and never to a key: not on its box, nor on the boxes there.
-  const offers = sight.forKey ? new Map<string, string>() : await offerTargetsTold(actor, graph.nodes.flatMap((n) => (n.kind === "offer" ? [n.ref as string] : [])), { metrics, seen });
+  const offers = sight.forKey ? new Map<string, string>() : await offerTargetsTold(actor, [...graph.nodes.flatMap((n) => (n.kind === "offer" ? [n.ref as string] : [])), ...graph.upstream.flatMap((l) => l.offer ?? [])], { metrics, seen });
   // Offered inputs: named, with their Workspace, to whoever is served the offered number.
   // Never read for a key: the number it would name belongs to another Workspace.
   const elsewhere = sight.forKey ? [] : [...graph.nodes, ...graph.far].filter((n) => n.kind === "metric" && n.column === 1 && !own(n)).map((n) => n.ref as number);
@@ -417,6 +430,21 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     edges = edges.filter(([a]) => !gone.has(a));
   }
 
+  // A line up that takes a Metric of this Workspace into another says it was offered there, so it needs that Offer told. A Metric
+  // that then no longer leads to the centre goes too, from the chart and from the list: standing there would say the same.
+  const untold = new Set(graph.upstream.filter((l) => l.offer && !offers.has(l.offer)).map((l) => `${l.from}>${l.to}`));
+  const unled = new Set<string>();
+  if (untold.size) {
+    const reached = new Set([`metric:${centre.id}`]);
+    for (let size = 0; size !== reached.size; ) {
+      size = reached.size;
+      for (const l of graph.upstream) if (reached.has(l.to) && !untold.has(`${l.from}>${l.to}`)) reached.add(l.from);
+    }
+    for (const l of graph.upstream) if (!reached.has(l.from)) unled.add(l.from);
+    edges = edges.filter(([a, b]) => !untold.has(`${a}>${b}`));
+  }
+  const led = (n: GatheredNode) => !(n.column === 1 && unled.has(n.key));
+
   // The one cut of a gathered thing, drawn or only listed.
   const cutOne = (n: GatheredNode): CutNode => {
     const shown = show(n);
@@ -425,7 +453,7 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     return { key: n.key, kind: n.kind, column: n.column, ...(n.step === undefined ? {} : { step: n.step }), count: 1, ...away, ...(shown ?? { unseen: true as const }) };
   };
   // Another person's Analysis Canvas is their private working set: no box at all, not even a grey one.
-  const nodes = graph.nodes.filter((n) => !gone.has(n.key) && !(n.kind === "analysis-canvas" && !(own(n) && n.personId === me))).map(cutOne);
+  const nodes = graph.nodes.filter((n) => !gone.has(n.key) && led(n) && !(n.kind === "analysis-canvas" && !(own(n) && n.personId === me))).map(cutOne);
   const kept = new Set(nodes.map((n) => n.key));
   edges = edges.filter(([a, b]) => kept.has(a) && kept.has(b));
 
@@ -438,7 +466,9 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
 
   const split = splitByTold(nodes, edges, graph.crossed, offers);
   const collapsed = collapseUnseen(split.nodes, split.edges);
-  return { ...boundFlow(collapsed.nodes, collapsed.edges, [...graph.far.map(cutOne), ...split.past]), ...(graph.truncated ? { truncated: true as const } : {}) };
+  // Past the last step only Metrics are ever listed, without a Workspace: anything more would say there is a shorter way there.
+  const past = split.past.filter((n) => n.kind === "metric").map((n) => { const box = { ...n }; delete box.workspaceName; return box; });
+  return { ...boundFlow(collapsed.nodes, collapsed.edges, [...graph.far.filter(led).map(cutOne), ...past]), ...(graph.truncated ? { truncated: true as const } : {}) };
 }
 
 const STRUCTURE_REFUSED = "Only an Organisation Admin may do that.";

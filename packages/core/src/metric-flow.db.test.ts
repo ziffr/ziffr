@@ -499,8 +499,9 @@ describe("what a cut must not give away", () => {
     await insert("widgets", { owner_id: there, dashboard_id: s.targetDashboard, workspace_id: s.target, template: "line", metric_ids: [third.id] });
     const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
     for (const n of flow.nodes) expect(n.step ?? 0).toBeLessThanOrEqual(FLOW_STEPS);
-    expect(flow.left.map((n) => [n.kind, n.count, n.workspaceName]).sort()).toEqual([["dashboard", 1, "Company"], ["metric", 1, "Company"]]);
-    expect(flow.more).toBe(2);
+    // Only the Metric, and with no Workspace: the Dashboard it feeds would say there is a shorter way there.
+    expect(flow.left.map((n) => [n.kind, n.count, n.workspaceName])).toEqual([["metric", 1, undefined]]);
+    expect(flow.more).toBe(1);
   });
 
   it("names a box by the lines drawn into it, whatever a Tag widget beside them matches", async () => {
@@ -517,6 +518,43 @@ describe("what a cut must not give away", () => {
     const from = flow.nodes.find((n) => n.name === "Secret forecast")!.id;
     const boards = of(flow, "dashboard").filter((n) => flow.edges.some((e) => e.from === from && e.to === n.id));
     expect(boards).toEqual([expect.objectContaining({ unseen: true, count: 1, workspaceName: "Company" })]);
+  });
+
+  it("draws no line up from this Workspace into an Offer the person is not told about", async () => {
+    const s = await setup();
+    // Company reads the centre and offers the result back, where X reads it.
+    const there = await ownerOf(s.target);
+    const middle = await made(s.target, there, [{ id: s.centre.id, offer: s.offer }]);
+    await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", s.src.id));
+    const back = await offered(s, s.target, s.src.id, middle.id, there);
+    const x = await made(s.src.id, s.owner, [{ id: middle.id, offer: back }]);
+    await s.src.share(x.id, s.member);
+    const flow = await metricFlow(s.actor(s.member, "member"), x.id);
+    expect(of(flow, "metric")).toHaveLength(2);
+    expect(JSON.stringify(flow)).not.toContain("Pipeline");
+    // The Owner is told of the Offer, and the centre's own chart still shows what reads it.
+    const owned = await metricFlow(s.actor(s.owner, "owner"), x.id);
+    expect(of(owned, "metric").map((n) => n.name)).toContain("Pipeline");
+    const down = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const centre = down.nodes.find((n) => n.name === "Pipeline")!.id;
+    expect(down.edges.some((e) => e.from === centre && down.nodes.some((n) => n.id === e.to && n.kind === "metric" && n.elsewhere))).toBe(true);
+  });
+
+  it("counts a split box once where its copies are merged again", async () => {
+    const s = await setup();
+    const { there, both } = await joined(s);
+    await must(db().from("workspaces").update({ accepts_offers: true }).eq("id", s.src.id));
+    const back = await offered(s, s.target, s.src.id, both.id, there);
+    // A Metric the Member sees, reached by both ways in, on a Dashboard they do not see.
+    const x = await made(s.src.id, s.owner, [{ id: both.id, offer: back }]);
+    await s.src.patchMetric(x.id, { name: "Read back" });
+    await s.src.share(x.id, s.member);
+    const board = await insert("dashboards", { name: "Own board", owner_id: s.owner, workspace_id: s.src.id });
+    await insert("widgets", { owner_id: s.owner, dashboard_id: board, workspace_id: s.src.id, template: "line", metric_ids: [x.id] });
+    const flow = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    const from = flow.nodes.find((n) => n.name === "Read back")!.id;
+    const boards = of(flow, "dashboard").filter((n) => flow.edges.some((e) => e.from === from && e.to === n.id));
+    expect(boards).toEqual([expect.objectContaining({ unseen: true, count: 1 })]);
   });
 
   it("does not show an Offer nobody stands behind any more, and writes nothing", async () => {

@@ -60,6 +60,8 @@ export type Gathered = {
   byMatch: Map<number, number[]>;
   /** The lines (`from>to`) that carry an Offered Metric into another Workspace, with the Offers behind each. */
   crossed: Map<string, string[]>;
+  /** Every line of the walk up, also past `FLOW_STEPS`. `offer` is set where it takes a Metric of the looked-at Workspace into another. */
+  upstream: { from: string; to: string; offer?: string }[];
 };
 
 type Row = Record<string, unknown>;
@@ -146,23 +148,25 @@ export async function gatherFlow(metricId: number, personId?: string): Promise<G
   // Comes from: the Metrics it is calculated from, one step at a time.
   const up: { ws: string; m: Metric; step: number }[] = [{ ws: who.workspaceId, m: centre, step: 0 }];
   const seenUp = new Set([centre.id]);
+  const upstream: Gathered["upstream"] = [];
   for (let i = 0; i < up.length; i++) {
     const { ws, m, step } = up[i];
     if (!m.formula) continue;
     const own = await metricsOf(ws);
-    const inputs: { ws: string; m: Metric }[] = formulaInputs(m.formula).flatMap((slug) => own.filter((x) => x.slug === slug).map((x) => ({ ws, m: x })));
+    const inputs: { ws: string; m: Metric; offer?: string }[] = formulaInputs(m.formula).flatMap((slug) => own.filter((x) => x.slug === slug).map((x) => ({ ws, m: x })));
     for (const offered of offeredInputIds(m.formula)) {
       const entry = (taken.get(m.id) ?? []).find((e) => e.metric === offered);
       const offer = offers.find((o) => o.id === entry?.offer && o.target_workspace_id === ws && o.metric_id === offered);
       if (!offer) continue;
       const source = offer.source_workspace_id as string;
       const x = (await metricsOf(source)).find((c) => c.id === offered);
-      if (x) inputs.push({ ws: source, m: x });
+      if (x) inputs.push({ ws: source, m: x, ...(source === who.workspaceId && ws !== source ? { offer: offer.id as string } : {}) });
     }
     for (const input of inputs) {
       const known = seenUp.has(input.m.id);
       if (!known) seenUp.add(input.m.id);
       if (step + 1 > FLOW_WALK) { if (!known) truncated = true; continue; }
+      upstream.push({ from: `metric:${input.m.id}`, to: `metric:${m.id}`, ...(input.offer ? { offer: input.offer } : {}) });
       if (step + 1 > FLOW_STEPS) { if (!known) { beyond++; keepFar(input, 1, step + 1); } }
       else {
         if (!add({ key: `metric:${input.m.id}`, kind: "metric", column: 1, workspaceId: input.ws, ref: input.m.id, step: step + 1 })) continue;
@@ -207,7 +211,7 @@ export async function gatherFlow(metricId: number, personId?: string): Promise<G
     const behind = offersOf(from.workspaceId, from.ref as number).filter((o) => o.target_workspace_id === to.workspaceId);
     if (behind.length) crossed.set(`${a}>${b}`, behind.map((o) => o.id as string));
   }
-  return { crossed, nodes: [...nodes.values()], edges: lines, far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
+  return { crossed, upstream, nodes: [...nodes.values()], edges: lines, far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
 }
 
 /** Adds a box, or null when the gathering is full. */
