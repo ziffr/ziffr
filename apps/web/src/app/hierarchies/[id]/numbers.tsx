@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { addNumber, changeItemAccess, changeNumber, dropNumber } from "@/app/hierarchy-actions";
+import { addNumber, bringBackNumber, changeItemAccess, changeNumber, dropNumber } from "@/app/hierarchy-actions";
 import { PHONE_BUTTON, PHONE_BUTTON_SM } from "@/app/setup/phone";
 import { isActionError } from "@/lib/action-error";
 
@@ -84,7 +84,7 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
       )}
       {open === "remove" && (
         <div className="space-y-3">
-          <p>Remove {n.name} from every item? Its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. You cannot undo this here.</p>
+          <p>Remove {n.name} from every item? Its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. You can bring it back later.</p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="destructive" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(() => dropNumber({ hierarchyId, numberId: n.id }), () => setOpen(null))}>Remove the number</Button>
@@ -96,8 +96,28 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
   );
 }
 
+/** The numbers taken off the Hierarchy, each with the way back. */
+function Removed({ hierarchyId, removed, canRestore }: { hierarchyId: string; removed: { id: string; name: string }[]; canRestore: boolean }) {
+  const { error, pending, run } = useChange();
+  if (!removed.length) return null;
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="font-medium">Removed numbers</p>
+      <ul className="divide-y">
+        {removed.map((n) => (
+          <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span className="min-w-0 break-words">{n.name}</span>
+            {canRestore && <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} aria-label={`Bring back ${n.name}`} onClick={() => run(() => bringBackNumber({ hierarchyId, numberId: n.id }))}>Bring back</Button>}
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+    </div>
+  );
+}
+
 /** The numbers attached to the Hierarchy, and the form for another one. */
-export function NumbersCard({ hierarchyId, numbers, canAdd }: { hierarchyId: string; numbers: Num[]; canAdd: boolean }) {
+export function NumbersCard({ hierarchyId, numbers, removed, canAdd }: { hierarchyId: string; numbers: Num[]; removed: { id: string; name: string }[]; canAdd: boolean }) {
   const [name, setName] = useState("");
   const [rule, setRule] = useState<string>("added_up");
   const [period, setPeriod] = useState<string>("month");
@@ -115,6 +135,7 @@ export function NumbersCard({ hierarchyId, numbers, canAdd }: { hierarchyId: str
               {numbers.map((n) => <NumberRow key={n.id} hierarchyId={hierarchyId} number={n} canChange={canAdd} />)}
             </ul>
           )}
+        <Removed hierarchyId={hierarchyId} removed={removed} canRestore={canAdd && numbers.length < 10} />
         {canAdd && numbers.length < 10 && (
           <>
             <div className="space-y-1">

@@ -11,18 +11,19 @@ import { isDemo } from "@/lib/auth";
 import { currentActor } from "@/lib/viewer";
 import { Refused } from "@ziffr/core/actor";
 import { featureAccess } from "@ziffr/core/feature-access";
-import { accessChoices, getHierarchy, hierarchyPeople, listItemAccess, listNumbers, mayUseHierarchies, monthOf, treeIn } from "@ziffr/ee-hierarchies";
+import { accessChoices, getHierarchy, hierarchyPeople, listItemAccess, listNumbers, listRemovedNumbers, mayUseHierarchies, monthOf, treeIn } from "@ziffr/ee-hierarchies";
 import { ChangeTree } from "./change";
 import { AccessCard, NumbersCard } from "./numbers";
 
 export default async function HierarchyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ month?: string }> }) {
   const [demo, actor, { id }, query] = await Promise.all([isDemo(), currentActor(), params, searchParams]);
   if (demo || !mayUseHierarchies(actor)) notFound();
-  const [h, people, access, numbers, grants, choices] = await Promise.all([
+  const [h, people, access, numbers, removed, grants, choices] = await Promise.all([
     getHierarchy(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     hierarchyPeople(actor),
     featureAccess(actor, "hierarchies"),
     listNumbers(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
+    listRemovedNumbers(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     listItemAccess(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     accessChoices(actor),
   ]);
@@ -55,7 +56,7 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
             )}
         </CardContent>
       </Card>
-      <NumbersCard hierarchyId={h.id} numbers={numbers} canAdd={access.value !== false} />
+      <NumbersCard hierarchyId={h.id} numbers={numbers} removed={removed} canAdd={access.value !== false} />
       <AccessCard hierarchyId={h.id} items={h.items.map((i) => ({ id: i.id, name: i.name }))} grants={grants} people={choices.people} groups={choices.groups} canGive={access.value !== false} />
       {access.value !== false && (
         <ChangeTree

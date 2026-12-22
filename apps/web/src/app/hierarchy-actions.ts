@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
-import { addItem, attachNumber, createHierarchy, editNumber, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, type TreeInput } from "@ziffr/ee-hierarchies";
+import { addItem, attachNumber, createHierarchy, editNumber, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, type TreeInput } from "@ziffr/ee-hierarchies";
 
 /** What the file would make, without making anything. */
 export async function previewTree(input: TreeInput) {
@@ -55,6 +55,15 @@ export async function changeNumber(input: { hierarchyId: string; numberId: strin
 export async function dropNumber(input: { hierarchyId: string; numberId: string }) {
   return attempt(async () => {
     await removeNumber(await currentActor(), input);
+    revalidatePath(`/hierarchies/${input.hierarchyId}`);
+    return { done: true };
+  });
+}
+
+/** Brings a removed number back, with the values it had. */
+export async function bringBackNumber(input: { hierarchyId: string; numberId: string }) {
+  return attempt(async () => {
+    await restoreNumber(await currentActor(), input);
     revalidatePath(`/hierarchies/${input.hierarchyId}`);
     return { done: true };
   });

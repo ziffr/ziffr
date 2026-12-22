@@ -1,6 +1,6 @@
 // Numbers and Item Access against the database (GLOSSARY: Hierarchy cell, Item Access; spec 0131): who sees which cells,
 // that nothing above or beside the item is seen, that cells are shared no other way and count against no limit.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { getShares, visibleMetricIds } from "@ziffr/core/access";
 import { cellValueHidden } from "@ziffr/core/cell-sight";
@@ -10,14 +10,28 @@ import { approve, onValue, sendBack, valueOutlook } from "@ziffr/core/workflow-e
 import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { accessWays } from "@ziffr/core/access-ways";
 import { db } from "@ziffr/core/db";
+import { combinedForm } from "@ziffr/core/combined-form";
+import { withFormLink } from "@ziffr/core/internal/delivery-send";
+import { askForMissingValues } from "@ziffr/core/questions";
 import { assertOutsidersMayReceive } from "@ziffr/core/derived-offered";
 import { share, shareWithGroup } from "@ziffr/core/sharing";
 import { submitValue } from "@ziffr/core/submissions";
-import { workspace } from "@ziffr/core/test/db-fixtures";
+import { opened, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { visibleMetricIdsFrom } from "@ziffr/core/visibility";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { addItem, createHierarchy, getHierarchy, moveItem, previewHierarchy } from "./hierarchies";
-import { attachNumber, editNumber, giveItemAccess, listItemAccess, listNumbers, removeItemAccess, removeNumber } from "./numbers";
+import { attachNumber, editNumber, giveItemAccess, listItemAccess, listNumbers, listRemovedNumbers, removeItemAccess, removeNumber, restoreNumber } from "./numbers";
+
+vi.mock("@ziffr/core/combined-switch", () => ({ combinedPromptsOn: () => true }));
+
+const failing = vi.hoisted(() => ({ cells: false }));
+vi.mock("@ziffr/core/hierarchy-cells", async (original) => {
+  const real = await original<typeof import("@ziffr/core/hierarchy-cells")>();
+  return { ...real, createMissingCells: async (...args: Parameters<typeof real.createMissingCells>) => {
+    if (failing.cells) throw new Error("no cells today");
+    return real.createMissingCells(...args);
+  } };
+});
 
 type Ws = Awaited<ReturnType<typeof workspace>>;
 let ws: Ws, other: Ws, owner: Actor, member: Actor, guest: Actor, hierarchy: string, sales: string;
@@ -226,6 +240,73 @@ describe("what a cell gives away", () => {
   });
 });
 
+describe("a value nobody named can see", () => {
+  const quiet = { notifyCorrection: async () => {}, afterValue: async () => [] };
+
+  it("moves on when an Approver is given access, at the step it stopped at", async () => {
+    const cell = await cellOf("Nordics");
+    const [first, second, submitter] = [await ws.person("member"), await ws.person("member"), await ws.person("member")];
+    const access = (who: string, on: boolean) => (on ? giveItemAccess : removeItemAccess)(owner, { itemId: items.get("Nordics"), personId: who });
+    for (const p of [first, second]) await access(p, true);
+    const wf = await saveWorkflow(owner, null, "Two", { steps: [{ type: "approve", id: "approve-step-cccc", approvers: [first, second], values: "every" }, { type: "publish", lock: true }] } as never);
+    await setMetricWorkflow(owner, cell, wf);
+    await access(second, false);
+    const code = await ws.token(cell, submitter);
+    await submitValue({ source: "web_form", sender: code, text: "12" }, quiet);
+    const form = await submissionForm(code);
+    const period = form && "period" in form ? String(form.period) : "";
+    await onValue(cell, period, submitter);
+    const tasks = async () => (await db().from("actions").select("id, assignee_id").eq("metric_id", cell).eq("purpose", "approval").eq("status", "open").throwOnError()).data!;
+    const state = async () => (await db().from("period_states").select("state, approval_step, approval_action_id").eq("metric_id", cell).eq("period_start", period).single().throwOnError()).data!;
+    await approve(ws.id, (await tasks())[0]!.id, first);
+    expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
+    expect(await tasks()).toEqual([]);
+
+    // Access for someone who is no Approver moves nothing.
+    await access(await ws.person("member"), true);
+    expect(await tasks()).toEqual([]);
+
+    await access(second, true);
+    expect((await tasks()).map((t) => t.assignee_id)).toEqual([second]);
+    expect(await state()).toMatchObject({ state: "approval", approval_step: 1 });
+    await approve(ws.id, (await tasks())[0]!.id, second);
+    expect((await state()).state).not.toBe("approval");
+    await setMetricWorkflow(owner, cell, null);
+  });
+
+  it("does not show a sender without access what stands in the combined form", async () => {
+    const sender = await ws.person("member", { email: `blind-${Math.random().toString(36).slice(2, 10)}@example.test` });
+    const [cell, beside] = [await cellOf("Germany"), await cellOf("Group")];
+    for (const c of [cell, beside]) await ws.token(c, sender);
+    await askForMissingValues(owner);
+    const [delivery] = await opened("deliveries", ws.id, await rowsOf("deliveries", { workspace_id: ws.id, recipient_id: sender }));
+    const text = await withFormLink(String(delivery!.body), { id: Number(delivery!.id), workspace_id: ws.id, form_token_id: null, combined: true }, "https://ziffr.example.test");
+    const link = /\/submit\/all\/([A-Za-z0-9_-]{43})/.exec(text)![1]!;
+    await submitValue({ source: "web_form", sender: await ws.token(cell, owner.personId!), text: "4711" }, quiet);
+    const blind = JSON.stringify((await combinedForm(link))!.rows);
+    expect(blind).toContain("a value");
+    expect(blind).not.toMatch(/4[,. ']?711/);
+    await giveItemAccess(owner, { itemId: items.get("Germany"), personId: sender });
+    expect(JSON.stringify((await combinedForm(link))!.rows)).toMatch(/4[,. ']?711/);
+  });
+});
+
+describe("adding an item when its numbers cannot be made", () => {
+  it("says so and still records that the item was added", async () => {
+    const added0 = async () => (await db().from("audit_events").select("kind").eq("workspace_id", ws.id).eq("kind", "hierarchy.item_added").throwOnError()).data!.length;
+    const before = await added0();
+    failing.cells = true;
+    try {
+      await expect(addItem(owner, { hierarchyId: hierarchy, version: (await getHierarchy(owner, hierarchy)).version, from: "2026-01", name: "Poland", parentId: items.get("Nordics") })).rejects.toThrow("not every number");
+    } finally {
+      failing.cells = false;
+    }
+    const added = (await getHierarchy(owner, hierarchy)).items.find((i) => i.name === "Poland")!;
+    expect(await added0()).toBe(before + 1);
+    items.set("Poland", added.id);
+  });
+});
+
 describe("changing and removing a number", () => {
   it("renames every cell, holds the period once a value is there, and keeps values on removal", async () => {
     const input = { hierarchyId: hierarchy, numberId: sales, name: "Turnover", rule: "own", unit: "EUR", period: "month" };
@@ -241,7 +322,20 @@ describe("changing and removing a number", () => {
     expect(await listNumbers(owner, hierarchy)).toEqual([]);
     expect((await db().from("observations").select("id").eq("workspace_id", ws.id).throwOnError()).data).toHaveLength(before);
     expect((await getMetrics(ws.id)).filter((m) => m.hierarchy_item_id).every((m) => m.archived_at)).toBe(true);
-    // The name is free again, and its cells are new ones.
+    // Brought back: the same cells with their values, and one for an item added meanwhile.
+    expect((await listRemovedNumbers(owner, hierarchy)).map((n) => n.name)).toEqual(["Turnover"]);
+    await expect(restoreNumber(member, input)).rejects.toThrow(Forbidden);
+    await restoreNumber(owner, input);
+    expect((await listNumbers(owner, hierarchy)).map((n) => n.id)).toEqual([sales]);
+    expect(await listRemovedNumbers(owner, hierarchy)).toEqual([]);
+    const back = (await getMetrics(ws.id)).filter((m) => m.hierarchy_item_id);
+    expect(back.some((m) => m.archived_at)).toBe(false);
+    expect(back.map((m) => m.id)).toEqual(expect.arrayContaining(cells.map((m) => m.id)));
+    await expect(restoreNumber(owner, input)).rejects.toThrow("not found");
+
+    // Its name may be taken while it is away; then it stays away.
+    await removeNumber(owner, input);
     await attachNumber(owner, { hierarchyId: hierarchy, name: "Turnover", rule: "own" });
+    await expect(restoreNumber(owner, input)).rejects.toThrow("already a number");
   });
 });

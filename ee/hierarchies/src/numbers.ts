@@ -8,13 +8,14 @@ import { getGroups } from "@ziffr/core/access";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
-import { archiveCells, createMissingCells, numberHoldsValues, rewriteCells } from "@ziffr/core/hierarchy-cells";
+import { archiveCells, createMissingCells, numberHoldsValues, restoreCells, rewriteCells } from "@ziffr/core/hierarchy-cells";
 import { AGGREGATIONS, FORMATS, PERIODS, POLARITIES } from "@ziffr/core/metric-choices";
 import { otherNameKey } from "@ziffr/core/other-names";
 import { scaleFromChoice } from "@ziffr/core/rating-scale";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 import { peopleIn } from "@ziffr/core/submissions";
 import { UNIT_POSITIONS } from "@ziffr/core/units";
+import { resumeCellApprovals } from "@ziffr/core/workflow-engine";
 import { NOT_FOUND, assertAdmin, record } from "./hierarchies";
 import { HIERARCHY_LIMITS, hierarchyName } from "./tree";
 
@@ -124,6 +125,39 @@ export async function removeNumber(actor: Actor, input: { hierarchyId: unknown; 
   await record(actor, "hierarchy.number_removed", { hierarchy: hierarchyId, number: number.id });
 }
 
+/** The numbers taken off a Hierarchy, which can be brought back, the latest first. Owners and Admins only. */
+export async function listRemovedNumbers(actor: Actor, hierarchyId: unknown): Promise<{ id: string; name: string }[]> {
+  const id = await assertHierarchy(actor, hierarchyId);
+  const { data } = await db().from("hierarchy_numbers").select("id, name").eq("workspace_id", actor.workspaceId).eq("hierarchy_id", id).not("removed_at", "is", null).order("removed_at", { ascending: false }).limit(100).throwOnError();
+  return ((await openRows("hierarchy_numbers", actor.workspaceId, data)) as { id: string; name: string }[]).map((n) => ({ id: n.id, name: n.name }));
+}
+
+/** Brings a removed number back with the cells and values it had, and makes cells for items added since. Refused while
+ * ten numbers are attached or another has its name. Owners and Admins only. */
+export async function restoreNumber(actor: Actor, input: { hierarchyId: unknown; numberId: unknown }): Promise<void> {
+  const removed = await listRemovedNumbers(actor, input.hierarchyId);
+  const hierarchyId = input.hierarchyId as string;
+  await assertFeature(actor, "hierarchies");
+  const number = removed.find((n) => n.id === input.numberId);
+  if (!number) throw new Refused("That number was not found.");
+  const numbers = await numberRows(actor.workspaceId, hierarchyId);
+  if (numbers.length >= HIERARCHY_LIMITS.numbers) throw new Refused(TOO_MANY);
+  if (numbers.some((n) => otherNameKey(n.name) === otherNameKey(number.name))) throw new Refused(`There is already a number called ${number.name}. Change its name first.`);
+  const mark = (at: string | null) => db().from("hierarchy_numbers").update({ removed_at: at }).eq("workspace_id", actor.workspaceId).eq("id", number.id);
+  const { error } = await mark(null);
+  if (error?.code === "ZF4H5") throw new Refused(TOO_MANY);
+  if (error) throw error;
+  try {
+    await restoreCells(actor, number.id);
+  } catch (e) {
+    // Back on the list of removed numbers, so that it can be tried again.
+    await mark(new Date().toISOString()).throwOnError();
+    throw e;
+  }
+  await record(actor, "hierarchy.number_restored", { hierarchy: hierarchyId, number: number.id });
+  await createMissingCells(actor, hierarchyId);
+}
+
 /** The item, if it is one of this Workspace's. */
 async function assertItem(actor: Actor, id: unknown): Promise<{ id: string; hierarchyId: string }> {
   await assertAdmin(actor);
@@ -159,6 +193,8 @@ export async function giveItemAccess(actor: Actor, input: { itemId: unknown; per
   if (error?.code === "23505") return;
   if (error) throw error;
   await record(actor, "hierarchy.access_given", { hierarchy: item.hierarchyId, item: item.id, ..."user_id" in who ? { person: who.user_id } : { group: who.group_id } });
+  // A value that waited because no Approver saw its number: theirs to decide now. The access stands either way.
+  await resumeCellApprovals(actor.workspaceId).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
 }
 
 /** Takes access on an item away again. Access given on an item above still covers it. Owners and Admins only. */

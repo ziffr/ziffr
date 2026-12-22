@@ -84,6 +84,12 @@ export async function archiveCells(actor: Actor, numberId: string): Promise<void
   assertCells(actor);
   const ws = actor.workspaceId;
   const ids = (await cellsOf(ws, numberId)).filter((c) => !c.archived_at).map((c) => c.id);
+  // Written first, so that bringing the number back returns exactly these: a cell archived by itself stays archived.
+  const { data: number, error: unread } = await db().from("hierarchy_numbers").select("removed_cells").eq("workspace_id", ws).eq("id", numberId).maybeSingle();
+  if (unread) throw new Error("The Hierarchy could not be read.");
+  const removed = [...new Set([...((number?.removed_cells ?? []) as number[]).map(Number), ...ids])];
+  const { error: unwritten } = await db().from("hierarchy_numbers").update({ removed_cells: removed }).eq("workspace_id", ws).eq("id", numberId);
+  if (unwritten) throw new Error("The number could not be removed. Try again.");
   for (let from = 0; from < ids.length; from += BATCH) {
     const batch = ids.slice(from, from + BATCH);
     await stopWaiting(batch);
@@ -94,6 +100,22 @@ export async function archiveCells(actor: Actor, numberId: string): Promise<void
       await closeActions(ws, { metricId: id, statuses: ["open", "answered"] }, { type: "system" }, "metric_archived");
     }
   }
+}
+
+/** Brings back the cells that removing this number archived, with their values and history. A cell that was archived by
+ * itself before stays archived. Safe to run again. */
+export async function restoreCells(actor: Actor, numberId: string): Promise<void> {
+  assertCells(actor);
+  const ws = actor.workspaceId;
+  const { data, error } = await db().from("hierarchy_numbers").select("removed_cells").eq("workspace_id", ws).eq("id", numberId).maybeSingle();
+  if (error) throw new Error("The Hierarchy could not be read.");
+  const ids = ((data?.removed_cells ?? []) as number[]).map(Number);
+  for (let from = 0; from < ids.length; from += BATCH) {
+    const { error: failed } = await db().from("metrics").update({ archived_at: null, archived_by: null }).eq("workspace_id", ws).eq("hierarchy_number_id", numberId).in("id", ids.slice(from, from + BATCH));
+    if (failed) throw new Error("Not every item's number could be brought back. Try again.");
+  }
+  const { error: kept } = await db().from("hierarchy_numbers").update({ removed_cells: [] }).eq("workspace_id", ws).eq("id", numberId);
+  if (kept) throw new Error("The number could not be brought back. Try again.");
 }
 
 /** Makes every cell a Hierarchy is missing: each item that still holds a place from this month on, times each number. Safe to
