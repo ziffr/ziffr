@@ -29,12 +29,17 @@ import { audit } from "./audit-log";
 import { Forbidden, type Actor } from "./actor";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed } from "./feeds";
 import { editableMetric } from "./metrics";
+import { db } from "./db";
 
 /** What the picker shows of a template. */
 export type FeedTemplateInfo = { id: string; label: string; reads: string; needs: string; rows: boolean };
 
 type IndexEntry = { id: string; label: string; file: string; guide: string; reads: string; needs: string; rows?: boolean };
-type Node = { name: string; parameters: { assignments?: { assignments: { name: string; value: string }[] } } };
+type Node = {
+  name: string; type?: string; typeVersion?: number; position?: [number, number];
+  parameters: { assignments?: { assignments: { name: string; value: string }[] }; [key: string]: unknown };
+  credentials?: Record<string, { id: string | null; name: string }>;
+};
 type Workflow = { name: string; nodes: Node[] };
 
 /** The workflows this repository ships, by file; adding a template to the index needs a line here (a test says so). */
@@ -57,6 +62,28 @@ const WORKFLOWS: Record<string, Workflow> = {
 };
 const TEMPLATES = (index as { templates: IndexEntry[] }).templates;
 
+/** The credential name the shipped templates give the Feed Key; a node holding it talks to Ziffr (the others hold another system's login). */
+const SHIPPED_CREDENTIAL = "Ziffr Feed Key";
+
+/** The Feed's name for a credential slot: letters, digits, spaces and a few signs only, at most 60 characters. A name made
+ * of nothing else leaves the plain "Ziffr Feed Key". Never holds a key: it is made from the Feed's name alone. */
+export function feedCredentialName(feedName: string): string {
+  const clean = String(feedName).normalize("NFC").replace(/[^\p{L}\p{N} ._()&,-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim();
+  return clean ? `${SHIPPED_CREDENTIAL}: ${clean}` : SHIPPED_CREDENTIAL;
+}
+
+/** The "Start here" note in the file: the three things left to do, in plain words, with no key and no address of a person. */
+export function startHereText(credential: string): string {
+  return [
+    "## Start here",
+    "Ziffr has already filled in its address, the Feed and the way it asks which Metrics to fill. Three things are left:",
+    `1. Open the credential **${credential}** on the nodes that say Ziffr. Choose Create new credential, give it the name Authorization and, as value, the word Bearer, a space and your Feed Key.`,
+    "2. Connect the other system: open its nodes and choose or create its login.",
+    "3. Press Execute workflow, then switch the workflow on. In Ziffr, open the Feed to see that its last call shows changed.",
+    "Your Feed Key is never in this file. A Metric added to the Feed later needs no new download.",
+  ].join("\n");
+}
+
 /** The most Metrics one download names. */
 export const DOWNLOAD_METRICS_MAX = 50;
 
@@ -72,6 +99,16 @@ export function makeTemplates(): MakeTemplateInfo[] { return MAKE_TEMPLATES; }
 export const TEMPLATE_TOOLS = ["n8n", "make"] as const;
 /** One of the tools a file can be made for. */
 export type TemplateTool = (typeof TEMPLATE_TOOLS)[number];
+
+/** The steps a Make scenario carries as a note (it has no credential slot of the kind n8n has). */
+function makeStartHere(feedName: string): string[] {
+  return [
+    `Start here (Feed: ${String(feedName).slice(0, 80)}). Three things are left:`,
+    "1. In the Authorization header, replace REPLACE-WITH-YOUR-FEED-KEY with your Feed Key (after the word Bearer).",
+    "2. Put the number from the module before this one where the body says REPLACE-WITH-NUMBER.",
+    "3. Run once, then switch the scenario on. In Ziffr, open the Feed to see that its last call shows changed.",
+  ];
+}
 
 /** What a person asks for. `feed` is one of the Workspace's Feeds by id, or the name of a new one. */
 export type TemplateDownloadInput = {
@@ -95,6 +132,8 @@ export type TemplateDownload = {
   feed: { id: string; name: string };
   key: { secret: string; expiresOn: string } | null;
   metrics: { slug: string; name: string }[];
+  /** For an n8n file: the name of the empty credential slot the person fills once (never the key); null for Make. */
+  credential: string | null;
 };
 
 /** Whether `address` is an address a workflow may send to: http or https, no spaces, quotes or end slash. */
@@ -145,7 +184,15 @@ async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: 
     key = { secret: (await createFeedKey(actor, feed.id, { name: keyName, expiresOn })).secret, expiresOn };
   }
 
+  await rememberExpectedMetrics(actor, feed.id, metrics.map((m) => m.id));
   return { metrics, feed, key };
+}
+
+/** Keeps, on the server only, the Metrics this Feed was meant to fill when its latest download was made (spec 0130: what
+ * "Check my setup" compares against). Not in the file. The Metrics were checked as the person's to change just before. */
+async function rememberExpectedMetrics(actor: Actor, feedId: string, metricIds: number[]) {
+  await db().from("feed_expected_metrics").delete().eq("workspace_id", actor.workspaceId).eq("feed_id", feedId).throwOnError();
+  await db().from("feed_expected_metrics").insert(metricIds.map((metric_id) => ({ workspace_id: actor.workspaceId, feed_id: feedId, metric_id }))).throwOnError();
 }
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
@@ -159,9 +206,9 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     if (!t) throw new Error("Pick one of the templates offered.");
     const { metrics, feed, key } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`);
     // The address is checked by feedFor; the slugs by the slug rule; the key is never part of the file.
-    const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug) });
+    const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug), steps: makeStartHere(feed.name) });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
-    return { fileName: `ziffr-make-${t.id}.blueprint.json`, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })) };
+    return { fileName: `ziffr-make-${t.id}.blueprint.json`, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), credential: null };
   }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
@@ -175,10 +222,22 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const url = file.nodes.find((n) => n.name === "Settings")?.parameters.assignments?.assignments.find((a) => a.name === "ziffrUrl");
   if (!url) throw new Error("The template has no place for the address.");
   url.value = siteUrl;
+  // The credential slot: a named, empty one on each node that talks to Ziffr (id null: n8n asks the person to create it).
+  // The Metric list is not in the file: the flow asks Ziffr which Metrics the Feed fills.
+  const credential = feedCredentialName(feed.name);
+  for (const n of file.nodes) {
+    if (n.credentials?.httpHeaderAuth?.name === SHIPPED_CREDENTIAL && JSON.stringify(n.parameters).includes("ziffrUrl")) n.credentials.httpHeaderAuth = { id: null, name: credential };
+  }
+  const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
+  file.nodes.push({
+    name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1,
+    position: [Math.min(...xs) - 620, Math.min(...ys)],
+    parameters: { content: startHereText(credential), height: 320, width: 560, color: 4 },
+  });
 
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
-  return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })) };
+  return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), credential };
 }
 
 /** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */
