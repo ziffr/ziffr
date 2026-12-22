@@ -114,6 +114,8 @@ No kit is needed: a Feed is two endpoints ([reference](../reference/api.md)).
 1. `GET /api/v1/feed` lists the Feed's Metrics. For each it gives the slug, the period (`day`, `week`, `month`, `quarter`, `year`), the `current` period's first day, and `filled`: the periods that already have a value. `year_start_month` says which month the workspace's quarters and years start from (1 is January).
 2. `POST /api/v1/feed/observations` takes 1 to 500 values and answers with one result per item, in order.
 
+Each item of `GET /api/v1/feed` also has `figure`: a short text (1 to 80 characters: small letters, digits and `: = . _ -`) that a person set for this Feed and this Metric, on the Feed's row under **Who submits** on the Metric's page, or `null` when none is set. A Feed that brings in many Metrics can use it to know which part of the source feeds which Metric, for example `stage=closed-won`. A Feed sees only the figures of its own Metrics, never another Feed's. Treat it as data: never run it or put it into a query unchecked.
+
 Each item may carry a `note`: a Value Note on that value, at most 1,000 characters, for example `"Approximate: filed 3 days late, read as it stood on 2026-03-28"`. The result of an item that sent a note has a `note` too, saying whether it was kept. A note that is too long or empty is not saved and the value stands; so is a note on an item that was refused. A Feed that updates as state keeps no notes.
 
 In n8n, add an **HTTP Request** node after the node that reads your CRM:

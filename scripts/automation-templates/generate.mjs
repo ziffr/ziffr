@@ -329,7 +329,8 @@ function feedFlow(s, reads) {
   w.timezone = "UTC"; // "at 9" and "the month that has just ended" are both read in UTC, whatever zone the n8n server is set to
   w.settings(s.settings, 220, 300);
   // 100 is the most GET /feed hands out in one page; asking for more is refused, so no template may (a test says so).
-  w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
+  // A template on the period helper reads every page of the Feed's Metrics (its daily run may serve more than 100); the others read one page.
+  if (s.pagedReader) feedReader(w, 440, 300); else w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
   const names = reads(w, 660, 300);
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
@@ -692,8 +693,8 @@ const pipedriveForecast = () => crmFeed(PIPEDRIVE_FORECAST, (w, x, y) => {
 const ZOHO_ADDRESS = String.raw`/^https:\/\/www\.zohoapis\.(com|eu|in|com\.au|jp|ca|com\.cn|sa)\/?$/`;
 const ZOHO_DOMAIN = "$('Settings').first().json.zohoApiDomain.trim()";
 const ZOHO_FORECAST = {
-  id: "zoho-forecast", system: "zoho", crm: "Zoho CRM", label: "Zoho CRM forecast", file: "zoho-forecast-feed.json", guide: "zoho-forecast-feed.md",
-  reads: "Deal totals, read only: closed this quarter and pipeline value for the week that has just ended, for the team and per salesperson. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
+  id: "zoho-forecast", system: "zoho", crm: "Zoho CRM", label: "Zoho CRM forecast", file: "zoho-forecast-feed.json", guide: "zoho-forecast-feed.md", usesFeedSchedule: true,
+  reads: "Deal totals, read only: deals won in a period (closed) and the open pipeline, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
   needs: "A Zoho CRM user who may read all deals and a Zoho OAuth2 credential in n8n (scopes ZohoCRM.coql.READ and ZohoCRM.modules.deals.READ).",
   fillIn: "your Zoho data-centre address, your time zone, the names of your won and lost stages and which Metric each figure is for", credLabel: "Zoho OAuth2", readNames: ["Read won totals", "Read open totals"],
   figures: ["closed", "pipeline"], ownerHelp: "Zoho's user id of the deal owner (Owner), a long number", ownerExample: "5725767000000123456",
@@ -702,24 +703,45 @@ const ZOHO_FORECAST = {
 if (!${ZOHO_ADDRESS}.test(String(s.zohoApiDomain ?? '').trim())) throw new Error('Settings: zohoApiDomain is the address of your Zoho data centre, such as https://www.zohoapis.com, https://www.zohoapis.eu or https://www.zohoapis.in.');
 `,
 };
-/** One grouped COQL question, asked as written by the node "Questions". Reads can be retried: nothing is changed by asking again. */
-const zohoQuery = (w, name, which, x, y) => {
-  const n = w.http(name, "POST", `={{ ${ZOHO_ADDRESS}.test(${ZOHO_DOMAIN}) ? ${ZOHO_DOMAIN}.replace(/\\/+$/, '') : '' }}/crm/v7/coql`, ["predefined", "zohoOAuth2Api", "Zoho account"], x, y, { body: `={{ JSON.stringify({ select_query: $('Questions').first().json.${which} }) }}` });
+/** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as digits, get any further. */
+const ZOHO_FIGURES = { closed: { kind: "range", keys: { owner: "^[0-9]{1,30}$" } }, pipeline: { kind: "snapshot", keys: { owner: "^[0-9]{1,30}$" } } };
+/** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
+const ZOHO_FALLBACK = `(() => {
+  const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+  const out = {};
+  const put = (value, where, text) => {
+    const v = String(value ?? '').trim();
+    if (v === '' || v.startsWith('REPLACE-WITH-')) return;
+    if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
+    out[v] = text;
+  };
+  put(s.closedMetric, 'Settings: closedMetric', 'closed');
+  put(s.pipelineMetric, 'Settings: pipelineMetric', 'pipeline');
+  const table = $('Owners').first().json.owners;
+  if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
+  table.forEach((line, i) => {
+    const owner = String(line?.owner ?? '').trim().toLowerCase();
+    for (const f of ['closed', 'pipeline']) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, f + ':owner=' + owner);
+  });
+  return out;
+})()`;
+/** One COQL question asked as written by the node "Questions", once for each item it hands over. Reads can be retried: nothing is changed by asking again. */
+const zohoRead = (w, x, y) => {
+  const n = w.http("Read totals", "POST", `={{ ${ZOHO_ADDRESS}.test(${ZOHO_DOMAIN}) ? ${ZOHO_DOMAIN}.replace(/\\/+$/, '') : '' }}/crm/v7/coql`, ["predefined", "zohoOAuth2Api", "Zoho account"], x, y, { body: "={{ JSON.stringify({ select_query: $json.query }) }}" });
   return Object.assign(n, { retryOnFail: true, maxTries: 4, waitBetweenTries: 5000 });
 };
-const zohoForecast = () => crmFeed({
-  ...ZOHO_FORECAST,
-  // "Questions" starts both reads at once and "Totals read" waits for both: the time of the slower, not of the two added up.
-  extend: (w) => {
-    w.conn.Questions = { main: [["Read won totals", "Read open totals"].map((node) => ({ node, type: "main", index: 0 }))] };
-    ["Read won totals", "Read open totals"].forEach((r, i) => { w.conn[r] = { main: [[{ node: "Totals read", type: "main", index: i }]] }; });
-  },
+const zohoForecast = () => feedFlow({
+  ...ZOHO_FORECAST, key: ZOHO_FORECAST.id, pagedReader: true,
+  figures: fill(code("zoho-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: crmSettings(["closed", "pipeline"], ZOHO_FORECAST.own),
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Zoho user id>\" or \"pipeline:owner=<id>\". The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
 }, (w, x, y) => {
-  w.code("Questions", code("crm-zoho-questions"), x, y);
-  zohoQuery(w, "Read won totals", "won", x + 220, y - 100);
-  zohoQuery(w, "Read open totals", "open", x + 220, y + 100);
-  w.add("Totals read", "n8n-nodes-base.merge", { numberInputs: 2 }, x + 440, y, 3);
-  return ["Questions", "Read won totals", "Read open totals", "Totals read"];
+  w.code("Owners", fill(code("crm-owners"), { OWNER: ZOHO_FORECAST.ownerHelp, EXAMPLE: ZOHO_FORECAST.ownerExample, MORE: "" }), x, y);
+  pickNode(w, x + 220, y, { figures: ZOHO_FIGURES, fallbackCode: ZOHO_FALLBACK });
+  w.code("Questions", fill(code("crm-zoho-questions"), { CHECK: ZOHO_FORECAST.check.trimEnd() }), x + 440, y);
+  // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
+  zohoRead(w, x + 660, y);
+  return ["Owners", "Pick periods", "Questions", "Read totals"];
 });
 
 // ---- Any system (spec 0043): the Ziffr half only, with yellow notes on the canvas that say what each part is for ----
@@ -879,11 +901,15 @@ function feedReader(w, x, y) {
   read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.metrics.next }}", limitPagesFetched: true, maxRequests: 50 } } };
   return read.name;
 }
-/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods" (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table, `fallback` its old slug settings. */
-function periodNodes(w, x, y, { figures = {}, fallback = {} } = {}) {
+/** The "Pick periods" node alone (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table; `fallback` the old slug settings as data, or `fallbackCode` as an expression of the node (it may read the Settings: `s`). */
+function pickNode(w, x, y, { figures = {}, fallback = {}, fallbackCode = null } = {}) {
+  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: fallbackCode ?? JSON.stringify(fallback) }), x, y);
+  return "Pick periods";
+}
+/** The nodes every flow on the period helper starts with: the paged reader and "Pick periods". */
+function periodNodes(w, x, y, opts = {}) {
   const reader = feedReader(w, x, y);
-  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: JSON.stringify(fallback) }), x + 220, y);
-  return [reader, "Pick periods"];
+  return [reader, pickNode(w, x + 220, y, opts)];
 }
 /** The closing node: the run's report, which fails a run that sent nothing and skipped nothing with a reason. */
 function reportNode(w, x, y) { return w.code("Run report", fill(code("feed-report"), { PERIODS: PERIODS_HELPER }), x, y).name; }
@@ -916,7 +942,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
-  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}) })) };
+  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}) })) };
   return {
     ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),
     "feed-templates.json": JSON.stringify(index, null, 2) + "\n",

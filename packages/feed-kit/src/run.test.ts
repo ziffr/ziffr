@@ -5,7 +5,7 @@ import type { FeedItem, FeedItemResult, FeedMetric } from "@ziffr/sdk";
 import { defineFeed, periodEnd, periodStart, recentPeriods, runFeed, shiftPeriod, summary, type FetchContext } from "./index";
 import { parseArgs } from "./cli";
 
-const metric = (over: Partial<FeedMetric> = {}): FeedMetric => ({ slug: "revenue", name: "Revenue", period: "month", unit: "EUR", format: "currency", decimals: 0, current: "2026-11-01", due_working_days: null, filled: [], ...over });
+const metric = (over: Partial<FeedMetric> = {}): FeedMetric => ({ slug: "revenue", name: "Revenue", period: "month", unit: "EUR", format: "currency", decimals: 0, current: "2026-11-01", due_working_days: null, filled: [], figure: null, ...over });
 
 /** A pretend Ziffr: lists these Metrics, records every item, and replays a key it has seen. */
 function fakeZiffr(metrics: FeedMetric[]) {
