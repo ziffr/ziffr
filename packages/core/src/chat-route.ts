@@ -13,8 +13,11 @@ import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./captur
 import { askInChat, type AskProposal } from "./ask-chat";
 import { helpText, myMetricsAnswer, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
 import { askPersonInChat } from "./chat-ask-person";
-import { homeAnswer } from "./chat-home";
-import { actOnWaiting, cancelWaitingChange, waitingAnswer, type ActingChat } from "./chat-waiting";
+import type { ActingChat } from "./chat-waiting";
+// chat-home and chat-waiting reach the workflow and delivery modules, which reach this one: they are loaded when needed, not at the top, to avoid an import cycle.
+import { cancelWaitingChange } from "./chat-waiting-cancel";
+const waiting = () => import("./chat-waiting");
+const home = () => import("./chat-home");
 import { forgetDialog, rememberTurn } from "./ask-dialog";
 import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
@@ -110,15 +113,15 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
     }
     if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
     if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
-    if (routed.command === "waiting") return asks(HOW)(await waitingAnswer(actor, chat as ActingChat, language));
-    if (routed.command === "act") return (await actOnWaiting(actor, chat, routed.argument, language)) ?? plain(cannotAnswerHere(language));
+    if (routed.command === "waiting") return asks(HOW)(await (await waiting()).waitingAnswer(actor, chat as ActingChat, language));
+    if (routed.command === "act") return (await (await waiting()).actOnWaiting(actor, chat, routed.argument, language)) ?? plain(cannotAnswerHere(language));
     return plain(cannotAnswerHere(language));
   }
   // Step 4 reads the Metrics the person sees, not only those they submit to; only a step-4 result of that is taken.
   const { figures: visible } = await visibleFigures(actor);
   const wider = routeMessage({ app: chat, text, reply: false, figures: visible, context });
   if (wider.step === 4) {
-    if (wider.shape === "home") return asks(WAITING, MY_WEEK)(await homeAnswer(actor, language));
+    if (wider.shape === "home") return asks(WAITING, MY_WEEK)(await (await home()).homeAnswer(actor, language));
     if (wider.shape === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, null, language));
     if (wider.shape === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     if (wider.shape === "who_not_answered") return notAnsweredAnswer(actor, language);

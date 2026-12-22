@@ -18,7 +18,7 @@ import { whatsAppLinkOf } from "./whatsapp-people";
 import { cannotAnswerHere, languageOf, routeWords, thanksReply } from "./chat-router";
 import type { AskProposal } from "./ask-chat";
 import { answerUnasked, askOfOffer, forgetAmong } from "./chat-route";
-import { cancelWaitingAmong } from "./chat-waiting";
+import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import { proposalNotSetUp, showChatProposal, typedProposalPress, whatsAppAnswerLine } from "./chat-proposal-press";
 import { takeCaptureTurn } from "./capture-limit";
 import { personBlockedIn, sendingHeldBack } from "./user-block";

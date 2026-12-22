@@ -17,6 +17,7 @@
 // the person's own list and links leave here.
 import { Forbidden, Refused, type Actor } from "./actor";
 import { actionsAskedByMe } from "./actions-overview";
+import { cancelWaitingAmong, cancelWaitingChange } from "./chat-waiting-cancel";
 import { cancelChange, keepChange, keepList, pendingChange, shownHash, shownList, useChange, type PendingChange } from "./chat-act-state";
 import { siteOf, visibleFigures } from "./chat-answers";
 import { chatProposalRefusal } from "./chat-proposals";
@@ -27,6 +28,9 @@ import { markTaskDone, reply, setActionStatus } from "./questions";
 import { entryTitle, schedule, type Schedule, type ScheduleEntry } from "./schedule";
 import { approvalToConfirm } from "./home-waiting";
 import { approveValue, sendValueBack } from "./workflows";
+
+// Re-exported: the cancel lives in a module of its own that reaches no workflow or delivery code (see chat-waiting-cancel.ts).
+export { cancelWaitingAmong, cancelWaitingChange };
 
 type Language = "en" | "de";
 /** The chat apps that may act (Telegram, Slack, Teams, WhatsApp): the name each change carries as its source. */
@@ -117,20 +121,6 @@ async function shownApproval(actor: Actor, actionId: number, language: Language)
     `${short(a.metric)}, ${short(a.period)}: ${short(a.value)}\nSent by: ${short(a.submittedBy)}${a.reason ? `\nWhy it is held: ${short(a.reason)}` : ""}`,
     `${short(a.metric)}, ${short(a.period)}: ${short(a.value)}\nGesendet von: ${short(a.submittedBy)}${a.reason ? `\nWarum es wartet: ${short(a.reason)}` : ""}`);
   return { parts: [a.metric, a.period, a.value, a.submittedBy, a.reason ?? ""], text, sender: short(a.submittedBy) };
-}
-
-/** Cancels this person's waiting change unless the message is a plain yes (called for every message of a linked person; never fails the message). */
-export async function cancelWaitingChange(actor: Actor, app: ActingChat, text: string): Promise<void> {
-  if (readActCommand(text)?.verb === "yes") return;
-  // Twice at most; if the cancel still fails the message goes on, but the change cannot be confirmed: a yes must also mark it used, which
-  // needs the same database, and a yes after the 10 minutes finds nothing (fail closed).
-  await cancelChange(actor, app).catch(() => cancelChange(actor, app)).catch(() => undefined);
-}
-
-/** Cancels the waiting change of a person in every Workspace they are in, for a message that arrives at an adapter (before away, forget, Workspace choice, stop,
- * quoted reply or turn limit can answer it). Never throws; a plain yes cancels nothing. */
-export async function cancelWaitingAmong(actors: readonly Actor[], app: ActingChat, text: string): Promise<void> {
-  await Promise.all(actors.map((a) => cancelWaitingChange(a, app, text)));
 }
 
 /** What a person may do from chat to an item of their list, read from their words; the changes go through the core as the person. Returns null where the words are no such command. */

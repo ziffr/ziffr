@@ -11,7 +11,7 @@
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
-import { cancelWaitingAmong } from "./chat-waiting";
+import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
