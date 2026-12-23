@@ -58,6 +58,9 @@ export const FEATURES = {
   goals_ratings: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Ratings and Goals: Metrics whose values are steps on a Scale, with a check-in sentence." },
   // Hierarchies (spec 0131, ee/hierarchies): making a Hierarchy and changing its items. Reading what exists never needs it.
   hierarchies: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Hierarchies: items with owners, one level below another, made from a file." },
+  // Promotion (spec 0136): giving a Workspace a Stage and carrying changes into it, checked for the target Workspace. In the
+  // Business plan and the Trial (Ziffr Cloud's data). When a plan ends, Stages and what was promoted stay.
+  promotion: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Promotion: Stages for Workspaces and carrying changes from one Workspace into another." },
   // The four counted limits (spec 0087), all with no limit by default. The Workspace Allowance (ticket 1B) and the Workspace Limit
   // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance (ticket 1c, people-allowance.ts) is stored the same way.
   workspaces: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Allowance: the most Workspaces an Organisation may hold; no limit unless set." },

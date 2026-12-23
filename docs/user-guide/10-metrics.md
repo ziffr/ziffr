@@ -60,9 +60,11 @@ A **Spreadsheet Link** lets your own spreadsheet fetch the values of Metrics you
 2. Press **Use in a spreadsheet**.
 3. Give the address a name, such as "Board sheet", and press **Make the address**.
 4. **Copy** the address. It is shown once.
-5. In Google Sheets, click an empty cell, paste `=IMPORTDATA("address")` and press Enter (**Copy formula** gives you this line with your address). In Excel, choose **Data**, **Get Data**, **From Web**, paste the address, press **OK**, then **Load**. If Excel asks how to sign in, choose **Anonymous**. **Refresh All** fetches again.
+5. In Google Sheets, click an empty cell, paste `=IMPORTDATA("address"; ","; "en_US")` and press Enter (**Copy formula** gives you this line with your address). In Excel, choose **Data**, **Get Data**, **From Web**, paste the address, press **OK**, then **Load**. If Excel asks how to sign in, choose **Anonymous**. **Refresh All** fetches again.
 
-Each line has the Metric, its unit, the period, the period's first day, the value and its status, for the newest 120 periods of each Metric. Notes, comments and targets are not in it. The spreadsheet fetches now and then, not the moment a number changes.
+Keep the `"en_US"` at the end of the Google Sheets formula. The file writes decimals with a point, and without it a sheet set to German or another language with a decimal comma turns 7.25 into text and 3.12 into a date. If your formula has only the address, add `; ","; "en_US"` before the closing bracket; the address stays the same. A cell that still shows a date afterwards keeps the date format: choose **Format**, **Number**, **Automatic**.
+
+Each line has the Metric, its unit, the period, the period's first day, the value and its status, for the newest 120 periods of each Metric. The value has all the decimals it was recorded with, also where the Metric shows fewer. Notes, comments and targets are not in it. The spreadsheet fetches now and then, not the moment a number changes.
 
 | Rule | Detail |
 | --- | --- |

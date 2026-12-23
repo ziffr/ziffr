@@ -103,7 +103,9 @@ Choose **I have taken note of this number** under a current number to tell the O
 1. Under the list, open **Use in a spreadsheet**.
 2. Choose **These numbers as they are now** (they stay as they were; a row says "newer available" after a newer Release) or **Always the latest**.
 3. Choose **Make an address**, then **Copy the address**. It is not shown again.
-4. In Google Sheets, type `=IMPORTDATA("the address")`. In Excel, use Data, Get Data, From Web.
+4. In Google Sheets, type `=IMPORTDATA("the address"; ","; "en_US")`. In Excel, use Data, Get Data, From Web.
+
+Keep the `"en_US"` at the end: the file writes decimals with a point, and without it a sheet set to German or another language with a decimal comma turns some into text or dates. If your formula has only the address, add `; ","; "en_US"` before the closing bracket. A cell that still shows a date afterwards needs **Format**, **Number**, **Automatic**.
 
 Each row has the number, unit, period (a full date such as 2026-11-01), value, version and status. "withdrawn" has no value. "unmaintained" says the Owner no longer keeps the number up to date. Anyone with the address can read the list, so keep it private. **Stop this address** ends it.
 

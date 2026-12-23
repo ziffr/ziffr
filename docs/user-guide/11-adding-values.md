@@ -15,7 +15,7 @@ When Ziffr asks you for a number, you can answer where the message arrived: repl
 
 1. Open the request, for example "Revenue for October".
 2. Reply with the number, such as `84000`.
-3. If something is behind the number, write it on the lines below. This is the **Value Note**, and everyone who sees the Metric can read it.
+3. If something is behind the number, write it on the lines below. This is the **Value Note**, and everyone who sees the Metric can read it. So are words on the same line that you label, as in "42. Note: includes one big order".
 4. Send. Ziffr answers with what it recorded. Each answer by mail names the Metric and the period.
 
 **Example.** Mia Hartmann of Northwind is asked for October's Revenue. She replies "84000" and on the next line "Two large orders came in late". Ziffr records 84,000 € with that note.
@@ -237,6 +237,7 @@ The preview lists every value by Metric with its cell, period, value and outcome
 | --- | --- |
 | **to record** | Recorded as it stands, then shown as **recorded** |
 | **replaces** | The Metric takes the newer value over the one there |
+| **unchanged** | You sent this number yourself, on the web form or by pasting, and the period already holds it (where a new value replaces the old one), so nothing is written. Uploading the same file again changes nothing, and **Undo all** of the first upload stays |
 | **adds up**, **kept beside** | The Metric adds it to the value there, or keeps both |
 | **unusual** | Recorded, and the Metric's Workflow asks for Approval |
 | **needs approval** | The Workflow approves every value |

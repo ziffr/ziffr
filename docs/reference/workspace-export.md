@@ -36,7 +36,7 @@ Moving an Organisation or your own settings is described in [Organisation Export
 
 ## The format
 
-The versions are `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record), `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins) and `/5` (version 4 with room for more Tags, Slots, widgets and Metrics). The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse. The JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
+The versions are `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record), `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins) `/5` (version 4 with room for more Tags, Slots, widgets and Metrics) and `/6` (version 5 with a `lineage` label). The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse. The JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
 ## The file
 
@@ -101,11 +101,15 @@ Findings and people's Delivery Preferences are not carried. Each new kind of rec
 
 **Version 5** lifts the content limits of the older versions, which the export no longer holds a Workspace to: a Metric may carry up to 1,000 Tags (it was 12), a dashboard or deck up to 100 Slots (12) and a dashboard up to 400 widgets (40), a Slot up to 1,000 Metrics (50) and a Total adds up to 1,000 Metrics (50). What is left are size limits that protect the reader: a line, the file, the depth and the number of records. A file is written as version 5 only when something is over the older limits, and then it may hold everything the older versions do; an older Ziffr reads every other file and refuses this one by its format name. A file whose header says an older version and goes over those limits is refused, naming version 5. (A dashboard's Metric Set still holds the 50 Metrics a Metric Set holds in Ziffr.)
 
+**Version 6** adds `lineage` to the `theme`, `metric`, `dashboard`, `deck` and `workflow` records: a label of 32 hex digits for a part that has a counterpart in another Workspace of the Organisation. Equal labels mark parts that belong together, so that the pair survives an Organisation's move. The label is not an id: an import gives equal labels one new lineage id of its own, the same across the files of one Organisation import, so nothing in a file can pair with a Workspace that already exists. A file without pairs is written as an older version.
+
 The `otherNames` field of a `metric` record came later, in both versions. A file holds it only for a Metric that has Other Names; a Ziffr from before it refuses such a file as holding a field it does not know.
 
 The `allowedMin` and `allowedMax` fields of a `metric` record (the Metric's Allowed range, the lowest and highest value it can hold) came later too, in every version. A file holds them only for a Metric that has a range; a Derived Metric has none. An import sets the range after the targets and values are in and holds no value against it: it reports how many restored values lie outside. A Ziffr from before them refuses such a file as holding a field it does not know.
 
 The same goes for `fontSet`, the key of a picked Font Set: on the header's `workspace` (the team default), a `dashboard` and a `deck`. A file holds it only where one is picked. An import leaves out a key it does not list, and takes the rest of the file.
+
+The header's `workspace` may also name its `stage` (`build`, `test` or `live`), the Workspace's Stage, which is a label only. An import applies it where the new Workspace's plan has Promotion and leaves it out otherwise.
 
 A `dashboard` may carry `metricSet`, the labels of the Metrics of its Metric Set in order, at most 50. It is written for the dashboard's owner and Editors, and names only Metrics that are in the file: Offered Metrics and Metrics the person cannot see stay out without a word. A file with this field is read by a Ziffr that knows Metric Sets.
 

@@ -49,7 +49,7 @@ The **Workspace** row opens the pages above. The count of what waits for you sit
 
 Open **Workspace**, **Settings**, **General**. Owners and Admins change the settings; everyone else sees them as plain text with "Only Owners and Admins change these." Each card has its own **Save**, which stays grey until you change something. Deleting or revoking something on these pages asks once in a small window first. Changes to these settings are in the Audit log.
 
-The cards are, from the top: **Name**, **Organisation** (only for those named below), **About your business**, **Workspace time**, **Quiet hours**, **Fiscal year**, **Number style**, **Answer languages**, **Attainment**, **Quick add**, **Ask Ziffr**, **Retention**, **Limits**, **Announcements** and **Delete this Workspace**.
+The cards are, from the top: **Name**, **Stage**, **Organisation** (only for those named below), **About your business**, **Workspace time**, **Quiet hours**, **Fiscal year**, **Number style**, **Answer languages**, **Attainment**, **Quick add**, **Ask Ziffr**, **Retention**, **Limits**, **Announcements** and **Delete this Workspace**.
 
 ### Name
 
@@ -57,6 +57,22 @@ The cards are, from the top: **Name**, **Organisation** (only for those named be
 2. Click **Save**.
 
 The new name shows in the Workspace switcher and in invitations.
+
+### Stage
+
+A **Stage** says what a Workspace is for, for example where you try a change and where the real numbers are. It is **Build**, **Test** or **Live**, or none, which is how every Workspace starts. It is a label only: it forbids nothing and changes nothing about who sees what.
+
+1. As the Owner, open **General** and choose under **Stage**. Everyone else reads it there.
+2. Click **Save**.
+
+The Stage shows as a small mark at the top of every page, in the Workspace switcher and, on a phone, in **More**. The change is in the Audit log.
+
+| Rule | Detail |
+| --- | --- |
+| Plan | Giving a Stage is part of **Promotion**, which is in the Business Plan and the trial. On a self-hosted Ziffr it is always there |
+| When a Plan ends | A Stage you gave stays, and you can still take it away with **No Stage** |
+| Workspace Export | It carries the Stage as a label; an import applies it where the new Workspace's Plan has Promotion |
+| Demo | The demo has no Stages |
 
 ### About your business
 
@@ -305,7 +321,7 @@ An **Invitation** reaches you by email or as a link.
 
 - Signed in with another address? The page is headed **This invitation is for another address** and shows nothing of the Workspace. **Sign in as** the invited address, or **Back to Ziffr**.
 - If that sign-in just made an empty account, you are asked whether to keep it: **Yes, keep this account**, or **No, delete it and sign out**. Older accounts are never offered for deletion.
-- In a trial the page says who invited you, when it ends and what follows.
+- In a trial the page says who invited you, when it ends and what follows: it becomes a subscription or is closed and its data deleted; where this Ziffr keeps trials, the Workspace stays.
 - The email also has **Do not invite me again**, which stops invitations to your address from any Workspace on that Ziffr. You can still join by a link someone sends you.
 - An invitation works once. Ended, used or revoked, the page says "This invitation does not work any more"; ask for a new one.
 - If you were a **Contact**, accepting keeps your history.
@@ -342,7 +358,7 @@ A new trial starts with [First Steps](02-getting-started.md#first-steps). Invita
 
 Hosted Ziffr may set other numbers. With the Upgrade box you only get a line when a limit is reached. Members and Guests see whose trial it is, when it ends and what follows (a Guest is not told the name).
 
-**Colleagues.** Invitations open only after you, the Owner, record a value yourself (a Feed or Import value does not count). There are no invite links or Domain Joining; an invitation works for its address only; an address has one open invitation. The email says it is a trial, who invited, the end date and what follows, with **Do not invite me again**, which stops invitations from any Workspace on that Ziffr. One that could not be emailed stays on **Members and Groups** as a link you send, with the reason.
+**Colleagues.** Invitations open only after you, the Owner, record a value yourself (a Feed or Import value does not count). There are no invite links or Domain Joining; an invitation works for its address only; an address has one open invitation. The email says it is a trial, who invited, the end date and what follows (it becomes a subscription or is closed and its data deleted; where this Ziffr keeps trials, the Workspace stays), with **Do not invite me again**, which stops invitations from any Workspace on that Ziffr. One that could not be emailed stays on **Members and Groups** as a link you send, with the reason.
 
 **Who a trial reaches.** Once someone accepts, Prompts, reminders, tasks and Alerts reach them by email, Slack or Telegram. Anything for an open invitation or a Contact stays in the Outbox with the reason. **View Links** and **Webhooks** work within limits. A View Link ends on the trial's last day at the latest; if you subscribe, it gets your chosen date back (links made before that change keep the trial's date; revoked ones stay revoked).
 

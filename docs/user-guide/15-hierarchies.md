@@ -67,6 +67,7 @@ A cell takes values the way any Metric does: name someone under **Who submits** 
 Example: Anna, who is named on DACH, fills in 400,000 for Bookings in November 2026 and records it.
 
 - A row is refused when the item or number is not known, the item takes no such number, you are not named to send it, or the period is locked or not a period. Write a period like `2026-03`, `Q1 2026` or `2026-03-02`.
+- A number you sent yourself, on the web form or by pasting, that the period already holds is **Unchanged** and is not written again (where a new value replaces the old one).
 - Approval, locked periods and notes work as they do for any value.
 - A value for a period you have already filled replaces it.
 - Only Submitters send values, Owners and Admins included. Add yourself first, on one cell or [on many items](#name-submitters-for-many-items).

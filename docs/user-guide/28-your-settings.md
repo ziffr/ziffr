@@ -313,6 +313,18 @@ Only you, signed in, can widen what it may do or add a Workspace. The Default ca
 
 #### Ready-made requests
 
+### What your assistants did
+
+Where an assistant may act after your yes, **Connected assistants** lists what it did in the last 30 days.
+
+| Button or case | What happens |
+| --- | --- |
+| **Stop** | Something going to an outside address waits 5 minutes; **Stop** keeps it from leaving |
+| **Undo** | Takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted |
+| **This was not me** | Stops and undoes what that assistant did and takes away its permission to act after a yes |
+| Someone already joined | They stay in. Ziffr says who, with a link to **Members and Groups**, where you remove them |
+| Could not leave within an hour of its time | It is not sent, and Ziffr tells you |
+
 Pick one of these **Starters** in the assistant (in Claude.ai under "+"; in Claude Code as `/ziffr:weekly_review` or `/mcp__ziffr__weekly_review 2026-03`):
 
 | Starter | Name | Needs beyond reading |
@@ -416,7 +428,7 @@ A **Guided tour** card on Home shows the next step, with **Open**, **Done, next 
 
 ## The sidebar
 
-From the top: the wordmark (home), the Workspace switcher (your **Nordwind Demo** Practice Workspace last, **New workspace**), **Search**, **Home**, **Dashboards** (opens your main one, pins below), **Metrics**, **Schedule** (with the number waiting for you), **Decks**, **Analyze**, and one **Workspace** row with **Members and Groups**, **Workflows**, **Connections**, **Starter Kits** and **Settings**. At the foot are **Help** and your own menu: **Your settings**, **Plan and billing** (Owners and Admins), **Send feedback** (ziffr.net), **Installation settings** (Installation Admins) and **Sign out**. Guests have only **Dashboards** and **Decks**, plus **Schedule** while something waits for them; links they were sent still open.
+From the top: the wordmark (home), the Workspace switcher (your **Nordwind Demo** Practice Workspace last, **New workspace**; a Workspace with a [Stage](25-workspace-settings.md#stage) has it as a small mark beside its name, here and at the top of each page), **Search**, **Home**, **Dashboards** (opens your main one, pins below), **Metrics**, **Schedule** (with the number waiting for you), **Decks**, **Analyze**, and one **Workspace** row with **Members and Groups**, **Workflows**, **Connections**, **Starter Kits** and **Settings**. At the foot are **Help** and your own menu: **Your settings**, **Plan and billing** (Owners and Admins), **Send feedback** (ziffr.net), **Installation settings** (Installation Admins) and **Sign out**. Guests have only **Dashboards** and **Decks**, plus **Schedule** while something waits for them; links they were sent still open.
 
 Ctrl+B or **Collapse the sidebar** shrinks it to icons. On a phone a bar at the bottom has **Home**, **Dashboards**, **Metrics**, **Schedule** and **More**; Search is the magnifier at the top. **More** holds your pins, **Work**, **This Workspace** (switch Workspace, **Workspace settings**, **Help**) and **You**. Where the Ziffr shows phones only the pages that work there, the others are left out. See [Put Ziffr on your phone](02-getting-started.md#put-ziffr-on-your-phone-or-desktop).
 

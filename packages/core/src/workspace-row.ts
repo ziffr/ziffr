@@ -36,7 +36,7 @@ export function memoised<A extends string[], R>(name: string, read: (...args: A)
   };
 }
 
-const WORKSPACE_COLUMNS = "name, time_zone, run_hour, week_start, year_start_month, number_style, country, answer_languages, attainment_method, quick_add, app_look, font_set, spreadsheet_links_off";
+const WORKSPACE_COLUMNS = "name, time_zone, run_hour, week_start, year_start_month, number_style, country, answer_languages, attainment_method, quick_add, app_look, font_set, spreadsheet_links_off, stage";
 
 /** The setting columns of a Workspace (null when it does not exist), for code that has already checked who may see it. */
 export const workspaceSettingsOf = memoised("workspace", async (workspaceId: string): Promise<Row | null> => {

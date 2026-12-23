@@ -471,6 +471,28 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/assistant/proposals/invitation", scope: "people:invite", body: S.ProposeInvitation, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },
+    summary: "Propose an invitation after a spoken yes",
+    description: "For assistants, where the Workspace lets them act after a yes. Checks an invitation (Guest or Member, up to 10 Metrics or dashboards the person owns) and answers the words to read back and a confirm id. Invites and sends nothing.",
+    errors: [{ status: 422, description: "A bad address, a person already in the Workspace, an allowance or limit; the message says which." }],
+  },
+  {
+    method: "post", path: "/assistant/confirm", scope: "none", body: S.ConfirmProposal, ok: { status: 200, name: "AssistantConfirmed", schema: S.AssistantConfirmed },
+    summary: "Confirm a proposed change",
+    description: "The person's spoken yes for one change this connection proposed. An invitation is held for 5 minutes before it is made and sent; the person is emailed at once.",
+    errors: [{ status: 422, description: "An unknown, expired or too early confirm, a changed fact, or a limit of the day; the message says which." }],
+  },
+  {
+    method: "post", path: "/assistant/undo", scope: "none", body: S.ConfirmProposal, ok: { status: 200, name: "AssistantUndone", schema: S.AssistantUndone },
+    summary: "Stop or undo a confirmed change",
+    description: "Within 24 hours, for what this connection did: stops what is held, or revokes an invitation not yet accepted. Says what stays.",
+    errors: [{ status: 422, description: "An unknown confirm id." }],
+  },
+  {
+    method: "get", path: "/assistant/invitations", scope: "people:invite", ok: { status: 200, name: "AssistantInvitationList", schema: S.AssistantInvitationList },
+    summary: "List the invitations you made", description: "Only the invitations the key's creator made, with whether each was accepted. Never a link.",
+  },
+  {
     method: "delete", path: "/alerts/{id}", scope: "alerts:write", ok: { status: 200, name: "RemovedAlert", schema: S.RemovedAlert },
     summary: "Remove an Alert", description: "Removes one of the creator's own Alerts. Another person's Alert is not found.",
   },
