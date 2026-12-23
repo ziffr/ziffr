@@ -1,6 +1,6 @@
 // What is missing below a Hierarchy Item (GLOSSARY: Hierarchy, Hierarchy Item, Due Date, Submitter; spec 0131): the cells
 // behind "231 of 250 in", with the path, who is asked, when it was due, and Remind. A list is given only where the count
-// is: the person sees every part below the item, so nothing here names what they may not see. A value waiting for
+// is: the person sees every part below the item and an item directly below it, so nothing here names what they may not see. A value waiting for
 // approval or rejected is in no sum and is listed, saying which; never the value itself. Ziffr Business License, see ../../LICENSE.
 import { peopleFor, visibleMetricIds } from "@ziffr/core/access";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
@@ -70,8 +70,12 @@ export async function getMissing(actor: Actor, ask: Ask, now = new Date()): Prom
   const between = new Set<string>();
   for (const leaf of leaves) for (let x = tree.parent.get(leaf); x && x !== ask.itemId && !between.has(x); x = tree.parent.get(x)) between.add(x);
 
-  const cells = (await cellsOfItems(me.ws, [...leaves, ...between])).filter((c) => c.hierarchy_number_id === ask.numberId);
-  const visible = await visibleMetricIds(me.ws, me.person, cells);
+  const all = await cellsOfItems(me.ws, [...leaves, ...between]);
+  const visible = await visibleMetricIds(me.ws, me.person, all);
+  // As the table does (hasBelow): who sees no item directly below is not told that anything is below.
+  const direct = new Set(children.get(ask.itemId));
+  if (!me.admin && !all.some((c) => direct.has(c.hierarchy_item_id) && visible.has(c.id))) return null;
+  const cells = all.filter((c) => c.hierarchy_number_id === ask.numberId);
   const cellOf = new Map(cells.map((c) => [c.hierarchy_item_id, c]));
   // The same rule as the sum's own: every part, or nothing at all.
   if (!leaves.every((leaf) => visible.has(cellOf.get(leaf)?.id ?? -1))) return null;
@@ -133,8 +137,8 @@ export async function getMissing(actor: Actor, ask: Ask, now = new Date()): Prom
 /** Reminds those who still owe one cell's value for the period. Who is reminded is worked out here, never taken from the
  * browser; a cell the person may not see is answered like one that does not exist. Returns how many were sent to. */
 export async function remindMissing(actor: Actor, ask: Ask, now = new Date()): Promise<{ asked: number }> {
-  const me = await who(actor);
   refuseInDemo(actor);
+  const me = await who(actor);
   if (!asks(ask)) throw new Refused(ITEM_NOT_FOUND);
   const [cell] = (await cellsOfItems(me.ws, [ask.itemId])).filter((c) => c.hierarchy_number_id === ask.numberId);
   if (!cell || !(await visibleMetricIds(me.ws, me.person, [cell])).has(cell.id) || !(await addedUpNumber(me.ws, ask.numberId))) throw new Refused(ITEM_NOT_FOUND);

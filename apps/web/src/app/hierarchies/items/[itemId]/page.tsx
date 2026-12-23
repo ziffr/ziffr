@@ -135,7 +135,7 @@ export default async function HierarchyItemPage({ params, searchParams }: { para
             {period.next && <Link href={itemHref(itemId, n.id, period.next)} aria-label="Later period" className={CHIP}>›</Link>}
           </nav>
           <Summary row={item} number={n} style={style} period={period.start} />
-          {one(query.missing) && <MissingList actor={actor} itemId={itemId} numberId={n.id} period={period.start} />}
+          {one(query.missing) && item.hasBelow && <MissingList actor={actor} itemId={itemId} numberId={n.id} period={period.start} />}
           {below.length > 0
             ? <Card><CardContent><Below rows={below} number={n} style={style} period={period.start} /></CardContent></Card>
             : <p className="text-sm text-muted-foreground">Nothing is below this item.</p>}

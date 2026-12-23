@@ -3,7 +3,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
+import { DemoReadOnly } from "@ziffr/core/demo";
 import { submitValue } from "@ziffr/core/submissions";
+import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { createHierarchy, getHierarchy, previewHierarchy } from "./hierarchies";
 import { getMissing, remindMissing } from "./missing";
@@ -64,6 +66,30 @@ describe("the list of what is missing", () => {
     expect(await list(other, "DACH")).toBeNull();
     await expect(remindMissing(lead, ask("Austria"), NOW)).rejects.toThrow(Forbidden);
     await expect(remindMissing(other, ask("Austria"), NOW)).rejects.toThrow(ITEM_NOT_FOUND);
+  });
+
+  it("is not given where no item directly below is seen", async () => {
+    const tree = { name: "Deep", from: "2026-01", file: "Item,Parent,Owner email\nTop,,\nMiddle,Top,\nBottom,Middle,\n" };
+    const deep = (await createHierarchy(owner, { ...tree, previewKey: (await previewHierarchy(owner, tree)).previewKey })).id;
+    const ids = new Map((await getHierarchy(owner, deep)).items.map((i) => [i.name, i.id]));
+    const number = (await attachNumber(owner, { hierarchyId: deep, name: "Visits", rule: "added_up", period: "month" })).id;
+    await db().from("metrics").update({ owner_id: other.personId }).eq("hierarchy_item_id", ids.get("Bottom")!).throwOnError();
+    await giveItemAccess(owner, { itemId: ids.get("Top"), personId: owner.personId });
+    const at = { itemId: ids.get("Top")!, numberId: number, period: MARCH };
+    expect((await getMissing(owner, at, NOW))!.cells).toHaveLength(1);
+    expect(await getMissing(other, at, NOW)).toBeNull();
+    expect(await getMissing(other, { ...at, itemId: ids.get("Middle")! }, NOW)).not.toBeNull();
+  });
+
+  it("names nobody else to a Guest", async () => {
+    const guest = ws.actor(await ws.person("guest"), "guest");
+    await giveItemAccess(owner, { itemId: items.get("DACH"), personId: guest.personId });
+    const [austria] = (await list(guest, "DACH"))!.cells;
+    expect([austria.who, austria.canRemind]).toEqual([["Someone"], false]);
+  });
+
+  it("refuses Remind in the demo", async () => {
+    await expect(remindMissing({ ...owner, workspaceId: DEMO_WORKSPACE_ID }, ask("Austria"), NOW)).rejects.toThrow(DemoReadOnly);
   });
 
   it("reminds once, then rests", async () => {
