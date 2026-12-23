@@ -107,6 +107,10 @@ describe("parseReply", () => {
     ["Correction 12 are missing", "Correction 12 are missing", null],
     ["Correction: 12,5", "", 12.5],
     ["Correction: 4.300", "Correction: 4.300", null],
+    ["approved\nCorrection: 4,300 EUR", "approved", 4300],
+    ["yes\nCorrection: $4300", "yes", 4300],
+    ["Correction: 4300 €.", "", 4300],
+    ["correction $4300", "", 4300],
   ])("%j has the words %j and the Correction %j", (text, body, correction) => {
     expect(parseReply(text, "1,234.5")).toMatchObject({ body, correction });
   });
@@ -121,6 +125,12 @@ describe("parseReply", () => {
 
   it("reads a number with both marks, which can only be meant one way", () => {
     expect(parseReply("Correction: 1.234,50", "1,234.5").correction).toBe(1234.5);
+  });
+
+  it.each(["about 4300", "4,300 deals", "x", "4.300 EUR"])("reports “%s” as not read, and nothing for an empty line", (said) => {
+    expect(parseReply(`approved\nCorrection: ${said}`, "1,234.5")).toMatchObject({ correction: null, unclear: said });
+    expect(parseReply("approved\nCorrection:", "1,234.5").unclear).toBeUndefined();
+    expect(parseReply(`Correction: ${said}\nCorrection: 13`, "1,234.5")).toMatchObject({ correction: 13 });
   });
 
   it("says which number could not be told apart", () => {

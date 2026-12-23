@@ -70,27 +70,31 @@ export const PREFERENCE_KIND: Record<DeliveryKind, PreferenceKind> = {
 };
 
 /** "Correction: 1,234" on a line of its own proposes a new value, whatever the system. The number stands after the colon
- * or alone on the next line that has anything on it; without a colon ("correction 45") it stands on the same line. It is
- * read in the Workspace's Number Style (numbers.ts). Without one the whole reply is its words, so that no value changes;
- * `unclear` holds a number that could not be told apart ("4.300" where "." is the decimal mark), so the person can be
- * told how to write it. */
+ * or alone on the next line that has anything on it; without a colon ("correction 45") it stands on the same line. A
+ * currency or percent sign may stand beside it, and it is read in the Workspace's Number Style (numbers.ts). Without one
+ * the whole reply is its words, so that no value changes. `unclear` holds what a Correction line says where that is no
+ * number that reads one way ("4.300" where "." is the decimal mark, "about 4300") and no later line gives one: the
+ * caller then decides nothing by the other words ("approved"), and tells the person how to write it. */
 export function parseReply(text: string, style: NumberStyle): { body: string; correction: number | null; unclear?: string } {
+  let unclear: string | undefined;
   for (const line of correctionLines(text)) {
-    const number = correctionNumber(text, line.after);
-    if (number === null) continue;
-    const written = number.trim().replace(/[.,]$/, "");
+    const at = runEnd(text, line.after, /\s*/y);
+    // Nothing follows: there is no Correction to speak of.
+    if (at >= text.length) continue;
+    const said = text.slice(at, runEnd(text, at, ANY)).trim();
+    const written = correctionNumber(said);
     // ".5" is 0.5.
-    const digits = written.replace(/^([-+−]?)([.,])/, "$10$2");
-    const correction = otherStyleReading(digits, style) === null ? readNumber(digits, style) : null;
-    if (correction === null) return { body: text.trim(), correction: null, unclear: written };
+    const digits = written?.replace(/^([-+]?)([.,])/, "$10$2");
+    const correction = digits === undefined || otherStyleReading(digits, style) !== null ? null : readNumber(digits, style);
+    if (correction === null) { unclear ??= said.slice(0, 40); continue; }
     // Only the line that proposes the value is not part of the words.
     return { body: (text.slice(0, line.from) + text.slice(runEnd(text, line.after, ANY))).trim(), correction };
   }
-  return { body: text.trim(), correction: null };
+  return { body: text.trim(), correction: null, ...(unclear === undefined ? {} : { unclear }) };
 }
 
 /** How to write a Correction, said where its number could not be read. */
-export const correctionHelp = (number: string): string => `No correction was proposed, and nothing was approved or confirmed: ${number.slice(0, 40)} can be read in more than one way. Write it without thousands separators, such as “Correction: 4300”.`;
+export const correctionHelp = (said: string): string => `No correction was proposed, and nothing was approved or confirmed: “${said.slice(0, 40)}” could not be read as one number. Write the number alone, without thousands separators, such as “Correction: 4300”.`;
 
 const ANY = /.*/y;
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
@@ -117,22 +121,23 @@ function correctionLines(text: string): { from: number; after: number }[] {
     const colon = runEnd(text, word.index + word[0].length, /\s*/y);
     if (text[colon] === ":") lines.push({ from, after: colon + 1 });
     // Without a colon only a number on the same line counts, so a sentence that goes on is no Correction.
-    else if (/^[^\S\n\r\u2028\u2029]+[-+]?\d/.test(text.slice(word.index + word[0].length, word.index + word[0].length + 40))) lines.push({ from, after: word.index + word[0].length });
+    else if (/^[^\S\n\r\u2028\u2029]+(?:[€$£]\s?)?[-+]?\d/.test(text.slice(word.index + word[0].length, word.index + word[0].length + 40))) lines.push({ from, after: word.index + word[0].length });
   }
   return lines;
 }
 
-/** What stands for the number after a Correction's colon, white space and empty lines aside: a sign, then digits,
- * points, commas and spaces up to that line's end, with at least one digit. A number never runs into a further line, and
- * nothing without a digit is one (it would read as 0). Null when nothing there reads so. */
-function correctionNumber(text: string, colon: number): string | null {
-  const at = runEnd(text, colon, /\s*/y);
-  const digits = /[-+]/.test(text.charAt(at)) ? at + 1 : at;
-  // The class is digits, points, commas and every white space but a line break.
-  const end = runEnd(text, digits, /[\d.,\t\v\f\ufeff\p{Zs}]*/uy);
-  if (end < text.length && !LINE_BREAK.test(text[end])) return null;
-  const number = text.slice(at, end);
-  return /\d/.test(number) ? number : null;
+// A currency or percent sign that may stand before or after a Correction's number.
+const BESIDE = "(?:[€$£%]|eur|euros?|usd|chf|gbp|dollars?|pounds?)";
+const BEFORE = new RegExp(`^${BESIDE}[ \\t\\p{Zs}]?`, "iu");
+const AFTER = new RegExp(`[ \\t\\p{Zs}]?${BESIDE}$`, "iu");
+
+/** The number a Correction's line holds: a sign, then digits, points, commas and spaces, with at least one digit and
+ * nothing else but a currency or percent sign, and one full stop or comma to end it. Null when the line says anything
+ * else. A long line is not looked into. */
+function correctionNumber(said: string): string | null {
+  if (said.length > 60) return null;
+  const number = said.replace(/[.,]$/, "").replace(BEFORE, "").replace(AFTER, "").trim();
+  return /^[-+]?[\d.,\t\v\f\ufeff\p{Zs}]*$/u.test(number) && /\d/.test(number) ? number : null;
 }
 
 /** The headline of an event, in plain words, shared by every connector. */
