@@ -68,6 +68,9 @@ function comparable(row: TableRow, n: HierarchyNumberShown): number | null {
 
 const written = (n: HierarchyNumberShown, style: NumberStyle) => (v: number) => formatValue({ ...n, unit: n.unit ? safeName(n.unit) : n.unit }, v, style);
 
+/** An added-up row whose sum is not given to the asker: some part of it is out of their sight. */
+const noSumSeen = (row: TableRow | undefined, n: HierarchyNumberShown): boolean => !!row && row.hasBelow && n.addedUp && !row.sum;
+
 /** How a row changed against the period before, computed by Ziffr; where one of the two is not complete it says so instead of a difference. Null for a Rating Scale. */
 export function changeLine(now: TableRow, before: TableRow | undefined, n: HierarchyNumberShown, starts: { now: string; before: string }, yearStart: YearStart, style: NumberStyle): Both | null {
   if (scaleOf(n.scale)) return null;
@@ -79,7 +82,11 @@ export function changeLine(now: TableRow, before: TableRow | undefined, n: Hiera
   const label = { en: `${who}, ${a} against ${b}`, de: `${who}, ${a} im Vergleich zu ${b}` };
   if (cur === null || prev === null) {
     const missing = cur === null ? a : b;
-    return { en: `${label.en}: no change can be told, ${missing} has no complete figure`, de: `${label.de}: keine Veränderung möglich, für ${missing} gibt es keine vollständige Zahl` };
+    const unseen = noSumSeen(cur === null ? now : before, n);
+    return {
+      en: `${label.en}: no change can be told, ${unseen ? `no added-up figure you may see for ${missing}` : `${missing} has no complete figure`}`,
+      de: `${label.de}: keine Veränderung möglich, für ${missing} gibt es keine ${unseen ? "Summe, die Sie sehen dürfen" : "vollständige Zahl"}`,
+    };
   }
   const diff = Math.round((cur - prev) * 1e6) / 1e6;
   const pct = prev === 0 ? null : Math.round((diff / Math.abs(prev)) * 1000) / 10;
@@ -90,7 +97,7 @@ export function changeLine(now: TableRow, before: TableRow | undefined, n: Hiera
 }
 
 /** Which of the items directly below has the highest figure, computed by Ziffr; says where not every figure is in. Null for fewer than two figures or a Rating Scale. */
-export function highestLine(below: readonly TableRow[], parent: string, n: HierarchyNumberShown, start: string, yearStart: YearStart, style: NumberStyle): Both | null {
+export function highestLine(item: TableRow, below: readonly TableRow[], parent: string, n: HierarchyNumberShown, start: string, yearStart: YearStart, style: NumberStyle): Both | null {
   if (scaleOf(n.scale)) return null;
   // A sum that is not complete still says how much is there; it can only grow or change, so the line says "so far".
   const figures = below.flatMap((r) => {
@@ -101,7 +108,10 @@ export function highestLine(below: readonly TableRow[], parent: string, n: Hiera
   const top = Math.max(...figures.map((f) => f.v));
   const names = figures.filter((f) => f.v === top).map((f) => f.name).join(", ");
   const final = below.every((r) => comparable(r, n) !== null || r.notApplicable);
-  const label = { en: `Highest directly below ${parent}, ${safeName(n.name)}, ${periodLabel(start, n.span, yearStart)}`, de: `Am höchsten direkt unter ${parent}, ${safeName(n.name)}, ${periodLabel(start, n.span, yearStart)}` };
+  // Where the item's own sum is withheld, `below` may not be every item: the line speaks only of those the asker may see.
+  const part = noSumSeen(item, n);
+  const rest = `${safeName(n.name)}, ${periodLabel(start, n.span, yearStart)}`;
+  const label = { en: `Highest directly below ${parent}${part ? " of those you may see" : ""}, ${rest}`, de: `Am höchsten direkt unter ${parent}${part ? " unter denen, die Sie sehen dürfen" : ""}, ${rest}` };
   const value = written(n, style)(top);
   return {
     en: `${label.en}${final ? "" : " so far (not every figure is in)"}: ${names}, ${value}`,

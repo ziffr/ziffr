@@ -147,7 +147,8 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
         const items = h.items.slice(0, left);
         left -= items.length;
         if (items.length < h.items.length) more = true;
-        // A Hierarchy's name stands on its own lines too; only item names are checked before a turn is remembered.
+        // Names cannot be checked again later, the Hierarchy's own included (it may have no item this month): a turn that only listed is not remembered.
+        facts.listed.add(safeName(h.name));
         for (const i of items) facts.listed.add(safeName(i.name));
         return { name: safeName(h.name), items: items.map((i) => ({ item_id: i.id, name: safeName(i.name) })) };
       });
@@ -214,7 +215,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
     }
   }
 
-  const highest = left > 0 ? null : highestLine(t.below, safeName(t.item.name), number, period.start, t.yearStart, style);
+  const highest = left > 0 ? null : highestLine(t.item, t.below, safeName(t.item.name), number, period.start, t.yearStart, style);
 
   const missing: { ref: string; item: string }[] = [];
   let moreMissing: string | undefined;

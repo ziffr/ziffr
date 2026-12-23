@@ -63,7 +63,7 @@ export type ItemTable = {
 type Place = { item_id: string; parent_id: string | null; from_month: string; last_month: string | null };
 type NumberRow = { id: string; name: string; rule: string; period: Span } & NumberFormat;
 type Cell = Metric & { hierarchy_item_id: string; hierarchy_number_id: string };
-export type Who = { ws: string; person: string; admin: boolean };
+export type Who = { ws: string; person: string; admin: boolean; guest: boolean };
 
 /** A signed-in person of the Workspace, any role, never a key; their role is read, not taken on trust. */
 export async function who(actor: Actor): Promise<Who> {
@@ -76,7 +76,7 @@ export async function memberOf(ws: string | undefined, person: string | null | u
   if (!ws || !person) throw new Forbidden("Sign in to see a Hierarchy.");
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle().throwOnError();
   if (!member || (await personBlockedIn(person, ws))) throw new Forbidden("You are not in this Workspace.");
-  return { ws, person, admin: member.role === "owner" || member.role === "admin" };
+  return { ws, person, admin: member.role === "owner" || member.role === "admin", guest: member.role === "guest" };
 }
 
 async function pages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {

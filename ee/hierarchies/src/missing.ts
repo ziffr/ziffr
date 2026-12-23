@@ -2,7 +2,7 @@
 // behind "231 of 250 in", with the path, who is asked, when it was due, and Remind. A list is given only where the count
 // is: the person sees every part below the item and an item directly below it, so nothing here names what they may not see. A value waiting for
 // approval or rejected is in no sum and is listed, saying which; never the value itself. Ziffr Business License, see ../../LICENSE.
-import { peopleFor, visibleMetricIds } from "@ziffr/core/access";
+import { visibleMetricIds } from "@ziffr/core/access";
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor } from "@ziffr/core/actor";
 import { condensedSpans } from "@ziffr/core/condensed-values";
 import { db } from "@ziffr/core/db";
@@ -47,10 +47,8 @@ type Token = { metric_id: number; submitter_id: string };
 const chunks = <T>(list: readonly T[]) => Array.from({ length: Math.ceil(list.length / AT_A_TIME) }, (_, i) => list.slice(i * AT_A_TIME, (i + 1) * AT_A_TIME));
 const asks = (ask: Ask) => UUID.test(ask.itemId) && UUID.test(ask.numberId) && DAY.test(ask.period) && !Number.isNaN(Date.parse(ask.period));
 /** The ordinary rule for reminding (the Overdue board's): the cell's Metric Owner, an Admin or an Owner; never a Guest. */
-const mayRemind = (actor: Asker, admin: boolean, cell: { owner_id: string }) => actor.role !== "guest" && (admin || cell.owner_id === actor.personId);
+const mayRemind = (me: Who, cell: { owner_id: string }) => !me.guest && (me.admin || cell.owner_id === me.person);
 
-/** Who the list is made for: a person, or the person behind a key. */
-type Asker = Pick<Actor, "workspaceId" | "personId" | "role">;
 
 /** The number of a Hierarchy this Workspace adds up, or null. */
 async function addedUpNumber(ws: string, numberId: string): Promise<{ hierarchy_id: string } | null> {
@@ -61,16 +59,16 @@ async function addedUpNumber(ws: string, numberId: string): Promise<{ hierarchy_
 /** The missing cells below an item, or null where the count is not shown: nothing is below, the number is not added up,
  * or some part is out of this person's sight. `now` is for tests. */
 export async function getMissing(actor: Actor, ask: Ask, now = new Date()): Promise<Missing | null> {
-  return missingFor(await who(actor), actor, ask, now);
+  return missingFor(await who(actor), ask, now);
 }
 
 /** The same list for a read with the scope `metrics:read` (Ask Ziffr), with the sight of the person the key was made by; nothing can be changed with it. */
 export async function readMissingWithKey(actor: Actor | KeyActor, ask: Ask, now = new Date()): Promise<Missing | null> {
   assertScope(actor, "metrics:read");
-  return missingFor(await memberOf(actor.workspaceId, actor.personId), actor, ask, now);
+  return missingFor(await memberOf(actor.workspaceId, actor.personId), ask, now);
 }
 
-async function missingFor(me: Who, actor: Asker, ask: Ask, now: Date): Promise<Missing | null> {
+async function missingFor(me: Who, ask: Ask, now: Date): Promise<Missing | null> {
   if (!asks(ask)) return null;
   const n = await addedUpNumber(me.ws, ask.numberId);
   if (!n) return null;
@@ -123,15 +121,14 @@ async function missingFor(me: Who, actor: Asker, ask: Ask, now: Date): Promise<M
   ]);
   const held = tokens.flat();
   const submitters = [...new Set(held.map((t) => t.submitter_id))];
-  const [feeds, names, mayName, itemNames] = await Promise.all([
+  const [feeds, names, itemNames] = await Promise.all([
     feedIdsAmong(submitters),
     Promise.all(chunks(submitters).map(async (some) => openNames(me.ws, (await db().from("profiles").select("id, name").in("id", some).throwOnError()).data))),
-    peopleFor(actor),
     namesOf(me.ws, [...leaves, ...between]),
   ]);
   const nameOf = new Map(names.flat().map((p) => [p.id as string, String(p.name ?? "")]));
-  // A Guest sees nobody but themselves (peopleFor).
-  const nameable = actor.role === "guest" ? new Set(mayName.map((p) => p.id)) : null;
+  // A Guest sees nobody but themselves; the role is the one read now.
+  const nameable = me.guest ? new Set([me.person]) : null;
   const sees = new Set(cells.filter((c) => visible.has(c.id)).map((c) => c.hierarchy_item_id));
   const stateOf = new Map(states.flat().map((s) => [s.metric_id, s.rejected ? ("rejected" as const) : s.state === "approval" ? ("waiting" as const) : null]));
   const owed = new Set(asked.asked.filter((a) => a.start === ask.period && a.due <= today).map((a) => a.m.id));
@@ -149,7 +146,7 @@ async function missingFor(me: Who, actor: Asker, ask: Ask, now: Date): Promise<M
       sentBy,
       due: sentBy === "nobody" ? null : (due.get(cell.id) ?? null),
       held: stateOf.get(cell.id) ?? null,
-      canRemind: owed.has(cell.id) && mayRemind(actor, me.admin, cell),
+      canRemind: owed.has(cell.id) && mayRemind(me, cell),
     };
   });
   return { countOf: leaves.length, cells: out.sort((a, b) => a.path.join(" / ").localeCompare(b.path.join(" / "))) };
@@ -163,7 +160,7 @@ export async function remindMissing(actor: Actor, ask: Ask, now = new Date()): P
   if (!asks(ask)) throw new Refused(ITEM_NOT_FOUND);
   const [cell] = (await cellsOfItems(me.ws, [ask.itemId])).filter((c) => c.hierarchy_number_id === ask.numberId);
   if (!cell || !(await visibleMetricIds(me.ws, me.person, [cell])).has(cell.id) || !(await addedUpNumber(me.ws, ask.numberId))) throw new Refused(ITEM_NOT_FOUND);
-  if (!mayRemind(actor, me.admin, cell)) throw new Forbidden("Only the cell's owner or an Admin can remind.");
+  if (!mayRemind(me, cell)) throw new Forbidden("Only the cell's owner or an Admin can remind.");
   if (cell.archived_at) return { asked: 0 };
   const [{ asked }, today] = await Promise.all([askedOnMetrics(me.ws, new Map([[cell.id, cell]]), 1, now), workspaceToday(me.ws, now)]);
   const due = asked.filter((a) => a.start === ask.period && a.due <= today);

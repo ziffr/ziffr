@@ -48,6 +48,8 @@ describe("the Hierarchy lookups of Ask Ziffr", () => {
   it("give an Owner the sum and the parts, as lines Ziffr wrote, and the turn may be remembered", async () => {
     const list = await call(owner, "list_hierarchies", {});
     expect(list.out).toContain("Group");
+    // The Hierarchy's own name blocks remembering too: it may be all a list names.
+    expect([...list.facts.listed]).toContain("Sales");
     const { out, facts } = await call(owner, "get_hierarchy_item", { item_id: items.get("Group"), period: MARCH });
     const lines = [...facts.takeaways.values()].map((t) => t.text);
     expect(lines[0]).toContain("333 added up, 2 of 2 in");
