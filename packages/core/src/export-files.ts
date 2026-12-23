@@ -1,7 +1,7 @@
 // The files of an Export Run (GLOSSARY: Export Run; spec 0132, ticket #3516): `values` and `metrics` in CSV or JSON and the
 // `manifest.json`, written from rows that were already cut to what may be given out. Pure: it reads nothing. CSV is UTF-8 with
 // commas, decimal points and ISO dates whatever the Number Style, and a text that starts like a formula is escaped as in the
-// values download.
+// values download, also where it follows a ";", a tab or a line break inside a text.
 import { createHash } from "node:crypto";
 import type { ExportFormat } from "./scheduled-exports";
 import { spreadsheetCells } from "./spreadsheet-cells";
@@ -23,12 +23,17 @@ export type LeftOut = { metric_id: number; name?: string; reason: "archived" | "
 export type ExportFile = { name: string; text: string; rows: number; size: number; sha256: string; columns?: readonly string[] };
 
 const cells = spreadsheetCells("1,234.5");
+/** Where a spreadsheet may start a new cell inside a quoted text: one with ";" as list separator splits these comma separated
+ * files there (and at a line break), so a sign after it would be read as the start of a formula. */
+const HIDDEN_FORMULA = /([;\t\r\n])(?=[ "]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20])/g;
+/** A text cell of an export CSV file: the usual guard, and an apostrophe inside the text before each hidden formula. */
+const textCell = (v: unknown) => cells.text(String(v ?? "").replace(HIDDEN_FORMULA, "$1'"));
 const NUMBERS = new Set<string>(["value", "decimals"]);
 
 function table(format: ExportFormat, name: string, columns: readonly string[], rows: readonly Record<string, unknown>[]): ExportFile {
   const text = format === "json"
     ? `${JSON.stringify({ format_version: EXPORT_FORMAT_VERSION, rows: rows.map((r) => Object.fromEntries(columns.map((c) => [c, r[c]]))) })}\n`
-    : [columns.join(","), ...rows.map((r) => columns.map((c) => (NUMBERS.has(c) ? cells.number(r[c]) : cells.text(r[c]))).join(cells.sep))].join("\r\n") + "\r\n";
+    : [columns.join(","), ...rows.map((r) => columns.map((c) => (NUMBERS.has(c) ? cells.number(r[c]) : textCell(r[c]))).join(cells.sep))].join("\r\n") + "\r\n";
   return file(`${name}.${format}`, text, rows.length, columns);
 }
 
