@@ -3,7 +3,7 @@
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
-A **Hierarchy** is how something breaks down level by level, such as your sales organisation by region and country, or your product range. Each entry is a **Hierarchy Item** with a name and an owner, and it sits under one other item or at the top.
+A **Hierarchy** is how something breaks down, such as your sales organisation by region and country, or your product range. Each entry is a **Hierarchy Item** with a name and an owner, and it sits under one other item or at the top.
 
 Owners and Admins of a Workspace can see and change Hierarchies. Other people see the items they have access on (see [Let people see part of it](#let-people-see-part-of-it)). Making and changing them needs a paid plan; what you already have stays readable.
 
@@ -31,7 +31,7 @@ A change never touches earlier months: a country that moves to another region in
 
 ## Put numbers on it
 
-Open a Hierarchy and go to **Numbers**. Give the number a name, a unit if it has one, say what one value stands for (a day, a week, a month, a quarter or a year) and how it behaves on the levels above (**Levels above**):
+Open a Hierarchy and go to **Numbers**. Give the number a name, a unit if it has one, say what one value stands for (a day, a week, a month, a quarter or a year) and how it behaves for the items above (**On the items above**):
 
 - **Added up from the items below**, such as revenue.
 - **Each item's own value only**, such as a satisfaction score.
@@ -42,7 +42,7 @@ Every item gets its own copy of each number, called a **Hierarchy cell**: a Metr
 
 ## Change or remove a number
 
-Next to each number are **Change** and **Remove**. You can change its name, unit and how it behaves on the levels above, and the change reaches every item's copy. The period can only change while nothing is recorded for the number, no values, targets or projections.
+Next to each number are **Change** and **Remove**. You can change its name, unit and how it behaves for the items above, and the change reaches every item's copy. The period can only change while nothing is recorded for the number, no values, targets or projections.
 
 **Remove** asks you first. The number then leaves every item: its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. To undo it, choose **Bring back** under **Removed numbers**: every item gets its number again, with the values it had. You can't bring one back while the Hierarchy has 10 numbers or another number has its name. While a number is removed, no single item's copy of it can be deleted or brought back on its own.
 
