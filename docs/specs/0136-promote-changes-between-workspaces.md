@@ -1,6 +1,6 @@
 # 0136: Promote changes between Workspaces
 
-**Status:** accepted 2026-12-23. Tracking issue: none yet. Nothing is built.
+**Status:** accepted 2026-12-23. Tracking issue: #3655. Tickets #3656 to #3664.
 
 ## Why
 
