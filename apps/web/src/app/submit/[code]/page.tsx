@@ -38,8 +38,8 @@ async function ownExtras(code: string, period: unknown) {
 }
 
 /** The personal form link's page. It offers the running period and, while they wait, the periods Ziffr asked this link's
- * holder for. From its query string it takes only a period's first day, and only for the signed-in person whose link it
- * is, when they may record that period; the words shown for it are Ziffr's own. The result of a
+ * holder for. From its query string it takes only a period's first day: one of those, or, for the signed-in person whose
+ * link it is, one they may record; the words shown for it are Ziffr's own. The result of a
  * submission comes back from the server action into the form (ticket 183), so no link can put its own words here. */
 export default async function SubmitPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams?: Promise<{ period?: string | string[]; back?: string | string[] }> }) {
   const { code } = await params;
@@ -53,13 +53,15 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   const whatsapp = await formWhatsAppLink(code);
   // Teams only where it is on and the workspace is connected (spec 0076).
   const teams = await formTeamsLink(code);
-  const extras = await ownExtras(code, (await searchParams)?.period);
+  const address = (await searchParams)?.period;
+  const extras = await ownExtras(code, address);
   const { metric: m, person, period, current, look } = form;
   const named = extras?.named ?? null;
   const offer = periodOffer({
     running: { start: period, label: periodLabel(period, m.period, form.yearStart), has: form.currentHidden ? "a value" : current === null ? null : formatValue(m, current, form.numberStyle) },
     runningWords: CURRENT_PERIOD[m.period],
     asked: form.asked,
+    address,
     named,
     namedRunning: extras?.running ?? false,
     recent: extras?.recent ?? [],

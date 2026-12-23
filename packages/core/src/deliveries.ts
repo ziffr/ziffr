@@ -250,13 +250,15 @@ async function standInToken(metricId: number, person: string, standsInFor: strin
   return theirs.data;
 }
 
-/** The first name of whom a Stand-in is asked for, as `recipient` may read it: a Guest, and a Contact who is no member, read "a colleague" (as in a Combined Prompt). */
-async function absentName(ws: string, recipient: string, absent: string): Promise<string> {
+/** The first name of whom a Stand-in is asked for, as `recipient` may read it: a Contact who is no member reads "a colleague"
+ * (as in a Combined Prompt). Null for a Guest, whose answer is recorded as their own (fill-in-check.ts). */
+async function absentName(ws: string, recipient: string, absent: string): Promise<string | null> {
   const [{ data: member }, { data: rows }] = await Promise.all([
     db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", recipient).maybeSingle(),
     db().from("profiles").select("id, name").eq("id", absent),
   ]);
-  if (!member || member.role === "guest") return "a colleague";
+  if (member?.role === "guest") return null;
+  if (!member) return "a colleague";
   const [them] = await openNames(ws, rows);
   return firstName(them?.name) || "a colleague";
 }
@@ -315,7 +317,8 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   const ratingScale = metric.kind === "rating" ? scaleOf(metric.scale) : null;
   if (metric.kind === "rating" && (!ratingScale || (await featureAccess({ workspaceId: metric.workspace_id } as Actor, "goals_ratings")).value === false)) return false;
   // A Prompt in someone's place says for whom, in every message of it (ticket #3652): the first ask, a reminder and an Escalation.
-  const forWhom = promptStandsInFor ? `, for ${await absentName(metric.workspace_id, person.id, promptStandsInFor)}` : "";
+  const absent = promptStandsInFor ? await absentName(metric.workspace_id, person.id, promptStandsInFor) : null;
+  const forWhom = absent ? `, for ${absent}` : "";
   const question = ratingScale
     ? `${input.note ? `${input.note} ` : ""}${CHECK_IN_QUESTION} ${metric.name} ${label}${forWhom}: reply with one of ${stepsInWords(ratingScale)}.`
     : `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}${forWhom}?`;

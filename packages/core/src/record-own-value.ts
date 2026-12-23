@@ -90,7 +90,8 @@ async function ownToken(actor: Actor, metricId: number, forToken?: number): Prom
   const { data } = await db().from("tokens").select("id, code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId);
   const all = (data ?? []) as MineRow[];
   // A named Token counts only when it is one of the actor's own valid ones: the number comes from the browser.
-  const token = forToken === undefined ? recordingToken(all, actor.personId) : recordingTokens(all, actor.personId).find((t) => t.id === forToken);
+  // A Guest's value is recorded as their own whichever Token it comes by, so the first one serves.
+  const token = forToken === undefined ? (actor.role === "guest" ? recordingTokens(all, actor.personId)[0] : recordingToken(all, actor.personId)) : recordingTokens(all, actor.personId).find((t) => t.id === forToken);
   if (!token) return null;
   const ys = metric.period === "quarter" || metric.period === "year" ? await yearStartOf(actor.workspaceId) : JANUARY;
   return { metric, code: token.code, yearStart: ys };
@@ -155,6 +156,11 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
     };
     const held = mine.get(metric.id)!;
     if (held.length === 1) { offers[metric.id] = offer; continue; }
+    // A Guest's value is recorded as their own (fill-in-check.ts), so there is no one to choose: one plain offer.
+    if (actor.role === "guest") {
+      offers[metric.id] = { ...offer, asked: asked.slice(0, held.length).flatMap((a) => a.get(metric.id) ?? []).sort()[0] ?? null };
+      continue;
+    }
     const each = held.map((t, n) => ({ ...offer, asked: asked[n].get(metric.id) ?? null, forWhom: { token: t.id, name: names.get(t.stands_in_for!) ?? (n ? `a colleague (${n + 1})` : "a colleague") } }));
     offers[metric.id] = { ...each[0], also: each.slice(1) };
   }

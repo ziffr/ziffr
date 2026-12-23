@@ -17,8 +17,10 @@ import type { ConnectorId } from "./connectors/index";
 import type { Period, WorkflowConfig } from "./types";
 
 /** One piece of a run (a Metric's turn): `into` collects what it asks, and `done` takes what may only happen once the
- * messages of everyone asked in this piece exist, so that a run that fails half way loses nobody. */
-export type AskingStep = { into?: (asking: Asking) => void; done: (then: () => Promise<unknown>) => Promise<void> };
+ * messages of everyone asked in this piece exist, so that a run that fails half way loses nobody. Where a message of
+ * someone asked in this piece could not be made, `then` is left out and `partly` hears which figures (`askingKey`) no
+ * message carries; a person reached by one of their ways is not among them. */
+export type AskingStep = { into?: (asking: Asking) => void; done: (then: () => Promise<unknown>, partly?: (lost: ReadonlySet<string>) => Promise<unknown>) => Promise<void> };
 
 /** A run that combines. */
 export type AskingRun = {
@@ -39,7 +41,7 @@ export const stepOf = (run: AskingRun | null | undefined): AskingStep => run?.st
 export function startAsking(workspaceId: string, asOf: string): AskingRun | null {
   if (!combinedPromptsOn() || workspaceId === DEMO_WORKSPACE_ID) return null;
   let collected: Asking[] = [];
-  let waiting: { people: string[]; then: () => Promise<unknown> }[] = [];
+  let waiting: { people: string[]; then: () => Promise<unknown>; partly?: (lost: ReadonlySet<string>) => Promise<unknown> }[] = [];
   let failures: (() => PromiseLike<unknown>)[] = [];
   return {
     step() {
@@ -50,7 +52,7 @@ export function startAsking(workspaceId: string, asOf: string): AskingRun | null
           people.add(a.person.id);
           collected.push(a);
         },
-        done: async (then) => { waiting.push({ people: [...people], then }); },
+        done: async (then, partly) => { waiting.push({ people: [...people], then, partly }); },
       };
     },
     onFailure(then) { failures.push(then); },
@@ -60,16 +62,23 @@ export function startAsking(workspaceId: string, asOf: string): AskingRun | null
       waiting = [];
       failures = [];
       const failed = new Set<string>();
+      const lost = new Set<string>();
       let first: unknown;
       for (const id of new Set(asked.map((a) => a.person.id))) {
+        const theirs = asked.filter((a) => a.person.id === id);
+        const reached = new Set<string>();
         try {
-          await askPerson(workspaceId, asOf, asked.filter((a) => a.person.id === id));
+          await askPerson(workspaceId, asOf, theirs, reached);
         } catch (e) {
           failed.add(id);
+          for (const a of theirs) if (!reached.has(askingKeyOf(a))) lost.add(askingKeyOf(a));
           first ??= e;
         }
       }
-      for (const w of after) if (!w.people.some((p) => failed.has(p))) await w.then();
+      for (const w of after) {
+        if (!w.people.some((p) => failed.has(p))) await w.then();
+        else await w.partly?.(lost);
+      }
       if (!failed.size) return;
       for (const f of onFailed) await f();
       throw first;
@@ -80,9 +89,12 @@ export function startAsking(workspaceId: string, asOf: string): AskingRun | null
 /** What makes two askings the same figure: the Metric, the period and whose value it is. */
 const figureKey = (metricId: number, period: string, whose: string) => `${metricId}|${period}|${whose}`;
 const keyOf = (a: Asking) => figureKey(a.metric.id, a.period, a.standsInFor ?? a.person.id);
+const askingKeyOf = (a: Asking) => askingKey(a.person.id, a.metric.id, a.period, a.standsInFor);
+/** One figure asked of one person, as `AskingStep.done` names those no message carries. */
+export const askingKey = (personId: string, metricId: number, period: string, standsInFor?: string | null) => `${personId}|${figureKey(metricId, period, standsInFor ?? personId)}`;
 
-/** One person's messages for one run. */
-async function askPerson(ws: string, asOf: string, asked: Asking[]): Promise<void> {
+/** One person's messages for one run. When it throws, `reached` holds the figures a message made before still carries. */
+async function askPerson(ws: string, asOf: string, asked: Asking[], reached: Set<string>): Promise<void> {
   // A figure asked twice in one run is listed once; asked anew, it goes by all its ways.
   const unique = new Map<string, Asking>();
   for (const a of asked) if (!unique.has(keyOf(a)) || !a.reminder) unique.set(keyOf(a), a);
@@ -100,7 +112,8 @@ async function askPerson(ws: string, asOf: string, asked: Asking[]): Promise<voi
     }
     await sendRows(ws, rows);
   } catch (e) {
-    await dropUnsent(ws, rows.map((r) => r.promptId));
+    const unsent = new Set(await dropUnsent(ws, rows.map((r) => r.promptId)));
+    for (const r of rows) if (!unsent.has(r.promptId)) reached.add(askingKeyOf(r));
     throw e;
   }
 }
@@ -122,8 +135,8 @@ async function sendRows(ws: string, rows: (Asking & { promptId: number; due: str
 
 /** Removes the Prompts of a failed turn that no message carries. One left open would count as asked, and the next run or
  * Ask for missing values would pass the person over. */
-async function dropUnsent(ws: string, promptIds: number[]): Promise<void> {
-  if (!promptIds.length) return;
+async function dropUnsent(ws: string, promptIds: number[]): Promise<number[]> {
+  if (!promptIds.length) return [];
   const [{ data: alone }, listed] = await Promise.all([
     db().from("deliveries").select("prompt_id").eq("workspace_id", ws).in("prompt_id", promptIds),
     combinedListing(ws, promptIds),
@@ -131,6 +144,7 @@ async function dropUnsent(ws: string, promptIds: number[]): Promise<void> {
   const carried = new Set([...(alone ?? []).map((d) => d.prompt_id as number), ...listed.map((l) => l.promptId)]);
   const unsent = promptIds.filter((id) => !carried.has(id));
   if (unsent.length) await db().from("prompts").delete().eq("workspace_id", ws).in("id", unsent);
+  return unsent;
 }
 
 type Figure = Asking & { promptId: number; due: string | null; route: Asking["routes"][number] };

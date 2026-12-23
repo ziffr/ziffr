@@ -18,6 +18,7 @@ import { submissionEffects, submitValue, type SubmissionEffects } from "./submis
 import { opened, workspace } from "./test/db-fixtures";
 import { runWorkflows } from "./workflow-engine";
 import { saveWorkflow, setAway, setStandIn } from "./workflows";
+import type { WorkflowConfig } from "./types";
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 60_000 });
 const cleanups: (() => Promise<void>)[] = [];
@@ -248,7 +249,7 @@ describe("what a request says, what waits, and what is retried (ticket #3652)", 
     for (const t of words) expect(t).toContain(`for ${await nameOf(sara)}`);
   });
 
-  it("never names the absent person to a Guest or a Contact", async () => {
+  it("never names the absent person to a Guest or a Contact; a Guest, who answers as themself, is told of no colleague", async () => {
     const { w, sara, m } = await setup();
     const guest = await w.person("guest", { email: mail("guest") });
     const contact = await w.contact({ email: mail("contact") });
@@ -257,7 +258,8 @@ describe("what a request says, what waits, and what is retried (ticket #3652)", 
       await standIn(m.id, sara, who);
       await ask(m.id, who, sara);
       const [words] = await wordsTo(w.id, who);
-      expect(words).toContain("for a colleague");
+      if (who === guest) expect(words).not.toContain("for a colleague");
+      else expect(words).toContain("for a colleague");
       expect(words).not.toContain(await nameOf(sara));
     }
   });
@@ -400,5 +402,65 @@ describe("merging a Contact who is a Stand-in (ticket #3652)", () => {
       { submitter_id: sara, stands_in_for: tom, stand_in_id: null },
     ]);
     expect(await rows(other.id)).toEqual([{ submitter_id: sara, stands_in_for: null, stand_in_id: null }]);
+  });
+});
+
+describe("a run that could not make every message (ticket #3652)", () => {
+  const late = () => shiftPeriod(thisMonth(), "day", 25);
+  const states = async (metricId: number) => (await db().from("period_states").select("state, done_steps").eq("metric_id", metricId)).data ?? [];
+  const failFor = (person: string) => {
+    const real = CONNECTORS.email.renderPrompt!;
+    return vi.spyOn(CONNECTORS.email as unknown as { renderPrompt: typeof real }, "renderPrompt").mockImplementation((e) => { if (e.recipient.id === person) throw new Error("boom"); return real(e); });
+  };
+  const chase = async (w: Awaited<ReturnType<typeof setup>>["w"], mia: string, metricId: number, steps: WorkflowConfig["steps"]) => {
+    const wf = await saveWorkflow(w.actor(mia, "member"), null, "Chase", { dueWorkingDays: 1, steps });
+    await w.patchMetric(metricId, { workflow_id: wf });
+  };
+
+  it.each([["the first ask", [{ type: "publish", lock: false }]], ["a reminder", [{ type: "remind", daysBefore: 0 }, { type: "publish", lock: false }]]] as [string, WorkflowConfig["steps"]][])("asks only those it failed for again: %s", async (_, steps) => {
+    const { w, mia, sara, uma, m } = await setup();
+    await chase(w, mia, m.id, steps);
+    await w.token(m.id, uma);
+    const spy = failFor(uma);
+    await expect(runWorkflows(w.id, late(), mia, { queue: true })).rejects.toThrow("boom");
+    spy.mockRestore();
+    await runWorkflows(w.id, late(), mia, { queue: true });
+    await runWorkflows(w.id, late(), mia, { queue: true });
+    expect(await sentTo(w.id, sara)).toHaveLength(1);
+    expect(await sentTo(w.id, uma)).toHaveLength(1);
+  });
+
+  it("keeps the period as asked where a later reminder of the same run reached someone", async () => {
+    const { w, mia, sara, uma, m } = await setup();
+    await chase(w, mia, m.id, [{ type: "remind", daysBefore: 0 }, { type: "publish", lock: false }]);
+    await w.token(m.id, uma);
+    const real = deliverPrompt;
+    const spy = vi.spyOn(deliveries, "deliverPrompt").mockImplementation((input) => (input.reminder && input.submitterId === sara ? real(input) : Promise.reject(new Error("boom"))));
+    await runWorkflows(w.id, late(), mia, { queue: true });
+    spy.mockRestore();
+    expect((await states(m.id))[0]).toMatchObject({ state: "asked" });
+    await runWorkflows(w.id, late(), mia, { queue: true });
+    expect(await sentTo(w.id, sara)).toHaveLength(1);
+    expect(await sentTo(w.id, uma)).toHaveLength(1);
+  });
+});
+
+describe("Record a value for a Guest who stands in for others (ticket #3652)", () => {
+  it("offers one plain button: their value is recorded as their own", async () => {
+    const { w, sara, uma, m } = await setup();
+    const guest = await w.person("guest", { email: mail("guest") });
+    await w.share(m.id, guest).catch(() => {});
+    await w.token(m.id, guest, { stands_in_for: sara });
+    await w.token(m.id, guest, { stands_in_for: uma });
+    await standIn(m.id, sara, guest);
+    await w.token(m.id, uma);
+    await standIn(m.id, uma, guest);
+    const actor = w.actor(guest, "guest");
+    const offer = (await recordingOffers(actor, [m.id]))[m.id];
+    expect(offer).toBeDefined();
+    expect(offer.forWhom).toBeUndefined();
+    expect(offer.also).toBeUndefined();
+    expect(await recordOwnValue(actor, m.id, { value: "5" }, quiet())).toMatchObject({ ok: true });
+    expect(await rowsOf(m.id)).toEqual([{ submitter_id: guest, entered_by: null }]);
   });
 });
