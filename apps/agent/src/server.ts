@@ -1,5 +1,5 @@
 // The HTTP face of the Sales Agent (spec 0099 ticket 2): /health, /suggested, /session (Turnstile in, signed token out),
-// /chat (token in, answer out) and /lead (token in, one lead row out). Origin, body size, token and per-IP checks run before any model call. It runs behind the
+// /chat (token in, answer out), /lead (token in, one lead row out) and /contact (the pricing page's form, Turnstile in, one lead row out). Origin, body size, token and per-IP checks run before any model call. It runs behind the
 // reverse proxy, which sets X-Forwarded-For; that header counts only from a proxy listed in TRUSTED_PROXIES. The service listens on
 // 127.0.0.1 unless HOST says otherwise.
 import { readFileSync } from "node:fs";
@@ -9,6 +9,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { cacheDropStale, cachePrefill, digestHash } from "./cache.ts";
 import type { Chunk } from "./chunks.ts";
 import { handleChat, type ChatContext } from "./chat.ts";
+import { handleContact } from "./contact-route.ts";
 import { handleLead } from "./lead-route.ts";
 import { currentConsent } from "./consent.ts";
 import { loadConfig, type Config } from "./config.ts";
@@ -64,6 +65,13 @@ export function makeHandler(cx: ChatContext, suggested: string[]): (req: Incomin
     const hash = ipHash(group, cfg.ipSalt);
     // The website asks this once per page view before it shows the chat button: tiny, public, no token, counted generously per address.
     if (req.method === "GET" && req.url === "/status") return ipStatusAllowed(cx.db, group, Date.now()) ? send(200, { enabled: on }) : send(429, { error: "ip_rate" });
+    // The pricing page's contact form: no session, not tied to the chat's on/off switch.
+    if (req.method === "POST" && req.url === "/contact") {
+      const body = await readJson(req);
+      if (!body) return send(400, { ok: false, error: "bad_body" });
+      const r = await handleContact(cx.db, { ip, ipHash: hash }, body, cfg, Date.now(), { resolver: cx.resolver });
+      return send(r.status, r.body);
+    }
     if (req.method === "POST" && req.url === "/session") {
       const body = (await readJson(req)) as { turnstile?: unknown } | null;
       if (!body) return send(400, { error: "bad_body" });

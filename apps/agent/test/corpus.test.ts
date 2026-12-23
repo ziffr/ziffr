@@ -57,7 +57,7 @@ describe("digest size", () => {
     expect(out.length).toBeLessThanOrEqual(1100);
   });
   it("quotes the published prices", () => {
-    expect(plans.plans.map((p) => [p.name, p.pricePerMonth, p.pricePerYear])).toEqual([["Free", 0, 0], ["Founder", 9, 90], ["Team", 19, 190], ["Business", 79, 790]]);
+    expect(plans.plans.map((p) => [p.name, p.pricePerMonth, p.pricePerYear])).toEqual([["Free", 0, 0], ["Founder", 9, 90], ["Team", null, null], ["Business", null, null]]);
     expect(plans.plans[1]?.limits[0]).toBe("3 Workspaces");
   });
 });
