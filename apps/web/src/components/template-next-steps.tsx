@@ -10,10 +10,11 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { emailTemplateSteps } from "@/app/feed-template-actions";
-import type { TemplateSteps } from "@ziffr/core/template-steps";
+import { feedCheckPath, FEEDS_PATH, type TemplateSteps } from "@ziffr/core/template-steps";
 
 /** The page where a Feed Key is made. */
-const FEED_KEYS_HREF = "/connectors/coming-in/feeds";
+const FEED_KEYS_HREF = FEEDS_PATH;
+const LINK_CLASS = buttonVariants({ variant: "link", size: "sm" }) + " h-auto p-0 align-baseline text-xs max-md:min-h-11";
 
 /** Writes a step's **bold** and `code` marks as elements (never as HTML: the text is not trusted to hold none). */
 function marked(text: string): ReactNode[] {
@@ -40,6 +41,9 @@ export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: S
       toast.error("Not sent", { description: shown(e) });
     }
   });
+  // A fixed path of this site with the Feed's id; an id that is not one gives no link (the step's text still says where).
+  let checkHref: string | null = null;
+  try { checkHref = feedCheckPath(mail.feedId); } catch { checkHref = null; }
   return (
     <section className="space-y-2" aria-label="Next steps">
       <h3 className="text-xs font-medium">Next steps</h3>
@@ -47,7 +51,8 @@ export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: S
         {next.steps.map((s, i) => (
           <li key={i} className="break-words">
             {marked(s.text)}
-            {s.link === "feeds" && <> <Link href={FEED_KEYS_HREF} className={buttonVariants({ variant: "link", size: "sm" }) + " h-auto p-0 align-baseline text-xs max-md:min-h-11"}>Make a Feed Key</Link></>}
+            {s.link === "feeds" && <> <Link href={FEED_KEYS_HREF} className={LINK_CLASS}>Make a Feed Key</Link></>}
+            {s.link === "check" && checkHref && <> <Link href={checkHref} className={LINK_CLASS}>Open Check my setup</Link></>}
           </li>
         ))}
       </ol>

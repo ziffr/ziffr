@@ -6,13 +6,13 @@
 // this Installation's address, the Feed's name and the Metrics' slugs, which the caller has already checked.
 
 /** One step. `link` names the page in Ziffr where the step is done, when there is one: today the page of the Feeds. */
-export type Step = { text: string; link?: "feeds" };
+export type Step = { text: string; link?: "feeds" | "check" };
 /** The steps and the things to watch on the first run of one template. */
 export type TemplateSteps = { steps: Step[]; watch: string[] };
-/** What fills the placeholders: this Ziffr's address, the Feed's name, the Metrics' slugs and the file's name. */
-export type StepValues = { address: string; feed: string; slugs: string[]; file: string };
+/** What fills the placeholders: this Ziffr's address, the Feed's name, the Metrics' slugs, the file's name, the name of the credential slot the file holds ("Ziffr Feed Key: <Feed name>") and the link to the Feed's Check my setup, written out in full. Never a key. */
+export type StepValues = { address: string; feed: string; slugs: string[]; file: string; credential: string; checkLink: string };
 
-type SharedStep = string | { text: string; link?: "feeds" };
+type SharedStep = string | { text: string; link?: "feeds" | "check" };
 /** The shape of `template-steps.json`. */
 export type StepsData = {
   shared: { steps: Record<string, SharedStep>; watch: Record<string, string[]> };
@@ -20,7 +20,21 @@ export type StepsData = {
 };
 
 /** What the guides say where the screen names a person's own address, Feed and slugs. */
-export const GUIDE_VALUES: Omit<StepValues, "file"> = { address: "https://your-ziffr.example", feed: "your Feed", slugs: ["metric-slug"] };
+export const GUIDE_VALUES: Omit<StepValues, "file"> = { address: "https://your-ziffr.example", feed: "your Feed", slugs: ["metric-slug"], credential: "Ziffr Feed Key: your Feed", checkLink: "https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id" };
+
+/** The page of the Feeds, where a Feed Key is made and a Feed's Check my setup is opened (a fixed path on this Installation's own address). */
+export const FEEDS_PATH = "/connectors/coming-in/feeds";
+
+/** The path that opens Check my setup for one Feed. The id must look like a Feed's id (a uuid) or this throws: it is never built from text a browser sent. */
+export function feedCheckPath(feedId: string): string {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(feedId))) throw new Error("Not a Feed id.");
+  return `${FEEDS_PATH}?check=${String(feedId).toLowerCase()}`;
+}
+
+/** The link to a Feed's Check my setup, written out in full on this Installation's own address (the caller has checked the address and that the Feed is in the acting person's Workspace). */
+export function feedCheckLink(siteUrl: string, feedId: string): string {
+  return `${siteUrl.replace(/\/+$/, "")}${feedCheckPath(feedId)}`;
+}
 
 /** The keys of every template that has steps. */
 export function stepKeys(data: StepsData): string[] {
@@ -37,6 +51,8 @@ function fill(text: string, v: StepValues): string {
     .replace(/\{address\}/g, `\`${v.address}\``)
     .replace(/\{slugs\}/g, v.slugs.map((s) => `\`${s}\``).join(", "))
     .replace(/\{file\}/g, v.file)
+    .replace(/\{credential\}/g, `\`${v.credential}\``)
+    .replace(/\{checkLink\}/g, v.checkLink)
     .replace(/\{feed\}/g, (_m, offset: number) => feed(offset));
 }
 

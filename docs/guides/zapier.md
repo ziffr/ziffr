@@ -159,14 +159,15 @@ The same list the app shows after you fill from Zapier.
 <!-- steps:start zapier/custom-request (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
 1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
-2. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
-3. In Zapier make a Zap: a trigger from your system (or **Schedule by Zapier**), then, if the trigger does not carry the number, a step that reads it.
-4. Add the app **Webhooks by Zapier** with the event **Custom Request** (it needs a Zapier plan with Webhooks) and paste the method, the URL (`https://your-ziffr.example`), the headers and the body from the copy blocks Ziffr showed.
-5. In the Authorization header put your Feed Key after `Bearer `. In the body replace each `[number for …]` with the field from the earlier step. Until you do, the body is not valid JSON and a run records nothing. The slugs in the body are `metric-slug`.
-6. Test the step, then turn the Zap on.
+2. In Zapier make a Zap: a trigger from your system (or **Schedule by Zapier**), then, if the trigger does not carry the number, a step that reads it.
+3. Add the app **Webhooks by Zapier** with the event **Custom Request** (it needs a Zapier plan with Webhooks) and paste the method, the URL (`https://your-ziffr.example`), the headers and the body from the copy blocks Ziffr showed.
+4. In the Authorization header put your Feed Key after `Bearer `. In the body replace each `[number for …]` with the field from the earlier step. Until you do, the body is not valid JSON and a run records nothing. The slugs in the body are `metric-slug`.
+5. Test the step, then turn the Zap on.
+6. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
 - The test answers 200 and lists one result for each figure.
 - In Ziffr each Metric shows its value, with the source "Feed".
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer 400 names the field that is wrong, often a number that is still `[number for …]`.

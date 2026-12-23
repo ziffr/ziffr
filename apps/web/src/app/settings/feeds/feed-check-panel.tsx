@@ -3,7 +3,8 @@
 // Owner or Admin in plain words whether the Feed is ready: its Metrics, its keys, its last call. A person may paste the whole Feed Key
 // to learn whether it is one of this Feed's keys: it is checked in the browser for its shape, sent once, and the field is emptied
 // as soon as the answer (or a refusal) is back. The key is never put in the address, the page text, a toast or the console.
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -52,6 +53,13 @@ export function FeedCheckPanel({ feedId, feedName }: { feedId: string; feedName:
       }
     });
   };
+  // The link in the steps after a template download (`?check=<Feed id>`) opens this Feed's check at once; only this Feed's own id matches.
+  const wanted = useSearchParams()?.get("check") === feedId;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (wanted && !opened.current) { opened.current = true; setOpen(true); run(false); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page visit
+  }, [wanted]);
   return (
     <>
       <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => { setOpen(true); setResult(null); setError(null); run(false); }}>Check my setup</Button>
