@@ -6,8 +6,8 @@ import { WorkspaceExportButton } from "./workspace-export-button";
 
 /** The line above the page while the trial runs, for a Member or Guest: whose trial it is, until when and what follows (the
  * same words as the invitation). No counts and no links to what only Owners and Admins use. */
-export function TrialBarForMembers({ owner, endsAt }: { owner: string | null; endsAt: string }) {
-  return <p className="mx-auto max-w-7xl px-4 pt-3 text-xs text-muted-foreground sm:px-6">{trialMemberWords(owner, endsAt)}</p>;
+export function TrialBarForMembers({ owner, endsAt, keeps }: { owner: string | null; endsAt: string; keeps: boolean }) {
+  return <p className="mx-auto max-w-7xl px-4 pt-3 text-xs text-muted-foreground sm:px-6">{trialMemberWords(owner, endsAt, keeps)}</p>;
 }
 
 /** The line above the page while the trial runs, for its Owner and Admins. `boxed` is the person who has the upgrade box:
