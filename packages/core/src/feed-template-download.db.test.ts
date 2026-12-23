@@ -54,6 +54,11 @@ describe("the n8n template for some Metrics and a Feed", () => {
     const { id: feedId } = await createFeed(w.actor(sara), "HR sheet");
     const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: feedId }, makeKey: true });
     expect(r.key!.secret).toMatch(/^zk_/);
+    // A real Feed id (feed- and a uuid) gives one key and a check link on this address, and the last step carries it.
+    expect(feedId).toMatch(/^feed-[0-9a-f-]{36}$/);
+    expect(r.next.steps[r.next.steps.length - 1].text).toContain(`${SITE}/connectors/coming-in/feeds?check=${feedId}`);
+    expect(r.next.steps.map((x) => x.text).join("\n")).not.toContain(r.key!.secret);
+    expect((await db().from("access_keys").select("id").eq("feed_id", feedId)).data).toHaveLength(1);
     expect(r.workflow).not.toContain(r.key!.secret);
     expect(r.key!.expiresOn > new Date().toISOString().slice(0, 10)).toBe(true);
     expect(r.key!.expiresOn <= new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10)).toBe(true);

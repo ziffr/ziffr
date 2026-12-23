@@ -45,16 +45,17 @@ Forecast categories can differ between accounts. When commit or best case is ask
 1. In HubSpot make a **service key** (or a private app, which HubSpot now calls a legacy app) with the one scope `crm.objects.deals.read`. Copy its token.
 2. In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.
 3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
-4. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, add the Feed under **Who submits** on each Metric. A person who stays a Submitter is still asked on Monday while the week has no value: take them off to stop that, and keep whoever should be able to correct a figure.
-5. In n8n choose **Workflows, Import from file** and pick `hubspot-forecast-feed.json`.
-6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`) and your time zone.
-7. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric use `closed:owner=<their HubSpot owner id>`; leave commit and best case as they are to skip them. The first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.
-8. Add the credential for the token in n8n (**HubSpot App Token**; newer n8n versions call it **HubSpot Service Key**) and choose it in **Read won deals**, **Read open deals** and **Read forecast categories**.
-9. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.
-10. Press **Execute workflow** once on a Monday or Tuesday, compare the figures with your CRM, and activate the workflow.
+4. In n8n choose **Workflows, Import from file** and pick `hubspot-forecast-feed.json`.
+5. Open the **Settings** node: your time zone.
+6. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric use `closed:owner=<their HubSpot owner id>`; leave commit and best case as they are to skip them. The first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.
+7. Add the credential for the token in n8n (**HubSpot App Token**; newer n8n versions call it **HubSpot Service Key**) and choose it in **Read won deals**, **Read open deals** and **Read forecast categories**.
+8. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+9. Press **Execute workflow** once on a Monday or Tuesday, compare the figures with your CRM, and activate the workflow.
+10. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - Compare **Closed this quarter** and **Pipeline value** in Ziffr with your CRM's own report. A difference usually means a different time zone, currency or visibility of deals.
 - The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's id.

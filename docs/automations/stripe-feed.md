@@ -27,15 +27,16 @@ A price the template cannot add up is left out of the revenue, and the run's out
 1. In Stripe open **Developers, API keys, Create restricted key**: give it **read** access to **Subscriptions** and nothing else. Never use a secret key with write access.
 2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
 3. Make the Metrics (monthly, any names). This file fills `metric-slug`.
-4. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
-5. In n8n choose **Workflows, Import from file** and pick `stripe-feed.json`.
-6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), the slug of each Metric (`metric-slug`; leave a figure's slug empty to skip it) and the currency, three letters such as `eur`.
-7. Add the credential **Stripe API** (the restricted key) in n8n and choose it in both **Read** nodes.
-8. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-9. Press **Execute workflow** once: whatever the day, the values are for the last whole month. Then activate the workflow.
+4. In n8n choose **Workflows, Import from file** and pick `stripe-feed.json`.
+5. Open the **Settings** node: the slug of each Metric (`metric-slug`; leave a figure's slug empty to skip it) and the currency, three letters such as `eur`.
+6. Add the credential **Stripe API** (the restricted key) in n8n and choose it in both **Read** nodes.
+7. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+8. Press **Execute workflow** once: whatever the day, the values are for the last whole month. Then activate the workflow.
+9. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - In Ziffr each Metric shows its value, with the source "Feed".
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
