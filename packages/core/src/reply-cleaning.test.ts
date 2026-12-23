@@ -62,6 +62,10 @@ describe("newText", () => {
     ["On Tue Ziffr wrote:\n> old\n\n12\n-- \nAnn", "12"],
     ["​12 ", "12"],
     ["> old\n", ""],
+    // The sum below, quoted without any mark, is never read as the lead's own figure.
+    ["DACH, March 2026: what is below adds up to 100 (1 of 2 in, 1 still missing).", ""],
+    ["DACH, March 2026: nothing is in from below yet (0 of 2 in, 2 still missing).", ""],
+    ["> old\n\nDACH, March 2026: what is below adds up to 100 (2 of 2 in).", ""],
   ])("of %j is %j", (text, now) => {
     expect(newText(text)).toBe(now);
   });
