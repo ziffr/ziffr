@@ -12,8 +12,11 @@ const GROUPS = [
   { title: "Workspace", scopes: ["alerts:write", "usage:read", "tags:write", "feeds:write", "exports:read"] },
 ] as const satisfies readonly { title: string; scopes: readonly Scope[] }[];
 
+/** The permissions for acting after a yes (spec 0134) are an assistant's only: no key made on this page holds them. */
+type AssistantOnly = "workspaces:create" | "people:invite" | "shares:confirm" | "figures:send" | "addresses:new";
+
 /** Fails the typecheck when a scope is in no group, so a new one cannot silently be missing from the page. */
-const EVERY_SCOPE_IS_GROUPED: [Exclude<Scope, (typeof GROUPS)[number]["scopes"][number]>] extends [never] ? true : never = true;
+const EVERY_SCOPE_IS_GROUPED: [Exclude<Scope, (typeof GROUPS)[number]["scopes"][number] | AssistantOnly>] extends [never] ? true : never = true;
 void EVERY_SCOPE_IS_GROUPED;
 
 /** The scopes only a program's own key may hold (ticket #434) need a role with the matching right, as the core checks. */

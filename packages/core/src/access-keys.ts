@@ -7,7 +7,8 @@ import { track } from "./analytics";
 import { timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { hash, insertKey } from "./internal/key-store";
-import { can, FEED_SCOPE, Forbidden, KEY_ONLY_SCOPES, SCOPES, type Actor, type FeedActor, type KeyActor, type Scope, type WorkspaceRoleName } from "./actor";
+import { AFTER_YES_SCOPES, can, FEED_SCOPE, Forbidden, KEY_ONLY_SCOPES, SCOPES, type Actor, type FeedActor, type KeyActor, type Scope, type WorkspaceRoleName } from "./actor";
+import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialEnded } from "./trials";
 import { personBlockedIn } from "./user-block";
@@ -36,6 +37,12 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (scopes.includes("exports:read") && scopes.length > 1) throw new Forbidden("A key that fetches a Scheduled Export does nothing else. Make another key for the rest.");
   // Approving is a person's check: an assistant's connection never holds it, whatever the request says (ticket #427).
   if (opts.assistant && scopes.some((s) => KEY_ONLY_SCOPES.includes(s))) throw new Forbidden("An assistant cannot be allowed to approve values, manage View Links or read usage figures, name who approves, share, manage groups or invite people.");
+  // Acting after a yes (spec 0134) is for an assistant's connection, and only once it is offered.
+  if (scopes.some((s) => AFTER_YES_SCOPES.includes(s)) && !(opts.assistant && AFTER_A_YES_OFFERED)) throw new Forbidden("This key cannot be allowed to act after a yes.");
+  if (scopes.includes("people:invite") && !can(actor, "manage-members")) throw new Forbidden("Your role cannot invite people, so neither can an assistant of yours.");
+  if (scopes.includes("shares:confirm") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can an assistant of yours.");
+  if (scopes.includes("addresses:new") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can an assistant of yours.");
+  if (scopes.includes("addresses:new") && !scopes.some((s) => s === "shares:confirm" || s === "figures:send" || s === "decks:send")) throw new Error("Sending to new addresses needs Share after my yes, Send figures after my yes or Send decks too.");
   // A key never does what its creator's role does not allow (spec 0003); the role is checked again on every call.
   if (scopes.includes("metrics:write") && !can(actor, "create")) throw new Forbidden("Your role cannot create Metrics, so neither can a key of yours.");
   if (scopes.includes("metrics:edit") && !can(actor, "create")) throw new Forbidden("Your role cannot change Metrics, so neither can a key of yours.");

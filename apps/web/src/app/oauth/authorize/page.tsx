@@ -66,7 +66,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
       clientName={request.client.name}
       returnHost={target.host}
       onThisComputer={target.protocol === "http:"}
-      workspaces={open.map((w) => ({ id: w.id, name: w.name, canCreate: true }))}
+      workspaces={open.map((w) => ({ id: w.id, name: w.name, canCreate: true, canInvite: w.role === "owner" || w.role === "admin" }))}
       currentWorkspace={open.some((w) => w.id === current) ? current : open[0].id}
       requested={request.scopes}
       endsOn={inDays(DEFAULT_CONNECTION_DAYS)}
