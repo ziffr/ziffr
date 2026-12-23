@@ -49,7 +49,7 @@ Format `ziffr.setup/1`, JSON, at most 1 MiB. A JSON Schema is published under `d
 - **Dashboards from a template.** `dashboards` makes a dashboard from a Dashboard Template the person may use (`template`, by id or name), one entry of `fills` per Slot in order, with an optional `name` and `theme` (a Theme of the Workspace or one the Kit brings). A template or Theme the person may not see answers like a missing one. Changing the Theme of an existing dashboard is not part of the file.
 - **Existing things.** A Metric with the same name as one in the Kit is reported by `check_setup`. The file then says `"use": "<slug>"` or `"make": true`. Ziffr never guesses.
 - **Numbers.** Only values the person gave. An empty period is left out, never filled.
-- **Requirements** may travel along as `brief`: numbered sentences and open questions. Ziffr stores them with the set-up and does nothing with them, so a later session knows what was meant.
+- **Requirements** may travel along as `brief`: numbered sentences and open questions. Ziffr stores them with the set-up, so a later session knows what was meant and can check it. `brief.coverage` ties each sentence to the file: `{ "ref": "S1", "results": ["kit.contents.metrics[0]"] }`, `{ "ref": "S2", "yours": "…" }` for a step the person takes, or `{ "ref": "S3", "gap": "…" }` with the reason. A sentence's number is its place in `sentences`, from S1. `check_setup` reports a sentence without a line, and a line that points at nothing. After a run, the set-up answers each sentence with what was made for it (ids and links), so that a reviewer compares it with the Workspace. A coverage line says what was meant, never that it is so. It is the Showcase File's coverage map, with `yours` added.
 
 The name is not "plan", which in Ziffr is what a Workspace pays for.
 
@@ -245,6 +245,7 @@ The skill that interviews the customer is a piece of work of its own, on top of 
 7. Release Lists and Offers are not part of the file.
 8. A key learns whether an address is in the Workspace only with `setup:apply`.
 9. The file says which Workflow takes which Metric, and can make a dashboard from an existing Dashboard Template with a Theme.
+10. Each sentence of the brief is tied to where it is set up, or named as a step of the person's or a gap, so that the customer and a partner can check it.
 
 ## Open points from trying the interview skill (2026-12-23)
 
