@@ -930,8 +930,13 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setChatWrites` (model-key.ts): the Chat writes switch of Ask Ziffr (spec 0123, ticket 6); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
-- `proposeChange` (assistant-proposals.ts): prepares one change an assistant confirms later (spec 0134, ticket 2); the kinds of change and the tools that call it come with later tickets, so no route reaches it yet
-- `confirmAssistantProposal` (assistant-proposals.ts): runs a prepared change once, from its one-time id (spec 0134, ticket 2); the confirm tool comes with a later ticket, so no route reaches it yet
+- `proposeChange` (assistant-proposals.ts): prepares one change an assistant confirms later (spec 0134); the API reaches it through the route of each kind of change
+- `undoAssistantAction` (assistant-held.ts): the person's Stop or Undo under Connected assistants; no key may use it
+- `thisWasNotMe` (assistant-held.ts): the person's "This was not me"; no key may use it
+- `assistantActions` (assistant-held.ts): the list of what the person's assistants did, for Connected assistants; no key may read it
+- `asNow` (assistant-proposals.ts): rereads a key's row before a proposal is made or confirmed; a step inside the routes' operations, not one of its own
+- `assertMayInvite` (invitations.ts): the checks of an invitation, shared by the app's screen and the assistant's proposal
+- `inviteWithShares` (invitations.ts): runs a confirmed invitation; a key reaches it only through propose and confirm
 - `chatWritesRefusal` (model-key.ts): the check that stops a Chat Proposal from being confirmed (spec 0123, ticket 6); the chat apps reach it through the confirm step, not an API route
 - `openModelKeyForLoop` (model-key.ts): opens the sealed Model Key for one question of Ask Ziffr in a chat app (spec 0119, ticket 11); the key is never returned to a person, so no route reaches it
 - `noteModelKeyOutcome` (model-key.ts): notes in our own words that the provider refused the key or had no credit (spec 0119, ticket 11); only the model loop of a chat question calls it, so no route reaches it

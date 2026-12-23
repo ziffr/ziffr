@@ -258,6 +258,8 @@ export const AUDIT_KINDS = {
   "ask_ziffr.proposal_refused": "was refused a change prepared in chat, as",
   "assistant_proposal.proposed": "had an assistant prepare a change",
   "assistant_proposal.confirmed": "confirmed a change an assistant prepared, after a spoken yes, as the assistant reported",
+  "assistant_proposal.stopped": "stopped a change an assistant had prepared, before it left",
+  "assistant_proposal.undone": "undid a change an assistant prepared",
   "assistant_proposal.failed": "confirmed a change an assistant prepared that was refused or did not clearly finish",
   "ask_ziffr.caps_changed": "changed the daily question limits of Ask Ziffr",
   "slack.connected": "connected a Slack workspace",

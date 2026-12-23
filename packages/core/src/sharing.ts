@@ -110,16 +110,20 @@ async function assertNotOutsideForOffered(ws: string, type: ObjectType, id: numb
   await assertGuestMayReceive(ws, type, id, obj, by);
 }
 
+/** The Metrics a dashboard's widgets show, so what a Share of it opens. */
+export async function dashboardMetricIds(ws: string, id: number): Promise<number[]> {
+  const found = await db().from("widgets").select("id, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", id);
+  if (found.error) throw new Error("This could not be checked. Nothing was shared.");
+  const ids: number[] = [];
+  for (const r of found.data ?? []) { const w = (await openOne("widgets", ws, r)) as { metric_ids?: number[]; settings?: never }; ids.push(...widgetMetricIds(w.metric_ids ?? [], w.settings)); }
+  return ids;
+}
+
 /** The part of the rule above that does not need a person: refuses what a Guest may not receive of this Metric, dashboard or deck. */
 async function assertGuestMayReceive(ws: string, type: ObjectType, id: number, obj: { document?: unknown; made?: unknown; owner_id?: unknown }, by: string | null = null) {
   let ids: number[] = [id];
   if (type === "deck") ids = deckMetricIds(obj.document as never, obj.made as never);
-  else if (type === "dashboard") {
-    const found = await db().from("widgets").select("id, metric_ids, settings").eq("workspace_id", ws).eq("dashboard_id", id);
-    if (found.error) throw new Error("This could not be checked. Nothing was shared.");
-    ids = [];
-    for (const r of found.data ?? []) { const w = (await openOne("widgets", ws, r)) as { metric_ids?: number[]; settings?: never }; ids.push(...widgetMetricIds(w.metric_ids ?? [], w.settings)); }
-  }
+  else if (type === "dashboard") ids = await dashboardMetricIds(ws, id);
   await assertOutsidersMayReceive(ws, ids, by);
   // A number offered by another Workspace goes to a Guest only while its Offer has Beyond members on (read as `beyond`, as the owner): any other
   // (switched off, withdrawn, gone) refuses the whole Share, naming nothing.

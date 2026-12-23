@@ -100,6 +100,10 @@ Ziffr works best on a phone once you install it: it then opens from the home scr
 
 Owners and Admins also find **Plan and billing** in their own menu at the bottom of the sidebar (on a self-hosted Ziffr only where the Workspace has a limit on its Metrics). It is described in [Workspace settings](16-workspace-settings.md).
 
+### What your assistants did
+
+Where an assistant may act after your yes, Connected assistants lists what it did in the last 30 days. Something that goes to an outside address waits 5 minutes: **Stop** keeps it from leaving. **Undo** takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted. **This was not me** stops and undoes what that assistant did and takes away its permission to act after a yes.
+
 ## Your settings
 
 **Your settings**, in the menu under your name (on a phone, in **More** under **You**), opens your own pages with one list beside them: **Profile**, **Channels**, **Emails**, **Alerts**, **Appearance**, **Connected assistants**, **Access Keys** and **Webhooks**. It starts on **Profile**. On a phone the list is one **Section** menu above the page. Guests have no **Access Keys** or **Webhooks**, and the demo has only the first five.
