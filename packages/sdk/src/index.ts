@@ -626,12 +626,12 @@ export type AssistantConfirmed = { kind: string; state: "done" | "held" | "stopp
 export type AssistantUndone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string };
 /** An Invitation made through an assistant connection, with where it stands. */
 export type AssistantInvitation = { id: number; email: string; role: string; state: "waiting" | "joined" | "expired" | "revoked"; madeAt: string; expiresAt: string };
-/** What a Share Proposal asks for: with `email` and `ends`, a View Link; with `person` or `group`, a Share as Viewer. */
-export type NewShareProposal = { dashboard: number; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
+/** What a Share Proposal asks for: with `email` and `ends`, a View Link of a dashboard; with `person` or `group`, a Share of a dashboard or up to 10 Metrics. */
+export type NewShareProposal = { dashboard?: number; metrics?: number[]; role?: "viewer" | "editor"; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
 /** A Share Proposal as made: open, with the page where the person confirms it. */
 export type ShareProposal = {
-  id: number; status: "open"; how: "view_link" | "share"; dashboard: { id: number; name: string }; recipient: string; ends: string | null; message: string | null;
-  live: boolean; expires: string; url: string; preview: Dashboard;
+  id: number; status: "open"; how: "view_link" | "share"; dashboard: { id: number; name: string } | null; metrics: { id: number; name: string }[]; role: "viewer" | "editor"; recipient: string; ends: string | null; message: string | null;
+  live: boolean; expires: string; url: string; preview: Dashboard | null; confirm: { id: string; readBack: string; facts: unknown; expiresAt: string } | null;
 };
 /** What to say to make an Alert. */
 export type NewAlert = { metric: string; condition: AlertCondition; delivery?: AlertDelivery; include_unapproved?: boolean };

@@ -53,6 +53,8 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
   /** What the notice says was done: `what` to the person, `owners` (no names of what only the person may see) to the Workspace's
    * Owners as well, when they are to be told. */
   notice?(args: A, facts: unknown): { what: string; owners?: string };
+  /** Drops what a proposal left waiting elsewhere, when it is stopped before anything was made. */
+  drop?(by: { personId: string; workspaceId: string | null }, args: A): Promise<void>;
   /** Takes back what `run` made, only narrowing access. Answers what stays. */
   undo?(by: { personId: string; workspaceId: string | null }, args: A, result: R): Promise<TakenBack>;
 };
