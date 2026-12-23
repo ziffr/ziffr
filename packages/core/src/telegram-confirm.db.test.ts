@@ -60,6 +60,17 @@ async function setup(email: string | null = `cleo-${randomUUID().slice(0, 8)}@ex
 }
 
 describe("connecting Telegram from a Contact's form", () => {
+  it("says nothing to the chat about a connection while the Workspace holds what goes out", async () => {
+    const { w, email, start } = await setup();
+    const user = id();
+    await start(user);
+    const number = numberIn(user);
+    const [token] = await tokensTo(email);
+    await db().from("workspaces").update({ hold_sending: true }).eq("id", w.id).throwOnError();
+    expect(await confirmTelegram(token, number)).toBeNull();
+    expect(said(user).join("\n")).not.toMatch(/Connected as/);
+  });
+
   it("connects only once the Contact types the chat's number on the page their email links to, once, and tells them", async () => {
     const { w, owner, cleo, metric, form, email, start } = await setup();
     expect(await formTelegramLink(form)).toEqual({ linked: false, telegramOn: true, help: null });
