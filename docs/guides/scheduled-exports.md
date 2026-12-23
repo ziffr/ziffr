@@ -2,9 +2,15 @@
 
 A **Scheduled Export** writes chosen Metrics and their values to files on a schedule, for a BI tool or a warehouse to load. An Owner or Admin sets it up under **Connections → Going out → Scheduled Exports**; the [user guide](../user-guide/16-workspace-settings.md#scheduled-exports) describes the screen.
 
+![The list of Scheduled Exports: two exports with their schedule, format and last run, and the button New Scheduled Export](images/scheduled-exports-list.png)
+
+![The form New Scheduled Export: name, Metrics to choose, format, schedule, time zone and Webhook](images/scheduled-exports-form.png)
+
 ## What a run holds
 
 Each run is numbered and is a full copy of the recorded values, so corrections and deletions come through. It holds only what every Member of the Workspace may see; a Metric they may no longer see, or an archived one, is left out and counted in the manifest.
+
+![The page of one Scheduled Export: the button Run now and three ready runs, each with its size, rows and how long its files are kept](images/scheduled-exports-detail.png)
 
 | File | Holds |
 | --- | --- |
