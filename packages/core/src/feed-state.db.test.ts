@@ -516,7 +516,7 @@ describe("the progress of a State call", () => {
 
   it("gives a set the stored answer for its later items when a call carries on", async () => {
     const { m, feed } = await feedOn("state", { name: "Carried on", submission_rule: "overwrite" });
-    const other = shiftPeriod(period, -1);
+    const other = shiftPeriod(period, "month", -1);
     const items: FeedItem[] = [{ metric: m.slug, period, value: 1 }, { metric: m.slug, period: other, value: 2 }, { metric: m.slug, period, value: 3 }];
     const first = await submitFeedObservations(feed, items, quiet());
     const again = await submitFeedObservations(feed, items, quiet(), { done: first.slice(0, 2), record: async () => {} });
