@@ -17,7 +17,7 @@ import { workspaceToday } from "./workspace-clock";
 const PER_PERIOD = 3;
 
 /** Makes the person Submitter (and Approver) of up to 3 weekly and 3 monthly Metrics that are due now, lets those take
- * answers on Slack and Telegram, and addresses a Question and a Task to them. */
+ * answers on the Web form, Slack and Telegram, and addresses a Question and a Task to them. */
 export async function involvePerson(actor: Actor): Promise<void> {
   const ws = actor.workspaceId;
   const today = await workspaceToday(ws);
@@ -36,7 +36,8 @@ export async function involvePerson(actor: Actor): Promise<void> {
   for (const m of chosen) {
     // The first request is made with the others of the day, after this.
     await addSubmitters(actor, m.id, [actor.personId], { ...metricEffects, promptSubmitter: async () => false });
-    await setMetricSources(actor, m.id, [...m.sources, "slack", "telegram"]);
+    // The Web form too: a Metric that otherwise takes only email or a chat app may have no way to reach them here.
+    await setMetricSources(actor, m.id, [...new Set([...m.sources, "slack", "telegram", "web_form"])]);
   }
   await approveToo(actor, new Set(chosen.flatMap((m) => m.workflowId ?? [])));
   await askThem(actor, chosen);
@@ -49,7 +50,10 @@ async function approveToo(actor: Actor, workflowIds: Set<number>): Promise<void>
   for (const w of await openWorkflowRows(actor.workspaceId, data)) {
     const config = w.config as WorkflowConfig;
     if (!config.steps.some((s) => s.type === "approve")) continue;
-    const steps = config.steps.map((s) => (s.type === "approve" && !s.approvers.includes(actor.personId) ? { ...s, approvers: [...s.approvers, actor.personId] } : s));
+    // Where the person is told "All values are in" they must be able to get there: a made-up Approver never answers, so
+    // the person is the only one, and an Unusual Value of their own comes back to them as a Self-check.
+    const theirs = config.steps.some((s) => s.type === "tell" && s.condition.kind === "all_values_in" && s.people.includes(actor.personId));
+    const steps = config.steps.map((s) => (s.type !== "approve" ? s : theirs ? { ...s, approvers: [actor.personId], ...(s.standIns ? { standIns: {} } : {}) } : s.approvers.includes(actor.personId) ? s : { ...s, approvers: [...s.approvers, actor.personId] }));
     await saveWorkflow(actor, Number(w.id), String(w.name), { ...config, steps }, { message: "Added you as Approver" });
   }
 }

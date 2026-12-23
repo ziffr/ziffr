@@ -36,14 +36,12 @@ export type GatheredNode = {
   ref?: number | string;
   /** Calculated steps from the Metric, for Metric boxes. */
   step?: number;
-  /** Who it belongs to, for the things only that person sees (Alerts, the Analysis Canvas). */
+  /** Who it belongs to, for the things only that person has a box for (Alerts, the Analysis Canvas). */
   personId?: string;
   /** The widgets of a Dashboard that draw it. */
   widgets?: number[];
   /** The way values arrive, for a Connection box. */
   way?: SourceId;
-  /** Every Offer into its Workspace behind the lines that lead to a box of another Workspace. */
-  via?: string[];
 };
 
 /** The whole graph, before anyone's cut. */
@@ -56,11 +54,23 @@ export type Gathered = {
   far: GatheredNode[];
   /** The walk or the gathering stopped early: there is more than `beyond` counts. */
   truncated: boolean;
+  /** The gathering itself was full (`FLOW_GATHERED`): there is more, whoever looks. */
+  full: boolean;
   /** The lines (`from>to`) that come only from a widget or a slide's shape naming no Metric (by Tag, or "all"). */
   matched: Set<string>;
   /** For each widget that draws by Tag or "all" only: the Metrics it matches. */
   byMatch: Map<number, number[]>;
+  /** The lines (`from>to`) that carry an Offered Metric into another Workspace, with the Offers behind each. */
+  crossed: Map<string, string[]>;
+  /** Every line of the walk up and of the walk down, also past `FLOW_STEPS` and one past `FLOW_WALK`, so that the cut can walk again. */
+  upstream: WalkLine[];
+  downstream: WalkLine[];
+  /** For each widget: the Metrics it draws. */
+  drawnBy: Map<number, number[]>;
 };
+
+/** A line of a walk. `offer` is set where it takes a Metric of the looked-at Workspace into another; `home` where it ends in it. */
+export type WalkLine = { from: string; to: string; offer?: string; home?: true };
 
 type Row = Record<string, unknown>;
 type Read = PromiseLike<{ data: unknown; error: { message: string } | null }>;
@@ -85,8 +95,10 @@ async function lineageReader(metricId: number): Promise<LineageReader | null> {
   return { metricId, workspaceId, workspaces: new Set([workspaceId, ...others.map((w) => w.id as string)]) } as unknown as LineageReader;
 }
 
-/** Everything that feeds the Metric and everything that uses it, in its Organisation. Null when there is no such Metric. */
-export async function gatherFlow(metricId: number): Promise<Gathered | null> {
+/** Everything that feeds the Metric and everything that uses it, in its Organisation. Of the Alerts only `personId`'s in the Metric's
+ * own Workspace are read: another person's are no part of anyone's chart, not even as a count, and one's own elsewhere would show as a
+ * nameless box that says an Offer went there. Null when there is no such Metric. */
+export async function gatherFlow(metricId: number, personId?: string): Promise<Gathered | null> {
   const who = await lineageReader(metricId);
   if (!who) return null;
   const nodes = new Map<string, GatheredNode>();
@@ -95,13 +107,13 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
   const matched = new Set<string>();
   const named = new Set<string>();
   const byMatch = new Map<number, number[]>();
-  const add: Add = ({ via, ...n }) => {
+  const drawn = new Map<number, number[]>();
+  const add: Add = (n) => {
     let box = nodes.get(n.key);
     if (!box) {
       if (nodes.size >= FLOW_GATHERED) { over.add(n.key); return null; }
       nodes.set(n.key, (box = n));
     }
-    if (via?.length) box.via = [...new Set([...(box.via ?? []), ...via])];
     return box;
   };
   // A line a widget, a formula or an Offer names stays named, whatever a Tag also matches.
@@ -134,33 +146,36 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
   add({ key: centreKey, kind: "metric", column: 2, workspaceId: who.workspaceId, ref: centre.id, step: 0 });
   let beyond = 0;
   let truncated = false;
+  let full = false;
   // Metrics past `FLOW_STEPS`: not drawn, but listed, so what is counted can be named.
   const far = new Map<string, GatheredNode>();
   const keepFar = (input: { ws: string; m: Metric }, column: 1 | 3, step: number) => {
     const key = `metric:${input.m.id}`;
-    if (nodes.size + far.size >= FLOW_GATHERED) truncated = true;
+    if (nodes.size + far.size >= FLOW_GATHERED) truncated = full = true;
     else if (!nodes.has(key)) far.set(key, { key, kind: "metric", column, workspaceId: input.ws, ref: input.m.id, step });
   };
 
   // Comes from: the Metrics it is calculated from, one step at a time.
   const up: { ws: string; m: Metric; step: number }[] = [{ ws: who.workspaceId, m: centre, step: 0 }];
   const seenUp = new Set([centre.id]);
+  const upstream: Gathered["upstream"] = [];
   for (let i = 0; i < up.length; i++) {
     const { ws, m, step } = up[i];
     if (!m.formula) continue;
     const own = await metricsOf(ws);
-    const inputs: { ws: string; m: Metric }[] = formulaInputs(m.formula).flatMap((slug) => own.filter((x) => x.slug === slug).map((x) => ({ ws, m: x })));
+    const inputs: { ws: string; m: Metric; offer?: string }[] = formulaInputs(m.formula).flatMap((slug) => own.filter((x) => x.slug === slug).map((x) => ({ ws, m: x })));
     for (const offered of offeredInputIds(m.formula)) {
       const entry = (taken.get(m.id) ?? []).find((e) => e.metric === offered);
       const offer = offers.find((o) => o.id === entry?.offer && o.target_workspace_id === ws && o.metric_id === offered);
       if (!offer) continue;
       const source = offer.source_workspace_id as string;
       const x = (await metricsOf(source)).find((c) => c.id === offered);
-      if (x) inputs.push({ ws: source, m: x });
+      if (x) inputs.push({ ws: source, m: x, ...(source === who.workspaceId && ws !== source ? { offer: offer.id as string } : {}) });
     }
     for (const input of inputs) {
       const known = seenUp.has(input.m.id);
       if (!known) seenUp.add(input.m.id);
+      upstream.push({ from: `metric:${input.m.id}`, to: `metric:${m.id}`, ...(input.offer ? { offer: input.offer } : {}), ...(ws === who.workspaceId ? { home: true as const } : {}) });
       if (step + 1 > FLOW_WALK) { if (!known) truncated = true; continue; }
       if (step + 1 > FLOW_STEPS) { if (!known) { beyond++; keepFar(input, 1, step + 1); } }
       else {
@@ -176,50 +191,39 @@ export async function gatherFlow(metricId: number): Promise<Gathered | null> {
   // Calculated from it: in its own Workspace, and in the Workspaces it is offered to.
   const down: { ws: string; m: Metric; step: number }[] = [{ ws: who.workspaceId, m: centre, step: 0 }];
   const seenDown = new Set([centre.id]);
-  // The Offers into its Workspace behind the lines that lead to each calculated Metric: an Offer's own line names that Offer, a line
-  // inside a Workspace hands on what led to its source.
-  const via = new Map<number, Set<string>>();
-  const links: { from: number; to: number; offer?: string }[] = [];
+  const downstream: WalkLine[] = [];
   for (let i = 0; i < down.length; i++) {
     const { ws, m, step } = down[i];
     const readers: { ws: string; m: Metric; offer?: string }[] = (await metricsOf(ws)).filter((x) => x.formula && formulaInputs(x.formula).includes(m.slug)).map((x) => ({ ws, m: x }));
     for (const offer of offersOf(ws, m.id)) {
       const target = offer.target_workspace_id as string;
-      readers.push(...(await metricsOf(target)).filter((x) => x.formula && offeredInputIds(x.formula).includes(m.id) && (taken.get(x.id) ?? []).some((e) => e.metric === m.id && e.offer === offer.id)).map((x) => ({ ws: target, m: x, offer: offer.id as string })));
+      readers.push(...(await metricsOf(target)).filter((x) => x.formula && offeredInputIds(x.formula).includes(m.id) && (taken.get(x.id) ?? []).some((e) => e.metric === m.id && e.offer === offer.id)).map((x) => ({ ws: target, m: x, ...(ws === who.workspaceId && target !== ws ? { offer: offer.id as string } : {}) })));
     }
     for (const r of readers) {
       const known = seenDown.has(r.m.id);
       if (!known) seenDown.add(r.m.id);
+      downstream.push({ from: `metric:${m.id}`, to: `metric:${r.m.id}`, ...(r.offer ? { offer: r.offer } : {}), ...(r.ws === who.workspaceId ? { home: true as const } : {}) });
       if (step + 1 > FLOW_WALK) { if (!known) truncated = true; continue; }
       if (step + 1 > FLOW_STEPS) { if (!known) { beyond++; keepFar(r, 3, step + 1); } }
       else {
         if (!add({ key: `metric:${r.m.id}`, kind: "metric", column: 3, workspaceId: r.ws, ref: r.m.id, step: step + 1 })) continue;
         join(`metric:${m.id}`, `metric:${r.m.id}`);
-        links.push({ from: m.id, to: r.m.id, offer: r.offer });
       }
       if (!known) down.push({ ...r, step: step + 1 });
     }
   }
 
-  // Handed on until nothing changes: a Metric may gain an Offer after those calculated from it were reached.
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const { from, to, offer } of links) {
-      const set = via.get(to) ?? new Set<string>();
-      const before = set.size;
-      for (const id of offer ? [offer] : (via.get(from) ?? [])) set.add(id);
-      via.set(to, set);
-      if (set.size > before) grew = true;
-    }
-  }
-  for (const [id, set] of via) {
-    const box = nodes.get(`metric:${id}`);
-    if (box && box.column === 3 && set.size) box.via = [...set];
-  }
-
   const shown = down.filter((d) => d.step <= FLOW_STEPS);
-  await uses(who, shown, offersOf, via, byMatch, add, join, (key) => nodes.get(key));
-  return { nodes: [...nodes.values()], edges: [...edges.values()].filter(([a, b]) => nodes.has(a) && nodes.has(b)), far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
+  await uses(who, personId, shown, offersOf, byMatch, drawn, add, join);
+  const lines = [...edges.values()].filter(([a, b]) => nodes.has(a) && nodes.has(b));
+  const crossed = new Map<string, string[]>();
+  for (const [a, b] of lines) {
+    const from = nodes.get(a)!, to = nodes.get(b)!;
+    if (from.kind !== "metric" || to.kind === "offer" || to.column < 3 || from.workspaceId === to.workspaceId) continue;
+    const behind = offersOf(from.workspaceId, from.ref as number).filter((o) => o.target_workspace_id === to.workspaceId);
+    if (behind.length) crossed.set(`${a}>${b}`, behind.map((o) => o.id as string));
+  }
+  return { crossed, upstream, downstream, drawnBy: drawn, full: full || over.size > 0, nodes: [...nodes.values()], edges: lines, far: [...far.values()].filter((n) => !nodes.has(n.key)), beyond: beyond + over.size, truncated: truncated || over.size > 0, matched, byMatch };
 }
 
 /** Adds a box, or null when the gathering is full. */
@@ -250,17 +254,15 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
 }
 
 /** Where the Metric, and the Metrics calculated from it, are shown. */
-async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offersOf: (ws: string, id: number) => Row[], via: ReadonlyMap<number, ReadonlySet<string>>, byMatch: Map<number, number[]>, add: Add, join: Join, boxAt: (key: string) => GatheredNode | undefined): Promise<void> {
+async function uses(who: LineageReader, personId: string | undefined, chain: { ws: string; m: Metric }[], offersOf: (ws: string, id: number) => Row[], byMatch: Map<number, number[]>, draws: Map<number, number[]>, add: Add, join: Join): Promise<void> {
   // Which of these Metrics each Workspace can draw: its own, and those offered to it.
   const perWorkspace = new Map<string, { own: Metric[]; offered: Metric[] }>();
   const at = (ws: string) => { if (!perWorkspace.has(ws)) perWorkspace.set(ws, { own: [], offered: [] }); return perWorkspace.get(ws)!; };
-  const offeredVia = new Map<string, string[]>();
   for (const { ws, m } of chain) {
     at(ws).own.push(m);
     for (const offer of offersOf(ws, m.id)) {
       const target = offer.target_workspace_id as string;
       at(target).offered.push(m);
-      offeredVia.set(`${target} ${m.id}`, [...(offeredVia.get(`${target} ${m.id}`) ?? []), offer.id as string]);
       if (!add({ key: `offer:${offer.id}`, kind: "offer", column: 5, workspaceId: target, ref: offer.id as string })) continue;
       join(`metric:${m.id}`, `offer:${offer.id}`);
     }
@@ -268,7 +270,6 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
 
   for (const [ws, { own, offered }] of perWorkspace) {
     const drawable = [...own, ...offered];
-    const through = (ids: number[]) => ids.flatMap((id) => offeredVia.get(`${ws} ${id}`) ?? [...(via.get(id) ?? [])]);
     const wanted = new Set(drawable.map((m) => m.id));
     const tagged = new Map<string, Set<number>>();
     if (own.length) for (const t of await read(db().from("metric_tags").select("metric_id, tag_id").eq("workspace_id", ws).in("metric_id", own.map((m) => m.id)))) {
@@ -280,28 +281,22 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
 
     const widgets = await paged((from, to) => db().from("widgets").select("id, dashboard_id, template, metric_ids, settings").eq("workspace_id", ws).not("dashboard_id", "is", null).order("id").range(from, to));
     const onDashboard = new Set<number>();
-    // The Offers behind lines that only match, per box: they count where something names an Offer too, and alone name none.
-    const alsoVia = new Map<string, string[]>();
-    const also = (key: string, ids: number[]) => alsoVia.set(key, [...(alsoVia.get(key) ?? []), ...through(ids)]);
     for (const w of widgets) {
       const { named, matched } = drawnBy(w, own, wanted, tagged, withWorkflow);
       const hit = [...named, ...matched];
       if (!hit.length) continue;
       const dashboard = w.dashboard_id as number;
       const key = `dashboard:${dashboard}`;
-      // Only what a widget names says through which Offer the Dashboard was reached.
-      const reached = through(named);
-      const box = add({ key, kind: "dashboard", column: 4, workspaceId: ws, ref: dashboard, widgets: [], via: reached });
+      const box = add({ key, kind: "dashboard", column: 4, workspaceId: ws, ref: dashboard, widgets: [] });
       if (!box) continue;
       onDashboard.add(dashboard);
       box.widgets!.push(w.id as number);
-      also(key, matched);
+      draws.set(w.id as number, hit);
       if (!named.length) byMatch.set(w.id as number, matched);
       const lines = (to: string) => { for (const id of hit) join(`metric:${id}`, to, !named.includes(id)); };
       if (w.template === "analysis") {
         const analysis = `analysis:${w.id}`;
-        if (!add({ key: analysis, kind: "analysis", column: 4, workspaceId: ws, ref: w.id as number, via: reached })) continue;
-        also(analysis, matched);
+        if (!add({ key: analysis, kind: "analysis", column: 4, workspaceId: ws, ref: w.id as number })) continue;
         lines(analysis);
         join(analysis, key);
       } else lines(key);
@@ -312,16 +307,17 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
     const offeredCanvas = offered.length ? await read(db().from("offered_canvas").select("user_id, metric_id").eq("workspace_id", ws).in("metric_id", offered.map((m) => m.id))) : [];
     for (const row of [...canvas, ...offeredCanvas]) {
       const key = `analysis-canvas:${ws}:${row.user_id}`;
-      add({ key, kind: "analysis-canvas", column: 4, workspaceId: ws, personId: row.user_id as string, via: through([row.metric_id as number]) });
+      add({ key, kind: "analysis-canvas", column: 4, workspaceId: ws, personId: row.user_id as string });
       join(`metric:${row.metric_id}`, key);
     }
 
-    const alerts = await read(db().from("alerts").select("id, person_id, metric_id, source_workspace_id").eq("workspace_id", ws).in("metric_id", [...wanted]));
+    // Only in the Workspace the Metric is looked at from.
+    const alerts = personId && ws === who.workspaceId ? await read(db().from("alerts").select("id, person_id, metric_id, source_workspace_id").eq("workspace_id", ws).eq("person_id", personId).in("metric_id", [...wanted])) : [];
     for (const a of alerts) {
       const list = a.source_workspace_id ? offered : own;
       if (!list.some((m) => m.id === a.metric_id)) continue;
       const key = `alert:${a.id}`;
-      add({ key, kind: "alert", column: 4, workspaceId: ws, ref: a.id as number, personId: a.person_id as string, via: through([a.metric_id as number]) });
+      add({ key, kind: "alert", column: 4, workspaceId: ws, ref: a.id as number, personId: a.person_id as string });
       join(`metric:${a.metric_id}`, key);
     }
 
@@ -337,17 +333,9 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
       const hit = [...named, ...matched];
       if (!hit.length) continue;
       const key = `deck:${d.id}`;
-      add({ key, kind: "deck", column: 5, workspaceId: ws, ref: d.id as number, via: through(named) });
-      also(key, matched);
+      add({ key, kind: "deck", column: 5, workspaceId: ws, ref: d.id as number });
       for (const id of hit) join(`metric:${id}`, key, !named.includes(id));
     }
-    const widen = () => {
-      for (const [key, ids] of alsoVia) {
-        const box = boxAt(key);
-        if (box?.via?.length) box.via = [...new Set([...box.via, ...ids])];
-      }
-    };
-    widen();
     // Through a Dashboard: a slide that keeps a Snapshot's numbers of a Dashboard that draws it.
     if (parts.length && onDashboard.size) {
       const snapshots = await read(db().from("dashboard_snapshots").select("id, dashboard_id").eq("workspace_id", ws).in("id", parts.map((p) => p.snapshot)).in("dashboard_id", [...onDashboard]));
@@ -355,11 +343,9 @@ async function uses(who: LineageReader, chain: { ws: string; m: Metric }[], offe
         const from = snapshots.find((s) => s.id === p.snapshot);
         if (!from) continue;
         const key = `deck:${p.deck}`;
-        add({ key, kind: "deck", column: 5, workspaceId: ws, ref: p.deck, via: boxAt(`dashboard:${from.dashboard_id}`)?.via });
+        add({ key, kind: "deck", column: 5, workspaceId: ws, ref: p.deck });
         join(`dashboard:${from.dashboard_id}`, key);
       }
-      // A deck first reached here may have lines that only match too.
-      widen();
     }
   }
 }

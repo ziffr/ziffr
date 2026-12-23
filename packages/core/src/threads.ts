@@ -8,7 +8,7 @@ import { assertStepFor } from "./rating-values";
 import { assertPeriodTaken } from "./period-taken";
 import { REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
 import { deliver } from "./deliveries";
-import { changeActionState } from "./action-state";
+import { changeActionState, writeStatusLine } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import type { ConnectorId } from "./connectors/index";
 
@@ -39,7 +39,7 @@ async function insertReplyWithinLimit(ws: string, row: Record<string, unknown>):
  * "confirm" or "Correction: <value>" from the submitter it is for decide it the same way. `commands` is false for words that
  * are only words (a program's reply, a Webhook's). `opts.via` names the Webhook a reply came through (shown as "via <name>");
  * `opts.keepState` adds the message without moving the Action to answered. */
-export async function postReply(ws: string, actionId: number, authorId: string, body: string, correction: number | null, source: ChangeSource = FROM_APP, commands = true, opts: { via?: string; viaWebhookId?: string; keepState?: boolean; /** A reply through an Access Key: saved only within the day's limit (REPLIES_PER_KEY_CREATOR_PER_DAY). */ limited?: boolean } = {}) {
+export async function postReply(ws: string, actionId: number, authorId: string, body: string, correction: number | null, source: ChangeSource = FROM_APP, commands = true, opts: { via?: string; viaWebhookId?: string; keepState?: boolean; /** A reply through an Access Key: saved only within the day's limit (REPLIES_PER_KEY_CREATOR_PER_DAY). */ limited?: boolean; /** Put before the saved words only (not the message to the other person): "Marked done: ". */ prefix?: string } = {}) {
   const a = await participants(ws, actionId);
   // Whom a Checklist Task was handed on from keeps answering it only while they are still in the Workspace.
   const handedFrom = a?.previous_assignee_id === authorId && (await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", authorId).maybeSingle()).data ? authorId : null;
@@ -75,7 +75,7 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
   const row = {
     action_id: actionId,
     author_id: authorId,
-    body: body || (correction !== null ? "Proposing a correction." : "…"),
+    body: (opts.prefix ?? "") + (body || (correction !== null ? "Proposing a correction." : "…")),
     correction_value: correction,
     correction_status: correction !== null ? "proposed" : null,
     via: opts.via ?? null,
@@ -107,20 +107,23 @@ export const DONE_NOTE_MAX = 2000;
 /** A task marked done, in Ziffr or by closing its ticket, with an optional note (kept as the Thread's last reply). Never an
  * Approval or Self-check: those are decided by approving, sending back, confirming or correcting, and one marked done would
  * leave its value waiting for good. A Checklist Task (spec 0045) is closed by it, since nobody has to look at it again for
- * the period to be done; any other task is answered, for its asker to close. `via` is set for a call through a key: its note is a reply that counts
- * against the day's limit and says "(via …)". */
-export async function finishTask(ws: string, actionId: number, byId: string, source: ChangeSource = FROM_APP, note?: string | null, via: { limited?: boolean; via?: string } = {}) {
+ * the period to be done; any other task is answered, for its asker to close. The Thread gets one line: the note as "Marked done: …", else a status
+ * line. `via` is set for a call through a key (its note is a reply that counts against the day's limit and says "(via …)")
+ * or a Webhook (which also words the line). */
+export async function finishTask(ws: string, actionId: number, byId: string, source: ChangeSource = FROM_APP, note?: string | null, via: { limited?: boolean; via?: string; viaWebhookId?: string; text?: string } = {}) {
   const { data: row } = await db().from("actions").select("purpose").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   const checklist = row?.purpose === "checklist";
-  const { changed } = await changeActionState(ws, actionId, { to: checklist ? "closed" : "answered", from: ["open"], reason: "done", guard: { assigneeId: byId, kind: "task", purpose: checklist ? "checklist" : "plain_or_escalation" } }, source);
-  if (!changed) return false;
   const words = String(note ?? "").trim().slice(0, DONE_NOTE_MAX);
+  const line = { by: byId, via: via.via, viaWebhookId: via.viaWebhookId, text: via.text, limited: via.limited };
+  const { changed } = await changeActionState(ws, actionId, { to: checklist ? "closed" : "answered", from: ["open"], reason: "done", line: words ? undefined : line, guard: { assigneeId: byId, kind: "task", purpose: checklist ? "checklist" : "plain_or_escalation" } }, source);
+  if (!changed) return false;
   const { data } = await db().from("actions").select("asker_id").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   // The note is the Thread's last reply and tells the asker with the done message; a task done without one only says it is done.
   // A note through a key that is over the day's limit is left out; the task is done all the same, and the asker is told so.
   if (words) {
-    try { await postReply(ws, actionId, byId, words, null, source, false, { keepState: true, ...via }); } catch (e) {
+    try { await postReply(ws, actionId, byId, words, null, source, false, { keepState: true, limited: via.limited, via: via.via, prefix: "Marked done: " }); } catch (e) {
       if (!(e instanceof Refused) || !via.limited) throw e;
+      await writeStatusLine(ws, actionId, { ...line, text: "Marked done." });
       if (data) await deliver({ kind: "done", actionId, senderId: byId, recipientId: data.asker_id });
     }
   } else if (data) await deliver({ kind: "done", actionId, senderId: byId, recipientId: data.asker_id });

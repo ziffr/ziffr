@@ -137,7 +137,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   const unvouched = forecastApprovalThreads(actor.role, opened);
   const readable = await withoutHeldFigures(ws, actor.personId, actor.role, opened.filter((a) => can(a as Action & { workspace_id: string })));
   const ids = readable.map((a) => a.id);
-  const messages = (ids.length ? await openRows("thread_messages", ws, (await db().from("thread_messages").select("id, action_id, author_id, body, correction_value, correction_value_sealed, correction_status, created_at").eq("workspace_id", ws).in("action_id", ids).order("created_at").order("id")).data) : []) as unknown as Message[];
+  const messages = (ids.length ? await openRows("thread_messages", ws, (await db().from("thread_messages").select("id, action_id, author_id, body, correction_value, correction_value_sealed, correction_status, created_at").eq("workspace_id", ws).eq("status_line", false).in("action_id", ids).order("created_at").order("id")).data) : []) as unknown as Message[];
   const events = ((await openRows("audit_events", ws, (auditRows ?? []) as Record<string, unknown>[])) as unknown as Event[]).filter((e) => e.details?.period === period).reverse();
 
   // Names of the people on these steps only, and only of people in the Workspace now (members and Contacts, a Contact's

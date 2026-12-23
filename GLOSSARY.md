@@ -602,7 +602,7 @@ The formula of a Derived Metric drawn as boxes by a View Design's `tree` mark: t
 _Avoid_: Driver tree (a Driver is a Metric that moved with another, which a formula's parts do not say), decision tree, treemap
 
 **Where used**:
-A Metric's chart of where its numbers come from and everything that uses it, shown as "Where it comes from and where it goes": how values arrive or which Metrics it is calculated from, the Metric, the Metrics calculated from it, where those are shown (Dashboards, saved and pinned analyses, Alerts, Heads-ups) and the Decks and Offers that carry them on, across the Workspaces of its Organisation and at most four calculated steps either way. It is worked out on each look and never stored. Each person gets it cut to what they may see: anything else is a box with its kind and a count, no name and no link. An Organisation Admin may ask for the structure without names: every box by kind, Workspace name and count, after a fresh sign-in, noted in the Organisation Log. Not Comes From (what a Starter Kit says), not a Source (the way a value arrives) and not the Formula Tree (a number drawn as the parts of its formula).
+A Metric's chart of where its numbers come from and everything that uses it, shown as "Where it comes from and where it goes": how values arrive or which Metrics it is calculated from, the Metric, the Metrics calculated from it, where those are shown (Dashboards, saved and pinned analyses, your own Alerts, Heads-ups) and the Decks and Offers that carry them on, across the Workspaces of its Organisation and at most four calculated steps either way. It is worked out on each look and never stored. Each person gets it cut to what they may see: anything else is a box with its kind and a count, no name and no link. Another person's Alerts and Analysis Canvas are left out altogether, and so are your own Alerts in another Workspace. An Organisation Admin may ask for the structure without names: every box by kind, Workspace name and count, after a fresh sign-in, noted in the Organisation Log. Not Comes From (what a Starter Kit says), not a Source (the way a value arrives) and not the Formula Tree (a number drawn as the parts of its formula).
 _Avoid_: Lineage, provenance, dependency graph, data flow
 
 **Common Period**:
@@ -1205,6 +1205,10 @@ _Avoid_: Active Workspace, context
 **Connected assistants**:
 The page under You where a person sees the assistants they connected to Ziffr by its address, what each may do in each Workspace, when it was last used and until when, and disconnects them.
 
+**Feed Check**:
+A panel on a Feed in Connections, Coming in, Feeds, called "Check my setup", for Owners and Admins. It says in plain words whether the Feed is ready: which Metrics it should fill and which it does (a Metric not linked, not open to the API, or Derived says what to open and change), which figure each has, which Feed Keys it has and when each was last used, how the last call ended (a refused batch is replayed for 24 hours), and when its automation should run. The person may paste a whole Feed Key to learn whether it is one of this Feed's keys; the key is compared once and kept nowhere, and any key that is not this Feed's gets the same answer. It reads and sends no value, shows no Metric the person may not change by name, and is limited to 30 checks a minute per person, with a stricter limit on wrong keys.
+_Avoid_: Test connection, Diagnose, Health check
+
 **Feed figure**:
 A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from small letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction.
 _Avoid_: Mapping, field mapping, selector
@@ -1343,7 +1347,7 @@ The user an action is assigned to.
 _Avoid_: Owner, responsible
 
 **Thread**:
-The replies between asker and assignee on an action. Everyone who sees its Metric can read it, unless the asker limits it to a Group; the people on it and the Metric's owner can always read it.
+The replies between asker and assignee on an action. Everyone who sees its Metric can read it, unless the asker limits it to a Group; the people on it and the Metric's owner can always read it. When a person marks a Task done, reopens or closes an Action, the Thread also gets one line saying so, with the note if one was given; that line is not a reply.
 _Avoid_: Conversation, chat, comments
 
 **Correction**:

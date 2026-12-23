@@ -321,7 +321,7 @@ async function periodRows(actor: Actor | KeyActor, pairs: PeriodOf[], c: Timelin
   // A Checklist Task is read by the same rule (no Metric to see): its words and Thread only for someone who may read it.
   const openedTasks = (await openRows("actions", ws, tasks.filter((a) => readable(a as unknown as Action & { workspace_id: string })))) as Row[];
   const readableIds = [...opened, ...openedTasks].map((a) => a.id as number);
-  const messageRows = inOrder(await byIds(readableIds, (some, from, to) => db().from("thread_messages").select("id, action_id, author_id, body, correction_status, created_at").eq("workspace_id", ws).in("action_id", some).order("created_at").order("id").range(from, to)), "created_at");
+  const messageRows = inOrder(await byIds(readableIds, (some, from, to) => db().from("thread_messages").select("id, action_id, author_id, body, correction_status, created_at").eq("workspace_id", ws).eq("status_line", false).in("action_id", some).order("created_at").order("id").range(from, to)), "created_at");
   const messages = (await openRows("thread_messages", ws, messageRows)) as Row[];
 
   // Dashboards of this viewer that draw one of these Metrics, and their shown Snapshots of these periods.

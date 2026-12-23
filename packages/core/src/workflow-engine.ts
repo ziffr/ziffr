@@ -894,6 +894,9 @@ export async function confirmSelfCheck(ws: string, actionId: number, by: string,
   if (!published) throw new Error("A newer value came in: it is checked instead.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Confirmed by the submitter." }]);
   await recordAudit(ws, by, { kind: "self_check.confirmed", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, entered_by: latest?.entered_by ?? null } });
+  // The value counts from now on, as after an Approval: Alerts and the Workflow's Tell steps look at it here.
+  await checkAlerts(a.metric_id, { period: a.period_start });
+  await checkTells(a.metric_id, { period: a.period_start });
   return `Confirmed by you; ${published}.`;
 }
 
@@ -1106,7 +1109,7 @@ export async function moveApproval(ws: string, actionId: number, to: string, why
   // The race with a decision: both close the task in one conditional update, so only one of them happens. The new task
   // and the state follow while it is held; if they fail, the old task is open again.
   const { changed } = await changeActionState(ws, actionId, {
-    to: "closed", from: ["open"], reason: "closed", guard: { purpose: "approval", assigneeId: previous },
+    to: "closed", from: ["open"], reason: "closed", guard: { purpose: "approval", assigneeId: previous }, line: by ? { by } : undefined,
     whileHeld: async () => {
       const next = await requestApproval(ctx, to, about, (state.note ?? "").split("; ").filter(Boolean), value, a.asker_id !== about, {
         row: { earlier_approvers: round.earlier, moved_from: previous, moved_by: by, moved_from_action: actionId },
