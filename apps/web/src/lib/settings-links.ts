@@ -29,6 +29,7 @@ export function workspaceLinks(role: WorkspaceRoleName): { href: string; label: 
     // Webhooks send its data outside Ziffr, so only Owners and Admins (specs 0012, 0034); the pages and the core check again.
     ...(admin ? [{ href: "/connectors/coming-in/feeds", label: "Feeds" }] : []),
     ...(admin ? [{ href: "/connectors/going-out/webhooks", label: "Webhooks" }] : []),
+    ...(admin ? [{ href: "/connectors/going-out/exports", label: "Scheduled Exports" }] : []),
     ...(admin ? [{ href: "/connectors/going-out/keys", label: "All Access Keys" }] : []),
     { href: "/changes", label: "Changes" },
     // What could be tidied: counts only, for those who manage the Workspace (spec 0031).

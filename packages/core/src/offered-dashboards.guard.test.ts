@@ -16,6 +16,7 @@ const ALLOWED = new Set([
   "packages/core/src/webhook-offered-alert.ts", // what a Personal Webhook hears of an offered Alert (spec 0088 ticket 11): read as `beyond`, after the member check
   "packages/core/src/offered-dashboards.ts",
   "packages/core/src/scheduled-exports.ts", // choosing an Offered Metric for files that leave the Workspace (spec 0132): read as `beyond` only, ids kept, no values; scheduled-exports.db.test.ts
+  "packages/core/src/export-choices.ts", // what the Scheduled Export screens list (spec 0132): Offers beyond members by name only, no values, Owners and Admins
   "packages/core/src/analyses-save.ts", // the pin check asks the same one question as the dashboards (spec 0116): a hidden id answers as a missing one
   "packages/core/src/offered-overlay.ts", // type of an Offered Metric only (spec 0100); the overlay has its own guard
   "packages/core/src/calculated-values.ts", // reads the offered inputs as a member of the target to store the calculated values (spec 0104 ticket 3); the only writer of them

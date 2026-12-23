@@ -27,7 +27,11 @@ const WORDS: Record<string, string> = {
 };
 
 // Addresses whose last segment means something else than the word above says.
-const AT: Record<string, string> = { "/hierarchies/new": "New Hierarchy" };
+const AT: Record<string, string> = {
+  "/hierarchies/new": "New Hierarchy",
+  "/connectors/going-out/exports": "Scheduled Exports",
+  "/connectors/going-out/exports/new": "New Scheduled Export",
+};
 
 const split = (r: string) => r.split("/").slice(1);
 const fits = (p: string[], segments: string[]) => p.length === segments.length && p.every((s, i) => s.startsWith("[") || s === segments[i]);
