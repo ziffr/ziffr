@@ -40,6 +40,8 @@ const PURE = new Set([
   "feed-schedule-rules",
   // The Overdue board rules (spec 0126): pure days and ordering, no database.
   "overdue-board-rules",
+  // The Stages and their words (spec 0136): no imports at all.
+  "stage",
   // Which form a slide's chart takes and whether it may be a table (spec 0069): type imports only.
   "deck-drawing/chart-form",
 ]);

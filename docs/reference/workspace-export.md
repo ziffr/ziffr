@@ -75,6 +75,8 @@ The `allowedMin` and `allowedMax` fields of a `metric` record (the Metric's Allo
 
 The same goes for `fontSet`, the key of a picked Font Set: on the header's `workspace` (the team default), a `dashboard` and a `deck`. A file holds it only where one is picked. An import leaves out a key it does not list, and takes the rest of the file.
 
+The header's `workspace` may also name its `stage` (`build`, `test` or `live`), the Workspace's Stage, which is a label only. An import applies it where the new Workspace's plan has Promotion and leaves it out otherwise.
+
 A `dashboard` may carry `metricSet`, the labels of the Metrics of its Metric Set in order, at most 50. It is written for the dashboard's owner and Editors, and names only Metrics that are in the file: Offered Metrics and Metrics the person cannot see stay out without a word. A file with this field is read by a Ziffr that knows Metric Sets.
 
 A writer lists `target` and `projection` records sorted by Metric label and then period, comparing labels by JavaScript code units (in SQL, `COLLATE "C"`), so “m10” comes before “m9”.

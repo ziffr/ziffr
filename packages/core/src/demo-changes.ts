@@ -441,6 +441,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:saveWorkspaceAppLook",
     "settings-actions:setAnswerLanguages",
     "settings-actions:setAttainmentMethod",
+    "settings-actions:setWorkspaceStage",
     "settings-actions:setQuickAdd",
     "settings-actions:setAssistantsActAfterYes",
     "settings-actions:setAcceptsOffers",
