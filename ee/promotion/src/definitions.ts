@@ -5,7 +5,9 @@ import type { Actor } from "@ziffr/core/actor";
 import { getShares, visibleDashboards, visibleDecks } from "@ziffr/core/access";
 import { db } from "@ziffr/core/db";
 import { describedDeck } from "@ziffr/core/deck-form";
+import { readKeptSlides } from "@ziffr/core/deck-kept-slides";
 import { offeredInputIds, formulaInputs } from "@ziffr/core/formula";
+import { readOfferedNames } from "@ziffr/core/offered-metrics";
 import { seenMetrics } from "@ziffr/core/pack-export";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { textMetricIds } from "@ziffr/core/slide-text";
@@ -95,7 +97,9 @@ type Context = {
 
 /** The reference for a Metric id: an own seen Metric, an Offered Metric by its id in its source, or hidden. */
 function metricRef(c: Context, part: Part, id: number): string {
+  if (!Number.isSafeInteger(id) || id <= 0) { part.covers = true; return HIDDEN_REF; }
   if (!c.own.has(id)) {
+    // Kept only if this person is served it here; checked for all parts at once (coverUnserved).
     part.offered.set(id, part.offered.get(id) ?? false);
     return `${REF}offered:${id}`;
   }
@@ -136,6 +140,7 @@ const METRIC_FIELDS = ["name", "description", "calculation_note", "unit", "unit_
 function formulaDefinition(c: Context, part: Part, formula: string, bySlug: Map<string, number>): string {
   for (const id of offeredInputIds(formula)) part.offered.set(id, true);
   return formulaInputs(formula).reduce((text, slug) => {
+    if (slug.startsWith("offered:") && !/^offered:[1-9][0-9]{0,14}$/.test(slug)) part.covers = true;
     if (slug.startsWith("offered:")) return text.replaceAll(`{${slug}}`, `{${REF}${slug}}`);
     const id = bySlug.get(slug);
     return text.replaceAll(`{${slug}}`, `{${id === undefined ? HIDDEN_REF : metricRef(c, part, id)}}`);
@@ -214,6 +219,7 @@ async function addWorkflows(c: Context, list: Row[]): Promise<void> {
     const part = blank("workflow", row, String(row.name));
     const config = (row.config ?? {}) as Record<string, unknown> & { steps?: PeopleStep[] };
     const { steps, ...rest } = config;
+    if (row.owner_id !== c.actor.personId) part.locked = "Only the Workflow's owner changes it.";
     part.fields = { name: row.name, ...rest, steps: withRefs((steps ?? []).map(stepDefinition), lookup(c, part)) };
     add(c, part);
   }
@@ -276,6 +282,10 @@ async function addDecks(c: Context, list: Row[]): Promise<void> {
     part.seen = Boolean(role);
     if (role === "viewer") part.locked = "You may only view this Deck.";
     if (part.seen) {
+      // As reading the Deck (readDeck): a hidden slide goes only to its owner and Editors, and a Snapshot Part only to
+      // who may open its Snapshot. Otherwise the whole Deck is neither compared nor shown.
+      const readable = await readKeptSlides(c.actor, description.slides);
+      part.covers = description.slides.some((s) => (role === "viewer" && s.hidden) || (s.type === "snapshot" && !readable.has(s.id)));
       part.fields = { ...taken(row, ["name", "footer", "font_set"]), theme: needed(part, c.refs.themes, row.theme_id), description: withRefs(description, lookup(c, part)) };
     }
     add(c, part);
@@ -327,6 +337,22 @@ function cellRefs(metrics: Row[], items: Row[], numbers: Row[]): [string, string
   return metrics.filter((m) => m.hierarchy_cell).map((m) => [String(m.id), `${REF}cell:${item.get(String(m.hierarchy_item_id))}:${number.get(String(m.hierarchy_number_id))}`]);
 }
 
+/** Offered Metrics are kept only where this person is served them here; a part that reads any other is covered. */
+async function coverUnserved(actor: Actor, side: Side): Promise<void> {
+  const parts = [...side.parts.values()].filter((p) => p.seen);
+  const ids = [...new Set(parts.flatMap((p) => [...p.offered.keys()]))];
+  const served = new Set<number>();
+  for (let from = 0; from < ids.length; from += 200) {
+    const names = await readOfferedNames(actor, ids.slice(from, from + 200));
+    for (const [id, found] of Object.entries(names)) {
+      if (!found) continue;
+      served.add(Number(id));
+      side.names.set(`${REF}offered:${id}`, found.name);
+    }
+  }
+  for (const part of parts) if ([...part.offered.keys()].some((id) => !served.has(id))) part.covers = true;
+}
+
 /** Every movable part of the actor's Workspace, as the actor may see it. The actor is an Owner of the Workspace. */
 export async function readSide(actor: Actor): Promise<Side> {
   const ws = actor.workspaceId;
@@ -356,5 +382,6 @@ export async function readSide(actor: Actor): Promise<Side> {
   addPlain(c, "template", read.team_templates, ["name", "description", "kind", "view", "slots", "body", "w", "h"]);
   addPlain(c, "theme", read.themes, ["name", "tokens", "slides"]);
   addPlain(c, "view_design", read.view_designs, ["name", "body"]);
+  await coverUnserved(actor, c.side);
   return c.side;
 }

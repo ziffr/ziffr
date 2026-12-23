@@ -18,7 +18,11 @@ const ordered = (one: string, other: string): [string, string] => (one < other ?
 /** A keyed hash where the Workspace seals, so a stored hash of a short number cannot be tried out. */
 async function hasher(workspaceId: string): Promise<(value: unknown) => string> {
   const cipher = await workspaceCipher(workspaceId);
-  return (value) => cipher.blindIndex("promotion", canonical(value)) ?? createHash("sha256").update(canonical(value)).digest("hex");
+  // Hashed exactly first: the blind index reads words alike whatever their case and spaces, and a change of either counts.
+  return (value) => {
+    const exact = createHash("sha256").update(canonical(value)).digest("hex");
+    return cipher.blindIndex("promotion_bases.fields", exact) ?? exact;
+  };
 }
 
 /** What was last promoted between the two. */

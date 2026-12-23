@@ -7,7 +7,6 @@
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
-import { openRows } from "@ziffr/core/sealed-columns";
 import { promotionEnds, type Ends } from "./access";
 import { readBases, writeBases, type Bases } from "./bases";
 import { metricRisks, type BreakingChange } from "./breaking";
@@ -67,20 +66,16 @@ async function settingsOf(ends: Ends): Promise<PromotionPreview["settings"]> {
   return SETTINGS.filter(([k]) => canonical(source[k]) !== canonical(target[k])).map(([setting, label]) => ({ setting, label, source: source[setting], target: target[setting] }));
 }
 
-/** Offered Metrics a part reads for which the target has no live Offer of its own. */
-async function offerWarnings(ends: Ends, parts: Part[]): Promise<(part: Part) => string[]> {
+/** Offered Metrics a part reads for which the target has no live Offer of its own. Names are those the person is served
+ * in the source; no other Workspace's Metrics are read here. */
+async function offerWarnings(ends: Ends, parts: Part[], names: ReadonlyMap<string, string>): Promise<(part: Part) => string[]> {
   const ids = [...new Set(parts.flatMap((p) => [...p.offered.keys()]))];
   if (!ids.length) return () => [];
-  const offers = (await db().from("offers").select("source_workspace_id, target_workspace_id, metric_id, allow_calculations").in("metric_id", ids)
-    .in("target_workspace_id", [ends.source.workspaceId, ends.target.workspaceId]).is("withdrawn_at", null).throwOnError()).data ?? [];
-  const names = new Map<number, string>();
-  for (const offer of offers.filter((o) => o.target_workspace_id === ends.source.workspaceId)) {
-    const found = await db().from("metrics").select("id, name").eq("id", offer.metric_id).eq("workspace_id", offer.source_workspace_id).throwOnError();
-    for (const m of await openRows("metrics", offer.source_workspace_id, found.data ?? [])) names.set(Number(m.id), String(m.name));
-  }
+  const offers = (await db().from("offers").select("metric_id, allow_calculations").in("metric_id", ids)
+    .eq("target_workspace_id", ends.target.workspaceId).is("withdrawn_at", null).throwOnError()).data ?? [];
   return (part) => [...part.offered].flatMap(([id, inFormula]) => {
-    const mine = offers.find((o) => o.target_workspace_id === ends.target.workspaceId && Number(o.metric_id) === id);
-    const name = names.get(id) ?? "an Offered Metric";
+    const mine = offers.find((o) => Number(o.metric_id) === id);
+    const name = names.get(`${REF}offered:${id}`) ?? "an Offered Metric";
     if (!mine) return [`It shows ${name}, which this Workspace has no Offer of. It needs its own Offer.`];
     return inFormula && !mine.allow_calculations ? [`It calculates with ${name}, but this Workspace's Offer does not allow calculations.`] : [];
   });
@@ -150,7 +145,7 @@ export async function previewPromotion(actor: Actor, input: { targetWorkspaceId:
   const ends = await promotionEnds(actor, input.targetWorkspaceId);
   const [source, target, bases, settings] = await Promise.all([readSide(ends.source), readSide(ends.target), readBases(ends.source.workspaceId, ends.target.workspaceId), settingsOf(ends)]);
   const { selected, requiredBy } = closure(source, chosen(source, input.parts));
-  const [offers, channels] = await Promise.all([offerWarnings(ends, [...source.parts.values()].filter((p) => p.seen)), sourceWarnings(ends)]);
+  const [offers, channels] = await Promise.all([offerWarnings(ends, [...source.parts.values()].filter((p) => p.seen && !covers(source, p)), source.names), sourceWarnings(ends)]);
   const names = { was: new Map([...source.names, ...target.names]), now: new Map([...target.names, ...source.names]) };
 
   const parts: PreviewPart[] = [];
@@ -166,6 +161,7 @@ export async function previewPromotion(actor: Actor, input: { targetWorkspaceId:
     };
     if (covers(source, part) || (existing && covers(target, existing))) {
       shown.status = "refused";
+      shown.warnings = [];
       shown.refusals = ["It refers to something you may not see, so it is not compared or changed."];
     } else if (existing) {
       const result = compare(part, existing, bases.last.get(baseKey(ref)), bases.hash, names);
@@ -208,8 +204,7 @@ export async function recordPromoted(actor: Actor, input: { targetWorkspaceId: s
   const ends = await promotionEnds(actor, input.targetWorkspaceId);
   const source = await readSide(ends.source);
   const refs = chosen(source, input.parts) ?? [];
-  await writeBases(ends.source.workspaceId, ends.target.workspaceId, refs.map((ref) => {
-    const p = source.parts.get(ref)!;
+  await writeBases(ends.source.workspaceId, ends.target.workspaceId, refs.map((ref) => source.parts.get(ref)!).filter((p) => !covers(source, p)).map((p) => {
     return { kind: p.kind, lineage: p.lineage, fields: p.fields };
   }));
 }

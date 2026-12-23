@@ -22,7 +22,8 @@ const METRIC_LISTS = new Set(["metricIds", "metric_ids", "metrics"]);
 /** Never part of a definition: values and results kept with a widget. */
 const DROPPED = new Set(["kept", "latest"]);
 
-const numbers = (v: unknown, to: (n: number) => string): unknown => (Array.isArray(v) ? v.map((x) => (typeof x === "number" ? to(x) : x)) : v);
+/** Every entry of a list of Metric ids goes through the lookup, also one that is no id, which it treats as hidden. */
+const numbers = (v: unknown, to: (n: number) => string): unknown => (Array.isArray(v) ? v.map((x) => (typeof x === "object" && x !== null ? x : to(x as number))) : v);
 
 function parsed(text: string): unknown {
   try { return JSON.parse(text); } catch { return text; }
@@ -30,7 +31,7 @@ function parsed(text: string): unknown {
 
 function entry(key: string, v: unknown, look: Lookup): unknown {
   if (METRIC_LISTS.has(key)) return numbers(v, look.metric);
-  if (key === "metricId" && typeof v === "number") return look.metric(v);
+  if (key === "metricId" && v !== null && typeof v !== "object") return look.metric(v as number);
   if (key === "dashboardId" && typeof v === "number" && v > 0) return look.dashboard(v);
   if (key === "tagSource" && isObj(v) && typeof v.id === "string") return { ...v, id: look.tag(v.id) };
   if (key === "design" && isObj(v) && typeof v.id === "number") return { ...v, id: look.design(v.id) };
