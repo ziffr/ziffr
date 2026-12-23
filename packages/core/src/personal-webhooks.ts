@@ -82,6 +82,13 @@ export async function setPersonalWebhooksAllowed(actor: Actor, allowed: boolean)
   await audit(actor, { kind: allowed ? "workspace.personal_webhooks_allowed" : "workspace.personal_webhooks_refused", object: { type: "workspace", id: actor.workspaceId } });
 }
 
+/** The events a Personal Webhook may choose: every event but a Scheduled Export's, which is the Workspace's. */
+function personalEvents(raw: unknown) {
+  const events = cleanEvents(raw);
+  if (events.some((e) => e.startsWith("export."))) throw new Error("That is not an event a Webhook can get.");
+  return events;
+}
+
 /** Adds a Personal Webhook for the actor and returns its id and secret, shown this once. The limit and the switch are checked in the database under a lock. */
 export async function createPersonalWebhook(actor: Actor, input: { name: string; url: string; events?: string[]; metricIds?: number[] }): Promise<{ id: string; secret: string }> {
   await assertOwnsPersonal(actor);
@@ -90,7 +97,7 @@ export async function createPersonalWebhook(actor: Actor, input: { name: string;
   if (!(await personalWebhooksAllowed(actor.workspaceId))) throw new Forbidden(OFF);
   const rules = await rulesOrRefuse(actor.workspaceId);
   const name = cleanName(input.name);
-  const events = cleanEvents(input.events ?? []);
+  const events = personalEvents(input.events ?? []);
   const metricIds = input.metricIds === undefined ? [] : await checkedPickedMetrics(actor, input.metricIds);
   const url = await checkedAddress(input.url, rules.privateHosts);
   const id = randomUUID();
@@ -149,7 +156,7 @@ export async function updatePersonalWebhook(actor: Actor, id: string, change: { 
   const rules = change.url !== undefined ? await rulesOrRefuse(actor.workspaceId) : null;
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (change.name !== undefined) patch.name = cleanName(change.name);
-  if (change.events !== undefined) patch.events = cleanEvents(change.events);
+  if (change.events !== undefined) patch.events = personalEvents(change.events);
   if (change.metricIds !== undefined) {
     // The page only knows the picks the person sees now: the ones they lost sight of stay on the Webhook until they are dropped by the person's own sight (never sent), so the list the person submits is merged with them.
     const current = await currentPicks(actor, String(row.id));

@@ -16,7 +16,7 @@ import { deliverNotice, linkTo, refFor } from "./deliveries";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { webhookMayHear } from "./visibility";
-import { buildActionMessage, buildAlertFiredMessage, buildPingMessage, buildValueRecordedMessage, buildValueUnusualMessage, type ActionFacts, type MessageEnvelope, type PersonFacts, type WebhookMessage } from "./webhook-messages";
+import { buildActionMessage, buildAlertFiredMessage, buildExportMessage, buildPingMessage, buildValueRecordedMessage, buildValueUnusualMessage, type ActionFacts, type MessageEnvelope, type PersonFacts, type WebhookMessage } from "./webhook-messages";
 import { daysStrict } from "./keep-days";
 import { WEBHOOK_DAYS_FAILING_BEFORE_OFF, WEBHOOK_FAILURES_BEFORE_OFF, PERSONAL_WEBHOOK_SENDS_PER_PERSON_PER_DAY, WEBHOOK_MESSAGE_MAX_BYTES, WEBHOOK_RETRY_AFTER_MAX_MS, WEBHOOK_RETRY_WAITS_MS, WEBHOOK_SEND_CONCURRENCY, WEBHOOK_SEND_NOW_BUDGET_MS } from "./webhook-limits";
 import { maskedHost } from "./webhooks";
@@ -34,7 +34,7 @@ import type { DoneReason } from "./webhook-events";
 /** One row of `webhook_sends` as the job reads it. */
 type Send = {
   id: string; workspace_id: string; webhook_id: string; type: string; action_id: number | null; thread_message_id: number | null; metric_id: number | null;
-  period_start: string | null; workflow_id: number | null; tell_step_id: string | null; alert_id: number | null; source_type: string; source_webhook_id: string | null; reason: DoneReason | null; attempts: number; created_at: string;
+  period_start: string | null; workflow_id: number | null; tell_step_id: string | null; alert_id: number | null; export_run_id: string | null; source_type: string; source_webhook_id: string | null; reason: DoneReason | null; attempts: number; created_at: string;
 };
 
 /** What became of one send, for the log and for the job's counts. */
@@ -168,11 +168,31 @@ async function personalAlertFired(send: Send, env: Omit<MessageEnvelope, "replyT
   return { full: buildAlertFiredMessage({ metric, period, value: at(view.value) ?? "", target: at(view.target.value), condition: { kind: c.kind, level }, link: linkTo(`/metrics/${metric.id}`) }, env), redacted: null };
 }
 
+/** `export.ready` or `export.failed`, built now from the run: ids, counts, sizes and the API address, never a value, a
+ * name or a destination (spec 0132). Null, so nothing is sent, when the run or its export is gone, the export no longer
+ * names this Webhook (of this Workspace), or a ready run's files were withdrawn meanwhile. */
+async function exportMessage(send: Send, eventId: string, createdAt: string): Promise<{ full: WebhookMessage; redacted: null } | null> {
+  const ws = send.workspace_id;
+  if (!send.export_run_id) return null;
+  const { data: run } = await db().from("export_runs").select("export_id, number, row_count, metric_count, left_out_count, size_bytes, files, files_deleted_reason").eq("id", send.export_run_id).eq("workspace_id", ws).maybeSingle();
+  if (!run) return null;
+  const ready = send.type === "export.ready";
+  if (ready && run.files_deleted_reason && run.files_deleted_reason !== "expired") return null;
+  const { data: exp } = await db().from("scheduled_exports").select("webhook_id").eq("id", run.export_id as string).eq("workspace_id", ws).maybeSingle();
+  if (exp?.webhook_id !== send.webhook_id) return null;
+  const number = run.number as number;
+  // The runs after the one before this: this run and whatever came since (the API has no address for one run alone).
+  const apiUrl = linkTo(`/api/v1/exports/${run.export_id}/runs${ready ? `?after=${number - 1}` : ""}`);
+  const counts = ready ? { rows: Number(run.row_count), metrics: Number(run.metric_count), left_out: Number(run.left_out_count), files: ((run.files as unknown[] | null) ?? []).length, size_bytes: Number(run.size_bytes) } : null;
+  return { full: buildExportMessage(ready ? "export.ready" : "export.failed", { exportId: run.export_id as string, run: number, counts, apiUrl }, { eventId, createdAt, workspaceId: ws }), redacted: null };
+}
+
 /** The message for one send as the Webhook may hear it now, or null when it may hear nothing (or the thing is gone). */
 async function buildMessage(send: Send, webhookName: string, personal?: Personal): Promise<{ full: WebhookMessage; redacted: WebhookMessage | null } | { held: string } | null> {
   const eventId = `evt_${send.id.replace(/-/g, "")}`;
   const createdAt = new Date(send.created_at).toISOString();
   if (send.type === "ping") { const m = buildPingMessage(webhookName, { eventId, createdAt }); return { full: m, redacted: null }; }
+  if (send.type === "export.ready" || send.type === "export.failed") return exportMessage(send, eventId, createdAt);
   const ws = send.workspace_id;
   const source = send.source_type === "webhook" && send.source_webhook_id ? { type: "webhook" as const, webhookId: send.source_webhook_id } : { type: send.source_type as Exclude<MessageEnvelope["source"]["type"], "webhook"> };
   const env: Omit<MessageEnvelope, "replyText"> = { eventId, createdAt, workspaceId: ws, source, reason: send.reason, externalIds: [] };
