@@ -45,7 +45,7 @@ const call = async (who: Actor, name: string, input: Record<string, unknown>) =>
 };
 
 describe("the Hierarchy lookups of Ask Ziffr", () => {
-  it("give an Owner the sum and the parts, as lines Ziffr wrote, and the turn is not remembered", async () => {
+  it("give an Owner the sum and the parts, as lines Ziffr wrote, and the turn may be remembered", async () => {
     const list = await call(owner, "list_hierarchies", {});
     expect(list.out).toContain("Group");
     const { out, facts } = await call(owner, "get_hierarchy_item", { item_id: items.get("Group"), period: MARCH });
@@ -53,7 +53,8 @@ describe("the Hierarchy lookups of Ask Ziffr", () => {
     expect(lines[0]).toContain("333 added up, 2 of 2 in");
     expect(out).toContain("DACH");
     expect(out).toContain("Nordics");
-    expect(facts.unknown).toBe(true);
+    // Every row has a Metric to check it by later.
+    expect(facts.unknown).toBe(false);
   });
   it("give a lead their own branch only, and nothing above or beside it", async () => {
     const list = await call(lead, "list_hierarchies", {});

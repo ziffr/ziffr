@@ -17,7 +17,7 @@ export const CAPS = { steps: 6, inputTokens: 30_000, outputTokens: 1_500, wallMs
 /** The tool list the provider is given: the read tools both Ask Ziffr and the MCP server have, from the SDK's one definition (ticket #3292), then `give_answer`. */
 export const TOOL_DEFS: ChatTool[] = [
   ...SHARED_READ_TOOLS.map((t): ChatTool => ({ name: t.name, description: t.description, input_schema: chatInputSchema(t) })),
-  { name: "give_answer", description: "Finish: call this as soon as you have read what you need (you have at most 6 steps). Say which figures and which Takeaways to show, in order; Ziffr writes them itself from what the tools returned. `reading` is optional, 2 sentences at most, with no numbers or figures of any kind (Ziffr writes the figures itself), no links.", input_schema: { type: "object", properties: { items: { type: "array", maxItems: 8, items: { type: "object", properties: { type: { enum: ["figure", "takeaway"] }, metric: { type: "string", description: "For a figure: the Metric's slug exactly as a tool returned it, not its display name." }, period: { type: "string" }, ref: { type: "string" } }, required: ["type"], additionalProperties: false } }, reading: { type: "string", maxLength: 800 } }, required: ["items"], additionalProperties: false } },
+  { name: "give_answer", description: "Finish: call this as soon as you have read what you need (you have at most 6 steps). Say which figures and which Takeaways to show, in order; Ziffr writes them itself from what the tools returned. `reading` is optional, 2 sentences at most, with no numbers or figures of any kind (Ziffr writes the figures itself), no links.", input_schema: { type: "object", properties: { items: { type: "array", maxItems: 30, items: { type: "object", properties: { type: { enum: ["figure", "takeaway"] }, metric: { type: "string", description: "For a figure: the Metric's slug exactly as a tool returned it, not its display name." }, period: { type: "string" }, ref: { type: "string" } }, required: ["type"], additionalProperties: false } }, reading: { type: "string", maxLength: 800 } }, required: ["items"], additionalProperties: false } },
 ];
 
 /** In chat the model passes the period in the person's own words ("August", "last month"), as the loop prompt says: a short string. Ziffr takes the period only from the words of the person's message (propose.ts), never from this text. The MCP server keeps its stricter schema. */
@@ -38,15 +38,15 @@ export const PROPOSE_TOOLS: ReadonlySet<string> = new Set(PROPOSE_DEFS.map((t) =
 export const READ_TOOLS: ReadonlySet<string> = new Set(TOOL_DEFS.map((t) => t.name).filter((n) => n !== "give_answer"));
 
 /** A Metric as this question saw it: how to write its values, and the values a tool returned. */
-export type MetricFact = { slug: string; name: string; period: string; unit: string | null; unit_position: "before" | "after" | null; decimals: number | null; values: Map<string, number>; fetched: boolean; ranges: [string, string][] };
+export type MetricFact = { slug: string; name: string; period: string; unit: string | null; unit_position: "before" | "after" | null; decimals: number | null; values: Map<string, number>; fetched: boolean; ranges: [string, string][]; /** A Hierarchy cell read through `get_hierarchy_item`: by period start, the line Ziffr wrote for it, shown wherever the model asks for its figure. */ shown?: Map<string, { en: string; de: string; figure: { en: string; de: string } }> };
 /** A Takeaway as this question saw it, to be inserted by Ziffr with its strength and footer. */
 type TakeawayFact = { ref: string; text: string; strength: string | null; footer: string | null; /** A line Ziffr wrote that is not a Takeaway (a row of a Hierarchy): shown as it is, `de` in a German answer. */ plain?: boolean; de?: string };
 
 /** What one question has collected from its tool results: the only things its answer may show. */
-export type Facts = { metrics: Map<string, MetricFact>; takeaways: Map<string, TakeawayFact>; tools: string[]; /** Slugs of every Metric a tool result was about, shown or not (for what a remembered turn is about). */ touched: Set<string>; /** A result was used whose Metrics are not known: the turn is not remembered. */ unknown: boolean };
+export type Facts = { metrics: Map<string, MetricFact>; takeaways: Map<string, TakeawayFact>; tools: string[]; /** Slugs of every Metric a tool result was about, shown or not (for what a remembered turn is about). */ touched: Set<string>; /** A result was used whose Metrics are not known: the turn is not remembered. */ unknown: boolean; /** A Hierarchy item was read in this question. */ hierarchy?: boolean; /** Text to take out of an answer before it is remembered (full line, then what stays): figures, and names of people. */ redact: [string, string][]; /** Names of items `list_hierarchies` gave, and names of items whose rows were read: a remembered answer may name only the latter. */ listed: Set<string>; covered: Set<string> };
 
 /** An empty set of facts for a new question. */
-export const newFacts = (): Facts => ({ metrics: new Map(), takeaways: new Map(), tools: [], touched: new Set(), unknown: false });
+export const newFacts = (): Facts => ({ metrics: new Map(), takeaways: new Map(), tools: [], touched: new Set(), unknown: false, redact: [], listed: new Set(), covered: new Set() });
 
 /** Raised by a read that finds the wall time of the question used up; the loop answers it with the cap's words. */
 export class OutOfTime extends Error {}

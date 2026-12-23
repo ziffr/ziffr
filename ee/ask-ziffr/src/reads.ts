@@ -9,10 +9,10 @@ import { listAnalysesWithKey, listHeadsUpsWithKey, listTakeawaysWithKey, runAnal
 import { listWorkflowNames, periodTimeline, workflowPeriods } from "@ziffr/core/period-timeline";
 import { schedule } from "@ziffr/core/schedule";
 import { findMetrics } from "@ziffr/core/search";
-import { periodStart, shiftPeriod } from "@ziffr/core/periods";
+import { periodLabel, periodStart, shiftPeriod } from "@ziffr/core/periods";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
-import { readHierarchiesWithKey, readItemWithKey } from "@ziffr/ee-hierarchies";
-import { itemLine, safeName } from "./hierarchy-lines";
+import { readHierarchiesWithKey, readItemWithKey, readMissingWithKey, type ItemTable } from "@ziffr/ee-hierarchies";
+import { changeLine, highestLine, itemLine, missingLine, safeName } from "./hierarchy-lines";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { giveResult, MAX_VALUES, noteLine, noteTakeaway, OutOfTime, READ_TOOLS, type Budget, type Facts, type MetricFact, type RunTool } from "./tools";
 
@@ -27,6 +27,10 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_ITEMS = 40;
 const MAX_ROWS = 15;
 const ROWS_MAX_CHARS = 4_500;
+/** The most missing cells one read names. */
+const MAX_MISSING = 15;
+/** Said with a "not found", to a person who has a Hierarchy: the question may be about one of its items. */
+const HIERARCHY_HINT = "If the question is about a region, team, country or another such item, use list_hierarchies, then get_hierarchy_item.";
 
 /** The actor the reads run as: the asker, holding the scope to read and no other, so a function that changes data refuses it. */
 const readerOf = (actor: Actor): KeyActor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, key: { id: "ask-ziffr", scopes: ["metrics:read"] } });
@@ -41,7 +45,7 @@ export function toolsAs(actor: Actor): RunTool {
     } catch (e) {
       if (e instanceof OutOfTime) throw e;
       // Only the words of a refusal Ziffr wrote (a plan sentence, "too few values") reach the model; anything else is a plain failure.
-      if (e instanceof Forbidden && e.message === "Forbidden") return giveResult(facts, name, NOT_FOUND);
+      if (e instanceof Forbidden && e.message === "Forbidden") return giveResult(facts, name, name === "get_metric" ? { ...NOT_FOUND, ...(await hint(ka)) } : NOT_FOUND);
       if (e instanceof Refused || e instanceof Forbidden) return giveResult(facts, name, { refused: text(e.message, 300) });
       return giveResult(facts, name, { error: "That could not be read." });
     }
@@ -56,12 +60,17 @@ function fact(facts: Facts, m: { slug: string; name: string; period: string; uni
   return f;
 }
 
+/** `{ hint }` where the asker has a Hierarchy, else nothing. */
+async function hint(ka: KeyActor): Promise<{ hint?: string }> {
+  try { return (await readHierarchiesWithKey(ka)).length ? { hint: HIERARCHY_HINT } : {}; } catch { return {}; }
+}
+
 async function run(ka: KeyActor, name: string, input: Record<string, unknown>, facts: Facts, budget?: Budget): Promise<unknown> {
   switch (name) {
     case "list_metrics": {
       const { items, next } = await listMetrics(ka, { limit: 50 });
       for (const m of items) { fact(facts, m); facts.touched.add(m.slug); }
-      return { metrics: items.map((m) => ({ slug: m.slug, name: text(m.name, 120), period: m.period, unit: m.unit })), more: next !== null };
+      return { metrics: items.map((m) => ({ slug: m.slug, name: text(m.name, 120), period: m.period, unit: m.unit })), more: next !== null, ...(items.length ? {} : await hint(ka)) };
     }
     case "get_metric": {
       const slug = text(input.slug, 120);
@@ -92,15 +101,15 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
     case "find": {
       const found = await findMetrics(ka, text(input.words, 100));
       for (const f of found.slice(0, 8)) facts.touched.add(f.slug);
-      return { metrics: found.slice(0, 8).map((f) => ({ slug: f.slug, name: text(f.name, 120), period_label: f.period_label })) };
+      return { metrics: found.slice(0, 8).map((f) => ({ slug: f.slug, name: text(f.name, 120), period_label: f.period_label })), ...(found.length ? {} : await hint(ka)) };
     }
     case "period_status": {
-      // The Metrics of a Workflow are not listed here, so a later check of what the person may still see is not possible: the turn is not remembered.
-      facts.unknown = true;
       const all = (await listWorkflowNames(ka, { limit: 50 })).items;
+      // The Metrics of a Workflow are not listed here, so a later check of what the person may still see is not possible: the turn is not remembered.
+      if (all.length) facts.unknown = true;
       const want = text(input.workflow, 120).toLowerCase();
       const hit = all.filter((w) => String(w.id) === want || w.name.toLowerCase() === want);
-      if (hit.length !== 1) return { workflows: all.map((w) => ({ id: w.id, name: text(w.name, 120) })) };
+      if (hit.length !== 1) return { workflows: all.map((w) => ({ id: w.id, name: text(w.name, 120) })), ...(await hint(ka)) };
       const period = typeof input.period === "string" && DAY.test(input.period) ? input.period : (await workflowPeriods(ka, hit[0].id, 1))[0];
       if (!period) return { error: "This Workflow has no period yet." };
       const t = await periodTimeline(ka, hit[0].id, period);
@@ -132,40 +141,20 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       return { methods: r.groups.flatMap((g) => g.methods).slice(0, 20).map((m) => ({ id: m.id, name: text(m.name, 120), sentence: text(m.sentence, 200), fits: m.fit, slots: Object.keys(m.slots ?? {}), business_plan: m.plan === "Business" })) };
     }
     case "list_hierarchies": {
-      // Names of items and Hierarchies cannot be checked again by Metric id when a later turn reads memory: not remembered.
-      facts.unknown = true;
       let left = MAX_ITEMS;
       let more = false;
       const hierarchies = (await readHierarchiesWithKey(ka)).slice(0, 10).map((h) => {
         const items = h.items.slice(0, left);
         left -= items.length;
         if (items.length < h.items.length) more = true;
+        // A Hierarchy's name stands on its own lines too; only item names are checked before a turn is remembered.
+        for (const i of items) facts.listed.add(safeName(i.name));
         return { name: safeName(h.name), items: items.map((i) => ({ item_id: i.id, name: safeName(i.name) })) };
       });
-      return { hierarchies, more };
+      return { how: "These are the items where the asker's view starts: anything above or beside them is not theirs to see.", hierarchies, more };
     }
-    case "get_hierarchy_item": {
-      facts.unknown = true;
-      // What may be seen is decided by `readItemWithKey` alone, as for the API and MCP: an item out of sight is not found.
-      const t = await readItemWithKey(ka, { itemId: text(input.item_id, 64), numberId: text(input.number, 64) || undefined, period: text(input.period, 10) || undefined });
-      const hierarchy = { name: safeName(t.hierarchy.name) };
-      if (!t.number || !t.period) return { hierarchy, item: safeName(t.item.name), note: "There is no number of this Hierarchy you may see here." };
-      const style = await numberStyleOf(ka.workspaceId);
-      const rows: { item_id: string; ref: string; line: string; metric: string | null; has_below: boolean }[] = [];
-      let chars = 0;
-      for (const row of [t.item, ...t.below]) {
-        const line = itemLine(row, t.number, t.period.start, t.yearStart, style);
-        chars += line.en.length + 120;
-        if (rows.length > MAX_ROWS || chars > ROWS_MAX_CHARS) break;
-        rows.push({ item_id: row.itemId, ref: noteLine(facts, line.en, line.de), line: line.en, metric: row.slug, has_below: row.hasBelow });
-      }
-      const left = t.below.length + 1 - rows.length;
-      const more = left > 0 ? noteLine(facts, `There are ${left} more items below ${safeName(t.item.name)} that are not shown here; open the Hierarchy in Ziffr.`, `Unter ${safeName(t.item.name)} gibt es ${left} weitere Einträge, die hier fehlen; öffne die Hierarchie in Ziffr.`) : undefined;
-      return {
-        how: "Ziffr wrote each `line`. Show the ones that answer with {{takeaway:REF}} or as takeaway items of give_answer; never retype their figures. The first row is the item itself, the others are directly below it.",
-        hierarchy, numbers: t.numbers.slice(0, 10).map((n) => ({ id: n.id, name: safeName(n.name) })), rows, ...(more ? { not_shown: more } : {}),
-      };
-    }
+    case "get_hierarchy_item":
+      return hierarchyItem(ka, input, facts);
     case "run_analysis": {
       const slotsIn = input.slots && typeof input.slots === "object" && !Array.isArray(input.slots) ? (input.slots as Record<string, unknown>) : {};
       const slots: Record<string, string[]> = {};
@@ -178,6 +167,81 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
     }
   }
   return { error: "There is no such tool." };
+}
+
+/** One item with the items directly below it, the change against the period before, the highest of them and what is missing: all from reads that cut to what the asker may see. */
+async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts: Facts): Promise<unknown> {
+  // What may be seen is decided by `readItemWithKey` alone, as for the API and MCP: an item out of sight is not found.
+  const ask = { itemId: text(input.item_id, 64), numberId: text(input.number, 64) || undefined, period: text(input.period, 10) || undefined };
+  const t = await readItemWithKey(ka, ask);
+  const hierarchy = { name: safeName(t.hierarchy.name) };
+  if (!t.number || !t.period) {
+    facts.unknown = true;
+    return { hierarchy, item: safeName(t.item.name), note: "There is no number of this Hierarchy you may see here." };
+  }
+  const { number, period } = t;
+  facts.hierarchy = true;
+  const style = await numberStyleOf(ka.workspaceId);
+  const rows: { item_id: string; ref: string; line: string; metric: string | null; has_below: boolean }[] = [];
+  const shownRows: ItemTable["below"] = [];
+  let chars = 0;
+  for (const row of [t.item, ...t.below]) {
+    const line = itemLine(row, number, period.start, t.yearStart, style);
+    chars += line.en.length + 120;
+    if (rows.length >= MAX_ROWS + 1 || chars > ROWS_MAX_CHARS) break;
+    rows.push({ item_id: row.itemId, ref: noteLine(facts, line.en, line.de), line: line.en, metric: row.slug, has_below: row.hasBelow });
+    shownRows.push(row);
+    facts.covered.add(safeName(row.name));
+    facts.redact.push([line.en, line.label.en], [line.de, line.label.de], [line.figure.en, "(figure)"], [line.figure.de, "(Zahl)"]);
+    // A row without a Metric the asker may see cannot be checked again later: such a turn is not remembered.
+    if (!row.slug) { facts.unknown = true; continue; }
+    facts.touched.add(row.slug);
+    // The figure of a row can be named by its Metric, in a marker or an item of give_answer, and is written as the row says it.
+    const f = fact(facts, { slug: row.slug, name: `${safeName(row.name)}, ${safeName(number.name)}`, period: number.span, unit: number.unit, unit_position: number.unit_position, decimals: number.decimals });
+    f.fetched = true;
+    (f.shown ??= new Map()).set(period.start, { en: line.en, de: line.de, figure: line.figure });
+  }
+  const left = t.below.length + 1 - rows.length;
+  const more = left > 0 ? noteLine(facts, `There are ${left} more items below ${safeName(t.item.name)} that are not shown here; open the Hierarchy in Ziffr.`, `Unter ${safeName(t.item.name)} gibt es ${left} weitere Einträge, die hier fehlen; öffnen Sie die Hierarchie in Ziffr.`) : undefined;
+  const note = (line: { en: string; de: string; label: { en: string; de: string } }): string => {
+    facts.redact.push([line.en, line.label.en], [line.de, line.label.de]);
+    return noteLine(facts, line.en, line.de);
+  };
+
+  const changes: { ref: string; item: string }[] = [];
+  const before = await readItemWithKey(ka, { itemId: ask.itemId, numberId: number.id, period: period.previous }).catch(() => null);
+  if (before?.number?.id === number.id && before.period) {
+    const was = new Map([before.item, ...before.below].map((r) => [r.itemId, r]));
+    for (const row of shownRows) {
+      const line = changeLine(row, was.get(row.itemId), number, { now: period.start, before: before.period.start }, t.yearStart, style);
+      if (line) changes.push({ ref: note(line), item: safeName(row.name) });
+    }
+  }
+
+  const highest = left > 0 ? null : highestLine(t.below, safeName(t.item.name), number, period.start, t.yearStart, style);
+
+  const missing: { ref: string; item: string }[] = [];
+  let moreMissing: string | undefined;
+  const sum = t.item.sum;
+  if (t.item.hasBelow && number.addedUp && sum && sum.countIn !== null && sum.countIn < sum.countOf) {
+    const found = await readMissingWithKey(ka, { itemId: t.item.itemId, numberId: number.id, period: period.start });
+    const parent = safeName(t.item.name);
+    const label = periodLabel(period.start, number.span, t.yearStart);
+    for (const cell of found?.cells.slice(0, MAX_MISSING) ?? []) {
+      const line = missingLine(cell, parent, safeName(number.name), label);
+      missing.push({ ref: note(line), item: cell.path.map(safeName).join(" / ") });
+    }
+    if (found && found.cells.length > MAX_MISSING) moreMissing = noteLine(facts, `More is missing below ${parent}; open the Hierarchy in Ziffr.`, `Unter ${parent} fehlt noch mehr; öffnen Sie die Hierarchie in Ziffr.`);
+  }
+
+  return {
+    how: "Ziffr wrote each `line`. Show the ones that answer with {{takeaway:REF}} or as takeaway items of give_answer; never retype their figures. The first row is the item itself, the others are directly below it. `changes` compare with the period before, `highest` names the largest directly below, `missing` says who has not delivered.",
+    hierarchy, numbers: t.numbers.slice(0, 10).map((n) => ({ id: n.id, name: safeName(n.name) })), rows,
+    ...(more ? { not_shown: more } : {}),
+    ...(changes.length ? { changes } : {}),
+    ...(highest ? { highest: note(highest) } : {}),
+    ...(missing.length ? { missing, ...(moreMissing ? { missing_more: moreMissing } : {}) } : {}),
+  };
 }
 
 /** Where a day falls in a Metric's periods: the period start the figure is kept under, or null where it cannot be told. */

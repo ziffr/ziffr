@@ -3,7 +3,7 @@
 // is: the person sees every part below the item and an item directly below it, so nothing here names what they may not see. A value waiting for
 // approval or rejected is in no sum and is listed, saying which; never the value itself. Ziffr Business License, see ../../LICENSE.
 import { peopleFor, visibleMetricIds } from "@ziffr/core/access";
-import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
+import { assertScope, Forbidden, Refused, type Actor, type KeyActor } from "@ziffr/core/actor";
 import { condensedSpans } from "@ziffr/core/condensed-values";
 import { db } from "@ziffr/core/db";
 import { refuseInDemo } from "@ziffr/core/demo";
@@ -16,7 +16,7 @@ import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { getLatestObservations } from "@ziffr/core/workspace-data";
 import { ownCountsAt, rollUpChanges } from "./rollup";
 import { bottomItems } from "./sums";
-import { cellsOfItems, ITEM_NOT_FOUND, namesOf, placesOf, who } from "./table";
+import { cellsOfItems, ITEM_NOT_FOUND, memberOf, namesOf, placesOf, who, type Who } from "./table";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -47,7 +47,10 @@ type Token = { metric_id: number; submitter_id: string };
 const chunks = <T>(list: readonly T[]) => Array.from({ length: Math.ceil(list.length / AT_A_TIME) }, (_, i) => list.slice(i * AT_A_TIME, (i + 1) * AT_A_TIME));
 const asks = (ask: Ask) => UUID.test(ask.itemId) && UUID.test(ask.numberId) && DAY.test(ask.period) && !Number.isNaN(Date.parse(ask.period));
 /** The ordinary rule for reminding (the Overdue board's): the cell's Metric Owner, an Admin or an Owner; never a Guest. */
-const mayRemind = (actor: Actor, admin: boolean, cell: { owner_id: string }) => actor.role !== "guest" && (admin || cell.owner_id === actor.personId);
+const mayRemind = (actor: Asker, admin: boolean, cell: { owner_id: string }) => actor.role !== "guest" && (admin || cell.owner_id === actor.personId);
+
+/** Who the list is made for: a person, or the person behind a key. */
+type Asker = Pick<Actor, "workspaceId" | "personId" | "role">;
 
 /** The number of a Hierarchy this Workspace adds up, or null. */
 async function addedUpNumber(ws: string, numberId: string): Promise<{ hierarchy_id: string } | null> {
@@ -58,7 +61,16 @@ async function addedUpNumber(ws: string, numberId: string): Promise<{ hierarchy_
 /** The missing cells below an item, or null where the count is not shown: nothing is below, the number is not added up,
  * or some part is out of this person's sight. `now` is for tests. */
 export async function getMissing(actor: Actor, ask: Ask, now = new Date()): Promise<Missing | null> {
-  const me = await who(actor);
+  return missingFor(await who(actor), actor, ask, now);
+}
+
+/** The same list for a read with the scope `metrics:read` (Ask Ziffr), with the sight of the person the key was made by; nothing can be changed with it. */
+export async function readMissingWithKey(actor: Actor | KeyActor, ask: Ask, now = new Date()): Promise<Missing | null> {
+  assertScope(actor, "metrics:read");
+  return missingFor(await memberOf(actor.workspaceId, actor.personId), actor, ask, now);
+}
+
+async function missingFor(me: Who, actor: Asker, ask: Ask, now: Date): Promise<Missing | null> {
   if (!asks(ask)) return null;
   const n = await addedUpNumber(me.ws, ask.numberId);
   if (!n) return null;
