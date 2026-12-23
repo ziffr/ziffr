@@ -23,7 +23,9 @@ import { auditedAsKey } from "./audit-log";
 import { deleteWorkflow, runTodayNow, saveWorkflow, WorkflowRefused } from "./workflows";
 import { createWorkflowFromTemplate, listWorkflowTemplates } from "./workflow-templates";
 import type { RunCounts } from "./scheduled-runs";
-import type { ApprovalScope, AskingSchedule, NobodyElse, TellCondition, WorkflowConfig, WorkflowStep } from "./types";
+import { defaultDueWorkingDays } from "./workflow-rules";
+import { cleanAsking } from "./asking-schedule";
+import type { ApprovalScope, AskingSchedule, NobodyElse, Period, TellCondition, WorkflowConfig, WorkflowStep } from "./types";
 
 export { WorkflowRefused };
 
@@ -46,7 +48,7 @@ export type ApiWorkflowStep =
 export type ApiWorkflowDetail = { id: number; name: string; due_working_days: number; lock_summary: boolean; steps: ApiWorkflowStep[]; asking: AskingSchedule | null; metrics: number; used_by: { slug: string; name: string }[]; updated_at: string };
 
 /** What to say to make a Workflow. `steps` left out: just the publish step. */
-export type NewApiWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: ApiWorkflowStep[]; asking?: AskingSchedule | null };
+export type NewApiWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: ApiWorkflowStep[]; asking?: AskingSchedule | null; /** The period of the Metrics it is for; only sets the default of `due_working_days`. */ for_period?: Period };
 /** What to say to change one: each part left out stays; `steps`, when given, replaces all of them; `asking: null` goes back to the Workspace's daily run. */
 export type ApiWorkflowPatch = Partial<NewApiWorkflow>;
 
@@ -82,6 +84,18 @@ const fromStep = (s: WorkflowStep): ApiWorkflowStep | null => {
     case "send_snapshot": return null;
   }
 };
+
+/** The default Due Date of a new Workflow (defaultDueWorkingDays). A schedule that is not valid is refused when saved. */
+function defaultDue(input: NewApiWorkflow): number {
+  let asking: AskingSchedule | undefined;
+  try {
+    asking = cleanAsking(input.asking);
+  } catch {
+    return 0;
+  }
+  // Without a period, a day's: its ends fall on every weekday, so the offset fits any period.
+  return defaultDueWorkingDays(asking, input.for_period ?? "day");
+}
 
 /** At most this many Workflows may be owned by one person through the API: a program cannot fill the Workspace. */
 const MAX_OWN_WORKFLOWS = 100;
@@ -146,7 +160,7 @@ export async function createWorkflowWithKey(actor: KeyActor, input: NewApiWorkfl
   const steps = input.steps ?? [];
   const people = await mayNamePeople(actor);
   await assertMembers(actor, steps);
-  const config: WorkflowConfig = { dueWorkingDays: input.due_working_days ?? 0, steps: steps.map(toStep), ...(input.lock_summary ? { lockSummary: true } : {}), ...(input.asking ? { asking: input.asking } : {}) };
+  const config: WorkflowConfig = { dueWorkingDays: input.due_working_days ?? defaultDue(input), steps: steps.map(toStep), ...(input.lock_summary ? { lockSummary: true } : {}), ...(input.asking ? { asking: input.asking } : {}) };
   const id = await refusing(() => saveWorkflow(creatorOf(actor), null, input.name, config, { message: `Made through the API by key ${actor.key.id}`, keepPeople: !people, keepWebhooks: true }));
   return detail(actor, id);
 }
