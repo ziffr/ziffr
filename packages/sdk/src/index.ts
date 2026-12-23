@@ -446,7 +446,7 @@ export type WorkflowRun = { ran: boolean; prompts: number; reminders: number; es
 /** What to say to make a Workflow from a template: `name` defaults to the template's; `approvers` (member ids, in order) are for a template that asks for them. */
 export type NewWorkflowFromTemplate = { template: number; name?: string; approvers?: string[] };
 /** What to say to make a Workflow. */
-export type NewWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: WorkflowStep[]; asking?: AskingSchedule | null };
+export type NewWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: WorkflowStep[]; asking?: AskingSchedule | null; /** The period of the Metrics it is for; only chooses the default of `due_working_days`. */ for_period?: "day" | "week" | "month" | "quarter" | "year" };
 /** What to change in one; each part left out stays, `steps` replaces all of them. */
 export type WorkflowPatch = Partial<NewWorkflow>;
 
@@ -818,6 +818,11 @@ export class Ziffr {
   private readonly maxRetries: number;
   private readonly maxRetryWait: number;
   private readonly fetcher: typeof fetch;
+
+  /** Where this Ziffr runs, without the trailing slash: the start of the address of its pages. */
+  get url(): string {
+    return this.base.slice(0, -"/api/v1".length);
+  }
 
   constructor(options: ZiffrOptions) {
     if (!options?.url) throw new Error("Ziffr needs the url where it runs.");

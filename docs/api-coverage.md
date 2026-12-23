@@ -906,6 +906,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `askPersonInChat` (chat-ask-person.ts): asking a person by typing in a chat app (spec 0123); chat apps only, no REST route, because a Connector proves who wrote and the REST route for asking is `ask` with a key; sends only after "yes send <number>", through the core `ask`
 - `askInChatRefusal` (chat-ask-person.ts): plain words for why a person may not ask in chat now; chat apps only, no REST route
 - `answerUnasked` (chat-route.ts): what a chat app says to a message of a linked person that Quick add does not take, after the router decided (spec 0119); a Connector proves who wrote, and nothing is recorded without a press of Yes
+- `cannotAnswerFor` (chat-say-for.ts): the chat refusal followed by the exact message to send, naming only Metrics the asker sends values for; chat text only, called by `answerUnasked` and `askInChat`, records nothing
 - `askOfOffer` (chat-route.ts): rebuilds the words of a follow-up ask that a WhatsApp answer offered (spec 0119), from a structured offer and what the asker sees now; called only by the WhatsApp reply, which is a Connector message
 - `askInChat` (ask-chat.ts): answers an open question in a chat app with the Workspace's own Model Key, after the router decided (spec 0119); called only from a Connector's message, which proves who wrote
 - `askAvailableFor` (ask-ziffr-hook.ts): whether the model answer is switched on for a person (add-on, key, Installation); it changes nothing and no program asks for it

@@ -197,7 +197,7 @@ A key with **Build workflows** (`workflows:write`) makes, changes and deletes th
 | --- | --- | --- |
 | `GET /api/v1/workflows` | `metrics:read` | The workspace's Workflows, id and name. |
 | `GET /api/v1/workflows/{id}` | `metrics:read` | One of the creator's own Workflows: `due_working_days`, `lock_summary`, the `steps` in order and how many Metrics use it. |
-| `POST /api/v1/workflows` | `workflows:write` | Makes one: `name`, optional `due_working_days` and `steps` (`remind`, `escalate`, `check`, `approve`, `publish`, `tell`). |
+| `POST /api/v1/workflows` | `workflows:write` | Makes one: `name`, optional `due_working_days` and `steps` (`remind`, `escalate`, `check`, `approve`, `publish`, `tell`). Without `due_working_days` the Due Date is put just after the first ask that follows a period; `for_period` (the period of its Metrics) makes that exact. |
 | `GET /api/v1/workflow-templates` | `metrics:read` | The team's Workflow Templates: `id`, `name`, `description`, how many `approvers` each asks to be named. They name no person. |
 | `POST /api/v1/workflows/from-template` | `workflows:write` | Makes one from a template: `template`, optional `name`, and `approvers` (member ids, in order) for a template that asks for them, which also needs `workflows:people` (a program's key). |
 | `POST /api/v1/workflows/{id}/run` | `workflows:run` | Runs one of the creator's own Workflows now: it **sends** Prompts, reminders and escalations to the people it asks. A program's own Access Key of an Owner or Admin only, never an assistant. At most once a day (the schedule's run is the same one): `ran: false` and nothing sent when it ran already. The Workflow needs its own Asking Schedule. The Audit Log names the key. |

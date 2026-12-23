@@ -1137,10 +1137,11 @@ export const ApiWorkflowDetail = z.object({
 /** POST /workflows takes this. */
 export const CreateWorkflow = z.object({
   name: z.string().trim().min(1).max(80),
-  due_working_days: z.number().int().min(0).max(30).optional().describe("Default 0: due the day the period ends."),
+  due_working_days: z.number().int().min(0).max(30).optional().describe("Working days after a period ends. Default: just enough that the Due Date is after the first ask that follows the end."),
   lock_summary: z.boolean().optional(),
   steps: z.array(WorkflowStepSchema).max(32).optional().describe("Default: only the publish step. A publish step is added last if missing. At most 12 steps besides up to 20 checklist items."),
   asking: AskingScheduleSchema.nullable().optional().describe("When it runs on its own. Default: with the Workspace's daily run."),
+  for_period: z.enum(["day", "week", "month", "quarter", "year"]).optional().describe("The period of the Metrics it is for; only used to choose the default of due_working_days."),
 }).strict();
 
 /** PATCH /workflows/{id} takes this. Each part left out stays; `steps` replaces all of them. */
