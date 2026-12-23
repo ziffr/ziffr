@@ -36,7 +36,7 @@ export const POST = feedRoute(async (feed, req) => {
     if (claim.batchId) await run?.attachBatch(claim.batchId);
     let outcome: ReturnType<typeof callOutcome> = null;
     try {
-      const results = await submitFeedObservations(feed, items, undefined, run && { done: run.done as FeedItemResult[], record: run.record, alive: run.alive });
+      const results = await submitFeedObservations(feed, items, undefined, run && { done: run.done as FeedItemResult[], record: run.record, recordMany: run.recordMany, alive: run.alive });
       outcome = callOutcome(results.slice(already));
       taken = results.slice(already).filter((r) => r.status === "recorded" || r.status === "awaiting_approval").length;
       // A batch the Workspace's Raw Record allowance refused whole recorded nothing: it is not stored, so the same

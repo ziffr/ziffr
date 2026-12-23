@@ -9,11 +9,15 @@ import { deliverNotice } from "./deliveries";
 import { openRow, reserveIds } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 import { secretsKey } from "./secrets";
+import { RULE_LABEL } from "./format";
 import { aggregationOf, NOT_A_STEP_CODE, written, type Recording } from "./record-value";
 import { ratingRowOf } from "./rating-values";
 import { scaleOf, takesValue } from "./rating-scale";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
 import { figureOfBlocks, orderBlocks, partsOf, setBlocksOf, summaryOf, type Summary } from "./raw-fold";
+
+/** The error code of a State set on a Metric whose value may not be replaced (found in the core, before the database is asked). */
+export const SET_NOT_REPLACEABLE_CODE = "SET_NOT_REPLACEABLE";
 
 /** The most values one State call may hold (all sets of the call together): a set is one write, so it may be larger than an Events batch. */
 export const FEED_STATE_MAX = 20_000;
@@ -123,6 +127,12 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const latest = ((data ?? []) as { id: number; value?: unknown; value_sealed?: unknown }[])[0] ?? null;
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
+      // A set replaces the period's figure, which record_feed_set allows only under "Last: the newer value replaces the older" (or over a
+      // value somebody filled in for this Feed). Said here in words; the database would refuse it as a fault. The words hold no value.
+      const own = latest as { entered_by?: string | null; submitter_id?: string | null } | null;
+      if (own && metric.submission_rule !== "overwrite" && !(own.entered_by != null && own.submitter_id === row.submitter_id)) {
+        return { data: null, error: { code: SET_NOT_REPLACEABLE_CODE, message: `${metric.name} already has a value for ${period}, and its "How a period's value is made" setting does not let a Feed that updates as state replace it. Set it to "${RULE_LABEL.overwrite}" on the Metric's page, or stop sending this Metric from this Feed.` } };
+      }
       const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source, write_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
       const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null; write_id: number | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, mixed: isRolledUp(r), person: r.feed_id === null && !isRolledUp(r) && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
       // Re-decided at every try: the Feed's own rows may have come back, or gone, since the last one.

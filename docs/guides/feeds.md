@@ -186,7 +186,7 @@ On **Connections → Coming in → Feeds**, **Check my setup** under a Feed open
 - One batch at a time per Feed: a second one sent while the first runs gets 429 with `Retry-After`. If a batch dies half way, send it again with the same `Idempotency-Key`: after 60 seconds without progress Ziffr releases the dead batch, keeps the results of the items it took, records only the rest, and answers with all items in order. At most the one value in hand when the call died can be taken twice. A batch sent with a new key records the first items again.
 - A batch whose items were refused is kept under its `Idempotency-Key` for 24 hours, and sending it again with that key brings back the same answer (`Idempotent-Replayed: true`), even after you fixed the cause, such as a Metric that could not take values yet. The way out is to change the batch (a new key, or a key that carries something that changes, such as the date) or to wait 24 hours. The Ziffr templates add a salt to their key for this reason.
 - How often an automation sends is the **schedule** of the Feed, set under **Settings, Feeds, How often it runs**: every hour, every day, every few days (1 to 31) or on chosen weekdays, at a time, in a time zone (the Workspace's unless you choose another). It is once a day at 06:00 until you change it. The schedule is written into the file of a template that is marked as using it (no template is yet; a template without the mark runs on its own timing and its Schedule node is never changed), so after a change download and import the file again. Zapier shows it as a line to copy into the Zap.
-- A batch holds at most 500 values (a Feed that updates as state: up to 20,000), and its body at most 4 MB.
+- A batch holds at most 500 values (a Feed that updates as state: up to 20,000, which also count towards the Feed's values a day, 10,000 unless the Installation allows more), and its body at most 4 MB.
 - A Feed Key gets 403 on every endpoint other than `/feed`, and a person's Access Key gets 403 on `/feed`.
 
 ## When something goes wrong
@@ -200,7 +200,7 @@ There are two kinds of answer, and a program should look at both.
 | **401** `unauthorized` | No `Authorization: Bearer zk_…` header, a wrong key, a key that ended or was revoked, or its Feed was deleted. A key in the address (`?key=`) is never read. | Send the key in the header. Make a new key under **Connections → Coming in → Feeds**. |
 | **403** `forbidden` | A person's Access Key on `/feed`, or a Feed Key on any other endpoint. | Use a Feed Key for `/feed`. |
 | **400** `invalid_request`, "not valid JSON" or "Content-Type" | The body is not JSON, or the header is not `Content-Type: application/json`. | Send JSON with that header. |
-| **400**, `items: …` | No `items`, not a list, empty, or more than 500. | Send 1 to 500 items. |
+| **400**, `items: …` | No `items`, not a list, empty, or more than 500 (a Feed that updates as state: 20,000). | Send 1 to 500 items (state: 1 to 20,000). |
 | **400**, `items.N.metric` | Not a Metric slug: lower case letters, digits and hyphens, at most 100 (not the name, not capitals or spaces). | Use the slug `GET /api/v1/feed` lists. |
 | **400**, `items.N.value` | Not a number: text such as `"12"` or `"12%"`, `null`, missing, or too big to hold. | Send a JSON number, `12`, with no unit or sign. |
 | **400**, `items.N.period` | Not a day written `YYYY-MM-DD` (`October`, `2026-10-01T00:00:00Z`, `2026-13-45`). | Send the period's first day, or leave it out for the current period. |
@@ -221,6 +221,7 @@ There are two kinds of answer, and a program should look at both.
 | `not_found` | The Feed is not one of the Metric's Submitters, the slug is wrong, the Metric is not of this Workspace, or the Metric's API Source is off (a Feed does not see such a Metric). | Choose the Feed under the Metric's **Who submits** and keep its API Source on; check the slug against `GET /api/v1/feed`. |
 | `period` | Not the first day of one of the Metric's periods (a month's `2026-10-15`), or in the future. | Send the first day of the period. |
 | `duplicate` | The Metric's In-period Aggregation rejects a second value for a period. | Use "overwrite" for Metrics a Feed keeps current, or do not resend a period that has a value (`filled` in `GET /feed`). |
+| `not_replaceable` | A Feed that updates as state sent a changed set for a period that has a value, and the Metric's **How a period's value is made** is not **Last: the newer value replaces the older**. Nothing changed. | Set the Metric to that on its page, or stop sending this Metric from this Feed. |
 | `archived` | The Metric is archived. | Restore it, or stop sending. |
 | `derived` | A Derived Metric is computed, never sent. | Send its inputs. |
 | `period_condensed` | The period was condensed by a Retention. | It takes no more values. |

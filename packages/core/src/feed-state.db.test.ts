@@ -483,3 +483,19 @@ describe("a Rating (spec 0122)", () => {
     expect((await raw(m.id)).length).toBe(0);
   });
 });
+
+describe("a State Feed on a Metric whose value may not be replaced", () => {
+  for (const rule of ["reject", "add", "keep_both"] as const) {
+    it(`${rule}: the changed set is refused in words, and nothing changes`, async () => {
+      const { w, m, feed } = await feedOn("state", { name: `Held ${rule}`, submission_rule: rule });
+      expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet())).map((r) => r.status)).toEqual(["recorded"]);
+      for (const items of [set(m.slug, [6]), empty(m.slug)]) {
+        const [r] = await submitFeedObservations(feed, items, quiet());
+        expect(r).toMatchObject({ status: "refused", code: items[0].empty ? expect.any(String) : "not_replaceable" });
+        if (!items[0].empty) expect(r.status === "refused" && r.detail).toContain(`Held ${rule}`);
+        if (!items[0].empty) expect(r.status === "refused" && r.detail).toContain("Last: the newer value replaces the older");
+      }
+      expect(await figure(w, m.id)).toBe(5);
+    });
+  }
+});

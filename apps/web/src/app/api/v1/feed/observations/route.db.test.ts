@@ -156,3 +156,41 @@ describe("GET /api/v1/feed", () => {
     ]);
   });
 });
+
+describe("a State Feed's call over 500 items (spec 0110: up to 20,000)", () => {
+  async function stateSetup() {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const m = await w.metric(sara, { name: "Deals", submission_rule: "overwrite", in_period_aggregation: "sum" });
+    const { id: feedId } = await createFeed(w.actor(sara), "CRM", "state");
+    await addFeedToMetric(w.actor(sara), m.id, feedId);
+    const { secret } = await createFeedKey(w.actor(sara), feedId, { name: "Nightly", expiresOn: inDays(30) });
+    return { m, secret };
+  }
+
+  it("is taken whole, with and without an Idempotency-Key, and replays", { timeout: 120_000 }, async () => {
+    const { m, secret } = await stateSetup();
+    const items = [...Array.from({ length: 1500 }, () => ({ metric: m.slug, value: 1 })), ...Array.from({ length: 700 }, () => ({ metric: m.slug, period: monthsAgo(1), value: 2 }))];
+    const res = await call(secret, { items }, { "idempotency-key": "big-1" });
+    expect(res.status).toBe(200);
+    const { results } = await res.json();
+    expect(results).toHaveLength(2200);
+    expect(new Set(results.map((r: { status: string }) => r.status))).toEqual(new Set(["recorded"]));
+    const again = await call(secret, { items }, { "idempotency-key": "big-1" });
+    expect(again.headers.get("idempotent-replayed")).toBe("true");
+    expect((await again.json()).results).toHaveLength(2200);
+    const plain = await call(secret, { items });
+    expect((await plain.json()).results.every((r: { status: string }) => r.status === "unchanged")).toBe(true);
+  });
+
+  it("over 20,000 items is a 400 that names the field, and over the day's limit a 429 that says so", async () => {
+    const { m, secret } = await stateSetup();
+    const many = (n: number) => ({ items: Array.from({ length: n }, () => ({ metric: m.slug, value: 1 })) });
+    const tooBig = await call(secret, many(20_001));
+    expect(tooBig.status).toBe(400);
+    expect((await tooBig.json()).error.message).toContain("items");
+    const overDay = await call(secret, many(FEED_VALUES_PER_DAY + 1));
+    expect(overDay.status).toBe(429);
+    expect((await overDay.json()).error.message).toContain(String(FEED_VALUES_PER_DAY));
+  });
+});
