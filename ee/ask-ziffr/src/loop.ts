@@ -118,7 +118,7 @@ const running = new Set<string>();
 
 /** The model's opening remarks, which say nothing: taken off the start of a reply. */
 const FILLER = /^\s*(?:(?:perfect|perfekt|great|excellent|super)\b[^.!?\n]*[.!?]|(?:let me|i'll|i will|lassen sie mich|lass mich|ich habe (?:alle|jetzt)|i (?:now )?have (?:all|the)|i can now see|now i can see)\b[^.!?:\n]*[.!?:])\s*/i;
-export function withoutFiller(said: string): string {
+function withoutFiller(said: string): string {
   let out = said;
   for (let i = 0; i < 4 && FILLER.test(out); i++) out = out.replace(FILLER, "");
   return out.trim() ? out : said;

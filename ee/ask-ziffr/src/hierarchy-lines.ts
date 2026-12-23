@@ -57,7 +57,7 @@ export function itemLine(row: TableRow, n: HierarchyNumberShown, start: string, 
 }
 
 /** The one figure of a row that can be compared: the complete added-up sum, or the own figure of an item with nothing below. Null where there is none, or only part of a sum. */
-export function comparable(row: TableRow, n: HierarchyNumberShown): number | null {
+function comparable(row: TableRow, n: HierarchyNumberShown): number | null {
   if (n.scale && scaleOf(n.scale)) return null;
   if (row.hasBelow && n.addedUp) {
     const s = row.sum;
