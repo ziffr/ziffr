@@ -83,8 +83,8 @@ export async function attachNumber(actor: Actor, input: { hierarchyId: unknown; 
   return { id };
 }
 
-/** The number of this Workspace's Hierarchy, or "not found". */
-async function assertNumber(actor: Actor, hierarchyId: unknown, numberId: unknown): Promise<{ hierarchyId: string; number: HierarchyNumber; numbers: HierarchyNumber[] }> {
+/** The number of this Workspace's Hierarchy, or "not found". Owners and Admins only. */
+export async function assertNumber(actor: Actor, hierarchyId: unknown, numberId: unknown): Promise<{ hierarchyId: string; number: HierarchyNumber; numbers: HierarchyNumber[] }> {
   const id = await assertHierarchy(actor, hierarchyId);
   const numbers = await numberRows(actor.workspaceId, id);
   const number = numbers.find((n) => n.id === numberId);

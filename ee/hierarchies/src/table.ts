@@ -15,6 +15,7 @@ import { personBlockedIn } from "@ziffr/core/user-block";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { isNotApplicable } from "@ziffr/core/rating-reader";
 import { getLatestObservations, getSeriesValues } from "@ziffr/core/workspace-data";
+import { ownCountsAt, rollUpChanges } from "./rollup";
 import { getSums, type ItemSum } from "./sums";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -33,10 +34,15 @@ export type TableRow = {
   sum: ItemSum | null;
   /** The figure a person or a Feed gave for this item itself. */
   own: number | null;
+  /** Where the own figure's history and notes are: the cell's Metric, only for a cell the person may see. */
+  slug: string | null;
+  /** The own figure is what the level above adds up: the number says so for the period, items are below and it is given. */
+  ownRollsUp: boolean;
   /** The own answer is a Rating's "Not applicable": no figure, and no gap. */
   notApplicable: boolean;
   target: { min: number | null; max: number | null } | null;
-  /** The main figure (added up where items are below, else own) against the target; null while the sum is incomplete. */
+  /** The main figure (added up where items are below, else own; the own one where it rolls up) against the target;
+   * null while the sum is incomplete. */
   gap: number | null;
 };
 /** One item of a Hierarchy and the items directly below it. */
@@ -48,6 +54,8 @@ export type ItemTable = {
   number: ({ id: string; name: string; addedUp: boolean; span: Span } & NumberFormat) | null;
   period: { start: string; previous: string; next: string | null } | null;
   yearStart: YearStart;
+  /** In this period the level above adds up each item's own figure where given, not what is below. */
+  ownCounts: boolean;
   item: TableRow;
   below: TableRow[];
 };
@@ -160,13 +168,15 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
 
   const mine = new Map(seen.filter((c) => c.hierarchy_number_id === number?.id && here.includes(c.hierarchy_item_id)).map((c) => [c.hierarchy_item_id, c]));
   const ids = [...mine.values()].map((c) => c.id);
-  const [names, opened, values, series, sums] = await Promise.all([
+  const [names, opened, values, series, sums, rollUps] = await Promise.all([
     namesOf(me.ws, [...here, ...path]),
     openRows("metrics", me.ws, [...mine.values()]) as Promise<Cell[]>,
     at && ids.length ? getLatestObservations(me.ws, { metricIds: ids, from: at.start, to: at.start }) : [],
     ids.length ? getSeriesValues(me.ws, ids) : null,
     number && at && number.rule === "added_up" ? getSums(actor, { numberId: number.id, itemIds: here, periodStarts: [at.start] }) : [],
+    number && number.rule === "added_up" ? rollUpChanges(me.ws, [number.id]) : null,
   ]);
+  const ownCounts = Boolean(at && number && ownCountsAt(rollUps?.get(number.id) ?? [], at.start));
   const cellOf = new Map(opened.map((c) => [c.hierarchy_item_id, c]));
   const valueOf = new Map(values.filter((o) => o.period_start === at?.start).map((o) => [o.metric_id, o.value]));
   const sumOf = new Map(sums.map((s) => [s.itemId, s]));
@@ -183,8 +193,10 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
     const hasBelow = (children.get(itemId) ?? []).some(mayName);
     // Not judged while the sum is incomplete, being worked out, or not shown to this person. This takes the whole tree:
     // the own figure of an item with hidden items below is not the total.
-    const main = children.has(itemId) && number?.rule === "added_up" ? (sum && !sum.updating && sum.countIn === sum.countOf ? sum.value : null) : own;
-    return { itemId, name: names.get(itemId) ?? "", hasBelow, sum, own, notApplicable, target, gap: cell && target && main !== null ? targetGap(cell, main, target) : null };
+    // Where own figures count above, a given one is the item's figure, complete whatever is below.
+    const ownRollsUp = ownCounts && own !== null && children.has(itemId);
+    const main = children.has(itemId) && number?.rule === "added_up" && !ownRollsUp ? (sum && !sum.updating && sum.countIn === sum.countOf ? sum.value : null) : own;
+    return { itemId, name: names.get(itemId) ?? "", hasBelow, sum, own, slug: cell?.slug ?? null, ownRollsUp: ownRollsUp && hasBelow, notApplicable, target, gap: cell && target && main !== null ? targetGap(cell, main, target) : null };
   };
 
   const [h] = (await openRows("hierarchies", me.ws, [hierarchy.data as { id: string; name: string }])) as { id: string; name: string }[];
@@ -195,6 +207,7 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
     number: number && { id: number.id, name: number.name, addedUp: number.rule === "added_up", span: number.period, unit: number.unit ?? "", unit_position: number.unit_position, decimals: number.decimals, format: number.format, polarity: number.polarity, scale: number.scale },
     period: at,
     yearStart,
+    ownCounts,
     item: row(ask.itemId),
     below: shown.map(row).sort((a, b) => a.name.localeCompare(b.name)),
   };

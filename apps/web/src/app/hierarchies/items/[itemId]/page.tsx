@@ -34,7 +34,7 @@ function words(row: TableRow, n: Shown, style: NumberStyle) {
   const incomplete = row.hasBelow && n.addedUp && (!sum || sum.updating || sum.countIn !== sum.countOf);
   const gap = row.gap !== null ? gapText(n, row.gap, style) : row.target && incomplete ? "Not final" : "—";
   const good = row.gap === null ? null : n.polarity === "higher" ? row.gap >= 0 : n.polarity === "lower" ? row.gap <= 0 : row.gap === 0;
-  const own = row.notApplicable ? "Not applicable" : row.own === null ? "—" : value(row.own);
+  const own = row.notApplicable ? "Not applicable" : row.own === null ? "—" : `${value(row.own)}${row.ownRollsUp ? " (counts above)" : ""}`;
   const target = row.target ? targetText({ ...n, target_min: row.target.min, target_max: row.target.max, total: undefined }, style) : "—";
   return { added, count, own, target, gap, tone: good === null ? "" : good ? "text-success" : "text-destructive" };
 }
@@ -127,6 +127,10 @@ export default async function HierarchyItemPage({ params, searchParams }: { para
             {period.next && <Link href={itemHref(itemId, n.id, period.next)} aria-label="Later period" className={CHIP}>›</Link>}
           </nav>
           <Summary row={item} number={n} style={style} />
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+            {n.addedUp && <p className="min-w-0 text-muted-foreground">{table.ownCounts ? "Above adds up own figures where given, else what is below." : "Above adds up what is below. Own figures are shown beside."}</p>}
+            {item.slug && <Link href={`/metrics/${item.slug}`} className="inline-flex min-h-11 items-center underline underline-offset-4">History and notes of the own figure</Link>}
+          </div>
           {below.length > 0
             ? <Card><CardContent><Below rows={below} number={n} style={style} period={period.start} /></CardContent></Card>
             : <p className="text-sm text-muted-foreground">Nothing is below this item.</p>}

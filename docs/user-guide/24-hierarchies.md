@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/table.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
+<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
@@ -46,14 +46,27 @@ Next to each number are **Change** and **Remove**. You can change its name, unit
 
 **Remove** asks you first. The number then leaves every item: its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. To undo it, choose **Bring back** under **Removed numbers**: every item gets its number again, with the values it had. You can't bring one back while the Hierarchy has 10 numbers or another number has its name. While a number is removed, no single item's copy of it can be deleted or brought back on its own.
 
+## Choose which figure counts above
+
+An item with items below it can have two figures: the sum of what is below, and a figure of its own, such as the number a country lead reports. The own figure is recorded like any other value of the item's Hierarchy cell (by a Feed, a file, a reply or the form), with its history, notes and Approval. It never overwrites the sum.
+
+For each number that is added up, the **Numbers** card says what the level above adds up. Choose **Change what counts** to set it, for every item:
+
+- **What is below** (the default): each item's added-up figure. Own figures are only shown.
+- **Own figure where given**: each item's own figure, or its added-up one where it has none. A given own figure counts as complete for the levels above, even while figures below it are missing. The item itself still shows how many of its figures are in.
+
+The change applies from the period you choose. Earlier periods keep their sums, and changes made for later periods are replaced. The sums from that period on are worked out again, and the change is written in the Audit Log. A sum of old values that have already been condensed cannot be worked out again, so it is no longer shown.
+
+Where own figures count above, a person sees a sum only if they may see every figure in it, the own figures of the items in between included.
+
 ## Look at an item and what is below it
 
 On **Metrics**, choose **Hierarchies**, then an item. An Owner or Admin can also tap an item's name in the tree. Every item has a page with a link of its own, which you can keep or send to someone who may see it.
 
 The page shows the item's figures, then one table with the items directly below it:
 
-- **Added up**: the sum of everything below. **Own figure**: what the item's owner recorded. The two are never mixed.
-- **Target** and **Gap**: how far the figure is from the item's target. For an item with items below it, the added-up figure is compared, and the gap says **Not final** until every figure is in.
+- **Added up**: the sum of everything below. **Own figure**: what was recorded for the item itself. Both show side by side. **(counts above)** marks an own figure that the level above adds up. **History and notes of the own figure** opens the item's cell.
+- **Target** and **Gap**: how far the figure is from the item's target. For an item with items below it, the added-up figure is compared, and the gap says **Not final** until every figure is in. An own figure that counts above is compared instead.
 - **In**: how many of the figures below have arrived, such as 231 of 250.
 
 **Updating** means something below changed and the sum is being worked out; reload the page in a moment. Tap a name to go down, and use the path above the title to go back up. With several numbers, choose one above the table. The arrows next to the period show earlier and later periods. You first see the last completed period.

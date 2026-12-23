@@ -12,7 +12,9 @@ import { isDemo } from "@/lib/auth";
 import { currentActor } from "@/lib/viewer";
 import { Refused } from "@ziffr/core/actor";
 import { featureAccess } from "@ziffr/core/feature-access";
-import { accessChoices, getHierarchy, hierarchyPeople, listItemAccess, listNumbers, listRemovedNumbers, mayUseHierarchies, monthOf, treeIn } from "@ziffr/ee-hierarchies";
+import { yearStartOf } from "@ziffr/core/fiscal-year";
+import { workspaceToday } from "@ziffr/core/workspace-clock";
+import { accessChoices, getHierarchy, hierarchyPeople, listItemAccess, listNumbers, listRemovedNumbers, listRollUps, mayUseHierarchies, monthOf, treeIn } from "@ziffr/ee-hierarchies";
 import { ChangeTree } from "./change";
 import { AccessCard, NumbersCard } from "./numbers";
 
@@ -27,6 +29,11 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
     listRemovedNumbers(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     listItemAccess(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     accessChoices(actor),
+  ]);
+  const [rollUps, today, yearStart] = await Promise.all([
+    listRollUps(actor, id, numbers.filter((n) => n.rule === "added_up").map((n) => n.id)),
+    workspaceToday(actor.workspaceId),
+    yearStartOf(actor.workspaceId),
   ]);
   // The month asked for, else this month, else the first month the tree has.
   const first = h.places.map((p) => p.from).sort()[0];
@@ -57,7 +64,7 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
             )}
         </CardContent>
       </Card>
-      <NumbersCard hierarchyId={h.id} numbers={numbers} removed={removed} canAdd={access.value !== false} />
+      <NumbersCard hierarchyId={h.id} numbers={numbers} removed={removed} canAdd={access.value !== false} rolls={{ changes: rollUps, today, yearStart }} />
       <AccessCard hierarchyId={h.id} items={h.items.map((i) => ({ id: i.id, name: i.name }))} grants={grants} people={choices.people} groups={choices.groups} canGive={access.value !== false} />
       {access.value !== false && (
         <ChangeTree
