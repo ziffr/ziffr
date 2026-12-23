@@ -204,6 +204,8 @@ export async function finishSlackInstallNamed(actor: Actor, input: { code: strin
   // A Slack workspace connected before, and a different one now: its bot token is revoked once the new one is kept, so
   // no token is left working at Slack with nowhere to be used.
   const before = await slackBot(actor.workspaceId).catch(() => null);
+  // The team stored before, read from the row: a token that cannot be opened any more still names one.
+  const { data: stored } = await db().from("slack_installations").select("team_id").eq("workspace_id", actor.workspaceId).maybeSingle();
   const row = {
     workspace_id: actor.workspaceId, team_id: teamId, team_name: teamName,
     app_id: appId, bot_user_id: botUserId, bot_token: await sealToken(actor.workspaceId, token), token_sealed_by: "workspace", scopes: String(r.scope ?? "").slice(0, 500),
@@ -217,7 +219,7 @@ export async function finishSlackInstallNamed(actor: Actor, input: { code: strin
   }
   // People found on another Slack workspace before are not people on this one.
   await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId).neq("team_id", teamId);
-  if (before && before.teamId !== teamId) await forgetSlackAccountLinksOfWorkspace(actor.workspaceId, before.teamId);
+  if (stored && stored.team_id !== teamId) await forgetSlackAccountLinksOfWorkspace(actor.workspaceId, stored.team_id as string);
   await db().from("workspaces").update({ slack_used_at: new Date().toISOString() }).eq("id", actor.workspaceId).is("slack_used_at", null);
   await audit(actor, { kind: "slack.connected", object: { type: "workspace", id: actor.workspaceId }, details: { slack_team: row.team_name } });
   track(actor, "connector_connected", { kind: "slack" });
@@ -305,9 +307,12 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
   const bot = org ? await slackInstallBot(org.id).catch(() => null) : await slackBot(actor.workspaceId).catch(() => null);
   if (bot) await revokeAtSlack(bot.token);
   if (!org) {
-    const { data: ended } = await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("team_id, organisation_id");
-    await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId);
-    for (const e of ended ?? []) await forgetSlackAccountLinks(e.organisation_id as string, e.team_id as string);
+    // The installation is revoked last, so a disconnect that failed on the links can be made again.
+    const { data: live, error: unread } = await db().from("slack_installations").select("team_id, organisation_id").eq("workspace_id", actor.workspaceId).is("revoked_at", null);
+    const { error: kept } = await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId);
+    if (unread || kept) throw new Error("Slack could not be disconnected.");
+    for (const e of live ?? []) await forgetSlackAccountLinks(e.organisation_id as string, e.team_id as string);
+    await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).is("revoked_at", null);
     await db().from("workspaces").update({ slack_used_at: null }).eq("id", actor.workspaceId);
     if (bot) await audit(actor, { kind: "slack.disconnected", object: { type: "workspace", id: actor.workspaceId } });
     return;

@@ -11,6 +11,7 @@ import { DISCONNECT_PATH } from "./connection-notice-words";
 import { disconnectByLink } from "./connection-notices";
 import { slackBotOfTeam } from "./slack-connection";
 import { linkSlackByCode, slackUserFor, startSlackLink, unlinkSlack } from "./slack-people";
+import { keepSlackAccountLink } from "./slack-account-links";
 import { slackCommandFixture } from "./test/slack-command-fixture";
 
 let unhost: () => Promise<void>;
@@ -159,8 +160,8 @@ describe("/ziffr", () => {
 
 // The ways the app really links (slack-people.ts), not the fixture's direct call.
 describe("/workspace after linking as the app links", () => {
-  async function unlinked() {
-    const s = await slackCommandFixture(["Club", "Shop"], [0, 1], cleanups, false);
+  async function unlinked(names = ["Club", "Shop"], of = [0, 1]) {
+    const s = await slackCommandFixture(names, of, cleanups, false);
     // The fixture's stored token is made up; the fake answers only to one it handed out itself.
     await fetch(`${process.env.ZIFFR_SLACK_API_URL}/oauth.v2.access`, { method: "POST" });
     return { s, bot: { ...(await slackBotOfTeam(s.team))!, token: slack.install.access_token } };
@@ -196,6 +197,33 @@ describe("/workspace after linking as the app links", () => {
     expect(await owner(s.team, s.user)).toEqual([ben]);
     await unlinkSlack(actor(ben));
     expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "not_linked" });
+  });
+
+  it("tells a person who lost their Slack user from a Workspace they are in, never naming one they are not in", async () => {
+    const { s, bot } = await unlinked(["Club", "Secret Vault"], [0]);
+    const code = async (personId: string, workspaceId: string) => (await startSlackLink({ personId, workspaceId, role: "member" })).code;
+    await linkSlackByCode(bot, s.user, await code(s.ann, s.ids[0]));
+    const ben = await s.first.person("member");
+    await db().from("memberships").delete().eq("user_id", ben);
+    await db().from("memberships").insert({ workspace_id: s.ids[1], user_id: ben, role: "member" }).throwOnError();
+    expect(await linkSlackByCode(bot, s.user, await code(ben, s.ids[1]))).toBe("Secret Vault");
+    const to = async (ws: string) => {
+      const { data } = await db().from("deliveries").select("*").eq("workspace_id", ws).eq("recipient_id", s.ann);
+      return opened("deliveries", ws, (data ?? []) as never[]) as unknown as Promise<{ subject: string; body: string }[]>;
+    };
+    expect(await to(s.ids[1])).toEqual([]);
+    const lost = (await to(s.ids[0])).filter((m) => m.subject.includes("disconnected"));
+    expect(lost).toHaveLength(1);
+    expect(lost[0].body).toContain("Club");
+    expect(lost[0].body).not.toContain("Secret Vault");
+  });
+
+  it("writes no account link once the link behind it has been disconnected", async () => {
+    const { s, bot } = await unlinked(["Club"], [0]);
+    await linkSlackByCode(bot, s.user, (await startSlackLink({ personId: s.ann, workspaceId: s.ids[0], role: "member" })).code);
+    await unlinkSlack({ personId: s.ann, workspaceId: s.ids[0], role: "member" });
+    expect(await keepSlackAccountLink(s.ids[0], { personId: s.ann, teamId: s.team, slackUserId: s.user, matchedBy: "code", email: null })).toBeNull();
+    expect((await db().from("slack_account_links").select("person_id").eq("person_id", s.ann)).data).toEqual([]);
   });
 
   it("forgets an address match Slack no longer knows, and keeps a code link over a match", async () => {

@@ -11,7 +11,7 @@ import { slackAccountName } from "./connection-notice-words";
 import { tellConnected, tellDisconnected } from "./connection-notices";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
-import { dropSlackAccountMatch, keepSlackAccountLink } from "./slack-account-links";
+import { dropSlackAccountMatch, keepSlackAccountLink, workspaceToTellLoser } from "./slack-account-links";
 import { addressIn } from "./mail";
 import { callSlack, SlackError } from "./slack-api";
 import { slackBot, type SlackBot } from "./slack-connection";
@@ -83,9 +83,10 @@ export async function slackUserFor(bot: SlackBot, personId: string): Promise<Sla
   // One Slack user is one person here: if someone else is already that Slack user, nobody is guessed.
   if (error?.code === "23505") return { userId: null, why: "Someone else here is that Slack user." };
   if (error) throw new Error("The Slack match could not be kept.");
-  await keepSlackAccountLink(ws, { personId, teamId: bot.teamId, slackUserId: user.id, matchedBy: "email", email: address.toLowerCase() });
   // Queued: whoever asked who someone is on Slack (a page, a send) does not wait on the mail server.
   if (changed && member) await tellConnected({ workspaceId: ws, personId, service: "slack", accountId: `${bot.teamId}:${user.id}`, account: await accountOf(ws, user.id, user), by: "email", linkedAt, queue: true });
+  // After the notice, so a failure here never leaves a connection nobody was told of.
+  await keepSlackAccountLink(ws, { personId, teamId: bot.teamId, slackUserId: user.id, matchedBy: "email", email: address.toLowerCase() });
   return { userId: user.id, by: "email" };
 }
 
@@ -197,13 +198,18 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
   // They link an account themselves: finding one by address is allowed again, in the same scope the disconnect covered.
   // Only after the link stands, so a failed link does not lose the stop.
   if ((await db().rpc("slack_stop_clear", { p_workspace: ws, p_person: c.person_id })).error) return null;
-  // /workspace and /ziffr know the person by their account link (spec 0112).
-  const lost = await keepSlackAccountLink(ws, { personId: c.person_id as string, teamId: bot.teamId, slackUserId, matchedBy: "code", email: null });
-  if (lost && !dropped?.some((d) => d.person_id === lost)) await tellDisconnected({ workspaceId: ws, personId: lost, service: "slack", accountId: `${bot.teamId}:${slackUserId}` });
   if (before?.slack_user_id !== slackUserId) {
     // Only for the name in the email: a connection stands whether or not Slack gives it.
     const user = await callSlack("users.info", { user: slackUserId }, bot.token).then((r) => r.user, () => null);
     await tellConnected({ workspaceId: ws, personId: c.person_id, service: "slack", accountId: `${bot.teamId}:${slackUserId}`, account: await accountOf(ws, slackUserId, user), by: "code", linkedAt });
+  }
+  // /workspace and /ziffr know the person by their account link (spec 0112). After the notice, so a failure here never
+  // leaves a connection nobody was told of.
+  const lost = await keepSlackAccountLink(ws, { personId: c.person_id as string, teamId: bot.teamId, slackUserId, matchedBy: "code", email: null });
+  if (lost && !dropped?.some((d) => d.person_id === lost)) {
+    // Told from a Workspace of their own: they need not be a member of the one the code was made in.
+    const from = await workspaceToTellLoser(ws, lost, bot.teamId, slackUserId);
+    if (from) await tellDisconnected({ workspaceId: from, personId: lost, service: "slack", accountId: `${bot.teamId}:${slackUserId}` });
   }
   const { data: w } = await db().from("workspaces").select("name").eq("id", ws).maybeSingle();
   return w?.name ?? "Ziffr";

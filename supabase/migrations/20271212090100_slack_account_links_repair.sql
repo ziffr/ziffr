@@ -19,9 +19,22 @@ select organisation_id, person_id, team_id, slack_user_id, matched_by, email, li
   order by organisation_id, team_id, slack_user_id, (matched_by = 'code') desc, linked_at desc
 ) folded;
 
--- A live link newer than the stored account link wins, over the person's own old one or another holder of that Slack user.
+-- Hosted: the disconnect link in the connection email ended the per-Workspace link only. Where the Audit Log says the
+-- person used it after the account link was made and no link of theirs for that Slack user is left in the Organisation,
+-- the account link goes. Other links without a row behind them stay: nothing says they were disconnected.
+delete from slack_account_links a using organisations o
+  where o.id = a.organisation_id and not o.implicit
+    and not exists (select 1 from slack_links l join workspaces w on w.id = l.workspace_id
+                    where w.organisation_id = a.organisation_id and l.person_id = a.person_id and l.team_id = a.team_id and l.slack_user_id = a.slack_user_id)
+    and exists (select 1 from audit_events e join workspaces w on w.id = e.workspace_id
+                where w.organisation_id = a.organisation_id and e.kind = 'slack.account_disconnected'
+                  and e.object_type = 'person' and e.object_id = a.person_id and e.at > a.linked_at);
+
+-- A live link newer than the stored account link wins, over the person's own old one or another holder of that Slack
+-- user; a match by address never takes the place of a link made with a code.
 delete from slack_account_links a using slack_account_links_live l
   where a.organisation_id = l.organisation_id and a.team_id = l.team_id and a.linked_at < l.linked_at
+    and (l.matched_by = 'code' or a.matched_by = 'email')
     and ((a.person_id = l.person_id and a.slack_user_id <> l.slack_user_id) or (a.person_id <> l.person_id and a.slack_user_id = l.slack_user_id));
 
 insert into slack_account_links (organisation_id, person_id, team_id, slack_user_id, matched_by, email, linked_at)

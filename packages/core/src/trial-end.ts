@@ -145,7 +145,8 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
   if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) {
     const { data: ended } = await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null).select("team_id, organisation_id");
-    for (const e of ended ?? []) await forgetSlackAccountLinks(e.organisation_id as string, e.team_id as string);
+    // Logged, not thrown: the rest of the cut-off must still happen.
+    for (const e of ended ?? []) await forgetSlackAccountLinks(e.organisation_id as string, e.team_id as string).catch(() => console.error("Slack: an ended trial's account links could not be removed"));
   }
   // A hosted install this Workspace holds moves to another open Workspace of its Organisation, or ends with a revoked token.
   // Logged, not thrown, and only the error's name and message (never the token or row values): the rest of the cut-off must still happen.
