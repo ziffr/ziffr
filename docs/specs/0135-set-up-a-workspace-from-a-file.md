@@ -1,6 +1,6 @@
 # 0135: Set up a Workspace from a file
 
-**Status:** draft, 2026-12-23. Nothing is built and there are no tickets yet. **Tracking issue:** to be opened with the first ticket. Builds on spec 0134 (MCP without a screen, accepted, pull request #3591, ADR 0024), spec 0068 (guided Starter Kit set-up) and spec 0030 (Starter Kits). Nothing here can ship before 0134's tickets 1 to 4 (#3596 to #3599; tracking issue #3595).
+**Status:** draft, 2026-12-23. Nothing is built. **Tracking issue:** #3608, tickets #3609 to #3617 in the order below. Builds on spec 0134 (MCP without a screen, accepted, pull request #3591, ADR 0024), spec 0068 (guided Starter Kit set-up) and spec 0030 (Starter Kits). Nothing here can ship before 0134's tickets 1 to 4 (#3596 to #3599; tracking issue #3595).
 
 ## Why
 
@@ -200,15 +200,15 @@ Core functions take the Actor first and each gets a database test. `POST /api/v1
 
 Each is one pull request. "Review" means a security review of the diff.
 
-1. **The format and its check** (M, review). Schema, parser, pure rules, `POST /api/v1/setups/check`, `check_setup`. Writes nothing, so it needs no part of 0134.
-2. **Stored set-ups and the runner for Starter Kits** (L, review). Tables, the run over spec 0068's steps, resume. Needs 1.
-3. **The parts a Kit cannot hold, data** (M, review). Settings, extra Metrics, Ratings, past values, targets, forecasts, alerts, home. Needs 2.
-4. **The parts a Kit cannot hold, people** (L, review). Contacts, invitations, Groups, Stand-ins, schedules, Shares. Needs 2.
-5. **Feeds and Hierarchies** (M, review). Needs 2.
-6. **Confirm on a screen** (L, review). The page, `propose_setup`, `get_setup`. Needs 3, 4 and 0134 tickets 1 to 3.
-7. **Confirm by voice** (L, review). Rounds, read-back, `setup:apply`, hold, notice, undo, and the addition to ADR 0024. Needs 6 and 0134 ticket 4.
-8. **Coverage test** (S). Fails when an MCP tool or a Starter Kit field has no row in "What goes where". Needs 1.
-9. **Words, guides and evals** (M). Server instructions, user guide, MCP guide. Needs 7.
+1. **The format and its check** #3609 (M, review). Schema, parser, pure rules, `POST /api/v1/setups/check`, `check_setup`. Writes nothing, so it needs no part of 0134.
+2. **Stored set-ups and the runner for Starter Kits** #3610 (L, review). Tables, the run over spec 0068's steps, resume. Needs 1.
+3. **The parts a Kit cannot hold, data** #3611 (M, review). Settings, extra Metrics, Ratings, past values, targets, forecasts, alerts, home. Needs 2.
+4. **The parts a Kit cannot hold, people** #3612 (L, review). Contacts, invitations, Groups, Stand-ins, schedules, Shares. Needs 2.
+5. **Feeds and Hierarchies** #3613 (M, review). Needs 2.
+6. **Confirm on a screen** #3614 (L, review). The page, `propose_setup`, `get_setup`. Needs 3, 4 and 0134 tickets 1 to 3.
+7. **Confirm by voice** #3615 (L, review). Rounds, read-back, `setup:apply`, hold, notice, undo, and the addition to ADR 0024. Needs 6 and 0134 ticket 4.
+8. **Coverage test** #3616 (S). Fails when an MCP tool or a Starter Kit field has no row in "What goes where". Needs 1.
+9. **Words, guides and evals** #3617 (M). Server instructions, user guide, MCP guide. Needs 7.
 
 The skill that interviews the customer is a piece of work of its own, on top of these tools. It is not part of this spec.
 
