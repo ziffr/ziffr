@@ -15,7 +15,7 @@ const LEAD_LIMITS = { perIpPerDay: 3, perSession: 1 } as const;
 const CONTACTS_PER_IP_PER_DAY = 3;
 
 /** The plan a visitor asks about; empty when they are not sure. */
-export type ContactPlan = "" | "Team" | "Business";
+type ContactPlan = "" | "Team" | "Business";
 
 /** One message of the contact form. Every text arrives already checked and cut to one line (contact-route.ts). */
 export interface ContactInput { email: string; name: string; company: string; people: string; plan: ContactPlan; message: string; emailKind: "business" | "free_mail"; mxChecked: 0 | 1 }

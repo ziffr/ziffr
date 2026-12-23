@@ -9,10 +9,10 @@ import { ipRequestAllowed } from "./limits.ts";
 import { verifyTurnstile } from "./turnstile.ts";
 
 /** The action the pricing page sets when it renders Turnstile. */
-export const CONTACT_ACTION = "contact-form";
+const CONTACT_ACTION = "contact-form";
 
 /** The most characters of each form field. */
-export const CONTACT_LIMITS = { name: 100, company: 100, people: 20, message: 1000 } as const;
+const CONTACT_LIMITS = { name: 100, company: 100, people: 20, message: 1000 } as const;
 
 type ContactError = "bad_body" | "ip_rate" | "turnstile" | "missing_field" | "invalid_email" | "rate_limited";
 /** The HTTP answer: `{ ok: true }` or `{ ok: false, error }`. */

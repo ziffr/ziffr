@@ -25,7 +25,7 @@ export function subjectDomain(email: string): string {
 const stamp = (ms: number): string => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 
 /** The mail to sales for one contact-form message; replying to it answers the sender. */
-export function renderContact(r: Row): { subject: string; text: string; html: string } {
+function renderContact(r: Row): { subject: string; text: string; html: string } {
   const c = { name: oneLine(r.name, 100), company: oneLine(r.company, 100), email: oneLine(r.email, 254), people: oneLine(r.people, 20), plan: oneLine(r.plan, 20), message: oneLine(r.note, 1000), when: stamp(r.ts) };
   const out = ["Hello,", "", `someone asked about ${c.plan ? `the ${c.plan} plan` : "a plan"} on ziffr.net.`, "", `Name: ${c.name}`, `Company: ${c.company}`, `Email: ${c.email}`];
   if (c.plan) out.push(`Plan: ${c.plan}`);
