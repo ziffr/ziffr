@@ -1,5 +1,9 @@
 // Promotion (spec 0136, ticket #3659): applying and undoing against the database: all or nothing, what a new and an
 // existing part take, the stale token, breaking changes, formulas, Totals, Hierarchies, Workflows and Undo.
+import { createGroup } from "@ziffr/core/team";
+import { write } from "./write";
+import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
+import { createTotal } from "@ziffr/core/total-changes";
 import type { Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { createDerivedMetric } from "@ziffr/core/derived-metrics";
@@ -7,7 +11,7 @@ import { createMetric } from "@ziffr/core/metrics";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { createHierarchy, previewHierarchy } from "@ziffr/ee-hierarchies";
 import { applyPromotion, type ApplyInput } from "./apply";
-import { previewPromotion, type PromotionPreview } from "./index";
+import { listPromotions, previewPromotion, undoPromotion, type PromotionPreview } from "./index";
 
 const hooks = { recordCreated: async () => {}, promptSubmitter: async () => {} };
 const made = { people: [] as string[], workspaces: [] as string[], organisations: [] as string[] };
@@ -94,5 +98,96 @@ describe("applyPromotion", () => {
     const items = await db().from("hierarchy_items").select("id").eq("workspace_id", live.workspaceId).throwOnError();
     expect(items.data).toHaveLength(2);
     expect((await previewPromotion(test, to)).parts.find((p) => p.name === "Regions")!.status).toBe("same");
+  });
+
+  it("undoes: earlier definitions return, a new Metric with values is archived, a part changed again is skipped", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Visitors", description: "one" }, hooks);
+    const b = await createMetric(test, { name: "Buyers", description: "one" }, hooks);
+    await promote(test, to);
+    await db().from("metrics").update({ description: "two" }).in("id", [a.id, b.id]).throwOnError();
+    await createMetric(test, { name: "Orders" }, hooks);
+    await createMetric(test, { name: "Returns" }, hooks);
+    const done = await promote(test, to);
+    await db().from("metrics").update({ description: "edited here" }).eq("id", (await named(live, "Buyers"))!.id).throwOnError();
+    await db().from("observations").insert({ metric_id: (await named(live, "Orders"))!.id, workspace_id: live.workspaceId, period_start: "2026-01-01", value: 5, submitter_id: live.personId, source: "web_form" }).throwOnError();
+
+    expect((await listPromotions(live))[0]).toMatchObject({ id: done.id, direction: "in", undoable: true });
+    expect(JSON.stringify(await listPromotions(live))).not.toContain("lineage");
+    const undone = await undoPromotion(live, done.id);
+    expect(undone).toEqual({ skipped: ["Buyers"], archived: ["Orders"] });
+    expect((await named(live, "Visitors"))!.description).toBe("one");
+    expect((await named(live, "Buyers"))!.description).toBe("edited here");
+    const rows = (await db().from("metrics").select("id, archived_at").eq("workspace_id", live.workspaceId).throwOnError()).data!;
+    expect(rows).toHaveLength(3);
+    expect(rows.filter((r) => r.archived_at)).toHaveLength(1);
+    await expect(undoPromotion(live, done.id)).rejects.toThrow(/already/);
+  });
+
+  it("promotes a Workflow and a Total with its parts", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "North", unit: "EUR", aggregation: "sum" }, hooks);
+    const b = await createMetric(test, { name: "South", unit: "EUR", aggregation: "sum" }, hooks);
+    await createTotal(test, { name: "All", parts: [a.id, b.id] }, hooks);
+    const w = await saveWorkflow(test, null, "Check first", { dueWorkingDays: 3, steps: [{ type: "remind", daysBefore: 1 }, { type: "approve", approvers: [test.personId] }, { type: "publish", lock: false }] });
+    await setMetricWorkflow(test, a.id, w);
+    const done = await promote(test, to);
+    expect(done.created).toHaveLength(4);
+    expect((await db().from("total_parts").select("part_id").eq("workspace_id", live.workspaceId).throwOnError()).data).toHaveLength(2);
+    const made1 = (await db().from("workflows").select("id").eq("workspace_id", live.workspaceId).throwOnError()).data!;
+    expect(made1).toHaveLength(1);
+    expect((await db().from("metrics").select("workflow_id").eq("workspace_id", live.workspaceId).eq("slug", "north").single().throwOnError()).data!.workflow_id).toBe(made1[0].id);
+    await undoPromotion(live, done.id);
+    expect((await getMetrics(live.workspaceId))).toHaveLength(0);
+    expect((await db().from("workflows").select("id").eq("workspace_id", live.workspaceId).throwOnError()).data).toHaveLength(0);
+  });
+
+  it("asks the owner to confirm a change to an open Total", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "North", unit: "EUR", aggregation: "sum" }, hooks);
+    const b = await createMetric(test, { name: "South", unit: "EUR", aggregation: "sum" }, hooks);
+    const all = await createTotal(test, { name: "All", parts: [a.id] }, hooks);
+    await promote(test, to);
+    await db().from("total_parts").insert({ total_id: all.id, part_id: b.id, workspace_id: test.workspaceId, first_period: "2026-01-01" }).throwOnError();
+    const made = (await named(live, "All"))!.id;
+    await db().from("metrics").update({ total_opened_at: new Date().toISOString(), total_opened_by: live.personId }).eq("id", made).throwOnError();
+    await expect(promote(test, to)).rejects.toThrow(/is open: confirm/);
+    const shown = await previewPromotion(test, to);
+    const ref = shown.parts.find((p) => p.name === "All")!;
+    await promote(test, to, { confirmOpen: [{ kind: "metric", id: ref.sourceId }] });
+    expect((await db().from("total_parts").select("part_id").eq("total_id", made).throwOnError()).data).toHaveLength(2);
+  });
+
+  it("keeps the entries of earlier Offers in a calculation", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Base", unit: "EUR" }, hooks);
+    const d = await createDerivedMetric(test, { name: "Twice", formula: `{${a.slug}} * 2`, period: "month" } as never, hooks);
+    await promote(test, to);
+    const made = (await named(live, "Twice"))!.id;
+    const kept = [{ offer: "00000000-0000-4000-8000-000000000001" }];
+    await db().from("metrics").update({ uses_offered_inputs: true, offered_inputs: kept }).eq("id", made).throwOnError();
+    await db().from("metrics").update({ formula: `{${a.slug}} * 3` }).eq("id", (d as { id: number }).id).throwOnError();
+    await promote(test, to, { takeSource: [{ kind: "metric", id: String((d as { id: number }).id) }] });
+    const row = (await db().from("metrics").select("formula, offered_inputs").eq("id", made).single().throwOnError()).data!;
+    expect(row.formula).toContain("* 3");
+    expect(row.offered_inputs).toEqual(kept);
+  });
+
+  it("does not write an item only a Group may read where no Group is named for it", async () => {
+    const { test, live, to } = await setup();
+    const group = await createGroup(test, "Board");
+    await saveWorkflow(test, null, "Close", { dueWorkingDays: 3, steps: [{ type: "checklist", id: "it_1", kind: "tick", text: "Secret words", assignee: test.personId, dueWorkingDays: 1, readGroup: group, addedOn: "2026-01-01" }] });
+    await expect(promote(test, to)).rejects.toThrow(/only a Group may read|Group may read/);
+    expect((await db().from("workflows").select("id").eq("workspace_id", live.workspaceId).throwOnError()).data).toHaveLength(0);
+  });
+
+  it("writes no change without an expectation, and none where the row moved on", async () => {
+    const { test } = await setup();
+    const a = await createMetric(test, { name: "Held" }, hooks);
+    const op = { part: "metric:x", table: "metrics", key: { id: a.id }, values: { ask_note: "optional" } };
+    const record = { source: test.workspaceId, by: test.personId, parts: [] };
+    await expect(write(test.workspaceId, [{ ...op, op: "update" }], record)).rejects.toThrow(/expectation/);
+    await expect(write(test.workspaceId, [{ ...op, op: "delete" }], record)).rejects.toThrow(/expectation/);
+    await expect(write(test.workspaceId, [{ ...op, op: "update", expect: { owner_id: "someone else" } }], record)).rejects.toThrow(/changed since/);
   });
 });

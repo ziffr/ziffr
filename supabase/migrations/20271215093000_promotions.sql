@@ -19,7 +19,7 @@ create index promotions_source on public.promotions (source_workspace_id, seq de
 alter table public.promotions enable row level security;
 revoke all on table public.promotions from public, anon, authenticated;
 
--- p_ops: [{part, table, op: insert|update|delete, key: {}, values: {}, expect: {}}], written in order. Every row is held
+-- p_ops: [{part, table, op: insert|update|delete|check (only holds the row to `expect`), key: {}, values: {}, expect: {}}], written in order. Every row is held
 -- to the target Workspace. A row that is not as `expect` says makes the whole write fail ('ZF409'), or, when undoing,
 -- leaves its whole part out. p_record: {source, by, parts} records a Promotion; {undo: id, by} marks one undone.
 create function public.promotion_write(p_workspace uuid, p_ops jsonb, p_record jsonb)
@@ -39,7 +39,12 @@ begin
     if t not in ('metrics','tags','metric_tags','total_parts','hierarchies','hierarchy_items','hierarchy_numbers','hierarchy_memberships','workflows') then
       raise exception 'Table not allowed: %', t;
     end if;
-    continue when o->>'op' = 'insert' or coalesce(o->'expect', '{}'::jsonb) = '{}'::jsonb;
+    continue when o->>'op' = 'insert';
+    -- A change or a deletion says what the row must still hold, or it is not written. Undo adds rows of its own.
+    if coalesce(o->'expect', '{}'::jsonb) = '{}'::jsonb then
+      continue when undoing;
+      raise exception 'A change without an expectation: %', t;
+    end if;
     select string_agg(format('r.%I::text = %L', k, o->'key'->>k), ' and ') into v_where from jsonb_object_keys(o->'key') k;
     execute format('select to_jsonb(r) from public.%I r where r.workspace_id = $1 and %s for update', t, v_where) into v_row using p_workspace;
     if v_row is null or (select jsonb_object_agg(k, v_row->k) from jsonb_object_keys(o->'expect') k) is distinct from o->'expect' then
@@ -48,7 +53,7 @@ begin
     end if;
   end loop;
   for o in select * from jsonb_array_elements(p_ops) loop
-    continue when (o->>'part') = any (skipped);
+    continue when (o->>'part') = any (skipped) or o->>'op' = 'check';
     t := o->>'table';
     v_keys := case t when 'metric_tags' then array['metric_id','tag_id'] when 'total_parts' then array['total_id','part_id'] else array['id'] end;
     v_old := null; v_new := null;

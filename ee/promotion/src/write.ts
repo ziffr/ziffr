@@ -9,7 +9,8 @@ import type { PromotionKind } from "./kinds";
 export type Op = {
   part: string;
   table: string;
-  op: "insert" | "update" | "delete";
+  /** "check" writes nothing: it only holds a row to `expect`. */
+  op: "insert" | "update" | "delete" | "check";
   key?: Record<string, unknown>;
   values?: Record<string, unknown>;
   expect?: Record<string, unknown>;
@@ -19,7 +20,10 @@ export type Op = {
 export type RecordedPart = { kind: PromotionKind; lineage: string; action: "created" | "updated" | "archived" };
 
 /** A row operation as the database did it, with the written columns before and after. */
-export type Journal = { part: string; table: string; op: Op["op"]; key: Record<string, unknown>; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
+export type Journal = { part: string; table: string; op: Exclude<Op["op"], "check">; key: Record<string, unknown>; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
+
+/** The named columns of a stored row, to expect them. */
+export const held = (row: object, keys: readonly string[]): Record<string, unknown> => Object.fromEntries(keys.map((k) => [k, (row as Record<string, unknown>)[k] ?? null]));
 
 /** The key a part is filed under in the operations. */
 export const partKey = (kind: PromotionKind, lineage: string): string => `${kind}:${lineage}`;

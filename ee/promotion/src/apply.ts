@@ -34,7 +34,7 @@ import { hierarchyOps } from "./hierarchies";
 import type { PartRef, PromotionKind } from "./kinds";
 import { comparison, recordPromoted, type Comparison, type PreviewPart } from "./preview";
 import { canonical, REF } from "./refs";
-import { partKey, write, type Op, type RecordedPart } from "./write";
+import { held, partKey, write, type Op, type RecordedPart } from "./write";
 
 /** What a person chose on a preview. Parts are named by their ids in the source, archived ones by their ids in the target. */
 export type ApplyInput = {
@@ -48,6 +48,8 @@ export type ApplyInput = {
   takeSource?: PartRef[];
   /** Who owns a new part, by its id in the source: a Member of the target. The person where none is named. */
   owners?: Record<string, string>;
+  /** Totals open to people who do not see every part, whose change their owner confirms. */
+  confirmOpen?: PartRef[];
   /** Parts "No longer in the source" to archive. */
   archive?: PartRef[];
 };
@@ -83,6 +85,8 @@ export type Plan = {
   /** The target's row id of a part, existing or about to be made. */
   idOf: (ref: string) => string | undefined;
   takes: (w: Writing, field: string) => boolean;
+  /** References of the Totals whose open rule the person confirmed. */
+  confirmedOpen: Set<string>;
 };
 
 const refsIn = (list: unknown, c: Comparison): Set<string> => {
@@ -139,23 +143,41 @@ async function tagOps(plan: Plan): Promise<void> {
       const row = await sealRow("tags", ws, { id: w.id, name });
       plan.ops.push({ part, table: "tags", op: "insert", values: { ...row, name_index, lineage_id: w.from.lineage, created_by: plan.actor.personId } });
     } else {
-      plan.ops.push({ part, table: "tags", op: "update", key: { id: w.id }, values: { ...(await sealedPatch("tags", ws, w.id as unknown as number, { name })), name_index } });
+      const was = (await db().from("tags").select("name, name_index").eq("workspace_id", ws).eq("id", w.id).single().throwOnError()).data!;
+      plan.ops.push({ part, table: "tags", op: "update", key: { id: w.id }, values: { ...(await sealedPatch("tags", ws, w.id as unknown as number, { name })), name_index }, expect: was });
     }
   }
 }
 
-/** A Workflow's steps with the people each Workspace names: those of the target's step of the same type and place stay. */
-function withPeopleOf(steps: Record<string, unknown>[], stored: WorkflowStep[], dashboard: (ref: string) => number): WorkflowStep[] {
-  const seen = new Map<string, number>();
-  const PEOPLE = ["approvers", "standIns", "people", "groups", "webhooks", "assignee", "standIn", "readGroup", "addedOn", "id"];
-  return steps.map((step) => {
-    const type = String(step.type);
-    const n = seen.get(type) ?? 0;
-    seen.set(type, n + 1);
-    const was = stored.filter((s) => s.type === type)[n] as Record<string, unknown> | undefined;
+type Step = Record<string, unknown>;
+const PEOPLE = ["approvers", "standIns", "people", "groups", "webhooks", "assignee", "standIn", "readGroup", "addedOn", "id"];
+const wordsOf = (step: Step) => canonical(Object.fromEntries(Object.entries(step).filter(([k]) => !PEOPLE.includes(k) && k !== "restricted")));
+
+/** The target's step each source step is: the same id, else the same definition, else the only one of its type on both
+ * sides. Never by place, which would hand one item's people and reading Group to another. */
+function sameSteps(source: Step[], ids: (string | undefined)[], stored: Step[]): (Step | undefined)[] {
+  const found: (Step | undefined)[] = source.map((_, i) => (ids[i] ? stored.find((s) => s.id === ids[i]) : undefined));
+  const free = (s: Step) => !found.includes(s);
+  source.forEach((step, i) => { found[i] ??= stored.find((s) => free(s) && s.type === step.type && (s.type === "checklist" ? s.text === step.text : wordsOf(s) === wordsOf(step))); });
+  source.forEach((step, i) => {
+    if (found[i] || step.type === "checklist") return;
+    const there = stored.filter((s) => s.type === step.type);
+    if (there.length === 1 && source.filter((s) => s.type === step.type).length === 1 && free(there[0])) found[i] = there[0];
+  });
+  return found;
+}
+
+/** A Workflow's steps with the people each Workspace names: those of the target's same step stay. An item only a Group
+ * may read is written only onto one that has a reading Group here, so its words are never opened to more people. */
+function withPeopleOf(name: string, steps: Step[], ids: (string | undefined)[], stored: WorkflowStep[], dashboard: (ref: string) => number): WorkflowStep[] {
+  const same = sameSteps(steps, ids, stored as unknown as Step[]);
+  return steps.map(({ restricted, ...step }, i) => {
+    const was = same[i];
+    if (restricted && !was?.readGroup) throw new Refused(`${name} has a Checklist Item that only a Group may read. Make that item here with its Group first, then promote.`);
     const kept = Object.fromEntries(PEOPLE.flatMap((k) => (was && was[k] !== undefined ? [[k, was[k]]] : [])));
     const to = typeof step.dashboardId === "string" ? { dashboardId: dashboard(step.dashboardId) } : {};
-    return { ...step, ...to, ...kept } as unknown as WorkflowStep;
+    // A new step keeps the source's id, so the next Promotion finds it.
+    return { ...step, ...to, ...(ids[i] ? { id: ids[i] } : {}), ...kept } as unknown as WorkflowStep;
   });
 }
 
@@ -163,13 +185,14 @@ async function workflowOps(plan: Plan): Promise<void> {
   const ws = plan.target.workspaceId;
   for (const w of plan.writing.filter((x) => x.shown.kind === "workflow")) {
     const id = Number(w.id);
-    const row = w.onto ? await openWorkflowRow(ws, (await db().from("workflows").select("id, name, config").eq("id", id).eq("workspace_id", ws).single().throwOnError()).data) : null;
+    const raw = w.onto ? (await db().from("workflows").select("id, name, config, updated_at, owner_id").eq("id", id).eq("workspace_id", ws).single().throwOnError()).data! : null;
+    const row = raw ? await openWorkflowRow(ws, { ...raw }) : null;
     const stored = (row?.config ?? null) as WorkflowConfig | null;
     const fields = Object.fromEntries(Object.entries(w.from.fields).filter(([k]) => k !== "name" && (!w.onto || w.take.has(k))));
     const { steps, ...rest } = fields as { steps?: Record<string, unknown>[] } & Record<string, unknown>;
     const next = { ...(stored ?? {}), ...rest } as unknown as WorkflowConfig;
     for (const [k, v] of Object.entries(rest)) if (v === null) delete (next as unknown as Record<string, unknown>)[k];
-    if (steps) next.steps = withPeopleOf(steps, stored?.steps ?? [], (ref) => Number(plan.idOf(ref) ?? 0));
+    if (steps) next.steps = withPeopleOf(String(w.from.fields.name), steps, w.from.stepIds ?? [], stored?.steps ?? [], (ref) => Number(plan.idOf(ref) ?? 0));
     next.steps ??= [];
     const config = await cleanConfig(plan.target, next, stored, true, w.onto ? id : null);
     const name = !w.onto || w.take.has("name") ? String(w.from.fields.name).slice(0, 80) : String(row!.name);
@@ -182,7 +205,7 @@ async function workflowOps(plan: Plan): Promise<void> {
       const metrics = (await db().from("metrics").select("id").eq("workspace_id", ws).eq("workflow_id", id).throwOnError()).data ?? [];
       await refuseUnseeingApprovers(ws, metrics.map((m) => Number(m.id)), config);
       await ensureBaseline("workflow", id, plan.actor.personId);
-      plan.ops.push({ part, table: "workflows", op: "update", key: { id }, values });
+      plan.ops.push({ part, table: "workflows", op: "update", key: { id }, values, expect: held(raw!, ["updated_at", "owner_id"]) });
     }
   }
 }
@@ -235,6 +258,9 @@ async function metricOps(plan: Plan): Promise<void> {
   if (!list.length) return;
   await syncDefaultLimit();
   await refreshMetricLimitsOfWorkspace(ws);
+  // The stored rows, read before anything is decided: the loaders leave columns out, and each write holds to these.
+  const stored = new Map(((await db().from("metrics").select("*").eq("workspace_id", ws).in("id", list.filter((w) => w.onto).map((w) => Number(w.id))).throwOnError()).data ?? []).map((r) => [String(r.id), r as Record<string, unknown>]));
+  const RULES = ["owner_id", "formula", "offered_inputs", "total_targets", "total_opened_at"];
   const all = await getMetrics(ws);
   const slugs = newSlugs(list, all);
   const cells = await cellIds(ws);
@@ -264,8 +290,11 @@ async function metricOps(plan: Plan): Promise<void> {
     const f = w.from.fields;
     const part = partKey("metric", w.from.lineage);
     const old = w.onto ? all.find((m) => String(m.id) === w.id)! : undefined;
+    const raw = stored.get(w.id);
     const owner = old?.owner_id ?? w.owner;
     const name = String(f.name);
+    // A Total's formula only names its parts: it is stored as the mark, and its list says what it adds up.
+    const total = Boolean(f.total_targets);
     const values: Record<string, unknown> = Object.fromEntries(PLAIN.filter((k) => plan.takes(w, k)).map((k) => [k, f[k] ?? null]));
     if (values.sources) {
       const { kept, off } = sources(values.sources as string[], old?.sources ?? []);
@@ -274,7 +303,9 @@ async function metricOps(plan: Plan): Promise<void> {
     }
     if (!w.onto && f.kind === "rating") await assertFeature(plan.target, "goals_ratings");
 
-    if (plan.takes(w, "formula")) {
+    if (total) {
+      if (!old) Object.assign(values, { formula: "{-}", inputs_checked: true, sources: [] });
+    } else if (plan.takes(w, "formula")) {
       const written = f.formula as string | null;
       if (old && Boolean(old.formula) !== Boolean(written)) throw new Refused(`${name}: a Metric does not become calculated, or stop being so, by a Promotion.`);
       if (written) {
@@ -294,9 +325,9 @@ async function metricOps(plan: Plan): Promise<void> {
         const why = checkFormula(text, [...inputs, ...offered.map(asFormulaInput)], { slug: old?.slug ?? slugs.get(w.ref)!, period });
         if (why) throw new Refused(`${name}: ${why}`);
         Object.assign(values, { formula: text, inputs_checked: true });
-        if (offered.length || old?.uses_offered_inputs) {
+        if (offered.length || raw?.offered_inputs) {
           // The entries of earlier Offers stay: they keep the audience of the values already built from them.
-          const before = ((old as unknown as { offered_inputs?: { offer?: string }[] })?.offered_inputs ?? []);
+          const before = (raw?.offered_inputs ?? []) as { offer?: string }[];
           const columns = offeredColumns(offered);
           Object.assign(values, { uses_offered_inputs: true, offered_inputs: [...before, ...columns.offered_inputs.filter((e) => !before.some((b) => b.offer === e.offer))] });
         }
@@ -330,10 +361,16 @@ async function metricOps(plan: Plan): Promise<void> {
         await assertRangeFitsTargets(ws, next as unknown as { id: unknown }, { allowed_min: next.allowed_min ?? null, allowed_max: next.allowed_max ?? null } as never);
       }
       await ensureBaseline("metric", old.id, plan.actor.personId);
-      if (Object.keys(values).length) {
-        const patch = await sealedPatch("metrics", ws, old.id, values);
-        plan.ops.push({ part, table: "metrics", op: "update", key: { id: old.id }, values: patch });
+      // As on a Total's own page: once open, only its owner changes it, and confirms that.
+      const changesList = w.take.has("total_parts") || w.take.has("total_targets");
+      if (changesList && raw!.total_opened_at) {
+        if (raw!.owner_id !== plan.actor.personId) throw new Refused(`${w.shown.name} is open to people who do not see every Metric it adds up, so only its owner changes what it adds up.`);
+        if (!plan.confirmedOpen.has(w.ref)) throw new Refused(`${w.shown.name} is open: confirm that people who do not see every part will see the change.`);
       }
+      const patch = Object.keys(values).length ? await sealedPatch("metrics", ws, old.id, values) : null;
+      if (patch) plan.ops.push({ part, table: "metrics", op: "update", key: { id: old.id }, values: patch, expect: held(raw!, [...Object.keys(patch), ...RULES]) });
+      // Under the row lock too, also where only its lists change.
+      else plan.ops.push({ part, table: "metrics", op: "check", key: { id: old.id }, expect: held(raw!, RULES) });
     }
 
     if (plan.takes(w, "tags")) {
@@ -344,7 +381,7 @@ async function metricOps(plan: Plan): Promise<void> {
       });
       const had = old ? ((await db().from("metric_tags").select("tag_id").eq("workspace_id", ws).eq("metric_id", old.id).throwOnError()).data ?? []).map((r) => String(r.tag_id)) : [];
       for (const tag of wanted.filter((t) => !had.includes(t))) plan.ops.push({ part, table: "metric_tags", op: "insert", values: { metric_id: Number(w.id), tag_id: tag } });
-      for (const tag of had.filter((t) => !wanted.includes(t))) plan.ops.push({ part, table: "metric_tags", op: "delete", key: { metric_id: w.id, tag_id: tag } });
+      for (const tag of had.filter((t) => !wanted.includes(t))) plan.ops.push({ part, table: "metric_tags", op: "delete", key: { metric_id: w.id, tag_id: tag }, expect: { tag_id: Number.isNaN(Number(tag)) ? tag : Number(tag) } });
     }
   }
 
@@ -361,12 +398,12 @@ async function metricOps(plan: Plan): Promise<void> {
       wanted.set(id, p);
     }
     const had = old ? ((await db().from("total_parts").select("part_id, first_period, last_period").eq("workspace_id", ws).eq("total_id", old.id).throwOnError()).data ?? []) : [];
-    if (old && old.owner_id !== plan.actor.personId && (old as unknown as { total_opened_at?: string | null }).total_opened_at) throw new Refused(`${w.shown.name} is open to people who do not see every Metric it adds up, so only its owner changes what it adds up.`);
     for (const h of had) {
       const next = wanted.get(String(h.part_id));
       const key = { total_id: w.id, part_id: String(h.part_id) };
-      if (!next) plan.ops.push({ part, table: "total_parts", op: "delete", key });
-      else if (canonical([next.first, next.last]) !== canonical([h.first_period, h.last_period])) plan.ops.push({ part, table: "total_parts", op: "update", key, values: { first_period: next.first, last_period: next.last } });
+      const expect = { first_period: h.first_period, last_period: h.last_period };
+      if (!next) plan.ops.push({ part, table: "total_parts", op: "delete", key, expect });
+      else if (canonical([next.first, next.last]) !== canonical([h.first_period, h.last_period])) plan.ops.push({ part, table: "total_parts", op: "update", key, values: { first_period: next.first, last_period: next.last }, expect });
     }
     for (const [id, p] of wanted) {
       if (!had.some((h) => String(h.part_id) === id)) plan.ops.push({ part, table: "total_parts", op: "insert", values: { total_id: Number(w.id), part_id: Number(id), first_period: p.first, last_period: p.last } });
@@ -430,7 +467,7 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
     const plan: Plan = {
       actor, target: c.ends.target, c, writing, ops: [], todo: [],
       idOf: (ref) => c.target.parts.get(ref)?.id ?? fresh.get(ref),
-      takes: (w, field) => (w.onto ? w.take.has(field) : w.from.fields[field] !== undefined),
+      confirmedOpen: refsIn(input.confirmOpen, c), takes: (w, field) => (w.onto ? w.take.has(field) : w.from.fields[field] !== undefined),
     };
     if (!writing.length && !archive.length) throw new Refused("There is nothing to promote.");
     // In this order: what a later row points at is there first.
@@ -438,6 +475,9 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
     await workflowOps(plan);
     const hierarchies = await hierarchyOps(plan);
     await metricOps(plan);
+
+    // Preparing takes a moment: a change made meanwhile must not be written over.
+    if ((await comparison(actor, { targetWorkspaceId: input.targetWorkspaceId, parts: input.parts })).view.token !== input.token) throw new Refused("Something changed in one of the two Workspaces since the preview. Look again.");
 
     const parts: RecordedPart[] = [
       ...writing.map((w) => ({ kind: w.shown.kind, lineage: w.from.lineage, action: w.onto ? "updated" as const : "created" as const })),

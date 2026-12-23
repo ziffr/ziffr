@@ -34,6 +34,8 @@ export type Part = {
   items: Map<string, string>;
   /** The references of the parts this one needs. */
   needs: Set<string>;
+  /** A Workflow's stored step ids, in step order. They stay on the server: they only say which step is which. */
+  stepIds?: (string | undefined)[];
   /** Metric ids, in their source, of the Offered Metrics it reads; true where a formula reads one. */
   offered: Map<number, boolean>;
   /** Whether the person may see it. A part that is not seen is only counted. */
@@ -254,7 +256,10 @@ async function addWorkflows(c: Context, list: Row[]): Promise<void> {
       const { text: _text, ...wordless } = s;
       return wordless;
     });
-    part.fields = { name: row.name, ...rest, steps: withRefs(readable.map(stepDefinition), lookup(c, part)) };
+    // That an item is read by a Group only is part of what it is; which Group stays in each Workspace.
+    const marked = readable.map((s) => (s.type === "checklist" && s.readGroup !== undefined ? { ...stepDefinition(s), restricted: true } : stepDefinition(s)));
+    part.stepIds = (steps ?? []).map((s) => (typeof s.id === "string" ? s.id : undefined));
+    part.fields = { name: row.name, ...rest, steps: withRefs(marked, lookup(c, part)) };
     add(c, part);
   }
 }
