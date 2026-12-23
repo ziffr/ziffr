@@ -10,7 +10,7 @@ import { widgetMetricIds } from "./widget-metrics";
 import { canReadThread, deckMetricIds, expandGroupShares, objectRoles, visibleMetricIdsFrom, withEveryone } from "./visibility";
 import { cleanLogo } from "./theme-look";
 import { withCurrentFonts } from "./themes";
-import { allRows, heldPeriods, memberRows, mustRead, STRICT_WORDS, getActions, getAllSeries, getBreakdowns, getSeriesOf, getSeriesValues, withInputs, getMetrics, getOrdinaryMetrics } from "./workspace-data";
+import { allRows, heldPeriods, memberRows, mustRead, STRICT_WORDS, getActions, getAllSeries, getBreakdowns, getForecastSeries, getSeriesOf, getSeriesValues, withInputs, getMetrics, getOrdinaryMetrics } from "./workspace-data";
 import { Forbidden, type Actor } from "./actor";
 import { peopleIn, peopleToHide } from "./submissions";
 import { nameHider } from "./hide-names";
@@ -100,6 +100,16 @@ export function threadReader(viewer: string, groups: (Group & { workspace_id: st
       : canReadThread(ws, viewer, a, metricOwner(a.metric_id), groups, visible.has(a.metric_id));
 }
 
+/** A forecast held for Approval states its value and the range in the Approval task's question (spec 0131). The question
+ * outlives the hold (approved, rejected, replaced), so it is known by its own words. */
+export const namesForecastFigure = (question: string | null): boolean => Boolean(question?.includes(" (a forecast): "));
+
+/** The Threads whose Corrections a Guest is never shown, whatever came since: the Approvals of a held forecast. Its
+ * Correction stays a forecast nobody vouched for after the period has its actual, when `heldPeriods` no longer holds it.
+ * Takes the Actions as stored: `withoutHeldFigures` replaces the words these are known by. */
+export const forecastApprovalThreads = (role: string | undefined, actions: readonly Pick<Action, "id" | "purpose" | "question">[]): Set<number> =>
+  new Set(role === "guest" ? actions.filter((a) => a.purpose === "approval" && namesForecastFigure(a.question)).map((a) => a.id) : []);
+
 /** Ziffr's question as someone who may not be shown the figure reads it: an Approval's and a Self-check's state it (spec 0131). */
 export const questionWithoutFigure = (purpose: unknown, question: string): string =>
   purpose === "approval" ? "A value to approve." : purpose === "self_check" ? "A value to check." : question;
@@ -109,7 +119,7 @@ export const HIDDEN_CORRECTION = "A correction was proposed.";
 
 /** Ziffr's own question of an Approval or Self-check states a figure, so it is said without it to whoever may not have it:
  * a Guest while the period waits for approval or is rejected (spec 0107; their own Self-check keeps it, since they are
- * asked to confirm that value), and anyone who does not see the Hierarchy cell it is about (spec 0131). */
+ * asked to confirm that value; a held forecast's Approval always), and anyone who does not see the Hierarchy cell it is about (spec 0131). */
 export async function withoutHeldFigures<T extends Pick<Action, "metric_id" | "period_start" | "purpose" | "question" | "assignee_id">>(ws: string, viewer: string, role: string | undefined, actions: T[]): Promise<T[]> {
   const decides = (a: T) => a.metric_id !== null && (a.purpose === "approval" || a.purpose === "self_check");
   const ids = [...new Set(actions.filter(decides).map((a) => a.metric_id!))];
@@ -119,7 +129,7 @@ export async function withoutHeldFigures<T extends Pick<Action, "metric_id" | "p
   const blind = new Set(cells.filter((m) => !seen.has(m.id)).map((m) => m.id));
   const guestStated = (a: T) => role === "guest" && decides(a) && (a.purpose === "approval" || a.assignee_id !== viewer);
   const held = new Map(await Promise.all([...new Set(actions.filter(guestStated).map((a) => a.metric_id!))].map(async (id) => [id, await heldPeriods(ws, id)] as const)));
-  return actions.map((a) => (decides(a) && (blind.has(a.metric_id!) || (guestStated(a) && held.get(a.metric_id!)!.has(a.period_start))) ? { ...a, question: questionWithoutFigure(a.purpose, a.question) } : a));
+  return actions.map((a) => (decides(a) && (blind.has(a.metric_id!) || (guestStated(a) && (held.get(a.metric_id!)!.has(a.period_start) || namesForecastFigure(a.question)))) ? { ...a, question: questionWithoutFigure(a.purpose, a.question) } : a));
 }
 
 /** The Actions this viewer may read. */
@@ -518,6 +528,14 @@ async function allSeriesRead(actor: Actor, opts: { points?: number; slugs?: read
  * sees the Metric: the page asks visibleMetricIds before it shows a number. */
 export async function metricSeriesFor(actor: Actor, slug: string) {
   return allSeriesFor(actor, { slugs: [slug] });
+}
+
+/** The forecasts (GLOSSARY: Forecast) of one Metric, for its chart: none unless the person sees the Metric. */
+export async function forecastsFor(actor: Actor, slug: string): Promise<Point[]> {
+  const metrics = await getMetrics(actor.workspaceId);
+  const metric = metrics.find((m) => m.slug === slug);
+  if (!metric || !(await visibleMetricIds(actor.workspaceId, actor.personId, metrics)).has(metric.id)) return [];
+  return (await getForecastSeries(actor.workspaceId, metrics, [metric.id]))[slug] ?? [];
 }
 
 /** What sharing these metrics would show each person or Group that they cannot see on their own: they don't

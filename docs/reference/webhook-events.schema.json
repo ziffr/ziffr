@@ -2161,6 +2161,154 @@
         "id",
         "type",
         "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "export.ready"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "export",
+            "run",
+            "rows",
+            "metrics",
+            "left_out",
+            "files",
+            "size_bytes",
+            "api_url"
+          ],
+          "properties": {
+            "export": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "run": {
+              "type": "integer"
+            },
+            "rows": {
+              "type": "integer"
+            },
+            "metrics": {
+              "type": "integer"
+            },
+            "left_out": {
+              "type": "integer"
+            },
+            "files": {
+              "type": "integer"
+            },
+            "size_bytes": {
+              "type": "integer"
+            },
+            "api_url": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "export.failed"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "export",
+            "run",
+            "api_url"
+          ],
+          "properties": {
+            "export": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "run": {
+              "type": "integer"
+            },
+            "api_url": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
         "data"
       ],
       "properties": {

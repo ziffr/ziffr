@@ -202,7 +202,7 @@ async function claimPasted(actor: Actor, count: number): Promise<number> {
 
 /** The paste read for the person: only Metrics they may see are matched. */
 function readFor(s: Setting, c: Checked) {
-  const metrics: PasteMetric[] = [...s.visible.values()].map((m) => ({ id: m.id, slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format }));
+  const metrics: PasteMetric[] = [...s.visible.values()].map((m) => ({ id: m.id, slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, accepts_future: m.accepts_future }));
   return readPaste(c.text, { style: s.style, today: s.today, yearStart: s.yearStart, ...s.reading, metrics, metricId: c.metricId, layout: c.layout });
 }
 

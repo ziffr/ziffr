@@ -22,6 +22,7 @@ import { isLocked, submissionEffects, submitFeedSet, submitValue, type Submissio
 import { FEED_STATE_MAX, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
+import { latestForecast, withdrawForecasts } from "./forecast-values";
 import { figureOfWithSummary } from "./period-aggregation";
 import { trialLimitMessage } from "./trials";
 import { recordVersion } from "./versions";
@@ -490,6 +491,25 @@ async function submitState(feed: FeedActor, items: FeedItem[], mine: Map<string,
   return results;
 }
 
+/** What a set for a period that has not begun comes to without writing (spec 0131): a forecast keeps no set marks, so
+ * "the same set" is the same figure as this Feed's standing forecast, and an empty set takes its forecasts away. Null:
+ * the set is new and goes on to be written. */
+async function forecastSetAnswer(feed: FeedActor, g: SetGroup, metric: Metric, period: string): Promise<FeedItemResult | null> {
+  const standing = await latestForecast(feed.workspaceId, metric.id, period);
+  const own = standing?.submitterId === feed.feedId ? standing : null;
+  const said = (status: "unchanged" | "recorded", detail: string): FeedItemResult => (status === "unchanged" ? { metric: g.slug, period, status, detail } : { metric: g.slug, period, status, imported: false, detail });
+  if (g.empty) {
+    if (!own) return said("unchanged", "The period had no set from this Feed.");
+    if (await isLocked(metric.id, period)) return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not removed." };
+    if (own.approvedBy) return said("unchanged", "Somebody approved this forecast, so it stays.");
+    await withdrawForecasts(feed.workspaceId, metric.id, period, feed.feedId);
+    return said("recorded", "The Feed's set was removed.");
+  }
+  const aggregation = await aggregationOf(metric.id);
+  if (!own || !aggregation || own.value !== figureOfWithSummary(aggregation, foldInto(null, g.values), [])) return null;
+  return said("unchanged", "The set is the one this Feed sent before.");
+}
+
 /** One set of a State call, taken or refused whole. */
 async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: SubmissionEffects): Promise<FeedItemResult> {
   const refuse = (code: string, detail: string): FeedItemResult => ({ metric: g.slug, period: g.named, status: "refused", code, detail });
@@ -501,6 +521,8 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   if (g.empty && g.values.length) return refuse("empty_with_values", "A set is either empty or holds values, not both; the earlier set stays.");
   if (!g.empty && !g.values.length) return refuse("empty_set", "A set of no values is refused; send empty: true to say the period is empty.");
   const fingerprints = g.empty ? [] : await setFingerprints(feed.workspaceId, g.values);
+  const ahead = metric.accepts_future && period > periodStart(day, metric.period, await yearStartFor(feed.workspaceId, metric.period));
+  if (ahead) { const answered = await forecastSetAnswer(feed, g, metric, period); if (answered) return answered; }
   // The same set, or nothing to remove: nothing is written, so no history, Approval, Workflow run or notification follows. "The same set" is the Feed's
   // last one even when its rows are gone (a Correction or a person's value took them away, or the Lock cleaned up): sent again it would count twice, so it
   // stays answered until the Feed's data really changes (spec 0110, "A resend after a Correction").

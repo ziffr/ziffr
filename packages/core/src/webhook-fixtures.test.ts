@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { repoFile } from "./test/repo-file";
-import { buildActionMessage, buildPingMessage, buildValueRecordedMessage, buildValueUnusualMessage, WEBHOOK_EVENTS_SCHEMA, type ActionFacts, type MessageEnvelope } from "./webhook-messages";
+import { buildActionMessage, buildExportMessage, buildPingMessage, buildValueRecordedMessage, buildValueUnusualMessage, WEBHOOK_EVENTS_SCHEMA, type ActionFacts, type MessageEnvelope } from "./webhook-messages";
 import { signWebhookBody } from "./webhook-send";
 
 const EVT = (n: number) => `evt_${String(n).padStart(32, "0")}`;
@@ -26,6 +26,7 @@ const task: ActionFacts = {
 };
 const question: ActionFacts = { ...task, ref: "ZIF-13", kind: "question", title: "Why did revenue drop in October?", status: "open" };
 const todo = [{ system: "microsoft-todo", external_id: "AAMkAGI2TGuLAAA=", url: "https://to-do.example.test/tasks/AAMkAGI2TGuLAAA=" }];
+const EXPORT = "5e0b7c1d-9a4f-4d2b-8c36-1f7a2e9d4b10";
 const value = { metric: { id: 3, name: "Monthly revenue" }, period: "2026-10-01", link: "https://ziffr.example.test/metrics/3" };
 
 /** The fixtures: file name and the message the builders make. */
@@ -37,6 +38,8 @@ const FIXTURES: Record<string, unknown> = {
   "action-done.json": buildActionMessage("action.done", "full", { ...task, status: "answered" }, env(5, { reason: "done", source: { type: "webhook", webhookId: "2c9e5b1a-6d3f-4f7e-b8a1-0e5c9d7a3b42" }, externalIds: todo })),
   "value-recorded.json": buildValueRecordedMessage({ ...value, value: "48,200", target: "50,000", link: value.link }, env(6)),
   "value-unusual.json": buildValueUnusualMessage(value, env(7)),
+  "export-ready.json": buildExportMessage("export.ready", { exportId: EXPORT, run: 14, counts: { rows: 1260, metrics: 12, left_out: 0, files: 4, size_bytes: 84213 }, apiUrl: `https://ziffr.example.test/api/v1/exports/${EXPORT}/runs?after=13` }, env(9)),
+  "export-failed.json": buildExportMessage("export.failed", { exportId: EXPORT, run: 15, counts: null, apiUrl: `https://ziffr.example.test/api/v1/exports/${EXPORT}/runs` }, env(10)),
   "ping.json": buildPingMessage("Microsoft To Do", { eventId: EVT(8), createdAt: "2026-11-20T09:15:02.000Z" }),
 };
 const MESSAGES = Object.entries(FIXTURES);

@@ -44,7 +44,7 @@ export async function formLinkExtras(actor: Actor, code: unknown, period?: unkno
   const metricId = token.metric_id as number;
   const offer = await recordingOffer(actor, metricId);
   if (!offer) return null;
-  const [current] = offer.periods;
+  const current = offer.periods.find((p) => p.start === offer.current)!;
   // Security: a named period is saved by Record a value, which looks the Token up itself. A person holds one Token per
   // Metric (unique in the database), so that is this link's, and the value goes in for whom the page says.
   const named = offer.periods.find((p) => p.start === period && p.start !== current.start) ?? null;

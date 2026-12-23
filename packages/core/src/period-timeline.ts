@@ -13,7 +13,7 @@ import { openWorkflowRow } from "./workflow-rows";
 import { mayReadItem } from "./checklist-rules";
 import { finishedFrom } from "./period-finished";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
-import { getGroups, peopleFor, threadReader, visibleDashboards, visibleMetricIds } from "./access";
+import { getGroups, peopleFor, threadReader, visibleDashboards, visibleMetricIds, namesForecastFigure } from "./access";
 import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { openNames, openRows } from "./sealed-columns";
 import { CONNECTORS, type ConnectorId } from "./connectors/index";
@@ -460,7 +460,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
     const purpose = a.purpose as string | null;
     // A moved Approval says from whom, to whom and why, never the value (spec 0094).
     if (purpose === "approval" && a.moved_from) raw.push({ at, kind: "approval_asked", metric, text: a.moved_by ? `${nameOf(a.moved_by as string)} handed the approval of ${metric} from ${nameOf(a.moved_from as string)} to ${nameOf(a.assignee_id as string)}` : `The approval of ${metric} moved from ${nameOf(a.moved_from as string)}, who is Away, to ${nameOf(a.assignee_id as string)}`, path, metricId });
-    else if (purpose === "approval") raw.push({ at, kind: "approval_asked", metric, text: `${nameOf(a.assignee_id as string)} was asked to approve ${metric}`, detail: approvalDetail(a.question as string | null, heldHere.has(metricId!)), path, metricId });
+    else if (purpose === "approval") raw.push({ at, kind: "approval_asked", metric, text: `${nameOf(a.assignee_id as string)} was asked to approve ${metric}`, detail: approvalDetail(a.question as string | null, heldHere.has(metricId!) || ((actor.role === "guest" || ("key" in actor && !!actor.key)) && namesForecastFigure(a.question as string | null))), path, metricId });
     else if (purpose === "self_check") raw.push({ at, kind: "action", metric, text: `${nameOf(a.assignee_id as string)} was asked to check their own value of ${metric}`, path, metricId });
     else if (purpose === "escalation") raw.push({ at, kind: "action", metric, text: `${metric} was missing: ${nameOf(a.assignee_id as string)} was asked to follow up`, path, metricId });
     else raw.push({ at, kind: "action", metric, text: `${nameOf(a.asker_id as string)} ${a.kind === "task" ? "gave" : "asked"} ${nameOf(a.assignee_id as string)} ${a.kind === "task" ? "a task" : "a question"} about ${metric}`, detail: typeof a.question === "string" ? firstWords(a.question) : undefined, path, metricId });

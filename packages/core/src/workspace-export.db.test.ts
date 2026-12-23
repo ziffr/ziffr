@@ -32,7 +32,9 @@ import { exportWorkspace, previewWorkspaceExport, SIGN_IN_WINDOW_MS, SignInTooOl
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { importStatus, startWorkspaceImport } from "./workspace-import";
 import { getMetrics } from "./workspace-data";
-import { saveSeriesRows } from "./metrics";
+import { saveSeriesRows, updateMetricDetails } from "./metrics";
+import { importForecast } from "./forecast-values";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { STARTER_THEME } from "./standard-themes";
 import { forgetWorkspaceKey, workspaceCipher } from "./workspace-keys";
 import type { Actor } from "./actor";
@@ -533,5 +535,36 @@ describe("a pinned analysis's saved result (spec 0116)", () => {
     expect(text).not.toContain("THE-SAVERS-OWN-RUN");
     expect(text).not.toContain('"kept"');
     expect(of(records, "dashboard").length).toBeGreaterThan(0);
+  });
+});
+
+describe("forecasts (spec 0131)", () => {
+  it("travel with who approved them and with the one still waiting, and come back that way", async () => {
+    const s = await base("Ahead");
+    const m = await s.metric(s.owner, { name: "Pipeline" });
+    await updateMetricDetails(s.as, m.id, { acceptsFuture: true });
+    const month = (n: number) => shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", n);
+    await importForecast(s.id, m.id, month(1), 999, {});
+    await db().from("forecasts").update({ approved_by: s.admin }).eq("metric_id", m.id).throwOnError();
+    await importForecast(s.id, m.id, month(2), 888, { held: true });
+    const { records, bytes } = await download(s.as);
+    const rows = of(records, "value").filter((r) => r.forecast);
+    expect(rows).toMatchObject([{ value: 999, approvedBy: expect.any(String) }, { value: 888, waitsForApproval: true }]);
+    expect(rows[0]).not.toHaveProperty("waitsForApproval");
+    expect(rows[1]).not.toHaveProperty("approvedBy");
+
+    const home = await workspace("Home");
+    cleanups.push(home.cleanup);
+    const person = await home.person("owner", { email: `importer-${randomUUID().slice(0, 8)}@example.test` });
+    const path = join(tmpdir(), `ziffr-import-${randomUUID()}`);
+    await writeFile(path, bytes);
+    const { id, done } = await startWorkspaceImport(person, path);
+    await done;
+    const status = (await importStatus(person, id))!;
+    expect(status).toMatchObject({ status: "done", problem: null });
+    const made = status.workspaceId!;
+    cleanups.push(async () => { await db().from("workspaces").delete().eq("id", made); });
+    const after = (await db().from("forecasts").select("held, approved_by").eq("workspace_id", made).order("period_start").throwOnError()).data;
+    expect(after).toEqual([{ held: false, approved_by: "import" }, { held: true, approved_by: null }]);
   });
 });

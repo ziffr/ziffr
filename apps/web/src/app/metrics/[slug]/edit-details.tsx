@@ -3,6 +3,7 @@
 // owner, in a dialog on the Description tab, opened there or by Edit in the page header (`?panel=edit`). The core checks the owner and every field, refuses a new period once the
 // Metric has values, and keeps each change as a Version. The target range is read in the Workspace's Number Style by
 // the core's one reader, and a number it cannot read is refused rather than dropped.
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { AggregationSelect } from "../new/aggregation-field";
 import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -36,7 +37,7 @@ import { EDIT_PANEL } from "./edit-panel";
 /** The rules of a Rating: one check-in per period, replaced or refused (the core's RATING_SUBMISSION_RULES; it refuses the others). */
 const RATING_RULES = ["overwrite", "reject"] as const;
 
-type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note"> & { allowed_min?: number | null; allowed_max?: number | null };
+type M = Pick<Metric, "id" | "name" | "description" | "calculation_note" | "unit" | "unit_position" | "format" | "decimals" | "period" | "submission_rule" | "polarity" | "aggregation" | "target_min" | "target_max" | "formula" | "total" | "attainment_method" | "ask_note" | "accepts_future"> & { allowed_min?: number | null; allowed_max?: number | null };
 
 /** "Edit details…" with the Metric's description as a form. `fixed` keeps the period as it is, and says why: the
  * Metric has values, or targets or projections by period. */
@@ -91,6 +92,7 @@ export function EditDetails({ rating = false, metric, otherNames, fixed, money, 
                   name: String(f.get("name") ?? ""), description: String(f.get("description") ?? ""), calculationNote: String(f.get("calculation_note") ?? ""), otherNames: others === null ? undefined : otherNamesFromLines(String(others)),
                   period: String(f.get("period") ?? metric.period), submissionRule: metric.formula ? undefined : String(f.get("submission_rule")), polarity: String(f.get("polarity")),
                   askNote: metric.formula || metric.total ? undefined : String(f.get("ask_note")),
+                  acceptsFuture: metric.formula || metric.total ? undefined : f.get("accepts_future") === "on",
                 };
                 // A Rating sends only what it has: the fields of a number are not on its form, and the core refuses them for a Rating.
                 const r = await updateMetricDetails(metric.id, rating ? words : {
@@ -167,6 +169,15 @@ export function EditDetails({ rating = false, metric, otherNames, fixed, money, 
             </div>
           )}
           {!metric.formula && !metric.total && <AskNoteField id="ed-ask-note" value={metric.ask_note} className="sm:col-span-2" />}
+          {!metric.formula && !metric.total && (
+            <div className="sm:col-span-2">
+              <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                <NativeCheckbox name="accepts_future" defaultChecked={metric.accepts_future === true} className="size-5 sm:size-4" />
+                Accepts forecasts for future periods
+              </label>
+              <p className="text-xs text-muted-foreground">People and programs can give a value up to 8 periods ahead and change it later. It is marked as a forecast and not judged against the target until an actual value replaces it.</p>
+            </div>
+          )}
           </div>
           {/* Stays in view while the fields scroll; on a phone it clears the sheet's own edge. */}
           <div className="flex justify-end gap-2 border-t border-border bg-background px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

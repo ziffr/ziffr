@@ -41,8 +41,10 @@ describe("askPersonInChat", () => {
 
   it("makes a Task with a due day", async () => {
     const s = await setup();
-    const summary = text(await askPersonInChat(s.actor, "telegram", "give Anna a task to add a note to Cost by 2099-01-15", "en"));
-    expect(summary).toContain("2099-01-15");
+    // Within a year, so it is read as the due day and not as the Task's period.
+    const due = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    const summary = text(await askPersonInChat(s.actor, "telegram", `give Anna a task to add a note to Cost by ${due}`, "en"));
+    expect(summary).toContain(`Due: ${due}`);
     await askPersonInChat(s.actor, "telegram", `yes send ${code(summary)}`, "en");
     expect((await actions(s.w.id))[0]).toMatchObject({ kind: "task" });
   });

@@ -12,7 +12,7 @@ import { periodLabel, shiftPeriod, type Span, type YearStart } from "@ziffr/core
 import { NoValuesNote } from "./no-values-note";
 import { WithAxisUnit } from "./axis-unit";
 
-type Row = { period: string; value?: number; fc?: number; band?: [number, number]; partial?: number; target?: number; plan?: number };
+type Row = { period: string; value?: number; fc?: number; band?: [number, number]; partial?: number; target?: number; plan?: number; given?: number };
 
 export function MetricChart({
   metric,
@@ -31,6 +31,7 @@ export function MetricChart({
   name,
   targetLine,
   planned,
+  given,
   gaps = false,
   notes,
   noteSlug = "",
@@ -60,6 +61,8 @@ export function MetricChart({
   targetLine?: Point[];
   /** Planned values (GLOSSARY: Projection) for periods after the last actual value: a dashed line, never judged. */
   planned?: Point[];
+  /** Forecasts given ahead that no actual has replaced (GLOSSARY: Forecast): a dotted line, never judged. */
+  given?: Point[];
   /** Draw a period that has no value as a gap in the line. */
   gaps?: boolean;
   /** Value Notes of the drawn periods (GLOSSARY: Value Note): each marks its point. Only for points that are the Metric's own periods. */
@@ -104,6 +107,17 @@ export function MetricChart({
       rows.sort((a, b) => a.period.localeCompare(b.period));
     }
   }
+  if (given?.length) {
+    // Starts at the last actual value, so it joins the history; a period that has both keeps both.
+    const last = [...rows].reverse().find((r) => r.value !== undefined);
+    if (last && given.some((p) => p.period > last.period)) last.given = last.value;
+    for (const p of given) {
+      const same = rows.find((r) => r.period === p.period);
+      if (same) same.given = p.value;
+      else rows.push({ period: p.period, given: p.value });
+    }
+    rows.sort((a, b) => a.period.localeCompare(b.period));
+  }
   if (forecast?.length && rows.length) {
     // The forecast starts from the last complete point; a running span's own row takes the first forecast step.
     const anchor = [...rows].reverse().find((r) => r.value !== undefined);
@@ -116,10 +130,12 @@ export function MetricChart({
       if (same) Object.assign(same, { fc: f.value, band: [f.lo, f.hi] });
       else rows.push({ period: f.period, fc: f.value, band: [f.lo, f.hi] });
     }
+    // A period before a given forecast may only now have its row.
+    rows.sort((a, b) => a.period.localeCompare(b.period));
   }
   // The axis follows what was recorded, the forecast line and the Target Range, never the forecast's range: that fans out wide from few points and
   // would squash the real values into a line. The range is clipped to the axis below.
-  const values = rows.flatMap((r) => [r.value, r.partial, r.target, r.fc, r.plan]).filter((v): v is number => v !== undefined);
+  const values = rows.flatMap((r) => [r.value, r.partial, r.target, r.fc, r.plan, r.given]).filter((v): v is number => v !== undefined);
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   // Nice steps in one notation (ticket #184): never 92.35, 3,592.35, 10.6k on one axis.
@@ -169,6 +185,8 @@ export function MetricChart({
                       <div>{metric.name}: <span className="fig">{formatValue(metric, r.value ?? r.partial!, numberStyle)}</span></div>
                       {r.target !== undefined && <div className="text-muted-foreground">Target: <span className="fig">{formatValue(metric, r.target, numberStyle)}</span></div>}
                     </>
+                  ) : r.given !== undefined ? (
+                    <div>Forecast (given): <span className="fig">{formatValue(metric, r.given, numberStyle)}</span></div>
                   ) : r.plan !== undefined && r.fc === undefined ? (
                     <div>Planned: <span className="fig">{formatValue(metric, r.plan, numberStyle)}</span></div>
                   ) : (
@@ -184,6 +202,7 @@ export function MetricChart({
           <Area dataKey="band" stroke="none" fill="var(--chart-1)" fillOpacity={0.07} isAnimationActive={false} />
           <Line dataKey="fc" stroke="var(--muted-foreground)" strokeDasharray="5 4" dot={false} isAnimationActive={false} />
           {planned?.length ? <Line dataKey="plan" stroke="var(--chart-3)" strokeWidth={1.75} strokeDasharray="6 4" dot={false} isAnimationActive={false} connectNulls /> : null}
+          {given?.length ? <Line dataKey="given" stroke="var(--chart-2)" strokeWidth={1.75} strokeDasharray="2 3" dot={{ r: 3, fill: "var(--card)", stroke: "var(--chart-2)" }} isAnimationActive={false} connectNulls /> : null}
           {targetLine?.length ? <Line dataKey="target" stroke="var(--muted-foreground)" strokeWidth={1} strokeOpacity={0.8} dot={false} isAnimationActive={false} connectNulls /> : null}
           {toDate && <Line dataKey="partial" stroke="var(--chart-1)" strokeWidth={1.75} strokeDasharray="2 3" isAnimationActive={false} activeDot={false} dot={(p: { cx?: number; cy?: number; index?: number; payload?: Row }) => (p.cx === undefined || p.cy === undefined || p.payload?.value !== undefined || p.payload?.partial === undefined ? <g key={p.index} /> : <circle key={p.index} data-to-date cx={p.cx} cy={p.cy} r={3} fill="var(--card)" stroke="var(--chart-1)" strokeWidth={1.5} strokeDasharray="2 1.5" />)} />}
           <Line
