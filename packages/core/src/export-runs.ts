@@ -81,7 +81,7 @@ function toRun(r: RunRow): ExportRun {
 /** Of these Metrics of the Workspace, those a run may give out: every Member sees each, none is withheld for its inputs (ADR
  * 0009), and every Total it is or reads is open or adds up only Metrics every Member sees. Judged over all Metrics, chosen or
  * not. */
-async function givable(ws: string, all: readonly Metric[], ids: readonly number[]): Promise<{ ok: Set<number>; seen: Set<number> }> {
+export async function givable(ws: string, all: readonly Metric[], ids: readonly number[]): Promise<{ ok: Set<number>; seen: Set<number> }> {
   const seen = await seenByEveryMember(ws, all);
   const parts = all.some((m) => m.total) ? await readParts(ws) : {};
   const byId = new Map(all.map((m) => [m.id, m]));
@@ -163,7 +163,7 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
 }
 
 /** The `values` rows of one Offered Metric: its source's final values, as an Offer carries them. */
-function offeredValues(id: number, m: ExportedOffer): ValueRow[] {
+export function offeredValues(id: number, m: ExportedOffer): ValueRow[] {
   return m.series.filter((p) => p.value !== null && p.value !== undefined).flatMap((p) => {
     const row = { metric: `offered-${id}`, period_start: p.period, period_end: periodEnd(p.period, m.period), unit: m.unit ?? "", changed_at: m.changed[p.period] ?? "" };
     return [{ ...row, value: p.value, breakdown: "" }, ...lines(m.breakdowns[p.period] ?? []).map((b) => ({ ...row, value: b.value, breakdown: b.label }))];

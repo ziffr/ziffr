@@ -683,10 +683,35 @@ How to connect an AI assistant through the **MCP Server** is on **Connected assi
 | --- | --- | --- |
 | **Messages to people** | **Who gets what** and the **Outbox**, below | Everyone; Guests the **Outbox** only |
 | **Release Lists** | [Release Lists](20-release-lists.md) | Owners, where the feature is on |
+| **Scheduled Exports** | [Scheduled Exports](#scheduled-exports) | Owners and Admins |
 | **Webhooks** | [Webhooks](#webhooks) | Owners and Admins |
 | **Your Webhooks** | [Your own](17-your-settings.md#your-webhooks) | Members, where allowed |
 | **Access Keys** | [Every key of the Workspace](#the-list-of-keys) | Owners and Admins |
 | **Links that show data** | [Calendar Links](#calendar-links) and [Spreadsheet Links](#spreadsheet-links) | Owners and Admins |
+
+### Scheduled Exports
+
+[Connections → Going out → Scheduled Exports](app:/connectors/going-out/exports), for Owners and Admins, has Ziffr write chosen Metrics to files on a schedule, for a BI tool or warehouse to load. Each time is a **run**, numbered, with a full copy of the recorded values, so corrections and deletions come through.
+
+**New Scheduled Export** asks for:
+
+- **Name**.
+- **Metrics** and **Tags**. Only Metrics every Member sees are offered: share a Metric with Everyone to have it here. A chosen Tag takes the Metrics that carry it at the time of each run. A Metric that not every Member sees any more, or that is archived, is left out of the run and named in its manifest.
+- **Format**: CSV or JSON.
+- **Runs**, **At** and **Time zone**: every hour, every day, every few days or on chosen weekdays.
+
+Below the Metrics the page estimates how large one run is, and says when it is more than one run may hold. Such a run fails; nothing is cut short.
+
+The page of one Scheduled Export has:
+
+- **Run now**, a run outside the schedule.
+- **Runs**: the time, whether the files are ready or why it failed, the size, rows and number of Metrics, how many were left out, until when the files are kept (48 hours unless whoever runs this Ziffr set another time), whether a program fetched them and whether they reached your storage. If a run expired without ever being fetched, a warning says so here and in the list.
+- **What it writes**: the same fields as above, to change.
+- **Fetching with a program**: the id of the Scheduled Export and where to make its key. A program needs an [Access Key](#making-a-key) with **Fetch a Scheduled Export** for this one export, made under [your own Access Keys](app:/settings/keys). The files are fetched through the API, not downloaded from this page.
+- **Send to your storage**: S3-compatible storage (such as AWS S3, Cloudflare R2 or MinIO) or an SFTP server, so no program has to ask. Each run gets a folder of its own, and `manifest.json` is written last: when you see it, the run is complete. Ziffr only writes there; **Test connection** writes one small test object. For SFTP, Ziffr shows the server's fingerprint and sends files only after you compared it and pressed **It matches: confirm**. The login is stored sealed and never shown again: to change the storage, type it again.
+- **Delete Scheduled Export**, which also deletes the files Ziffr keeps. What already arrived in your storage stays there.
+
+The files Ziffr keeps are sealed; what you fetch or receive is plain CSV or JSON. They are also deleted at once when a Metric in them is deleted, archived or may no longer be seen. Scheduled Exports cannot be made in the demo or a [Practice Workspace](#the-inbox-of-a-practice-workspace), and are not part of a [Workspace Export](#workspace-export). Whoever runs this Ziffr can set [their limits](18-installation-settings.md#scheduled-exports).
 
 ### Who gets what, where
 
