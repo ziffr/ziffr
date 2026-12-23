@@ -155,6 +155,14 @@ describe("@ziffr/mcp against the app", () => {
     expect(stuck.first_value).toMatchObject({ recorded: false, reason: expect.any(String) });
     expect(stuck.url).toBeTruthy();
   });
+  it("lets someone who tells their numbers themselves be the Submitter and be sent nothing, in one call", async () => {
+    const { client } = await connect(["metrics:read", "values:submit", "metrics:write", "metrics:edit"]);
+    const made = json(await client.callTool({ name: "create_metric", arguments: { name: "Bread sold", period: "day" } }));
+    expect(made.first_message).toContain("has no schedule");
+    expect(made.defaults_used.join(" ")).toContain("no schedule, so Ziffr sends you no messages");
+    expect(made.who_is_asked).toContain("It has no schedule");
+    expect(json(await client.callTool({ name: "submit_value", arguments: { slug: made.metric.slug, value: 12 } }))).toMatchObject({ status: "recorded" });
+  });
   it("answers with the link, the next ask and who is asked, and says how to fix a refusal (ticket #614)", async () => {
     const { client } = await connect(["metrics:read", "values:submit", "metrics:write", "metrics:edit", "workflows:write"]);
     const made = json(await client.callTool({ name: "create_metric", arguments: { name: "Pages read", period: "day", schedule: { hour: 20 } } }));
