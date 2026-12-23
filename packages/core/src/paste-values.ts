@@ -44,10 +44,10 @@ const dailyLimit = async (actor: Actor) => (actor.workspaceId === DEMO_WORKSPACE
 
 /** What a value of a paste does, or did: recorded as it stands, recorded as history (an Import), replacing, added to
  * or kept beside the value there, a proposed Correction for a Locked period, refused by the In-period Aggregation or for
- * being in the paste twice, or refused for another reason. Whether it asks for Approval is said beside it. */
-export type PasteOutcome = "recorded" | "history" | "replaces" | "adds_up" | "kept_beside" | "locked" | "duplicate" | "refused";
+ * being in the paste twice, skipped as a total, or refused for another reason. Whether it asks for Approval is said beside it. */
+export type PasteOutcome = "recorded" | "history" | "replaces" | "adds_up" | "kept_beside" | "locked" | "duplicate" | "skipped" | "refused";
 
-const OUTCOMES: readonly PasteOutcome[] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked", "duplicate", "refused"];
+const OUTCOMES: readonly PasteOutcome[] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked", "duplicate", "skipped", "refused"];
 
 /** One value of a paste and what it does. Metric, period and earlier value are named only for a Metric the person
  * may see; for any other the row holds the cell's place and text and nothing more. */
@@ -254,6 +254,9 @@ function takesPaste(m: Metric): string | null {
   return null;
 }
 
+/** The outcome of a value refused before its Metric's rules are asked. */
+const refusedOutcome = (v: PasteValue): PasteOutcome => (v.problem?.reason === "duplicate" ? "duplicate" : v.problem?.reason === "total" ? "skipped" : "refused");
+
 /** The values to judge, in the order they are recorded: per Metric, oldest period first, so the Unusual Value check
  * compares each with the one before as it stands by then. */
 function inRecordingOrder(values: PasteValue[]): PasteValue[] {
@@ -278,7 +281,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
   for (const v of values) {
     const leftOut = c.leaveOut.has(v.place);
     const why = refusalOf(v, s);
-    if (why) byPlace.set(v.place, refusedRow(v, s, why, leftOut, v.problem?.reason === "duplicate" ? "duplicate" : "refused"));
+    if (why) byPlace.set(v.place, refusedRow(v, s, why, leftOut, refusedOutcome(v)));
     else if (leftOut) byPlace.set(v.place, refusedRow(v, s, "Left out.", true));
     else go.push(v);
   }
@@ -389,7 +392,7 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
   for (const v of read.values) {
     const leftOut = c.leaveOut.has(v.place);
     const why = leftOut ? "Left out." : refusalOf(v, s);
-    if (why) rows.set(v.place, refusedRow(v, s, why, leftOut, !leftOut && v.problem?.reason === "duplicate" ? "duplicate" : "refused"));
+    if (why) rows.set(v.place, refusedRow(v, s, why, leftOut, leftOut ? "refused" : refusedOutcome(v)));
     else go.push(v);
   }
   // A visitor of the demo pastes at most 100 values at a time (spec 0051), refused whole before anything is claimed or recorded.
