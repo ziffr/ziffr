@@ -244,12 +244,13 @@
         "In Attio make an **API key** (Workspace settings, Developers) with the scopes **Read** for records (`record_permission:read`) and the object configuration (`object_configuration:read`), and nothing else.",
         "In Ziffr the Feed must stay on **State** (the default for a new Feed): Ziffr then keeps the newest figures.",
         "@feedKey",
-        "Make sure the Metrics {slugs} are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**. {feed} is already a Submitter of them if you got this file from Ziffr; if you took it from the docs, add the Feed under **Who submits** on each Metric.",
+        "Make sure the Metrics are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**. {feed} is already a Submitter of them if you got this file from Ziffr; if you took it from the docs, add the Feed under **Who submits** on each Metric.",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}), `homeCurrency`, your time zone, `closeDateAttribute` if you have one, the attributes of your deals that hold the commit flag and the worst and best case, and the slugs of the Metrics ({slugs}). Leave a figure's slug as it came to skip it.",
+        "Open the **Settings** node: your Ziffr address ({address}), `homeCurrency`, your time zone, `closeDateAttribute` if you have one, and the attributes of your deals that hold the commit flag and the worst and best case.",
         "Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.",
         "In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.",
-        "@headerAuth",
+        "@headerAuthCrm",
+        "@crmFigures",
         "Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes."
       ],
       "watch": [

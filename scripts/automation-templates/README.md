@@ -36,6 +36,8 @@ The Pipedrive template (`pipedriveForecast` in `generate.mjs`, `code/pipedrive-f
 
 The Zoho CRM template (`zohoForecast` in `generate.mjs`, `code/zoho-figures.js`, `code/crm-zoho-questions.js`) is the first on this pattern: `Pick periods`, `Questions` (one COQL query for each distinct question), one `Read totals` request for each, and `Figures`, which works out each Metric's value and ends in `runReport`.
 
+The Attio template (`attioForecast` in `generate.mjs`, `code/attio-figures.js`, `code/attio-period.js`) is State mode and keeps its running-quarter figures: there is no Pick periods and no range or snapshot choice, each run rebuilds the quarter as it stands (so no "Approximate" note). It takes the Feed's schedule (`usesFeedSchedule`), reads every page of the Feed's Metrics and fills a Metric by its figure (`pipeline`, `closedWon:owner=<id>`, ...), the Settings slugs and the Owners table staying as the fallback that wins.
+
 The HubSpot template (`hubspotForecast` in `generate.mjs`, `code/hubspot-forecast-figures.js`, `code/crm-hubspot-questions.js`) is on the same pattern, with `closed`, `pipeline`, `commit` and `best-case`. A search cannot be summed, so `Questions` writes one search for the won deals of all periods and one for the open deals, the two reads run page by page, and `Figures` sorts the deals into periods and owners.
 
 ## What a crash looks like

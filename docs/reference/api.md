@@ -4660,6 +4660,115 @@ What a key can build with: the built-in views, the team's Widget Templates and t
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## List the runs of a Scheduled Export
+
+`GET /exports/{id}/runs` · scope `exports:read`
+
+The ready Export Runs of the ONE Scheduled Export the key names whose files are still there, oldest first, at most 200; `after` gives only newer ones. Needs the scope `exports:read`, which only an Owner or Admin can give a program's key, never an assistant; the key stops working when its creator no longer is one or the export is deleted. Any other export, or nothing to show, answers as a missing one.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The Scheduled Export's id. |
+| `after` | query | integer, 0 to 2147483647, default 0 | no | Only runs with a greater number. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].number` | integer | yes | Counts the runs of one Scheduled Export from 1. |
+| `items[].format` | `"csv"`, `"json"` | yes |  |
+| `items[].created_at` | string | yes |  |
+| `items[].finished_at` | string or null | yes |  |
+| `items[].expires_at` | string | yes | From then the files are gone. |
+| `items[].rows` | integer or null | yes |  |
+| `items[].metrics` | integer or null | yes |  |
+| `items[].left_out` | integer or null | yes | Metrics left out; the manifest names them. |
+| `items[].size` | integer or null | yes | All files together, in bytes. |
+| `items[].files` | array of object | yes |  |
+| `items[].files[].name` | string | yes |  |
+| `items[].files[].rows` | integer | yes |  |
+| `items[].files[].size` | integer | yes |  |
+| `items[].files[].sha256` | string | yes | SHA-256 of the file's bytes, in hex. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Get the latest run of a Scheduled Export
+
+`GET /exports/{id}/runs/latest` · scope `exports:read`
+
+The newest ready run whose files are still there; not found when there is none.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The Scheduled Export's id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `number` | integer | yes | Counts the runs of one Scheduled Export from 1. |
+| `format` | `"csv"`, `"json"` | yes |  |
+| `created_at` | string | yes |  |
+| `finished_at` | string or null | yes |  |
+| `expires_at` | string | yes | From then the files are gone. |
+| `rows` | integer or null | yes |  |
+| `metrics` | integer or null | yes |  |
+| `left_out` | integer or null | yes | Metrics left out; the manifest names them. |
+| `size` | integer or null | yes | All files together, in bytes. |
+| `files` | array of object | yes |  |
+| `files[].name` | string | yes |  |
+| `files[].rows` | integer | yes |  |
+| `files[].size` | integer | yes |  |
+| `files[].sha256` | string | yes | SHA-256 of the file's bytes, in hex. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Fetch a file of a run
+
+`GET /exports/{id}/runs/{run}/files/{name}` · scope `exports:read`
+
+The bytes of one file of a run (`values`, `metrics` or `manifest.json`, as the run lists them), the same at every fetch; check them against the run's SHA-256. Every fetch is written in the Audit Log. Files are kept 48 hours unless the Installation says otherwise; after that, or when something in them may no longer be given out, the file is not found.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The Scheduled Export's id. |
+| `run` | path | integer | yes | The run's number. |
+| `name` | path | string | yes | The file's name, as the run lists it. |
+
+**Answer** (200)
+
+The file's bytes, `text/csv` or `application/json` by its name, with `Cache-Control: no-store, private`.
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Errors
 
 Every error answer has this shape:

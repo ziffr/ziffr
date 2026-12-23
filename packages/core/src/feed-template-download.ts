@@ -247,15 +247,17 @@ export function templateFigureNames(templateId: string): string[] {
   const entry = TEMPLATES.find((t) => t.id === templateId);
   const file = entry ? WORKFLOWS[entry.file] : undefined;
   if (!file) return [];
+  // A template whose figures are listed in more than one node (Attio's Period node checks twelve, its Figures node knows all of them) gives every name.
+  const names = new Set<string>();
   for (const n of file.nodes) {
     const code = n.parameters.jsCode;
     if (typeof code !== "string") continue;
     const obj = /\nconst FIGURES = (\{[\s\S]*?\});\n/.exec(code);
     if (obj) { try { return Object.keys(JSON.parse(obj[1]) as Record<string, unknown>).map((k) => k.toLowerCase()); } catch { return []; } }
     const list = /\nconst FIGURES = \[([\s\S]*?)\];\n/.exec(code);
-    if (list) return [...list[1].replace(/\/\/[^\n]*/g, "").matchAll(/'([A-Za-z0-9_.-]{1,80})'/g)].map((x) => x[1].toLowerCase());
+    if (list) for (const x of list[1].replace(/\/\/[^\n]*/g, "").matchAll(/'([A-Za-z0-9_.-]{1,80})'/g)) names.add(x[1].toLowerCase());
   }
-  return [];
+  return [...names];
 }
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among

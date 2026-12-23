@@ -1480,3 +1480,20 @@ const MetricFlowNode = z.object({
 
 /** Where a Metric's numbers come from and everything that uses it. */
 export const MetricFlowAnswer = z.object({ nodes: z.array(MetricFlowNode), edges: z.array(z.object({ from: z.string(), to: z.string() })), more: z.number().int(), left: z.array(MetricFlowNode), truncated: z.literal(true).optional() });
+
+// Export Runs (spec 0132, ticket #3517; GLOSSARY: Export Run): facts about a run and its files, no Metric's name and no value.
+export const exportIdParam = z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, "Not an export id.");
+export const runNumberParam = z.coerce.number().int().positive().max(2 ** 31 - 1);
+export const exportFileParam = z.string().regex(/^[a-z]+\.(csv|json)$/);
+export const exportRunsQuery = z.object({ after: z.coerce.number().int().min(0).max(2 ** 31 - 1).default(0).describe("Only runs with a greater number.") });
+export const ExportRunDetail = z.object({
+  number: z.number().int().describe("Counts the runs of one Scheduled Export from 1."),
+  format: z.enum(["csv", "json"]),
+  created_at: z.string(), finished_at: z.string().nullable(),
+  expires_at: z.string().describe("From then the files are gone."),
+  rows: z.number().int().nullable(), metrics: z.number().int().nullable(),
+  left_out: z.number().int().nullable().describe("Metrics left out; the manifest names them."),
+  size: z.number().int().nullable().describe("All files together, in bytes."),
+  files: z.array(z.object({ name: z.string(), rows: z.number().int(), size: z.number().int(), sha256: z.string().describe("SHA-256 of the file's bytes, in hex.") })),
+});
+export const ExportRunList = z.object({ items: z.array(ExportRunDetail) });

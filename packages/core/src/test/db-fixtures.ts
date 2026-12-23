@@ -80,6 +80,11 @@ export async function workspace(name = "Test", options: { practice?: boolean; or
   const setRole = async (personId: string, role: Actor["role"]) => { await must(db().from("memberships").update({ role }).eq("workspace_id", id).eq("user_id", personId)); };
   /** Shares a Metric with a person as a viewer, and takes that Share away again. */
   const share = async (metricId: number, userId: string) => { await must(db().from("shares").insert({ workspace_id: id, object_type: "metric", object_id: metricId, user_id: userId, role: "viewer" })); };
+  /** Shares a Metric with everyone in the Workspace, as a Viewer. */
+  const shareWithEveryone = async (metricId: number) => {
+    const group = (await db().from("groups").select("id").eq("workspace_id", id).eq("everyone", true).single()).data!;
+    await must(db().from("shares").insert({ workspace_id: id, object_type: "metric", object_id: metricId, group_id: group.id, role: "viewer" }));
+  };
   const unshare = async (metricId: number, userId: string) => { await must(db().from("shares").delete().eq("workspace_id", id).eq("object_id", metricId).eq("user_id", userId)); };
   /** Takes a person out of the workspace without handover, for tests of what a key does then. */
   const dropMember = async (userId: string) => { await must(db().from("memberships").delete().eq("workspace_id", id).eq("user_id", userId)); };
@@ -101,7 +106,7 @@ export async function workspace(name = "Test", options: { practice?: boolean; or
   const patchMetric = async (metricId: number, patch: Record<string, unknown>) => { await must(db().from("metrics").update(patch).eq("id", metricId)); };
   /** How many values a Metric holds, whoever put them there. */
   const valueCount = async (metricId: number) => (await must(db().from("observations").select("id", { count: "exact", head: true }).eq("metric_id", metricId))).count ?? 0;
-  return { id, practiceFor, madeUp, person, contact, metric, token, action, value, lock, trial, limit, setRole, share, unshare, dropMember, actor, patchMetric, valueCount, cleanup };
+  return { id, practiceFor, madeUp, person, contact, metric, token, action, value, lock, trial, limit, setRole, share, shareWithEveryone, unshare, dropMember, actor, patchMetric, valueCount, cleanup };
 }
 
 /** Whether the person switched the usage digest off, as stored: for tests of the setting and of the unsubscribe link. */
