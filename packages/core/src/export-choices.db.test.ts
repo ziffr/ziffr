@@ -7,6 +7,7 @@ import { db } from "./db";
 import { estimateExport, exportChoices, exportScreenRules } from "./export-choices";
 import { workspace } from "./test/db-fixtures";
 import { must, offeredSetup } from "./test/offered-fixtures";
+import { METRICS_PER_EXPORT } from "./scheduled-exports";
 import { addMetricTags } from "./tags";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -90,6 +91,9 @@ describe("choosing what a Scheduled Export writes", () => {
     const [sales] = (await exportChoices(a)).tags;
     const unseen = (await must(db().from("metric_tags").select("tag_id").eq("metric_id", secret.id).neq("tag_id", sales!.id).single()))!.tag_id;
     expect(await estimateExport(a, { tagIds: [sales!.id, unseen], format: "csv" })).toMatchObject({ metrics: 1, leftOut: 0 });
+    // Ids up to the limit: a hidden Metric on the Tag must not tip it over.
+    const filler = Array.from({ length: METRICS_PER_EXPORT - 1 }, (_, i) => 2_000_000_000 + i);
+    expect(await estimateExport(a, { metricIds: [shared.id, ...filler], tagIds: [sales!.id], format: "csv" })).toMatchObject({ metrics: 1, leftOut: METRICS_PER_EXPORT - 1, tooMuch: false });
   });
 
   it("refuses Members", async () => {

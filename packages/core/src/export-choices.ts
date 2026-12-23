@@ -112,10 +112,11 @@ export async function estimateExport(actor: Actor, input: { metricIds?: unknown;
   const metrics = shown.length + offered.size;
   // A Metric the person does not see that only a Tag brought is not counted, so a count never tells that it exists.
   const visible = byTag.size ? await visibleMetricIds(ws, actor.personId, all) : new Set<number>();
-  const leftOut = ids.size + [...byTag].filter((id) => ok.has(id) || visible.has(id)).length - metrics;
+  const counted = ids.size + [...byTag].filter((id) => ok.has(id) || visible.has(id)).length;
+  const leftOut = counted - metrics;
   const bytes = rows * (input?.format === "json" ? BYTES.json : BYTES.csv) + metrics * BYTES.metric + BYTES.manifest;
   const maxMb = exportNumber(EXPORT_MAX_MB, await settingsInEffect());
-  return { metrics, leftOut, rows, bytes, maxMb, tooMuch: chosen.size > METRICS_PER_EXPORT || rows > EXPORT_VALUE_ROWS || bytes > maxMb * 1024 * 1024 };
+  return { metrics, leftOut, rows, bytes, maxMb, tooMuch: counted > METRICS_PER_EXPORT || rows > EXPORT_VALUE_ROWS || bytes > maxMb * 1024 * 1024 };
 }
 
 /** What the screens may offer in this Workspace: whether files may go to storage, and why nothing can be set up here (the
