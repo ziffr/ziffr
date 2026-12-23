@@ -44,7 +44,7 @@ function words(row: TableRow, n: Shown, style: NumberStyle) {
 function Count({ row, number: n, period, text }: { row: TableRow; number: Shown; period: string; text: string }) {
   const sum = row.sum;
   if (!sum || sum.updating || sum.countIn === null || sum.countIn >= sum.countOf || !row.hasBelow) return text;
-  return <Link href={`${itemHref(row.itemId, n.id, period)}&missing=1#missing`} aria-label={`${text} in: what is missing below ${row.name}`} className="relative z-10 inline-flex min-h-11 min-w-11 items-center underline underline-offset-4 max-md:justify-end">{text}</Link>;
+  return <Link href={`${itemHref(row.itemId, n.id, period)}&missing=1#missing`} aria-label={`${text} in: what is missing below ${row.name}`} className="relative z-10 -my-3 inline-flex min-h-11 min-w-11 items-center underline underline-offset-4 max-md:justify-end">{text}</Link>;
 }
 
 const COLUMNS = "md:grid md:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))] md:items-center md:gap-3";
