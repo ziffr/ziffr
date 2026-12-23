@@ -81,7 +81,8 @@ const HELP = new RegExp(`^\\/?(?:${HELP_WORDS})[\\s!.?]*$`, "i");
 const OWN = "(?:metrics|numbers|kpis)";
 const EIGENE = "(?:metriken|kennzahlen|zahlen)";
 const MY_METRICS = new RegExp(`^(?:(?:which|what) ${OWN} (?:(?:do i|i) (?:have|see)|can i see|i can see|are there|there are)(?: here| in ziffr)?|(?:list|show)(?: me)?(?: all)?(?: of)?(?: my)? ${OWN}|my ${OWN}|welche ${EIGENE} (?:habe ich|ich habe|gibt es|es gibt|kann ich sehen|ich sehen kann)(?: hier)?|meine ${EIGENE}|(?:zeig|zeige)(?: mir)?(?: meine| alle)? ${EIGENE}|liste (?:meine|alle) ${EIGENE})[\\s!.?]*$`, "i");
-const UNDO = /^\/?(?:undo|rückgängig|rueckgaengig)[\s!.]*$/i;
+// Politeness around the word changes nothing; any further word does (chat-say.ts then says to send "undo").
+const UNDO = /^\/?(?:(?:please|pls|bitte)[\s,]+)?(?:undo|rückgängig|rueckgaengig)(?:[\s,]+(?:that|it|this|das))?(?:[\s,]+(?:please|pls|bitte))?[\s!.]*$/i;
 const ROUND_UP = /^(?:round-?up|round up)[\s!.]*$/i;
 // "What is waiting for me" and "my tasks", in either language: the numbered list of what only the person can do now, no model.
 const WAITING = /^\/?(?:waiting|what(?:'s| is| are) waiting(?: for me)?|what do i have to do|my (?:tasks|to-?dos?|questions|approvals|open items)|what(?:'s| is) on my plate|was wartet(?: auf mich)?|was liegt (?:bei mir )?an|meine (?:aufgaben|fragen|freigaben)|offene aufgaben)[\s!.?]*$/i;
