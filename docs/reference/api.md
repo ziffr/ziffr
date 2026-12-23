@@ -3236,7 +3236,7 @@ Within 24 hours, for what this connection did: stops what is held, or revokes an
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `outcome` | `"stopped"`, `"undone"`, `"pending"`, `"nothing"` | yes |  |
+| `outcome` | `"stopped"`, `"undone"`, `"stays"`, `"pending"`, `"nothing"` | yes |  |
 | `words` | string | yes |  |
 
 **Errors**
