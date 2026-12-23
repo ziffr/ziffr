@@ -80,7 +80,9 @@ export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: 
       try {
         if (Number(db.prepare("UPDATE leads SET instant_at = ?, instant_state = 'sending' WHERE id = ? AND (instant_at IS NULL OR instant_state = 'retry')").run(nowMs, r.id).changes) !== 1) continue;
         const { subject, text, html } = renderContact(r);
-        try { await transport.sendMail({ from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.salesTo ?? "sales@ziffr.net", replyTo: r.email, subject, text, html, attachments: [logoAttachment()] }); }
+        const mail = { from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.salesTo ?? "sales@ziffr.net", subject, text, html, attachments: [logoAttachment()] };
+        // A refused Reply-To must not hold the enquiry back for good: then it goes without one (the address is in the text).
+        try { await transport.sendMail({ ...mail, replyTo: r.email }).catch(() => transport.sendMail(mail)); }
         catch (e) { db.prepare("UPDATE leads SET instant_state = 'retry' WHERE id = ? AND instant_state = 'sending'").run(r.id); throw e; }
         res.sent++;
         db.prepare("UPDATE leads SET instant_state = 'sent' WHERE id = ?").run(r.id);

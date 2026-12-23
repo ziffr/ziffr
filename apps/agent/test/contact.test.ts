@@ -40,9 +40,18 @@ describe("the Business contact form", () => {
     await send(db, form);
     await send(db, { ...form, email: "bo@acme-corp.de" });
     db.prepare("INSERT INTO leads (ts, session, ip_hash, email, note, purpose) VALUES (?,?,?,?,?,?)").run(T, "s", "h", "c@acme.example", "", "followup");
-    const n = createNotifier(db, { async sendMail(m) { if (m.replyTo === "ada@acme-corp.de") throw new Error("refused"); sent.push(m.to); } }, { from: "agent@ziffr.net", to: "owner@ziffr.net", maxPerHour: 20 });
+    const n = createNotifier(db, { async sendMail(m) { if (m.text.includes("ada@acme-corp.de")) throw new Error("refused"); sent.push(m.to); } }, { from: "agent@ziffr.net", to: "owner@ziffr.net", maxPerHour: 20 });
     expect(await n.tick(T)).toMatchObject({ sent: 2, failed: true });
     expect(sent).toEqual(["sales@ziffr.net", "owner@ziffr.net"]);
+  });
+  it("sends without Reply-To when the server refuses it, and refuses dot shapes up front", async () => {
+    answer("contact-form");
+    const db = openDb(":memory:"), sent: Array<string | undefined> = [];
+    expect(await send(db, { ...form, email: "a..b@acme-corp.de" })).toMatchObject({ body: { error: "invalid_email" } });
+    await send(db, form);
+    const n = createNotifier(db, { async sendMail(m) { if (m.replyTo) throw new Error("bad reply-to"); sent.push(m.replyTo); } }, { from: "agent@ziffr.net", to: "owner@ziffr.net", maxPerHour: 20 });
+    expect(await n.tick(T)).toMatchObject({ sent: 1, failed: false });
+    expect(sent).toEqual([undefined]);
   });
   it("refuses a failed or foreign Turnstile answer, missing fields, bad shapes and a fourth message in a day", async () => {
     const db = openDb(":memory:");

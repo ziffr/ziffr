@@ -35,6 +35,9 @@ export async function handleContact(
   const email = (f.email ?? "").trim();
   const checked = await checkEmail(email, { resolver: deps.resolver, disposable: deps.disposable });
   if (!checked.ok) return fail(400, checked.error);
+  // It becomes the Reply-To of the sales mail: refuse dot shapes a mail server may reject.
+  const local = email.slice(0, email.lastIndexOf("@"));
+  if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return fail(400, "invalid_email");
   const r = storeContact(db, { ...who, nowMs }, {
     email, name, company, plan: f.plan === "Team" || f.plan === "Business" ? f.plan : "", people: oneLine(f.people, CONTACT_LIMITS.people), message: oneLine(f.message, CONTACT_LIMITS.message),
     emailKind: checked.kind, mxChecked: checked.mxChecked,
