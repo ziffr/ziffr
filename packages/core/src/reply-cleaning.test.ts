@@ -111,6 +111,11 @@ describe("parseReply", () => {
     ["yes\nCorrection: $4300", "yes", 4300],
     ["Correction: 4300 €.", "", 4300],
     ["correction $4300", "", 4300],
+    ["approved\nCorrection EUR 4300", "approved", 4300],
+    ["yes\nCorrection CHF\u00a04300", "yes", 4300],
+    ["Korrektur: 4.300,5 €", "", 4300.5],
+    ["Correction = 4300", "", 4300],
+    ["- Correction:\u00a04300", "", 4300],
   ])("%j has the words %j and the Correction %j", (text, body, correction) => {
     expect(parseReply(text, "1,234.5")).toMatchObject({ body, correction });
   });
@@ -125,6 +130,13 @@ describe("parseReply", () => {
 
   it("reads a number with both marks, which can only be meant one way", () => {
     expect(parseReply("Correction: 1.234,50", "1,234.5").correction).toBe(1234.5);
+  });
+
+  it.each([
+    ["Correction is 4300", "is 4300"], ["Correction - 4300", "- 4300"], ["Korrektur 4300 Stück", "4300 Stück"],
+    ["correction +/-.5x", "+/-.5x"], ["Corrección es 4300", "es 4300"], ["Correction: ４３００", "４３００"],
+  ])("takes %j for a Correction it cannot read", (line, said) => {
+    expect(parseReply(`approved\n${line}`, "1,234.5")).toMatchObject({ correction: null, unclear: said });
   });
 
   it.each(["about 4300", "4,300 deals", "x", "4.300 EUR"])("reports “%s” as not read, and nothing for an empty line", (said) => {

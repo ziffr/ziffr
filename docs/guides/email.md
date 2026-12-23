@@ -106,7 +106,7 @@ The mailbox is not needed here. Each email gets a reply address of its own, `rep
 
 **What a reply does.**
 - **To a Prompt:** the number is recorded, or a Breakdown with one row per line ("Shop 30"). A number that only stands somewhere in a sentence is not recorded: the person is asked "Did you mean 42?" and answers "yes" or with the number alone ([how Ziffr reads a number](../user-guide/04-connecting.md#how-ziffr-reads-a-number-you-send)). The Metric's In-period Aggregation, Locks and Approvals apply, and the person gets a short email saying what became of it. If the Metric does not take values by email, they get their form link instead.
-- **To a question or task:** the reply lands in the Thread. A line `Correction: 1234` proposes a Correction; its number is read in the Workspace's Number Style, a currency or percent sign may stand beside it. A `Correction:` line that gives no number that reads one way proposes nothing: the reply is posted as words, approves and confirms nothing, and the person is told how to write it.
+- **To a question or task:** the reply lands in the Thread. A line `Correction: 1234` proposes a Correction; its number is read in the Workspace's Number Style, a currency or percent sign may stand beside it. The same word in another Answer Language ("Korrektur:") counts. A line that starts with it and gives no number that reads one way proposes nothing: the reply is posted as words, approves and confirms nothing, and the person is told how to write it.
 - **What is ignored:** quoted text and signatures are left out. Ziffr also ignores:
   - replies from another address than the one the email went to;
   - auto-replies;
