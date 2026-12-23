@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Actor, type FeedActor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
+import { askForMissingValues } from "@ziffr/core/questions";
 import { addFeedToMetric, createFeed, submitFeedObservations } from "@ziffr/core/feeds";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { createHierarchy, getHierarchy, previewHierarchy } from "./hierarchies";
@@ -48,6 +49,14 @@ describe("the value file", () => {
     await expect(valueFileTemplate(other, hierarchy)).rejects.toThrow("That Hierarchy was not found.");
     await expect(previewValueFile(other, { hierarchyId: hierarchy, file: csv("Germany,Revenue,2026-03,1") })).rejects.toThrow("That Hierarchy was not found.");
     await expect(previewValueFile(owner, { hierarchyId: hierarchy, file: "a,b\n1,2" })).rejects.toThrow("columns Item, Number");
+  });
+
+  it("asks a person who looks after several cells in one request", async () => {
+    const lead = await ws.person("member", { email: `lead-${ws.id.slice(0, 8)}@ziffr.invalid` });
+    for (const item of ["Germany", "Austria"]) await ws.token((await cell(item)).id, lead);
+    expect(await askForMissingValues(owner)).toMatchObject({ stopped: 0 });
+    const { data } = await db().from("deliveries").select("combined").eq("workspace_id", ws.id).eq("recipient_id", lead).throwOnError();
+    expect(data).toEqual([{ combined: true }]);
   });
 
   it("takes a Feed's figures for a leaf and an upper item's own figure", async () => {
