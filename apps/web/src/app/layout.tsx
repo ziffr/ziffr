@@ -254,7 +254,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
         ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} boxed={upgrade?.kind === "trial"} />
-        : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} />)}
+        : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} keeps={trial.keeps} />)}
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} remindedOnHome={Boolean(reminder)} />}
       <SetupReminder reminder={reminder} />

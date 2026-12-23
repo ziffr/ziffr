@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { PASTED_VALUES_PER_DAY, PASTED_VALUES_PER_DAY_IN_DEMO, pastedValueIds, pasteMetrics, pasteReasons, previewValues, recordPastedValues, type PasteReport, type PasteRow } from "./paste-values";
+import { undoOffers } from "./undo-offer";
 import { sourcesView } from "./page-data";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
@@ -409,4 +410,25 @@ describe("reasons for the Metric picker", () => {
     for (let i = 0; i < 7; i++) { const m = await w.metric(sara, { name: `Many ${i}`, sources: ["api"] }); await w.share(m.id, ann); }
     expect(await pasteReasons(as, "many")).toHaveLength(5);
   });
+});
+
+it("writes nothing when the same values are pasted again, so the first Undo stays; a changed one is still recorded", async () => {
+  const w = await ws();
+  const sara = await w.person("owner");
+  const m = await w.metric(sara, { name: "Signups" });
+  await w.token(m.id, sara);
+  const text = (last: number) => [3, 2, 1].map((n) => `Signups\t${cell(ago(n))}\t${n === 1 ? last : n}`).join("\n");
+  ok(await recordPastedValues(w.actor(sara), { text: text(1) }, quiet()));
+  const first = await undoOffers(w.actor(sara), m.id);
+  expect(first).toHaveLength(3);
+
+  const preview = ok(await previewValues(w.actor(sara), { text: text(1) }));
+  expect(preview.counts).toMatchObject({ unchanged: 3, replaces: 0 });
+  const again = ok(await recordPastedValues(w.actor(sara), { text: text(1) }, quiet()));
+  expect(again.counts).toMatchObject({ unchanged: 3, recorded: 0, replaces: 0 });
+  expect(await undoOffers(w.actor(sara), m.id)).toEqual(first);
+
+  const changed = ok(await recordPastedValues(w.actor(sara), { text: text(7) }, quiet()));
+  expect(changed.counts).toMatchObject({ unchanged: 2, replaces: 1 });
+  expect(await undoOffers(w.actor(sara), m.id)).toHaveLength(3);
 });
