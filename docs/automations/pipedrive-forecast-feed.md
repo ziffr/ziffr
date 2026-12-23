@@ -4,7 +4,13 @@ One n8n workflow that reads your Pipedrive deals every day and sends the **Close
 
 **No commit and no best case:** Pipedrive's deals have no forecast category, so a person sends those, as the Pack expects.
 
-**Tried against a real n8n and Pipedrive:** not yet. The requests are written after Pipedrive's OpenAPI description of API v2, and the workflow's code is tested against made-up answers (a month, a quarter, a salesperson, a bad figure text, pages, a second currency). The first run on your own account is therefore a trial: see [Trying it for the first time](#trying-it-for-the-first-time).
+<!-- tried:start n8n/pipedrive-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The requests are written after Pipedrive's OpenAPI description of API v2, and the workflow's code is tested against made-up answers (a month, a quarter, a salesperson, a bad figure text, pages, a second currency). The first run on your own account is therefore a trial: see [Trying it for the first time](#trying-it-for-the-first-time).
 
 | File | Direction | What it does |
 |---|---|---|

@@ -2,7 +2,13 @@
 
 A step-by-step guide for a Zap that sends a number from another system to Ziffr, through a [Feed](feeds.md). No code. For other tools, see [Connect any system to Ziffr](connect-any-system.md).
 
-**Not tried against a real Zapier account yet.** The Ziffr side comes from the API as it is built. The Zapier side comes from Zapier's help pages, read in December 2026, for the editor Zapier calls Classic Zaps. Names and menus there may differ. If you try it, please tell us what does not match.
+<!-- tried:start zapier/custom-request (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+The Ziffr side comes from the API as it is built. The Zapier side comes from Zapier's help pages, read in December 2026, for the editor Zapier calls Classic Zaps. Names and menus there may differ. If you try it, please tell us what does not match.
 
 You need to be an Owner or Admin in Ziffr, and a Zapier plan with **Webhooks by Zapier**, which the free plan does not have. Your Ziffr must be reachable from the internet.
 

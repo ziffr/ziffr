@@ -4,7 +4,13 @@ One n8n workflow that reads your Shopify shop once a month and sends three figur
 
 **Ziffr keeps a record of numbers; it does not calculate them.** The workflow does not read your orders, does not leave out test or cancelled orders, does not add up revenue and does not check currencies. It asks Shopify for figures that Shopify has already worked out, and sends them as they are. What Shopify's report counts as an order or as sales is what you get.
 
-**Tried against a real n8n and Shopify shop:** not tried against a real account yet. Until it has run, treat the numbers of the first run as unchecked and compare them with Shopify's own reports. Whoever tries it first, please say so in the pull request.
+<!-- tried:start n8n/shopify (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** Until it has run, treat the numbers of the first run as unchecked and compare them with Shopify's own reports.
 
 | File | Direction | What it does |
 |---|---|---|

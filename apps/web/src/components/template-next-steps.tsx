@@ -57,6 +57,7 @@ export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: S
           </li>
         ))}
       </ol>
+      {next.tried && <p className="text-xs text-muted-foreground">{next.tried}</p>}
       {next.watch.length > 0 && (
         <>
           <h3 className="text-xs font-medium">On the first run, watch for</h3>

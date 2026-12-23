@@ -2,7 +2,11 @@
 
 One n8n workflow that reads one Airtable table every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your Airtable and never holds your Airtable login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) and [Microsoft Excel](excel-feed.md) templates, and it is built on the same shared steps and tested by the same checks.
 
-**Tried against a real n8n and Airtable account:** the reading half, on 2026-12-11: a real Airtable base through n8n's Airtable node (8 records, German field names, a currency and a date field, an empty result), with the sending step replaced by a node that returns what it would send. The values read were the values in the table. The sending half, with a real Ziffr Feed Key, is not tried yet. Whoever tries it first, please say so in the pull request.
+<!-- tried:start n8n/airtable (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+An earlier version was tried on 2026-12-11 against a real Airtable base through n8n's Airtable node (reading half only). This version has not been. 8 records, German field names, a currency and a date field and an empty result were read, with the sending step replaced by a node that returned what it would send; the values read were the values in the table. The sending half, with a real Ziffr Feed Key, was not tried.
+
+<!-- tried:end -->
 
 | File | Direction | What it does |
 |---|---|---|

@@ -17,6 +17,7 @@ const next = {
     { text: "Open the credential `Ziffr Feed Key: Billing` and paste your Feed Key." },
     { text: `Press **Check my setup** or open https://ziffr.example/connectors/coming-in/feeds?check=${ID}.`, link: "check" as const },
   ],
+  tried: "Not yet tried against a real account. It is tested against recorded answers only.",
   watch: ["In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`."],
 };
 let host: HTMLElement; let root: Root;
@@ -32,6 +33,7 @@ describe("TemplateNextSteps", () => {
     expect(links()).toContainEqual({ text: "Open Check my setup", href: `/connectors/coming-in/feeds?check=${ID}` });
     expect(links()).toContainEqual({ text: "Make a Feed Key", href: "/connectors/coming-in/feeds" });
     expect(host.textContent).toContain("lists every Metric as ready");
+    expect(host.textContent).toContain("Not yet tried against a real account.");
     expect(host.textContent).toContain("Email me these steps");
     expect(host.innerHTML).not.toMatch(/zk_/);
   });

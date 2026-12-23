@@ -2,7 +2,13 @@
 
 One n8n workflow with everything on the Ziffr side done, so that only your own system's side is left to you: you put your system's nodes in one marked place and hand over plain rows. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it and never holds your system's login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as a program written with `@ziffr/feed-kit`. Use it when your system is not one of the other templates (Google Sheets, Excel, Stripe, HubSpot, BigQuery, Snowflake).
 
-**Tried against a real n8n:** no, not yet — owner to try. The Code nodes are tested against fixtures, the workflow itself has not been opened in n8n.
+<!-- tried:start n8n/any (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The Code nodes are tested against fixtures; the workflow itself has not been opened in n8n.
 
 | File | Direction | What it does |
 |---|---|---|
