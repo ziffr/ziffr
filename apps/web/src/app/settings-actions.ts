@@ -205,7 +205,7 @@ export async function fillMadeUpValues(metricIds: number[]) {
 }
 
 /** Removes the made-up values of the chosen Metrics. */
-export async function removeMadeUpValues(metricIds: number[]) {
+export async function removeMadeUpValues(metricIds?: number[]) {
   return attempt(async () => {
     const actor = await currentActor();
     refuseInDemo(actor, "settings-actions:removeMadeUpValues");

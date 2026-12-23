@@ -55,8 +55,10 @@ export type HoldSettings = {
   suggested: boolean;
   testers: string[];
   members: { id: string; name: string }[];
-  /** How many made-up values each Metric has. */
-  madeUp: { metricId: number; values: number }[];
+  /** How many made-up values each Metric the Owner sees has. */
+  madeUp: { metricId: number; name: string; values: number }[];
+  /** How many made-up values are in Metrics the Owner does not see: nothing else about those leaves the server. */
+  madeUpUnseen: number;
 };
 
 /** Everything an Owner needs to set the hold. */
@@ -64,7 +66,11 @@ export async function holdSettings(actor: Actor): Promise<HoldSettings> {
   await assertHoldOwner(actor);
   const [hold, stage, everyone, made] = await Promise.all([holdOf(actor.workspaceId), workspaceStage(actor), members(actor), madeUpCounts(actor.workspaceId)]);
   const ids = new Set(everyone.map((m) => m.id));
-  return { on: hold.on, suggested: stage === "build" || stage === "test", testers: hold.testers.filter((t) => ids.has(t)), members: everyone, madeUp: [...made].map(([metricId, values]) => ({ metricId, values })) };
+  // Names only of Metrics the Owner may see; asked only when there is something to name.
+  const seen = made.size ? await seenMetrics(actor) : null;
+  const madeUp = [...made].flatMap(([metricId, values]) => (seen?.has(metricId) ? [{ metricId, name: seen.get(metricId)!.name, values }] : []));
+  const madeUpUnseen = [...made].reduce((n, [metricId, values]) => n + (seen?.has(metricId) ? 0 : values), 0);
+  return { on: hold.on, suggested: stage === "build" || stage === "test", testers: hold.testers.filter((t) => ids.has(t)), members: everyone, madeUp, madeUpUnseen };
 }
 
 /** Picks the testers: Members who still receive messages while the Workspace holds what goes out. */
@@ -126,10 +132,11 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
 
 /** Drops whatever still waits to be sent, so that nothing held is sent after the hold ends. */
 async function dropWaiting(workspaceId: string): Promise<void> {
-  const results = await Promise.all([
+  // Export runs first: cancelling one can queue an "export.ready" Webhook send, which must be dropped with the rest.
+  const runs = await db().from("export_runs").update({ push_state: "cancelled", push_problem: null }).eq("workspace_id", workspaceId).eq("push_state", "waiting");
+  const results = runs.error ? [runs] : await Promise.all([
     db().from("deliveries").update({ mail_state: "outbox" }).eq("workspace_id", workspaceId).eq("mail_state", "queued"),
     db().from("webhook_sends").update({ state: "dropped" }).eq("workspace_id", workspaceId).in("state", ["queued", "retrying"]),
-    db().from("export_runs").update({ push_state: "cancelled", push_problem: null }).eq("workspace_id", workspaceId).eq("push_state", "waiting"),
   ]);
   if (results.some((r) => r.error)) throw new Error("The waiting messages could not be dropped, so nothing was changed.");
 }

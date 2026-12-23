@@ -9,7 +9,7 @@ import { closedForOutsiders } from "./derived-offered";
 import { HELD_REFUSED, holdsBack } from "./held-sending";
 import { acceptInvitation, decideJoinRequest } from "./invitations";
 import { hashToken } from "./link-token";
-import { removeMadeUpValues, setHoldWhatGoesOut, setTesters, wouldBeSent } from "./held-sending-settings";
+import { holdSettings, removeMadeUpValues, setHoldWhatGoesOut, setTesters, wouldBeSent } from "./held-sending-settings";
 import { sendMail } from "./mail";
 import { createMetric } from "./metrics";
 import { makeOffer, setOfferBeyondMembers } from "./offers";
@@ -176,6 +176,30 @@ describe("a Workspace that holds what goes out", () => {
     const { data: asked } = await db().from("join_requests").insert({ workspace_id: w.id, person_id: newcomer }).select("id").single().throwOnError();
     await expect(decideJoinRequest(w.owner.actor, asked!.id as number, true)).rejects.toThrow("holding what goes out");
     expect(await wouldBeSent(w.owner.actor)).toContain("1 open invitation can be accepted again.");
+  });
+
+  it("drops the Webhook send that cancelling a waiting export run queues", async () => {
+    const w = await workspace();
+    const [webhook, exportId] = [crypto.randomUUID(), crypto.randomUUID()];
+    const ws = w.id;
+    await db().from("webhooks").insert({ id: webhook, workspace_id: ws, name: "n", url: "sealed", secret: "sealed", events: ["export.ready"] }).throwOnError();
+    await db().from("scheduled_exports").insert({ id: exportId, workspace_id: ws, name: "n", schedule: {}, schedule_time_zone: "UTC", format: "csv", webhook_id: webhook }).throwOnError();
+    await db().from("export_runs").insert({ workspace_id: ws, export_id: exportId, export_name: "n", number: 1, format: "csv", status: "ready", push_state: "waiting", expires_at: new Date(Date.now() + 86_400_000).toISOString() }).throwOnError();
+    await setHoldWhatGoesOut(w.owner.actor, true);
+    const { data } = await db().from("webhook_sends").select("state").eq("workspace_id", ws).eq("type", "export.ready").throwOnError();
+    expect(data).toEqual([{ state: "dropped" }]);
+  });
+
+  it("names to an Owner only the Metrics they see that hold made-up values, whether or not anything is held", async () => {
+    const w = await workspace();
+    const mine = (await createMetric(w.owner.actor, { name: "Mine" }, quiet)) as { id: number };
+    const theirs = (await createMetric(w.other.actor, { name: "Theirs" }, quiet)) as { id: number };
+    for (const m of [mine, theirs]) await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: "2025-01-06", value: 5, submitter_id: w.owner.actor.personId, source: "web_form", made_up: true }).throwOnError();
+    const s = await holdSettings(w.owner.actor);
+    expect(s.on).toBe(false);
+    expect(s.madeUp).toEqual([{ metricId: mine.id, name: "Mine", values: 1 }]);
+    expect(s.madeUpUnseen).toBe(1);
+    expect(await removeMadeUpValues(w.owner.actor)).toBe(2);
   });
 
   it("marks made-up values and removes them again", async () => {

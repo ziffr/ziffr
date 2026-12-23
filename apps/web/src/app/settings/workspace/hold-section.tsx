@@ -41,6 +41,8 @@ export function HoldSection({ settings, allowed, metrics }: { settings: HoldSett
     }
   });
   const madeUp = new Map(settings.madeUp.map((m) => [m.metricId, m.values]));
+  // The Metrics that can be filled, and every one that holds made-up values.
+  const listed = [...new Map([...settings.madeUp.map((m) => [m.metricId, { id: m.metricId, name: m.name }] as const), ...metrics.map((m) => [m.id, m] as const)]).values()].sort((a, b) => a.name.localeCompare(b.name));
   const ids = chosen.map(Number);
   const button = "max-md:min-h-11";
   return (
@@ -65,17 +67,20 @@ export function HoldSection({ settings, allowed, metrics }: { settings: HoldSett
           <p className="text-sm text-muted-foreground">These Members still receive messages.</p>
           <Choices items={settings.members.map((m) => ({ id: m.id, label: m.name }))} picked={testers} onChange={setPicked} />
           <Button className={`${button} self-start`} disabled={pending} onClick={() => run(async () => { unwrap(await setTesters(testers)); toast.success("Testers saved."); })}>Save testers</Button>
-          {(metrics.length > 0 || madeUp.size > 0) && (
-            <>
-              <h3 className="text-sm font-semibold">Made-up numbers</h3>
-              <p className="text-sm text-muted-foreground">Fill the past periods that have no value with made-up ones, to try things out. They are marked as made up.</p>
-              <Choices items={metrics.map((m) => ({ id: String(m.id), label: madeUp.has(m.id) ? `${m.name} (${madeUp.get(m.id)} made up)` : m.name }))} picked={chosen} onChange={setChosen} />
-              <div className="flex flex-wrap gap-2">
-                <Button className={button} disabled={pending || !chosen.length} onClick={() => run(async () => { const n = unwrap(await fillMadeUpValues(ids)); toast.success(`${n} made-up values added.`); setChosen([]); })}>Fill with made-up numbers</Button>
-                <Button variant="outline" className={button} disabled={pending || !ids.some((id) => madeUp.has(id))} onClick={() => run(async () => { const n = unwrap(await removeMadeUpValues(ids)); toast.success(`${n} made-up values removed.`); setChosen([]); })}>Remove made-up numbers</Button>
-              </div>
-            </>
-          )}
+        </>
+      )}
+      {/* Whatever the plan or the hold: what was made up can always be taken out again. */}
+      {(listed.length > 0 || settings.madeUpUnseen > 0) && (
+        <>
+          <h3 className="text-sm font-semibold">Made-up numbers</h3>
+          <p className="text-sm text-muted-foreground">{settings.on && allowed ? "Fill the past periods that have no value with made-up ones, to try things out. They are marked as made up." : "These Metrics hold made-up values. Remove the ones that should not stay."}</p>
+          <Choices items={listed.map((m) => ({ id: String(m.id), label: madeUp.has(m.id) ? `${m.name} (${madeUp.get(m.id)} made up)` : m.name }))} picked={chosen} onChange={setChosen} />
+          <div className="flex flex-wrap gap-2">
+            {settings.on && allowed && <Button className={button} disabled={pending || !chosen.length} onClick={() => run(async () => { const n = unwrap(await fillMadeUpValues(ids)); toast.success(`${n} made-up values added.`); setChosen([]); })}>Fill with made-up numbers</Button>}
+            <Button variant="outline" className={button} disabled={pending || !ids.some((id) => madeUp.has(id))} onClick={() => run(async () => { const n = unwrap(await removeMadeUpValues(ids)); toast.success(`${n} made-up values removed.`); setChosen([]); })}>Remove made-up numbers</Button>
+            {settings.madeUpUnseen > 0 && <Button variant="outline" className={button} disabled={pending} onClick={() => run(async () => { const n = unwrap(await removeMadeUpValues()); toast.success(`${n} made-up values removed.`); setChosen([]); })}>Remove all made-up numbers</Button>}
+          </div>
+          {settings.madeUpUnseen > 0 && <p className="text-sm text-muted-foreground">{settings.madeUpUnseen} made-up values are in Metrics you cannot see.</p>}
         </>
       )}
       <Dialog open={sending !== null} onOpenChange={(open) => { if (!open) setSending(null); }}>
