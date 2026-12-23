@@ -554,6 +554,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with `deleteMetricWithKey` (#1292)
 - `archiveMetrics` (usage-report.ts): the Usage page
 - `setMetricHidden` (hidden-metrics.ts): the switch is set in the app only; programs read `hidden` and never set it (spec 0119, decision 6)
+- `exportChoices` (export-choices.ts): what the Scheduled Export form offers; exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `estimateExport` (export-choices.ts): the size the form shows before saving; exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `exportScreenRules` (export-choices.ts): what the screens may offer; exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `createScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `updateScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
 - `deleteScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
