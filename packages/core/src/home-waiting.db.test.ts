@@ -5,7 +5,9 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
+import { formatValue } from "./format";
 import { approvalToConfirm, giveAll, giveAllFields } from "./home-waiting";
+import { postReply } from "./threads";
 import { approveValue } from "./workflows";
 import { workspace } from "./test/db-fixtures";
 
@@ -153,6 +155,26 @@ describe("Approve in place", () => {
     await t.state(t.ben);
     await w.value(t.m.id, "2026-10-01", 3400, t.ben);
     await expect(approvalToConfirm(w.actor(t.sara), t.id)).rejects.toThrow("A newer value came in. Open the Approval.");
+  });
+
+  it("shows the exact number, also where the question still names it rounded", async () => {
+    const w = await ws(); const t = await waiting(w, { observationId: null });
+    await w.value(t.m.id, "2026-10-01", 3.4567, t.ben);
+    await t.state(t.ben);
+    // The question as it was written before it named the exact number: rounded to what the Metric shows.
+    const asked = (n: number) => db().from("actions").update({ question: `Approve Cost for October 2026: ${formatValue({ unit: "€", unit_position: "suffix", decimals: null }, n, "en")}, unusual. Reply “approve”, or “send back:” with what to check.` }).eq("id", t.id);
+    await asked(3.4567);
+    const sum = await approvalToConfirm(w.actor(t.sara), t.id);
+    expect(sum.value).toContain("3.4567");
+    expect(sum.reason).toBe("unusual");
+    await asked(9);
+    await expect(approvalToConfirm(w.actor(t.sara), t.id)).rejects.toThrow("A newer value came in");
+  });
+
+  it("says what an approving reply did", async () => {
+    const w = await ws(); const t = await waiting(w);
+    await t.state(t.ben);
+    expect(await postReply(w.id, t.id, t.sara, "approve", null)).toMatchObject({ did: "approved", metricId: t.m.id });
   });
 
   it("tells an assignee who may not see the Metric only the summary's fields", async () => {

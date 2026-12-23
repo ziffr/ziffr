@@ -6,6 +6,7 @@
 import { takeApprovalsReply } from "./approval-digest";
 import { correctionHelp, parseReply } from "./connectors/index";
 import { db } from "./db";
+import { formatExact } from "./format";
 import { questionsSentAs } from "./note-question";
 import { takePromptReply, withoutFormLinks, type OfferChoice, type PromptReplyOutcome } from "./prompt-reply";
 import { quotedSentence } from "./quoted-words";
@@ -14,6 +15,7 @@ import { offerAnsweredAs } from "./reply-offers";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { postReply } from "./threads";
 import { personBlockedIn } from "./user-block";
+import { getMetrics } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
 
 /** How long a reply address works, in days. */
@@ -99,13 +101,16 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
       if (via.source === "mail" && !via.onPage) await via.answer("Nothing was added", "Nothing was added: your reply had no text above the quoted message.", undefined, { invites: true });
       return "empty";
     }
-    await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source },
+    const { did, metricId } = await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source },
       // A Correction that could not be read decides nothing: "approved" above it must not approve the figure it disputes.
       !unclear);
     await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
     // The person reads back what was added, their own words only (quoted-words.ts). By email it carries no reply
     // address, and like all of Ziffr's mail it is marked automatic, so two machines cannot keep each other talking.
-    const added = correction === null ? "Added to the Thread" : "Proposed as a Correction in the Thread";
+    // A Correction's answer names the number, exactly; a reply that decided the task says that, not that it was added.
+    const metric = correction === null ? undefined : (await getMetrics(d.workspace_id)).find((m) => m.id === metricId);
+    const number = correction === null ? "" : metric ? formatExact(metric, correction, await numberStyleOf(d.workspace_id)) : String(correction);
+    const added = { approved: "Approved", sent_back: "Sent back", done: "Marked done", confirmed: "Confirmed", corrected: `Corrected to ${number}`, posted: correction === null ? "Added to the Thread" : `Proposed ${number} as a Correction in the Thread` }[did];
     const words = quotedSentence(body || text);
     // The words are posted either way; a number that could not be read is said, so it is not thought to be proposed.
     if (unclear) await via.answer("No correction proposed", `${added}: ${words} ${correctionHelp(unclear)}`, undefined, { bare: true, invites: via.source === "mail" && !via.onPage });

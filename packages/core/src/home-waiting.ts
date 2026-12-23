@@ -13,7 +13,7 @@ import { addDays, format, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { yearStartOf } from "./fiscal-year";
 import { submitFormLink } from "./form-submit";
-import { formatExact } from "./format";
+import { formatExact, formatValue } from "./format";
 import { actionThread } from "./page-data";
 import { latestOfPeriod } from "./late-values";
 import { approvalQuestionForWeb } from "./approval-question";
@@ -136,24 +136,31 @@ export async function approvalToConfirm(actor: Actor, actionId: unknown): Promis
   // opened for, so that is what is shown. A newer value (a Correction, a late one) is not shown as if it were that one.
   const words = approvalQuestionForWeb(a.question);
   const head = `Approve ${t.metric.name} for ${label}: `;
+  // A question opened before it named the exact number has it rounded; it stands for the value only while it is that
+  // value rounded. The number ends at ", " or at the full stop, so "3" is not found in "3.5" or "3,5".
+  const names = (n: string) => words.startsWith(head + n) && /^($|, |\.($|\s))/.test(words.slice((head + n).length));
+  const namedIn = (v: number) => [formatExact(t.metric!, v, style), formatValue(t.metric!, v, style)].find(names);
   let value: string;
+  /** The number as the question writes it: what the reasons come after. */
+  let written: string;
   let submitterId: string | null;
   if (t.observation) {
     if (t.observation.value === null) throw refused;
     value = formatExact(t.metric, t.observation.value, style);
+    written = namedIn(t.observation.value) ?? value;
     submitterId = t.observation.submitter_id;
   } else {
     const latest = await latestOfPeriod(actor.workspaceId, t.metric.id, a.period_start);
     if (!latest || latest.value === null) throw refused;
-    const named = formatExact(t.metric, latest.value, style);
-    const after = words.startsWith(head + named) ? words.charAt((head + named).length) : "x";
-    if (!(after === "" || after === "," || after === ".")) throw new Error("A newer value came in. Open the Approval.");
-    value = named;
+    const named = namedIn(latest.value);
+    if (!named) throw new Error("A newer value came in. Open the Approval.");
+    value = formatExact(t.metric, latest.value, style);
+    written = named;
     // Whom the round is about, as `approve` names them, not whoever sent the latest value.
     submitterId = (await getState(t.metric.id, a.period_start))?.approval_for ?? latest.submitter_id;
   }
   const submitter = submitterId ? people.find((p) => p.id === submitterId)?.name ?? "Someone who left" : "A program";
   // The question reads "Approve <Metric> for <period>: <value>, <reasons>. Reply ..."; the reasons are what follows the value.
-  const rest = words.startsWith(head + value) ? words.slice((head + value).length).replace(/^,\s*/, "").replace(/\.\s*$/, "").trim() : "";
+  const rest = words.startsWith(head + written) ? words.slice((head + written).length).replace(/^,\s*/, "").replace(/\.\s*$/, "").trim() : "";
   return { metric: t.metric.name, period: label, value, submittedBy: submitter, reason: rest ? rest.slice(0, 300) : "Its Workflow asks for an Approval." };
 }

@@ -209,7 +209,7 @@ On the task's page, the Approver sees these buttons:
 
 The period's [Value Notes](10-metrics.md#value-notes) stand on the task's page, above the buttons, always as they are now; who may write one gets a link to the period's page there. The message that asks you quotes the newest one as the message leaves, cut at 300 characters, as a quotation above the link; a note written afterwards sends nothing. The Outbox keeps the message without the quotation. A note is never read as "approve" or "send back".
 
-The same works without opening Ziffr: reply "approve", or "send back:" followed by what to check, to the message on Slack or by email.
+The same works without opening Ziffr: reply "approve", or "send back:" followed by what to check, to the message on Slack or by email. Ziffr answers with what your words did ("Approved", "Sent back", "Marked done" or "Confirmed"); a proposed Correction is answered with its number.
 
 **To correct the value yourself**, propose a Correction in the task's Thread: type the right value in **Propose a correction** and reply. A Correction takes effect once the Metric Owner accepts it, and then goes through the Metric's Workflow again. A value that was waiting for Approval or sent back stays out of every number until the Workflow has passed the corrected one, also after a **Self-check** correction.
 

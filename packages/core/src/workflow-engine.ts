@@ -12,7 +12,7 @@ import { db } from "./db";
 import { takerRefusal, type ApprovalRound } from "./approval-takers";
 import { sentBackNote } from "./period-still-asked";
 import { insertSealed, openNames, openOne, openRows, sealRow } from "./sealed-columns";
-import { formatValue } from "./format";
+import { formatExact, formatValue } from "./format";
 import { normalizeMetric } from "./metric-row";
 import { deliver, deliverNotice, deliverPrompt } from "./deliveries";
 import { approvalWay } from "./approval-way";
@@ -856,7 +856,7 @@ async function requestApproval(ctx: Ctx, approver: string, submitterId: string, 
   const [data] = await insertSealed("actions", ctx.ws, [{
     metric_id: ctx.m.id, period_start: ctx.period, asker_id: asker, assignee_id: approver,
     // Without reasons the value waits because every value is approved here, not because it is unusual.
-    question: `Approve ${ctx.m.name} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}: ${formatValue(ctx.m, value, ctx.numberStyle)}${reasons.length ? `, ${reasons.join(", ")}` : ""}. Reply “approve”, or “send back:” with what to check.`,
+    question: `Approve ${ctx.m.name} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}: ${formatExact(ctx.m, value, ctx.numberStyle)}${reasons.length ? `, ${reasons.join(", ")}` : ""}. Reply “approve”, or “send back:” with what to check.`,
     kind: "task", purpose: "approval", ...round.row,
   }], "id, asker_id") as { id: number; asker_id: string }[];
   const send = async () => { if (data) await deliver({ kind: "task", actionId: data.id, senderId: data.asker_id, recipientId: approver, via: approvalWay(), source: { type: "workflow" } }); };
@@ -874,7 +874,7 @@ async function requestSelfCheck(ctx: Ctx, submitterId: string, reasons: string[]
   // The question is sealed with the Workspace Key (sealed-columns.ts), as every task's is.
   const [data] = await insertSealed("actions", ctx.ws, [{
     metric_id: ctx.m.id, period_start: ctx.period, observation_id: observationId, asker_id: submitterId, assignee_id: submitterId,
-    question: `Check your value: ${formatValue(ctx.m, value, ctx.numberStyle)} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}${reasons.length ? `, ${reasons.join(", ")}` : ""}. Is that right? Nobody else can approve it. Reply “confirm”, or “Correction: <value>”.`,
+    question: `Check your value: ${formatExact(ctx.m, value, ctx.numberStyle)} for ${periodLabel(ctx.period, ctx.m.period, ctx.yearStart)}${reasons.length ? `, ${reasons.join(", ")}` : ""}. Is that right? Nobody else can approve it. Reply “confirm”, or “Correction: <value>”.`,
     kind: "task", purpose: "self_check",
   }], "id, asker_id") as { id: number; asker_id: string }[];
   if (data) await deliver({ kind: "task", actionId: data.id, senderId: data.asker_id, recipientId: submitterId, source: { type: "workflow" } });

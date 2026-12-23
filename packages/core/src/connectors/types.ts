@@ -1,6 +1,7 @@
 // Connections (GLOSSARY: Connection): the plug-in point between Ziffr and outside systems, both ways.
 // A connector says what it can do and how a Delivery looks there. Adding Teams, Jira or SMS means
 // adding one module like these and registering it in ./index.ts. Pure: no server or React code.
+import { quotedWords } from "../quoted-words";
 import type { NumberStyle } from "../number-style";
 import { otherStyleReading, readNumber } from "../numbers";
 import type { Profile } from "../types";
@@ -108,7 +109,7 @@ export function disputedByCorrection(text: string): string | undefined {
 }
 
 /** How to write a Correction, said where its number could not be read. */
-export const correctionHelp = (said: string): string => `No correction was proposed, and nothing was approved or confirmed: “${said.slice(0, 40)}” could not be read as one number. Write the number alone on a line of its own, without thousands separators, such as “Correction: 4300”.`;
+export const correctionHelp = (said: string): string => `No correction was proposed, and nothing was approved or confirmed: ${quotedWords(said, 40)} could not be read as one number. Write the number alone on a line of its own, without thousands separators, such as “Correction: 4300”.`;
 
 const ANY = /.*/y;
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
