@@ -10,6 +10,8 @@ export function normalizeMetric(m: Metric): Metric {
   // A Retention and the confirmation waiting to start are not part of the Metric that browsers, View Links and Snapshots
   // are given: they say who confirmed what and when. The Metric page reads them through `retentionFor`.
   const rest: Metric = { ...m };
+  // A lineage id is never shown (spec 0136).
+  delete (rest as Record<string, unknown>).lineage_id;
   delete rest.retention;
   delete rest.retention_pending;
   // The cap holds the confirmation's id and counts; it is the job's alone.
