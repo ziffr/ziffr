@@ -58,7 +58,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const shortDay = (s) => Number(s.slice(8, 10)) + ' ' + MONTHS[Number(s.slice(5, 7)) - 1];
 /** The Value Note of a snapshot figure filed after the closing window (decision 3f). */
 function lateNote(daysLate, today) { return 'Approximate: filed ' + daysLate + (daysLate === 1 ? ' day' : ' days') + ' late, read as it stood on ' + shortDay(today); }
-/** Reads a figure text "name" or "name:key=value" against the template's table { name: { kind: 'range' | 'snapshot', keys?: { key: RegExp | pattern text | [allowed] } } }.
+/** Reads a figure text "name" or "name:key=value" against the template's table { name: { kind: 'range' | 'snapshot', keys?: { key: RegExp | pattern text | [allowed] }, rest?: pattern text of what follows the ":" whole, needsRest?: true } }.
  * The text is only a lookup key: an unknown name or a value the table does not allow is refused with the reason, never passed on. */
 function parseFigure(text, table) {
   const t = String(text ?? '');
@@ -68,6 +68,9 @@ function parseFigure(text, table) {
   const entry = table[name];
   const args = {};
   if (rest.length > 1) return { why: 'its figure has more than one ":"' };
+  // A figure that names one free word (spec 0130, Google Forms): `rest` is the pattern of everything after the ":", kept whole as args.rest.
+  if (rest.length === 1 && entry.rest && new RegExp(entry.rest).test(rest[0])) return { figure: { name, kind: entry.kind, args: { rest: rest[0] } } };
+  if (rest.length === 0 && entry.rest && entry.needsRest) return { why: 'the figure "' + name + '" needs a ":" and what it reads' };
   if (rest.length === 1) {
     const m = /^([a-z]+)=([a-z0-9._-]+)$/.exec(rest[0]);
     if (!m) return { why: 'the part of its figure after ":" is not key=value' };

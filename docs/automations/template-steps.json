@@ -290,6 +290,27 @@
         "An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric."
       ]
     },
+    "n8n/google-forms": {
+      "steps": [
+        "In Google Forms open your form, choose **Responses**, then **Link to Sheets**: Google keeps every answer as a row in that sheet (the tab is usually called `Form Responses 1`, the first row holds the questions, and the first column `Timestamp` is when the answer came). If the form has no sheet yet, this makes one.",
+        "In Ziffr make a Metric for each figure you want, of the period you want to see (day, week, month, quarter or year), and let the Feed fill it.",
+        "@feedKey",
+        "@import",
+        "In n8n add a credential **Google Sheets OAuth2 API** named `Google Sheets account` and choose it in **Read the form answers**. The Google account needs to read the response sheet.",
+        "Open the **Settings** node: your Ziffr address, the sheet's id (the long string in its address, between `/d/` and `/edit`), the tab name (`Form Responses 1` unless you renamed it), your time zone, and only if they differ from the defaults `periodColumn` (the question that holds the period, `Timestamp` unless a question asks the person to type one), `numberFormat` (`auto`, `us` for 1,234.5 or `european` for 1.234,5) and `dateOrder` (`month-first` for 12/05/2026 as 5 December, or `day-first`).",
+        "@headerAuth",
+        "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): `count` (how many answered), `count:<question>`, `avg:<question>`, `sum:<question>`, `min:<question>`, `max:<question>` or `share:<question>=<answer>` (the percent who gave that answer). Write the question as its header in small letters with hyphens: **Satisfaction score** is `satisfaction-score`. A figure with `=` can only be set by an Owner or Admin. The guide has a table.",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the figures with the sheet, and activate the workflow.",
+        "@check"
+      ],
+      "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
+        "The run ends green and **Send to Ziffr** shows one result for each figure. A run with nothing new ends green and sends nothing.",
+        "If the run stops with a list of headers, the `periodColumn` in **Settings** is not one of them: copy it from that list.",
+        "A line in the output of **Figures** such as \"3 answers skipped, not a period\" names the rows whose period could not be read. They are left out of every figure.",
+        "A period in which nobody answered gets no value, not 0. An answer 401 means the Feed Key is wrong, ended or revoked."
+      ]
+    },
     "n8n/any": {
       "steps": [
         "@feedKey",

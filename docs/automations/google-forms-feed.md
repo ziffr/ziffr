@@ -1,0 +1,105 @@
+# Google Forms to Ziffr (Automation Template for a Feed)
+
+One n8n workflow that reads the answers of a Google Form from its response sheet and sends them, added up for each period, to Ziffr through a [Feed](../guides/feeds.md). It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. It follows the Feed's schedule (when you get it from Ziffr, the Schedule node has the timing you set there) and fills the **last ended period** of each Metric the Feed may fill: a day, week, month, quarter or year.
+
+<!-- tried:start n8n/google-forms (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+| File | Direction | What it does |
+|---|---|---|
+| [`google-forms-feed.json`](google-forms-feed.json) | Google Forms to Ziffr | Every day (or as the Feed says): asks Ziffr which Metrics the Feed may fill and which periods hold a value, picks the ended, still empty periods, reads the response sheet (read only), adds the answers up for each period, sends one value for each Metric and period, and fails the run if Ziffr refuses one. A run with nothing to do ends quietly. |
+
+## The sheet
+
+Google Forms keeps the answers in a Google Sheet (in the form, **Responses**, **Link to Sheets**). The tab is usually called `Form Responses 1`. The first row holds the headers, the first column is `Timestamp`, and each response is one row:
+
+| Timestamp | Satisfaction score | Would you recommend us? | Visitors | Month |
+|---|---|---|---|---|
+| 12/22/2026 14:03:11 | 5 | Yes | 1.234 | November 2026 |
+| 12/22/2026 15:40:02 | 3 | No | | 11/2026 |
+| 12/23/2026 09:12:45 | 4 | Yes | 1,250 | Q4 2026 |
+
+A tick-box answer is the ticked items joined with commas, and a skipped question is an empty cell. If you made the sheet from a CSV file its tab may be called `Untitled`: use the name you see at the bottom of the sheet.
+
+## The figures
+
+The Feed tells the template which figure each Metric is. In Ziffr you set it on the Metric's Feed line as the **figure text**; it is data, never code. A figure is written in small letters only, so **a question is its header in small letters with hyphens**: `Satisfaction score` is `satisfaction-score`, `Would you recommend us?` is `would-you-recommend-us`.
+
+| Figure text | What it is for the period |
+|---|---|
+| `count` | The number of responses. |
+| `count:visitors` | The number of responses that answered that question. |
+| `avg:satisfaction-score` | The average of the numbers answered (rounded to 2 decimals). |
+| `sum:visitors` | The sum of the numbers answered. |
+| `min:visitors`, `max:visitors` | The smallest and the largest number answered. |
+| `share:would-you-recommend-us=yes` | The percent (0 to 100) of the people who answered that question who gave that answer. The answer is written in small letters too. For a tick-box question a response counts when any ticked item is that answer. |
+
+A figure with `=` narrows the Metric, so only an Owner or Admin can set it. Anything else (an unknown name, a question the sheet does not have, a text with a quote or a semicolon) is skipped with its reason in the run report and never reaches anything. If two headers become the same word once written like this, that Metric is skipped and says which two.
+
+Every response counts, even two from the same person. A period in which nobody answered gets **no value** (not 0), because Ziffr cannot tell an empty month from a wrong column.
+
+Any figure that names a question (`avg:`, `sum:`, `min:`, `max:`, `count:<question>`, `share:<question>=<answer>`) can only be set by an Owner or Admin of the Workspace, because it chooses which column of your sheet reaches a Metric. A plain `count` can be set by whoever may set figures. The run reports counts, row numbers and column names, never what a person answered.
+
+## Which period an answer belongs to
+
+An answer counts in the period of its **Timestamp**. A form can also ask the person to type the period (`2026-11`, `November 2026`): name that question in the Setting `periodColumn` and its answer decides instead. The template reads:
+
+| Written as | Read as |
+|---|---|
+| `12/22/2026 14:03:11`, `2026-12-22T14:03:11Z`, `22.12.2026 14:03:11`, `22 December 2026` | that day |
+| `12/05/2026` | 5 December, or 12 May with `dateOrder` set to `day-first`; a number above 12 settles it itself, and dots are always day first |
+| `2026-11`, `11/2026`, `11.2026`, `2026/11` | that month |
+| `November 2026`, `Nov. 2026`, `März 2026` | that month (English and German names) |
+| `Q4 2026`, `2026 Q4`, `Q4/2026`, `2026-Q4` | that calendar quarter |
+| `2026` | that year |
+| `2026-W48`, `KW 48 2026` | that ISO week (Monday to Sunday) |
+
+An answer counts for a Metric when its period lies inside the Metric's period: a month answer counts for a quarter Metric, a quarter answer does not count for a month Metric. An answer with an empty period or one that is not a period is left out of every figure and the run says so, for example "3 answers skipped, not a period (row 4: soon; ...)". If every answer is like that, the run fails with it, because the column is wrong.
+
+Numbers are read both ways: `1.234,5` and `1,234.5` (set `numberFormat` to `us` or `european` when yours is always one of them; in `auto` the last separator is the decimal one when both appear, and a single separator followed by exactly three digits is a thousands separator). Currency signs, spaces and `%` are dropped. An answer that is no number is left out of that figure.
+
+**The closing window does not apply.** The snapshot figures of the CRM templates are read when the run happens, so one filed late carries "Approximate: filed N days late". Here each answer carries its own time, so the figure of a period is exact however late it is filed and has no such note.
+
+## Set up
+
+<!-- steps:start n8n/google-forms (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Google Forms open your form, choose **Responses**, then **Link to Sheets**: Google keeps every answer as a row in that sheet (the tab is usually called `Form Responses 1`, the first row holds the questions, and the first column `Timestamp` is when the answer came). If the form has no sheet yet, this makes one.
+2. In Ziffr make a Metric for each figure you want, of the period you want to see (day, week, month, quarter or year), and let the Feed fill it.
+3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+4. In n8n choose **Workflows, Import from file** and pick `google-forms-feed.json`.
+5. In n8n add a credential **Google Sheets OAuth2 API** named `Google Sheets account` and choose it in **Read the form answers**. The Google account needs to read the response sheet.
+6. Open the **Settings** node: your Ziffr address, the sheet's id (the long string in its address, between `/d/` and `/edit`), the tab name (`Form Responses 1` unless you renamed it), your time zone, and only if they differ from the defaults `periodColumn` (the question that holds the period, `Timestamp` unless a question asks the person to type one), `numberFormat` (`auto`, `us` for 1,234.5 or `european` for 1.234,5) and `dateOrder` (`month-first` for 12/05/2026 as 5 December, or `day-first`).
+7. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+8. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): `count` (how many answered), `count:<question>`, `avg:<question>`, `sum:<question>`, `min:<question>`, `max:<question>` or `share:<question>=<answer>` (the percent who gave that answer). Write the question as its header in small letters with hyphens: **Satisfaction score** is `satisfaction-score`. A figure with `=` can only be set by an Owner or Admin. The guide has a table.
+9. Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the figures with the sheet, and activate the workflow.
+10. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
+
+On the first run, watch for:
+
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
+- The run ends green and **Send to Ziffr** shows one result for each figure. A run with nothing new ends green and sends nothing.
+- If the run stops with a list of headers, the `periodColumn` in **Settings** is not one of them: copy it from that list.
+- A line in the output of **Figures** such as "3 answers skipped, not a period" names the rows whose period could not be read. They are left out of every figure.
+- A period in which nobody answered gets no value, not 0. An answer 401 means the Feed Key is wrong, ended or revoked.
+
+<!-- steps:end -->
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ziffrUrl` | | The address you open Ziffr at. |
+| `spreadsheetId` | | The id of the response sheet. |
+| `sheetName` | `Form Responses 1` | The tab. |
+| `periodColumn` | `Timestamp` | The header of the question or column whose value is the period. |
+| `numberFormat` | `auto` | `auto`, `us` (1,234.5) or `european` (1.234,5). |
+| `dateOrder` | `month-first` | `month-first` or `day-first`, for dates such as 12/05/2026. |
+| `timeZone` | | The time zone "the last ended period" is counted in, such as `Europe/Berlin`. |
+
+## Limits
+
+The template reads at most 50,000 responses and 200 columns, and the first 200 characters of a cell; more stops the run with the reason and sends nothing (copy old responses to another tab). It never writes to the sheet, and no answer, name or address leaves n8n: only the Metric, the period and the number are sent to Ziffr.

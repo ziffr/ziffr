@@ -58,7 +58,7 @@ export async function createFeedWithSetup(actor: Actor, input: FeedSetupInput): 
     if (raw != null && typeof raw !== "string") throw new Error("A figure is text.");
     const figure = (raw ?? "").trim();
     if (figure && !FEED_FIGURE.test(figure)) throw new Error(`The figure for “${metric.name}” is 1 to 80 characters: small letters, digits and : = . _ - only.`);
-    if (figure && figureNarrows(figure) && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only an Admin can choose a figure for one person.");
+    if (figure && figureNarrows(figure) && actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only an Admin can choose a figure that names a person or a question.");
     steps.push({ metricId: ids[i], name: String(metric.name), figure });
   }
   const schedule = input?.schedule ? { schedule: cleanFeedSchedule(input.schedule.schedule), timeZone: input.schedule.timeZone == null || input.schedule.timeZone === "" ? null : String(input.schedule.timeZone) } : null;

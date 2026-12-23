@@ -17,7 +17,7 @@ import { yearStartFor } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
 import type { Metric } from "./types";
-import { holdOutsideRange, recheckHeldForecasts } from "./forecast-values";
+import { holdOutsideRange, reassignOwnForecastTasks, recheckHeldForecasts } from "./forecast-values";
 
 /** What the write step passes to the database: hold the period (the sealed note, who sent it), or say the value fits. */
 export type RangeCheck = { hold: { approval_for: string | null; note: string } | null; fits: boolean };
@@ -272,7 +272,7 @@ export async function afterRecording(ws: string, metricId: number, period: strin
 
 /** Held periods of every Metric in the Workspace without an open task get one now: someone joined a Group, or the nightly pass
  * runs. Only periods of the range hold are read; a failure for one Metric never stops the others. Returns how many tasks it made. */
-export async function recheckWorkspaceHeld(ws: string): Promise<number> {
+export async function recheckWorkspaceHeld(ws: string, asOf?: string): Promise<number> {
   let made = 0;
   // Only periods with no task are looked at (one that has a task needs nothing), paged by Metric id so a long list of
   // already-asked periods can never keep the rest from being read.
@@ -285,7 +285,8 @@ export async function recheckWorkspaceHeld(ws: string): Promise<number> {
     after = Math.max(...data.map((r) => Number(r.metric_id)));
     if (data.length < RECHECK_PAGE) break;
   }
-  await holdOutsideRange(ws).catch((e) => console.error("Forecasts could not be judged:", e instanceof Error ? e.message : e));
+  await holdOutsideRange(ws, asOf).catch((e) => console.error("Forecasts could not be judged:", e instanceof Error ? e.message : e));
+  await reassignOwnForecastTasks(ws).catch((e) => console.error("Forecast approvals could not be reassigned:", e instanceof Error ? e.message : e));
   const { data: ahead } = await db().from("forecasts").select("metric_id").eq("workspace_id", ws).eq("held", true).is("approval_action_id", null).order("metric_id").limit(1000);
   for (const id of new Set((ahead ?? []).map((r) => Number(r.metric_id)))) {
     try { made += await recheckHeldForecasts(ws, id); } catch (e) { console.error("A held forecast could not be asked for approval:", e instanceof Error ? e.message : e); }

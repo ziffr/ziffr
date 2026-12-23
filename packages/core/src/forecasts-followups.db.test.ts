@@ -126,3 +126,28 @@ describe("a Contact merged into the Approver of their own forecast", () => {
     if (left!.approval_action_id !== null) expect((await db().from("actions").select("assignee_id").eq("id", left!.approval_action_id).single().throwOnError()).data!.assignee_id).not.toBe(sara);
   });
 });
+
+describe("the nightly pass", () => {
+  it("takes a task from whoever sent or entered its forecast, when the merge could not", async () => {
+    const { w, sara, m, rows, insert } = await setUp();
+    const bo = await w.person("admin");
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 100 });
+    const task = await w.action({ metric_id: m.id, period_start: next(), asker_id: bo, assignee_id: sara, kind: "task", purpose: "approval" });
+    await insert(next(), { value: 500, entered_by: sara, held: true, approval_action_id: task });
+    await recheckWorkspaceHeld(w.id);
+    const [left] = await rows();
+    expect(left!.approval_action_id).not.toBe(task);
+    expect((await db().from("actions").select("status").eq("id", task).single().throwOnError()).data!.status).not.toBe("open");
+    if (left!.approval_action_id !== null) expect((await db().from("actions").select("assignee_id").eq("id", left!.approval_action_id).single().throwOnError()).data!.assignee_id).not.toBe(sara);
+  });
+
+  it("holds a forecast outside the Allowed range only while its period has not ended", async () => {
+    const { w, sara, m, rows, insert } = await setUp();
+    const month = periodStart(new Date(), "month", JANUARY);
+    await insert(shiftPeriod(month, "month", -1), { value: 500 });
+    await insert(month, { value: 500 });
+    await setAllowedRange(w.actor(sara), m.id, { min: 1, max: 100 });
+    await recheckWorkspaceHeld(w.id);
+    expect((await rows()).map((r) => r.held)).toEqual([false, true]);
+  });
+});

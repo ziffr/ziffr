@@ -800,6 +800,18 @@ describe("every Feed template meets the same contract", () => {
       past: "2025-10-01",
     },
     "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
+    // The Google Forms template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics (a count and an average), and the rows of the response sheet.
+    "google-forms": {
+      nodes: {
+        Settings: [{ json: { periodColumn: "REPLACE-WITH-THE-PERIOD-QUESTION-OR-LEAVE-TO-USE-Timestamp" } }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "count", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "avg", kind: "range", args: { rest: "score" } }, mode: "range" },
+        ] } }],
+        "Read the form answers": [{ json: { Timestamp: "10/03/2025 09:00:00", Score: "4" } }, { json: { Timestamp: "10/20/2025 09:00:00", Score: "5" } }],
+      },
+      past: "2025-10-01",
+    },
     // The Zoho template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, and the answers to its two questions.
     "zoho-forecast": {
       nodes: {
