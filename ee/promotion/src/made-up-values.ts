@@ -11,6 +11,7 @@ import { assertHoldOwner } from "@ziffr/core/held-sending-settings";
 import { seenMetrics } from "@ziffr/core/pack-export";
 import { periodStart, shiftPeriod } from "@ziffr/core/periods";
 import type { Metric } from "@ziffr/core/types";
+import { workspaceToday } from "@ziffr/core/workspace-clock";
 
 /** How many periods back are filled. */
 export const MADE_UP_PERIODS = 12;
@@ -36,9 +37,11 @@ export async function fillMadeUpValues(actor: Actor, metricIds: unknown, now = n
   const chosen = [...(await seenMetrics(actor)).values()].filter((m) => (metricIds as number[]).includes(m.id) && canMakeUp(m));
   if (chosen.length !== new Set(metricIds).size) throw new Error("Values cannot be made up for one of these Metrics.");
   const yearStart = await yearStartOf(actor.workspaceId);
+  // The Workspace's own day, so the newest filled period is the last one that has ended there.
+  const today = new Date(`${await workspaceToday(actor.workspaceId, now)}T00:00:00`);
   let made = 0;
   for (const metric of chosen) {
-    const current = periodStart(now, metric.period, yearStart);
+    const current = periodStart(today, metric.period, yearStart);
     const periods = Array.from({ length: MADE_UP_PERIODS }, (_, i) => shiftPeriod(current, metric.period, -(i + 1)));
     const { data, error } = await db().from("observations").select("period_start").eq("workspace_id", actor.workspaceId).eq("metric_id", metric.id).in("period_start", periods);
     if (error) throw new Error("The values could not be read.");
