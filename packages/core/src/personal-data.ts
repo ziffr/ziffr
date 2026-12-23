@@ -259,6 +259,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const itemAccess = await rows(budget, "Item Access", mine("hierarchy_access", "user_id", "id, created_at"));
   const accessGiven = await rows(budget, "Item Access given", mine("hierarchy_access", "created_by", "id, created_at"));
   const numbersMade = await rows(budget, "Hierarchy Numbers", mine("hierarchy_numbers", "created_by", "id, created_at"));
+  const rollUpsSet = await rows(budget, "Hierarchy roll-up settings", mine("hierarchy_rollups", "created_by", "number_id, from_period, created_at"), "number_id");
   const trees = await rows(budget, "Hierarchies", mine("hierarchies", "created_by", "id, name, created_at"));
   const openTrees = new Map((seesHierarchies ? await opened("hierarchies", ws, trees) ?? [] : []).map((r) => [r.id, r]));
 
@@ -333,6 +334,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
     itemAccessYouHave: itemAccess.map((a) => ({ since: a.created_at })),
     itemAccessYouGave: accessGiven.map((a) => ({ date: a.created_at })),
     hierarchyNumbersYouAdded: numbersMade.map((n) => ({ made: n.created_at })),
+    hierarchyRollUpSettingsYouMade: rollUpsSet.map((r) => ({ from: r.from_period, made: r.created_at })),
     hierarchiesYouMade: trees.map((h) => ({ ...(openTrees.get(h.id)?.name ? { name: openTrees.get(h.id)!.name } : {}), made: h.created_at })),
     powerPointFiles: files.map((f) => ({ ...(openFiles.get(f.id)?.name ? { name: openFiles.get(f.id)!.name } : {}), uploaded: f.created_at, replaced: f.updated_at })),
     accessKeys: keys.map((k) => ({ ...(sight ? { name: k.name, may: ((k.scopes ?? []) as Scope[]).map((s) => SCOPE_LABEL[s] ?? s) } : {}), kind: k.kind, created: k.created_at, expires: k.expires_on, revoked: k.revoked_at, lastUsed: k.last_used_at })),

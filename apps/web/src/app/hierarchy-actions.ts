@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
-import { addItem, attachNumber, createHierarchy, editNumber, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, type TreeInput } from "@ziffr/ee-hierarchies";
+import { addItem, attachNumber, createHierarchy, editNumber, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, setRollUp, type TreeInput } from "@ziffr/ee-hierarchies";
 
 /** What the file would make, without making anything. */
 export async function previewTree(input: TreeInput) {
@@ -64,6 +64,15 @@ export async function dropNumber(input: { hierarchyId: string; numberId: string 
 export async function bringBackNumber(input: { hierarchyId: string; numberId: string }) {
   return attempt(async () => {
     await restoreNumber(await currentActor(), input);
+    revalidatePath(`/hierarchies/${input.hierarchyId}`);
+    return { done: true };
+  });
+}
+
+/** Says from which period on which figure of a number rolls up. */
+export async function changeRollUp(input: { hierarchyId: string; numberId: string; ownCounts: boolean; from: string }) {
+  return attempt(async () => {
+    await setRollUp(await currentActor(), input);
     revalidatePath(`/hierarchies/${input.hierarchyId}`);
     return { done: true };
   });

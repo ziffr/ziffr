@@ -10,6 +10,7 @@ import { workspace } from "@ziffr/core/test/db-fixtures";
 import { createHierarchy, getHierarchy, previewHierarchy } from "./hierarchies";
 import { getMissing, remindMissing } from "./missing";
 import { attachNumber, giveItemAccess } from "./numbers";
+import { setRollUp } from "./rollup";
 import { getSums, runHierarchySums } from "./sums";
 import { ITEM_NOT_FOUND } from "./table";
 
@@ -47,6 +48,31 @@ const ask = (item: string) => ({ itemId: items.get(item)!, numberId: sales, peri
 const list = (who: Actor, item: string) => getMissing(who, ask(item), NOW);
 
 describe("the list of what is missing", () => {
+  it("still matches the count where own figures count above", async () => {
+    const tree = { name: "Rolled", from: "2026-01", file: "Item,Parent,Owner email\nTop,,\nMid,Top,\nOne,Mid,\nTwo,Mid,\nThree,Top,\n" };
+    const h = (await createHierarchy(owner, { ...tree, previewKey: (await previewHierarchy(owner, tree)).previewKey })).id;
+    const ids = new Map((await getHierarchy(owner, h)).items.map((i) => [i.name, i.id]));
+    const number = (await attachNumber(owner, { hierarchyId: h, name: "Deals", rule: "added_up", period: "month" })).id;
+    await giveItemAccess(owner, { itemId: ids.get("Top"), personId: owner.personId });
+    await setRollUp(owner, { hierarchyId: h, numberId: number, ownCounts: true, from: MARCH });
+    const mid = (await db().from("metrics").select("id").eq("hierarchy_item_id", ids.get("Mid")!).eq("hierarchy_number_id", number).single().throwOnError()).data!.id as number;
+    const code = await ws.token(mid, owner.personId!);
+    expect(await submitValue({ source: "api", sender: code, text: "7", value: { value: 7 }, period: MARCH }, { notifyCorrection: async () => {}, afterValue: async () => [] })).toMatchObject({ ok: true });
+    await runHierarchySums();
+    const top = { itemId: ids.get("Top")!, numberId: number, period: MARCH };
+    const [sum] = await getSums(owner, { numberId: number, itemIds: [top.itemId], periodStarts: [MARCH] });
+    const m = (await getMissing(owner, top, NOW))!;
+    expect([sum.countIn, sum.countOf]).toEqual([2, 3]);
+    expect(m.countOf - m.cells.length).toBe(sum.countIn);
+    expect(m.cells.map((c) => c.path)).toEqual([["Three"]]);
+    // Mid's own figure does not stand for what is below it in its own count.
+    expect((await getMissing(owner, { ...top, itemId: ids.get("Mid")! }, NOW))!.cells).toHaveLength(2);
+    // Who sees the leaves but not Mid's own figure is shown no count, and so no list.
+    await db().from("metrics").update({ owner_id: other.personId }).eq("hierarchy_number_id", number).neq("id", mid).throwOnError();
+    expect(await getMissing(other, top, NOW)).toBeNull();
+    expect(await getSums(other, { numberId: number, itemIds: [top.itemId], periodStarts: [MARCH] })).toEqual([]);
+  });
+
   it("matches the count on every level, with the path, who and when it was due", async () => {
     for (const item of ["Group", "DACH"]) {
       const [sum] = await getSums(owner, { numberId: sales, itemIds: [items.get(item)!], periodStarts: [MARCH] });

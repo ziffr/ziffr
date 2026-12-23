@@ -185,6 +185,15 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
     if (error) return "error";
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";
   }
+  // Assistant Proposals are too long to compare in the request's address: the database compares both as it writes.
+  if (table === "assistant_proposals") {
+    const result = typeof row.result === "string" ? row.result : null;
+    const { data, error } = await db().rpc("seal_assistant_proposal", {
+      p_workspace: workspaceId, p_id: key, p_args_was: String(row.args), p_args: set.args ?? String(row.args), p_result_was: result, p_result: set.result ?? result,
+    });
+    if (error) return "error";
+    return data === true ? (plainRow ? "sealed" : "moved") : "changed";
+  }
   if (table === "pack_drafts") {
     const document = String(row.document);
     const read = (column: string) => (typeof row[column] === "string" ? (row[column] as string) : null);

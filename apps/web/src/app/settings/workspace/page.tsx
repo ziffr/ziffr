@@ -8,7 +8,7 @@ import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { localTime, workspaceClock } from "@ziffr/core/workspace-clock";
 import { yearStartChoices } from "@ziffr/core/fiscal-year";
-import { workspaceAnswerLanguages, workspaceAttainmentMethod, workspaceName, workspaceNumberStyle, workspaceProfile, workspaceQuickAdd } from "@ziffr/core/workspace-settings";
+import { workspaceAnswerLanguages, workspaceAssistantsActAfterYes, workspaceAttainmentMethod, workspaceName, workspaceNumberStyle, workspaceProfile, workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { ANSWER_LANGUAGES } from "@ziffr/core/numbers";
 import { COUNTRIES, CURRENCIES } from "@ziffr/core/workspace-profile";
 import { workspaceEncrypted } from "@ziffr/core/workspace-keys";
@@ -23,6 +23,8 @@ import { AnswerLanguagesForm } from "./answer-languages";
 import { AttainmentMethodForm } from "./attainment-method";
 import { YearStartForm } from "./year-start";
 import { QuickAddForm } from "./quick-add";
+import { AssistantsActForm } from "./assistants-act";
+import { AFTER_A_YES_OFFERED } from "@ziffr/core/after-a-yes-switch";
 import { AskZiffr } from "./ask-ziffr-section";
 import { OrganisationNameForm } from "./organisation-name";
 import { organisationToRename } from "@ziffr/core/organisations";
@@ -53,6 +55,8 @@ export default async function WorkspaceSettingsPage() {
   // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
   if (actor.role === "guest") redirect("/metrics");
   const [name, time, profile, demo, year, numbers, answers, attainment, quiet, encrypted, quickAdd] = await Promise.all([workspaceName(actor), workspaceClock(actor), workspaceProfile(actor), isDemo(), yearStartChoices(actor), workspaceNumberStyle(actor), workspaceAnswerLanguages(actor), workspaceAttainmentMethod(actor), quietHours(actor), workspaceEncrypted(actor), workspaceQuickAdd(actor)]);
+  // Offered only once hold, notice and undo exist (spec 0134); the demo connects no assistants.
+  const actsAfterYes = AFTER_A_YES_OFFERED && !demo ? await workspaceAssistantsActAfterYes(actor) : null;
   // The default Retention is for Owners and Admins to read, and for Owners to set (spec 0033); everyone else sees no section.
   const retention = actor.role === "owner" || actor.role === "admin" ? await defaultRetention(actor) : null;
   // The limits Owners and Admins may lower for the Workspace (ticket #518); the demo shows none.
@@ -99,6 +103,7 @@ export default async function WorkspaceSettingsPage() {
         <AttainmentMethodForm method={attainment} canEdit={canEdit} />
         {/* Nobody sends a value unasked in the demo, so it shows no switch for it. */}
         {!demo && <QuickAddForm on={quickAdd} canEdit={canEdit} />}
+        {actsAfterYes !== null && <AssistantsActForm on={actsAfterYes} canEdit={canEdit} />}
         {/* Ask Ziffr (spec 0119): the Owner's or Admin's own Model Key, caps and usage; a Member's page carries nothing of it. */}
         {!demo && <AskZiffr actor={actor} />}
         {/* Accepts Offers (spec 0088): Owners change it, Admins read it; shown only where Offers are switched on, which they
