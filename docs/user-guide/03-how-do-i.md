@@ -93,4 +93,4 @@ Here you find where each task is explained. Use it when you know what you want t
 | Take my data with me | [Workspace Export](25-workspace-settings.md#workspace-export), [Download my data](28-your-settings.md#download-my-data) |
 | Move to another Installation | [Moving to another Installation](30-moving-to-another-installation.md) |
 | Run the server | [Self-hosting](../guides/self-hosting.md) |
-| Use or publish Starter Kits | [Marketplace guide](../guides/marketplace-guide.md) |
+| Find, share or contribute Starter Kits | [Marketplace guide](../guides/marketplace-guide.md) |

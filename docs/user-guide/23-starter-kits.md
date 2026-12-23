@@ -3,7 +3,7 @@
 <!-- covers: packages/core/src/pack*.ts; terms: Starter Kit, Slot, Placeholder -->
 # Starter Kits
 
-A **Starter Kit** is a file of ready-made things for a Workspace: Metric Catalog entries, Dashboard and Deck Templates, Workflow Templates, View Designs, Analysis Recipes and Themes, and no code. Here you set one up to get a working dashboard, deck and Workflow in a few minutes, or make your own to give to other people.
+A **Starter Kit** is a file of ready-made things for a Workspace: Metric Catalog entries, Dashboard and Deck Templates, Workflow Templates, View Designs, Analysis Recipes and Themes, and no code. Here you set one up to get a working dashboard, deck and Workflow in a few minutes, or make your own to give to other people. What the Starter Kits are changes over time: each one's preview and guide say what is in it. The [Marketplace guide](../guides/marketplace-guide.md) explains the kinds there are and how to share one.
 
 Open **Starter Kits** in the sidebar's **Workspace** group, between **Connections** and **Settings**. On a phone it is in the Workspace part of **More**.
 
@@ -31,13 +31,13 @@ Owners and Admins are also led here from empty pages: an empty Dashboards, Metri
 
 This sets up a Starter Kit one question at a time. Owners and Admins can do it. Nothing is made and nobody is asked before you press the last button. The one exception is a Starter Kit from a file, which is installed on its preview.
 
-For example, Sara Lindqvist, founder of Northwind, sets up the **Sales forecast** for her weekly forecast meeting:
+For example, Sara Lindqvist, founder of Northwind, sets up a Starter Kit for her weekly sales meeting. Which questions come up depends on the Starter Kit.
 
-1. Open **Starter Kits**. Under **Find a Starter Kit**, find **Sales forecast** and choose **Use this Starter Kit**.
+1. Open **Starter Kits**. Under **Find a Starter Kit**, find the one you want and choose **Use this Starter Kit**.
 2. Look at the preview: the name, a sentence about it, its first dashboard with Sample Data, what happens and what to have ready. Choose **Use this Starter Kit** again.
-3. List your salespeople, one line each: a name and email address, or someone already here. **+ Add another** adds a line, or paste a list.
-4. Say who the sales lead is: **I do**, **Someone already here**, or **Someone else** by name and email address.
-5. Where asked, enter each salesperson's quota, or choose **Add later**.
+3. Where it asks for a list, such as your salespeople, give one line each: a name and email address, or someone already here. **+ Add another** adds a line, or paste a list.
+4. Where it asks who takes a place, such as who approves, choose **I do**, **Someone already here**, or **Someone else** by name and email address.
+5. Where it asks a number, such as a quota, enter it or choose **Add later**.
 6. Where asked where the numbers come from, choose whether people type them or your system or a spreadsheet sends them.
 7. On **Ready to start?** check who does what, who is asked and when, what is made and the proposed Shares.
 8. Choose **Set it up**, or **Set up and ask {name}** where you may ask people.
@@ -69,7 +69,7 @@ Rules that apply to every set-up:
 
 **The Theme.** A dashboard made by a set-up takes the Theme that the Starter Kit's decks name. If they name none, or different ones, it follows the team default. Dashboards you already have keep their look. A Theme that shows the Starter Kit's logo shows it when the dashboard is presented or opened from a View Link. A Theme that shows the Starter Kit author's logo is not applied by itself: choose it in the dashboard's theme picker, which asks first. You can change the Theme there at any time.
 
-**Later,** on the installed Starter Kit (its main button, or under **More**), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them**, **Add a** line, set the numbers for a new quarter (in the Sales forecast, **Set quotas for a new quarter**), **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
+**Later,** on the installed Starter Kit (its main button, or under **More**), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them**, **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
 
 ### To finish, do this
 
@@ -94,33 +94,23 @@ It fills the Metrics your set-ups made, a few at a time, and says how far it is.
 - **A Metric with a Submitter** keeps its latest two periods empty (the last ended and the running one), so you can try the Workflow with **Run today's steps now**. A period already asked for is left alone, and an open request to follow it up is closed.
 - **A Metric with no Submitter** is filled up to the period that ended last; the running period stays empty. Where it follows a Workflow, that last value counts as through it (published, and locked where the Workflow locks). To send such a figure yourself, [add a Submitter](12-managing-metrics.md#adding-and-removing-a-person) before you fill.
 - Made-up numbers start no Approval, task or message.
-- In Ziffr's own Starter Kits the numbers belong together: a part is never more than its whole. In the [Sales forecast](#the-sales-forecast-starter-kit), Closed this quarter grows through the quarter and starts again, Closed is never above Commit nor Commit above Best case, open deals of the Best case are in the Pipeline value, and some salespeople are above quota and some below.
-- **Targets:** a Metric where higher or lower is better gets a Target Series for the previous and the current Fiscal Year. In the Sales forecast only Commit gets targets (the quota, the same every week of a quarter). A quota you set stays and gives the other weeks of that quarter the same one. A Metric with a Target Range or a Target Series keeps it, and a period that has a value or target keeps it. Calculated Metrics and Totals keep their Target Range as their only target.
+- In Ziffr's own Starter Kits the numbers belong together: a part is never more than its whole.
+- **Targets:** a Metric where higher or lower is better gets a Target Series for the previous and the current Fiscal Year. A target you typed at set-up stays and gives the other periods of its time span the same one. A Metric with a Target Range or a Target Series keeps it, and a period that has a value or target keeps it. Calculated Metrics and Totals keep their Target Range as their only target.
 - Nothing already there is replaced. Calculated Metrics and Totals work themselves out. No Metric gets a Breakdown.
 
 ## Ziffr's own Starter Kits
 
-While the Marketplace connection is off, **Find a Starter Kit** lists fourteen Starter Kits that come with your version of Ziffr. Nothing is downloaded and nothing leaves your server, also on a self-hosted Installation with no Marketplace. The most common kinds of work come first.
+While the Marketplace connection is off, **Find a Starter Kit** lists the Starter Kits that come with your version of Ziffr. Nothing is downloaded and nothing leaves your server, also on a self-hosted Installation with no Marketplace. The most common kinds of work come first.
 
 1. Look at a card: its name, one sentence, a small picture of its first dashboard and first slide, some of its Metrics (not on a phone) and how many Metrics, dashboards, decks and Workflows it brings.
 2. Open **What's inside** for the full description, the other counts, the version and whether only an Owner can install it.
 3. Choose **Use this Starter Kit** to see it and [set it up](#use-this-starter-kit). **Finish later** leads back and installs nothing.
 
-A Starter Kit that holds a Theme, such as SaaS metrics, Board meeting deck and Sales forecast, needs an Owner. An installed one shows its version instead of a preview. These need no confirmation about where they came from, and the Audit Log says they were installed from Ziffr's own Starter Kits.
+A Starter Kit that holds a Theme needs an Owner. An installed one shows its version instead of a preview. These need no confirmation about where they came from, and the Audit Log says they were installed from Ziffr's own Starter Kits.
 
 A Starter Kit with nothing to set up offers **Preview with Sample Data** instead. It opens beside the list (on a phone over the whole screen); **Back to the list**, the close button or Escape close it without adding anything.
 
-| Starter Kit | For |
-| --- | --- |
-| **Sales forecast** | The weekly forecast meeting, see [below](#the-sales-forecast-starter-kit) |
-| **Board meeting deck** | A quarterly board meeting |
-| **Finance**, **Sales**, **People and HR**, **Customer support**, **Operations and fulfilment** | The functions of a business |
-| **SaaS metrics** | The fullest: 13 Metrics with Tags, a monthly report, a quarterly board deck, two close Workflows, an Analysis Recipe and a Theme with its logo. **Choose parts yourself** makes its Metrics, the monthly dashboard and a close Workflow in one go; start its decks with **From a Deck Template** |
-| **Online shop**, **Agency or freelancer**, **Sports club** | Their kind of business |
-| **GitHub repository** | A repository's numbers, see [below](#the-github-repository-starter-kit) |
-| **Workspace usage** and **Ziffr operations** | Ziffr's own figures. Both can be [set up with one button](26-members-and-access.md#your-usage-as-metrics). Ziffr operations is for Installation Admins only |
-
-Each brings its Metrics, a dashboard or deck and a Workflow, and names the ready n8n templates that can fill them. Their files are also in the `packs` folder of Ziffr's code. [First Steps](02-getting-started.md#a-ready-made-set-or-a-single-number) offers them to someone who makes a Workspace.
+Their files are also in the `packs` folder of Ziffr's code. [First Steps](02-getting-started.md#a-ready-made-set-or-a-single-number) offers them to someone who makes a Workspace. Those for usage figures can also be [set up with one button](26-members-and-access.md#your-usage-as-metrics).
 
 The preview of a Starter Kit shows, from the top:
 
@@ -147,8 +137,8 @@ What the page shows:
 | Part of the list | What is there |
 | --- | --- |
 | **Suggested for you** | Up to three cards that fit your [Workspace Profile](25-workspace-settings.md) and the Business Functions of those who manage the Workspace, each with the reason, such as **Matches your industry** |
-| **Good to start with** | Where nothing is suggested: Sales forecast, Board meeting deck and Finance, as far as the Marketplace lists them and your Workspace does not have them. Suggestions leave out installed ones |
-| **More Starter Kits** (**All Starter Kits** where there is no card) | Every other one, newest first, with Workspace usage and Ziffr operations at the end. With Starter Kits from others, it splits into **From Ziffr** and **Community**. None is listed twice |
+| **Good to start with** | Where nothing is suggested: a few of Ziffr's own, as far as the Marketplace lists them and your Workspace does not have them. Suggestions leave out installed ones |
+| **More Starter Kits** (**All Starter Kits** where there is no card) | Every other one, newest first, with Ziffr's usage figure Starter Kits at the end. With Starter Kits from others, it splits into **From Ziffr** and **Community**. None is listed twice |
 
 A click anywhere on a card or line opens its page. The newest Starter Kits are there as soon as the page opens. While you search or filter, they show as lines only, with their Business Function.
 
@@ -269,7 +259,7 @@ Rules for the result:
 - **Large sets.** One set-up makes at most 200 Metrics, checked against the Workspace's limit before anything is made. It makes them a few at a time, with dashboards and Shares last; keep the page open. If it stops, what was made stays: archive or delete what you do not want, or set up the missing lines again.
 - Afterwards everything is ordinary and yours to change. Each Metric counts towards the limit and is in the Audit Log. Uninstalling deletes Ziffr's record of the set-up, and a Workspace Export leaves it out. A Metric remembers the entry it came from, as does a Metric started from an entry under **New metric** (which gets the entry's Tags; the Metric's page says if a limit kept some off).
 
-When Metrics that take values were made, the result page offers **Fill from n8n** and **Fill from Zapier** ([copy blocks](12-managing-metrics.md#who-submits) instead of a file). Each has one button per template. The n8n download covers all those Metrics, with a starter sheet naming each slug; Metrics computed from others are left out. Where the Starter Kit says which template fills which entry, the page reads for example "HR Starter Kit says Google Sheets can fill Headcount, Attrition", with the template chosen.
+When Metrics that take values were made, the result page offers **Fill from n8n** and **Fill from Zapier** ([copy blocks](12-managing-metrics.md#who-submits) instead of a file). Each has one button per template. The n8n download covers all those Metrics, with a starter sheet naming each slug; Metrics computed from others are left out. Where the Starter Kit says which template fills which entry, the page says so, with the template chosen.
 
 ## Add a line
 
@@ -289,71 +279,6 @@ Once part of a Repeat was set up, add one more salesperson or site. Sara Lindqvi
 | An open Total | Unticked: ticking puts the new numbers inside sums others can read. If a Total is opened while you look, your tick is dropped |
 
 **Left to do by hand** lists what Ziffr does not change, such as someone else's Workflow, dashboard or Total, a Workflow step that names the new person's Position, or a Share of something made before. Removing a line is not automated: archive its Metrics (for one a Total counts, you are asked up to which period it counts).
-
-## The Sales forecast Starter Kit
-
-For a team that calls its quarter every week. It is separate from the monthly **Sales** Starter Kit, and you can have both. It has the Positions **Sales lead** and **Salesperson** and a Repeat of up to 30 salespeople, and makes:
-
-| What | What it does |
-| --- | --- |
-| **Commit** and **Best case**, per salesperson | The week's two forecast calls for the quarter, won deals included. Each salesperson sends their own; the sales lead stands in. The Commit target is the quota, one per week |
-| **Closed this quarter**, **Pipeline value**, per salesperson | Won since the quarter began, and open deals that can still close in it. A CRM sends them, so nobody is asked unless you choose it |
-| **Team commit**, **Team best case**, **Team closed this quarter**, **Team pipeline value** | [Totals](12-managing-metrics.md#adding-up-metrics-a-total) over all salespeople |
-| **Quota** | [The target](12-managing-metrics.md#reading-a-target) of **Team commit**: the salespeople's Commit targets added up, unless you give the team its own |
-| **Commit gap to quota**, **Commit as share of quota** | Team commit minus quota, and as a percentage. 0 or more, and 100 % or more, cover the quota |
-| **Pipeline coverage** | Team pipeline value divided by what is still missing. 3 times means open deals are worth three times what is missing |
-| Dashboard **Weekly forecast meeting** | This week's call against quota and the change on last week, the last 13 weeks, and each salesperson's commit against quota. On a phone the call against quota comes first |
-| Workflow **Weekly sales forecast** | Asks each salesperson on Monday for the week just ended, due Tuesday with a reminder; on Wednesday the Metric Owner is told about a missing value. A change over 25 % is marked unusual. The sales lead approves each value, which is published and locked. When the week is finished, the sales lead gets the dashboard's Snapshot |
-
-That is 4 Metrics per salesperson and 8 for the team: ten salespeople make 48. All are weekly and money is in euro; change the **Unit** with **Edit details…** on each Metric's **Description** tab. Figures people send, and their sums, use last value, so a quarter view shows the quarter's latest figure.
-
-**Who sees what.** Each salesperson sees their own figures. The check proposes to share every figure with the sales lead: choose **Tick all for** them. A team figure is shown only to someone who sees [every figure it adds up](12-managing-metrics.md#who-sees-its-numbers); its owner can show it to others on its page. Sharing the dashboard **Weekly forecast meeting** shows its Metrics too, including every salesperson's Commit and quota and the team figures. The **Share** panel warns you; share only with people who may see all of that.
-
-**Set the quotas.** What set-up made begins with **Next: set the targets**, with a link to each salesperson's [Targets tab](10-metrics.md#the-targets-tab).
-
-1. Open the link and give every week of the quarter the quarter's quota (**Paste from a spreadsheet** takes the weeks in one go).
-2. Press **Save**. At the start of a new quarter, add its weeks.
-
-Targets are changed by a Commit's owner (whoever set up) and its [Editors](12-managing-metrics.md#sharing-a-metric). To let a sales lead set quotas, the owner opens each **Commit**, chooses **Share** and makes them **Editor**.
-
-**Give the team its own quota**, for example with a margin (owner or Editor of Team commit; only the owner while it is open):
-
-1. Open **Team commit** and on **Overview** find **What it adds up**.
-2. Under **Target**, choose **Its own target**.
-3. On the **Targets** tab, **Add row** for each week or **Paste from a spreadsheet** with the week and the quota.
-4. Fill every week of the quarter, past ones you still read too, and press **Save**.
-
-Quota, gap, share and coverage then use it; a week without one has none of these. The slide with the gap by salesperson still compares each salesperson with their own quota. For one quota for all weeks, use **Edit details…** on **Description** and **Target from** (it keeps no history). To go back, choose **Its Metrics’ targets added up** on **Overview**: this removes a **Target from** or **Target up to**; your weekly quotas are kept for later.
-
-**Weeks and late figures.** Each week holds the figures at the end of that week. A reply to Monday's request counts for the week just ended. The form link starts at that week while the request is unanswered, also one sent back at Approval, as Ziffr counts it to that week. You can pick the running week under **For** ([While a request waits](11-adding-values.md#while-a-request-waits)). Once a value is in, change it by signing in, choosing **Record a value** and the week. In a week across two quarters, send the figures of the quarter the week starts in.
-
-**Bring in earlier weeks.** [Paste values](11-adding-values.md#paste-values-from-a-spreadsheet) takes only Metrics you submit for, and refuses others even to their owner. So [add yourself](12-managing-metrics.md#adding-and-removing-a-person) under **Who submits** with **Ask them for the current value now** unticked, paste with **Record as history** ticked so nobody approves old weeks, then remove yourself. A team figure starts at the first week one salesperson has a value; a week has a sum once everyone counted in it has one.
-
-**Where the figures come from.**
-
-- A CRM: n8n can send **Closed this quarter** and **Pipeline value** every Monday from HubSpot, Salesforce, Pipedrive, Attio or Zoho CRM, and from HubSpot, Salesforce and Attio also Commit and Best case. Attio sends the running quarter every day and after a change. Choose **Fill from n8n** on a Metric and a forecast template, leave its team settings empty (Totals take no values) and give each salesperson a line in its **Owners** node ([what they send and when](../automations/crm-forecast-feeds.md)). CRM figures are approved like others, but a first value is not checked for being unusual. A salesperson is proposed as their Viewer (with **Choose parts yourself**, nobody is asked).
-- A spreadsheet or form: **Fill from n8n** also offers Google Sheets, Microsoft Excel and Google Forms.
-- A person: open each **Closed this quarter** and **Pipeline value**, go to **Description**, **Who submits**, **Add a person**, pick the salesperson and **Add…**.
-
-**Decks and Themes.** There are two Deck Templates named **Weekly forecast meeting**; set-up makes the one whose slides [Ziffr makes](20-decks-and-themes.md#making-a-deck). If you installed the Starter Kit earlier, update it and start the deck with **From a Deck Template**. The other was drawn for the old slide editor; started now, it makes Ziffr's own slides about the Metrics you pick, without its words and layout. Three Themes come with it, **Forecast Navy** (the default for the decks), **Forecast Coral** and **Forecast Forest**: switch a deck's **Theme** on its page.
-
-**Changes and edge cases.**
-
-- A new salesperson: [Add a line](#add-a-line), tick the team figures that count them, set their quota. **Someone who leaves:** archive their Metrics, choosing up to which week each team figure counts them.
-- A week has a team quota only when every salesperson has a target for it. A team figure has no value while one salesperson's figure is missing: someone with nothing sends 0. A calculated Metric has none while one of its inputs or quota is missing. Pipeline coverage has none when exactly the quota is closed, and is below 0 when more is closed. No Target Range is set for coverage.
-- In a Workspace of one, every value waits for your own check: change the Approve step to **Unusual values only** if that is too much.
-- The **Send Snapshot** step goes to the sales lead. To send it to others, [add them in the step](13-workflows.md#the-steps) and share the dashboard with them.
-- A set-up made with an earlier version keeps working as it is. To switch to figures per salesperson, update and set up again.
-
-## The GitHub repository Starter Kit
-
-A GitHub Action in your repository reads GitHub once a day and sends counts to your Workspace, keeping figures GitHub discards, such as traffic after 14 days. Ziffr never calls GitHub and holds no GitHub token. Release downloads are kept too. The Starter Kit cannot tick Metrics for you yet, and a traffic token is optional.
-
-It brings 31 Metrics (Popularity, Traffic, Releases, Code, Issues, Pull requests, Builds, Health), four dashboards (an overview with one or two figures for each group and three with the rest), the deck **Repository review** and the Workflow **Weekly repository snapshot**, which sends a Snapshot of the dashboard to the people you choose. Open dependency alerts are left out, because a shared dashboard would show them.
-
-The Free plan holds ten Metrics: under **Choose parts yourself**, tick for example stars, forks, views, unique visitors, clones, downloads, commits, open issues, open pull requests and merged pull requests.
-
-After set-up, **To finish, do this** tells you to make a Feed Key, store it as a repository secret, add your Ziffr's address as a variable, save the workflow file and run it once with 52 days of history. [Send a repository's numbers to Ziffr](../guides/github-feed.md) has the file and every Metric.
 
 ## Where a Starter Kit's numbers come from
 
