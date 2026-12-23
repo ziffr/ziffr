@@ -89,7 +89,7 @@ async function download(person: { personId: string }, orgId: string, options: Pa
 describe("an Organisation Export", () => {
   it("keeps the pairs of parts across Workspaces as labels, and the import gives them one new lineage id", async () => {
     const s = await organisation();
-    const ids = s.made.map((w) => w.id);
+    const ids: string[] = s.made.map((w) => w.id);
     const metricsOf = async (ws: string[]) => (await db().from("metrics").select("id, name, workspace_id, lineage_id").in("workspace_id", ws).order("name").throwOnError()).data!;
     const [beta, alpha] = await metricsOf(ids);
     expect(beta.lineage_id).not.toBe(alpha.lineage_id);
