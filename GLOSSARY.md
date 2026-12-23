@@ -1213,6 +1213,10 @@ _Avoid_: Test connection, Diagnose, Health check
 A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from small letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction. It can be set on the form that makes the Feed, with the Metrics it fills.
 _Avoid_: Mapping, field mapping, selector
 
+**Next steps**:
+The numbered list in plain words that Ziffr shows after a person downloads an Automation Template, and sends by email on request ("Email me these steps"). It holds the person's own values (the Ziffr address, the slugs of the Metrics, the name of the Feed and of its credential), what is left to do in the other tool, what to watch on the first run, a line that says honestly whether that template was ever tried against a real account, and last the link to Check my setup. It never holds a Feed Key. The words are written once, in `docs/automations/template-steps.json`, and copied into each template's guide.
+_Avoid_: Wizard, Onboarding checklist, Instructions
+
 **Feed Key**:
 An Access Key that acts for a Feed instead of a person. It can only record values for the metrics that Feed submits to, and see their descriptions and which periods already have a value, never the values themselves or the workspace's people. Owners and Admins create and revoke it.
 _Avoid_: Service account, bot token, connector key
