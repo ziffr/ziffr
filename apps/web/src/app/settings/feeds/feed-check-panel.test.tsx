@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const check = vi.fn();
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(searchNow) }));
+let searchNow = "";
 vi.mock("@/app/feed-check-actions", () => ({ checkFeedSetupAction: (...a: unknown[]) => check(...a) }));
 const { FeedCheckPanel } = await import("./feed-check-panel");
 
@@ -15,7 +17,7 @@ const KEY = `zk_${"a1b2c3d4e5f6"}_${"X".repeat(43)}`;
 const base = { feed: { id: "f", name: "CRM", updateMode: "events" }, keys: [{ name: "Nightly", prefix: "a1b2c3d4e5f6", expiresOn: "2027-01-01", state: "active", lastUsedAt: null, lastStatus: null }], pastedKey: null, lastCall: null, metrics: [{ id: 1, name: "Revenue", slug: "revenue", period: "month", figure: null, state: "not_linked", fix: "Open “Revenue”, then Who submits, and add CRM." }], more: 0, notes: [{ level: "todo", text: "Key last used: never. n8n has not reached Ziffr yet. Check the credential and the Ziffr address." }] };
 
 let host: HTMLElement; let root: Root;
-beforeEach(() => { check.mockReset(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+beforeEach(() => { searchNow = ""; check.mockReset(); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerHTML = ""; });
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const button = (name: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as HTMLButtonElement | undefined;
@@ -24,6 +26,17 @@ const type = (el: HTMLInputElement, v: string) => act(() => { Object.getOwnPrope
 async function open() { act(() => root.render(<FeedCheckPanel feedId="f" feedName="CRM" />)); await act(async () => { button("Check my setup")!.click(); }); await flush(); }
 
 describe("FeedCheckPanel", () => {
+  it("opens at once for the link of the steps (?check=<this Feed's id>), and only for this Feed", async () => {
+    check.mockResolvedValue(base);
+    searchNow = "check=other";
+    act(() => root.render(<FeedCheckPanel feedId="f" feedName="CRM" />)); await flush();
+    expect(check).not.toHaveBeenCalled();
+    searchNow = "check=f";
+    act(() => root.render(<FeedCheckPanel feedId="f" feedName="CRM" />)); await flush();
+    expect(check).toHaveBeenCalledWith("f", undefined);
+    expect(document.body.textContent).toContain("Open “Revenue”, then Who submits");
+  });
+
   it("opens with the answer: what to do for each Metric and the never-used note", async () => {
     check.mockResolvedValue(base);
     await open();

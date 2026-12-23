@@ -9,15 +9,16 @@ One Make blueprint with the Ziffr side done: a scenario that sends one number to
 <!-- steps:start make/send-values (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
 1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
-2. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
-3. In Make create a scenario, open the three dots menu and choose **Import Blueprint**, then pick `ziffr-make-send-values.blueprint.json`.
-4. Add the module that reads your system in front of the **HTTP** module. The file sends to `https://your-ziffr.example`.
-5. In the **HTTP** module put your Feed Key after `Bearer ` in the Authorization header (or keep it in a Make keychain, never in a shared scenario).
-6. In the body replace each `REPLACE-WITH-NUMBER` with the number from the module before it. The slugs in the body are `metric-slug`. Until you do, the body is not valid JSON and a run records nothing.
-7. Run the scenario once, then switch it on and choose its schedule.
+2. In Make create a scenario, open the three dots menu and choose **Import Blueprint**, then pick `ziffr-make-send-values.blueprint.json`.
+3. Add the module that reads your system in front of the **HTTP** module. The file sends to `https://your-ziffr.example`.
+4. In the **HTTP** module put your Feed Key after `Bearer ` in the Authorization header (or keep it in a Make keychain, never in a shared scenario).
+5. In the body replace each `REPLACE-WITH-NUMBER` with the number from the module before it. The slugs in the body are `metric-slug`. Until you do, the body is not valid JSON and a run records nothing.
+6. Run the scenario once, then switch it on and choose its schedule.
+7. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
 - The HTTP module answers 200 and its result lists one item for each figure.
 - In Ziffr each Metric shows its value, with the source "Feed".
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer 400 names the field that is wrong, often a number that is still `REPLACE-WITH-NUMBER`.

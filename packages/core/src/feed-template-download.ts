@@ -30,6 +30,7 @@ import { Forbidden, type Actor } from "./actor";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed } from "./feeds";
 import { editableMetric } from "./metrics";
 import { downloadFileName, nextStepsFor } from "./template-steps-data";
+import { feedCheckLink } from "./template-steps";
 import type { TemplateSteps } from "./template-steps";
 import { db } from "./db";
 import { feedScheduleOf } from "./feed-schedule";
@@ -172,8 +173,8 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const plainHttpIsLocal = (address: string) => !address.startsWith("http://") || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(address);
 
 /** The steps of a template with this download's own values in them; a template without steps is a mistake a test catches. */
-export function stepsFor(tool: "n8n" | "make" | "zapier", templateId: string, siteUrl: string, feedName: string, metrics: { slug: string }[], file: string): TemplateSteps {
-  const next = nextStepsFor(tool, templateId, { address: siteUrl, feed: feedName, slugs: metrics.map((m) => m.slug), file });
+export function stepsFor(tool: "n8n" | "make" | "zapier", templateId: string, siteUrl: string, feedName: string, metrics: { slug: string }[], file: string, feedId: string): TemplateSteps {
+  const next = nextStepsFor(tool, templateId, { address: siteUrl, feed: feedName, slugs: metrics.map((m) => m.slug), file, credential: feedCredentialName(feedName), checkLink: feedCheckLink(siteUrl, feedId) });
   if (!next) throw new Error("This template has no steps.");
   return next;
 }
@@ -274,7 +275,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug), steps: makeStartHere(feed.name) });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
     const fileName = downloadFileName("make", t.id);
-    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName), scheduleNote: null, credential: null };
+    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName, feed.id), scheduleNote: null, credential: null };
   }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
@@ -308,7 +309,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
   const fileName = downloadFileName("n8n", template.id);
-  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName), scheduleNote: schedule && noteOf(schedule), credential };
+  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id), scheduleNote: schedule && noteOf(schedule), credential };
 }
 
 /** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */
@@ -343,6 +344,6 @@ export async function zapierBlocksFor(actor: Actor, siteUrl: string, input: Feed
     data: `{ "items": [\n${entries.join(",\n")}\n] }`,
     feed, key: key && { expiresOn: key.expiresOn }, metrics: metrics.map(({ slug, name }) => ({ slug, name })),
     scheduleNote: noteOf(await feedScheduleOf(actor, feed.id)),
-    next: stepsFor("zapier", "custom-request", siteUrl, feed.name, metrics, ""),
+    next: stepsFor("zapier", "custom-request", siteUrl, feed.name, metrics, "", feed.id),
   };
 }
