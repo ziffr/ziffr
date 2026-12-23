@@ -11,8 +11,11 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { addNumber, bringBackNumber, changeItemAccess, changeNumber, dropNumber } from "@/app/hierarchy-actions";
 import { PHONE_BUTTON, PHONE_BUTTON_SM } from "@/app/setup/phone";
 import { isActionError } from "@/lib/action-error";
+import type { YearStart } from "@ziffr/core/periods";
+import { RollUpSetting } from "./rollup";
 
 type Num = { id: string; name: string; rule: "added_up" | "own"; kind: "number" | "rating"; period: string; unit: string };
+type Rolls = { changes: Record<string, { fromPeriod: string; ownCounts: boolean }[]>; today: string; yearStart: YearStart };
 type Grant = { itemId: string; personId: string | null; groupId: number | null };
 
 const RULES = { added_up: "Added up from the items below", own: "Each item's own value only" } as const;
@@ -45,7 +48,7 @@ function useChange() {
 }
 
 /** One attached number, with its change form and the question before it is removed. */
-function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string; number: Num; canChange: boolean }) {
+function NumberRow({ hierarchyId, number: n, canChange, rolls }: { hierarchyId: string; number: Num; canChange: boolean; rolls: Rolls }) {
   const [open, setOpen] = useState<"change" | "remove" | null>(null);
   const [name, setName] = useState(n.name);
   const [rule, setRule] = useState<string>(n.rule);
@@ -64,6 +67,7 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
           <Button type="button" variant="outline" className={PHONE_BUTTON_SM} aria-label={`Remove ${n.name}`} onClick={() => show(open === "remove" ? null : "remove")}>Remove</Button>
         </span>
       </div>
+      {n.rule === "added_up" && <RollUpSetting hierarchyId={hierarchyId} number={n} changes={rolls.changes[n.id] ?? []} today={rolls.today} yearStart={rolls.yearStart} canChange={canChange} />}
       {open === "change" && (
         <div className="space-y-3">
           <div className="space-y-1">
@@ -118,7 +122,7 @@ function Removed({ hierarchyId, removed, canRestore }: { hierarchyId: string; re
 }
 
 /** The numbers attached to the Hierarchy, and the form for another one. */
-export function NumbersCard({ hierarchyId, numbers, removed, canAdd }: { hierarchyId: string; numbers: Num[]; removed: { id: string; name: string }[]; canAdd: boolean }) {
+export function NumbersCard({ hierarchyId, numbers, removed, canAdd, rolls }: { hierarchyId: string; numbers: Num[]; removed: { id: string; name: string }[]; canAdd: boolean; rolls: Rolls }) {
   const [name, setName] = useState("");
   const [rule, setRule] = useState<string>("added_up");
   const [period, setPeriod] = useState<string>("month");
@@ -133,7 +137,7 @@ export function NumbersCard({ hierarchyId, numbers, removed, canAdd }: { hierarc
           ? <p className="text-sm text-muted-foreground">No numbers yet. Every item gets one of each number you add.</p>
           : (
             <ul className="divide-y text-sm">
-              {numbers.map((n) => <NumberRow key={n.id} hierarchyId={hierarchyId} number={n} canChange={canAdd} />)}
+              {numbers.map((n) => <NumberRow key={n.id} hierarchyId={hierarchyId} number={n} canChange={canAdd} rolls={rolls} />)}
             </ul>
           )}
         <Removed hierarchyId={hierarchyId} removed={removed} canRestore={canAdd && numbers.length < 10} />
