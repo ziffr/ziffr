@@ -4,7 +4,13 @@ One n8n workflow that asks Zoho CRM for deal totals every day and sends the **Cl
 
 **No commit and no best case:** Zoho CRM has no forecast category that maps to them cleanly, so a person sends those, as the Pack expects.
 
-**Tried against a real Zoho CRM:** partly. On 2026-12-22 the first run on an account in the EU data centre (API v7, COQL) failed on the query syntax. It was fixed (`Closing_Date between 'a' and 'b'` as one condition, no `COUNT(Stage)`), and then the won-deals query and the pipeline ran correctly (a pipeline of 620,000 was recorded in a test Workspace). Since then the template changed: the pipeline query no longer has a date (`Stage not in (...)` alone, all open deals as they stand), the figures come from the Feed's figure text, and the periods are the Metrics' own. **That form has not been run against a real Zoho yet**, and neither has a quarter or a figure per owner. Not yet tried over a longer time (several weeks, several currencies). A deal without an amount counts as 0; Zoho does not let one query count them, so the run does not tell you how many.
+<!-- tried:start n8n/zoho-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+An earlier version was tried on 2026-12-22 against Zoho CRM, EU data centre, API v7 (COQL). This version has not been. The first run failed on the query syntax and was fixed; then the won-deals query and the pipeline ran correctly (a pipeline of 620,000 was recorded in a test Workspace).
+
+<!-- tried:end -->
+
+**Not yet run against a real Zoho CRM:** the open-pipeline query without a date (`Stage not in (...)` alone, all open deals as they stand), the figures read from the Feed's figure text, the Metrics' own periods, a quarter and a figure per owner. Not yet tried over a longer time (several weeks, several currencies). A deal without an amount counts as 0; Zoho does not let one query count them, so the run does not tell you how many.
 
 | File | Direction | What it does |
 |---|---|---|

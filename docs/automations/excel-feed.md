@@ -2,7 +2,11 @@
 
 One n8n workflow that reads a table in an Excel workbook every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your workbook and never holds your Microsoft login; the Feed Key it sends with lives in an n8n credential. It is for numbers somebody already keeps in Excel, such as headcount, absence or the month's costs, without anyone retyping them. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) template, and it is built on the same shared steps and tested by the same checks.
 
-**Tried against a real n8n and Excel:** not yet — owner to try.
+<!-- tried:start n8n/excel (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
 
 | File | Direction | What it does |
 |---|---|---|

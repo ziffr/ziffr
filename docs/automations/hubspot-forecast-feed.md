@@ -2,7 +2,13 @@
 
 One n8n workflow that adds up your HubSpot deals every day and sends the **Closed**, **Pipeline** and, if you like, **Commit** and **Best case** figures of any Metric to Ziffr through a [Feed](../guides/feeds.md). It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. It follows the Feed's schedule (when you get it from Ziffr, the Schedule node has the timing you set there) and fills the **last ended period** of each Metric the Feed may fill: a day, week, month, quarter or year. Read [what the CRM forecast templates have in common](crm-forecast-feeds.md) for reruns and salespeople.
 
-**Tried against a real n8n and HubSpot:** not yet. Nobody has run this form. The requests are written after HubSpot's API documentation (2026-09), and the workflow's code is tested against made-up answers.
+<!-- tried:start n8n/hubspot-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The requests are written after HubSpot's API documentation (2026-09), and the workflow's code is tested against made-up answers.
 
 | File | Direction | What it does |
 |---|---|---|
