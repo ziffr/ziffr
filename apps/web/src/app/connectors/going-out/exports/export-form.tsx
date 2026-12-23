@@ -1,7 +1,8 @@
 "use client";
 // The form of a Scheduled Export (GLOSSARY: Scheduled Export; spec 0132, ticket #3520): name, Metrics and Tags, schedule, time
-// zone, format, and about how large a run will be. The core checks every field and id again.
+// zone, format, the Webhook that is told, and about how large a run will be. The core checks every field and id again.
 import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { ExportChoices, ExportEstimate } from "@ziffr/core/export-choices";
@@ -31,8 +32,11 @@ function Box({ checked, onChange, children }: { checked: boolean; onChange: (on:
   );
 }
 
+/** A Workspace Webhook as the form names it: its name and whether it gets export events, never its address. */
+export type WebhookChoice = { id: string; name: string; ready: boolean; failed: boolean };
+
 /** A new Scheduled Export, or the saved one being changed. */
-export function ExportForm({ choices, saved }: { choices: ExportChoices; saved?: ScheduledExport }) {
+export function ExportForm({ choices, webhooks, saved }: { choices: ExportChoices; webhooks: WebhookChoice[]; saved?: ScheduledExport }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const s = saved?.schedule;
@@ -40,6 +44,7 @@ export function ExportForm({ choices, saved }: { choices: ExportChoices; saved?:
   const [metricIds, setMetricIds] = useState<number[]>(saved?.metricIds ?? []);
   const [tagIds, setTagIds] = useState<string[]>(saved?.tagIds ?? []);
   const [format, setFormat] = useState<ExportFormat>(saved?.format ?? "csv");
+  const [webhookId, setWebhookId] = useState(saved?.webhookId ?? "");
   const [kind, setKind] = useState<FeedSchedule["kind"]>(s?.kind ?? "daily");
   const [time, setTime] = useState(!s || s.kind === "hourly" ? "06:00" : `${pad(s.hour)}:${pad(s.minute)}`);
   const [every, setEvery] = useState(s?.kind === "days" ? s.every : 2);
@@ -76,11 +81,12 @@ export function ExportForm({ choices, saved }: { choices: ExportChoices; saved?:
   const [hour, minute] = time.split(":").map(Number);
   const schedule: FeedSchedule =
     kind === "hourly" ? { kind } : kind === "daily" ? { kind, hour, minute } : kind === "days" ? { kind, every, hour, minute } : { kind, days, hour, minute };
+  const webhook = webhooks.find((w) => w.id === webhookId);
   const valid = name.trim() !== "" && chosen && /^\d\d:\d\d$/.test(time) && (kind !== "weekdays" || days.length > 0) && (kind !== "days" || (Number.isInteger(every) && every >= 1 && every <= 31));
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
-    const input = { name, metricIds, tagIds, schedule, timeZone: zone, format };
+    const input = { name, metricIds, tagIds, schedule, timeZone: zone, format, webhookId: webhookId || null };
     start(async () => {
       try {
         if (saved) { unwrap(await updateScheduledExport(saved.id, input)); toast.success("Saved"); }
@@ -168,6 +174,20 @@ export function ExportForm({ choices, saved }: { choices: ExportChoices; saved?:
             </div>
           </FieldSet>
         )}
+        <Field>
+          <FieldLabel htmlFor="export-webhook">Webhook</FieldLabel>
+          <NativeSelect id="export-webhook" className="w-full" value={webhookId} onChange={(e) => setWebhookId(e.target.value)}>
+            <option value="">No Webhook</option>
+            {webhooks.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </NativeSelect>
+          <p className="text-sm text-muted-foreground">It is told when a run is ready or failed: ids, counts, sizes and the address to fetch from, never a value or a name.</p>
+          {webhook && !(webhook.ready && webhook.failed) && (
+            <p className="text-sm text-destructive">
+              This Webhook does not get {webhook.ready ? "“An export failed”" : webhook.failed ? "“An export is ready”" : "export events"} yet.{" "}
+              <Link href="/settings/webhooks" className="underline underline-offset-4">Tick them in Webhooks</Link>.
+            </p>
+          )}
+        </Field>
       </SettingsSection>
     </form>
   );

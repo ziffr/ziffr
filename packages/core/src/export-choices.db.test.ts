@@ -74,6 +74,17 @@ describe("choosing what a Scheduled Export writes", () => {
     expect(await estimate()).toMatchObject({ metrics: 1, leftOut: 0, rows: 1 });
   });
 
+  it("counts an Offered Metric as the run does, however many Offers came after it", async () => {
+    const s = await offeredSetup(cleanups);
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
+    await s.offer({ beyond_members: true });
+    const newer = (await must(db().from("metrics").insert(Array.from({ length: 200 }, (_, i) => ({ slug: `later-${i}`, name: `Later ${i}`, owner_id: s.owner, workspace_id: s.src.id, unit: "", format: "number", decimals: 0, period: "month", submission_rule: "overwrite", polarity: "higher", sources: ["web_form"] }))).select("id"))) as { id: number }[];
+    await must(db().from("offers").insert(newer.map((m) => ({ source_workspace_id: s.src.id, target_workspace_id: s.target, metric_id: m.id, created_by: s.owner, beyond_members: true }))));
+    const a = s.actor(s.maker, "owner");
+    expect(await estimateExport(a, { metricIds: [s.metric.id], format: "csv" })).toMatchObject({ metrics: 1, leftOut: 0, rows: 2 });
+    expect((await exportChoices(a)).metrics.map((m) => m.id)).toContain(s.metric.id);
+  });
+
   it("counts no own value that waits for approval", async () => {
     const { w, a, shared } = await setup();
     await w.value(shared.id, "2026-09-01", 1);
