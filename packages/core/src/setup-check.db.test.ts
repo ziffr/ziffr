@@ -125,17 +125,41 @@ describe("checkSetup", () => {
       // 2025-01-06 is a Monday; a week starts on Monday also where the Workspace's week starts on Sunday.
       history: [...at("2025-01-05", "week"), ...at("2025-01-01")],
       targets: at("2025-04-30"),
-      projections: at("2027-01-13", "week"),
+      projections: at("2099-01-14", "week"),
     };
     const res = await checkSetup(s.by, file);
     expect(res.problems).toEqual([
       { path: "history[0].period", message: "2025-01-05 is not the first day of its week: write 2024-12-30." },
       { path: "targets[0].period", message: "2025-04-30 is not the first day of its quarter: write 2025-04-01." },
-      { path: "projections[0].period", message: "2027-01-13 is not the first day of its week: write 2027-01-11." },
+      { path: "projections[0].period", message: "2099-01-14 is not the first day of its week: write 2099-01-12." },
     ]);
     // The business year the file sets counts.
     const moved = await checkSetup(s.by, { format: "ziffr.setup/1", workspace: { yearStartMonth: 2 }, targets: at("2025-04-01") });
     expect(moved.problems).toEqual([{ path: "targets[0].period", message: "2025-04-01 is not the first day of its quarter: write 2025-02-01." }]);
+  });
+
+  it("refuses the days of a target or Projection that entry refuses", async () => {
+    const s = await space();
+    const there = await s.metric(s.owner, { name: "Revenue", period: "month" });
+    const at = (period: string) => ({ metric: there.slug, period, value: 1 });
+    const res = await checkSetup(s.by, { format: "ziffr.setup/1", targets: [at("1899-12-01"), at("2200-01-01"), at("2020-01-01")], projections: [at("2020-01-01"), at("2200-01-01"), at("2199-12-01")] });
+    expect(res.problems).toEqual([
+      { path: "targets[0].period", message: "1899-12-01 is not between 1900 and 2199." },
+      { path: "targets[1].period", message: "2200-01-01 is not between 1900 and 2199." },
+      { path: "projections[0].period", message: "2020-01-01 is over: a Projection is for the current period or a later one." },
+      { path: "projections[1].period", message: "2200-01-01 is not between 1900 and 2199." },
+    ]);
+  });
+
+  it("names each dashboard of the Starter Kit that is not made: a problem in the file's own Kit", async () => {
+    const s = await space();
+    const board = (key: string, name: string, suggests: string | undefined) => ({ key, template: { format: "ziffr.dashboard-template/1", name, slots: [{ label: "Visits", ...(suggests ? { suggests } : {}), multiple: true }], widgets: [{ view: "number", slots: [0], x: 0, y: 0, w: 6, h: 4 }] } });
+    const kit = { ...KIT, contents: { ...KIT.contents, dashboards: [board("one", "One", "visits"), board("two", "Two", "visits"), board("three", "Three", undefined)] } };
+    const res = await checkSetup(s.by, { ...example(), kit: { file: kit } });
+    expect(res.problems).toEqual([
+      { path: "kit.file.contents.dashboards[1]", message: "The dashboard “Two” is not made: a set-up makes one dashboard for the Metrics outside Repeats, and that is “One”." },
+      { path: "kit.file.contents.dashboards[2]", message: "The dashboard “Three” is not made: its Slots take Metrics this set-up does not make." },
+    ]);
   });
 
   it("says only the file's name for someone matched by address, in every answer", async () => {

@@ -20,13 +20,13 @@ import { checkFormula, type FormulaInput } from "./formula";
 import { countingOrganisation } from "./guest-allowance";
 import { ownerOrAdminHasOwnValue } from "./invite-gate";
 import { checkAnswerLanguages } from "./numbers/languages";
-import { periodStart, type Span, type YearStart } from "./periods";
+import { outsideSeriesDays, periodStart, projectionOver, type Span, type YearStart } from "./periods";
 import { checkPackValue } from "./pack";
 import { previewOfChecked } from "./packs";
 import { assertSetsUp, roomFor } from "./pack-setup-install";
 import { checkStartOf, contactRoom, contextOf, fileSource, startSource, type PackStartRef, type Source } from "./pack-start";
 import type { StartPlan } from "./pack-start-plan";
-import { startSelection, type StartChoices, type StartPerson } from "./pack-start-steps";
+import { fills, startSelection, type StartChoices, type StartPerson } from "./pack-start-steps";
 import { resolvePeopleAllowance } from "./people-allowance";
 import { isPracticeWorkspace } from "./practice";
 import { sendingLimit } from "./sending-limit";
@@ -157,19 +157,28 @@ function unknownAnswers(f: SetupFile, source: Source, out: Check) {
   (f.choices?.numbers ?? []).forEach((n, i) => { if (!metrics.has(n.metric)) out.problem(`choices.numbers[${i}].metric`, `“${n.metric}” is not a Metric of this Starter Kit.`); });
 }
 
-/** The guided set-up uses one Workflow of a Starter Kit for the Metrics outside Repeats and one for each Repeat: names
- * those it leaves. In the author's own Kit that is a problem; in a Kit named by reference it is only said. */
-function unusedWorkflows(f: SetupFile, source: Source, out: Check) {
+/** The guided set-up uses one Workflow and one dashboard of a Starter Kit for the Metrics outside Repeats and one for
+ * each Repeat, and no dashboard whose Slots it cannot fill: names those it leaves. In the author's own Kit that is a
+ * problem; in a Kit named by reference it is only said. */
+function unusedTemplates(f: SetupFile, source: Source, out: Check) {
   const d = source.declarations;
-  const used = startSelection(d).workflows;
-  const written = (f.kit?.file as { contents?: { workflows?: { key?: unknown }[] } } | undefined)?.contents?.workflows ?? [];
-  for (const w of d.workflows ?? []) {
-    if (used.includes(w)) continue;
-    const one = used.find((x) => x.per === w.per)!;
-    const scope = w.per === undefined ? "the Metrics outside Repeats" : `the Repeat “${d.repeats?.find((r) => r.key === w.per)?.name ?? w.per}”`;
-    const message = `The Workflow “${w.name}” is not used: a set-up uses one Workflow for ${scope}, and that is “${one.name}”.`;
+  const selection = startSelection(d);
+  const contents = (f.kit?.file as { contents?: Record<"dashboards" | "workflows", { key?: unknown }[] | undefined> } | undefined)?.contents;
+  const scope = (per: string | undefined) => (per === undefined ? "the Metrics outside Repeats" : `the Repeat “${d.repeats?.find((r) => r.key === per)?.name ?? per}”`);
+  const say = (list: "dashboards" | "workflows", key: string, message: string) => {
     if (f.kit?.ref) out.notes.push({ path: "kit.ref", message });
-    else out.problem(`kit.file.contents.workflows[${written.findIndex((x) => x.key === w.key)}]`, message);
+    else out.problem(`kit.file.contents.${list}[${(contents?.[list] ?? []).findIndex((x) => x.key === key)}]`, message);
+  };
+  for (const t of d.dashboards ?? []) {
+    if (selection.dashboards.includes(t)) continue;
+    const why = fills(t.slots, t.per, selection.entries)
+      ? `a set-up makes one dashboard for ${scope(t.per)}, and that is “${selection.dashboards.find((x) => x.per === t.per)!.name}”`
+      : "its Slots take Metrics this set-up does not make";
+    say("dashboards", t.key, `The dashboard “${t.name}” is not made: ${why}.`);
+  }
+  for (const w of d.workflows ?? []) {
+    if (selection.workflows.includes(w)) continue;
+    say("workflows", w.key, `The Workflow “${w.name}” is not used: a set-up uses one Workflow for ${scope(w.per)}, and that is “${selection.workflows.find((x) => x.per === w.per)!.name}”.`);
   }
 }
 
@@ -236,7 +245,7 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   let plan: StartPlan | null = null;
   if (source) {
     unknownAnswers(f, source, out);
-    unusedWorkflows(f, source, out);
+    unusedTemplates(f, source, out);
     plan = await checkStartOf(actor, source, startChoices(f), { asTyped: true, matchAddresses: checksPeople });
   }
   const planned = plannedMetrics(f, source, plan);
@@ -368,8 +377,18 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     firstDay(p.period, metric(p.metric, `history[${i}].metric`, p.line, true), `history[${i}].period`);
     if (p.period > clock.today) out.problem(`history[${i}].period`, "Past values only: this day has not come yet.");
   });
-  (f.targets ?? []).forEach((p, i) => firstDay(p.period, metric(p.metric, `targets[${i}].metric`, p.line), `targets[${i}].period`));
-  (f.projections ?? []).forEach((p, i) => firstDay(p.period, metric(p.metric, `projections[${i}].metric`, p.line), `projections[${i}].period`));
+  // Targets and Projections: the days entry takes (periods.ts).
+  const series = (list: "targets" | "projections") => (f[list] ?? []).forEach((p, i) => {
+    const path = `${list}[${i}].period`;
+    const period = metric(p.metric, `${list}[${i}].metric`, p.line);
+    firstDay(p.period, period, path);
+    if (outsideSeriesDays(p.period)) out.problem(path, `${p.period} is not between 1900 and 2199.`);
+    else if (list === "projections" && period !== undefined && projectionOver(p.period, clock.today, period as Span, yearStart)) {
+      out.problem(path, `${p.period} is over: a Projection is for the current period or a later one.`);
+    }
+  });
+  series("targets");
+  series("projections");
   (f.alerts ?? []).forEach((a, i) => metric(a.metric, `alerts[${i}].metric`, a.line));
   (f.hierarchies ?? []).forEach((h, i) => h.items.forEach((x, j) => (x.metrics ?? []).forEach((r, k) => metric(r, `hierarchies[${i}].items[${j}].metrics[${k}]`))));
   (f.feeds ?? []).forEach((x, i) => (x.metrics ?? []).forEach((r, k) => metric(r, `feeds[${i}].metrics[${k}]`)));
