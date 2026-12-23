@@ -165,6 +165,13 @@ describe("hubspot-forecast-feed.json (the figure table pattern, spec 0130)", () 
     expect(r.picked.skipped.map((s) => s.metric).sort()).toEqual(bad.map((_, i) => `bad${i}`));
     expect(JSON.stringify(r.q)).not.toMatch(/drop|owner=|abc|1' or|1=1/);
   });
+  it("counts a weekly closed-qtd figure since the quarter began, and a week over two quarters for the one it starts in; closed stays the week", async () => {
+    const week = (slug: string, figure?: string) => ({ slug, period: "week", current: "2026-10-05", filled: [], ...(figure === undefined ? {} : { figure }) });
+    // The week that ended is 28 September to 4 October: it belongs to the third quarter.
+    const r = await go([week("won-week", "closed"), week("qtd", "closed-qtd"), week("qtd-ana", "closed-qtd:owner=11"), week("call", "commit-qtd"), week("old")], { settings: { closedMetric: "old" } });
+    expect(by(r)).toMatchObject({ "won-week": 77, qtd: 1150.25, "qtd-ana": 150.25, old: 1150.25 });
+    expect(by(r).call).toBeGreaterThanOrEqual(1150.25);
+  });
   it("keeps the old settings as the fallback: the slugs in the Settings and the table Owners name the figure of a Metric that has none", async () => {
     const r = await go([month("closed-all"), month("closed-ana"), month("other")], { settings: { closedMetric: "closed-all" }, owners: [{ owner: "11", closed: "closed-ana" }] });
     expect(by(r)).toEqual({ "closed-all": 150.25, "closed-ana": 150.25 });
@@ -192,6 +199,21 @@ describe("hubspot-forecast-feed.json (the figure table pattern, spec 0130)", () 
     const r = await go([month("c", "closed"), month("a", "pipeline:owner=999")], { reads: empty });
     expect(by(r)).toEqual({ c: 0 });
     expect(r.notes).toMatch(/no deal of that owner.*nothing is sent/);
+  });
+});
+
+describe("quarter to date (all four CRM templates with periods)", () => {
+  const week = (slug: string, figure?: string) => ({ slug, period: "week", current: "2026-12-21", filled: [], ...(figure === undefined ? {} : { figure }) });
+  const month = (slug: string, figure?: string) => ({ slug, period: "month", current: "2026-12-01", filled: [], ...(figure === undefined ? {} : { figure }) });
+  it.each(["hubspot", "salesforce", "pipedrive", "zoho"] as const)("%s: -qtd figures and a weekly Metric of the old settings start with the quarter; all else keeps its period", async (crm) => {
+    const wf = load(crm);
+    const now = "2026-12-23T12:00:00Z";
+    const nodes: Nodes = { Settings: one({ timeZone: "UTC", closedMetric: "old-week", pipelineMetric: "", commitMetric: "", bestCaseMetric: "" }), "What is filled": one({ name: "CRM", year_start_month: 2, metrics: { items: [week("plain", "closed"), week("qtd", "closed-qtd"), week("old-week"), month("month-qtd", "closed-qtd")], next: null } }), Owners: one({ owners: [] }) };
+    const jobs = (await run(wf, "Pick periods", nodes, { at: now }))[0].json.jobs as { metric: string; from: string; to: string; figure: { name: string } }[];
+    // The year starts in February, so the quarter is November to January.
+    expect(Object.fromEntries(jobs.map((j) => [j.metric, `${j.figure.name} ${j.from} ${j.to}`]))).toEqual({
+      plain: "closed 2026-12-14 2026-12-20", qtd: "closed 2026-11-01 2026-12-20", "old-week": "closed 2026-11-01 2026-12-20", "month-qtd": "closed 2026-11-01 2026-11-30",
+    });
   });
 });
 

@@ -6,16 +6,19 @@ Five [Automation Templates](../../GLOSSARY.md) send the figures of the **Sales f
 
 ## The figures
 
-In Ziffr, each Metric says which figure it takes: on the Metric's page, under **Who submits**, the line of your Feed has the field **Figure** (the figure text, such as `closed`). Nobody opens n8n to add a Metric: add the Feed under **Who submits**, type the figure, and the next run files it. The template looks the text up in its own table of figures; a text it does not know is skipped and named in the run's report.
+In Ziffr, each Metric says which figure it takes: on the Metric's page, under **Who submits**, the line of your Feed has the field **Figure** (the figure text, such as `closed-qtd`). Nobody opens n8n to add a Metric: add the Feed under **Who submits**, type the figure, and the next run files it. The template looks the text up in its own table of figures; a text it does not know is skipped and named in the run's report.
 
 | Figure text | Figure | What is added up |
 |---|---|---|
-| `closed` | Closed this quarter | Deals won since the quarter began, up to the end of the period. |
+| `closed-qtd` | Closed this quarter | Deals won since the quarter began, up to the end of the period. A week that spans two quarters counts for the one it starts in. |
+| `closed` | Closed in the period | Deals won in the Metric's own period: that week, month or quarter only. (Attio has its own definition: see its page.) |
 | `pipeline` | Pipeline value | Open deals, those in the commit included, those won not. |
-| `commit` (HubSpot, Salesforce) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. (Attio has its own definition: see its page.) |
-| `best-case` (HubSpot, Salesforce) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. (Attio has its own definition: see its page.) |
+| `commit-qtd` (HubSpot, Salesforce) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. (Attio has its own definition: see its page.) |
+| `best-case-qtd` (HubSpot), `bestcase-qtd` (Salesforce) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. (Attio has its own definition: see its page.) |
 
-A Metric without a figure is still found by the older settings (`closedMetric`, `pipelineMetric` and so on) and the **Owners** node, so a flow you set up before keeps working. Commit and best case are off until a Metric asks for them. In the Pack, **Commit** is the call each salesperson makes. A sum from the CRM replaces that call with what the deals' categories say, so ask for it only if that is how your team calls its quarter. In the Pack, the team's figures are [Totals](../user-guide/10-metrics.md#adding-up-metrics-a-total), which take no values: give a figure only to each salesperson's Metric (see [Each salesperson's own figures](#each-salespersons-own-figures)). The calculated Metrics need nothing.
+Without `-qtd`, `commit` and `best-case` (Salesforce: `bestcase`) add the open deals to what was won in the Metric's own period only. The Pack's weekly Metrics take the figures with `-qtd`.
+
+A Metric without a figure is still found by the older settings (`closedMetric`, `pipelineMetric` and so on) and the **Owners** node, so a flow you set up before keeps working; for a weekly Metric they count closed, commit and best case quarter to date. Commit and best case are off until a Metric asks for them. In the Pack, **Commit** is the call each salesperson makes. A sum from the CRM replaces that call with what the deals' categories say, so ask for it only if that is how your team calls its quarter. In the Pack, the team's figures are [Totals](../user-guide/10-metrics.md#adding-up-metrics-a-total), which take no values: give a figure only to each salesperson's Metric (see [Each salesperson's own figures](#each-salespersons-own-figures)). The calculated Metrics need nothing.
 
 Only a Metric's slug, the period and a number are sent to Ziffr: no deal, company, contact, name or email. The CRM is only read. The figures are worked out from amounts, owner ids and, to choose what counts, each deal's state, dates, currency and forecast category. Owner ids stay in n8n and in your Feed's figure texts. **What n8n receives from the CRM can be more than the figures need:**
 
@@ -53,9 +56,9 @@ One more thing to know: if Ziffr refused a batch, it keeps that answer under the
 
 ## Each salesperson's own figures
 
-Give a salesperson's Metric a figure that names the person: `closed:owner=1234567` (their CRM user id). The first run lists the ids that have deals in its output, which is how you find one. Because a Feed Key sees every person's data, only an **Owner or Admin** can type a figure with `owner=` in it; a Metric Editor asks one of them. A figure for the whole team, such as `closed`, can be set by the Metric's owner or an Editor.
+Give a salesperson's Metric a figure that names the person: `closed-qtd:owner=1234567` (their CRM user id). The first run lists the ids that have deals in its output, which is how you find one. Because a Feed Key sees every person's data, only an **Owner or Admin** can type a figure with `owner=` in it; a Metric Editor asks one of them. A figure for the whole team, such as `closed-qtd`, can be set by the Metric's owner or an Editor.
 
-Leave the team's Metric without a figure if your team figure is added up from the salespeople's Metrics, as in the Pack: that sum then counts only the salespeople with Metrics, so deals of owners with no Metric are not in it, and the run's output lists their ids. A team Metric with the figure `closed` adds up **all** deals.
+Leave the team's Metric without a figure if your team figure is added up from the salespeople's Metrics, as in the Pack: that sum then counts only the salespeople with Metrics, so deals of owners with no Metric are not in it, and the run's output lists their ids. A team Metric with the figure `closed-qtd` adds up **all** deals.
 
 **The older way still works.** The node **Owners** holds a table, empty as shipped, in which a line maps a CRM owner to that person's Metrics by slug. A Metric that has no figure is looked up there:
 
