@@ -217,6 +217,14 @@ Members and Guests do not have the page. Who sets a limit: see the Installation 
 
 **Workspace → General** holds the Workspace's name, **About your business** (its Workspace Profile) right after it, its time, its fiscal year, its Number Style, its Answer Languages, **Quick add** and its limits. Owners and Admins change them. Everyone else sees them, with the note "Only Owners and Admins change these."
 
+### Stage
+
+A Workspace may carry a **Stage**: **Build**, **Test** or **Live**, or none, which is how every Workspace starts. It says what the Workspace is for, for example where you try a change and where the real numbers are. It is a label only: it forbids nothing and changes nothing about who sees what.
+
+Only an Owner chooses it, under **Stage** on **General**, and then chooses **Save**; everyone else reads it there. A Workspace with a Stage shows it as a small mark at the top of every page, in the Workspace switcher and, on a phone, in **More**. Giving a Stage is part of **Promotion**, which is in the Business plan and the trial; on a self-hosted Ziffr it is always there. When a plan ends, a Stage you gave stays, and you can still take it away with **No Stage**. The change shows in the Audit log.
+
+A Workspace Export carries the Stage as a label, and an import applies it where the new Workspace's plan has Promotion. The demo has no Stages.
+
 ### Name
 
 The **Workspace name** is what everyone sees in the Workspace switcher and in Invitations. Type a new one (up to 80 characters) and choose **Save**.

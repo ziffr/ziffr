@@ -278,6 +278,8 @@ export async function restoreVersion(actor: Actor, versionId: number, effects: R
       // A Version without a Font Set had none picked, so the pick is cleared; only a key Ziffr knows is written back.
       await replaceDashboard(ws, id, { name: s.name, ...(s.theme_id !== undefined ? { theme_id: s.theme_id } : {}), font_set: fontSet(s.font_set)?.key ?? null, ...(typeof s.intro === "string" ? { intro: s.intro } : {}) }, widgets.map((w) => ({
         template: w.template, metric_ids: w.metric_ids, settings: w.settings, title: w.title, x: w.x, y: w.y, w: w.w, h: w.h,
+      // The widget it was, so its pair holds (spec 0136). Versions from before lineage ids name none.
+      ...((w as { lineage_id?: unknown }).lineage_id ? { lineage_id: (w as { lineage_id?: unknown }).lineage_id } : {}),
         owner_id: d?.owner_id ?? actor.personId, dashboard_id: id, saved: false,
       })));
       break;

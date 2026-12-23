@@ -11,6 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
+import { keepLineage } from "./lineage";
 import { latestPeriodTaken } from "./forecasts";
 import { periodStart, toYearStart, type Span } from "./periods";
 import { importForecast } from "./forecast-values";
@@ -34,7 +35,8 @@ import { ensureWorkspaceKey, undoImportingWorkspace, workspaceCipher } from "./w
 import { readVerifiedWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
 import { knownTimeZone, setWorkspaceClock, workspaceClock, workspaceToday } from "./workspace-clock";
 import { setYearStart } from "./fiscal-year";
-import { setAttainmentMethod } from "./workspace-settings";
+import { featureAccess } from "./feature-access";
+import { setAttainmentMethod, setWorkspaceStage } from "./workspace-settings";
 import { STARTER_THEME } from "./standard-themes";
 import { addThemeFromFile, MAX_WORKSPACE_THEMES, setDefaultFontSet } from "./workspace-themes";
 import { createGroup, setGroupMember } from "./team";
@@ -239,6 +241,8 @@ export async function dropUpload(personId: string, job: string, path?: string): 
 
 /** What starts an import besides the file: the reader's sizes, and the confirmation of the dry-run report the person saw (a file of version 4 starts nothing without it). */
 export type ImportOptions = {
+  /** One salt for all the files of one Organisation import, so their lineage labels become the same new ids (spec 0136). Made by the server, never from a browser. */
+  lineageSalt?: string;
   limits?: WorkspaceExportReaderLimits;
   confirmation?: string;
   /** For the Organisation import only (never from a browser): the Organisation, made by the caller with the person as its Admin, the Workspace is made in. */
@@ -282,7 +286,7 @@ export async function beginImport(personId: string, job: string, path: string, o
     await dropUpload(personId, job, path);
     throw new Error(began === "busy" ? "This Ziffr is importing as many Workspaces as it does at once. Try again in a few minutes." : "The import could not be started.");
   }
-  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, hold: options.hold, checkpointEveryMs: options.checkpointEveryMs, metricLimit: options.metricLimit, selection: options.selection }) };
+  return { id: job, done: runImport(job, personId, path, options.limits ?? importLimits(), options.confirmation, { organisationId: options.organisationId, lineageSalt: options.lineageSalt, hold: options.hold, checkpointEveryMs: options.checkpointEveryMs, metricLimit: options.metricLimit, selection: options.selection }) };
 }
 
 /** Claims a place and starts the import of the file at `path` in one go (for a file that is already on disk). */
@@ -530,7 +534,7 @@ function progressWriter(id: string, run?: string) {
 }
 
 /** The whole job: check, create, write, finish, or undo and say why. Never throws: the job row says how it ended. */
-async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; hold?: boolean; checkpointEveryMs?: number; metricLimit?: number | null; selection?: ImportSelection } = {}, resume?: { workspaceId: string; checkpoint: SavedCheckpoint; digest: string; run: string }): Promise<void> {
+async function runImport(id: string, personId: string, path: string, limits: WorkspaceExportReaderLimits, confirmation?: string, into: { organisationId?: string; lineageSalt?: string; hold?: boolean; checkpointEveryMs?: number; metricLimit?: number | null; selection?: ImportSelection } = {}, resume?: { workspaceId: string; checkpoint: SavedCheckpoint; digest: string; run: string }): Promise<void> {
   const run = resume?.run ?? randomUUID();
   const job = progressWriter(id, run);
   // A heartbeat, so a long step that writes no record is not taken for a dead job.
@@ -564,7 +568,7 @@ async function runImport(id: string, personId: string, path: string, limits: Wor
     // An Organisation import's Workspaces are all or none: no checkpoint, so a stop undoes them with their siblings.
     // A narrowed import keeps no checkpoint: a resume would have to be given the very same selection.
     const keep = into.hold || into.organisationId || into.selection ? undefined : { everyMs: into.checkpointEveryMs ?? CHECKPOINT_EVERY_MS, job: id, run, resume: resume?.checkpoint };
-    const { counts, expected } = await writeImport(path, limits, personId, workspaceId, checked, job, keep);
+    const { counts, expected } = await writeImport(path, limits, personId, workspaceId, checked, job, keep, into.lineageSalt ?? id);
     // Done: the Workspace stops being marked and appears in the Owner's list, only while the job is still running (a job
     // that was ended as stopped has its Workspace undone, never opened).
     if (!(await job.mine())) throw new TakenOver();
@@ -727,6 +731,8 @@ export type WriteSource = {
   isSelf: (person: { id: string; email: string }) => boolean;
   /** Keeps everyone, once everything else is written and their plans are complete. */
   keepPeople: (actor: Actor, people: WrittenPerson[], groupOf: (label: string) => number) => Promise<void>;
+  /** What fresh lineage ids are made with (spec 0136): the same for every file of one import and for its resume. */
+  lineageSalt?: string;
   /** A resume: records up to `line` are not written again, the writer's knowledge comes from the checkpoint. */
   resume?: SavedCheckpoint;
   /** Called after a batch of values is written, with what to save; the caller decides how often to really save it. */
@@ -745,10 +751,11 @@ export type WriteSource = {
 export type Written = { figures: Map<string, { id: number; derived: boolean; count: number; sum: number; sumAbs: number; /** Values of a Rating left out (no Step, or a breakdown): the file still holds them, so the check adds them back. */ left?: { count: number; sum: number; sumAbs: number } }>; counts: ImportCounts; groups: Map<string, number>; metrics: Map<string, number>; dashboards: Map<string, number>; decks: Map<string, number>; workflows: Map<string, number> };
 
 /** An imported file's second pass: the Owner themself is who their address says; everyone else is a held invitation. */
-async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string>; report: ImportReport; plan?: ImportNarrowing }, job: ReturnType<typeof progressWriter>, keep?: { everyMs: number; job: string; run: string; resume?: SavedCheckpoint }): Promise<{ counts: ImportCounts; expected: number }> {
+async function writeImport(path: string, limits: WorkspaceExportReaderLimits, personId: string, workspaceId: string, checked: { header: HeaderRecord; totals: ReadonlySet<string>; report: ImportReport; plan?: ImportNarrowing }, job: ReturnType<typeof progressWriter>, keep?: { everyMs: number; job: string; run: string; resume?: SavedCheckpoint }, lineageSalt?: string): Promise<{ counts: ImportCounts; expected: number }> {
   const { data: me } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
   const myEmail = typeof me?.email === "string" ? me.email.trim().toLowerCase() : "";
   const written = await writeInto(personId, workspaceId, checked.header, {
+    lineageSalt,
     records: checked.plan ? narrowRecords(records(path, limits), checked.plan) : records(path, limits),
     totals: checked.totals,
     isSelf: (p) => p.email.trim().toLowerCase() === myEmail && myEmail !== "",
@@ -835,10 +842,13 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // A Font Set's key comes from the file: only one this Ziffr lists is kept, any other is left out.
   const teamFonts = fontSet(w.fontSet)?.key;
   if (teamFonts) await setDefaultFontSet(actor, teamFonts);
+  // A label only: left out where the Workspace's plan has no Promotion, rather than refusing the whole import.
+  if (w.stage !== undefined && (await featureAccess(actor, "promotion")).value === true) await setWorkspaceStage(actor, w.stage);
 
   const writeFormulas = async () => {
     for (const f of formulas.splice(0)) await writeFormula(actor, { id: f.id, name: f.name }, withSlugs(f.formula, (k) => keys.get(k) ?? "-"));
   };
+  const salt = source.lineageSalt ?? randomUUID();
   const series = new SeriesBuffer(actor);
   const values = new ValueWriter(workspaceId, source.keepSource === true, source.guard);
   const snapshot = (): SavedState => ({
@@ -919,6 +929,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         return bump("groups");
       case "theme":
         themes.set(r.id, (await addThemeFromFile(actor, r.theme, "Imported from a Workspace Export")).id);
+        await keepLineage("themes", workspaceId, themes.need(r.id), salt, r.lineage);
         return bump("themes");
       case "person": {
         // The person who writes is the Owner already: never invited, they own what the records say they owned.
@@ -938,6 +949,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const fills = r.slots.map((list) => list.map((l) => metrics.need(l).id));
         const made = await createDashboardFromBody(actor, { name: r.dashboard.name, slots: t.slots, body: { ...t.body, fontSet: r.fontSet } }, r.dashboard.name, fills, "Imported from a Workspace Export");
         dashboards.set(r.id, made);
+        await keepLineage("dashboards", workspaceId, made, salt, r.lineage);
         // The importer owns every Metric of the file here, so the same checks as a set chosen by hand pass.
         if (r.metricSet) await saveMetricSet(actor, made, r.metricSet.map((l) => metrics.need(l).id));
         return bump("dashboards");
@@ -958,6 +970,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         if (fonts) await setDeckFontSet(actor, deckId, fonts);
         await db().from("decks").update({ document: { importSeed: { template: tpl.id, fills } } }).eq("id", deckId).eq("workspace_id", workspaceId);
         decks.set(r.id, deckId);
+        await keepLineage("decks", workspaceId, deckId, salt, r.lineage);
         return bump("decks");
       }
       case "workflow": {
@@ -968,6 +981,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const config: WorkflowConfig = { ...open, steps: open.steps.map((s) => (s.type === "approve" ? { ...s, approvers: [personId] } : s)) };
         const id = await saveWorkflow(actor, null, r.workflow.name, config, { message: "Imported from a Workspace Export" });
         workflows.set(r.id, id);
+        await keepLineage("workflows", workspaceId, id, salt, r.lineage);
         for (const l of r.metrics) {
           const m = metrics.need(l);
           if (!m.derived) await setMetricWorkflow(actor, m.id, id);
@@ -1078,6 +1092,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     // The Owner owns every Metric: the file's owner is applied when that person joins (never a Guest).
     figures.set(r.id, { id: made.id, derived: computed, count: 0, sum: 0, sumAbs: 0 });
     metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite", period: f.period, ...(f.kind === "rating" ? { scale: readScale(f.scale) } : {}) });
+    await keepLineage("metrics", workspaceId, made.id, salt, r.lineage);
     if (derived) formulas.push({ id: made.id, name: f.name, formula: f.formula! });
     if (r.tags?.length) {
       try {

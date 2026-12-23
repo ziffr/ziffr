@@ -18,9 +18,10 @@
             "ziffr.workspace-export/2",
             "ziffr.workspace-export/3",
             "ziffr.workspace-export/4",
-            "ziffr.workspace-export/5"
+            "ziffr.workspace-export/5",
+            "ziffr.workspace-export/6"
           ],
-          "description": "The format and its version: version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
+          "description": "The format and its version: version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
         },
         "ziffr": {
           "type": "string",
@@ -86,6 +87,14 @@
               "maxLength": 40,
               "pattern": "^[a-z][a-z0-9-]{0,39}$",
               "description": "The team's default Font Set, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets."
+            },
+            "stage": {
+              "enum": [
+                "build",
+                "test",
+                "live"
+              ],
+              "description": "The Workspace's Stage, a label only. A file with this field is read by a Ziffr that knows Stages."
             }
           },
           "required": [
@@ -143,6 +152,11 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "this Theme: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "lineage": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "Equal labels mark parts that belong together across the Workspaces of an Organisation. It is a label, not an id: an import gives equal labels one new lineage id of its own. Left out for a part that has no counterpart."
         },
         "theme": {
           "type": "object",
@@ -224,6 +238,11 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "this Metric: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "lineage": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "Equal labels mark parts that belong together across the Workspaces of an Organisation. It is a label, not an id: an import gives equal labels one new lineage id of its own. Left out for a part that has no counterpart."
         },
         "key": {
           "type": "string",
@@ -387,6 +406,11 @@
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "this dashboard: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
         },
+        "lineage": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "Equal labels mark parts that belong together across the Workspaces of an Organisation. It is a label, not an id: an import gives equal labels one new lineage id of its own. Left out for a part that has no counterpart."
+        },
         "dashboard": {
           "type": "object",
           "description": "A ziffr.dashboard-template/1 document, checked by its own schema."
@@ -447,6 +471,11 @@
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "this deck: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
         },
+        "lineage": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "Equal labels mark parts that belong together across the Workspaces of an Organisation. It is a label, not an id: an import gives equal labels one new lineage id of its own. Left out for a part that has no counterpart."
+        },
         "deck": {
           "type": "object",
           "description": "A ziffr.deck-template/1 document, checked by its own schema."
@@ -500,6 +529,11 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
           "description": "this Workflow: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "lineage": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$",
+          "description": "Equal labels mark parts that belong together across the Workspaces of an Organisation. It is a label, not an id: an import gives equal labels one new lineage id of its own. Left out for a part that has no counterpart."
         },
         "workflow": {
           "type": "object",

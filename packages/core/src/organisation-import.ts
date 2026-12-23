@@ -268,7 +268,7 @@ async function makeAll(personId: string, read: ReadArchive, report: Organisation
       const copy = await copyForImport(f.path);
       let begun: Awaited<ReturnType<typeof beginImport>>;
       try {
-        begun = await beginImport(personId, job, copy, { confirmation: reports[i].confirmation, ...(organisationId ? { organisationId } : {}), hold: true, ...(op ? { metricLimit: op.metricLimit } : {}) });
+        begun = await beginImport(personId, job, copy, { confirmation: reports[i].confirmation, ...(organisationId ? { organisationId } : {}), hold: true, lineageSalt: group, ...(op ? { metricLimit: op.metricLimit } : {}) });
       } catch (e) {
         await rm(copy, { force: true });
         throw e;
