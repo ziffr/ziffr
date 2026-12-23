@@ -544,6 +544,10 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
     if (!s || !s.ready) throw new ShowcaseRefused(`The Workspace “${c.slug}” is not built.`);
     ids.set(c.slug, s.id);
   }
+  // Every Workspace stands, so a word the rebuild did not give its person back (the database matches the made-up address) has no
+  // person any more: it dies now, and does not come back if a later file names that address again.
+  const { error: orphaned } = await db().from("showcase_access_words").update({ revoked_at: new Date().toISOString() }).eq("showcase_id", showcase).is("person_id", null).is("revoked_at", null);
+  if (orphaned) throw new Error("The Access Words of the Showcase could not be checked.");
 
   // Accepts Offers first, then the Offers, each by the Workspace's Owner as the rules say.
   const asOwner = (slug: string): Actor => ({ personId: actor.personId, workspaceId: ids.get(slug)!, role: "owner" });
@@ -578,10 +582,6 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
   // Dashboards of offered widgets last: every Offer to every Workspace exists by now (spec 0100 decision 18).
   for (const { c } of compiled) await placeOfferedWidgets(asOwner(c.slug), c, metricName, ids);
   report.organisationId = organisationId;
-  // Every Workspace stands, so a word the rebuild did not give its person back (the database matches the made-up address) has no
-  // person any more: it dies now, and does not come back if a later file names that address again.
-  const { error: orphaned } = await db().from("showcase_access_words").update({ revoked_at: new Date().toISOString() }).eq("showcase_id", showcase).is("person_id", null).is("revoked_at", null);
-  if (orphaned) throw new Error("The Access Words of the Showcase could not be checked.");
   await recordInstallationEvent(actor.personId, "showcase.applied", showcase);
   // The end of every run: what was built is read back and must equal the file; a difference fails the run.
   report.verified = await verifyLive(showcase, file, ctx);

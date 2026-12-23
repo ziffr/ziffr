@@ -1,7 +1,8 @@
 -- Access Words survive a reset or rebuild (spec 0098; GLOSSARY: Access Word). A rebuild deletes the made-up people and makes them
 -- again with new ids, and the word went with the old id. A word now remembers its person's made-up address: the delete only
 -- unlinks it (a word with no person opens nothing), and the Workspace of the same Showcase that is opened with a made-up person of
--- that address takes it back. Removing the Showcase still deletes its words (the core does that). Add-only; no demo row is touched.
+-- that address takes it back. Removing the Showcase still deletes its words: the
+-- core's teardown does, and the database does when the Showcase's record goes ("Delete for good"). Add-only; no demo row is touched.
 
 alter table showcase_access_words add column person_email text check (person_email is null or char_length(person_email) <= 320);
 update showcase_access_words w set person_email = p.email from profiles p where p.id = w.person_id;
@@ -34,7 +35,16 @@ create trigger showcase_access_words_relink after update of importing_at on work
   for each row when (new.importing_at is null and new.showcase_id is not null)
   execute function showcase_access_words_relink();
 
-revoke execute on function showcase_access_word_address(), showcase_access_words_relink() from public, anon, authenticated;
+-- A Showcase's record that goes takes its words with it: a later Showcase of the same id must not take them back.
+create function showcase_access_words_gone() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from showcase_access_words where showcase_id = old.showcase_id;
+  return null;
+end $$;
+create trigger showcase_access_words_gone after delete on showcases
+  for each row execute function showcase_access_words_gone();
+
+revoke execute on function showcase_access_word_address(), showcase_access_words_relink(), showcase_access_words_gone() from public, anon, authenticated;
 
 -- The made-up address goes with its row, which erasing the person removes by `person_id`.
 insert into person_references (table_name, column_name, treatment, erasing) values

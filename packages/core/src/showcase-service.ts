@@ -364,7 +364,8 @@ export async function deleteShowcase(actor: ShowcaseServiceActor, name: string):
   if (plain) throw new Refused(plain);
   if (error) throw new Error("The Showcase could not be deleted.");
   if (!data?.length) throw new ShowcaseNotFound();
-  // The visit log goes with the Showcase (decision 40); the words and sessions go with its Workspaces' people.
+  // The visit log goes with the Showcase (decision 40). The database deletes its Access Words with the record (they outlive its
+  // Workspaces' people, for a rebuild).
   await deleteVisitLog(data[0].showcase_id as string);
   await recordInstallationEvent(actor.personId, "showcase.record_deleted", `${partner.slug}-${name}`);
 }
