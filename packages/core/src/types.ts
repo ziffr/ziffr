@@ -71,6 +71,8 @@ export type MetricDescription = {
   /** When it asks for a Value Note after only a number came in (spec 0064); missing where a description carries none,
    * which is the default. A Derived Metric has no such setting: nobody sends it values. */
   ask_note?: AskNote;
+  /** It takes values for periods not yet begun, its forecasts (GLOSSARY: Forecast; spec 0131). Missing is no. */
+  accepts_future?: boolean;
 };
 
 /** A metric with its owner and, for a Derived Metric, its formula. */
@@ -134,6 +136,8 @@ export type Observation = {
   submitter_id: string | null;
   /** Who sent an imported value, as the Workspace Export named them (opened); null for a value recorded in the app. */
   submitted_by_name?: string | null;
+  /** A forecast (GLOSSARY: Forecast): only set by the loaders asked for forecasts too. */
+  forecast?: boolean;
   /** Who entered it for the submitter (a Filled-in Value, spec 0046), as a person id; null when the submitter entered it. */
   entered_by?: string | null;
   /** Who entered an imported value for the submitter, as a name (opened), as submitted_by_name. */
@@ -148,7 +152,7 @@ export type Observation = {
 };
 
 /** One plotted value per period (latest wins when a rule keeps both). */
-export type Point = { period: string; value: number };
+export type Point = { period: string; value: number; /** Given before its period began, which is not over yet (GLOSSARY: Forecast): never judged, never an actual. */ forecast?: boolean };
 
 /** The standing permission that links one submitter to one metric (GLOSSARY: Token). */
 export type Token = { id: number; code: string; metric_id: number; submitter_id: string; /** Set on a Stand-in's own Token: the submitter they stand in for. */ stands_in_for?: string | null };

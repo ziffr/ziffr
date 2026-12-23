@@ -23,7 +23,7 @@ import { ownWays } from "./own-ways";
 import { withoutRound } from "./approval-takers";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
-import { readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, withoutHeldFigures, type DashboardAccess, HIDDEN_CORRECTION } from "./access";
+import { forecastApprovalThreads, readableActions, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, withoutHeldFigures, type DashboardAccess, HIDDEN_CORRECTION } from "./access";
 import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { LAST_NOTE_MAX } from "./value-notes";
 import { firstSentence } from "./goal-tile";
@@ -455,8 +455,9 @@ export async function actionThread(actor: Actor, id: number) {
   // description, settings or Workflow; the whole Metric, for the chart, only goes to a viewer who sees it.
   const named: ActionMetric = { id: metric.id, name: metric.name, slug: metric.slug, period: metric.period, owner_id: metric.owner_id, decimals: metric.decimals, unit: metric.unit, unit_position: metric.unit_position };
   const everyMessage = withoutKeptRows(await openRows("thread_messages", ws, messages));
-  // Another's Correction to a blind reader: its words state figures too, so neither goes.
-  const thread = everyMessage.map((m) => (blindCell && m.author_id !== actor.personId && m.correction_value !== null ? { ...m, body: HIDDEN_CORRECTION, correction_value: null } : hideValues ? { ...m, correction_value: null } : m));
+  // Another's Correction to a blind reader: its words state figures too, so neither goes. A Guest is shown no figure of a held forecast's Approval either.
+  const noCorrections = hideValues || forecastApprovalThreads(actor.role, [opened]).size > 0;
+  const thread = everyMessage.map((m) => (blindCell && m.author_id !== actor.personId && m.correction_value !== null ? { ...m, body: HIDDEN_CORRECTION, correction_value: null } : noCorrections ? { ...m, correction_value: null } : m));
   // Security: what accepting a late addition does holds the period's total, so it is worked out for the Metric Owner alone.
   const late = actor.personId === metric.owner_id ? await lateForOwner(ws, metric, action, thread) : null;
   return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, late, chart, messages: thread, deliveries: deliveries ?? [], externalLinks };

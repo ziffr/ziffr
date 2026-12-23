@@ -361,6 +361,27 @@ On a phone, **⋯** stays beside the Metric's name when you may neither change n
 
 On the **Settings** tab, an **Accepted values** block shows the range in words to everyone who sees the Metric, how many recorded values are outside it ("3 recorded values are outside the allowed range") and, to the Metric Owner, a note when nobody else could approve a value they send outside it. A Guest does not see the range. Programs read it as `allowed_range` through the API, with the numbers only for a key that may read values.
 
+## Forecasts: values for periods still to come
+
+A Metric takes values only up to the period running now. On the **Settings** tab, or in **Edit details**, tick **Accepts forecasts for future periods** to let people and programs give a value for a period that has not begun, up to 8 periods ahead. It is off unless you turn it on, and a calculated Metric or a Total does not have it.
+
+A value for a later period is a **forecast**:
+
+- You give it as you give any value: in the app, through a Feed, the API or an assistant, or by naming the period in a reply or on a form link. Give it again to replace it; the earlier one stays in the history.
+- It is marked **Forecast** on the Metric's chart (a dotted line, "Given forecast" in the legend), in the list of latest values, on the period's page and in downloads.
+- It is never an actual: it is not judged against the target and does not count in dashboards or calculations, also once its period is over. You are still asked for the period's value as usual.
+- A forecast starts no Workflow, check, Alert, Tell step or Webhook and is never published or locked. Those follow the actual.
+- A forecast outside the **Allowed range** is not refused: it waits for approval and shows as no forecast until then. The Metric's page says so; approved it appears, sent back it is deleted and the one before it stands again. The approver decides it in Ziffr or by replying to the Approvals message; there is no one-click link for it. Once somebody approved it, its sender can no longer undo it. Guests are not told the waiting figure or the range.
+- A note given with a forecast stays with it, shown under its value. You can also enter a forecast for the person who submits the Metric, as a filled-in value.
+- The first value you give once the period has begun, also after it has ended, replaces the forecast, whatever the Metric does with a second value. A locked period stays locked.
+- A period that only has a forecast still counts as missing its value: it is asked for and reminded, and a missing-value Alert applies. Feeds and the file for pasting history still ask for it.
+- A forecast that is never replaced stays marked **Forecast** and counts nowhere.
+- A Question, a Correction or a corrected value can name a later period only where forecasts are accepted, and no more than 8 periods ahead.
+- A Workspace Export marks forecasts, and an import restores them as forecasts. It leaves out, and counts, any other value of a period that has not begun.
+- The form opened from a link does not show a forecast as the period's value.
+
+This is not the same as **Planned values** on the Targets tab, which stay plans and never become the Metric's values.
+
 ## Pin to Home
 
 On a Metric's page, **Pin to Home** (on a phone, in the **⋯** menu) makes the number one of the [Key numbers](07-getting-started.md#home) on your own Home; **Unpin from Home** takes it off again. Home shows up to six cards; you can pin up to seven Metrics in each Workspace when two of them are Ratings (the first checked in weekly and the next one share a card). With six cards, Ziffr asks you to unpin one first. Pins are yours alone and give nobody sight of anything: a Metric you may no longer see leaves your Home without a message. A Rating can be pinned where your plan includes Goals; a Rating you pinned earlier stays on Home if the plan changes. Archived Metrics, Guests and the demo have no pin button (the demo shows a set of pins already, which you cannot change).
@@ -968,7 +989,7 @@ Dashboards, decks and Metrics you may not see are counted, never named.
 
 Dashboards and decks keep their Versions, but a Version that showed a deleted Metric cannot bring its numbers back.
 
-**3. Download the record.** **Download the record** saves a ZIP file with one folder per Metric: `definition.csv` (what it is, how it is defined, its owner and settings), `values.csv`, `value-history.csv`, `breakdowns.csv`, `breakdown-history.csv`, `targets.csv`, `projections.csv`, `questions-and-tasks.csv` and, for a calculated Metric or a Total, `calculated-values.csv` with its numbers as you see them. The files are written like [Download values](#download-values): numbers in the Workspace's Number Style, semicolons where it writes a decimal comma, UTF-8 with a byte-order mark, and a text that starts like a formula gets an apostrophe. Ziffr cannot read the file back in. One record holds at most 500,000 values, earlier values included; over that, delete in parts. The download is written in the **Audit Log**.
+**3. Download the record.** **Download the record** saves a ZIP file with one folder per Metric: `definition.csv` (what it is, how it is defined, its owner and settings), `values.csv`, `value-history.csv`, `forecasts.csv` (values given ahead for periods that had not begun, with their notes, parts and whether they were approved), `breakdowns.csv`, `breakdown-history.csv`, `targets.csv`, `projections.csv`, `questions-and-tasks.csv` and, for a calculated Metric or a Total, `calculated-values.csv` with its numbers as you see them. The files are written like [Download values](#download-values): numbers in the Workspace's Number Style, semicolons where it writes a decimal comma, UTF-8 with a byte-order mark, and a text that starts like a formula gets an apostrophe. Ziffr cannot read the file back in. One record holds at most 500,000 values, earlier values included; over that, delete in parts. The download is written in the **Audit Log**.
 
 **4. Confirm.** Delete unlocks once you have downloaded the record of exactly the Metrics that can be deleted. Type the Metric's name, or for several the words shown, such as `delete 3 Metrics`, and choose **Delete … for good**. If something changed in between, such as a new value or reply, Ziffr deletes nothing and asks you to download the record again. The download unlocks deleting for 24 hours. The **Audit Log** keeps that you deleted each Metric.
 

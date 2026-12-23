@@ -27,6 +27,7 @@ import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./type
 import { recordAudit } from "./audit-log";
 import { type SentBackBatch, decideRangeTask, holdBeforeCorrection, holdRestoredIfOutside, judgeCorrected, releaseAfterRefusedCorrection, recheckWorkspaceHeld, restoreHold, rangeForWrite } from "./range-hold";
 import { hasRange } from "./allowed-range";
+import { decideForecastTask, forecastOfTask } from "./forecast-values";
 import { changeActionState, closeActions } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
 import { afterLock, runSendSnapshot } from "./send-snapshot";
@@ -1235,6 +1236,9 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   await assertStillSeesCell(ws, a.metric_id, by);
   // A task of the Allowed range (no Workflow behind it) is decided by range-hold.ts, in one step under the period's lock.
   if (a.held_recording_id != null) return decideByRange(ws, a, by, "approve", String(reason ?? ""), source);
+  // A task of a forecast outside the Allowed range is decided by forecast-values.ts: there is no period state behind it.
+  const ahead = await forecastOfTask(ws, actionId);
+  if (ahead) return decideForecastTask(ws, a, ahead, by, "approve", String(reason ?? ""), source);
   const state = await getState(a.metric_id, a.period_start);
   const ctx = await metricCtx(a.metric_id, a.period_start);
   if (!ctx || state?.state !== "approval" || state.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");
@@ -1299,6 +1303,8 @@ export async function sendBack(ws: string, actionId: number, by: string, comment
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
   await assertStillSeesCell(ws, a.metric_id, by);
   if (a.held_recording_id != null) return void (await decideByRange(ws, a, by, "reject", comment, source, batch));
+  const ahead = await forecastOfTask(ws, actionId);
+  if (ahead) return void (await decideForecastTask(ws, a, ahead, by, "reject", comment, source, batch));
   const current = await getState(a.metric_id, a.period_start);
   if (current?.state !== "approval" || current.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");
   const ctx = await metricCtx(a.metric_id, a.period_start);

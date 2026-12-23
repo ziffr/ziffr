@@ -75,6 +75,7 @@ export type ApiMetricInput = {
   attainment_method?: string | null;
   /** **Ask for a note** (spec 0064): "always" (left out), "off_target_or_unusual" or "never". */
   ask_for_note?: string;
+  accepts_future_periods?: boolean;
   submit?: boolean;
   /** Its Sources; left out, every one, as in the form. */
   sources?: string[];
@@ -198,7 +199,7 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
     name: String(input?.name ?? ""),
     description: input.description, calculationNote: input.calculation_note, otherNames: input.other_names, unit: input.unit, unitPosition: input.unit_position, format: input.format, decimals: input.decimals, period: input.period,
     submissionRule: input.submission_rule, polarity: input.polarity, aggregation: input.aggregation,
-    targetMin: input.target_min, targetMax: input.target_max, attainmentMethod: input.attainment_method, askNote: input.ask_for_note,
+    targetMin: input.target_min, targetMax: input.target_max, attainmentMethod: input.attainment_method, askNote: input.ask_for_note, acceptsFuture: input.accepts_future_periods,
     // Left out, as in the form: every way Ziffr knows, the API among them, so the key can submit to it at once.
     sources,
     submitters,
@@ -251,8 +252,8 @@ async function tagNewMetric(creator: Actor, metricId: number, tags: string[]): P
 async function createDerivedWithKey(actor: Actor | KeyActor, creator: Actor, input: ApiMetricInput, effects: MetricEffects, tags: string[]): Promise<ApiMetricDetail> {
   assertScope(actor, "metrics:read");
   if (input.allowed_min !== undefined || input.allowed_max !== undefined) throw new MetricChangeRefused("A Derived Metric has no allowed range: nobody sends it values.");
-  if (input.submit || input.submitters?.length || input.workflow != null || input.sources !== undefined || input.aggregation !== undefined || input.submission_rule !== undefined || input.ask_for_note !== undefined) {
-    throw new MetricChangeRefused("A Derived Metric is computed from other Metrics: it takes no values, so no submit, submitters, sources, aggregation, submission_rule, ask_for_note or workflow.");
+  if (input.submit || input.submitters?.length || input.workflow != null || input.sources !== undefined || input.aggregation !== undefined || input.submission_rule !== undefined || input.ask_for_note !== undefined || input.accepts_future_periods !== undefined) {
+    throw new MetricChangeRefused("A Derived Metric is computed from other Metrics: it takes no values, so no submit, submitters, sources, aggregation, submission_rule, ask_for_note, accepts_future_periods or workflow.");
   }
   const keyName = actor.key ? await nameOf(actor) : null;
   const made = await createDerivedMetric(creator, {
@@ -352,6 +353,7 @@ export type ApiMetricPatch = {
   attainment_method?: "ratio" | "distance" | null;
   /** **Ask for a note** (spec 0064); not for a Derived Metric or Total. */
   ask_for_note?: "always" | "off_target_or_unusual" | "never";
+  accepts_future_periods?: boolean;
   /** One of the creator's own Workflows by id or exact name, or null for none; only the Metric's owner. */
   workflow?: WorkflowRef | null;
   /** A Derived Metric's new formula, checked as when creating one (needs metrics:read as well). */
@@ -437,7 +439,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
   assertOtherNames(p.other_names, p.name ?? metric.name);
   const details = {
     name: p.name, description: p.description, calculationNote: p.calculation_note, otherNames: p.other_names, unit: p.unit, format: p.format, period: p.period, submissionRule: p.submission_rule,
-    polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note, ...range,
+    polarity: p.polarity, targetMin: p.target_min, targetMax: p.target_max, attainmentMethod: p.attainment_method, askNote: p.ask_for_note, acceptsFuture: p.accepts_future_periods, ...range,
   };
   const named = p.sources === undefined ? undefined : sourcesFrom(p.sources);
   // Where Teams is not offered, a refusal that lists a Metric's Sources leaves a stored `teams` out. A list that
@@ -457,7 +459,7 @@ export async function updateMetricWithKey(actor: Actor | KeyActor, slug: string,
     await updateMetricDetails(creator, metric.id as number, details).catch(refusedWithReason);
     // A key's change of what a Metric is called or says is read by other people and their assistants: the Audit Log names
     // the key and the fields (never the words, which are sealed).
-    const fields = (["name", "description", "calculation_note", "other_names", "unit", "format", "period", "submission_rule", "ask_for_note"] as const).filter((f) => p[f] !== undefined);
+    const fields = (["name", "description", "calculation_note", "other_names", "unit", "format", "period", "submission_rule", "ask_for_note", "accepts_future_periods"] as const).filter((f) => p[f] !== undefined);
     if (fields.length && actor.key) await audit(creator, { kind: "metric.details_changed", object: { type: "metric", id: metric.id as number, name: metric.name }, details: { fields } });
     if (sources) await setMetricSources(creator, metric.id as number, sources);
     if (workflow !== undefined) await setMetricWorkflow(creator, metric.id as number, workflow.id, { from: workflow.from });

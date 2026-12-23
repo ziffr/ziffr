@@ -664,6 +664,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `metricFlow` (metric-flow.ts): Where used (spec 0120) for the person who is signed in; a key asks through `metricFlowWithKey`, which gives the same cut within its scopes
 - `metricFlowStructure` (metric-flow.ts): the structure view of Where used for Organisation Admins (spec 0120), which needs a sign-in from the last 10 minutes; no key may ask it
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
+- `forecastsFor` (access.ts): a Metric's page draws its forecasts; a program reads them, marked, with the Metric's values through the API
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules
 - `offeredNow` (heads-up-offered.ts): the Offered Metrics a Heads-up list or scan may name now, read through `readOfferedMetrics`; reached through `myHeadsUps` with an audience (the page: members; the API list: beyond), never by itself
@@ -675,6 +676,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `offerRecords` (workspace-export-offers.ts): the Offers a Workspace Export lists, called only by the export, names only and never a value
 - `standingNoteThreads` (value-notes.ts): the notes of one Metric by the screen's sight rule, called only by the Workspace Export
+- `forecastLines` (value-notes.ts): the waiting line and the note of a forecast for the Metric and period pages of a signed-in person; it answers an Access Key with nothing
 - `sealedAuditRow` (audit-log.ts): prepares a sealed Audit Log event for a database function that writes it with a role change in one transaction (`setRole`)
 - `metricHistory` (dashboards.ts): the history page
 - `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built

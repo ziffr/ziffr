@@ -2,9 +2,13 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { getMetrics, heldPeriods } from "./workspace-data";
+import { assertPeriodTaken, periodStartOf } from "./period-taken";
+import { FORECAST_PERIODS, latestPeriodTaken } from "./forecasts";
+import { closeForecastTasks, latestForecast, previewForecast, recordForecast } from "./forecast-values";
 import { memberRows } from "./workspace-data";
 import { assertStepFor, ratingValueRefusal } from "./rating-values";
-import { decideProposedNote, notesAfterValue, noteWithProposal, type NoteArriving, type NoteSaved, type NumberOnly } from "./value-note-store";
+import { cleanNote, decideProposedNote, notesAfterValue, noteWithProposal, type NoteArriving, type NoteSaved, type NumberOnly } from "./value-note-store";
 import { announceNewAction } from "./action-state";
 import { askedPeriods } from "./asked-periods";
 import { db } from "./db";
@@ -12,7 +16,7 @@ import { workspaceClosed } from "./workspace-closed";
 import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { formatValue, SOURCE_LABEL } from "./format";
-import { afterRecording, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
+import { HELD_WORDS, afterRecording, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
 import { figuresMentioned } from "./capture-reading";
 import { otherNamesFrom } from "./other-names";
@@ -178,6 +182,39 @@ function trackValueSubmitted(senderId: string | null, workspaceId: string, sourc
   if (accepted && channel) track({ personId: senderId, workspaceId }, "value_submitted", { channel, on_time: asked[0] === period || asked[1] === period || promptPeriod === period });
 }
 
+/** What writes the value: a forecast goes to its own table, and a preview writes nothing. */
+function writerFor(forecast: boolean, preview: boolean, record: Recording, note: string | null): Recording {
+  if (!forecast) return record;
+  return preview ? previewForecast(note) : recordForecast(note);
+}
+
+/** How the answer names the period. */
+const whenWords = (label: string, forecast: boolean): string => (forecast ? `${label} (a forecast)` : label);
+
+/** The Value Note to write onto a forecast; an actual value's note is written after it. */
+function aheadNote(forecast: boolean, input: SubmissionInput, [filled, submitterId]: [{ by: string } | null | undefined, string | null | undefined]) {
+  return forecast ? forecastNote(noteOf(input, filled?.by ?? submitterId)) : { words: null, saved: undefined };
+}
+
+/** What the answer adds about a hold. A forecast asked for its own Approval as it was written (forecast-values.ts). */
+async function heldWordsOf(forecast: boolean, [ws, metricId, period]: [string, number, string], data: Parameters<typeof afterRecording>[3], opts: Parameters<typeof afterRecording>[4]): Promise<string> {
+  if (!forecast) return afterRecording(ws, metricId, period, data, opts);
+  return data.heldOutsideRange && !opts.preview ? HELD_WORDS : "";
+}
+
+/** The actual value has taken the forecasts' place: their Approvals are over. */
+async function endForecasts(ws: string, metric: Metric, period: string, written: boolean): Promise<void> {
+  if (!written || !metric.accepts_future) return;
+  await closeForecastTasks(ws, metric.id, period).catch((e) => console.error("A forecast's approval could not be closed:", e instanceof Error ? e.message : e));
+}
+
+/** The Value Note of a forecast, cleaned: it stays on the forecast, never among the notes of actual values. */
+function forecastNote(arriving: NoteArriving | undefined): { words: string | null; saved: NoteSaved | undefined } {
+  if (!arriving) return { words: null, saved: undefined };
+  const cleaned = cleanNote(arriving.words, arriving.tooLong);
+  return "problem" in cleaned ? { words: null, saved: { saved: false, reason: cleaned.problem } } : { words: cleaned.words, saved: { saved: true, cut: cleaned.cut } };
+}
+
 /** The Workspace a message is meant for, or null when it is closed; throws when there is none or it cannot be read (fails closed). */
 async function openIntakeWorkspace(workspaceId: string | undefined): Promise<string | null> {
   if (!workspaceId) throw new Error("Intake needs the workspace the message is meant for.");
@@ -278,13 +315,14 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     const named = given && input.period ? input.period : null;
     if (named && periodStart(new Date(`${named}T00:00:00`), metric.period, ys) !== named)
       return log({ ...base, ok: false, outcome: "rejected_period", detail: `${named} is not the first day of a ${metric.period} of ${metric.name}.` });
-    if (named && named > current) return log({ ...base, ok: false, outcome: "rejected_period", detail: `${named} is in the future.` });
+    if (named && named > latestPeriodTaken(metric, current))
+      return log({ ...base, ok: false, outcome: "rejected_period", detail: metric.accepts_future ? `${named} is more than ${FORECAST_PERIODS} ${metric.period}s ahead.` : `${named} is in the future.` });
     period = named ?? form.asked ?? current;
   } else {
     // Period words are read with the workspace's Fiscal Year even for a monthly Metric, so the reply names "Q3"
     // rightly when it says that is not one of its periods.
     // A period picked on the form holds like a Prompt's: words naming another one record nothing.
-    const answer = input.unread ?? readAnswer(input.text, { style, today: parseISO(today), period: metric.period, yearStart: workspaceYearStart, promptPeriod: form.asked, ...reading });
+    const answer = input.unread ?? readAnswer(input.text, { style, today: parseISO(today), period: metric.period, yearStart: workspaceYearStart, promptPeriod: form.asked, latestPeriod: latestPeriodTaken(metric, current), ...reading });
     if (!answer.ok) return log({ ...base, ok: false, ...unread(byLink, answer, metric, workspaceYearStart, form.asked ?? current, input.source === "web_form" ? style : null, form.picked) });
     value = answer.value;
     period = answer.period;
@@ -293,7 +331,10 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if ("refused" in may) return log({ ...base, ok: false, ...may.refused });
   // The reply writes values the way the workspace does, so a misreading shows at once.
   const fv = (v: number) => formatValue(metric, v, style);
-  const when = midSentence(periodLabel(period, metric.period, ys));
+  // A value for a period that has not begun is a forecast (spec 0131): kept in its own table, never judged, and nothing
+  // that follows an actual value happens for it.
+  const forecast = period > current;
+  const when = whenWords(midSentence(periodLabel(period, metric.period, ys)), forecast);
 
   // A value entered for the submitter (spec 0046, GLOSSARY: Filled-in Value): by the Metric's or the Workflow's owner
   // (fillInValue, on the web form), or by a Stand-in answering a Prompt sent in someone's place. Whom it is for and who
@@ -340,7 +381,9 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
   const hideEarlier = await earlierStaysUnsaid(workspaceId, metric, period, filled, senderId);
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
-  const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
+  const ahead = aheadNote(forecast, input, [filled, submitterId]);
+  const write = writerFor(forecast, preview, record, ahead.words);
+  const { data, error } = await write(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
   // Condensed in between (spec 0033): the database refuses it the same way.
   const raced = await refusedByDatabase(error, workspaceId, metric.id, period);
@@ -352,7 +395,8 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   }
   const imported = mayImport && data.outcome === "recorded";
   // A value outside the Allowed range waits for Approval, with no Workflow needed (range-hold.ts); a fitting one ends such a hold.
-  const heldNote = await afterRecording(workspaceId, metric.id, period, data, { sender: senderId, enteredBy: row.entered_by, preview });
+  // A forecast asks for its own Approval as it is written (forecast-values.ts).
+  const heldNote = await heldWordsOf(forecast, [workspaceId, metric.id, period], data, { sender: senderId, enteredBy: row.entered_by, preview });
   const before = data.before === null ? null : Number(data.before);
   // A Filled-in Value the submitter replaces with their own says so: who had entered it (a Guest is told "a colleague").
   const replacedBy = data.replacedFilledIn ? await enteredByWords(workspaceId, submitterId, data.replacedFilledIn, profiles) : null;
@@ -360,23 +404,34 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
-  if (result.ok && !preview) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
+  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
+  const closeFilled = async () => {
+  // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
+  // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
+    if (result.ok && !preview && filled) result.detail = await settleFilled(workspaceId, { metric, period, value: fv(value), when, forId: filled.forId, by: filled.by, as: filled.as, awayBy: filled.awayBy, observationId: Number(data.observation_id), source: input.source, forName: profiles.find((p) => p.id === filled!.forId)?.name, detail: result.detail });
+  };
   // The one place every way in ends (Slack, mail, form, API, MCP, Feeds, Prompt replies): counted once per accepted value, never its words or number.
   // MCP calls arrive here as the API (the MCP Server calls it with an Access Key); mcp_call counts them at the door instead.
   trackValueSubmitted(senderId, workspaceId, input.source, feed, result.ok && !preview, period, [current, form.asked, prompt]);
-  // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
-  // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
-  if (result.ok && !preview && filled) result.detail = await settleFilled(workspaceId, { metric, period, value: fv(value), when, forId: filled.forId, by: filled.by, as: filled.as, awayBy: filled.awayBy, observationId: Number(data.observation_id), source: input.source, forName: profiles.find((p) => p.id === filled!.forId)?.name, detail: result.detail });
+  await closeFilled();
   // The period's notes follow the value (spec 0064): a replaced value's notes become history, and its own is added.
-  const valueNote = await notesOfRecorded(workspaceId, input, { result, preview, filled, submitterId, metricId: metric.id, period, before, data });
-  const numberOnly = valueWithoutNote(input, workspaceId, pasted !== null, { result, preview, imported, valueNote, filled, submitterId, metricId: metric.id, period, data });
-  // The metric's Workflow takes it from here: check, approval, publish.
-  if (result.ok && submitterId) {
+  // A forecast's note was written with it, onto the forecast itself.
+  const notes = async () => {
+    if (forecast) return { valueNote: result.ok && !preview ? ahead.saved : undefined };
+    const valueNote = await notesOfRecorded(workspaceId, input, { result, preview, filled, submitterId, metricId: metric.id, period, before, data });
+    return { valueNote, numberOnly: valueWithoutNote(input, workspaceId, pasted !== null, { result, preview, imported, valueNote, filled, submitterId, metricId: metric.id, period, data }) };
+  };
+  const { valueNote, numberOnly } = await notes();
+  await endForecasts(workspaceId, metric, period, result.ok && !preview && !forecast);
+  // The metric's Workflow takes it from here: check, approval, publish. Never for a forecast.
+  const passOn = async () => {
+    if (!result.ok || !submitterId || forecast) return;
     const next = await effects.afterValue(metric.id, period, submitterId, afterOptions(byLink, imported));
     if (next.length) result.detail += ` Workflow: ${next.join("; ")}.`;
-  }
+  };
+  await passOn();
   // The value it became, so the intake log and the Metric's history can say how it arrived.
-  return log({ ...base, ...result, valueNote, numberOnly, observationId: result.ok ? data.observation_id : null });
+  return log({ ...base, ...result, valueNote, numberOnly, observationId: result.ok && !forecast ? data.observation_id : null });
 }
 
 /** Who sent a submission and which Tokens of theirs it may use: the Token a form link or a key names, or the Tokens of the
@@ -450,9 +505,10 @@ export async function guestMayNotSeeEarlier(ws: string, metricId: number, period
   const personId = Array.isArray(who) ? who[0]?.by ?? who[1] : who;
   // Fails closed: a read that fails, a sender with no id, a Contact or anyone without a membership row is told no number.
   if (!personId) return true;
-  const { data: held, error } = await db().from("period_states").select("period_start").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).or("state.eq.approval,rejected.eq.true").limit(1);
-  if (error) return true;
-  if (!held?.length) return false;
+  // The shared gate: held or rejected values and held forecasts alike.
+  const held = await heldPeriods(ws, metricId).catch(() => null);
+  if (!held) return true;
+  if (!held.has(period)) return false;
   const { data, error: roleError } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
   return Boolean(roleError) || !data || !["owner", "admin", "member"].includes(data.role);
 }
@@ -895,6 +951,8 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // An Archived Metric takes no values, a Correction neither; it stays proposed for when the Metric is brought back.
   if (accept && msg.actions?.metrics?.archived_at) throw new Error(ARCHIVED_REFUSAL);
   const act = msg.actions as Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id" | "period_start"> & { metric_id: number; metrics: { submission_rule: Metric["submission_rule"] } };
+  // An Action may carry any day of its period (spec 0131): the period is read, judged and written by its first day.
+  act.period_start = await periodStartOf(actor.workspaceId, act.metric_id, act.period_start);
   const apply = (msg.correction_apply ?? null) as LateApply | null;
   // An addition needs the rule it was proposed under; it can still be declined.
   if (accept && apply && lateApplyOf(act.metrics.submission_rule) !== apply) throw new Error(lateRuleChanged(apply));
@@ -914,6 +972,31 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   if (target !== null) {
     const { data: entered } = await db().from("observations").select("entered_by").eq("id", target).eq("workspace_id", actor.workspaceId).maybeSingle();
     if (entered?.entered_by && entered.entered_by === actor.personId) throw new Error("You entered this value, so someone else decides its Correction: hand the Metric over to someone else first.");
+  }
+  // A Correction about a period that has not begun replaces the forecast (spec 0131): no period state, hold or Workflow.
+  const forecast = act.period_start > (await workspaceToday(actor.workspaceId));
+  // Who entered the standing forecast decides neither way.
+  if (forecast && (await latestForecast(actor.workspaceId, act.metric_id!, act.period_start))?.enteredBy === actor.personId) throw new Error("You entered this value, so someone else decides its Correction: hand the Metric over to someone else first.");
+  if (forecast && accept) {
+    const metric = (await getMetrics(actor.workspaceId)).find((m) => m.id === act.metric_id);
+    if (!metric) throw new Forbidden();
+    await assertPeriodTaken(actor.workspaceId, metric.id, act.period_start);
+    const value = Number((await openRows("thread_messages", actor.workspaceId, [msg]))[0]?.correction_value ?? NaN);
+    if (!Number.isFinite(value)) throw new Error("The Correction has no value.");
+    const { data: took } = await db().from("thread_messages").update({ correction_status: "accepted" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
+    if (!took?.length) return;
+    try {
+      const written = await recordForecast()(actor.workspaceId, metric, act.period_start, value, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, []);
+      if (written.error) throw new Error("The Correction could not be saved. Try again in a moment.");
+    } catch (e) {
+      // Nothing was written: the Correction stays proposed, so it can be decided again.
+      const { error } = await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
+      if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
+      throw e;
+    }
+    await audit(actor, { kind: "correction.accepted", object: { type: "metric", id: act.metric_id, name: metric.name }, details: { period: act.period_start, proposed_by: msg.author_id } });
+    await effects.notifyDecision({ actionId: msg.action_id, ownerId: actor.personId, authorId: msg.author_id, accepted: true });
+    return;
   }
   // Decided once only: the status changes first and only if it was still proposed, so a second click does nothing.
   const { data: claimed } = await db().from("thread_messages").update({ correction_status: accept ? "accepted" : "declined" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");

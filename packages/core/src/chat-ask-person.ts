@@ -256,7 +256,7 @@ async function confirm(actor: Actor, app: AskChatApp, language: Language, code: 
 function refusalWords(error: unknown, language: Language): string {
   if (error instanceof Forbidden) return say(language, "I can't send that. You may not ask this person about this Metric.", "Das kann ich nicht senden. Du darfst diese Person dazu nicht fragen.");
   if (error instanceof Refused) return error.message;
-  if (error instanceof Error && /^(Pick a due date|Write the question first)/.test(error.message)) return error.message;
+  if (error instanceof Error && /^(Pick a due date|Write the question first|This period has not begun yet|A value can be given at most)/.test(error.message)) return error.message;
   console.error("Asking a person from chat:", error);
   return say(language, "That did not work. Nothing was sent. Try again in Ziffr.", "Das hat nicht geklappt. Es wurde nichts gesendet. Versuche es in Ziffr noch einmal.");
 }

@@ -293,6 +293,10 @@
         "hierarchyCell": {
           "type": "boolean",
           "description": "The Metric is a Hierarchy cell: it is left out of ordinary lists and reads and loaded only where a Hierarchy or its own people ask for it. A display and load setting, not a permission. Left out when it is not one, as in a file written before this existed."
+        },
+        "acceptsFuture": {
+          "type": "boolean",
+          "description": "The Metric takes values for periods not yet begun (its forecasts). Left out when it does not."
         }
       },
       "required": [
@@ -1463,6 +1467,28 @@
           "maxLength": 120,
           "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
           "description": "Who entered it for the submitter (a Filled-in Value), as a name, never an id. Left out when the submitter entered it.",
+          "minLength": 1
+        },
+        "forecast": {
+          "type": "boolean",
+          "description": "The value is a forecast: given before its period began, with no actual since. A period that has not begun takes no other value, and an import leaves any other out. Left out when it is none."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1000,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "The Value Note a forecast was given with. Only a value marked `forecast` has one here.",
+          "minLength": 1
+        },
+        "waitsForApproval": {
+          "type": "boolean",
+          "description": "A forecast outside the Allowed range that still waits for Approval: an import keeps it waiting. Left out when it does not."
+        },
+        "approvedBy": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "Who approved a forecast that was outside the Allowed range, as a name, never an id. An import keeps it approved, so it cannot be undone. Only a value marked `forecast` has one; left out when nobody approved it.",
           "minLength": 1
         },
         "breakdown": {

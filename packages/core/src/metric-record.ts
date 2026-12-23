@@ -11,6 +11,7 @@ import { getCanvasData, visibleMetricIds } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { auditOrRefuse } from "./audit-log";
 import { condensedFor } from "./condensed-values";
+import { allForecasts } from "./forecast-values";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
@@ -69,7 +70,7 @@ export async function ownedForRecord(actor: Actor, ids: readonly number[]): Prom
 
 /** Refuses a record too large to make at once, counted by the database before any value is read. */
 async function assertFits(ws: string, ids: number[]): Promise<void> {
-  const counts = await Promise.all(["observations", "observation_history"].map(async (table) => {
+  const counts = await Promise.all(["observations", "observation_history", "forecasts"].map(async (table) => {
     const { count, error } = await db().from(table).select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("metric_id", ids);
     if (error || count === null) throw new Error(UNREAD);
     return count;
@@ -156,18 +157,19 @@ async function definitionFile(s: Shared, m: Metric & Row): Promise<RecordFile> {
   return csv(s.style, "definition.csv", ["setting", "value"], rows.map(([k, v]) => [k, v]));
 }
 
-/** The values with their history and their Breakdowns. */
+/** The values with their history and their Breakdowns, and the forecasts, which deleting the Metric removes too. */
 async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; rows: number }> {
   const ws = s.actor.workspaceId;
-  const [observations, history, condensed, states] = await Promise.all([
+  const [observations, history, forecasts, condensed, states] = await Promise.all([
     rowsFor(ws, "observations", "metric_id", [m.id]),
     rowsFor(ws, "observation_history", "metric_id", [m.id]),
+    allForecasts(ws, m.id),
     condensedFor(ws, [m.id], UNREAD),
     allRows<{ period_start: string; state: string; so_far: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far").eq("workspace_id", ws).eq("metric_id", m.id).order("period_start").range(from, to), UNREAD)),
   ]);
   const valueIds = [...new Set([...observations.map((o) => o.id as number), ...history.map((h) => h.observation_id as number)])].sort((a, b) => a - b);
   const [breakdown, replacedBreakdown] = await Promise.all([rowsFor(ws, "breakdown_rows", "observation_id", valueIds), rowsFor(ws, "breakdown_history", "observation_id", valueIds)]);
-  const name = await namesOf(ws, [...observations, ...history].flatMap((o) => [o.submitter_id, o.entered_by]));
+  const name = await namesOf(ws, [...[...observations, ...history].flatMap((o) => [o.submitter_id, o.entered_by]), ...forecasts.flatMap((f) => [f.submitterId, f.enteredBy, f.approvedBy === "import" ? null : f.approvedBy])]);
   // An imported value has no person, only the name it came with.
   const by = (id: unknown, kept: unknown) => (typeof id === "string" ? name(id) : typeof kept === "string" ? kept : "");
   const stateOf = new Map(states.map((p) => [p.period_start, p.state]));
@@ -184,12 +186,19 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
   }
   const labels = new Map(breakdown.map((b) => [b.id, b.label]));
   const rowOrder = (a: Row, b: Row) => (a.observation_id as number) - (b.observation_id as number) || Number(a.position ?? 0) - Number(b.position ?? 0) || (a.id as number) - (b.id as number);
+  // One row a forecast, then one a part of its Breakdown. "import" stands for an approval a Workspace export carried.
+  const ahead: Cell[][] = forecasts.flatMap((f): Cell[][] => [
+    [word(f.seq), word(f.period), value(f.value), word(m.unit), "", "", "", f.held ? "waiting for approval" : f.approvedBy ? "approved" : "", f.approvedBy === "import" ? "" : name(f.approvedBy),
+      word(f.source), by(f.submitterId, f.submittedByName), by(f.enteredBy, f.enteredByName), word(f.createdAt), word(f.note)],
+    ...(f.breakdown ?? []).map((b): Cell[] => [word(f.seq), word(f.period), "", word(m.unit), word(b.parent), word(b.label), value(b.value), "", "", "", "", "", "", ""]),
+  ]);
   return {
-    rows: current.length + history.length,
+    rows: current.length + history.length + forecasts.length,
     files: [
       csv(s.style, "values.csv", ["value_id", "period_start", "period_end", "value", "unit", "value_as_entered", "source", "submitted_by", "entered_by", "recorded_at", "imported", "state", "locked", "condensed_from"], current),
       csv(s.style, "value-history.csv", ["value_id", "period_start", "earlier_value", "change", "source", "submitted_by", "entered_by", "recorded_at", "replaced_at"],
         history.map((h) => [word(h.observation_id), word(h.period_start), value(h.value), word(h.change), word(h.source), name(h.submitter_id), name(h.entered_by), word(h.recorded_at), word(h.superseded_at)])),
+      csv(s.style, "forecasts.csv", ["forecast_id", "period_start", "value", "unit", "part_of", "label", "part_value", "state", "approved_by", "source", "submitted_by", "entered_by", "recorded_at", "note"], ahead),
       csv(s.style, "breakdowns.csv", ["value_id", "period_start", "row_id", "part_of_row_id", "part_of", "label", "value"],
         [...breakdown].sort(rowOrder).map((b) => [word(b.observation_id), word(periodOf.get(b.observation_id)), word(b.id), word(b.parent_id), word(labels.get(b.parent_id)), word(b.label), value(b.value)])),
       csv(s.style, "breakdown-history.csv", ["value_id", "period_start", "row_id", "part_of_row_id", "label", "earlier_value", "replaced_at"],
@@ -290,6 +299,7 @@ const readme = (record: MetricRecord, at: Date) => [
   "definition.csv           what the Metric is, who owns it and how it is set",
   "values.csv               its values now, with who sent each and when",
   "value-history.csv        values that were replaced or removed",
+  "forecasts.csv            values given ahead, replaced ones kept included, with their notes and parts",
   "breakdowns.csv           the labelled rows of its values",
   "breakdown-history.csv    rows that were replaced",
   "targets.csv              its Target Series",

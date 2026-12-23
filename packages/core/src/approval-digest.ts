@@ -10,6 +10,7 @@ import type { Actor, WorkspaceRoleName } from "./actor";
 import type { ConnectorId } from "./connectors/index";
 import { connectorFor, insertDelivery, plainBody } from "./deliveries";
 import { db } from "./db";
+import { waitingForecast } from "./forecast-values";
 import { awayAmong } from "./away-counts";
 import { yearStartFor } from "./fiscal-year";
 import { periodLabel } from "./periods";
@@ -33,7 +34,7 @@ const HOURS_BETWEEN = 20;
 const WAYS: readonly ConnectorId[] = ["email", "slack", "telegram"];
 
 /** One value that waits for an Approver, as the message lists it. */
-type Item = { actionId: number; observationId: number; metricId: number; line: string; label: string; submitterFirst: string | null };
+type Item = { actionId: number; observationId: number | null; forecastId: string | null; metricId: number; line: string; label: string; submitterFirst: string | null };
 
 /** The latest value of a period: its id and who sent and entered it. */
 async function latestObservation(ws: string, metricId: number, period: string) {
@@ -60,9 +61,13 @@ async function waitingFor(ws: string, approverId: string, limit: number): Promis
     const metricId = Number(sealed.metric_id);
     const period = String(sealed.period_start);
     const [state, value] = await Promise.all([getState(metricId, period), latestObservation(ws, metricId, period)]);
-    if (!value || state?.state !== "approval" || state.approval_action_id !== Number(sealed.id)) continue;
-    const from = state.approval_for ?? value.submitterId ?? String(sealed.asker_id);
-    if (from === approverId || value.enteredBy === approverId || !(await canSee(actor, "metric", metricId))) continue;
+    const atValue = value && state?.state === "approval" && state.approval_action_id === Number(sealed.id);
+    // A forecast's Approval has no period state behind it (spec 0131).
+    const ahead = atValue ? null : await waitingForecast(ws, Number(sealed.id));
+    if (!atValue && !ahead) continue;
+    const from = (atValue ? state.approval_for ?? value.submitterId : ahead!.submitterId) ?? String(sealed.asker_id);
+    const enteredBy = atValue ? value.enteredBy : ahead!.enteredBy;
+    if (from === approverId || enteredBy === approverId || !(await canSee(actor, "metric", metricId))) continue;
     const [[a], metric] = await Promise.all([
       openRows("actions", ws, [sealed]),
       db().from("metrics").select("id, name, period, archived_at").eq("id", metricId).eq("workspace_id", ws).maybeSingle().then((r) => openOne("metrics", ws, r.data)),
@@ -75,7 +80,7 @@ async function waitingFor(ws: string, approverId: string, limit: number): Promis
       submitterFirst = String((await openNames(ws, people))[0]?.name ?? "").split(/\s+/)[0] || null;
     }
     const label = `${metric.name}, ${periodLabel(period, metric.period as Period, await yearStartFor(ws, metric.period as Period))}`;
-    items.push({ actionId: Number(sealed.id), observationId: value.id, metricId, label, submitterFirst, line: `${approvalQuestionForWeb(String(a.question))}${submitterFirst ? ` From ${submitterFirst}.` : ""}` });
+    items.push({ actionId: Number(sealed.id), observationId: ahead ? null : value!.id, forecastId: ahead?.id ?? null, metricId, label, submitterFirst, line: `${approvalQuestionForWeb(String(a.question))}${submitterFirst ? ` From ${submitterFirst}.` : ""}` });
   }
   return items;
 }
@@ -130,7 +135,7 @@ async function deliverApprovals(ws: string, approverId: string, via: ConnectorId
     await db().from("deliveries").delete().eq("id", d.id);
     return;
   }
-  const { error } = await db().from("delivery_approvals").insert(items.map((it, i) => ({ delivery_id: d.id, workspace_id: ws, position: i + 1, action_id: it.actionId, observation_id: it.observationId })));
+  const { error } = await db().from("delivery_approvals").insert(items.map((it, i) => ({ delivery_id: d.id, workspace_id: ws, position: i + 1, action_id: it.actionId, observation_id: it.observationId, forecast_id: it.forecastId })));
   if (error) {
     // A message whose lines were not kept could be answered by nobody: it is not sent.
     await db().from("deliveries").delete().eq("id", d.id);
@@ -142,15 +147,17 @@ async function deliverApprovals(ws: string, approverId: string, via: ConnectorId
 /** The lines of a message, read back with whether each still stands for this person: its task is open and theirs, its value is
  * the one listed, and they still see the Metric. */
 async function standing(ws: string, deliveryId: number, recipientId: string) {
-  const { data: rows } = await db().from("delivery_approvals").select("position, action_id, observation_id").eq("delivery_id", deliveryId).eq("workspace_id", ws).order("position");
+  const { data: rows } = await db().from("delivery_approvals").select("position, action_id, observation_id, forecast_id").eq("delivery_id", deliveryId).eq("workspace_id", ws).order("position");
   const actor = await memberActor(ws, recipientId);
-  const lines: { position: number; actionId: number; observationId: number; state: "stands" | "changed" | "gone" }[] = [];
+  const lines: { position: number; actionId: number; state: "stands" | "changed" | "gone" }[] = [];
   for (const r of rows ?? []) {
     const { data: a } = await db().from("actions").select("metric_id, period_start, assignee_id, status, purpose").eq("id", r.action_id).eq("workspace_id", ws).maybeSingle();
-    const base = { position: Number(r.position), actionId: Number(r.action_id), observationId: Number(r.observation_id) };
+    const base = { position: Number(r.position), actionId: Number(r.action_id) };
     if (!a || !actor || a.purpose !== "approval" || a.status !== "open" || a.assignee_id !== recipientId || a.metric_id === null || !(await canSee(actor, "metric", Number(a.metric_id)))) { lines.push({ ...base, state: "gone" }); continue; }
-    const now = await latestObservation(ws, Number(a.metric_id), String(a.period_start));
-    lines.push({ ...base, state: now?.id === base.observationId ? "stands" : "changed" });
+    const stands = r.forecast_id
+      ? (await waitingForecast(ws, base.actionId))?.id === r.forecast_id
+      : (await latestObservation(ws, Number(a.metric_id), String(a.period_start)))?.id === Number(r.observation_id);
+    lines.push({ ...base, state: stands ? "stands" : "changed" });
   }
   return lines;
 }

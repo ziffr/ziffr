@@ -92,7 +92,7 @@ const records = (email: string, tweak = 0): WorkspaceExportRecord[] => [
   { kind: "person", id: "me", name: "The importer", email, role: "admin" },
   { kind: "person", id: "ada", name: "Ada", email: "ada@example.com", role: "member" },
   ...[1, 2, 3, 4, 5].map((n): WorkspaceExportRecord => ({ kind: "metric", id: `m${n}`, key: `k${n}`, metric: { ...metricDoc, name: `Metric ${n}` }, owner: "ada", submitters: ["me", "ada"] })),
-  ...[1, 2, 3, 4, 5].flatMap((n) => Array.from({ length: 480 }, (_, i): WorkspaceExportRecord => ({ kind: "value", metric: `m${n}`, period: `${1990 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`, value: n * 1000 + i + (n === 5 && i === 479 ? tweak : 0) }))),
+  ...[1, 2, 3, 4, 5].flatMap((n) => Array.from({ length: 480 }, (_, i): WorkspaceExportRecord => ({ kind: "value", metric: `m${n}`, period: `${1980 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`, value: n * 1000 + i + (n === 5 && i === 479 ? tweak : 0) }))),
 ];
 async function fileOf(rs: WorkspaceExportRecord[], forPerson?: string) {
   const path = forPerson ? uploadPathFor(forPerson) : join(tmpdir(), `ziffr-import-${randomUUID()}`);

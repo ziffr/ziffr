@@ -171,13 +171,13 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const metric = (id: unknown) => (typeof id === "number" ? sight?.metricNames.get(id) : undefined);
   const hidden = (date: unknown, fact: string) => ({ date, fact });
 
-  const values = async (table: "observations" | "observation_history", at: string, fact: string) => {
+  const values = async (table: "observations" | "observation_history" | "forecasts", at: string, fact: string) => {
     const raw = await either("values", table, "submitter_id", "entered_by");
     const seen = raw.filter((r) => metric(r.metric_id) !== undefined);
     const open = new Map((await opened(table, ws, seen) ?? []).map((r) => [r.id, r]));
     return raw.map((r) => {
       const o = open.get(r.id);
-      return o ? { date: r[at], metric: metric(r.metric_id), period: r.period_start, value: o.value, source: r.source, yourPart: r.submitter_id === personId ? "submitted by you" : "entered by you for someone else" }
+      return o ? { date: r[at], metric: metric(r.metric_id), period: r.period_start, value: o.value, source: r.source, yourPart: r.submitter_id === personId ? "submitted by you" : "entered by you for someone else", ...(table === "forecasts" ? { forecast: true, ...(o.note && (r.entered_by ?? r.submitter_id) === personId ? { note: o.note } : {}) } : {}) }
         : hidden(r[at], fact);
     });
   };
@@ -314,7 +314,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
       pinnedMetrics: (await list("preferences", "pinned_metrics", "metric_id")).map((r) => metric(r.metric_id)).filter(Boolean),
     },
     alerts: alerts.map((r) => (openAlerts.has(r.id) ? { created: r.created_at, metric: metric(r.metric_id), kind: r.kind, level: openAlerts.get(r.id)!.level, delivery: r.delivery } : hidden(r.created_at, "You set up an alert."))),
-    values: [...(await values("observations", "created_at", "You submitted a value.")), ...(await values("observation_history", "recorded_at", "You submitted a value that was later changed."))],
+    values: [...(await values("observations", "created_at", "You submitted a value.")), ...(await values("observation_history", "recorded_at", "You submitted a value that was later changed.")), ...(await values("forecasts", "created_at", "You submitted a forecast."))],
     notesOnValues: noteRows.map((r) => (openNotes.has(r.id) ? { date: r.created_at, metric: metric(r.metric_id), period: r.period_start, text: openNotes.get(r.id)!.words } : hidden(r.created_at, "You wrote a note on a value."))),
     questionsAndTasksYouAsked: askedRows.map((r) => (openAsked.has(r.id) ? { date: r.created_at, kind: r.kind, metric: metric(actionMetric.get(r.id as number)), text: openAsked.get(r.id)!.question, status: r.status } : hidden(r.created_at, `You asked a ${r.kind}.`))),
     yourReplies: replyRows.map((r) => (openReplies.has(r.id) ? { date: r.created_at, metric: metric(actionMetric.get(r.action_id as number)), text: openReplies.get(r.id)!.body } : hidden(r.created_at, "You replied in a Thread."))),
