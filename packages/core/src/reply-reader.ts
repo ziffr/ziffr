@@ -14,6 +14,8 @@ import type { SubmissionRule } from "./types";
 export type ReplyFigure = {
   /** The Metric's full name, as the message wrote it. */
   name: string;
+  /** The Metric's Other Names, which name it as its name does. */
+  otherNames?: readonly string[];
   /** The Metric's unit, which may stand beside a number that is otherwise alone. */
   unit?: string;
   period: AnswerContext["period"];
@@ -259,7 +261,7 @@ function givesValue(line: Line, r: Reader, figure: ReplyFigure): boolean {
   if (numbers.length !== 1) return false;
   const lower = lowered;
   // The Metric's name, its unit and the longer words of its name ("42 visits" for Field visits) may stand beside it.
-  const names = [figure.name, figure.unit ?? "", ...figure.name.split(/\s+/).filter((w) => w.length >= 4)].map(lower).filter(Boolean).sort((a, b) => b.length - a.length);
+  const names = [figure.name, ...(figure.otherNames ?? []), figure.unit ?? "", ...figure.name.split(/\s+/).filter((w) => w.length >= 4)].map(lower).filter(Boolean).sort((a, b) => b.length - a.length);
   const currencies = ["eur", "euro", "euros", "usd", "gbp", "chf", "dollar", "dollars", ...[...CURRENCIES].map((c) => c.toLowerCase())];
   const beside = [...names, ...list("filler"), ...currencies];
   const after = withoutLeading(lower(text.slice(numbers[0].to)), beside, false);
@@ -277,8 +279,8 @@ function givesValue(line: Line, r: Reader, figure: ReplyFigure): boolean {
   if (list("gives").some(endsWith)) return true;
   const copula = /[:=]$/.test(head) ? head.slice(-1) : list("is").find(endsWith);
   if (copula !== undefined && withoutLeading(head.slice(0, -copula.length), around, true) === "") return true;
-  // "Umsatz war 4.300 Euro, sorry for late": the Metric's own unit beside the number, one word and "war" before it,
-  // and nothing but politeness after it.
+  // "Umsatz war 4.300 Euro, sorry for late": the Metric's own unit beside the number, "war" before it with nothing but
+  // the Metric's names and subject words, and nothing but politeness after it. Another word may name another figure.
   const own = ownUnit(figure.unit);
   const tail = lower(text.slice(numbers[0].to));
   const unitAfter = own.find((u) => (/^\p{L}/u.test(u) ? opens(tail.trimStart(), u) : tail.trimStart().startsWith(u)));
@@ -289,7 +291,7 @@ function givesValue(line: Line, r: Reader, figure: ReplyFigure): boolean {
   const verb = list("is").find((p) => lead === p || lead.endsWith(` ${p}`));
   const subject = verb === undefined ? null : withoutLeading(lead.slice(0, -verb.length), around, true).trim();
   const polite = [...list("filler"), ...replyWords(r.languages, "polite"), ...replyWords(r.languages, "greetings")].sort((a, b) => b.length - a.length);
-  return subject !== null && /^\p{L}*$/u.test(subject) && withoutLeading(last, polite, true) === "";
+  return subject === "" && withoutLeading(last, polite, true) === "";
 }
 
 /** The ways a Metric's own unit is written beside a number; none where the Metric has no unit. */

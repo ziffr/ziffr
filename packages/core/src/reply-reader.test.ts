@@ -533,10 +533,28 @@ describe("a yes in other words takes the offer", () => {
 
 describe("politeness around a number with the Metric's own unit", () => {
   const polite = "Hallo,\n\nUmsatz war 4.300 Euro, sorry for late\n\nViele Grüße\nStefan Sonntag\nHauptstr. 12\n80331 München\n+49 89 123456";
-  it("records it", () => {
-    expect(short(read(polite, [money()], mail))).toBe("values 0=4300");
+  it("records it where the word before \"war\" names the Metric", () => {
+    expect(short(read(polite, [{ ...money(), otherNames: ["Umsatz"] }], mail))).toBe("values 0=4300");
+  });
+  it("asks where that word names something else", () => {
+    expect(short(read(polite, [money()], mail))).toContain("not_read");
+    expect(short(read("Costs were 4,300 euros", [open({ name: "Revenue", unit: "EUR" })], mail))).toContain("not_read");
   });
   it.each(["Umsatz war 4.300", "Umsatz war 4.300 Euro, davon 200 offen", "Das Lager hat 4.300 Euro gekostet", "Unser Ziel war 4.300 Euro"])("asks about %j", (text) => {
     expect(short(read(text, [money()], mail))).toContain("not_read");
+  });
+});
+
+describe("a footer is never the note", () => {
+  it.each([
+    "This email and any attachments are confidential. See section 4.2 of our terms. Registered No. 1234567, VAT 812345678.",
+    "Diese E-Mail enthält vertrauliche Informationen.\nGeschäftsführer: Max Muster, Amtsgericht München HRB 98765, USt-IdNr. DE812345678",
+    "________________________________\nVon: Ziffr <z@example.test>\nGesendet: Dienstag\nBetreff: Zahl",
+  ])("%j", (footer) => {
+    for (const text of [`42\n${footer}`, `42\n\n${footer}`]) {
+      const r = read(text, [open()], email);
+      expect(short(r)).toBe("values 0=42");
+      expect(JSON.stringify(r)).not.toMatch(/confidential|vertraulich|HRB|___/);
+    }
   });
 });

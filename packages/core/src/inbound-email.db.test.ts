@@ -263,6 +263,8 @@ describe("replies by email", () => {
     const parse = (o: Parameters<typeof reply>[0]) => parseInbound(reply(o));
     expect(await receiveEmail(await parse({ from: address("forwarded-to"), token: d.reply_token!, text: "99" }))).toBe("wrong_sender");
     expect(await receiveEmail(await parse({ from: annMail, token: "x".repeat(32), text: "99" }))).toBe("unknown_token");
+    // An address that also marks an offer gives the same token, and the mark.
+    expect(await parse({ from: annMail, token: `${d.reply_token!}.0123456789`, text: "yes" })).toMatchObject({ tokens: [d.reply_token], offerTag: "0123456789" });
     // A token for another domain is no token.
     expect((await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "99" }).replace(DOMAIN, "elsewhere.test"))).tokens).toEqual([]);
     expect(await receiveEmail(await parse({ from: annMail, token: d.reply_token!, text: "I am away until Monday.", headers: "Auto-Submitted: auto-replied" }))).toBe("automatic");

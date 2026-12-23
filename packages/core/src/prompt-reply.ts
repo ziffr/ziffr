@@ -8,6 +8,7 @@
 // of a note never go into the intake log. Where a value came without a note, the answer may end with the question
 // "anything behind it?" (note-question.ts), which never says why it is asked. A chat window's fields come here too
 // (slack-window.ts) and go the same way.
+import { otherNamesFrom } from "./other-names";
 import { ARCHIVED_REFUSAL } from "./archived-metrics";
 import { ASK_NOTE_DEFAULT, noteQuestion } from "./ask-note";
 import { condensedOn, condensedRefusal } from "./condensed-values";
@@ -23,7 +24,7 @@ import { normalizeMetric } from "./metric-row";
 import { askOnReply, closeQuestions, openProposals } from "./note-question";
 import { NUMBER_STYLE_MARKS } from "./number-style";
 import { periodLabel } from "./periods";
-import { claimOffer, keepOffer, offeredValue, peekOffer, valueStamp, type StoredOffer } from "./reply-offers";
+import { claimOffer, keepOffer, offerTag, offeredValue, peekOffer, valueStamp, type StoredOffer } from "./reply-offers";
 import { readReply, type ReplyContext, type ReplyFigure, type ReplyOffer, type ReplyReading, type ReplyValue } from "./reply-reader";
 import { isGreeting, isSignature, type ReplyNote } from "./reply-cleaning";
 import { openNames, openRows } from "./sealed-columns";
@@ -43,7 +44,10 @@ type PromptDelivery = { id: number; workspace_id: string; recipient_id: string; 
 
 /** Where the reply came from: its Source, the sender as that Source knows them, and the person the Connector proved.
  * `about` names the Prompts of the question the reply answers, where the way says which message it replies to. */
-type ReplyFrom = { source: "mail" | "slack" | "teams" | "telegram" | "whatsapp"; sender: string; provenPersonId?: string; about?: number[] };
+type ReplyFrom = { source: "mail" | "slack" | "teams" | "telegram" | "whatsapp"; sender: string; provenPersonId?: string; about?: number[];
+  /** By email only: the offer mark of the address the reply was sent to, or null for an address that has none. A mailed
+   * "yes" takes only the offer with that mark. Left out where the way has no such address. */
+  offerTag?: string | null };
 
 /** What is done with an offer the reply's note makes: kept for a "yes" in the same place, taken at once because the
  * person pressed it on a Held Reply's page (`take` is what that page showed), or neither. */
@@ -63,6 +67,12 @@ export type PromptReplyOutcome = "recorded" | "refused" | "form_link" | "noted" 
 
 /** What the reply did, or would do, and the words that answer it. */
 type PromptReplyReport = {
+  /** The one figure (its number) an answer about an offer is about; its mail's subject names only that one. */
+  focus?: number;
+  /** The mark of the offer this answer made, for its mail's reply address. */
+  offerTag?: string;
+  /** A looked-at reply that changes nothing by itself: only the offered change does. */
+  offerOnly?: boolean;
   outcome: PromptReplyOutcome;
   /** The answer's subject and words; no words, no answer. */
   subject: string;
@@ -108,6 +118,7 @@ type Figure = {
   position: number;
   /** Null for a number that names nothing any more. */
   prompt: PromptRow | null;
+  otherNames?: string[];
   metric: Metric | null;
   held: InValue | null;
   locked: boolean;
@@ -159,7 +170,10 @@ async function figuresFor(d: PromptDelivery, source: ReplyFrom["source"]): Promi
     db().from("metrics").select("*").eq("workspace_id", ws).in("id", ids),
     db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").in("metric_id", ids),
   ]);
-  const metrics = (await openRows("metrics", ws, metricRows)).map(normalizeMetric) as Metric[];
+  const opened = await openRows("metrics", ws, metricRows);
+  const metrics = opened.map(normalizeMetric) as Metric[];
+  // Other Names stay in the core: they only tell whether a reply's words name the figure.
+  const otherNames = new Map(opened.map((m) => [Number(m.id), otherNamesFrom(m.other_names)]));
   const all = (tokens ?? []) as TokenRow[];
   const proposals = await openProposals(ws, d.id);
   const out: Figure[] = [];
@@ -177,7 +191,7 @@ async function figuresFor(d: PromptDelivery, source: ReplyFrom["source"]): Promi
     const holds = all.some((t) => t.metric_id === metric.id && t.submitter_id === d.recipient_id && (t.stands_in_for ?? null) === (prompt.stands_in_for ?? null) && tokenValid(t, all));
     const proposed = proposals.get(prompt.id);
     out.push({
-      position, prompt, metric, locked: await isLocked(metric.id, prompt.period_start),
+      position, prompt, metric, otherNames: otherNames.get(metric.id), locked: await isLocked(metric.id, prompt.period_start),
       held: proposed ? { value: proposed.value, observationId: 0, replaced: false, shared: false, proposal: proposed.messageId } : await valueIn(ws, d.recipient_id, prompt, metric.submission_rule),
       closedWhy: !l.byReply ? `${metric.name} takes values only on the form` : holds ? null : NOT_ASKED,
     });
@@ -197,7 +211,7 @@ async function contextOf(d: PromptDelivery): Promise<Omit<ReplyContext, "figures
 function readerFigure(f: Figure, combined: boolean): ReplyFigure {
   const closed = combined && f.closedWhy !== null;
   return {
-    name: f.metric?.name ?? "", unit: f.metric?.unit ?? "", period: f.metric?.period ?? "month", promptPeriod: f.prompt?.period_start ?? null,
+    name: f.metric?.name ?? "", otherNames: f.otherNames, unit: f.metric?.unit ?? "", period: f.metric?.period ?? "month", promptPeriod: f.prompt?.period_start ?? null,
     value: closed ? null : (f.held?.value ?? null), rule: f.held?.forAnother ? "reject" : (f.metric?.submission_rule ?? "reject"), locked: f.locked, closed,
   };
 }
@@ -206,7 +220,10 @@ function readerFigure(f: Figure, combined: boolean): ReplyFigure {
 type Run = Message & { text: string; mode: ReplyMode; context: Omit<ReplyContext, "figures" | "email"> };
 
 const labelOf = async (r: Pick<Run, "d">, f: Figure) => `${f.metric!.name}, ${periodLabel(f.prompt!.period_start, f.metric!.period, await yearStartFor(r.d.workspace_id, f.metric!.period)).replace(/^Week of/, "week of")}`;
-const written = (r: Run, f: Figure, value: number) => formatValue(f.metric!, value, r.context.style);
+// Never rounded: an offer shows the very number that "yes" records.
+const written = (r: Run, f: Figure, value: number) => formatValue({ ...f.metric!, decimals: Math.max(f.metric!.decimals, Math.min(10, (String(value).split(".")[1] ?? "").length)) }, value, r.context.style);
+// In a Combined Prompt, what stands before words about one figure: its number and what it is.
+const figurePrefix = async (r: Run, f: Figure) => (r.combined ? `${f.position}. ${await labelOf(r, f)}: ` : "");
 
 /** Words of a person's quoted in an answer: on one line, cut short, and never a link. */
 const quoted = (words: string) => {
@@ -298,14 +315,13 @@ function offerWords(r: Run, f: Figure, offer: ReplyOffer): { sentence: string; l
 }
 
 // Keeps an offer for a "yes". One that cannot be kept is not made: the note is saved either way.
-async function keepFor(r: Run, f: Figure, value: number, noteId: number | null): Promise<boolean> {
+async function keepFor(r: Run, f: Figure, value: number, noteId: number | null): Promise<string | null> {
   try {
     const stamp = await valueStamp(r.d.workspace_id, f.metric!.id, f.prompt!.period_start, f.metric!.submission_rule);
-    await keepOffer(r.d.workspace_id, r.d.id, { promptId: f.prompt!.id, metricId: f.metric!.id, noteId, value, style: r.context.style, stamp });
-    return true;
+    return await keepOffer(r.d.workspace_id, r.d.id, { promptId: f.prompt!.id, metricId: f.metric!.id, noteId, value, style: r.context.style, stamp });
   } catch (e) {
     console.error("An offer after a reply could not be kept:", e instanceof Error ? e.message : "unknown");
-    return false;
+    return null;
   }
 }
 
@@ -329,16 +345,19 @@ async function noteReport(r: Run, i: number, reading: Extract<ReplyReading, { ki
   // travelling with a proposal.
   const offer = saved.saved && !note.cut && !f.held!.replaced && !f.held!.proposal ? reading.offer : null;
   const choice = r.mode.dry ? null : r.mode.offers;
+  const prefix = await figurePrefix(r, f);
   if (offer && saved.saved) {
+    report.focus = f.position;
     const words = offerWords(r, f, offer);
     // What a Held Reply's button sends back: it takes only the very change its page showed, how it is made included.
     const take = `${f.position}:${offer.how}:${offer.value}`;
-    if (r.mode.dry) report.offer = { take, label: words.label };
+    if (r.mode.dry) report.offer = { take, label: `${prefix}${words.label}` };
     else if (choice === "keep") {
       const kept = await keepFor(r, f, offer.value, saved.noteId);
       lines.push(kept ? words.sentence : SEND_ALONE);
-      report.invites = kept;
-      report.offered = kept;
+      report.invites = Boolean(kept);
+      report.offered = Boolean(kept);
+      if (kept) report.offerTag = kept;
     } else if (choice && typeof choice === "object" && choice.take === take) {
       const done = await takeOffered(r, f, { value: offer.value, words: note.text, noteId: saved.noteId });
       lines.push(done.detail);
@@ -349,7 +368,6 @@ async function noteReport(r: Run, i: number, reading: Extract<ReplyReading, { ki
     report.invites = true;
   }
   if (saved.saved && !r.mode.dry) await closeQuestions(r.d.workspace_id, r.d.id, [f.prompt!.id]);
-  const prefix = r.combined ? `${f.position}. ${await labelOf(r, f)}: ` : "";
   return { ...report, text: `${prefix}${lines.join(" ")}`, noEmail: quiet };
 }
 
@@ -367,7 +385,8 @@ async function questionReport(r: Run, i: number): Promise<PromptReplyReport> {
 /** A correction, or a number said with a doubt, once a value is in: nothing is saved until the person says "yes". */
 async function changeReport(r: Run, i: number, reading: Extract<ReplyReading, { kind: "confirm_change" }>): Promise<PromptReplyReport> {
   const f = r.figures[i];
-  const refused = (text: string, more: Partial<PromptReplyReport> = {}): PromptReplyReport => ({ outcome: "refused", subject: "Not recorded", text, changes: false, ...more });
+  const prefix = f.metric && f.prompt ? await figurePrefix(r, f) : "";
+  const refused = (text: string, more: Partial<PromptReplyReport> = {}): PromptReplyReport => ({ outcome: "refused", subject: "Not recorded", text: `${prefix}${text}`, focus: f.position, changes: false, ...more });
   const why = f.closedWhy ?? (reading.how === null ? "this Metric takes no second value. To correct it, open it in Ziffr" : null);
   if (why) return refused(`Nothing was changed: ${why.replace(/\.$/, "")}.`);
   if (f.held?.proposal || f.held?.replaced) return refused(`Nothing was changed. ${SEND_ALONE}`, { invites: true });
@@ -376,15 +395,15 @@ async function changeReport(r: Run, i: number, reading: Extract<ReplyReading, { 
   const take = `${f.position}:${offer.how}:${offer.value}`;
   if (r.mode.dry) {
     const label = words.label.replace(/^Save the note and (.)/, (_, c: string) => c.toUpperCase());
-    return { outcome: "recorded", subject: "Recorded", text: `${label}.`, offer: { take, label }, changes: true };
+    return { outcome: "recorded", subject: "Recorded", text: `${prefix}${label}.`, offer: { take, label: `${prefix}${label}` }, offerOnly: true, focus: f.position, changes: true };
   }
   const choice = r.mode.offers;
   if (typeof choice === "object" && choice.take === take) {
     const done = await takeOffered(r, f, { value: offer.value, words: "", noteId: 0 });
-    return { outcome: done.ok ? "recorded" : "refused", subject: done.ok ? "Recorded" : "Not recorded", text: done.detail, changes: done.ok };
+    return { outcome: done.ok ? "recorded" : "refused", subject: done.ok ? "Recorded" : "Not recorded", text: `${prefix}${done.detail}`, focus: f.position, changes: done.ok };
   }
-  const kept = choice === "keep" && (await keepFor(r, f, offer.value, null));
-  return refused(`Nothing was changed yet. ${kept ? words.sentence : SEND_ALONE}`, { invites: true, ...(kept ? { offered: true } : {}) });
+  const kept = choice === "keep" ? await keepFor(r, f, offer.value, null) : null;
+  return refused(`Nothing was changed yet. ${kept ? words.sentence : SEND_ALONE}`, { invites: true, ...(kept ? { offered: true, offerTag: kept } : {}) });
 }
 
 /** Plain numbers whose order does not say which figure each is for: nothing is taken, and Ziffr asks. */
@@ -480,14 +499,17 @@ async function noWords(d: PromptDelivery, from: ReplyFrom, dry: boolean | undefi
 }
 
 // The offer still open for this message, which the reply closes (a look at a Held Reply leaves it), with its figure.
-async function openOffer(r: Run): Promise<{ figure: number; value: number; words: string; noteId: number } | null> {
-  const stored: StoredOffer | null = r.mode.dry ? await peekOffer(r.d.workspace_id, r.d.id) : await claimOffer(r.d.workspace_id, r.d.id);
+// `stale`: a mail sent to another offer's address; it is left in place until the reply proves not to be a "yes".
+async function openOffer(r: Run): Promise<{ figure: number; value: number; words: string; noteId: number; stale: boolean } | null> {
+  const other = (o: StoredOffer) => r.from.offerTag !== undefined && offerTag(o) !== r.from.offerTag;
+  let stored = await peekOffer(r.d.workspace_id, r.d.id);
+  if (stored && !other(stored) && !r.mode.dry) stored = await claimOffer(r.d.workspace_id, r.d.id);
   if (!stored) return null;
   const figure = r.figures.findIndex((f) => f.prompt?.id === stored.prompt_id);
   const f = r.figures[figure];
   if (!f || f.closedWhy) return null;
   const held = await offeredValue(r.d.workspace_id, stored, f.prompt!.period_start, f.metric!.submission_rule, r.context);
-  return held ? { figure, ...held } : null;
+  return held ? { figure, ...held, stale: other(stored) } : null;
 }
 
 async function report(r: Run): Promise<PromptReplyReport> {
@@ -497,6 +519,11 @@ async function report(r: Run): Promise<PromptReplyReport> {
     openOffer: offer && { figure: offer.figure, value: offer.value },
     ...(r.from.about?.length === 1 ? { meant: r.figures.findIndex((f) => f.prompt?.id === r.from.about![0]) } : {}),
   });
+  if (offer?.stale) {
+    if (reading.kind === "accept_offer") return { outcome: "refused", subject: "Not recorded", text: "Nothing was changed: that offer is out of date. To give a value, send the number alone.", invites: true, changes: false };
+    // Any other reply closes the open offer, as every reply that is read does.
+    if (!r.mode.dry) await claimOffer(r.d.workspace_id, r.d.id);
+  }
   // A value from someone no longer asked stops here, before the intake, and is told no Metric name.
   if (!r.combined && (reading.kind === "values" || reading.kind === "not_read") && r.figures[0]?.closedWhy === NOT_ASKED) return { outcome: "refused", subject: "Not recorded", text: "Nothing was recorded. This request is no longer yours.", changes: false };
   switch (reading.kind) {
@@ -512,9 +539,9 @@ async function report(r: Run): Promise<PromptReplyReport> {
       // where the intake got as far as reading it (the sender may submit, the period is open).
       const f = r.figures[reading.figure];
       const unsure = reading.reading.reason === "unclear_number" && result.outcome === "rejected_no_value" ? reading.reading : null;
-      const kept = unsure !== null && !r.mode.dry && r.mode.offers === "keep" && f.prompt && f.metric && !f.closedWhy && (await keepFor(r, f, unsure.value, null));
-      const text = kept ? `Nothing was recorded. Did you mean ${written(r, f, unsure!.value)}? Reply yes, or send the number alone.` : result.detail;
-      return { outcome: "refused", subject: "Not recorded", text, invites: true, changes: false, ...(kept ? { offered: true } : {}) };
+      const kept = unsure !== null && !r.mode.dry && r.mode.offers === "keep" && f.prompt && f.metric && !f.closedWhy ? await keepFor(r, f, unsure.value, null) : null;
+      const text = kept ? `${await figurePrefix(r, f)}Nothing was recorded. Did you mean ${written(r, f, unsure!.value)}? Reply yes, or send the number alone.` : result.detail;
+      return { outcome: "refused", subject: "Not recorded", text, invites: true, changes: false, ...(kept ? { offered: true, offerTag: kept, focus: f.position } : {}) };
     }
     case "note": return noteReport(r, reading.figure, reading);
     case "question": return questionReport(r, reading.figure);
@@ -526,7 +553,7 @@ async function report(r: Run): Promise<PromptReplyReport> {
     }
     case "accept_offer": {
       const done = await takeOffered(r, r.figures[reading.figure], offer!);
-      return { outcome: done.ok ? "recorded" : "refused", subject: done.ok ? "Recorded" : "Not recorded", text: done.detail, changes: done.ok };
+      return { outcome: done.ok ? "recorded" : "refused", subject: done.ok ? "Recorded" : "Not recorded", text: done.detail, focus: r.figures[reading.figure].position, changes: done.ok };
     }
     case "closed": {
       // "No" or thanks: the question is answered, and nothing is saved.
@@ -616,10 +643,13 @@ async function askedFor(d: PromptDelivery, source: ReplyFrom["source"]): Promise
 }
 
 /** An answer mail's subject and words with what it is about, so that two questions never share a thread and a "yes" is
- * sent to the one it means. The labels are of the recipient's own request. */
-export async function namedForMail(d: PromptDelivery, subject: string, text: string): Promise<{ subject: string; text: string }> {
+ * sent to the one it means. The labels are of the recipient's own request. `focus` is the number of the one figure an
+ * answer about an offer is about: then only that one is named. */
+export async function namedForMail(d: PromptDelivery, subject: string, text: string, focus?: number): Promise<{ subject: string; text: string }> {
   const labels = await askedFor(d, "mail");
   if (!labels.length) return { subject, text };
+  const one = d.combined && focus ? labels.find((l) => l.startsWith(`${focus}. `)) : undefined;
+  if (one) return { subject: `${subject}: ${one.replace(/^\d+\. /, "")}`, text: !text || text.startsWith(`${focus}. `) ? text : `${one}\n\n${text}` };
   const about = labels.length === 1 ? labels[0] : `${labels[0].replace(/^\d+\. /, "")} and ${labels.length - 1} more`;
   return { subject: `${subject}: ${about}`, text: text && `${labels.length === 1 ? labels[0] : `About: ${labels.join("; ")}`}\n\n${text}` };
 }
@@ -629,7 +659,7 @@ export async function namedForMail(d: PromptDelivery, subject: string, text: str
 export async function takePromptReply(d: PromptDelivery, text: string, from: ReplyFrom, mode: ReplyMode): Promise<PromptReplyReport> {
   const out = await readAndTake(d, text, from, mode);
   // Only a mail has threads that mix; a chat answer sits under its own question.
-  return from.source === "mail" && out.text ? { ...out, ...(await namedForMail(d, out.subject, out.text)) } : out;
+  return from.source === "mail" && out.text ? { ...out, ...(await namedForMail(d, out.subject, out.text, out.focus)) } : out;
 }
 
 // takePromptReply before the answer is named.

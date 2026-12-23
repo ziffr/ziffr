@@ -81,7 +81,7 @@ export type HoldOutcome = "held" | "refused" | "empty" | "unknown_token" | "limi
  * address on file. Nothing is recorded, posted or proposed here. A reply that would change nothing anyway (no number
  * in it, a Metric that takes no value by email, an Alert) is answered as such and not held. `say` writes to the
  * address on file. The caller has checked the Delivery, the sender's address and the limits. */
-export async function holdReply(d: RepliedDelivery, reply: string, address: string, say: (subject: string, text: string) => Promise<void>, onHeld?: (replyId: number) => void): Promise<HoldOutcome> {
+export async function holdReply(d: RepliedDelivery, reply: string, address: string, say: (subject: string, text: string) => Promise<void>, onHeld?: (replyId: number) => void, offerTag: string | null = null): Promise<HoldOutcome> {
   const text = withoutFormLinks(reply).slice(0, HELD_CHARS);
   let kind: "value" | "reply";
   if (d.kind === "alert" || d.kind === "heads_up") {
@@ -113,7 +113,7 @@ export async function holdReply(d: RepliedDelivery, reply: string, address: stri
     }
     if (!text) return "empty";
     // What the reply would do, without doing it: one that changes nothing is not worth a confirmation.
-    const would = await lookAt(d, text, address);
+    const would = await lookAt(d, text, address, offerTag);
     if (would.outcome === "unknown_token") return "unknown_token";
     if (!would.changes) {
       if (would.text) await say(would.subject || "Not recorded", would.text);
@@ -134,12 +134,12 @@ export async function holdReply(d: RepliedDelivery, reply: string, address: stri
   const token = randomBytes(32).toString("base64url");
   const { data: row, error } = await db().from("held_replies").insert({
     workspace_id: d.workspace_id, delivery_id: d.id, token_hash: sha(token), address_hash: sha(address.toLowerCase()), kind,
-    sealed_text: seal(token, ofDelivery(d.id), text), expires_at: new Date(now.getTime() + HELD_REPLY_HOURS * 3_600_000).toISOString(),
+    sealed_text: seal(token, ofDelivery(d.id), withTag(offerTag, text)), expires_at: new Date(now.getTime() + HELD_REPLY_HOURS * 3_600_000).toISOString(),
   }).select("id").single();
   if (error || !row) throw new Error("The reply could not be held.");
   try {
     // Through the person's own address on file (deliveries.ts reads it when sending), never the sender's.
-    const words = `Ziffr received a reply to one of its emails from your address, but your email provider did not vouch for the sender, so nothing has been recorded yet.\n\nIf you sent it, open the link and press Confirm. If you did not, ignore this email: nothing will happen, and the link stops working after ${HELD_REPLY_HOURS} hours.`;
+    const words = `Ziffr received a reply to one of its emails from your address, but your email provider did not vouch for the sender, so nothing has been recorded yet.\n\nIf you sent it, open the link and confirm it there. If you did not, ignore this email: nothing will happen, and the link stops working after ${HELD_REPLY_HOURS} hours.`;
     // Named by the Metric and Period, to the address on file only, so that two of these are told apart.
     const about = asksForValues(d) ? await namedForMail(d, "Confirm your reply to Ziffr", words) : { subject: "Confirm your reply to Ziffr", text: words };
     await deliverNotice(d.workspace_id, {
@@ -187,9 +187,17 @@ export async function holdCapture(to: { id: number; workspaceId: string; personI
 }
 
 /** What a reply to a request would do, reading it as it will be read, writing nothing. */
-const lookAt = (d: RepliedDelivery, text: string, address: string) => takePromptReply(d, text, { source: "mail", sender: address }, { dry: true });
+const lookAt = (d: RepliedDelivery, text: string, address: string, offerTag: string | null) => takePromptReply(d, text, { source: "mail", sender: address, offerTag }, { dry: true });
 
-type FoundReply = { id: number; d: RepliedDelivery; address: string; text: string; kind: "value" | "reply" };
+// The offer mark of the address a held reply was sent to is kept in front of its words, so that confirming a "yes"
+// takes only that offer.
+const withTag = (tag: string | null, text: string) => `${tag ?? ""}\u001f${text.replaceAll("\u001f", " ")}`;
+function untag(held: string): { offerTag: string | null; text: string } {
+  const at = held.indexOf("\u001f");
+  return at < 0 ? { offerTag: null, text: held } : { offerTag: held.slice(0, at) || null, text: held.slice(at + 1) };
+}
+
+type FoundReply = { id: number; d: RepliedDelivery; address: string; offerTag: string | null; text: string; kind: "value" | "reply" };
 type FoundCapture = { id: number; actor: Actor; address: string; text: string; kind: "capture" };
 type Found = FoundReply | FoundCapture;
 
@@ -213,9 +221,9 @@ async function find(token: string): Promise<Found | null> {
   }
   const address = await addressIn(d.workspace_id, d.recipient_id);
   if (!address || !equal(sha(address.toLowerCase()), String(row.address_hash))) return null;
-  const text = open(token, ofDelivery(d.id), String(row.sealed_text));
-  if (text === null) return null;
-  return { id: row.id as number, d, address, text, kind: row.kind as "value" | "reply" };
+  const held = open(token, ofDelivery(d.id), String(row.sealed_text));
+  if (held === null) return null;
+  return { id: row.id as number, d, address, ...untag(held), kind: row.kind as "value" | "reply" };
 }
 
 /** A held value sent unasked, when it still may be confirmed: the address it came to is still the person's, they are
@@ -242,9 +250,10 @@ function equal(a: string, b: string): boolean {
 }
 
 /** What the confirm page shows: the kind of reply, its words, what confirming would do (one line for each figure of a
- * reply to a request, with its note), the change a note offers, as a second button, and a note field for each value
+ * reply to a request, with its note), the change a note offers, as a second button, `offerOnly` says that only that button changes
+ * anything; and a note field for each value
  * that carries none, with the question where a Metric asks (whatever the value: this page is no sign-in). */
-export type HeldReplyView = { kind: "value" | "reply" | "capture"; text: string; effect: string; offer?: { take: string; label: string }; notes?: NoteField[]; question?: string };
+export type HeldReplyView = { kind: "value" | "reply" | "capture"; text: string; effect: string; offer?: { take: string; label: string }; offerOnly?: boolean; notes?: NoteField[]; question?: string };
 
 /** What a token's held reply says and would do, for the page that asks first. Changes nothing. Null when the link
  * does not work, whatever the reason. Carries only what the person who holds the link needs. */
@@ -255,10 +264,10 @@ export async function heldReplyView(token: string): Promise<HeldReplyView | null
   const { body, correction, unclear } = parseReply(f.text, await numberStyleOf(f.d.workspace_id));
   if (f.kind === "value") {
     if (!asksForValues(f.d)) return null;
-    const would = await lookAt(f.d, f.text, f.address);
+    const would = await lookAt(f.d, f.text, f.address, f.offerTag);
     if (would.outcome === "unknown_token") return null;
     const notes = would.noteFields;
-    return { kind: "value", text: f.text, effect: would.text || "Nothing would change.", ...(would.offer ? { offer: would.offer } : {}), ...(notes ? { notes, ...(notes.some((n) => n.asks) ? { question: NOTE_FIELD_QUESTION } : {}) } : {}) };
+    return { kind: "value", text: f.text, effect: would.text || "Nothing would change.", ...(would.offer ? { offer: would.offer } : {}), ...(would.offerOnly ? { offerOnly: true } : {}), ...(notes ? { notes, ...(notes.some((n) => n.asks) ? { question: NOTE_FIELD_QUESTION } : {}) } : {}) };
   }
   // The whole text as it will be taken, and the Correction's number in words, so nothing taken is hidden from the person.
   return { kind: "reply", text: f.text, effect: correction === null ? `Posted as your reply in the Thread of ${refFor(f.d.action_id!)}.${unclear ? ` ${correctionHelp(unclear)}` : ""}` : `${body ? "Posted as your reply, and proposes" : "Proposes"} a Correction to ${correction} in the Thread of ${refFor(f.d.action_id!)}.` };
@@ -280,7 +289,7 @@ export async function confirmHeldReply(token: string, take?: string, notes?: Rec
   let said = "";
   // No offer is left open: there is no message the person could say "yes" to.
   const offers: OfferChoice = take ? { take: String(take).slice(0, 80) } : "none";
-  const outcome = await routeReply(f.d, f.text, { source: "mail", sender: f.address, onPage: true, notes, answer: async (_subject, text) => { said = text; } }, submissionEffects, offers);
+  const outcome = await routeReply(f.d, f.text, { source: "mail", sender: f.address, offerTag: f.offerTag, onPage: true, notes, answer: async (_subject, text) => { said = text; } }, submissionEffects, offers);
   const ok = outcome === "recorded" || outcome === "noted" || outcome === "replied" || outcome === "corrected";
   await recordAudit(f.d.workspace_id, f.d.recipient_id, { kind: "email_reply.confirmed", details: { kind: f.kind, outcome } });
   return { ok, detail: said || (ok ? "Your reply was added." : "Nothing was recorded.") };

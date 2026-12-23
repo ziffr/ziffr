@@ -80,6 +80,23 @@ describe("the note on a Held Reply's page (spec 0064)", () => {
   });
 });
 
+describe("an offer and a Held Reply", () => {
+  it("shows a correction in words as its one button, and takes a yes only for the offer it was sent to", async () => {
+    const s = await promptFor();
+    const send = async (text: string) => {
+      const before = await linksTo(s.annMail);
+      await receive({ from: s.annMail, token: s.d.reply_token, text });
+      return (await linksTo(s.annMail)).find((t) => !before.includes(t));
+    };
+    await confirmHeldReply((await send("45"))!);
+    const correction = (await send("correction: it's 47, not 45."))!;
+    expect(await heldReplyView(correction)).toMatchObject({ offerOnly: true, offer: { label: expect.stringContaining("47") } });
+    const stale = (await send("yes"))!;
+    await confirmHeldReply(stale);
+    expect((await valuesOf(s.m.id)).map((v) => v.value)).toEqual([45]);
+  });
+});
+
 describe("held replies", () => {
   it("holds an unvouched reply, mails the link to the address on file, and records it only when confirmed, once", async () => {
     const { w, m, d, annMail } = await promptFor();

@@ -30,14 +30,15 @@ type Answer = { subject: string; text: string; invites: boolean };
 
 /** Replies as the person by email (the text is cleaned as an email's is) and collects what Ziffr answers. */
 function replier(deliveryId: number, address: string) {
-  return async (text: string) => {
+  return async (text: string, offerTag?: string | null) => {
     const { data: d } = await db().from("deliveries").select(COLUMNS).eq("id", deliveryId).single();
     const answers: Answer[] = [];
-    const outcome = await routeReply(d as RepliedDelivery, text, { source: "mail", sender: address, answer: async (subject, said, _link, how) => { answers.push({ subject, text: said, invites: Boolean(how?.invites) }); } }, quiet);
+    const tags: (string | undefined)[] = [];
+    const outcome = await routeReply(d as RepliedDelivery, text, { source: "mail", sender: address, offerTag, answer: async (subject, said, _link, how) => { tags.push(how?.offerTag); answers.push({ subject, text: said, invites: Boolean(how?.invites) }); } }, quiet);
     // What each answer is about stands in front of it; the tests below read the words behind it, and `named` keeps it.
     const named = answers.map((a) => ({ subject: a.subject, about: /^Revenue, \w+ \d{4}(?=\n\n)/.exec(a.text)?.[0] ?? "" }));
     const plain = answers.map((a) => ({ ...a, subject: a.subject.replace(/: Revenue, \w+ \d{4}$/, ""), text: a.text.replace(/^Revenue, \w+ \d{4}\n\n/, "") }));
-    return { outcome, named, answers: plain, said: plain.map((a) => a.text).join("\n") };
+    return { outcome, tags, named, answers: plain, said: plain.map((a) => a.text).join("\n") };
   };
 }
 
@@ -511,6 +512,39 @@ describe("replies that are not a firm number", () => {
     expect(await s.notes()).toEqual([]);
     await s.reply("Yes, that's right.");
     expect(await s.values()).toEqual([47]);
+  });
+
+  it("takes a mailed yes only for the offer of the mail it answers", async () => {
+    const s = await setup();
+    await s.reply("45");
+    const older = (await s.reply("correction: it's 47, not 45.")).tags[0];
+    const newer = (await s.reply("correction: it's 48, not 45.")).tags[0];
+    expect(older).toMatch(/^[0-9a-f]{10}$/);
+    expect(newer).not.toBe(older);
+    expect((await s.reply("yes", older)).said).toBe("Nothing was changed: that offer is out of date. To give a value, send the number alone.");
+    expect(await s.values()).toEqual([45]);
+    expect(await s.offers()).toHaveLength(1);
+    expect((await s.reply("yes", null)).outcome).toBe("refused");
+    await s.reply("yes", newer);
+    expect(await s.values()).toEqual([48]);
+  });
+
+  it("shows the very number a yes records, however many decimals the Metric writes", async () => {
+    const s = await setup();
+    await db().from("metrics").update({ decimals: 0 }).eq("id", s.m.id);
+    expect((await s.reply("circa 50.5, I'll only know Friday")).said).toContain("Did you mean 50.5?");
+    await s.reply("yes");
+    expect(await s.values()).toEqual([50.5]);
+  });
+
+  it("names the one figure of a Combined Prompt that an offer is about", async () => {
+    const s = await several();
+    const n = s.positions.costs;
+    await s.reply(`${s.positions.revenue}: 45\r\n${n}: 7`);
+    const r = await s.reply(`${n}: correction: it's 8, not 7.`);
+    expect(r.answers[0]!.subject).toMatch(/: Costs, \w+ \d{4}$/);
+    expect(r.said).toContain(`${n}. Costs`);
+    expect(r.said).not.toContain("Revenue");
   });
 
   it("answers a question without saving it or replacing the note", async () => {

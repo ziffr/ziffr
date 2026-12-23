@@ -35,11 +35,13 @@ export type ReplyChannel = {
   notes?: Record<number, string>;
   /** The Prompts of the question this reply answers, where the way says which message it replies to. */
   about?: number[];
+  /** By email: the offer mark of the address the reply was sent to, or null for an address without one. */
+  offerTag?: string | null;
   /** `link` is the address Ziffr put at the end of its answer, which an email draws as its button. `bare` says a chat
    * shows the words alone, `invites` that they ask for a further reply (an email then carries the reply address), and
    * `ask` that they end with the question for a note, which a chat gives its reply box or buttons. A chat may answer
    * with the id of the message it sent, where a reply or a button can name it. */
-  answer: (subject: string, text: string, link?: string, how?: { bare?: boolean; invites?: boolean; ask?: boolean }) => Promise<number | string | void>;
+  answer: (subject: string, text: string, link?: string, how?: { bare?: boolean; invites?: boolean; ask?: boolean; offerTag?: string }) => Promise<number | string | void>;
 };
 
 /** What became of a reply. */
@@ -82,7 +84,7 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
     if (done.outcome === "recorded" && !d.combined) await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
     // The person learns what became of their reply. A saved note with nothing else to say sends no email back.
     if (done.text && !(via.source === "mail" && done.noEmail && !via.onPage)) {
-      const sent = await via.answer(done.subject, done.text, done.link, { bare: done.bare, invites: done.invites, ask: Boolean(done.asked) });
+      const sent = await via.answer(done.subject, done.text, done.link, { bare: done.bare, invites: done.invites, ask: Boolean(done.asked), offerTag: done.offerTag });
       if (done.offered && typeof sent === "number") await offerAnsweredAs(d.workspace_id, d.id, sent);
       if (done.asked && sent !== undefined && sent !== null) await questionsSentAs(d.workspace_id, d.id, done.asked, String(sent));
     }
