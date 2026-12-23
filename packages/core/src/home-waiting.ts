@@ -13,7 +13,7 @@ import { addDays, format, parseISO } from "date-fns";
 import { Forbidden, type Actor } from "./actor";
 import { yearStartOf } from "./fiscal-year";
 import { submitFormLink } from "./form-submit";
-import { formatValue } from "./format";
+import { formatExact } from "./format";
 import { actionThread } from "./page-data";
 import { latestOfPeriod } from "./late-values";
 import { approvalQuestionForWeb } from "./approval-question";
@@ -140,12 +140,12 @@ export async function approvalToConfirm(actor: Actor, actionId: unknown): Promis
   let submitterId: string | null;
   if (t.observation) {
     if (t.observation.value === null) throw refused;
-    value = formatValue(t.metric, t.observation.value, style);
+    value = formatExact(t.metric, t.observation.value, style);
     submitterId = t.observation.submitter_id;
   } else {
     const latest = await latestOfPeriod(actor.workspaceId, t.metric.id, a.period_start);
     if (!latest || latest.value === null) throw refused;
-    const named = formatValue(t.metric, latest.value, style);
+    const named = formatExact(t.metric, latest.value, style);
     const after = words.startsWith(head + named) ? words.charAt((head + named).length) : "x";
     if (!(after === "" || after === "," || after === ".")) throw new Error("A newer value came in. Open the Approval.");
     value = named;

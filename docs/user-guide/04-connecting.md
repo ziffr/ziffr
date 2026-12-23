@@ -54,6 +54,8 @@ A reply to a Prompt records the number at once only when the words clearly give 
 
 Every answer mail names the Metric and the period in its subject and first line, so two requests stay apart. A "yes" answers only the request it replies to, and by email only the mail that asked: a "yes" to an older mail, after Ziffr has asked something newer, changes nothing and you send the number alone.
 
+A confirmation also quotes back what was saved: the number, exactly as stored, or the words of your note or answer (long words are shortened).
+
 | You write | Ziffr records |
 | --- | --- |
 | `we had 2 last week` | 2, for last week |

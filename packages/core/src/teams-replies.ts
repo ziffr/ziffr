@@ -115,9 +115,6 @@ async function route(d: Delivery, from: TeamsFrom, reply: string, effects: Submi
     source: "teams", sender: `teams:${from.tenantId}:${from.userId}`, provenPersonId: d.recipient_id,
     answer: async (subject, detail, _link, how) => { answers.push(how?.bare ? detail : `${subject}: ${detail}`); },
   }, effects, "none");
-  const shown = reply.trim().slice(0, 500);
-  if (outcome === "replied") return { outcome, words: `Added to the Thread: ${shown}` };
-  if (outcome === "corrected") return { outcome, words: `Proposed as a Correction in the Thread: ${shown}` };
   return { outcome, words: answers.join("\n\n") || (outcome === "empty" ? TEAMS_EMPTY : "") };
 }
 

@@ -74,7 +74,7 @@ describe("the first reply", () => {
     const s = await setup();
     const r = await s.reply("45\r\nThree deals slipped.");
     expect(r.outcome).toBe("recorded");
-    expect(r.answers).toEqual([expect.objectContaining({ subject: "Recorded", text: expect.stringContaining("Your note was saved.") })]);
+    expect(r.answers).toEqual([expect.objectContaining({ subject: "Recorded", text: expect.stringContaining("Your note was saved: “Three deals slipped.”") })]);
     expect(await s.values()).toEqual([45]);
     expect(await s.notes()).toEqual(["Three deals slipped."]);
     const log = await opened("intake_log", s.w.id, await rowsOf("intake_log", { workspace_id: s.w.id }));
@@ -136,7 +136,7 @@ describe("a later reply", () => {
     await db().from("metrics").update({ sources: ["web_form", "mail", "slack"] }).eq("id", s.m.id);
     const said: string[] = [];
     await routeReply(d as RepliedDelivery, "Two", { source: "slack", sender: "slack:U1", provenPersonId: s.ann, answer: async (_s, text) => { said.push(text); } }, quiet);
-    expect(said).toEqual(["Saved as your note, in place of your earlier one."]);
+    expect(said).toEqual(["Saved as your note, in place of your earlier one: “Two”."]);
   });
 
   it("is not saved once the person is no longer asked, nor on an Archived Metric", async () => {
@@ -169,7 +169,7 @@ describe("the offer", () => {
     const s = await sent();
     const r = await s.reply("Actually 47, one order came in late.");
     expect(r.outcome).toBe("noted");
-    expect(r.answers).toEqual([{ subject: "Your note", text: "Saved as your note. Your value is still 45. To change it to 47, reply yes.", invites: true }]);
+    expect(r.answers).toEqual([{ subject: "Your note", text: "Saved as your note: “Actually 47, one order came in late.” Your value is still 45. To change it to 47, reply yes.", invites: true }]);
     expect(await s.values()).toEqual([45]);
     const [kept] = await s.offers();
     expect(JSON.stringify(kept)).not.toContain("order");
@@ -196,11 +196,11 @@ describe("the offer", () => {
 
   it("is not made where a second value is refused, nor for several numbers or the same number", async () => {
     const rejecting = await sent("reject");
-    expect((await rejecting.reply("3 more came in")).said).toBe("Saved as your note.");
+    expect((await rejecting.reply("3 more came in")).said).toBe("Saved as your note: “3 more came in”.");
     expect(await rejecting.offers()).toEqual([]);
     const s = await sent();
-    expect((await s.reply("3 of the 7 deals slipped")).said).toBe("Saved as your note. To change the value, send the number alone.");
-    expect((await s.reply("still 45, checked")).said).toBe("Saved as your note, in place of your earlier one.");
+    expect((await s.reply("3 of the 7 deals slipped")).said).toBe("Saved as your note: “3 of the 7 deals slipped”. To change the value, send the number alone.");
+    expect((await s.reply("still 45, checked")).said).toBe("Saved as your note, in place of your earlier one: “still 45, checked”.");
     expect(await s.offers()).toEqual([]);
     expect((await s.reply("yes")).said).toContain("no open offer");
     expect(await s.values()).toEqual([45]);
@@ -311,7 +311,7 @@ describe("a Stand-in's reply", () => {
     const s = await standingIn();
     expect((await s.asBen("45")).outcome).toBe("recorded");
     const r = await s.asBen("Her count was 47 last week");
-    expect(r).toMatchObject({ outcome: "noted", said: "Saved as your note." });
+    expect(r).toMatchObject({ outcome: "noted", said: "Saved as your note: “Her count was 47 last week”." });
     expect(await s.values()).toEqual([45]);
     expect(await s.notes()).toEqual(["Her count was 47 last week"]);
   });
@@ -354,7 +354,7 @@ describe("a reply to a message with several figures", () => {
     const p = s.positions;
     const r = await s.reply(`${p.revenue}: 45\r\nTwo deals moved.\r\n${p.costs}: 7\r\n${p.visits}: 3`);
     expect(r.outcome).toBe("recorded");
-    expect(r.said).toContain("Note: “Two deals moved.”");
+    expect(r.said).toContain("Your note was saved: “Two deals moved.”");
     expect(r.said).toContain(`${p.visits}. Not recorded: Visits takes values only on the form.`);
     expect(r.said).toContain(`Still open: ${p.leads}. Leads`);
     expect([await s.values(0), await s.values(1), await s.values(2)]).toEqual([[45], [7], []]);

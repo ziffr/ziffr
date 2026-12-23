@@ -6,7 +6,7 @@ import type { Actor } from "./actor";
 import { captureValue, type CapturedPart } from "./capture";
 import { captureAnswer } from "./capture-words";
 import { linkTo } from "./deliveries";
-import { formatValue } from "./format";
+import { formatExact } from "./format";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { undoOffers } from "./undo-offer";
 import { getMetrics } from "./workspace-data";
@@ -24,7 +24,7 @@ export async function takeCapture(actor: Actor, words: string, address: string, 
   const bySlug = new Map(metrics.map((m) => [m.slug, m]));
   const format = (slug: string, value: number) => {
     const m = bySlug.get(slug);
-    return m ? formatValue(m, value, style) : String(value);
+    return m ? formatExact(m, value, style) : String(value);
   };
   const said: string[] = [];
   const links = new Map<string, string>();

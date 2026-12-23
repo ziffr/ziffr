@@ -22,6 +22,7 @@ import { addReplyNote, cleanNote, noteEntries, noteThreads, isPast, replacePropo
 import { isAfterApprovalOrLock } from "./value-notes";
 import { unusualWarning } from "./workflow-engine";
 import { getMetrics } from "./workspace-data";
+import { quotedSentence } from "./quoted-words";
 import type { Metric } from "./types";
 
 /** How long the field a form opens takes its note, in hours. */
@@ -282,5 +283,5 @@ export async function saveAskedNote(code: unknown, words: unknown, actor: Actor 
   }
   const where = q.proposal !== null ? "Your note goes with your proposed correction." : "Your note was saved.";
   const cut = cleaned.cut ? " It was cut to 1,000 characters." : "";
-  return { saved: true, detail: `${where}${cut}${saved.replaced ? " Your value was replaced meanwhile, so the note is filed under your earlier value." : ""}` };
+  return { saved: true, detail: `${where.slice(0, -1)}: ${quotedSentence(cleaned.words)}${cut}${saved.replaced ? " Your value was replaced meanwhile, so the note is filed under your earlier value." : ""}` };
 }

@@ -8,6 +8,7 @@ import { correctionHelp, parseReply } from "./connectors/index";
 import { db } from "./db";
 import { questionsSentAs } from "./note-question";
 import { takePromptReply, withoutFormLinks, type OfferChoice, type PromptReplyOutcome } from "./prompt-reply";
+import { quotedSentence } from "./quoted-words";
 import { isSentFrom } from "./reply-cleaning";
 import { offerAnsweredAs } from "./reply-offers";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
@@ -102,8 +103,13 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
       // A Correction that could not be read decides nothing: "approved" above it must not approve the figure it disputes.
       !unclear);
     await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
+    // The person reads back what was added, their own words only (quoted-words.ts). By email it carries no reply
+    // address, and like all of Ziffr's mail it is marked automatic, so two machines cannot keep each other talking.
+    const added = correction === null ? "Added to the Thread" : "Proposed as a Correction in the Thread";
+    const words = quotedSentence(body || text);
     // The words are posted either way; a number that could not be read is said, so it is not thought to be proposed.
-    if (unclear) await via.answer("No correction proposed", `Your reply was added. ${correctionHelp(unclear)}`, undefined, { invites: via.source === "mail" && !via.onPage });
+    if (unclear) await via.answer("No correction proposed", `${added}: ${words} ${correctionHelp(unclear)}`, undefined, { bare: true, invites: via.source === "mail" && !via.onPage });
+    else await via.answer(added, `${added}: ${words}`, undefined, { bare: true });
     return correction === null ? "replied" : "corrected";
   }
   return "unknown_token";

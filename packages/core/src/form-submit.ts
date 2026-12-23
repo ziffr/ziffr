@@ -5,6 +5,7 @@
 import { combinedPromptsOn } from "./combined-switch";
 import { askOnForm, type FormAsker } from "./note-question";
 import { submissionEffects, submitValue, type SubmissionEffects, type SubmissionResult } from "./submissions";
+import { quotedSentence } from "./quoted-words";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The longest text of a value with its Breakdown a form link takes; more is cut off. */
@@ -20,12 +21,13 @@ export function formNote(note: unknown): { valueNote?: string } {
   return combinedPromptsOn() && typeof note === "string" && note.trim() ? { valueNote: note } : {};
 }
 
-/** The intake's answer with what became of the note said after it. A note that was not saved never undoes the value. */
-export function withNoteWords(r: SubmissionResult): SubmissionResult {
+/** The intake's answer with what became of the note said after it. A note that was not saved never undoes the value.
+ * `words`, the note itself, are quoted back where the answer goes to the person who wrote them. */
+export function withNoteWords(r: SubmissionResult, words?: string): SubmissionResult {
   const note = r.valueNote;
   if (!note) return r;
   const said = !note.saved ? `Your note was not saved. ${note.reason}` : note.cut ? "Your note was saved, cut to 1,000 characters." : r.outcome === "proposed_locked" ? "Your note goes with it." : "Your note was saved.";
-  return { ...r, detail: `${r.detail} ${said}` };
+  return { ...r, detail: `${r.detail} ${note.saved && words ? `${said.slice(0, -1)}: ${quotedSentence(words)}` : said}` };
 }
 
 /** A form's answer: the intake's own words, and `ask`, the code under which the note asked for is saved

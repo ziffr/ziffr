@@ -203,7 +203,7 @@ describe("the question under a form's result", () => {
     expect(JSON.stringify(row)).not.toContain(r.ask);
     expect(await saveAskedNote("x".repeat(43), "Guess")).toEqual({ saved: false, detail: NOTE_QUESTION_OVER });
     expect(await saveAskedNote(r.ask, "   ")).toMatchObject({ saved: false });
-    expect(await saveAskedNote(r.ask, "A late delivery.")).toEqual({ saved: true, detail: "Your note was saved." });
+    expect(await saveAskedNote(r.ask, "A late delivery.")).toEqual({ saved: true, detail: "Your note was saved: “A late delivery.”" });
     expect(await s.notes()).toEqual(["A late delivery."]);
     expect(await saveAskedNote(r.ask, "Again")).toEqual({ saved: false, detail: NOTE_QUESTION_OVER });
     const [entry] = await opened("value_notes", s.w.id, await rowsOf("value_notes", { workspace_id: s.w.id }));

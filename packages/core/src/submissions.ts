@@ -15,7 +15,7 @@ import { db } from "./db";
 import { workspaceClosed } from "./workspace-closed";
 import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
-import { formatValue, SOURCE_LABEL } from "./format";
+import { formatExact, SOURCE_LABEL } from "./format";
 import { HELD_WORDS, afterRecording, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
 import { figuresMentioned } from "./capture-reading";
@@ -330,7 +330,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   const may = await periodStage({ value, hasBreakdown: breakdown !== null, byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys });
   if ("refused" in may) return log({ ...base, ok: false, ...may.refused });
   // The reply writes values the way the workspace does, so a misreading shows at once.
-  const fv = (v: number) => formatValue(metric, v, style);
+  const fv = (v: number) => formatExact(metric, v, style);
   // A value for a period that has not begun is a forecast (spec 0131): kept in its own table, never judged, and nothing
   // that follows an actual value happens for it.
   const forecast = period > current;
@@ -404,7 +404,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
-  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
+  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.`, second: secondWords(result.outcome, { value, before, after: Number(data.after), fv, hideEarlier }) });
   const closeFilled = async () => {
   // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
   // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
@@ -516,6 +516,17 @@ export async function guestMayNotSeeEarlier(ws: string, metricId: number, period
 /** Whether the answer must not name what stood in the period: a Guest's unvouched number, or a cell its sender does not see. */
 async function earlierStaysUnsaid(ws: string, metric: Metric, period: string, filled: Filled | null, senderId: string): Promise<boolean> {
   return (await guestMayNotSeeEarlier(ws, metric.id, period, [filled, senderId])) || (await cellValueHidden(ws, metric, filled?.by ?? senderId));
+}
+
+// What became of the earlier and the new number where the request had its answer already (prompt-ways.ts). A held
+// period's earlier number is not named.
+function secondWords(outcome: string, c: { value: number; before: number | null; after: number; fv: (v: number) => string; hideEarlier?: boolean }): string {
+  const before = c.before === null || c.hideEarlier ? null : c.fv(c.before);
+  const value = c.fv(c.value);
+  if (outcome === "overwritten") return before === null ? `${value} has replaced the earlier number.` : `${value} has replaced the earlier ${before}.`;
+  if (outcome === "added") return before === null ? `${value} was added to the earlier number.` : `${value} was added to the earlier ${before}, so the total is now ${c.fv(c.after)}.`;
+  if (outcome === "kept_both") return `the earlier number and ${value} are both kept.`;
+  return `${value} is recorded now.`;
 }
 
 /** What a recording answers the sender, in words (the intake's reply). */

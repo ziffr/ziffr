@@ -14,10 +14,10 @@ import { ASK_NOTE_DEFAULT, noteQuestion } from "./ask-note";
 import { condensedOn, condensedRefusal } from "./condensed-values";
 import { db } from "./db";
 import { linkTo } from "./deliveries";
-import { withoutAddresses } from "./file-text";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { noteFieldsOn, withNoteWords } from "./form-submit";
-import { formatValue, RULE_LABEL, SOURCE_LABEL } from "./format";
+import { quotedSentence, quotedWords } from "./quoted-words";
+import { formatExact, RULE_LABEL, SOURCE_LABEL } from "./format";
 import { numberedFigures, type NumberedFigure } from "./internal/combined-delivery";
 import { inboundOn, mailOn } from "./mail";
 import { normalizeMetric } from "./metric-row";
@@ -221,15 +221,9 @@ type Run = Message & { text: string; mode: ReplyMode; context: Omit<ReplyContext
 
 const labelOf = async (r: Pick<Run, "d">, f: Figure) => `${f.metric!.name}, ${periodLabel(f.prompt!.period_start, f.metric!.period, await yearStartFor(r.d.workspace_id, f.metric!.period)).replace(/^Week of/, "week of")}`;
 // Never rounded: an offer shows the very number that "yes" records.
-const written = (r: Run, f: Figure, value: number) => formatValue({ ...f.metric!, decimals: Math.max(f.metric!.decimals, Math.min(10, (String(value).split(".")[1] ?? "").length)) }, value, r.context.style);
+const written = (r: Run, f: Figure, value: number) => formatExact(f.metric!, value, r.context.style);
 // In a Combined Prompt, what stands before words about one figure: its number and what it is.
 const figurePrefix = async (r: Run, f: Figure) => (r.combined ? `${f.position}. ${await labelOf(r, f)}: ` : "");
-
-/** Words of a person's quoted in an answer: on one line, cut short, and never a link. */
-const quoted = (words: string) => {
-  const line = [...words.replace(/\s+/g, " ")];
-  return `“${withoutAddresses(line.length > 100 ? `${line.slice(0, 100).join("")}…` : line.join(""))}”`;
-};
 
 // One value through the intake, or what the intake would answer.
 function intake(r: Run, f: Figure, input: Pick<SubmissionInput, "text" | "valueNote" | "offered" | "value" | "period" | "unread">): Promise<SubmissionResult> {
@@ -245,8 +239,8 @@ type WithoutNote = { promptId: number; at: NumberOnly };
 async function recordValue(r: Run, f: Figure, v: Pick<ReplyValue, "answer" | "note">): Promise<{ ok: boolean; proposed: boolean; detail: string; without: WithoutNote[] }> {
   const result = await intake(r, f, { text: v.answer, ...(v.note ? { valueNote: v.note.text } : {}) });
   const saved = result.valueNote;
-  const told = withNoteWords(saved?.saved && v.note?.cut ? { ...result, valueNote: { saved: true, cut: true } } : result);
-  const note = !v.note || !(result.ok || result.outcome === "proposed_locked") ? "" : r.mode.dry ? ` With it, your note: ${quoted(v.note.text)}` : r.combined && saved?.saved ? ` Note: ${quoted(v.note.text)}` : "";
+  const told = withNoteWords(saved?.saved && v.note?.cut ? { ...result, valueNote: { saved: true, cut: true } } : result, v.note?.text);
+  const note = !v.note || !(result.ok || result.outcome === "proposed_locked") ? "" : r.mode.dry ? ` With it, your note: ${quotedWords(v.note.text)}` : "";
   const without = result.numberOnly ? [{ promptId: f.prompt!.id, at: result.numberOnly }] : [];
   return { ok: result.ok, proposed: result.outcome === "proposed_locked", detail: `${told.detail}${note}`, without };
 }
@@ -291,13 +285,12 @@ async function saveNote(r: Run, f: Figure, note: ReplyNote): Promise<ReplyNoteSa
 
 function noteWords(r: Run, f: Figure, note: ReplyNote, saved: ReplyNoteSaved): string {
   if (!saved.saved) return `Your note was not saved. ${saved.reason}`;
-  if (r.mode.dry) return `Saves your note: ${quoted(note.text)}${f.held!.replaced ? " Your value was replaced meanwhile, so it is filed under your earlier value." : ""}`;
-  const where = saved.inPlace ? "Saved as your note, in place of your earlier one." : "Saved as your note.";
-  const quote = r.combined ? ` ${quoted(note.text)}` : "";
+  if (r.mode.dry) return `Saves your note: ${quotedWords(note.text)}${f.held!.replaced ? " Your value was replaced meanwhile, so it is filed under your earlier value." : ""}`;
+  const where = `Saved as your note${saved.inPlace ? ", in place of your earlier one" : ""}: ${quotedSentence(note.text)}`;
   const cut = note.cut ? " It was cut to 1,000 characters." : "";
   const filed = f.held!.replaced ? " Your value was replaced meanwhile, so the note is filed under your earlier value." : "";
   const proposal = f.held!.proposal ? " It goes with your proposed correction." : "";
-  return `${where}${quote}${cut}${filed}${proposal}`;
+  return `${where}${cut}${filed}${proposal}`;
 }
 
 const SEND_ALONE = "To change the value, send the number alone.";
@@ -330,7 +323,7 @@ async function takeOffered(r: Run, f: Figure, offer: { value: number; words: str
   const result = await intake(r, f, { text: "yes", offered: true, value: { value: offer.value }, period: f.prompt!.period_start, ...(offer.words ? { valueNote: offer.words } : {}) });
   // Under "add" and "keep both" the earlier value stays, and the words move to the new one rather than showing twice.
   if (!r.mode.dry && result.ok && result.outcome !== "overwritten" && result.valueNote?.saved && offer.noteId) await retireNote(r.d.workspace_id, offer.noteId);
-  return { ok: result.ok, detail: withNoteWords(result).detail };
+  return { ok: result.ok, detail: withNoteWords(result, offer.words || undefined).detail };
 }
 
 /** A note on its own: saved, with the offer its one other number gives. */
