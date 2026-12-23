@@ -150,7 +150,7 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
   // Workspace has a key on. `later` is how the caller sends a message to this person afterwards; WhatsApp passes none and answers inline.
   // A wordy "undo", correction or "stop" is answered with the exact word to send, without the model; nothing is changed.
   if (chatWish(text) && !/^(?:how|what|why|wie|was|warum)\b/i.test(text.trim())) {
-    const say = howToSay(text, figures, context, language, { guess: false, undo: !whatsapp });
+    const say = howToSay(text, figures, context, language, { guess: false, undo: !whatsapp, values: !whatsapp });
     if (say) return plain(`${language === "de" ? "Ich habe nichts geändert." : "I have not changed anything."}\n${say}`);
   }
   if (routed.step === 5) {

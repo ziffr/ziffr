@@ -59,4 +59,24 @@ describe("howToSay", () => {
     for (const text of ["undo please", "please undo that", "bitte rückgängig"]) expect(routeWords("slack", text, false)).toMatchObject({ command: "undo" });
     expect(routeWords("slack", "undo please, that was wrong", false)).not.toMatchObject({ command: "undo" });
   });
+
+  it("suggests no value for a target, goal, limit or range", () => {
+    for (const text of ["please change the Orders target to 50", "correct the Orders goal to 50 please", "bitte korrigiere das Orders Ziel auf 50", "change the Orders limit to 50", "set the range of Orders to 50", "Umsatzziel für Orders war 50 nicht 40"]) {
+      expect(chatWish(text)).not.toBe("correct");
+      expect(say(text)).toBeNull();
+    }
+    expect(say("wir erzielen 9 Orders", "de")).toBe("Sende: Orders 9");
+  });
+
+  it("suggests stop only for the sender's own messages", () => {
+    for (const text of ["please stop", "stop it please", "stop sending me this", "please stop these messages", "unsubscribe", "bitte aufhören", "hör auf, mir zu schreiben", "schreib mir nicht mehr, hör auf"]) expect(chatWish(text), text).toBe("stop");
+    for (const text of ["stop sending Anna that reminder", "please stop sending Anna that reminder", "can you stop the reminders to Tim", "hör auf, Anna zu erinnern"]) expect(chatWish(text), text).not.toBe("stop");
+  });
+
+  it("offers no value to send on WhatsApp", () => {
+    const whatsapp = (text: string) => howToSay(text, figures, ctx, "en", { undo: false, values: false });
+    expect(whatsapp("please correct Orders to 9")).toBeNull();
+    expect(whatsapp("we had 37 orders today")).toBeNull();
+    expect(whatsapp("please stop")).toBe("To stop the messages, send: stop");
+  });
 });

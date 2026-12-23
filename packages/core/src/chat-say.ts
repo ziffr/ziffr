@@ -10,7 +10,20 @@ type Lang = "en" | "de";
 const MOST = 3;
 
 const UNDO_WISH = /\b(?:undo|revert)\b|\btake (?:that|it|this|the last (?:one|value|number)) back\b|\bdelete (?:that|it|the last (?:one|value|number))\b|r(?:ü|ue)ckg(?:ä|ae)ngig|zur(?:ü|ue)ck(?:zu)?nehmen|\bl(?:ö|oe)sch\w* (?:das|den letzten|die letzte)\b/iu;
-const STOP_WISH = /\b(?:please|pls) stop\b|\bstop (?:please|pls|sending|messaging|these|the messages|it|that)\b|\b(?:bitte )?(?:aufh(?:ö|oe)ren|h(?:ö|oe)r(?:t)? auf)\b|\bunsubscribe\b/iu;
+// Only the sender's own messages: "stop sending Anna that reminder" asks for something "stop" would not do.
+const END = String.raw`(?=\s*(?:[.!,;]|$))`;
+const STOP_WISH = new RegExp([
+  String.raw`\bstop (?:(?:sending|messaging|texting|writing|pinging|mailing|emailing|reminding|asking|bothering|spamming) (?:to )?me\b)`,
+  String.raw`\b(?:please|pls) stop(?: it| that)?${END}`,
+  String.raw`\bstop(?: it| that)?,? (?:please|pls)${END}`,
+  String.raw`\bstop (?:sending|messaging)(?: (?:these|those|all))?(?: (?:the )?(?:messages?|reminders?))?${END}`,
+  String.raw`\bstop (?:it|that|these|those|(?:(?:these|those|the) (?:messages|reminders)))${END}`,
+  String.raw`\bunsubscribe(?: me\b|${END})`,
+  String.raw`(?:\baufh(?:ö|oe)ren|\bh(?:ö|oe)rt?(?: bitte)? auf)(?=\s*(?:[.!;]|$))`,
+  String.raw`^(?=[^]*\b(?:mir|mich)\b)[^]*(?:aufh(?:ö|oe)r|\bh(?:ö|oe)rt?(?: bitte)? auf)`,
+].join("|"), "iu");
+// A target, goal, limit or range is not a value: no number is to be sent for it.
+const ABOUT_TARGET = /\b(?:targets?|goals?|limits?|ranges?)\b|(?<!\p{L})(?!er)\p{L}*(?:ziel(?:e[ns]?|s|wert\p{L}*)?|grenz(?:e|en|wert\p{L}*))(?!\p{L})/iu;
 const CORRECTION = /\b(?:please|pls|plz)\W+correct\b|\bcorrect\b[^?]*\b(?:to\s+-?\d|please|pls)|\bcorrection\b|\bwas\s+-?\d[\d.,]*[^?]{0,20}\bnot\s+-?\d|\bthat was (?:wrong|a mistake)\b|\bchange\b[^?]*\bto\s+-?\d|\bfix (?:that|it|the)\b|korrigier|\bkorrektur\b|\bwar\s+-?\d[\d.,]*[^?]{0,20}\bnicht\s+-?\d|\bdas war falsch\b/iu;
 
 /** What a wordy message asks for that only a fixed word does: to take a value back, to correct one, or to stop the messages. */
@@ -18,7 +31,7 @@ export function chatWish(text: string): "undo" | "correct" | "stop" | null {
   const said = text.slice(0, CAPTURE_CHARS);
   // "undo, that was wrong" asks to take back; with a number it is a correction.
   if (UNDO_WISH.test(said) && !/\p{Nd}/u.test(said)) return "undo";
-  if (CORRECTION.test(said)) return "correct";
+  if (CORRECTION.test(said) && !ABOUT_TARGET.test(said)) return "correct";
   if (UNDO_WISH.test(said)) return "undo";
   return STOP_WISH.test(said) ? "stop" : null;
 }
@@ -66,15 +79,17 @@ function message(figure: CaptureFigure, number: string | null, ctx: CaptureConte
 }
 
 /** How to say it, to follow an answer that could not take the words. `undo` is false where the chat has none (WhatsApp).
- * Null where there is nothing exact to say. With `guess` false, only a Metric the words point at is offered. */
-export function howToSay(text: string, figures: readonly CaptureFigure[], ctx: CaptureContext, language: Lang, options: { guess?: boolean; undo?: boolean } = {}): string | null {
-  const { guess = true, undo = true } = options;
+ * Null where there is nothing exact to say. With `guess` false, only a Metric the words point at is offered; `values` is false
+ * where the chat takes no value nobody asked for (WhatsApp), so no message with a value is offered. */
+export function howToSay(text: string, figures: readonly CaptureFigure[], ctx: CaptureContext, language: Lang, options: { guess?: boolean; undo?: boolean; values?: boolean } = {}): string | null {
+  const { guess = true, undo = true, values = true } = options;
   const L = (en: string, de: string) => (language === "de" ? de : en);
   const wish = chatWish(text);
   if (wish === "stop") return L("To stop the messages, send: stop", "Um die Nachrichten abzustellen, sende: stop");
   if (wish === "undo" && !undo) return L("A value cannot be taken back here; open the Metric in Ziffr.", "Hier lässt sich kein Wert zurücknehmen; öffne die Metrik in Ziffr.");
   const undoLine = L("To take back the last value you sent from this chat, send: undo", "Um den letzten Wert aus diesem Chat zurückzunehmen, sende: undo");
   if (wish === "undo") return undoLine;
+  if (!values || ABOUT_TARGET.test(text.slice(0, CAPTURE_CHARS))) return null;
   const meant = meantFigures(text, figures);
   // For a correction only a Metric the words name is offered: any other would be a guess about which value is wrong.
   const offered = meant.length ? meant : guess && wish !== "correct" ? figures.slice(0, MOST) : [];
