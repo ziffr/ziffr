@@ -15,16 +15,18 @@ import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, 
 import { issuer } from "./assistant-connections";
 import { db } from "./db";
 import { featureAccess } from "./feature-access";
+import { yearStartOf } from "./fiscal-year";
 import { checkFormula, type FormulaInput } from "./formula";
 import { countingOrganisation } from "./guest-allowance";
 import { ownerOrAdminHasOwnValue } from "./invite-gate";
 import { checkAnswerLanguages } from "./numbers/languages";
+import { periodStart, type Span, type YearStart } from "./periods";
 import { checkPackValue } from "./pack";
 import { previewOfChecked } from "./packs";
 import { assertSetsUp, roomFor } from "./pack-setup-install";
 import { checkStartOf, contactRoom, contextOf, fileSource, startSource, type PackStartRef, type Source } from "./pack-start";
 import type { StartPlan } from "./pack-start-plan";
-import type { StartChoices, StartPerson } from "./pack-start-steps";
+import { startSelection, type StartChoices, type StartPerson } from "./pack-start-steps";
 import { resolvePeopleAllowance } from "./people-allowance";
 import { isPracticeWorkspace } from "./practice";
 import { sendingLimit } from "./sending-limit";
@@ -49,6 +51,8 @@ export type SetupCheck = {
   limits: SetupNote[];
   /** Parts of the file that were not checked, and why. */
   not_checked: SetupNote[];
+  /** What a set-up would do differently from what a part says, where the file's author cannot change it. */
+  notes: SetupNote[];
   /** What the connection lacks for parts of the file; empty for a signed-in person. */
   permissions: { scope: Scope; label: string; path: string }[];
   rounds: {
@@ -78,7 +82,7 @@ const PEOPLE_NOT_CHECKED = "People were not checked: a connection needs the perm
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 const empty = (): SetupCheck => ({
   ok: false, problems: [], will_make: [], exists_already: [], counts: { history: 0, targets: 0, projections: 0, shares: 0, alerts: 0 },
-  limits: [], not_checked: [], permissions: [], rounds: { note: NOT_YET, voice: [], screen_only: [] }, left_for_you: [],
+  limits: [], not_checked: [], notes: [], permissions: [], rounds: { note: NOT_YET, voice: [], screen_only: [] }, left_for_you: [],
 });
 
 /** The file as the caller sent it, a text or an object already read from JSON. */
@@ -153,6 +157,22 @@ function unknownAnswers(f: SetupFile, source: Source, out: Check) {
   (f.choices?.numbers ?? []).forEach((n, i) => { if (!metrics.has(n.metric)) out.problem(`choices.numbers[${i}].metric`, `“${n.metric}” is not a Metric of this Starter Kit.`); });
 }
 
+/** The guided set-up uses one Workflow of a Starter Kit for the Metrics outside Repeats and one for each Repeat: names
+ * those it leaves. In the author's own Kit that is a problem; in a Kit named by reference it is only said. */
+function unusedWorkflows(f: SetupFile, source: Source, out: Check) {
+  const d = source.declarations;
+  const used = startSelection(d).workflows;
+  const written = (f.kit?.file as { contents?: { workflows?: { key?: unknown }[] } } | undefined)?.contents?.workflows ?? [];
+  for (const w of d.workflows ?? []) {
+    if (used.includes(w)) continue;
+    const one = used.find((x) => x.per === w.per)!;
+    const scope = w.per === undefined ? "the Metrics outside Repeats" : `the Repeat “${d.repeats?.find((r) => r.key === w.per)?.name ?? w.per}”`;
+    const message = `The Workflow “${w.name}” is not used: a set-up uses one Workflow for ${scope}, and that is “${one.name}”.`;
+    if (f.kit?.ref) out.notes.push({ path: "kit.ref", message });
+    else out.problem(`kit.file.contents.workflows[${written.findIndex((x) => x.key === w.key)}]`, message);
+  }
+}
+
 type Seen = { id: number; slug: string; name: string; period: FormulaInput["period"]; aggregation: FormulaInput["aggregation"]; formula: string | null; total: FormulaInput["total"]; archived_at: string | null };
 type Planned = { key: string; name: string; path: string; period: string; derived: boolean; lines: Set<string>; per: boolean };
 
@@ -216,6 +236,7 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   let plan: StartPlan | null = null;
   if (source) {
     unknownAnswers(f, source, out);
+    unusedWorkflows(f, source, out);
     plan = await checkStartOf(actor, source, startChoices(f), { asTyped: true, matchAddresses: checksPeople });
   }
   const planned = plannedMetrics(f, source, plan);
@@ -314,29 +335,41 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   const lineNames = new Set((plan?.lines ?? []).map((l) => l.name));
   // A Starter Kit that could not be read: a key that is not found may be one of its own, so it is not called wrong.
   const unread = Boolean(f.kit) && !source;
-  /** Whether a part may name this Metric; `values`: it takes a value, a target or a Projection. */
-  const metric = (ref: string, path: string, line?: string, values = false) => {
+  /** Whether a part may name this Metric; `values`: it takes a value, a target or a Projection. Answers the Period of
+   * the Metric it names, when there is one. */
+  const metric = (ref: string, path: string, line?: string, values = false): string | undefined => {
     const mine = planned.keys.get(ref);
     if (mine) {
       if (values && mine.derived) out.problem(path, `“${mine.name}” is calculated and takes no values.`);
       if (line !== undefined && !mine.lines.has(line)) out.problem(path.replace(/metric$/, "line"), lineNames.has(line) ? `“${mine.name}” is not made once for each “${line}”.` : "No line of “choices.lines” has this name.");
       else if (line === undefined && mine.per && values) out.problem(path.replace(/metric$/, "line"), `Say for which line: “${mine.name}” is made once for each.`);
-      return;
+      return mine.period;
     }
     const other = existing(ref);
-    if (!other && unread) return;
-    if (!other) return out.problem(path, "Names no Metric of this file and none that you can see.");
+    if (!other) {
+      if (!unread) out.problem(path, "Names no Metric of this file and none that you can see.");
+      return;
+    }
     if (line !== undefined) out.problem(path.replace(/metric$/, "line"), "A Metric that exists has no lines.");
     if (values && other.formula) out.problem(path, `“${other.name}” is calculated and takes no values.`);
+    return other.period;
+  };
+  // The period rule of entry (periods.ts): weeks are ISO weeks, and quarters and years follow the business year, the
+  // file's own where it sets one.
+  const yearStart = (f.workspace?.yearStartMonth as YearStart | undefined) ?? await yearStartOf(ws);
+  const firstDay = (day: string, period: string | undefined, path: string) => {
+    if (period === undefined) return;
+    const first = periodStart(day, period as Span, yearStart);
+    if (first !== day) out.problem(path, `${day} is not the first day of its ${period}: write ${first}.`);
   };
   (f.submitters ?? []).forEach((s, i) => metric(s.metric, `submitters[${i}].metric`, s.line));
   (f.standIns ?? []).forEach((s, i) => metric(s.metric, `standIns[${i}].metric`, s.line));
   (f.history ?? []).forEach((p, i) => {
-    metric(p.metric, `history[${i}].metric`, p.line, true);
+    firstDay(p.period, metric(p.metric, `history[${i}].metric`, p.line, true), `history[${i}].period`);
     if (p.period > clock.today) out.problem(`history[${i}].period`, "Past values only: this day has not come yet.");
   });
-  (f.targets ?? []).forEach((p, i) => metric(p.metric, `targets[${i}].metric`, p.line));
-  (f.projections ?? []).forEach((p, i) => metric(p.metric, `projections[${i}].metric`, p.line));
+  (f.targets ?? []).forEach((p, i) => firstDay(p.period, metric(p.metric, `targets[${i}].metric`, p.line), `targets[${i}].period`));
+  (f.projections ?? []).forEach((p, i) => firstDay(p.period, metric(p.metric, `projections[${i}].metric`, p.line), `projections[${i}].period`));
   (f.alerts ?? []).forEach((a, i) => metric(a.metric, `alerts[${i}].metric`, a.line));
   (f.hierarchies ?? []).forEach((h, i) => h.items.forEach((x, j) => (x.metrics ?? []).forEach((r, k) => metric(r, `hierarchies[${i}].items[${j}].metrics[${k}]`))));
   (f.feeds ?? []).forEach((x, i) => (x.metrics ?? []).forEach((r, k) => metric(r, `feeds[${i}].metrics[${k}]`)));

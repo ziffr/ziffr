@@ -1519,6 +1519,7 @@ export const SetupCheckAnswer = z.object({
   counts: z.object({ history: z.number().int(), targets: z.number().int(), projections: z.number().int(), shares: z.number().int(), alerts: z.number().int() }),
   limits: z.array(setupNote),
   not_checked: z.array(setupNote).describe("Parts of the file that were not checked, and why: an Access Key's file has no people checked yet."),
+  notes: z.array(setupNote).describe("What a set-up would do differently from what a part says, such as a Workflow of a named Starter Kit that is not used. None of it stands in the way."),
   permissions: z.array(z.object({ scope: z.string(), label: z.string(), path: z.string() })).describe("What this connection lacks for parts of the file."),
   rounds: z.object({
     note: z.string().describe("Why nothing can be confirmed through Ziffr yet."),

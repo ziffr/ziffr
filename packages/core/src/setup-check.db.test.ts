@@ -50,7 +50,7 @@ function example(maria = address("maria"), ben = address("ben")) {
     ],
     choices: { lines: [{ repeat: "site", name: "Berlin", person: "maria" }, { repeat: "site", name: "Hamburg", person: "ben" }] },
     groups: [{ name: "Site managers", people: ["maria", "ben"] }],
-    history: [{ metric: "visits", line: "Berlin", period: "2025-11-30", value: 412 }],
+    history: [{ metric: "visits", line: "Berlin", period: "2025-11-01", value: 412 }],
     shares: [{ metric: "visits", with: "Site managers", as: "viewer" }],
   };
 }
@@ -84,7 +84,7 @@ describe("checkSetup", () => {
     expect(await paths({ format: "ziffr.setup/1", kit: { ref: { install: 999999999 } } })).toEqual(["kit.ref"]);
     expect(await paths({ format: "ziffr.setup/1", kit: { file: KIT } })).toEqual(["choices.lines"]);
     expect(await paths({ ...example(), choices: { lines: [{ repeat: "shop", name: "X" }] }, history: [] })).toContain("choices.lines[0].repeat");
-    expect(await paths({ format: "ziffr.setup/1", history: [{ metric: "nothing", period: "2025-01-31", value: 1 }], home: { dashboard: "1" } })).toEqual(["history[0].metric", "home.dashboard"]);
+    expect(await paths({ format: "ziffr.setup/1", history: [{ metric: "nothing", period: "2025-01-01", value: 1 }], home: { dashboard: "1" } })).toEqual(["history[0].metric", "home.dashboard"]);
     expect(await paths({ format: "ziffr.setup/1", metrics: [{ key: "margin", name: "Margin", formula: "{nope} * 2" }] })).toEqual(["metrics[0].formula"]);
 
     const same = { format: "ziffr.setup/1", metrics: [{ key: "rev", name: "revenue" }] };
@@ -100,6 +100,42 @@ describe("checkSetup", () => {
     expect(known.exists_already).toEqual([{ path: "people[0]", kind: "person", name: "A. Person" }]);
     expect(JSON.stringify(known)).not.toMatch(/Contact /);
     expect(await counts(s.id)).toEqual(before);
+  });
+
+  it("names each Workflow of the Starter Kit that is not used: a problem in the file's own Kit", async () => {
+    const s = await space();
+    const [first] = KIT.contents.workflows;
+    const flow = (key: string, name: string, per?: string) => ({ key, ...(per ? { per } : {}), template: { ...first!.template, name } });
+    const kit = { ...KIT, contents: { ...KIT.contents, workflows: [flow("monthly", "Month"), flow("second", "Second"), flow("site-one", "Site one", "site"), flow("site-two", "Site two", "site")] } };
+    const res = await checkSetup(s.by, { ...example(), kit: { file: kit } });
+    expect(res.problems).toEqual([
+      { path: "kit.file.contents.workflows[1]", message: "The Workflow “Second” is not used: a set-up uses one Workflow for the Metrics outside Repeats, and that is “Month”." },
+      { path: "kit.file.contents.workflows[3]", message: "The Workflow “Site two” is not used: a set-up uses one Workflow for the Repeat “Site”, and that is “Site one”." },
+    ]);
+    expect(res.notes).toEqual([]);
+  });
+
+  it("reports a past value, target or Projection that does not name its period's first day", async () => {
+    const s = await space();
+    const there = await s.metric(s.owner, { name: "Revenue", period: "quarter" });
+    const at = (period: string, metric = there.slug) => [{ metric, period, value: 1 }];
+    const file = {
+      format: "ziffr.setup/1",
+      metrics: [{ key: "week", name: "Calls", period: "week" }],
+      // 2025-01-06 is a Monday; a week starts on Monday also where the Workspace's week starts on Sunday.
+      history: [...at("2025-01-05", "week"), ...at("2025-01-01")],
+      targets: at("2025-04-30"),
+      projections: at("2027-01-13", "week"),
+    };
+    const res = await checkSetup(s.by, file);
+    expect(res.problems).toEqual([
+      { path: "history[0].period", message: "2025-01-05 is not the first day of its week: write 2024-12-30." },
+      { path: "targets[0].period", message: "2025-04-30 is not the first day of its quarter: write 2025-04-01." },
+      { path: "projections[0].period", message: "2027-01-13 is not the first day of its week: write 2027-01-11." },
+    ]);
+    // The business year the file sets counts.
+    const moved = await checkSetup(s.by, { format: "ziffr.setup/1", workspace: { yearStartMonth: 2 }, targets: at("2025-04-01") });
+    expect(moved.problems).toEqual([{ path: "targets[0].period", message: "2025-04-01 is not the first day of its quarter: write 2025-02-01." }]);
   });
 
   it("says only the file's name for someone matched by address, in every answer", async () => {
@@ -158,7 +194,7 @@ describe("checkSetup", () => {
     const hidden = await s.metric(s.owner, { name: "Hidden" });
     const res = await checkSetup(s.actor(admin, "admin"), {
       format: "ziffr.setup/1", metrics: [{ key: "h", name: "Hidden" }],
-      history: [{ metric: theirs.slug, period: "2025-01-31", value: 1 }, { metric: hidden.slug, period: "2025-01-31", value: 1 }],
+      history: [{ metric: theirs.slug, period: "2025-01-01", value: 1 }, { metric: hidden.slug, period: "2025-01-01", value: 1 }],
     });
     expect(res.problems.map((p) => p.path)).toEqual(["history[0].metric", "history[1].metric"]);
     expect(res.exists_already).toEqual([]);

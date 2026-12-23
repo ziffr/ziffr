@@ -2144,6 +2144,9 @@ Checks a Set-up File (ziffr.setup/1) against the key's Workspace and changes not
 | `not_checked` | array of object | yes | Parts of the file that were not checked, and why: an Access Key's file has no people checked yet. |
 | `not_checked[].path` | string | yes | The place in the file, such as people[1].email. |
 | `not_checked[].message` | string | yes |  |
+| `notes` | array of object | yes | What a set-up would do differently from what a part says, such as a Workflow of a named Starter Kit that is not used. None of it stands in the way. |
+| `notes[].path` | string | yes | The place in the file, such as people[1].email. |
+| `notes[].message` | string | yes |  |
 | `permissions` | array of object | yes | What this connection lacks for parts of the file. |
 | `permissions[].scope` | string | yes |  |
 | `permissions[].label` | string | yes |  |

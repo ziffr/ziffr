@@ -303,6 +303,7 @@ export type SetupCheck = {
   limits: SetupNote[];
   /** Parts of the file that were not checked, and why: an Access Key's file has no people checked yet. */
   not_checked: SetupNote[];
+  notes: SetupNote[];
   permissions: { scope: string; label: string; path: string }[];
   rounds: { note: string; voice: { what: string; paths: string[] }[]; screen_only: SetupNote[] };
   left_for_you: { path: string; step: string; link: string }[];

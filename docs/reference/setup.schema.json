@@ -905,7 +905,7 @@
           "period": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "a day written YYYY-MM-DD: the period's first or last day"
+            "description": "a day written YYYY-MM-DD: the period's first day (a week starts on Monday; quarters and years follow the business year)"
           },
           "value": {
             "type": "number",
@@ -979,7 +979,7 @@
           "period": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "a day written YYYY-MM-DD: the period's first or last day"
+            "description": "a day written YYYY-MM-DD: the period's first day (a week starts on Monday; quarters and years follow the business year)"
           },
           "value": {
             "type": "number",
@@ -1017,7 +1017,7 @@
           "period": {
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "a day written YYYY-MM-DD: the period's first or last day"
+            "description": "a day written YYYY-MM-DD: the period's first day (a week starts on Monday; quarters and years follow the business year)"
           },
           "value": {
             "type": "number",
