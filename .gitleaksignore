@@ -1,0 +1,2 @@
+# False positive: a guide sentence ("put your key after `Bearer`") with no key in it, on the branch of #3650.
+ede1147b332ea87b27cdbb4a3b953f95a3979aec:docs/user-guide/06-connecting.md:curl-auth-header:72
