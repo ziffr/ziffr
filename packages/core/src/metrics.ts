@@ -536,9 +536,10 @@ export async function auditSubmitters(actor: Actor, kind: "metric.submitter_adde
 /** Said to an Editor who names someone as a Submitter who does not see the Metric. */
 export const ONLY_OWNER_ADDS_UNSEEN = "Only the owner can add someone who does not see this Metric yet.";
 
-/** Of these people, those who see the Metric already, by the core's one rule of who sees what. */
+/** Of these people, those who see the Metric already, by the core's one rule of who sees what. Standing in does not count:
+ * that sight is for a time, and naming someone a Submitter would make it last. */
 export async function peopleSeeing(ws: string, metricId: number, ids: readonly string[]): Promise<Set<string>> {
-  const sees = await visibilityOfMany(ws, await getMetrics(ws));
+  const sees = await visibilityOfMany(ws, await getMetrics(ws), undefined, { standIns: true });
   return new Set(ids.filter((id) => sees(id).metrics.has(metricId)));
 }
 
@@ -567,15 +568,17 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
   // Who gets to see a Metric is its owner's to say.
   if (m.owner_id !== actor.personId && (await peopleSeeing(actor.workspaceId, m.id as number, added)).size < added.length) throw new Forbidden(ONLY_OWNER_ADDS_UNSEEN);
   const failed = "The Submitters could not be added.";
-  const taken = new Set((await takeOverStandIns(actor.workspaceId, [m.id as number], added, failed)).map((t) => t.submitter_id));
-  const missing = added.filter((s) => !taken.has(s));
-  if (missing.length && (await db().from("tokens").insert(missing.map((s) => newSubmitterToken(m.id as number, s)))).error) throw new Error(failed);
-  // Who a first request was made for goes in the Audit Log, which is written also when asking fails: they are added.
+  // What was really made theirs or inserted goes in the Audit Log, also when a later step fails.
+  const done: string[] = [];
   const asked = new Set<string>();
   try {
+    await takeOverStandIns(actor.workspaceId, [m.id as number], added, failed, (t) => done.push(t.submitter_id));
+    const missing = added.filter((id) => !done.includes(id));
+    if (missing.length && (await db().from("tokens").insert(missing.map((id) => newSubmitterToken(m.id as number, id)))).error) throw new Error(failed);
+    done.push(...missing);
     for (const s of added) if (await effects.promptSubmitter(m.id, s, actor.personId)) asked.add(s);
   } finally {
-    await auditSubmitters(actor, "metric.submitter_added", added.map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id, askNow: asked.has(id) })));
+    await auditSubmitters(actor, "metric.submitter_added", added.filter((id) => done.includes(id)).map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id, askNow: asked.has(id) })));
   }
   await recordVersion("metric", m.id, actor.personId, { message: added.length === 1 ? "Added a Submitter" : `Added ${added.length} Submitters` });
   return added;
@@ -587,20 +590,20 @@ export const newSubmitterToken = (metricId: number, submitterId: string) => ({ c
 
 /** Turns the Stand-in Tokens these people hold on these Metrics into their own, as someone who may has now named them as
  * Submitters: a person holds one Token a Metric, so no second one could be made. Their open Prompts become their own too,
- * or the link already sent would find no Token. Returns the Metric and person of each. */
-export async function takeOverStandIns(ws: string, metricIds: number[], ids: string[], failed: string): Promise<{ metric_id: number; submitter_id: string }[]> {
+ * or the link already sent would find no Token. Each one is told to `onTaken` as soon as it is done, so the caller can
+ * record what did change when a later one fails. */
+export async function takeOverStandIns(ws: string, metricIds: number[], ids: string[], failed: string, onTaken: (token: { metric_id: number; submitter_id: string }) => void): Promise<void> {
   // The Prompts first: should the Tokens then fail, running it again still finds them.
   const { data: held, error: unread } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", metricIds).in("submitter_id", ids).not("stands_in_for", "is", null);
   if (unread) throw new Error(failed);
-  const tokens = (held ?? []) as { metric_id: number; submitter_id: string }[];
-  for (const t of tokens) {
+  for (const t of (held ?? []) as { metric_id: number; submitter_id: string }[]) {
     const { error } = await db().from("prompts").update({ stands_in_for: null }).eq("workspace_id", ws).eq("metric_id", t.metric_id).eq("submitter_id", t.submitter_id).is("answered_at", null);
     if (error) throw new Error(failed);
     // Asked from today, not from the day they first stood in.
     const { error: kept } = await db().from("tokens").update({ stands_in_for: null, expires_at: null, created_at: new Date().toISOString() }).eq("workspace_id", ws).eq("metric_id", t.metric_id).eq("submitter_id", t.submitter_id);
     if (kept) throw new Error(failed);
+    onTaken(t);
   }
-  return tokens;
 }
 
 /** Marks Prompt Deliveries of a Metric that wait to go out, or are kept in the Outbox, as not sent. */

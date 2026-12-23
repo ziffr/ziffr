@@ -246,14 +246,15 @@ export type PlannedRows = {
 /** What each of many people sees, with the facts read once: the dashboards they may open (as `visibleDashboards`)
  * and the Metrics (as `visibleMetricIds`). For saying who will not see something; decided by the same rules.
  * `planned` adds rows that are not stored, so the same rules answer for what would be made. */
-export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: PlannedRows, leaveOut?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }, blank?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }): Promise<(person: string) => { dashboards: Set<number>; metrics: Set<number> }> {
+export async function visibilityOfMany(ws: string, metrics: Metric[], planned?: PlannedRows, leaveOut?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number>; standIns?: boolean }, blank?: { dashboards?: ReadonlySet<number>; decks?: ReadonlySet<number> }): Promise<(person: string) => { dashboards: Set<number>; metrics: Set<number> }> {
   const [storedTokens, storedShares, { data: storedDashboards }, { data: allDecks }] = await Promise.all([
     tokenFacts(ws), getShares(ws),
     db().from("dashboards").select("id, owner_id, workspace_id").eq("workspace_id", ws),
     db().from("decks").select("id, owner_id, workspace_id").eq("workspace_id", ws),
   ]);
   const here = <T extends object>(rows: T[] = []) => rows.map((r) => ({ ...r, workspace_id: ws }));
-  const tokens = [...storedTokens, ...here(planned?.tokens)];
+  // `leaveOut.standIns`: sight that comes from a Stand-in Token alone ends with the standing in.
+  const tokens = [...storedTokens.filter((t) => !(leaveOut?.standIns && t.stands_in_for)), ...here(planned?.tokens)];
   const shares = [...storedShares, ...here(planned?.shares?.map((s, i) => ({ ...s, id: -(i + 1) })))];
   // `leaveOut`: objects the person is about to own (#2958). They stay in the computation, with their Shares, Groups and Tokens intact,
   // but without an owner: the person's sight from them then comes only from what was given to them, as the hand-over leaves it (it

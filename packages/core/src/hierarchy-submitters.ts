@@ -65,7 +65,7 @@ export async function changeCellSubmitters(actor: Actor, metricIds: readonly num
         else if (pairs.length) {
           const failed = "Not every item's Submitters could be added. Run it again: what is there already is left as it is.";
           // Someone standing in on a cell holds its one Token already: it becomes their own.
-          done = only(await takeOverStandIns(ws, batch, ids, failed));
+          await takeOverStandIns(ws, batch, ids, failed, (t) => done.push(...only([t])));
           const taken = new Set(done);
           const missing = pairs.filter((p) => !taken.has(p));
           if (missing.length && (await db().from("tokens").insert(missing.map((p) => newSubmitterToken(p.cell.id, p.person)))).error) throw new Error(failed);
