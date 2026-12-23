@@ -22,13 +22,26 @@ At most 500 rows go in one run. A row Ziffr would refuse (not a slug, not a numb
 
 ## Set up
 
-1. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and a Feed Key for it with an end date within a year. Copy the key (shown once).
-2. Make the Metrics, and on each open **Who submits** and add the Feed.
-3. In n8n, import `any-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric).
-4. Open the **Settings** node: your Ziffr address and the slug of the Metric. Add a line for each further Metric if you want to use it in your own code.
-5. Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Then edit the code of **Figures** to turn what was read into rows, or let your last node output `metric` and `value` fields.
-6. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow.
-7. Press **Execute workflow** once. Then activate the workflow, and change the schedule if every day at 9 is not what you want.
+<!-- steps:start n8n/any (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. Make the Metrics (`metric-slug`) and let them take values from the Feed.
+3. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+4. In n8n choose **Workflows, Import from file** and pick `any-feed.json`.
+5. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`) and the slug of the Metric (`metric-slug`). Add a line for each further Metric if you want to use it in your own code.
+6. Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Then edit the code of **Figures** to turn what was read into rows, or let your last node output `metric` and `value` fields.
+7. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+8. Press **Execute workflow** once. Then activate the workflow, and change the schedule if every day at 9 is not what you want.
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
+- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- Look at the output of **Figures**: each row needs a `metric` that is one of `metric-slug` and a `value` that is a plain number.
+
+<!-- steps:end -->
 
 ## The yellow notes
 

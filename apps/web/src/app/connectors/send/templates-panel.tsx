@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CopyButton } from "@/components/copy-button";
+import { TemplateNextSteps } from "@/components/template-next-steps";
 import { FillFromZapier } from "@/components/fill-from-zapier";
 import { save, type Made } from "@/components/fill-from-n8n";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
@@ -38,7 +39,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   const [feed, setFeed] = useState(defaultFeedId ?? feeds[0]?.id ?? "");
   const [newName, setNewName] = useState("");
   const [makeKey, setMakeKey] = useState(false);
-  const [done, setDone] = useState<Made | null>(null);
+  const [done, setDone] = useState<(Made & { template: string; tool: Tool; metricIds: number[] }) | null>(null);
   const [pending, start] = useTransition();
   const [tool, setTool] = useState<Tool>("n8n");
   // A fast start: until the person ticks, the page's Metric (else the first one) is ticked.
@@ -52,7 +53,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
     try {
       const r = unwrap(await downloadFeedTemplate({ template, tool: tool === "make" ? "make" : "n8n", metrics: ids, feedId: feed || null, newFeedName: newName, makeKey })) as Made;
       save(r.fileName, r.workflow, "application/json");
-      setDone(r);
+      setDone({ ...r, template, tool: tool === "make" ? "make" : "n8n", metricIds: ids });
     } catch (e) {
       toast.error("Nothing was made", { description: shown(e) });
     }
@@ -91,7 +92,8 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             <label className="flex min-h-11 items-start gap-2 text-sm"><Checkbox checked={makeKey} onCheckedChange={(v) => setMakeKey(v === true)} className="mt-0.5" /> Make a new Feed Key and show it once</label>
             {done && (
               <div className="space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
-                <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;. {tool === "make" ? "In Make: create a scenario, then the three dots, Import Blueprint. Put your Feed Key after Bearer in the Authorization header, and your number where the body says REPLACE-WITH-NUMBER." : "In n8n: Workflows, Import from file. Ziffr\u2019s address and the Feed are in the file; a note called Start here lists what is left."}</p>
+                <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;.</p>
+                <TemplateNextSteps next={done.next} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id }} />
                 {tool !== "make" && done.credential && (
                   <ol className="list-decimal space-y-1 pl-5" aria-label="What is left to do">
                     <li>Open the credential <strong className="break-words">{done.credential}</strong>, choose Create new credential, and paste your Feed Key as Bearer, a space and the key.</li>

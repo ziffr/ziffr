@@ -3,10 +3,12 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { downloadFeedTemplate, emailTemplateSteps } from "@/app/feed-template-actions";
 import { downloadBlocker, TemplatesPanel } from "./templates-panel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-vi.mock("@/app/feed-template-actions", () => ({ downloadFeedTemplate: vi.fn(), makeZapierBlocks: vi.fn() }));
+vi.mock("@/app/feed-template-actions", () => ({ downloadFeedTemplate: vi.fn(), makeZapierBlocks: vi.fn(), emailTemplateSteps: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 describe("downloadBlocker", () => {
   it("names what is missing", () => {
@@ -47,5 +49,26 @@ describe("TemplatesPanel", () => {
     draw([]);
     expect(document.body.textContent).toContain("You have no Metric yet");
     expect([...document.body.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/metrics/new")).toBe(true);
+  });
+
+  it("after a download shows the next steps with the person's own values, a link to make the Feed Key, and emails them on request", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    vi.mocked(downloadFeedTemplate).mockResolvedValue({ fileName: "ziffr-x.json", workflow: "{}", startSheet: null, feed: { id: "f1", name: "HR sheet" }, key: null, metrics: [{ slug: "headcount", name: "Headcount" }],
+      next: { steps: [{ text: "Open **Connections** and make a Feed Key.", link: "feeds" }, { text: "Your address is `https://ziffr.example.org`." }], watch: ["The run ends green."] } } as never);
+    vi.mocked(emailTemplateSteps).mockResolvedValue({ sent: true } as never);
+    act(() => root.render(<TemplatesPanel {...props} feeds={[{ id: "f1", name: "HR sheet" }]} defaultFeedId="f1" metrics={[{ id: 7, name: "Headcount" }]} />));
+    await act(async () => { button("Download Google Sheets")!.click(); });
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Next steps");
+    expect(text).toContain("https://ziffr.example.org");
+    expect(text).toContain("The run ends green.");
+    const link = [...document.body.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/connectors/coming-in/feeds");
+    expect(link).toBeTruthy();
+    expect(emailTemplateSteps).not.toHaveBeenCalled(); // nothing is mailed by a download
+    await act(async () => { button("Email me these steps")!.click(); });
+    expect(emailTemplateSteps).toHaveBeenCalledWith({ tool: "n8n", template: "x", metrics: [7], feedId: "f1" });
+    expect(button("Sent to your email")).toBeTruthy();
+    expect((button("Sent to your email") as HTMLButtonElement).disabled).toBe(true);
   });
 });

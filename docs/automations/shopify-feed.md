@@ -35,14 +35,27 @@ All three are for the **month that has just ended** (the run on 1 November sends
 
 ## Set up
 
-1. In Shopify, **Settings → Apps and sales channels → Develop apps** (the shop owner may have to allow custom app development first): create an app, and under **Configuration → Admin API integration** give it the scopes **read_reports** and **read_customers** and nothing else. Install it and copy the **Admin API access token** (shown once).
-2. In Ziffr, **Connectors → Coming in → Feeds**: make a Feed, and make a Feed Key for it with an end date within a year. Copy the key (shown once).
-3. Make the Metrics (monthly, any names), and on each open **Who submits** and add the Feed.
-4. In n8n, import `shopify-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address already in it (**Fill from n8n** on a Metric or after **Set up from a Starter Kit**).
-5. Open the **Settings** node: your Ziffr address, your shop's name (the part of `your-shop.myshopify.com` before `.myshopify.com`, not the address you show customers), and the slug of each Metric (the slug is in the Metric's address; leave a figure's slug empty to skip it).
-6. Add a credential of the type **Header Auth** named `Shopify Access Token`: name `X-Shopify-Access-Token`, value the Admin API access token. Choose it in both **Read** nodes.
-7. Add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-8. Press **Execute workflow** once, in the first days of the month: the values are for the last whole month. Then activate the workflow.
+<!-- steps:start n8n/shopify (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Shopify open **Settings, Apps and sales channels, Develop apps** (the shop owner may have to allow custom app development first): create an app, and under **Configuration, Admin API integration** give it the scopes **read_reports** and **read_customers** and nothing else. Install it and copy the **Admin API access token**: it is shown once.
+2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+3. Make the Metrics (monthly, any names). This file fills `metric-slug`.
+4. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+5. In n8n choose **Workflows, Import from file** and pick `shopify-feed.json`.
+6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), your shop's name (the part of `your-shop.myshopify.com` before `.myshopify.com`, not the address you show customers), and the slug of each Metric (`metric-slug`; leave a figure's slug empty to skip it).
+7. In n8n add a credential of the type **Header Auth** named `Shopify Access Token`: name `X-Shopify-Access-Token`, value the Admin API access token. Choose it in both **Read** nodes.
+8. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+9. Press **Execute workflow** once, in the first days of the month: the values are for the last whole month. Then activate the workflow.
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
+- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- If a **Read** node says access is denied, check the two scopes of the app.
+
+<!-- steps:end -->
 
 ## Limits
 

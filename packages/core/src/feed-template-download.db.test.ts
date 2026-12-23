@@ -32,6 +32,13 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(settingsOf(r.workflow).filter((x) => x.name !== "ziffrUrl").every((x) => x.value.startsWith("REPLACE-WITH-"))).toBe(true);
     expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     expect(r.key).toBeNull();
+    // The next steps carry this person's own values, and never a key.
+    const steps = r.next.steps.map((x) => x.text).join("\n");
+    expect(steps).toContain(SITE);
+    expect(steps).toContain("HR sheet");
+    expect(steps).toContain(r.metrics[0].slug);
+    expect(steps).toContain("ziffr-google-sheets.json");
+    expect(r.next.steps.some((x) => x.link === "feeds")).toBe(true);
     expect(r.startSheet).toBe(`metric,value,period\n${r.metrics[0].slug},,\n${r.metrics[1].slug},,\n`);
     expect((await listFeeds(w.actor(sara))).map((f) => f.name)).toEqual(["HR sheet"]);
     expect(await tokens(a.id)).toBe(1);
