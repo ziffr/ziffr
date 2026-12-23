@@ -41,7 +41,7 @@ const WRITTEN: [ValueUnit, number, NumberStyle, string][] = [
 
 describe("formatExact", () => {
   it("never rounds what was recorded to the Metric's decimals", () => {
-    const money: ValueUnit = { format: "number", unit: "€", decimals: 0, unit_position: "after" };
+    const money: ValueUnit = { unit: "€", decimals: 0, unit_position: "after" };
     const style = NUMBER_STYLES[0]!;
     expect(formatExact(money, 12500.5, style)).toBe(formatValue({ ...money, decimals: 1 }, 12500.5, style));
     expect(formatExact(money, 12500, style)).toBe(formatValue(money, 12500, style));
@@ -99,7 +99,7 @@ describe("a change of a share", () => {
   it("is said in points only for a Metric whose values are percentages", () => {
     expect(changesInPoints({ format: "percent" })).toBe(true);
     expect(changesInPoints({ unit: "%" })).toBe(true);
-    expect(changesInPoints({ format: "number", unit: "€" })).toBe(false);
+    expect(changesInPoints({ unit: "€" })).toBe(false);
     expect(changesInPoints({})).toBe(false);
   });
   it("writes signed points in the Number Style", () => {
