@@ -1,6 +1,6 @@
 # 0136: Promote changes between Workspaces
 
-**Status:** draft. Tracking issue: none yet. Nothing is built.
+**Status:** accepted 2026-12-23. Tracking issue: none yet. Nothing is built.
 
 ## Why
 
@@ -83,7 +83,7 @@ Each Promotion is recorded in both Workspaces: who, when, from and to, and the l
 
 ## Held sending: making a Test Workspace safe
 
-A Workspace setting, **Hold what goes out**, suggested as on when the Stage is Test and as off otherwise. While on:
+A Workspace setting, **Hold what goes out**, suggested as on when the Stage is Build or Test and as off otherwise. While on:
 
 - Messages reach only the testers: Members the Owner picks. Everything else stays in the Outbox.
 - No webhook, Automation, Release List or chat Round-up sends anything outward.
@@ -106,6 +106,8 @@ Turning it off asks for confirmation and names what would now be sent. Nothing h
 Promotion is part of the **Business** plan. It is a Feature Access key, `promotion` (tier `paid`), checked for the target Workspace. The Trial has it. An Installation where licensing is not enforced has it on. When the plan ends, Stages, held sending and everything already promoted stay; no new Promotion can be applied. Undo still works.
 
 The paid code (compare, apply, held sending) lives in `ee/promotion` under its own license and only adds. The lineage id and the Feature Access key are in the open code, and everything else works without the folder.
+
+**Metric limit.** Copies do not count: Metrics in a Workspace that holds what goes out are not counted, up to the size of the plan.
 
 ## Screens
 
@@ -155,11 +157,13 @@ Security review: tickets 3, 4, 5, 7 and 8.
 
 - Across Organisations or Installations.
 - Automatic or scheduled Promotion.
-- Approval by a second person before a Promotion into Live.
+- Approval by a second person before a Promotion into Live (owner, 2026-12-23: not for now).
 - Merging two changes to one part field by field.
 
-## Open questions
+## Decided
 
-1. **Do the copies count toward the Metric limit?** A Business plan is sized by Metrics, and three stages hold each Metric three times. Recommended: Metrics in a Workspace that holds what goes out do not count, up to the size of the plan.
-2. **Which other plans have it?** Written as Business and the Trial only. Larger plans on request would get it too; Team and Founder would not.
-3. **Approval before Live.** Left out above. Should a second Owner be able to be required?
+Owner, 2026-12-23:
+
+1. The copies do not count toward the Metric limit.
+2. Promotion is in the Business plan only. The Trial, which tries Business, has it. No other plan does.
+3. No approval by a second Owner for now.
