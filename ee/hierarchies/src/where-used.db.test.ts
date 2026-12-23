@@ -154,6 +154,16 @@ describe("Where used for a Hierarchy cell", () => {
     expect(tree.map((n) => [n.kind, n.count]).sort()).toEqual([["added-up", 1], ["hierarchy", 1], ["item-below", 2]]);
     expect(tree.every((n) => n.unseen && !n.name && !n.link && !n.note && !n.figure)).toBe(true);
     for (const secret of ["Sales", "Germany", "Group", "Revenue"]) expect(JSON.stringify(flow)).not.toContain(secret);
+
+    // With the roll-up setting on and an own figure at DACH the app stops a leaf's line there. The structure counts the
+    // tree alone, so it cannot tell whether that figure exists.
+    const counted = async () => all(await metricFlowStructure(owner, (await cellOf("Germany")).id, { sessionStartedAt: new Date() })).filter((n) => ["hierarchy", "added-up"].includes(n.kind)).map((n) => [n.kind, n.count]).sort();
+    await setRollUp(owner, { hierarchyId: hierarchy, numberId: revenue, ownCounts: true, from: "2026-01-01" });
+    await runHierarchySums();
+    expect(boxes(await flowOf("Germany"), "added-up")).toHaveLength(1);
+    expect(await counted()).toEqual([["added-up", 2], ["hierarchy", 1]]);
+    await setRollUp(owner, { hierarchyId: hierarchy, numberId: revenue, ownCounts: false, from: "2026-01-01" });
+    await runHierarchySums();
   });
 
   it("is left as it was where Hierarchies are not there", async () => {

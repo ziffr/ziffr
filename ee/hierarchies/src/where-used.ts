@@ -58,12 +58,13 @@ export async function hierarchyWhereUsed(ask: HierarchyFlowAsk): Promise<Hierarc
   }
   const shown = belowIds.filter(mayName);
 
-  // Only the figures of cells they see are read.
+  // Only the figures of cells they see are read. None for the structure view: whether an own figure is there would show
+  // in its count of boxes, through the line that stops.
   const mine = new Map(cells.filter((c) => c.hierarchy_number_id === number.id && ask.seen.has(c.id)).map((c) => [c.hierarchy_item_id, c.id]));
   const ids = [...mine.values()];
   const [names, values, sums, rollUps] = await Promise.all([
     namesOf(ws, [itemId, ...path, ...shown]),
-    ids.length ? getLatestObservations(ws, { metricIds: ids, from: start, to: start }) : [],
+    ids.length && !ask.structure ? getLatestObservations(ws, { metricIds: ids, from: start, to: start }) : [],
     ask.figures && addedUp ? sumsSeenBy(ws, ask.personId, { numberId: number.id, itemIds: [itemId, ...path, ...shown], periodStarts: [start] }) : [],
     addedUp ? rollUpChanges(ws, [number.id]) : null,
   ]);

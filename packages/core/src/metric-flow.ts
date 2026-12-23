@@ -597,7 +597,7 @@ export async function metricFlowStructure(actor: Actor, metricId: number, option
     if (!graph) throw new Forbidden(STRUCTURE_REFUSED);
     // Counts only: every box of a Hierarchy counts here, whoever may see it, and no name or figure of it leaves.
     const cells = (await getMetrics(workspaceId)).map((m) => m.id);
-    const tree = await hierarchyFlow({ workspaceId, personId: actor.personId, metricId, seen: new Set(cells), admin: true, figures: false });
+    const tree = await hierarchyFlow({ workspaceId, personId: actor.personId, metricId, seen: new Set(cells), admin: true, figures: false, structure: true });
     return await structure(organisationId, graph, { workspaceId, metricId, tree });
   } finally {
     pace.done();

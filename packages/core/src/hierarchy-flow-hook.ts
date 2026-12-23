@@ -34,6 +34,8 @@ export type HierarchyFlowAsk = {
   admin: boolean;
   /** Whether figures go with the boxes (the app, not an Access Key). */
   figures: boolean;
+  /** The structure view (counts only): no value is read, so the count of boxes depends only on the tree. */
+  structure?: boolean;
 };
 
 /** The code `ee/hierarchies` registers. */
