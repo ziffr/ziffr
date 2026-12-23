@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { visibleMetricIds } from "@ziffr/core/access";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
+import { addSubmitters, metricEffects } from "@ziffr/core/metrics";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { createHierarchy, getHierarchy, previewHierarchy } from "./hierarchies";
@@ -66,6 +67,22 @@ describe("Submitters for an item and everything below it", () => {
     expect(await submits(member.personId!)).toEqual(["DACH", "Germany", "Group", "Nordics"]);
     expect(await submits(owner.personId!)).toEqual(["DACH", "Germany", "Group", "Nordics"]);
     expect(await logged("metric.submitter_removed")).toBe(2);
+  });
+
+  it("turns a Stand-in Token into the person's own, keeping their link", async () => {
+    const cover = await ws.person("member");
+    const cell = (await getMetrics(ws.id)).find((m) => m.hierarchy_item_id === items.get("Nordics") && m.hierarchy_number_id === revenue)!.id;
+    await db().from("tokens").insert({ code: `tk-test-${cell}-cover`, metric_id: cell, submitter_id: cover, stands_in_for: member.personId, expires_at: "2020-01-01" }).throwOnError();
+    const over = { itemId: items.get("Nordics"), numberId: revenue, personIds: [cover] };
+    expect(await applySubmitterChange(owner, request(over))).toEqual({ cells: 1, submitters: 1, of: 1 });
+    const { data } = await db().from("tokens").select("code, stands_in_for, expires_at").eq("metric_id", cell).eq("submitter_id", cover).throwOnError();
+    expect(data).toEqual([{ code: `tk-test-${cell}-cover`, stands_in_for: null, expires_at: null }]);
+    expect(await applySubmitterChange(owner, request({ ...over, remove: true }))).toEqual({ cells: 1, submitters: 1, of: 1 });
+
+    // The same on the single Metric.
+    await db().from("tokens").insert({ code: `tk-test-${cell}-again`, metric_id: cell, submitter_id: cover, stands_in_for: member.personId }).throwOnError();
+    expect(await addSubmitters(owner, cell, [cover], { ...metricEffects, promptSubmitter: async () => false })).toEqual([cover]);
+    expect((await db().from("tokens").select("stands_in_for").eq("metric_id", cell).eq("submitter_id", cover).throwOnError()).data).toEqual([{ stands_in_for: null }]);
   });
 
   it("is for Owners and Admins of this Workspace, about its own people and items", async () => {

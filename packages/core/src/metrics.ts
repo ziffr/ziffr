@@ -26,7 +26,7 @@ import { assertRangeFitsTargets, assertTargetRangeInside, assertTargetSeriesInsi
 import { formulaInputs } from "./formula";
 import { widgetMetricIds } from "./widget-metrics";
 import { allDeckMetricIds } from "./visibility";
-import { allRows, getMetrics } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { keepForSnapshots, readersNow } from "./deleted-metrics";
 import { getShares, visibilityOfMany } from "./access";
 import { feedIdsAmong } from "./feed-people";
@@ -521,12 +521,13 @@ export async function claimFirstPrompt(workspaceId: string, metricId: number, su
 /** One Metric's Submitter added or removed, for the Audit Log. */
 export type SubmitterChange = { metric: { id: number; name: string }; personId: string; askNow?: boolean };
 
-/** Writes who was added to or removed from Submitters in the Audit Log, a line for each person and Metric, as Shares are. */
+/** Writes who was added to or removed from Submitters in the Audit Log, a line for each person and Metric, as Shares are.
+ * False when not every line could be written; the change itself has happened and stands. */
 export async function auditSubmitters(actor: Actor, kind: "metric.submitter_added" | "metric.submitter_removed", changes: SubmitterChange[]) {
-  if (!changes.length) return;
+  if (!changes.length) return true;
   const { data } = await db().from("profiles").select("id, name").in("id", [...new Set(changes.map((c) => c.personId))]);
   const people = await openNames(actor.workspaceId, (data ?? []) as { id: string; name: string }[]);
-  await auditMany(actor, changes.map((c) => ({
+  return auditMany(actor, changes.map((c) => ({
     kind, object: { type: "metric", id: c.metric.id, name: c.metric.name },
     details: { person_id: c.personId, person_name: people.find((p) => p.id === c.personId)?.name ?? null, ...(c.askNow === undefined ? {} : { ask_now: c.askNow }) },
   })));
@@ -565,8 +566,10 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
   if (!added.length) return [];
   // Who gets to see a Metric is its owner's to say.
   if (m.owner_id !== actor.personId && (await peopleSeeing(actor.workspaceId, m.id as number, added)).size < added.length) throw new Forbidden(ONLY_OWNER_ADDS_UNSEEN);
-  const { error } = await db().from("tokens").insert(added.map((s) => newSubmitterToken(m.id as number, s)));
-  if (error) throw new Error("The Submitters could not be added.");
+  const failed = "The Submitters could not be added.";
+  const taken = new Set((await takeOverStandIns(actor.workspaceId, [m.id as number], added, failed)).map((t) => t.submitter_id));
+  const missing = added.filter((s) => !taken.has(s));
+  if (missing.length && (await db().from("tokens").insert(missing.map((s) => newSubmitterToken(m.id as number, s)))).error) throw new Error(failed);
   // Who a first request was made for goes in the Audit Log, which is written also when asking fails: they are added.
   const asked = new Set<string>();
   try {
@@ -581,6 +584,24 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
 /** The row that makes a person a Submitter of a Metric. A Token code opens the submission form without signing in:
  * random, never derived from names. */
 export const newSubmitterToken = (metricId: number, submitterId: string) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metricId, submitter_id: submitterId });
+
+/** Turns the Stand-in Tokens these people hold on these Metrics into their own, as someone who may has now named them as
+ * Submitters: a person holds one Token a Metric, so no second one could be made. Their open Prompts become their own too,
+ * or the link already sent would find no Token. Returns the Metric and person of each. */
+export async function takeOverStandIns(ws: string, metricIds: number[], ids: string[], failed: string): Promise<{ metric_id: number; submitter_id: string }[]> {
+  // The Prompts first: should the Tokens then fail, running it again still finds them.
+  const { data: held, error: unread } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", metricIds).in("submitter_id", ids).not("stands_in_for", "is", null);
+  if (unread) throw new Error(failed);
+  const tokens = (held ?? []) as { metric_id: number; submitter_id: string }[];
+  for (const t of tokens) {
+    const { error } = await db().from("prompts").update({ stands_in_for: null }).eq("workspace_id", ws).eq("metric_id", t.metric_id).eq("submitter_id", t.submitter_id).is("answered_at", null);
+    if (error) throw new Error(failed);
+    // Asked from today, not from the day they first stood in.
+    const { error: kept } = await db().from("tokens").update({ stands_in_for: null, expires_at: null, created_at: new Date().toISOString() }).eq("workspace_id", ws).eq("metric_id", t.metric_id).eq("submitter_id", t.submitter_id);
+    if (kept) throw new Error(failed);
+  }
+  return tokens;
+}
 
 /** Marks Prompt Deliveries of a Metric that wait to go out, or are kept in the Outbox, as not sent. */
 async function holdPrompts(ws: string, by: "form_token_id" | "prompt_id", ids: number[]): Promise<void> {
@@ -614,10 +635,14 @@ async function holdLatePrompts(ws: string, metricIds: number[], ids: string[]): 
 /** The messages with several figures that listed a removed person's Prompts for this Metric are written again without
  * them, once the Tokens are gone; one with nothing left is not sent. */
 async function holdCombinedOfRemoved(ws: string, metricIds: number[], ids: string[]): Promise<void> {
-  const prompts = () => db().from("prompts").select("id").eq("workspace_id", ws).in("metric_id", metricIds).is("answered_at", null).order("id", { ascending: false }).limit(1000);
-  const found = await Promise.all([prompts().in("submitter_id", ids).is("stands_in_for", null), prompts().in("stands_in_for", ids)]);
-  if (found.some((r) => r.error)) throw new Error("The Submitters could not be removed.");
-  await holdCombined(ws, found.flatMap((r) => (r.data ?? []).map((p) => p.id as number)), ["queued", "outbox"], REMOVED_BEFORE_SENT);
+  const prompts = () => db().from("prompts").select("id").eq("workspace_id", ws).in("metric_id", metricIds).is("answered_at", null).order("id");
+  // Every one of them: over many Metrics there can be more than one query returns.
+  const all = (page: (from: number, to: number) => ReturnType<typeof prompts>) => allRows<{ id: number }>((from, to) => mustRead(page(from, to), "The Submitters could not be removed."));
+  const found = await Promise.all([
+    all((from, to) => prompts().in("submitter_id", ids).is("stands_in_for", null).range(from, to)),
+    all((from, to) => prompts().in("stands_in_for", ids).range(from, to)),
+  ]);
+  await holdCombined(ws, found.flat().map((p) => p.id), ["queued", "outbox"], REMOVED_BEFORE_SENT);
 }
 
 /** Takes the Tokens of these people, and of anyone standing in for them, from these Metrics of the Workspace, and holds
@@ -628,11 +653,12 @@ export async function withdrawSubmitters(ws: string, metricIds: number[], ids: s
   const tokens = () => db().from("tokens").delete().in("metric_id", metricIds).eq("workspace_id", ws);
   // A failed delete is never read as nothing to remove: the person would keep their form link.
   const failed = "Not every Submitter could be removed. Run it again: what is gone already stays gone.";
+  // Stand-ins' first: while a person's own Token is there, running it again still finds the work.
+  if ((await tokens().in("stands_in_for", ids)).error) throw new Error(failed);
   const direct = await tokens().in("submitter_id", ids).is("stands_in_for", null).select("metric_id, submitter_id");
   if (direct.error) throw new Error(failed);
   // Said before the next step can fail, so the caller records what did go.
   onGone((direct.data ?? []) as { metric_id: number; submitter_id: string }[]);
-  if ((await tokens().in("stands_in_for", ids)).error) throw new Error(failed);
   await holdLatePrompts(ws, metricIds, ids);
   await holdCombinedOfRemoved(ws, metricIds, ids);
 }

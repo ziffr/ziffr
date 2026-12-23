@@ -24,6 +24,7 @@ export function SubmittersCard({ hierarchyId, items, numbers, people, canAdd }: 
   const [picked, setPicked] = useState<string[]>([]);
   const [find, setFind] = useState("");
   const [found, setFound] = useState<{ cells: number; of: number } | null>(null);
+  const [unlogged, setUnlogged] = useState(false);
   const { error, pending, run } = useChange();
   const remove = mode === "remove";
   const request = { hierarchyId, itemId, numberId: numberId || null, personIds: picked, remove };
@@ -61,10 +62,11 @@ export function SubmittersCard({ hierarchyId, items, numbers, people, canAdd }: 
               : `Changes ${found.cells} of the ${found.of} numbers on these items.`}
           </p>
         )}
+        {unlogged && <p role="alert" className="text-sm text-destructive">Changed, but not fully logged: the Audit Log is missing some lines of this change.</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {found && found.cells > 0
           ? (
-            <Button type="button" className={PHONE_BUTTON} disabled={pending} onClick={() => run((done) => `${remove ? "Removed from" : "Added to"} ${done.cells} ${done.cells === 1 ? "number" : "numbers"}.`, () => changeSubmitters(request), () => { setFound(null); setPicked([]); })}>
+            <Button type="button" className={PHONE_BUTTON} disabled={pending} onClick={() => run((done) => { setUnlogged(Boolean(done.unlogged)); return `${remove ? "Removed from" : "Added to"} ${done.cells} ${done.cells === 1 ? "number" : "numbers"}.`; }, () => changeSubmitters(request), () => { setFound(null); setPicked([]); })}>
               {pending ? "Working" : `${remove ? "Remove from" : "Add to"} ${found.cells} ${found.cells === 1 ? "number" : "numbers"}`}
             </Button>
           )

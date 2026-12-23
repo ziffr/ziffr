@@ -7,12 +7,12 @@
 import { Forbidden, assertCan, type Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
-import { assertSubmittersIn, auditSubmitters, newSubmitterToken, submitterBatch, submitterIds, withdrawSubmitters, type SubmitterChange } from "./metrics";
+import { assertSubmittersIn, auditSubmitters, newSubmitterToken, submitterBatch, submitterIds, takeOverStandIns, withdrawSubmitters, type SubmitterChange } from "./metrics";
 import { openRows } from "./sealed-columns";
 import { personBlockedIn } from "./user-block";
 
 /** What a change does: how many cells change, and how many Submitters are added or removed over all of them. */
-export type CellSubmitterChange = { cells: number; submitters: number };
+export type CellSubmitterChange = { cells: number; submitters: number; /** Made, but the Audit Log is missing lines. */ unlogged?: true };
 
 type Cell = { id: number; name: string };
 
@@ -40,6 +40,7 @@ export async function changeCellSubmitters(actor: Actor, metricIds: readonly num
   const size = submitterBatch(ids.length);
   const changed: SubmitterChange[] = [];
   const kind = options.remove ? "metric.submitter_removed" : "metric.submitter_added";
+  let logged = true;
   try {
     for (let from = 0; from < wanted.length; from += size) {
       let query = db().from("metrics").select("id, name").eq("workspace_id", ws).not("hierarchy_item_id", "is", null).in("id", wanted.slice(from, from + size));
@@ -51,24 +52,35 @@ export async function changeCellSubmitters(actor: Actor, metricIds: readonly num
       const { data: has } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", batch).in("submitter_id", ids).is("stands_in_for", null).throwOnError();
       const holds = new Set((has ?? []).map((t) => `${t.metric_id} ${t.submitter_id}`));
       // For an addition the pairs that are missing, for a removal the pairs that are there.
-      let pairs = cells.flatMap((c) => ids.filter((p) => holds.has(`${c.id} ${p}`) === options.remove).map((p) => ({ cell: c, person: p })));
-      const record = () => changed.push(...pairs.map((p) => ({ metric: p.cell, personId: p.person, ...(options.remove ? {} : { askNow: false }) })));
-      if (options.apply && options.remove) {
-        await withdrawSubmitters(ws, batch, ids, (gone) => {
-          const went = new Set(gone.map((t) => `${t.metric_id} ${t.submitter_id}`));
-          pairs = cells.flatMap((c) => ids.filter((p) => went.has(`${c.id} ${p}`)).map((p) => ({ cell: c, person: p })));
-          record();
-        });
-        continue;
-      } else if (options.apply && pairs.length) {
-        const { error } = await db().from("tokens").insert(pairs.map((p) => newSubmitterToken(p.cell.id, p.person)));
-        if (error) throw new Error("Not every item's Submitters could be added. Run it again: what is there already is left as it is.");
+      const pairs = cells.flatMap((c) => ids.filter((p) => holds.has(`${c.id} ${p}`) === options.remove).map((p) => ({ cell: c, person: p })));
+      // What was done in this batch.
+      let done: typeof pairs = [];
+      const only = (tokens: { metric_id: number; submitter_id: string }[]) => {
+        const these = new Set(tokens.map((t) => `${t.metric_id} ${t.submitter_id}`));
+        return pairs.filter((p) => these.has(`${p.cell.id} ${p.person}`));
+      };
+      try {
+        if (!options.apply) done = pairs;
+        else if (options.remove) await withdrawSubmitters(ws, batch, ids, (gone) => { done = only(gone); });
+        else if (pairs.length) {
+          const failed = "Not every item's Submitters could be added. Run it again: what is there already is left as it is.";
+          // Someone standing in on a cell holds its one Token already: it becomes their own.
+          done = only(await takeOverStandIns(ws, batch, ids, failed));
+          const taken = new Set(done);
+          const missing = pairs.filter((p) => !taken.has(p));
+          if (missing.length && (await db().from("tokens").insert(missing.map((p) => newSubmitterToken(p.cell.id, p.person)))).error) throw new Error(failed);
+          done = pairs;
+        }
+      } finally {
+        const lines = done.map((p) => ({ metric: p.cell, personId: p.person, ...(options.remove ? {} : { askNow: false }) }));
+        changed.push(...lines);
+        // Recorded batch by batch, so a run that is cut off leaves a record of what it did.
+        if (options.apply && !(await auditSubmitters(actor, kind, lines).catch(() => false))) logged = false;
       }
-      record();
     }
-  } finally {
-    // What was written is recorded also when a later batch fails.
-    if (options.apply) await auditSubmitters(actor, kind, changed);
+  } catch (e) {
+    if (logged || !(e instanceof Error)) throw e;
+    throw new Error(`${e.message} What was changed is not fully logged in the Audit Log.`);
   }
-  return { cells: new Set(changed.map((c) => c.metric.id)).size, submitters: changed.length };
+  return { cells: new Set(changed.map((c) => c.metric.id)).size, submitters: changed.length, ...(logged ? {} : { unlogged: true as const }) };
 }

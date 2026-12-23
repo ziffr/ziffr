@@ -98,14 +98,20 @@ export async function recordAudit(workspaceId: string, by: string | null, event:
 
 async function writeAudit(workspaceId: string, kind: string, rows: () => Promise<Record<string, unknown>[]>): Promise<boolean> {
   if (workspaceId === DEMO_WORKSPACE_ID) return true;
+  let complete = true;
+  // Only the kind and the error's code: the details may name people.
+  const lost = (e: unknown) => {
+    console.error(`Audit Log: could not record ${kind} (${(e as { code?: string }).code ?? "error"})`);
+    complete = false;
+  };
   try {
     // The object's name and the details are sealed with the Workspace Key (spec 0028); the kind, the object's type
     // and id and who did it stay readable, so the log can be filtered. The details are kept as {"sealed": "w1..."}.
     const all = await rows();
-    for (let i = 0; i < all.length; i += 500) await insertSealed("audit_events", workspaceId, all.slice(i, i + 500), "id", sealDetails);
+    // A batch that fails does not stop the later ones.
+    for (let i = 0; i < all.length; i += 500) await insertSealed("audit_events", workspaceId, all.slice(i, i + 500), "id", sealDetails).catch(lost);
   } catch (e) {
-    // Only the kind and the error's code: the details may name people.
-    console.error(`Audit Log: could not record ${kind} (${(e as { code?: string }).code ?? "error"})`);
+    lost(e);
     return false;
   }
   // Older events go once they pass the days the Installation keeps them (never fewer than a Retention or an Approval
@@ -118,7 +124,7 @@ async function writeAudit(workspaceId: string, kind: string, rows: () => Promise
   } catch {
     console.error("Audit Log: old events were not removed this time (the setting could not be read).");
   }
-  return true;
+  return complete;
 }
 
 const viaKey = new AsyncLocalStorage<number>();
@@ -135,11 +141,11 @@ export async function audit(actor: Actor, event: AuditInput): Promise<void> {
   await recordAudit(actor.workspaceId, actor.personId, { ...event, accessKeyId: event.accessKeyId ?? viaKey.getStore() ?? null });
 }
 
-/** `audit` for many events of one change, such as Submitters set on many Hierarchy cells: written in batches. */
-export async function auditMany(actor: Actor, events: AuditInput[]): Promise<void> {
-  if (!events.length) return;
+/** `audit` for many events of one change, such as Submitters set on many Hierarchy cells: written in batches. False when not every one could be written. */
+export async function auditMany(actor: Actor, events: AuditInput[]): Promise<boolean> {
+  if (!events.length) return true;
   const accessKeyId = viaKey.getStore() ?? null;
-  await writeAudit(actor.workspaceId, events[0].kind, async () => {
+  return writeAudit(actor.workspaceId, events[0].kind, async () => {
     const author = await authorOf(actor.workspaceId, actor.personId, accessKeyId, "Ziffr");
     return events.map((e) => eventRow(actor.personId, { ...e, accessKeyId }, author));
   });
