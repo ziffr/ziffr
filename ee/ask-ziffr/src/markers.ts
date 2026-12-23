@@ -324,6 +324,7 @@ async function expand(kind: string, slug: string, period: string, facts: MarkerF
     const t = facts.takeaways.get(slug);
     if (!t || !t.text) return null;
     shown.push({ kind: "takeaway", slug: null, period: null, text: slug });
+    if (t.plain && lang === "de" && t.de) return t.de;
     return `${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`;
   }
   if (kind === "period") {

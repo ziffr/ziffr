@@ -316,6 +316,9 @@ importers:
       '@ziffr/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ziffr/ee-hierarchies':
+        specifier: workspace:*
+        version: link:../hierarchies
       '@ziffr/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
