@@ -629,6 +629,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setNumberStyle` (workspace-settings.ts): Workspace settings
 - `setAnswerLanguages` (workspace-settings.ts): Workspace settings
 - `setAttainmentMethod` (workspace-settings.ts): Workspace settings
+- `setWorkspaceStage` (workspace-settings.ts): Workspace settings, set by an Owner only; a key never says which Stage a Workspace is (spec 0136)
 - `setQuickAdd` (workspace-settings.ts): Workspace settings
 - `setAssistantsActAfterYes` (workspace-settings.ts): Workspace settings, set by a person only; not shown until spec 0134 ticket 4
 - `setAcceptsOffers` (accepts-offers.ts): Workspace settings, Owner only, not switched on yet (spec 0088)

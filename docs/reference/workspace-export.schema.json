@@ -86,6 +86,14 @@
               "maxLength": 40,
               "pattern": "^[a-z][a-z0-9-]{0,39}$",
               "description": "The team's default Font Set, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets."
+            },
+            "stage": {
+              "enum": [
+                "build",
+                "test",
+                "live"
+              ],
+              "description": "The Workspace's Stage, a label only. A file with this field is read by a Ziffr that knows Stages."
             }
           },
           "required": [

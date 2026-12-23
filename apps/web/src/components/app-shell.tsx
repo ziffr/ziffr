@@ -23,6 +23,7 @@ import { SetupOpener, SetupProvider, type SetupState } from "@/components/setup-
 import { Spinner } from "@/components/ui/spinner";
 import { useRefreshWhile } from "@/components/practice-setting-up";
 import { Wordmark } from "@/components/wordmark";
+import { StageMark } from "@/components/stage-mark";
 import { PageTrail, TrailProvider } from "@/components/page-trail";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarInset, SidebarItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -117,6 +118,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
   const pinned: Pinned[] = useShownPins(pinnedByServer);
   // The list beside the person's own pages; a phone with the block on lists only what it reaches (spec 0055).
   const yours = phone.list(account || people ? yourPages(account) : []);
+  const stage = account?.workspaces.find((w) => w.id === account.current)?.stage;
   return (
     <TooltipProvider delay={300}>
       <SetupProvider value={setup}>
@@ -177,6 +179,8 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           {banners}
           <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 sm:px-6 md:pt-2 md:pb-10">
             {/* The one trail and Back button of every page (nothing on Home); pages draw none of their own. */}
+            {/* The Workspace's Stage at the top of every page (spec 0136). */}
+            {stage && <p className="mb-2 flex justify-end md:mb-1"><StageMark stage={stage} /></p>}
             <PageTrail nav={{ workspace, settings }} />
             {/* The Settings page's own grouped list, or the list of Your settings; the pages of the Workspace group carry none. */}
             {inSettings(path, settings) ? (
@@ -276,7 +280,7 @@ function PhoneWorkspaceMenu({ account }: { account: Account }) {
     <DropdownMenu>
       <DropdownMenuTrigger disabled={pending} aria-label={`Workspace: ${name}. Switch Workspace`} title={`Workspace: ${name}`} className="ml-auto inline-flex min-h-11 min-w-11 max-w-[8.5rem] items-center justify-end gap-1 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring max-[360px]:max-w-[6.5rem] md:hidden">
         {pending ? <Spinner className="size-4 shrink-0" /> : null}
-        <span className="min-w-0 truncate">{name}</span>
+        <span className="flex min-w-0 flex-col items-end"><span className="max-w-full truncate">{name}</span><StageMark stage={current?.stage} /></span>
         <ChevronsUpDown aria-hidden className="size-3.5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-1rem)]">
@@ -303,7 +307,7 @@ function WorkspaceSwitcher({ account, logo }: { account: Account | null; logo: s
   const tile = logo ? <WorkspaceLogo src={logo} name="" className="size-7 rounded-md bg-card p-0.5" /> : <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{account ? name[0]?.toUpperCase() : <FlaskConical className="size-3.5" />}</span>;
   const label = (
     <span className={cn("min-w-0 flex-1 text-left leading-tight", collapsed && "sr-only")}>
-      <span className="block truncate text-[13px] font-medium">{name}</span>
+      <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-medium">{name}</span><StageMark stage={current?.stage} /></span>
       {pending && opening
         ? <span role="status" className="flex items-center gap-1 truncate text-xs text-muted-foreground"><Spinner className="size-3" />Opening {opening}…</span>
         : <span className="block truncate text-xs text-muted-foreground">{account ? "Ziffr" : "Shared demo"}</span>}
