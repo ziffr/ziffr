@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/submitters.ts, ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts, ee/hierarchies/src/value-file.ts, ee/hierarchies/src/sums.ts, ee/hierarchies/src/lead.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
+<!-- covers: ee/hierarchies/src/**; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
@@ -66,7 +66,7 @@ Only Submitters send values, Owners and Admins included: to upload for a cell, f
 Only Submitters send values, so a new Hierarchy has nobody who can. Owners and Admins name them for many items at once: open the Hierarchy and go to **Who submits**.
 
 1. Choose **Add people** or **Remove people**.
-2. Choose an item. The change covers it and everything below it, as the tree stands today.
+2. Choose an item. The change covers it and everything below it, as the Hierarchy stands today.
 3. Choose one number, or **All numbers**.
 4. Pick up to 20 people: Members, Guests or Contacts, yourself included.
 5. Press **Preview** to see how many numbers change, then confirm.
