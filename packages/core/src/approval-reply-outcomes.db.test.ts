@@ -45,11 +45,13 @@ async function waiting(approvers = 1) {
 describe("a reply to an Approval", () => {
   it.each([
     [1, "approve", "approved", "Approved; published."],
-    [2, "approve", "approved", "approves next."],
+    [2, "approve", "approved", "the next Approver is asked."],
     [1, "send back: check the total", "sent_back", "Sent back."],
   ])("with %i Approver(s), '%s' says what happened", async (approvers, words, did, said) => {
     const t = await waiting(approvers);
-    expect(await postReply(t.w.id, t.id, t.sara, words, null)).toMatchObject({ did, said: expect.stringContaining(said) });
+    const out = await postReply(t.w.id, t.id, t.sara, words, null);
+    expect(out).toMatchObject({ did, said: expect.stringContaining(said) });
+    expect(out.said).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
   });
 
   it("says a newer value came in, and never that it was published", async () => {

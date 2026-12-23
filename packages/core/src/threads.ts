@@ -57,7 +57,8 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
     // Refused before the message is saved: an accepted one would put a value on the period (spec 0131).
     await assertPeriodTaken(ws, a.metric_id as number, a.period_start as string);
   }
-  const did = (what: ReplyDid, said?: string) => ({ did: what, metricId: (a.metric_id as number | null) ?? null, ...(said === undefined ? {} : { said }) });
+  // The engine names the next Approver by account id, and a reply goes out by mail or chat: nobody is named there.
+  const did = (what: ReplyDid, said?: string) => ({ did: what, metricId: (a.metric_id as number | null) ?? null, ...(said === undefined ? {} : { said: unnamed(said) }) });
   // `commands` is false for a program's reply (API, MCP): its words are only words. "approve", "send back", "confirm" and
   // a Correction decide a value only from the channels a person uses, never through a scope that cannot (ticket #427).
   // Words that dispute the value without a number that could be taken ("approved, correction: 4300") approve and confirm
@@ -148,3 +149,9 @@ export async function finishTask(ws: string, actionId: number, byId: string, sou
 
 /** A Connector picked for one message, or none to use the recipient's preference. */
 export type Via = ConnectorId | null | undefined;
+
+const ACCOUNT_ID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+/** The engine's words about a decision without the account ids it puts where a person goes. */
+const unnamed = (said: string) => said
+  .replace(new RegExp(`${ACCOUNT_ID} approves next`, "g"), "the next Approver is asked")
+  .replace(new RegExp(` from ${ACCOUNT_ID}`, "g"), "");
