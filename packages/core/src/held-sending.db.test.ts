@@ -9,7 +9,9 @@ import { HELD_REFUSED, holdsBack } from "./held-sending";
 import { removeMadeUpValues, setHoldWhatGoesOut, setTesters, wouldBeSent } from "./held-sending-settings";
 import { sendMail } from "./mail";
 import { createMetric } from "./metrics";
-import { makeOffer } from "./offers";
+import { makeOffer, setOfferBeyondMembers } from "./offers";
+import { readOfferedMetrics } from "./offered-metrics";
+import { offeredSetup } from "./test/offered-fixtures";
 import { assertMayLeave, heldBack, mayAnswer, type WayOut } from "./practice";
 import { makeSpreadsheetLink, readSpreadsheetLink, setSpreadsheetLinks } from "./spreadsheet-links";
 import { sendingHeldBack } from "./user-block";
@@ -132,12 +134,39 @@ describe("a Workspace that holds what goes out", () => {
     expect(await heldBack(w.id, "webhook")).toBe(false);
   });
 
+  it("serves none of its Offers and widens none, until the hold ends", async () => {
+    const offers: (() => Promise<void>)[] = [];
+    cleanups.push(async () => { for (const c of offers.reverse()) await c(); });
+    const s = await offeredSetup(offers);
+    const offer = await s.offer();
+    const source: Actor = { workspaceId: s.src.id, personId: s.owner, role: "owner" };
+    const read = async () => (await readOfferedMetrics(s.mine, [s.metric.id], "member"))[s.metric.id];
+    expect(await read()).not.toBeNull();
+    await setHoldWhatGoesOut(source, true);
+    expect(await read()).toBeNull();
+    await expect(setOfferBeyondMembers(source, offer.id, true)).rejects.toThrow(HELD_REFUSED);
+    expect((await wouldBeSent(source)).join(" ")).toContain("1 Offer shows");
+    await setHoldWhatGoesOut(source, false, { confirmed: true });
+    expect(await read()).not.toBeNull();
+  });
+
   it("marks made-up values and removes them again", async () => {
     const w = await held();
     const metric = (await createMetric(w.owner.actor, { name: "Made up" }, quiet)) as { id: number };
     await db().from("observations").insert({ workspace_id: w.id, metric_id: metric.id, period_start: "2025-01-06", value: 5, submitter_id: w.owner.actor.personId, source: "web_form", made_up: true }).throwOnError();
     await expect(removeMadeUpValues(w.other.actor)).rejects.toBeInstanceOf(Forbidden);
     await expect(removeMadeUpValues(w.owner.actor, ["1"])).rejects.toThrow(/again/);
+    expect(await removeMadeUpValues(w.owner.actor, [metric.id])).toBe(1);
+  });
+
+  it("never removes a made-up value that was changed, and marks it again when the change is undone", async () => {
+    const w = await held();
+    const metric = (await createMetric(w.owner.actor, { name: "Changed" }, quiet)) as { id: number };
+    const { data } = await db().from("observations").insert({ workspace_id: w.id, metric_id: metric.id, period_start: "2025-01-06", value: 5, submitter_id: w.owner.actor.personId, source: "web_form", made_up: true }).select("id").single().throwOnError();
+    const set = async (value: number) => { await db().from("observations").update({ value }).eq("id", data!.id).throwOnError(); };
+    await set(9);
+    expect(await removeMadeUpValues(w.owner.actor, [metric.id])).toBe(0);
+    await set(5);
     expect(await removeMadeUpValues(w.owner.actor, [metric.id])).toBe(1);
   });
 

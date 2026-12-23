@@ -401,6 +401,8 @@ async function switchPreflight(actor: Actor, offerId: unknown, on: unknown, ordi
   if (error) throw new Error(READ_FAILED);
   if (!offer || offer.withdrawn_at !== null) throw refused;
   let metric: Metric;
+  // Turning a switch ON widens an Offer, so a Workspace that holds what goes out refuses it (spec 0136).
+  if (on && (await holdOf(actor.workspaceId)).on) throw new Error(HELD_REFUSED);
   if (on) {
     // Turning ON is judged here, not left to the caller.
     if (!(await offersAreOn())) throw refused;

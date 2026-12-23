@@ -25,6 +25,12 @@ type Row = { id: string; workspace_id: string; list_id: string; status: Recipien
 
 const state = (r: Row): RecipientRowState => ({ status: r.status, activatedAt: r.activated_at, revokedAt: r.revoked_at, hiddenAt: r.hidden_at });
 
+/** Makes the pending invitations among these rows active. Only rows `rowsOf` returned: a Workspace that holds what goes out keeps its own pending. */
+async function activate(rows: Row[]): Promise<void> {
+  const ids = rows.filter((r) => r.status === "pending").map((r) => r.id);
+  if (ids.length) await db().from("release_list_recipients").update({ status: "active", activated_at: new Date().toISOString() }).in("id", ids).eq("status", "pending");
+}
+
 /** Every row of an exact address (see exactHashOf), in any Workspace, that still means something (an erased one is gone). */
 export async function rowsOf(addressHash: string): Promise<Row[]> {
   const { data, error } = await db().from("release_list_recipients").select(COLUMNS).eq("exact_hash", addressHash).in("status", ["pending", "active", "revoked"]);
@@ -124,7 +130,7 @@ async function redeem(code: unknown, nonce: unknown): Promise<string | "refused"
   // An address whose access ended with nothing left to see signs in to nothing.
   const rows = await rowsOf(hash);
   if (![...accessByList(rows).values()].some((a) => a.kind !== "none")) return "refused";
-  await db().from("release_list_recipients").update({ status: "active", activated_at: new Date().toISOString() }).eq("exact_hash", hash).eq("status", "pending");
+  await activate(rows);
   const session = newSecret();
   const { error } = await db().from("recipient_sessions").insert({ token_hash: secretHash(session), workspace_id: workspaceId, recipient_id: anchorId, expires_at: new Date(Date.now() + SESSION_DAYS * 86_400_000).toISOString() });
   if (error) return "refused";
@@ -174,7 +180,7 @@ const EARLIER_MAX = 20;
 export async function recipientLists(actor: RecipientActor): Promise<RecipientList[]> {
   if (actor?.recipient !== true || typeof actor.addressHash !== "string") throw new Forbidden();
   const rows = await rowsOf(actor.addressHash);
-  await db().from("release_list_recipients").update({ status: "active", activated_at: new Date().toISOString() }).eq("exact_hash", actor.addressHash).eq("status", "pending");
+  await activate(rows);
   const access = accessByList(rows);
   const readable = [...access].filter(([, a]) => a.kind !== "none");
   if (readable.length === 0) return [];

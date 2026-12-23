@@ -91,7 +91,12 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
     if (error) throw new Error("What would be sent could not be read.");
     return (n as number | null) ?? 0;
   };
-  const [everyone, webhooks, exports, viewLinks, calendars, sheets, lists, made] = await Promise.all([
+  const liveOffers = async () => {
+    const { count: n, error } = await db().from("offers").select("*", { count: "exact", head: true }).eq("source_workspace_id", ws).is("withdrawn_at", null);
+    if (error) throw new Error("What would be sent could not be read.");
+    return n ?? 0;
+  };
+  const [everyone, webhooks, exports, viewLinks, calendars, sheets, lists, made, offers] = await Promise.all([
     members(actor),
     count("webhooks", (q) => q.is("disabled_at", null)),
     count("export_destinations"),
@@ -100,6 +105,7 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
     count("spreadsheet_links"),
     count("release_lists", (q) => q.is("ended_at", null)),
     madeUpCounts(ws),
+    liveOffers(),
   ]);
   const made_ = [...made.values()].reduce((a, b) => a + b, 0);
   const of = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
@@ -110,6 +116,7 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
     ...of(viewLinks, "View Link opens again for anyone who has it.", "View Links open again for anyone who has them."),
     ...of(calendars, "Calendar Link is served again.", "Calendar Links are served again."),
     ...of(sheets, "Spreadsheet Link is served again.", "Spreadsheet Links are served again."),
+    ...of(offers, "Offer shows its Metric to another Workspace again.", "Offers show their Metrics to other Workspaces again."),
     ...of(lists, "Release List shows its Releases to Recipients again.", "Release Lists show their Releases to Recipients again."),
     ...of(made_, "made-up value stays in place and can be shared like any other. Remove it first if it should not be.", "made-up values stay in place and can be shared like any other. Remove them first if they should not be."),
   ];
@@ -123,6 +130,17 @@ async function dropWaiting(workspaceId: string): Promise<void> {
     db().from("export_runs").update({ push_state: "cancelled", push_problem: null }).eq("workspace_id", workspaceId).eq("push_state", "waiting"),
   ]);
   if (results.some((r) => r.error)) throw new Error("The waiting messages could not be dropped, so nothing was changed.");
+}
+
+/** The calculated Metrics of other Workspaces that may use this Workspace's Offers are calculated again: they got nothing
+ * while it held what goes out. */
+async function queueCalculationsOfTargets(workspaceId: string): Promise<void> {
+  const offers = await db().from("offers").select("target_workspace_id").eq("source_workspace_id", workspaceId).is("withdrawn_at", null).eq("allow_calculations", true);
+  if (offers.error) throw new Error("The calculations could not be queued.");
+  const targets = [...new Set((offers.data ?? []).map((o) => o.target_workspace_id as string))];
+  if (!targets.length) return;
+  const { error } = await db().from("metrics").update({ calculation_queued_at: new Date().toISOString() }).in("workspace_id", targets).eq("uses_offered_inputs", true).is("calculation_stopped_at", null).is("archived_at", null);
+  if (error) throw new Error("The calculations could not be queued.");
 }
 
 /** Turns Hold what goes out on or off. Turning it on needs the Feature Access key `promotion`; turning it off never does,
@@ -140,6 +158,7 @@ export async function setHoldWhatGoesOut(actor: Actor, on: unknown, opts: { conf
   const { error } = await db().from("workspaces").update({ hold_sending: on }).eq("id", actor.workspaceId);
   settingsChanged();
   if (error) throw new Error("The setting could not be saved.");
+  if (!on) await queueCalculationsOfTargets(actor.workspaceId);
   await audit(actor, { kind: on ? "workspace.hold_on" : "workspace.hold_off", object: { type: "workspace", id: actor.workspaceId } });
   return on;
 }
