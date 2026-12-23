@@ -70,6 +70,11 @@ async function admit(actor: Actor, personScope: boolean, kind: "check" | "wrong"
   return data;
 }
 
+/** Trims a pasted key and drops a leading "Bearer " (people copy the whole header value from n8n). */
+export function stripBearer(raw: string): string {
+  return raw.trim().replace(/^Bearer\s+/i, "").trim();
+}
+
 /** Compares a pasted key with the stored hashes of this Feed's keys. Nothing of the key is kept; any key that is not one of this Feed's is "unknown". */
 async function answerPastedKey(actor: Actor, feedId: string, pasted: string): Promise<PastedKeyAnswer> {
   // A place is taken before the key is compared (one step under one lock, against the person's and the Workspace's limit), and given back on a match.
@@ -119,7 +124,7 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
   const feed = await liveFeed(actor.workspaceId, String(feedId));
   const wait = await admit(actor, true, "check", FEED_CHECKS_PER_MINUTE, 60, true);
   if (wait > 0) throw new FeedCheckSlowDown(wait);
-  const pasted = typeof options?.key === "string" ? options.key.trim() : "";
+  const pasted = typeof options?.key === "string" ? stripBearer(options.key) : "";
   const pastedKey = pasted ? await answerPastedKey(actor, feed.person_id, pasted.slice(0, 200)) : null;
 
   const ws = actor.workspaceId;

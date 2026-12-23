@@ -47,13 +47,15 @@ if (needs.has('pipeline')) open = dealsOf('Read open deals').filter((d) => d.sta
 const currency = String(s.currency ?? '').trim().toUpperCase();
 if (picked.jobs.length > 0 && !/^[A-Z]{3}$/.test(currency)) throw new Error('Settings: currency is the three letters of the currency your deals are in, such as EUR.');
 const others = new Set();
+const seen = [...won, ...open];
 const rows = [];
 const mine = [];
 for (const j of picked.jobs) {
   const owner = j.figure.args.owner;
   const pool = (j.figure.name === 'closed' ? won.filter((x) => x.day >= j.from && x.day <= j.to) : open).filter((x) => owner === undefined || ownerOf(x.d) === owner);
-  if (pool.length === 0) {
-    mine.push({ metric: j.metric, why: owner === undefined ? 'Pipedrive showed no deal at all for this figure: nothing is sent for the team (not 0). Check that the token\'s user sees the deals.' : 'Pipedrive showed no deal of that owner for this figure: nothing is sent for them (not 0). Check the owner id of its figure.' });
+  // Nothing in this figure is a true 0 when the token's user sees deals elsewhere in this run (any, or one of that owner).
+  if (pool.length === 0 && (owner === undefined ? seen.length === 0 : !seen.some((x) => ownerOf(x.d) === owner))) {
+    mine.push({ metric: j.metric, period: j.period, why: owner === undefined ? 'Pipedrive showed no deal at all in this run, so nothing is sent for the team (not 0): either there is none, or the token\'s user may not see the deals.' : 'Pipedrive showed no deal of that owner in this run, so nothing is sent for them (not 0). Check the owner id of its figure.' });
     continue;
   }
   let value = 0;
@@ -70,5 +72,5 @@ for (const j of picked.jobs) {
 }
 if (others.size) throw new Error('Some deals are not in ' + currency + ' (' + [...others].slice(0, 10).join(', ') + '). This template adds up one currency only. No figure was sent.');
 const report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);
-if (rows.length === 0 && mine.length === 0) return [];
+if (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }
 return [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];

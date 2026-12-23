@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type Actor, type KeyActor, type Scope } from "./actor";
+import { saveToPool } from "./dashboards";
 import { db } from "./db";
 import { boundFlow, collapseUnseen, FLOW_PER_MINUTE, metricFlow, metricFlowStructure, metricFlowWithKey, mayAskStructure, type CutNode, type FlowNode, type MetricFlow } from "./metric-flow";
 import { FLOW_GATHERED, FLOW_STEPS, FLOW_WALK, gatherFlow } from "./metric-flow-gather";
@@ -288,6 +289,32 @@ describe("what is one person's own", () => {
     const theirs = await metricFlow(s.actor(s.member, "member"), s.centre.id);
     expect(of(theirs, "alert")).toEqual([]);
     expect(of(theirs, "analysis-canvas")).toEqual([]);
+  });
+
+  it("shows a saved analysis in My Widgets to its owner alone, of every analysis kind", async () => {
+    const s = await setup();
+    await saveToPool(s.actor(s.owner, "owner"), { type: "spec", template: "forecast", metricIds: [s.centre.id] }, "My forecast");
+    const keep = (template: string, over: Record<string, unknown> = {}) => insert("widgets", { owner_id: s.owner, workspace_id: s.src.id, dashboard_id: null, saved: true, template, metric_ids: [s.calculated.id], title: `Kept ${template}`, ...over });
+    for (const template of ["correlation", "drivers", "matrix"]) await keep(template);
+    await keep("analysis", { title: null, settings: { analysis: { entry: "x", slots: {}, settings: {} } } });
+    // A saved chart is no analysis, and one kept elsewhere would say where an Offer went.
+    await keep("line");
+    await insert("widgets", { owner_id: s.owner, workspace_id: s.target, dashboard_id: null, saved: true, template: "forecast", metric_ids: [s.centre.id], title: "Kept there" });
+    const saved = (f: MetricFlow) => [...f.nodes, ...f.left].filter((n) => n.kind === "analysis" && !n.link);
+    const mine = await metricFlow(s.actor(s.owner, "owner"), s.centre.id);
+    expect(saved(mine).map((n) => n.name).sort()).toEqual(["Kept correlation", "Kept drivers", "Kept matrix", "My forecast", "Saved analysis"]);
+    expect(saved(mine).every((n) => n.column === 4 && !n.unseen && mine.edges.some((e) => e.to === n.id))).toBe(true);
+    // Another person gets no box, no count and no line for them: only the pinned analysis on the Dashboard stays.
+    const theirs = await metricFlow(s.actor(s.member, "member"), s.centre.id);
+    expect([...theirs.nodes, ...theirs.left].filter((n) => n.kind === "analysis").reduce((sum, n) => sum + n.count, 0)).toBe(1);
+    expect(JSON.stringify(theirs)).not.toMatch(/Kept|My forecast/);
+    const names = async (scopes: Scope[]) => {
+      const { secret } = await createAccessKey(s.actor(s.owner, "owner"), { name: "Flow", scopes, expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+      const flow = await metricFlowWithKey((await actorForSecret(secret)) as KeyActor, s.centre.slug);
+      return JSON.stringify(flow);
+    };
+    expect(await names(["metrics:read", "dashboards:read"])).toContain("My forecast");
+    expect(await names(["metrics:read"])).not.toMatch(/Kept|My forecast/);
   });
 
   it("leaves out the reader's own Alerts in another Workspace", async () => {

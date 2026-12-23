@@ -147,6 +147,12 @@ describe("runReport", () => {
     expect(rep).toMatchObject({ sent: 1, skipped: 1, late: 1 });
     expect(rep.lines).toEqual(["Late: pipe for 2026-12-14 (Approximate: filed 4 days late, read as it stood on 24 Dec)", "Skipped: w: the last ended period already has a value"]);
   });
+  it("lists a job the source could not fill as skipped only, never also as filed (#3575)", () => {
+    const job = (metric: string, period: string): Job => ({ metric, unit: "month", period, from: period, to: period, figure: { name: "closed", kind: "range", args: {} }, mode: "range" });
+    const rep = lib.runReport(picked([job("a", "2026-11-01"), job("b", "2026-11-01")], [{ metric: "a", period: "2026-11-01", why: "nothing to show" } as Picked["skipped"][number]]), 1);
+    expect(rep.lines).toEqual(["Filed: b for 2026-11-01", "Skipped: a: nothing to show"]);
+    expect(rep.late).toBe(0);
+  });
   it("passes when everything is skipped with a reason, and fails when nothing was sent and nothing skipped", () => {
     expect(() => lib.runReport(picked([], [{ metric: "a", why: "already has a value" }]), 0)).not.toThrow();
     expect(() => lib.runReport(picked([], []), 0)).toThrow(/sent nothing and skipped no Metric/);
@@ -162,7 +168,7 @@ describe("the generated test flow", () => {
   });
   it("reads the Feed page by page, to the last page, with the cursor the Feed gives", () => {
     const o = (node("What is filled").parameters.options as { pagination: { pagination: Record<string, unknown> } }).pagination.pagination;
-    expect(o).toMatchObject({ paginationMode: "updateAParameterInEachRequest", paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.metrics.next }}" });
+    expect(o).toMatchObject({ paginationMode: "updateAParameterInEachRequest", paginationCompleteWhen: "other", completeExpression: "={{ !($response.body.metrics && $response.body.metrics.next) }}" });
     expect(JSON.stringify(o.parameters)).toContain("$response.body.metrics.next");
     expect(node("What is filled").parameters.queryParameters).toEqual({ parameters: [{ name: "limit", value: "100" }] });
   });
@@ -192,6 +198,20 @@ describe("the generated test flow", () => {
   it("fails a run on a Feed with no Metric, and on a setting that is not a whole number", () => {
     const empty = run([{ year_start_month: 1, metrics: { items: [], next: null } }], { timeZone: "UTC" }, "2026-12-22T09:00:00Z");
     expect(() => empty.report()).toThrow(/sent nothing/);
-    expect(() => run([], { closingDays: "two" }, "2026-12-22T09:00:00Z")).toThrow(/closingDays is a whole number/);
+    expect(() => run([{ year_start_month: 1, metrics: { items: [], next: null } }], { closingDays: "two" }, "2026-12-22T09:00:00Z")).toThrow(/closingDays is a whole number/);
+  });
+  it("never fails the read of the Feed on a status, so a refusal can be told in plain words", () => {
+    const ask = node("What is filled") as unknown as { onError?: string; parameters: { options: { response: { response: Record<string, unknown> } } } };
+    expect(ask.onError).toBe("continueRegularOutput");
+    expect(ask.parameters.options.response.response).toMatchObject({ neverError: true });
+  });
+  it("says a refused Feed Key was refused, points to Check my setup, and does not call it a Feed without Metrics (#3574)", () => {
+    const refused = [{ error: { code: "unauthorized", message: 'Send a valid Access Key as "Authorization: Bearer <key>".' } }];
+    expect(() => run(refused, { timeZone: "UTC" }, "2026-12-22T09:00:00Z")).toThrow(/^Ziffr refused the key: .*Check my setup/);
+    expect(() => run([{ error: { code: "forbidden", message: "Only a Feed Key may use /api/v1/feed." } }], { timeZone: "UTC" }, "2026-12-22T09:00:00Z")).toThrow(/Ziffr refused the key/);
+    // n8n's own text when the request failed before an answer came (continue on error hands over a string)
+    expect(() => run([{ error: "The service refused the connection - perhaps it is offline" }], { timeZone: "UTC" }, "2026-12-22T09:00:00Z")).toThrow(/did not hand over the Feed's Metrics: The service refused/);
+    expect(() => run([{ error: "401 - unauthorized" }], { timeZone: "UTC" }, "2026-12-22T09:00:00Z")).toThrow(/Ziffr refused the key/);
+    expect(() => run([], { timeZone: "UTC" }, "2026-12-22T09:00:00Z")).toThrow(/did not answer with the Feed's Metrics/);
   });
 });

@@ -107,7 +107,7 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
     const left = await latestForecast(ws, metric.id, period);
     // A held figure is not told to a Guest (or anyone without a place in the Workspace).
     const hidden = !["owner", "admin", "member"].includes(actor.role) && (await heldPeriods(ws, metric.id)).has(period);
-    return reads ? { metric: slug, period, empty: !left, value: hidden ? null : (left?.value ?? null) } : { metric: slug, period };
+    return reads ? { metric: slug, period, empty: !left, value: hidden ? null : (left && !left.unreadable.value ? left.value : null) } : { metric: slug, period };
   }
 
   const recordings = db().from("value_recordings").select("id, op, sender_id, access_key_id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period);

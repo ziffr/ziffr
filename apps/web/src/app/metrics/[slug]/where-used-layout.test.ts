@@ -1,6 +1,6 @@
 import type { FlowNode, MetricFlow } from "@ziffr/core/metric-flow";
 import { describe, expect, it } from "vitest";
-import { boxText, drawing, hrefFor, leftWords, listSections, SIZE, visibleNodes } from "./where-used-layout";
+import { boxHeight, boxText, drawing, hrefFor, leftWords, listSections, SIZE, visibleNodes } from "./where-used-layout";
 
 const node = (id: string, column: FlowNode["column"], more: Partial<FlowNode> = {}): FlowNode => ({ id, kind: "metric", column, count: 1, name: id, ...more });
 const flow: MetricFlow = {
@@ -47,5 +47,16 @@ describe("Where used layout", () => {
     const sections = listSections(flow, new Set(["near"]));
     expect(sections[0].rows.map((r) => [r.node.id, r.depth])).toEqual([["near", 0], ["far", 1], ["asked", 0]]);
     expect(sections.map((s) => s.title)).toEqual(["Where its numbers come from", "The Metric", "Calculated from it", "Decks and Offers"]);
+  });
+});
+
+describe("a box that shows its whole second line", () => {
+  it("grows with the text, and every other box keeps its height", () => {
+    expect(boxHeight(node("a", 4, { name: "A long name that stays as it was before" }))).toBe(SIZE.box);
+    const grey = node("g", 4, { kind: "dashboard", name: undefined, unseen: true, elsewhere: true });
+    const named = { ...grey, workspaceName: "The Company Workspace of Europe" };
+    expect(boxHeight(grey)).toBe(SIZE.box);
+    expect(boxHeight(named)).toBeGreaterThan(SIZE.box);
+    expect(drawing({ nodes: [named], edges: [], more: 0, left: [] }, new Set()).boxes[0].height).toBe(boxHeight(named));
   });
 });

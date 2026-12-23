@@ -32,5 +32,7 @@ for (const j of picked.jobs) {
   // Open pipeline is what is open now, whatever its closing day: a snapshot, filed late with a Value Note.
   else asked.set('open', sums + 'Stage not in (' + quoted([...won, ...lost]) + ') group by ' + group);
 }
+// A quarter or month without a won deal is a true 0 only when the login sees deals at all, so the open deals are always read alongside (one cheap question).
+if (asked.size > 0 && !asked.has('open')) asked.set('open', sums + 'Stage not in (' + quoted([...won, ...lost]) + ') group by ' + group);
 if (asked.size === 0) return [{ json: { idle: true, key: 'idle', query: sums + between(picked.today, picked.today) + ' group by ' + group } }];
 return [...asked].map(([key, query]) => ({ json: { key, query } }));

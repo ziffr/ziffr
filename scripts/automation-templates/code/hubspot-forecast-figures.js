@@ -62,8 +62,9 @@ if (unpriced) mine.push({ metric: '(deals)', why: unpriced + ' deal(s) have no a
 for (const j of picked.jobs) {
   const owner = j.figure.args.owner;
   const own = owner === undefined ? deals : deals.filter((l) => l.owner === owner);
+  // `own` holds every deal read in this run (won and open, any period) of the team or of that owner: only when there is none is the figure left out, else its sum is a true 0.
   if (own.length === 0) {
-    mine.push({ metric: j.metric, why: owner === undefined ? 'HubSpot showed no deal at all for this figure: nothing is sent for the team (not 0). Check that the key may read deals.' : 'HubSpot showed no deal of that owner for this figure: nothing is sent for them (not 0). Check the owner id of its figure.' });
+    mine.push({ metric: j.metric, period: j.period, why: owner === undefined ? 'HubSpot showed no deal at all in this run, so nothing is sent for the team (not 0): either there is none, or the key may not read deals.' : 'HubSpot showed no deal of that owner in this run, so nothing is sent for them (not 0). Check the owner id of its figure.' });
     continue;
   }
   const w = asked.windows[j.from + '|' + j.to];
@@ -76,5 +77,5 @@ for (const j of picked.jobs) {
   rows.push({ metric: j.metric, period: j.period, value: Math.round(value * 100) / 100, ...(j.note ? { note: j.note } : {}) });
 }
 const report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);
-if (rows.length === 0 && mine.length === 0) return [];
+if (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }
 return [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];

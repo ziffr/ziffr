@@ -8,7 +8,7 @@
       "reads": "The rows of one sheet: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day).",
       "needs": "A Google account that can read the sheet.",
       "rows": true,
-      "hash": "dbcb3bb586af",
+      "hash": "831d11c2ace2",
       "tried": null
     },
     {
@@ -19,7 +19,7 @@
       "reads": "The rows of one Excel table in a workbook on OneDrive or SharePoint: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day, a date cell).",
       "needs": "A Microsoft account that can read the workbook, and an app registration for n8n.",
       "rows": true,
-      "hash": "56125df1db7e",
+      "hash": "e818309579dd",
       "tried": null
     },
     {
@@ -29,7 +29,7 @@
       "guide": "notion-feed.md",
       "reads": "The rows of one Notion database: a property metric (the Metric's slug), a property value (a number), and optionally a property period (a date property holding the period's first day).",
       "needs": "A Notion integration (internal) with read access, shared with that one database, stored as an n8n credential.",
-      "hash": "38db59b3bb08",
+      "hash": "7e1e1d22dd83",
       "tried": null
     },
     {
@@ -39,7 +39,7 @@
       "guide": "stripe-feed.md",
       "reads": "Your subscriptions, read only: monthly recurring revenue, customers with a subscription and customers who cancelled, for the month that has just ended.",
       "needs": "A Stripe restricted key that can read subscriptions and nothing else.",
-      "hash": "8c8ed49b05e9",
+      "hash": "9c1261eb24df",
       "tried": null
     },
     {
@@ -49,7 +49,7 @@
       "guide": "shopify-feed.md",
       "reads": "Your shop, read only, for the month that has just ended: orders and total sales from Shopify's own sales report (ShopifyQL), and new customers from Shopify's own customer count. Shopify does the counting; nothing is added up or filtered here.",
       "needs": "A Shopify custom app with the read_reports and read_customers scopes, its Admin API access token kept in an n8n credential, on a plan whose Admin API answers ShopifyQL.",
-      "hash": "e1521384d4d0",
+      "hash": "f8b9e3409423",
       "tried": null
     },
     {
@@ -59,7 +59,7 @@
       "guide": "hubspot-feed.md",
       "reads": "Two counts, read only: deals won and new contacts, for the month that has just ended.",
       "needs": "A HubSpot private app token with read access to deals and contacts.",
-      "hash": "14f97d478dfa",
+      "hash": "cf4b001d333c",
       "tried": null
     },
     {
@@ -69,7 +69,7 @@
       "guide": "bigquery-feed.md",
       "reads": "The rows of a query you write in BigQuery, read only: each row has a metric (the Metric's slug), a value and the period's first day. Runs once a month, for the month that has just ended.",
       "needs": "A Google Cloud project and a service account (or login) that may run queries and read the tables the query names, and nothing more.",
-      "hash": "0bcbf23d39bf",
+      "hash": "4d25658572b4",
       "tried": null
     },
     {
@@ -79,7 +79,7 @@
       "guide": "snowflake-feed.md",
       "reads": "The rows of a query you write in Snowflake, read only: each row has a metric (the Metric's slug), a value and the period's first day. Runs once a month, for the month that has just ended.",
       "needs": "A Snowflake user with a role that may run queries on a warehouse and read the tables the query names, and nothing more.",
-      "hash": "8c7fab94a922",
+      "hash": "0523d7f80a5d",
       "tried": null
     },
     {
@@ -89,7 +89,7 @@
       "guide": "airtable-feed.md",
       "reads": "The rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
       "needs": "An Airtable personal access token with access to that one base and the scope data.records:read (add webhook:manage only if it should also update when something changes), stored as an n8n credential.",
-      "hash": "8a73ee7e7db2",
+      "hash": "fe43c05d7484",
       "tried": {
         "on": "2026-12-11",
         "against": "a real Airtable base through n8n's Airtable node (reading half only)",
@@ -106,7 +106,7 @@
       "reads": "Deal amounts, read only: deals won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A HubSpot service key or private app token that can read deals and nothing else.",
       "usesFeedSchedule": true,
-      "hash": "236e7e4b17a0",
+      "hash": "d15dcf4ae64e",
       "tried": null
     },
     {
@@ -117,7 +117,7 @@
       "reads": "Opportunity totals, read only: opportunities won in a period (closed), the open pipeline, and if you like commit and best case, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A Salesforce user that may read all opportunities and change nothing, and a connected app for n8n.",
       "usesFeedSchedule": true,
-      "hash": "e27fdde88012",
+      "hash": "1cbfb8f03fac",
       "tried": null
     },
     {
@@ -128,7 +128,7 @@
       "reads": "Deal values, read only: deals won in a period (closed) and the open pipeline, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year. Pipedrive has no forecast category, so no commit or best case.",
       "needs": "The API token of a Pipedrive user who sees all deals. Pipedrive cannot limit a token to reading; the workflow only reads.",
       "usesFeedSchedule": true,
-      "hash": "512243ab5772",
+      "hash": "52de8a91f5ff",
       "tried": null
     },
     {
@@ -139,7 +139,7 @@
       "reads": "Deal values, read only, as they stand now for the quarter that is running: closed won and lost, pipeline, and if you like commit, worst case and best case (from the deal's own commit flag and worst-case and best-case values), won and lost this year, and the same four for next quarter, for the team and per salesperson. Each figure is a Metric of its own, quarterly (the year's yearly), and a Feed set to State keeps the latest figures, so how a quarter developed shows in the history. Which stage means won, lost or open is set in a node; deals in other currencies are converted with the rates of the European Central Bank.",
       "needs": "An Attio API key that can read records and the object configuration, and nothing else, and a Feed set to State in Ziffr.",
       "usesFeedSchedule": true,
-      "hash": "c6c5b7fa5c94",
+      "hash": "5fa8666c45cf",
       "tried": null
     },
     {
@@ -150,7 +150,7 @@
       "reads": "Deal totals, read only: deals won in a period (closed) and the open pipeline, for the team and per salesperson, for any ended period of a Metric: day, week, month, quarter or year. Zoho CRM has no forecast category that maps to commit or best case, so there are none.",
       "needs": "A Zoho CRM user who may read all deals and a Zoho OAuth2 credential in n8n (scopes ZohoCRM.coql.READ and ZohoCRM.modules.deals.READ).",
       "usesFeedSchedule": true,
-      "hash": "4457b94d48dc",
+      "hash": "c191c7ab2352",
       "tried": {
         "on": "2026-12-22",
         "against": "Zoho CRM, EU data centre, API v7 (COQL)",
@@ -167,7 +167,7 @@
       "reads": "The answers of a Google Form, read from its response sheet (one row for each response): how many answered, the average, sum, smallest or largest of a number question, and the share who gave one answer, for any ended period of a Metric: day, week, month, quarter or year. The period of an answer is the time it was sent, or a period the person typed into one question.",
       "needs": "A Google account that can read the form's response sheet, and a Google Sheets credential in n8n.",
       "usesFeedSchedule": true,
-      "hash": "4b3639a066a4",
+      "hash": "307be694943c",
       "tried": null
     },
     {
@@ -177,7 +177,7 @@
       "guide": "any-feed.md",
       "reads": "Whatever you put in: read your own system with its n8n node and hand over plain rows, a metric (the Metric's slug), a value and, if you like, the period's first day. Everything on the Ziffr side is done for you.",
       "needs": "An n8n node or credential that can read your system, read only.",
-      "hash": "2d2de4675c18",
+      "hash": "ed40d4517bb0",
       "tried": null
     }
   ],
