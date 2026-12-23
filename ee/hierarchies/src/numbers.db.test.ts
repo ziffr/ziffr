@@ -5,6 +5,8 @@ import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { getShares, visibleMetricIds } from "@ziffr/core/access";
 import { captureValue } from "@ziffr/core/capture";
 import { cellValueHidden } from "@ziffr/core/cell-sight";
+import { postReply } from "@ziffr/core/threads";
+import { readableActions } from "@ziffr/core/access";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { actionThread, submissionForm } from "@ziffr/core/page-data";
 import { approve, onValue, sendBack, valueOutlook } from "@ziffr/core/workflow-engine";
@@ -155,7 +157,7 @@ describe("what a cell gives away", () => {
     expect((answer as { detail: string }).detail).not.toContain("41");
     const metric = (await getMetrics(ws.id)).find((m) => m.id === cell)!;
     const period = form && "period" in form ? String(form.period) : "";
-    expect(await cellValueHidden(ws.id, metric, owner.personId, period)).toBe(false);
+    expect(await cellValueHidden(ws.id, metric, owner.personId)).toBe(false);
   });
 
   it("answers for one person's access the same as for everyone's", async () => {
@@ -201,14 +203,29 @@ describe("what a cell gives away", () => {
     const task = async () => (await db().from("actions").select("id, assignee_id, asker_id").eq("metric_id", cell).eq("purpose", "approval").eq("status", "open").single().throwOnError()).data!;
     const state = async () => (await db().from("period_states").select("state, approval_step, approval_action_id").eq("metric_id", cell).eq("period_start", period).single().throwOnError()).data!;
 
-    // The first named one is blind: the next is asked, at their own step.
+    // One named Approver is blind: held, rather than counted with an Approval fewer.
+    expect((await onValue(cell, period, owner.personId!)).join()).toContain("cannot see");
+    expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
+    await access(third, true);
     await onValue(cell, period, owner.personId!);
+    expect((await task()).assignee_id).toBe(third);
+    await approve(ws.id, (await task()).id, third);
     expect((await task()).assignee_id).toBe(member.personId);
     expect((await state()).approval_step).toBe(1);
 
-    // Sight lost mid-round: neither approve nor send back.
-    await access(member.personId!, false);
+    // Sight lost mid-round: neither approve nor send back, and no figure in the question, a Correction or its message.
     const first = (await task()).id;
+    await postReply(ws.id, first, owner.personId!, "Should be 1234", 1234);
+    await access(member.personId!, false);
+    const shown = (await actionThread(ws.actor(member.personId!, "member"), first))!;
+    expect(shown.action.question).toBe("A value to approve.");
+    expect(shown.observation).toBeNull();
+    expect(JSON.stringify(shown.messages)).not.toContain("1234");
+    expect((await readableActions(ws.id, member.personId!)).find((a) => a.id === first)!.question).toBe("A value to approve.");
+    await postReply(ws.id, first, owner.personId!, "Rather 5678", 5678);
+    const sent = await opened("deliveries", ws.id, await rowsOf("deliveries", { workspace_id: ws.id, recipient_id: member.personId!, action_id: first, kind: "reply" }));
+    expect(sent.length).toBe(2);
+    expect(String(sent.at(-1)!.body)).not.toMatch(/5[,. ']?678|(^|\D)41(\D|$)/);
     await expect(approve(ws.id, first, member.personId!)).rejects.toThrow("do not see");
     await expect(sendBack(ws.id, first, member.personId!, "check")).rejects.toThrow("do not see");
 
@@ -221,16 +238,28 @@ describe("what a cell gives away", () => {
     // The same with a yes already given for the range: it is the first step's, not the whole round's.
     const recording = (await db().from("value_recordings").select("id").eq("metric_id", cell).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1).single().throwOnError()).data!.id;
     await db().from("period_states").update({ state: "submitted", outside_approved_recording_id: recording, outside_approved_by: member.personId }).eq("metric_id", cell).eq("period_start", period).throwOnError();
-    expect((await onValue(cell, period, owner.personId!, { rangeApprovedBy: member.personId! })).join()).toContain("still waits");
+    expect((await onValue(cell, period, owner.personId!, { rangeApprovedBy: member.personId! })).join()).toContain("cannot see");
     expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
 
     // Nobody named sees it: held, no Self-check and no count.
     await access(member.personId!, false);
-    expect((await onValue(cell, period, owner.personId!)).join()).toContain("no Approver can see");
+    expect((await onValue(cell, period, owner.personId!)).join()).toContain("cannot see");
     expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
 
-    // A sender who may not see what stands there gets no name, no numbers, and asks nothing in a Thread.
+    // Reordered mid-round: whoever has not approved is still asked before the value counts.
+    await access(member.personId!, true);
     await access(second, true);
+    await onValue(cell, period, owner.personId!);
+    expect((await task()).assignee_id).toBe(third);
+    await saveWorkflow(owner, wf, "Three", { steps: [{ type: "approve", id: "approve-step-bbbb", approvers: [member.personId!, second, third], values: "every" }, { type: "publish", lock: true }] } as never);
+    await approve(ws.id, (await task()).id, third);
+    expect(await state()).toMatchObject({ state: "approval", approval_step: 0 });
+    expect((await task()).assignee_id).toBe(member.personId);
+    await approve(ws.id, (await task()).id, member.personId!);
+    expect((await task()).assignee_id).toBe(second);
+
+    // A sender who may not see what stands there gets no name, no numbers, and asks nothing in a Thread.
+    await access(member.personId!, true);
     await db().from("metrics").update({ submission_rule: "add" }).eq("id", cell).throwOnError();
     await submitValue({ source: "web_form", sender: code, text: "43" }, quiet);
     const said = (await onValue(cell, period, submitter, { finish: true })).join();
@@ -254,15 +283,12 @@ describe("a number others have a part in", () => {
     const said = await captureValue(ws.actor(sender, "member"), { message: "2", source: "slack", sender: "U9", pick: { metric: slug } }, quiet);
     expect(said.parts).toMatchObject([{ kind: "recorded", status: "recorded", total: null, detail: "Recorded." }]);
     expect(JSON.stringify(said)).not.toMatch(/4[,. ']?71[13]/);
-    // The stored sender of the added total is now the blind one: that says nothing about whose number it is.
+    // Having sent what stands there opens nothing: not the latest sender of an added total, not after a change of rule, not
+    // in a period nothing stands in yet.
     const form = await submissionForm(code);
     const period = form && "period" in form ? String(form.period) : "";
     const row = (await getMetrics(ws.id)).find((m) => m.id === cell)!;
-    expect(await cellValueHidden(ws.id, row, sender, period)).toBe(true);
-    // A Correction keeps the original, which may be another's, whatever the rule.
-    await db().from("observations").update({ original_value: 1 }).eq("metric_id", cell).eq("period_start", period).throwOnError();
-    expect(await cellValueHidden(ws.id, { ...row, submission_rule: "overwrite" }, sender, period)).toBe(true);
-    await db().from("observations").update({ original_value: null }).eq("metric_id", cell).eq("period_start", period).throwOnError();
+    for (const submission_rule of ["add", "overwrite"] as const) expect(await cellValueHidden(ws.id, { ...row, submission_rule }, sender)).toBe(true);
     await db().from("metrics").update({ submission_rule: "overwrite" }).eq("id", cell).throwOnError();
 
     // A late value on the locked period opens a Thread: it names their own figure, never what stands in the cell.
