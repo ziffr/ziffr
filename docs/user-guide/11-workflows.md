@@ -194,7 +194,7 @@ Choosing a different Stand-in takes effect at once: the person who stood in befo
 
 A Stand-in's answer to a request sent in someone's place is that person's value, entered by the Stand-in, and counts for the Stand-in only for the periods they were asked about.
 
-The request, its reminders and an Escalation say for whom: "for Sara". A Guest or a Contact reads "for a colleague". On the Schedule and on Home, **Give it** on a number you stand in for opens the form for that person, never your own. Somebody who stands in for several people and has no form link of their own on the Metric gets one button for each, such as **Record for Sara Meyer**, on the Metric's page, on Home and on a dashboard; a Guest's buttons read **a colleague** and **a colleague (2)**. If a request cannot be sent to somebody, the next run tries that person again; an Escalation to the Metric Owner goes out all the same.
+The request, its reminders and an Escalation say for whom: "for Sara". A Guest or a Contact reads "for a colleague". On the Schedule and on Home, **Give it** on a number you stand in for opens the form for that person, never your own. Somebody who stands in for several people and has no form link of their own on the Metric gets one button for each, named after the person (for somebody standing in for Sara Meyer: Record for Sara Meyer, or Check in for Sara Meyer on a Rating), on the Metric's page, on Home and on a dashboard. For a Guest the buttons say "a colleague" and "a colleague (2)" instead of names. If a request cannot be sent to somebody, the next run tries that person again; an Escalation to the Metric Owner goes out all the same.
 
 Feeds have no Stand-in. When a Feed's value is missing, the Metric Owner hears of it.
 

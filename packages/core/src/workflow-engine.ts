@@ -179,6 +179,16 @@ export async function dueBeforeFollowing(metric: { id: number; created_at: strin
  * those that run with the Workspace's daily run, or one Workflow that runs on its own days and hour. */
 export type RunScope = "all" | "unscheduled" | { workflowId: number };
 
+/** The first ask of a period: everybody not reached yet; returns who was reached now. */
+async function askFirst<P extends { ask: string; submitter: string; away?: boolean }>(people: P[], reached: ReadonlySet<string>, ask: (p: P, standingInFor: string | undefined) => Promise<boolean>): Promise<string[]> {
+  const asked: string[] = [];
+  for (const p of people) {
+    const standingInFor = p.ask !== p.submitter ? p.submitter : undefined;
+    if (!reached.has(`${p.ask}:${standingInFor ?? ""}`) && await ask(p, standingInFor)) asked.push(p.ask);
+  }
+  return asked;
+}
+
 /** Runs the Workflows of one workspace's Metrics as of a day: asks, reminds and escalates for missing values, and
  * checks values that came in. Returns what happened, in words. With `queue`, emails wait for the deliveries job.
  */
@@ -288,13 +298,8 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     let unreached = false;
     if (!state || (state.state === "asked" && done.has(ASK_UNFINISHED))) {
       const reached = state ? await askedAlready(m.id, period) : new Set<string>();
-      const asked: string[] = [];
       broke = false;
-      for (const p of people) {
-        const standingInFor = p.ask !== p.submitter ? p.submitter : undefined;
-        if (reached.has(`${p.ask}:${standingInFor ?? ""}`)) continue;
-        if (await send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor })) asked.push(p.ask);
-      }
+      const asked = await askFirst(people, reached, (p, standingInFor) => send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor }));
       if (broke) done.add(ASK_UNFINISHED); else done.delete(ASK_UNFINISHED);
       // Nobody reached because of an error: the period does not count as asked. The steps below still run.
       unreached = !state && broke && !asked.length;

@@ -298,7 +298,7 @@ describe("what a request says, what waits, and what is retried (ticket #3652)", 
   });
 
   it("offers a Stand-in of two one record each, and saves each under that person", async () => {
-    const { w, sara, tom, uma, m, as } = await standsInForTwo();
+    const { sara, tom, uma, m, as } = await standsInForTwo();
     const offer = (await recordingOffers(as(tom), [m.id]))[m.id];
     const both = [offer, ...offer.also!];
     const fullName = async (p: string) => (await db().from("profiles").select("name").eq("id", p).single()).data!.name as string;
