@@ -17,10 +17,10 @@ import { proposeShareWithKey } from "./api-share-proposals";
 import { releaseHeldProposals, assistantActions, thisWasNotMe, undoConfirmed } from "./assistant-held";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { confirmAssistantProposal } from "./assistant-proposals";
-import { viewLinkHandler } from "./assistant-share";
+import { shareHandler, viewLinkHandler } from "./assistant-share";
 import { createDashboard, placeWidget, saveDashboardText } from "./dashboards";
 import { db } from "./db";
-import { getShareProposal } from "./share-proposals";
+import { confirmShareProposal, getShareProposal } from "./share-proposals";
 import { takeSnapshot } from "./snapshots";
 import { workspace } from "./test/db-fixtures";
 
@@ -32,6 +32,7 @@ const ALL: Scope[] = ["metrics:read", "dashboards:read", "shares:propose", "shar
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   mails.sent.length = 0;
+  vi.restoreAllMocks();
   for (const c of cleanups.splice(0).reverse()) await c();
 });
 
@@ -75,6 +76,16 @@ async function world(scopes: Scope[] = ALL) {
   const dash = await createDashboard(s.w.actor(s.me, "owner"), "Week");
   await placeWidget(s.w.actor(s.me, "owner"), dash, { type: "metric", id: m.id });
   return { ...s, ben, m, n, dash };
+}
+/** A database call that answers with an error. */
+const broken = () => {
+  const q: unknown = new Proxy({}, { get: (_, k) => (k === "then" ? (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "broken" } }).then(ok, no) : () => q) });
+  return q as never;
+};
+/** Makes one kind of write to one table fail. */
+function breakWrite(table: string, method: "delete" | "update") {
+  const real = db().from.bind(db());
+  vi.spyOn(db(), "from").mockImplementation((t: string) => { const q = real(t); if (t === table) q[method] = broken; return q; });
 }
 const yes = async (key: KeyActor, me: string, id: string) => { await age(me); return confirmAssistantProposal(key, id); };
 
@@ -211,5 +222,72 @@ describe("a View Link by spoken yes", () => {
     await thisWasNotMe(w.actor(me, "owner"), row.id);
     expect((await getShareProposal(w.actor(me, "owner"), waiting.id))?.status).toBe("declined");
     expect(await shares(w.id)).toHaveLength(0);
+  });
+});
+
+describe("when something fails", () => {
+  it("does not say a Share was taken back when it could not be", async () => {
+    const { w, me, ben, dash, key } = await world();
+    const p = await proposeShareWithKey(key, { dashboard: dash, person: ben });
+    await yes(key, me, p.confirm!.id);
+    breakWrite("shares", "delete");
+    expect((await undoConfirmed(key, p.confirm!.id)).outcome).toBe("stays");
+    vi.restoreAllMocks();
+    expect(await shares(w.id)).toHaveLength(1);
+  });
+
+  it("does not say a View Link was revoked when it could not be", async () => {
+    const { w, me, dash, key } = await world();
+    const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
+    await yes(key, me, p.confirm!.id);
+    await db().from("assistant_proposals").update({ hold_until: new Date(Date.now() - 1000).toISOString() }).eq("person_id", me).eq("state", "held");
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    breakWrite("view_links", "update");
+    await expect(undoConfirmed(key, p.confirm!.id)).rejects.toThrow("could not be revoked");
+    vi.restoreAllMocks();
+    expect((await links(w.id))[0].revoked_at).toBeNull();
+    expect((await undoConfirmed(key, p.confirm!.id)).outcome).toBe("undone");
+  });
+
+  it("keeps the proposal confirmed and says so when the rollback of a half-given Share fails", async () => {
+    const { w, me, ben, m, n, key } = await world();
+    const p = await proposeShareWithKey(key, { metrics: [m.id, n.id], person: ben });
+    const real = db().from.bind(db());
+    let inserts = 0;
+    vi.spyOn(db(), "from").mockImplementation((t: string) => {
+      const q = real(t);
+      if (t !== "shares") return q;
+      const insert = q.insert.bind(q);
+      q.insert = ((row: never) => { if (++inserts > 1) throw new Error("died"); return insert(row); }) as typeof q.insert;
+      q.delete = broken;
+      return q;
+    });
+    await expect(confirmShareProposal(w.actor(me, "owner"), p.id, null)).rejects.toThrow("could be taken back");
+    vi.restoreAllMocks();
+    expect(await shares(w.id)).toHaveLength(1);
+    expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("confirmed");
+  });
+
+  it("notes what it makes before the first Share", async () => {
+    const { w, ben, m, n, key } = await world();
+    const p = await proposeShareWithKey(key, { metrics: [m.id, n.id], person: ben });
+    const noted: number[] = [];
+    await shareHandler.run(key, { proposal: p.id }, async () => { noted.push((await shares(w.id)).length); });
+    expect(noted).toEqual([0]);
+    expect(await shares(w.id)).toHaveLength(2);
+  });
+
+  it("declines the proposal when a stop arrives while the held one is being released", async () => {
+    const { w, me, dash, key } = await world();
+    const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
+    await yes(key, me, p.confirm!.id);
+    await db().from("assistant_proposals").update({ hold_until: new Date(Date.now() - 1000).toISOString() }).eq("person_id", me).eq("state", "held");
+    await releaseHeldProposals({ ...ASSISTANT_PROPOSAL_HANDLERS, view_link: { ...viewLinkHandler, check: async (actor, args) => {
+      const checked = await viewLinkHandler.check(actor, args);
+      await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", me).eq("state", "confirmed");
+      return checked;
+    } } });
+    expect(await links(w.id)).toHaveLength(0);
+    expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("declined");
   });
 });

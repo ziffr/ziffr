@@ -21,7 +21,7 @@ import { refuseInDemo } from "./demo";
 import { assertNotTrial } from "./trials";
 import { visibleDashboards } from "./access";
 import { openNames } from "./sealed-columns";
-import { assertMayShareWithInvitee, assertMembersIn, share, shareWithGroup } from "./sharing";
+import { assertMayShareWithInvitee, assertMembersIn, share, shareWithGroup, shareRoleOf } from "./sharing";
 import { openOne } from "./sealed-columns";
 import { getGroups } from "./access";
 import type { ShareRole } from "./types";
@@ -370,12 +370,20 @@ export async function confirmShareProposal(actor: Actor, id: number, seen: strin
       const give = (t: ShareThing, role: ShareRole | null) => to.person ? share(actor, t.type, t.id, to.person, role) : shareWithGroup(actor, t.type, t.id, Number(to.group), role);
       // All of it or nothing: every thing is checked before the first Share, and what was given is taken back if a later one is refused.
       await assertMayPropose(actor, things, to, row.role);
+      await linkMade?.(null);
       const given: ShareThing[] = [];
       try {
-        for (const t of things) { await give(t, row.role); given.push(t); }
+        for (const t of things) { given.push(t); await give(t, row.role); }
       } catch (e) {
-        for (const t of given) await give(t, null).catch(() => console.error("Share Proposals: a Share could not be taken back."));
-        throw e;
+        let left = 0;
+        for (const t of given) {
+          await give(t, null).catch(() => console.error("Share Proposals: a Share could not be taken back."));
+          if (await shareRoleOf(actor.workspaceId, t.type, t.id, to).catch(() => "unread")) left += 1;
+        }
+        if (!left) throw e;
+        // What stays was given: the proposal stays confirmed, and the person is told.
+        made = true;
+        throw new Refused("It could not all be shared, and not everything already shared could be taken back. Look at who has access in Ziffr.");
       }
       made = true;
       await audit(actor, { kind: "share_proposal.confirmed", object, details: { proposal_id: id, how: "share", proposed_through: await connectionName(row) } });

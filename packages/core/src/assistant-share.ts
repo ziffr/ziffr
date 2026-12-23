@@ -8,13 +8,14 @@ import { db } from "./db";
 import { openOne, UNREADABLE_METRIC } from "./sealed-columns";
 import { isSealed } from "./workspace-keys";
 import { getGroups } from "./access";
-import { dashboardMetricIds, share, shareWithGroup } from "./sharing";
+import { dashboardMetricIds, share, shareRoleOf, shareWithGroup } from "./sharing";
+import { listRows } from "./breakdown-parts";
 import { revokeViewLink } from "./view-links";
 import { assertMayPropose, assertNoShareYet, confirmShareProposal, declineShareProposal, getShareProposal, openProposalOfKey, previewFingerprint, previewShareProposal, thingsOf } from "./share-proposals";
 import type { ViewPayload } from "./view-links";
 import { quoted } from "./assistant-invitation";
 import { refuse, type AssistantProposalHandler } from "./assistant-proposals";
-import type { ShareRole } from "./types";
+import type { ShareRole, WidgetSettings } from "./types";
 
 /** What a Share or View Link proposal stores: the Share Proposal it confirms. */
 export type ShareConfirmArgs = { proposal: number };
@@ -112,9 +113,11 @@ export const shareHandler: AssistantProposalHandler<ShareConfirmArgs, ShareConfi
     return { readBack, facts: { recipient: { type, id, label, address }, things, role: row.role }, unsaid: [within, members] };
   },
   /** Gives the Shares. */
-  async run(actor, args) {
-    await confirmShareProposal(creatorOf(actor), args.proposal, null);
-    return { kind: "share", emailState: null, viewLinkId: null };
+  async run(actor, args, note) {
+    const result: ShareConfirmResult = { kind: "share", emailState: null, viewLinkId: null };
+    // Noted after the re-checks and before the first Share, so that a run that dies halfway can still be undone.
+    await confirmShareProposal(creatorOf(actor), args.proposal, null, undefined, async () => { await note?.(result); });
+    return result;
   },
   /** One Share of the day's limit for each thing shared, counted from the facts just checked. */
   uses: (_args, facts) => ({ shares: (facts as { things: Thing[] }).things.length }),
@@ -130,31 +133,37 @@ export const shareHandler: AssistantProposalHandler<ShareConfirmArgs, ShareConfi
     const row = await proposalRow(by, args.proposal);
     if (!person || !row) return { words: "The Share can no longer be taken back from here. Look in Ziffr.", stays: "the person or Group it went to" };
     let left = 0;
+    const to = { person: row.recipient_person_id, group: row.recipient_group_id };
     for (const t of thingsOf(row)) {
-      let q = db().from("shares").select("role").eq("workspace_id", person.workspaceId).eq("object_type", t.type).eq("object_id", t.id);
-      q = row.recipient_person_id ? q.eq("user_id", row.recipient_person_id) : q.eq("group_id", Number(row.recipient_group_id));
-      const { data: now } = await q;
-      if (!now?.length) continue;
-      if (now[0].role !== row.role) { left += 1; continue; }
-      const take = row.recipient_person_id ? share(person, t.type, t.id, row.recipient_person_id, null) : shareWithGroup(person, t.type, t.id, Number(row.recipient_group_id), null);
-      await take.catch(() => { left += 1; });
+      const role = await shareRoleOf(person.workspaceId, t.type, t.id, to);
+      if (!role) continue;
+      if (role !== row.role) { left += 1; continue; }
+      const take = to.person ? share(person, t.type, t.id, to.person, null) : shareWithGroup(person, t.type, t.id, Number(to.group), null);
+      await take.catch(() => console.error("Assistant Proposals: a Share could not be taken back."));
+      // Only what is read as gone counts as taken back.
+      if (await shareRoleOf(person.workspaceId, t.type, t.id, to)) left += 1;
     }
     return left ? { words: "Some access was changed since, or is no longer yours to take back. It stays. Look in Ziffr.", stays: (await getShareProposal(person, args.proposal))?.recipient.label ?? "the person or Group it went to" } : { words: "The access is taken back. What they saw stays seen." };
   },
 };
 
-/** The text a View Link may show that no read-back says: an introduction, Findings, notes and free layouts. */
-const WRITTEN = ["kicker", "headline", "subline", "footnote", "source", "highlight", "panels", "callouts", "note", "canvas", "canvasSeed", "element", "analysis"] as const;
+/** The widget settings known to hold no words of anyone's: choices, counts, dates and keys. Any other filled setting (a Finding, a
+ * note, a free layout, a View Design with its literal strings, or one added later) counts as written text, so that it fails closed. */
+const WORDLESS = new Set<string>(["window", "display", "scaleAs", "showTarget", "showForecast", "showNotes", "rows", "slope", "period", "compare",
+  "compareTarget", "fullPeriods", "noteHighlight", "asOf", "tagSource", "ratingSource", "thenNowScale", "heatmapPeriod", "metricSource",
+  "changeWindow", "changeSince", "varianceBack", "varianceColumns"] satisfies (keyof WidgetSettings)[]);
 
 /** What of a View Link's preview the person did not hear: whether it holds written text (then only Ziffr confirms, where it is
  * seen first), and a print of everything but the numbers, so that a change while the email waits stops it. */
-function unspoken(view: ViewPayload | null): { words: boolean; print: string } {
+export function unspoken(view: ViewPayload | null): { words: boolean; print: string } {
   if (!view) return { words: false, print: "" };
   const { data } = view;
   const filled = (v: unknown) => Array.isArray(v) ? v.length > 0 : Boolean(v);
-  const words = Boolean(view.intro?.trim()) || (view.widgets ?? []).some((w) => WRITTEN.some((k) => filled(w.settings?.[k])))
+  const words = Boolean(view.intro?.trim())
+    || (view.widgets ?? []).some((w) => Boolean(w.title?.trim()) || Object.entries(w.settings ?? {}).some(([k, v]) => !WORDLESS.has(k) && filled(v)))
     || Object.values(data.goals ?? {}).some((g) => Boolean(g.note)) || Object.keys(data.offered ?? {}).length > 0;
-  const labels = Object.fromEntries(Object.entries(data.breakdowns ?? {}).map(([id, periods]) => [id, [...new Set(Object.values(periods).flatMap((rows) => rows.map((r) => r.label)))].sort()]));
+  // Every row's label, parts included, with the label of the row it is a part of.
+  const labels = Object.fromEntries(Object.entries(data.breakdowns ?? {}).map(([id, periods]) => [id, [...new Set(Object.values(periods).flatMap((rows) => listRows(rows).map((r) => JSON.stringify([r.parent ?? null, r.label]))))].sort()]));
   const print = previewFingerprint({ ...view, data: { ...data, series: {}, targets: {}, projections: {}, condensed: {}, openActions: {}, pending: {}, locked: {}, soFar: {}, today: undefined, goals: {}, breakdowns: labels as never } });
   return { words, print };
 }
@@ -172,7 +181,7 @@ export const viewLinkHandler: AssistantProposalHandler<ShareConfirmArgs, ShareCo
     const why = needsZiffr(row);
     if (why) throw refuse("invalid", why);
     const content = unspoken(await previewShareProposal(person, args.proposal));
-    if (content.words) throw refuse("invalid", "What this View Link would show holds written text that was not read out, such as an introduction, a Finding or a note. Confirm it in Ziffr, where you see it first.");
+    if (content.words) throw refuse("invalid", "What this View Link would show holds written text that was not read out, such as an introduction, a widget title, a Finding or a note. Confirm it in Ziffr, where you see it first.");
     const { things, within } = await thingNames(person, row);
     const email = row.recipient_email!;
     const readBack = `Send ${email} a View Link to ${list(things.map(named))}, with the numbers kept as they are when it leaves, working until ${row.ends_on}. The email leaves 5 minutes after your yes; until then you can stop it. Once sent, the email cannot be taken back; the link can be revoked.`;
@@ -207,6 +216,9 @@ export const viewLinkHandler: AssistantProposalHandler<ShareConfirmArgs, ShareCo
     if (!id) return { words: "No link was made." };
     if (!person) return { words: "The link can no longer be revoked from here. Look in Ziffr.", stays: "whoever has the View Link" };
     await revokeViewLink(person, id);
+    const { data: now, error } = await db().from("view_links").select("revoked_at").eq("id", id).eq("workspace_id", person.workspaceId).maybeSingle();
+    // Gone with its dashboard is as closed as revoked.
+    if (error || (now && !now.revoked_at)) throw new Error("The View Link could not be revoked. Try again, or revoke it in Ziffr.");
     return { words: "The link is revoked and no longer opens. The email already sent stays with them." };
   },
 };

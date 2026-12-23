@@ -722,7 +722,8 @@ export async function revokeViewLink(actor: Actor, linkId: number, opts: { acces
   if (!l) throw new Forbidden();
   // Once its object is deleted, the person who made the link may still revoke it.
   if (!((await objectGone(actor, l.object_type, l.object_id)) && l.created_by === actor.personId)) await assertOwner(actor, l.object_type, l.object_id);
-  const { data: revoked } = await db().from("view_links").update({ revoked_at: new Date().toISOString() }).eq("id", linkId).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("id");
+  const { data: revoked, error } = await db().from("view_links").update({ revoked_at: new Date().toISOString() }).eq("id", linkId).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("id");
+  if (error) throw new Error("The View Link could not be revoked. Try again.");
   if (!revoked?.length) return;
   const { data: obj } = await db().from(table(l.object_type)).select("name").eq("id", l.object_id).eq("workspace_id", actor.workspaceId).maybeSingle();
   await audit(actor, { kind: "view_link.revoked", object: { type: l.object_type, id: l.object_id, name: obj?.name ?? null }, accessKeyId: opts.accessKeyId, details: { link_id: linkId } });

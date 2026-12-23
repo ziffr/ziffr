@@ -12,7 +12,7 @@ export function proposalTitle(p: ShareProposal): string {
 /** The facts of a proposal as a list, with the message in a quote. */
 export function ProposalFacts({ p }: { p: ShareProposal }) {
   return (
-    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr] max-sm:[&>dd]:mb-2">
       <dt className="text-muted-foreground">{p.dashboard ? "Dashboard" : "Metrics"}</dt><dd className="break-words">{p.dashboard ? `${p.dashboard.name}${p.snapshot ? `, Snapshot ${p.snapshot.label}` : ""}` : p.metrics.map((m) => m.name).join(", ")}</dd>
       <dt className="text-muted-foreground">{p.kind === "view_link" ? "Emailed to" : p.recipient.type === "group" ? "Group" : "Person"}</dt><dd className="break-all font-medium">{p.recipient.label}</dd>
       <dt className="text-muted-foreground">How</dt>
