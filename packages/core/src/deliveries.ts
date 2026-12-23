@@ -19,6 +19,7 @@ import { numberIsIn } from "./period-still-asked";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { SELF_ACTIONS_PER_WAY_PER_WINDOW, SELF_NOT_SENT } from "./test-message-words";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
+import { firstName } from "./metric-list-words";
 import { CONNECTORS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
 import { FORM_LINK, inboundEnabled, initialMailState } from "./mail";
 import { appendedLink, unlinked } from "./mail-links";
@@ -249,6 +250,17 @@ async function standInToken(metricId: number, person: string, standsInFor: strin
   return theirs.data;
 }
 
+/** The first name of whom a Stand-in is asked for, as `recipient` may read it: a Guest, and a Contact who is no member, read "a colleague" (as in a Combined Prompt). */
+async function absentName(ws: string, recipient: string, absent: string): Promise<string> {
+  const [{ data: member }, { data: rows }] = await Promise.all([
+    db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", recipient).maybeSingle(),
+    db().from("profiles").select("id, name").eq("id", absent),
+  ]);
+  if (!member || member.role === "guest") return "a colleague";
+  const [them] = await openNames(ws, rows);
+  return firstName(them?.name) || "a colleague";
+}
+
 /** Asks a submitter for a value through their reminder Connection (GLOSSARY: Prompt). Returns false if nobody was asked
  * (no Token, a Feed, a Derived or Archived Metric), else what became of the Prompt, read back after sending.
  * With `queue`, an email is only queued, for the deliveries job to send. */
@@ -302,9 +314,11 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // A Rating (Goal check-in) asks how it is going and offers its Steps in order; after a lapse no Prompt is sent for it (it takes no new value).
   const ratingScale = metric.kind === "rating" ? scaleOf(metric.scale) : null;
   if (metric.kind === "rating" && (!ratingScale || (await featureAccess({ workspaceId: metric.workspace_id } as Actor, "goals_ratings")).value === false)) return false;
+  // A Prompt in someone's place says for whom, in every message of it (ticket #3652): the first ask, a reminder and an Escalation.
+  const forWhom = promptStandsInFor ? `, for ${await absentName(metric.workspace_id, person.id, promptStandsInFor)}` : "";
   const question = ratingScale
-    ? `${input.note ? `${input.note} ` : ""}${CHECK_IN_QUESTION} ${metric.name} ${label}: reply with one of ${stepsInWords(ratingScale)}.`
-    : `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}?`;
+    ? `${input.note ? `${input.note} ` : ""}${CHECK_IN_QUESTION} ${metric.name} ${label}${forWhom}: reply with one of ${stepsInWords(ratingScale)}.`
+    : `${input.note ? `${input.note} ` : ""}What’s the number for ${metric.name} ${label}${forWhom}?`;
   // The person's chosen ways count only where the Metric accepts answers; else the first way both allow that reaches
   // them (prompt-route.ts). With none, the Prompt waits in the Outbox and the owner is told, never sent elsewhere.
   // An explicit way (ask me now) is one way; the person's list is every way they chose, at once.
@@ -331,9 +345,18 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   }
   const promptId = await insertPromptRow(asking);
   let first: PromptOutcome | null = null;
-  for (const route of routes) {
-    const state = await sendSingle(asking, promptId, route);
-    if (!stops?.has(route.via)) first ??= { connector: route.via, chosen: route.chosen, state };
+  try {
+    for (const route of routes) {
+      const state = await sendSingle(asking, promptId, route);
+      if (!stops?.has(route.via)) first ??= { connector: route.via, chosen: route.chosen, state };
+    }
+  } catch (e) {
+    // A Prompt no message was made for counts as never asked, so that a later run asks (workflow-engine.ts).
+    if (promptId) {
+      const { data: made } = await db().from("deliveries").select("id").eq("prompt_id", promptId).limit(1);
+      if (made && !made.length) await db().from("prompts").delete().eq("id", promptId);
+    }
+    throw e;
   }
   return first ?? stopped;
 }

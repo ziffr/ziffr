@@ -127,6 +127,19 @@ async function feedsAmong(ids: string[]): Promise<Map<string, string>> {
   return new Map((data ?? []).map((f) => [f.person_id as string, f.name as string]));
 }
 
+/** Markers among a period's done steps (which are step numbers from 0): the first ask did not reach everybody, and the
+ * owner was told at step `i` while that step still has Stand-ins to ask. */
+const ASK_UNFINISHED = -1;
+const ownerTold = (i: number) => -(i + 2);
+
+/** Who was asked for a period already, as "asked person:for whom". */
+async function askedAlready(metricId: number, period: string): Promise<Set<string>> {
+  const { data, error } = await db().from("prompts").select("submitter_id, stands_in_for").eq("metric_id", metricId).eq("period_start", period);
+  // Unreadable must not pass for "nobody", which would ask everyone a second time.
+  if (error) throw new Error("The requests could not be read.", { cause: error });
+  return new Set((data ?? []).map((p) => `${p.submitter_id}:${p.stands_in_for ?? ""}`));
+}
+
 /** Who is asked: the submitter, or their Stand-in while they are Away. A Feed is a program and is never asked. */
 async function whoToAsk(metricId: number, day: string) {
   const { data: all } = await db().from("tokens").select("submitter_id, stand_in_id").eq("metric_id", metricId).is("stands_in_for", null);
@@ -271,13 +284,23 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
         return false;
       }
     };
-    if (!state) {
+    // The first ask; again on a later run for those nothing could be sent to (ASK_UNFINISHED in the done steps).
+    let unreached = false;
+    if (!state || (state.state === "asked" && done.has(ASK_UNFINISHED))) {
+      const reached = state ? await askedAlready(m.id, period) : new Set<string>();
       const asked: string[] = [];
-      for (const p of people) if (await send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor: p.ask !== p.submitter ? p.submitter : undefined })) asked.push(p.ask);
-      // Nobody reached because of an error: the period does not count as asked.
-      if (broke && !asked.length) continue;
-      await record([...done]);
-      log.push(asked.length ? `${label}: asked ${[...new Set(asked)].join(", ")}, due ${due}` : `${label}: nobody could be asked, due ${due}`);
+      broke = false;
+      for (const p of people) {
+        const standingInFor = p.ask !== p.submitter ? p.submitter : undefined;
+        if (reached.has(`${p.ask}:${standingInFor ?? ""}`)) continue;
+        if (await send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor })) asked.push(p.ask);
+      }
+      if (broke) done.add(ASK_UNFINISHED); else done.delete(ASK_UNFINISHED);
+      // Nobody reached because of an error: the period does not count as asked. The steps below still run.
+      unreached = !state && broke && !asked.length;
+      if (!unreached) await record([...done]);
+      if (asked.length) log.push(`${label}: asked ${[...new Set(asked)].join(", ")}, due ${due}`);
+      else if (!state && !broke) log.push(`${label}: nobody could be asked, due ${due}`);
     }
     for (const [i, s] of ctx.wf.config.steps.entries()) {
       if (done.has(i)) continue;
@@ -293,14 +316,16 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
           let asked = false;
           broke = false;
           for (const p of people) if (p.standIn && p.standIn !== p.ask && await send({ into: step.into, metricId: m.id, submitterId: p.standIn, senderId: ctx.wf.owner_id, period, queue, note: `The value was due ${due} and is still missing; you are the stand-in.`, standingInFor: p.submitter })) asked = true;
-          // Tried again on the next run.
-          if (broke && !asked) continue;
           if (asked) log.push(`${label}: asked the stand-in`);
-          // A Feed has no Stand-in: when it is what is missing, the owner hears of it instead (spec 0012).
-          if (feeds.length) {
+          // A Feed has no Stand-in: when it is what is missing, the owner hears of it instead (spec 0012), once, whatever
+          // became of the Stand-ins' messages.
+          if (feeds.length && !done.has(ownerTold(i))) {
             await step.done(() => escalateToOwner(ctx, due, actorId, queue, feeds));
             log.push(`${label}: told the owner`);
+            done.add(ownerTold(i));
           }
+          // The Stand-ins are tried again on the next run.
+          if (broke && !asked) continue;
         } else {
           await step.done(() => escalateToOwner(ctx, due, actorId, queue, feeds));
           log.push(`${label}: told the owner`);
@@ -308,7 +333,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
         done.add(i);
       }
     }
-    await record([...done]);
+    if (!unreached || [...done].some((i) => i !== ASK_UNFINISHED)) await record([...done]);
   } } finally { await mine?.flush(); }
   // The second loop (spec 0045): what works once per Workflow and period, not per Metric. The same scope, so an Asking
   // Schedule decides when these steps run too; a step whose day the Workflow does not run on goes out on its next run day.

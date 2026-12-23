@@ -18,7 +18,7 @@ import { isPeriodStart, periodEnd, periodLabel, periodStart, shiftPeriod, type Y
 import { addWorkingDays, dueDate, workingPeriod } from "./workflow-rules";
 import { allRows, getOrdinaryMetrics, mustRead } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
-import { usableToken } from "./tokens";
+import { tokenValid, usableToken } from "./tokens";
 import { fillInOffer } from "./fill-in-offer";
 import { isArchived } from "./metric-row";
 import { checklistAbout } from "./checklist-about";
@@ -137,7 +137,7 @@ async function auditTeammateRead(actor: Actor | KeyActor, person: string, from: 
   await audit(actor as Actor, { kind: "schedule.read", object: { type: "person", id: person, name: (named?.name as string | undefined) ?? null }, accessKeyId: key && /^\d+$/.test(key.id) ? Number(key.id) : null, details: { from, to } });
 }
 
-type TokenFact = { metric_id: number; submitter_id: string; stand_in_id: string | null; created_at: string };
+type TokenFact = { id: number; metric_id: number; submitter_id: string; stand_in_id: string | null; created_at: string };
 type ActionRow = { id: number; metric_id: number | null; workflow_id?: number | null; period_start: string; kind: "question" | "task"; purpose: string | null; due_date: string | null; question: string; created_at: string; asker_id: string; assignee_id: string; read_group_id: number | null; workspace_id: string };
 type Ctx = { today: string; lo: string; hi: string; timeZone: string; yearStart: YearStart; workflows: Map<number, WorkflowConfig> };
 
@@ -153,14 +153,15 @@ async function loadContext(ws: string, now: Date) {
 }
 
 /** A value due for a period: built the same for Metrics with and without a Workflow. */
-function valueDue(m: Metric, start: string, date: string, ctx: Ctx, cfg: WorkflowConfig | undefined, standingInFor: ScheduleEntry["standingInFor"]): ScheduleEntry {
+function valueDue(m: Metric, start: string, date: string, ctx: Ctx, cfg: WorkflowConfig | undefined, standingInFor: ScheduleEntry["standingInFor"], forToken?: number): ScheduleEntry {
   const overdue = date < ctx.today;
   const reminds = (cfg?.steps ?? []).flatMap((s) => (s.type === "remind" ? [s.daysBefore] : []));
   return {
     kind: "value_due", date, overdue, overdueWorkingDays: overdue ? workingDaysBetween(date, ctx.today) : 0,
     metric: { id: m.id, slug: m.slug, name: m.name, period: m.period }, workflow: null, period: { start, label: periodLabel(start, m.period, ctx.yearStart) },
     actionId: null, text: null, escalation: false, standingInFor, noDueDate: !cfg, dueWorkingDays: cfg ? Math.max(0, cfg.dueWorkingDays) : null,
-    remindDaysBefore: reminds.length ? Math.max(...reminds) : null, path: `/schedule/submit/${encodeURIComponent(m.slug)}`,
+    remindDaysBefore: reminds.length ? Math.max(...reminds) : null, // Standing in: the path names whose Token is meant, by its number (no secret, and no identity for a Guest).
+    path: `/schedule/submit/${encodeURIComponent(m.slug)}${forToken === undefined ? "" : `?for=${forToken}`}`,
   };
 }
 
@@ -252,7 +253,7 @@ async function valuesDue(ws: string, person: string, metrics: Map<number, Metric
     if (mineToo && !mineToo.standingInFor) continue;
     // A Guest does not see who else is in the Workspace (peopleFor): they stand in for "a colleague", unnamed.
     const standingInFor = t.submitter_id === person ? null : guest ? { id: "", name: "a colleague" } : { id: t.submitter_id, name: nameOf.get(t.submitter_id) ?? "a colleague" };
-    out.set(key, valueDue(m, start, date, ctx, cfg, standingInFor));
+    out.set(key, valueDue(m, start, date, ctx, cfg, standingInFor, standingInFor ? t.id : undefined));
   }
   return [...out.values()];
 }
@@ -336,7 +337,7 @@ export async function askedOnMetrics(ws: string, metrics: Map<number, Metric>, d
   const ctx: Ctx = { ...base, lo: plusDays(base.today, -OVERDUE_DAYS_BACK), hi: plusDays(base.today, daysAhead - 1) };
   const ids = [...metrics.keys()];
   const idChunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
-  const tokens = (await Promise.all(idChunks.map((chunk) => allRows<TokenFact>((from, to) => db().from("tokens").select("metric_id, submitter_id, stand_in_id, created_at").eq("workspace_id", ws).in("metric_id", chunk).is("stands_in_for", null).order("id").range(from, to))))).flat();
+  const tokens = (await Promise.all(idChunks.map((chunk) => allRows<TokenFact>((from, to) => db().from("tokens").select("id, metric_id, submitter_id, stand_in_id, created_at").eq("workspace_id", ws).in("metric_id", chunk).is("stands_in_for", null).order("id").range(from, to))))).flat();
   // Paged: past about 1000 members an unpaged read would drop people, and their values would be missing from the chip.
   const members = await allRows<{ user_id: string }>((from, to) => db().from("memberships").select("user_id").eq("workspace_id", ws).order("user_id").range(from, to));
   const current = new Set(members.map((r) => r.user_id));
@@ -558,15 +559,18 @@ export async function calendarEntries(actor: Actor, now = new Date()): Promise<{
 /** Where a value due of the Schedule is entered: the person's own form link for the Metric (their Token, or their
  * Stand-in's Token while it counts), or null when they have none. The link holds the Token's code, a credential, so it
  * is only ever given to the Token's own person, signed in, and never written into the Schedule itself. */
-export async function ownFormCode(actor: Actor, slug: unknown): Promise<string | null> {
+export async function ownFormCode(actor: Actor, slug: unknown, forToken?: unknown): Promise<string | null> {
   if (actor.key || typeof slug !== "string" || !/^[a-z0-9][a-z0-9-]{0,99}$/.test(slug)) return null;
   const { data: m } = await db().from("metrics").select("id, formula").eq("workspace_id", actor.workspaceId).eq("slug", slug).maybeSingle();
   if (!m || m.formula) return null;
-  const { data: tokens } = await db().from("tokens").select("code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", actor.workspaceId).eq("metric_id", m.id);
+  const { data: tokens } = await db().from("tokens").select("id, code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", actor.workspaceId).eq("metric_id", m.id);
   const all = tokens ?? [];
   const today = localTime(new Date(), (await workspaceClock(actor)).timeZone).day;
-  const usable = usableToken(all, actor.personId, today);
-  return (usable?.code as string | undefined) ?? null;
+  if (forToken === undefined || forToken === null || forToken === "") return (usableToken(all, actor.personId, today)?.code as string | undefined) ?? null;
+  // Standing in: only the actor's own valid Stand-in Token for that person, never their own form; the number comes from the browser.
+  const absent = all.find((t) => t.id === Number(forToken) && !t.stands_in_for)?.submitter_id;
+  const theirs = absent === undefined ? undefined : all.find((t) => t.submitter_id === actor.personId && t.stands_in_for === absent && tokenValid(t, all, today));
+  return (theirs?.code as string | undefined) ?? null;
 }
 
 /** `ownFormCode` for several Metrics in two reads (Home's "Give it" rows): slug to the signed-in person's own code.

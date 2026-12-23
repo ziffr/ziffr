@@ -227,9 +227,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     getForecasts(slug),
   ]));
   // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
-  const recordOffer: RecordOffer | null = record && metric.kind === "rating"
-    ? { ...record, checkIn: await ratingCheckIn(actor, metric.id).then(async (c) => (c ? { question: c.question, steps: c.steps, polarity: metric.polarity, last: last ? { period: periodLabel(last.period, metric.period, yearStart), value: last.value, note: await lastCheckInNote(actor, metric.id, last.period) } : null } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." })) }
-    : record;
+  const checkIn = record && metric.kind === "rating" ? await ratingCheckIn(actor, metric.id).then(async (c) => (c ? { question: c.question, steps: c.steps, polarity: metric.polarity, last: last ? { period: periodLabel(last.period, metric.period, yearStart), value: last.value, note: await lastCheckInNote(actor, metric.id, last.period) } : null } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." })) : undefined;
+  // Where the person records for several people, each offer asks the same Step question.
+  const recordOffer: RecordOffer | null = record && checkIn ? { ...record, checkIn, also: record.also?.map((o) => ({ ...o, checkIn })) } : record;
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
   const fillIn = metric.formula || tab !== "settings" ? null : await once(() => fillInOffer(actor, metric.id, wfPeriod));
   const markers = [...new Set(actions.map((a) => a.period_start))];

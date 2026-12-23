@@ -180,8 +180,8 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
 
 /** Every Token of a workspace with what decides whether a Stand-in's is still valid. */
 export function tokenFacts(ws: string, strict = false) {
-  return allRows<{ metric_id: number; submitter_id: string; stand_in_id: string | null; stands_in_for: string | null; expires_at: string | null; created_at: string; workspace_id: string }>((from, to) => {
-    const q = db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at, created_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to);
+  return allRows<{ id: number; metric_id: number; submitter_id: string; stand_in_id: string | null; stands_in_for: string | null; expires_at: string | null; created_at: string; workspace_id: string }>((from, to) => {
+    const q = db().from("tokens").select("id, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at, created_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
   });
 }

@@ -20,8 +20,8 @@ import { readNumber } from "./numbers";
 import type { NumberStyle } from "./number-style";
 import { parseBreakdown } from "./parse";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
-import { submissionEffects, submitValue, type SubmissionEffects, type SubmissionResult } from "./submissions";
-import { usableToken, type TokenRow } from "./tokens";
+import { peopleIn, submissionEffects, submitValue, type SubmissionEffects, type SubmissionResult } from "./submissions";
+import { tokenValid, usableToken, type TokenRow } from "./tokens";
 import type { Metric } from "./types";
 import { getLatestObservations, getMetrics } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
@@ -56,9 +56,15 @@ export type RecordingOffer = {
   asked: string | null;
   /** Whether the form offers a note field (GLOSSARY: Value Note). */
   notes?: boolean;
+  /** Set when the person stands in for two or more people and has no Token of their own: whom this offer records for.
+   * `token` is their own Stand-in Token's number (no secret), sent back with the value; the core checks it again. A Guest reads no name. */
+  forWhom?: { token: number; name: string };
+  /** The offers for the further people, one each, so each gets a button of their own. */
+  also?: RecordingOffer[];
 };
 
 type Own = { metric: Metric; code: string; yearStart: YearStart };
+type MineRow = TokenRow & { id: number; code: string };
 
 /** The Token a person records a Metric's value with, among the Metric's Tokens: their own first, a Stand-in's only when
  * they hold no valid Token of their own and stand in for one person (tokens.ts). */
@@ -66,15 +72,25 @@ export function recordingToken<T extends TokenRow>(all: T[], person: string): T 
   return usableToken(all, person);
 }
 
+/** The Tokens a person may record by on one Metric: the one `recordingToken` picks, else (no Token of their own, two or
+ * more people stood in for) one Stand-in Token for each, oldest first. */
+function recordingTokens(all: MineRow[], person: string): MineRow[] {
+  const one = recordingToken(all, person);
+  if (one) return [one];
+  return all.filter((t) => t.submitter_id === person && tokenValid(t, all)).sort((a, b) => a.id - b.id);
+}
+
 /** The Metric and the Token code the actor records with, or null: a signed-in person, a Metric they see that takes
  * values on the web form and is neither Derived nor archived, and a valid Token of theirs for it. */
-async function ownToken(actor: Actor, metricId: number): Promise<Own | null> {
+async function ownToken(actor: Actor, metricId: number, forToken?: number): Promise<Own | null> {
   if (actor.key || !actor.personId) return null;
   const metric = (await getMetrics(actor.workspaceId)).find((m) => m.id === metricId);
   if (!metric || metric.formula || metric.archived_at || !metric.sources.includes("web_form")) return null;
   try { await assertSeesMetrics(actor, [metricId]); } catch (e) { if (e instanceof Forbidden) return null; throw e; }
-  const { data } = await db().from("tokens").select("code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId);
-  const token = recordingToken((data ?? []) as (TokenRow & { code: string })[], actor.personId);
+  const { data } = await db().from("tokens").select("id, code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId);
+  const all = (data ?? []) as MineRow[];
+  // A named Token counts only when it is one of the actor's own valid ones: the number comes from the browser.
+  const token = forToken === undefined ? recordingToken(all, actor.personId) : recordingTokens(all, actor.personId).find((t) => t.id === forToken);
   if (!token) return null;
   const ys = metric.period === "quarter" || metric.period === "year" ? await yearStartOf(actor.workspaceId) : JANUARY;
   return { metric, code: token.code, yearStart: ys };
@@ -96,9 +112,9 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
   const visible = await visibleMetricIds(ws, person, metrics);
   const candidates = metrics.filter((m) => wanted.has(m.id) && visible.has(m.id) && !m.formula && !m.archived_at && m.sources.includes("web_form"));
   if (!candidates.length) return {};
-  const { data } = await db().from("tokens").select("code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", ws).in("metric_id", candidates.map((m) => m.id));
-  const tokens = (data ?? []) as (TokenRow & { code: string })[];
-  const mine = new Map(candidates.flatMap((m) => { const token = recordingToken(tokens.filter((t) => t.metric_id === m.id), person); return token ? [[m.id, token] as const] : []; }));
+  const { data } = await db().from("tokens").select("id, code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", ws).in("metric_id", candidates.map((m) => m.id));
+  const tokens = (data ?? []) as MineRow[];
+  const mine = new Map(candidates.flatMap((m) => { const held = recordingTokens(tokens.filter((t) => t.metric_id === m.id), person); return held.length ? [[m.id, held] as const] : []; }));
   const submits = candidates.filter((m) => mine.has(m.id));
   if (!submits.length) return {};
   const [style, yearStart, today] = await Promise.all([numberStyleOf(ws), yearStartOf(ws), workspaceToday(ws)]);
@@ -115,11 +131,18 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
   // Forecasts the form shows beside their periods, asked for by name. They answer no question, so `asked` reads actuals only.
   const ahead = await currentForecasts(ws, submits.filter((m) => m.accepts_future).map((m) => m.id), { from: all[0], to: all[all.length - 1] });
   const shown = (id: number) => new Map([...ahead.filter((f) => f.metricId === id).map((f) => [f.period, f.value] as const), ...values.get(id)!]);
-  const asked = await oldestAsked(ws, person, spans.map(({ metric, starts }) => ({ metric, token: mine.get(metric.id)!, starts, has: values.get(metric.id)! })));
+  // What was asked is asked of one Token, so the n-th Tokens of all Metrics are read together.
+  const ranks = Math.max(...spans.map(({ metric }) => mine.get(metric.id)!.length));
+  const asked = await Promise.all(Array.from({ length: ranks }, (_, n) => oldestAsked(ws, person, spans.flatMap(({ metric, starts }) => {
+    const token = mine.get(metric.id)![n];
+    return token ? [{ metric, token, starts, has: values.get(metric.id)! }] : [];
+  }))));
+  const several = submits.some((m) => mine.get(m.id)!.length > 1);
+  const names = new Map(several && actor.role !== "guest" ? (await peopleIn(ws)).map((p) => [p.id, p.name]) : []);
   const offers: Record<number, RecordingOffer> = {};
   for (const { metric, ys, starts } of spans) {
     const have = shown(metric.id);
-    offers[metric.id] = {
+    const offer: RecordingOffer = {
       metricId: metric.id,
       name: metric.name,
       rule: RULE_LABEL[metric.submission_rule],
@@ -127,16 +150,20 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
       numberStyle: style,
       current: periodStart(today, metric.period, ys),
       periods: starts.map((start) => ({ start, label: periodLabel(start, metric.period, ys) + (start > periodStart(today, metric.period, ys) ? " (forecast)" : ""), has: have.has(start) ? formatValue(metric, have.get(start)!, style) : null })),
-      asked: asked.get(metric.id) ?? null,
+      asked: asked[0].get(metric.id) ?? null,
       ...(noteFieldsOn(ws) ? { notes: true } : {}),
     };
+    const held = mine.get(metric.id)!;
+    if (held.length === 1) { offers[metric.id] = offer; continue; }
+    const each = held.map((t, n) => ({ ...offer, asked: asked[n].get(metric.id) ?? null, forWhom: { token: t.id, name: names.get(t.stands_in_for!) ?? (n ? `a colleague (${n + 1})` : "a colleague") } }));
+    offers[metric.id] = { ...each[0], also: each.slice(1) };
   }
   return offers;
 }
 
 /** What the form sends: the total as typed, the Breakdown as pasted lines, the period start if not the current one, and
  * a note on the value. */
-export type RecordInput = { value: string; breakdown?: string; period?: string; note?: string };
+export type RecordInput = { value: string; breakdown?: string; period?: string; note?: string; /** For whom, where the person stands in for several (`RecordingOffer.forWhom.token`). */ forToken?: number };
 
 const refused = (outcome: string, detail: string): SubmissionResult => ({ ok: false, outcome, detail });
 
@@ -146,7 +173,7 @@ const refused = (outcome: string, detail: string): SubmissionResult => ({ ok: fa
  * browser sends reaches submitValue except as that read value. */
 export async function recordOwnValue(actor: Actor, metricId: number, input: RecordInput, effects: SubmissionEffects = submissionEffects): Promise<FormResult> {
   refuseInDemo(actor, "series-actions:recordValue");
-  const own = await ownToken(actor, Number(metricId));
+  const own = await ownToken(actor, Number(metricId), input.forToken === undefined ? undefined : Number(input.forToken));
   if (!own) throw new Forbidden("You do not submit this Metric, so you cannot record a value for it here.");
   const { metric, code, yearStart } = own;
   const style = await numberStyleOf(actor.workspaceId);

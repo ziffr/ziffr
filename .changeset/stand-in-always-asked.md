@@ -4,3 +4,5 @@
 ---
 
 A Stand-in is now asked in the absent person's place even when they already have their own form link on the Metric or stand in for someone else too. Before, nothing was sent and the history still said they were asked. A request that cannot be sent is tried again instead of counting as sent.
+
+Requests to a Stand-in say for whom the value is. A Stand-in for several people can record for each of them in the app. "Give it" on a number you stand in for opens the Stand-in form, not your own. Messages that could not be sent are sent again to the people who missed out, and the Metric Owner is still told. Accepting an invitation as a Contact no longer leaves anybody standing in for themself.
