@@ -238,6 +238,11 @@ describe("/mcp", () => {
     const call = (name: string) => POST(new Request(MCP, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { file: { pad: "x".repeat(400_000) } } } }), headers: { authorization: `Bearer ${key.secret}`, "content-type": "application/json", accept: "application/json, text/event-stream" } }));
     expect((await call("check_setup")).status).toBe(200);
     expect((await call("list_metrics")).status).toBe(413);
+    // Without "metrics:read" the larger room is not given, and a refused request counts against the key's limit.
+    const other = await setup(["values:submit"]);
+    const refused = await POST(new Request(MCP, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_setup", arguments: { file: { pad: "x".repeat(400_000) } } } }), headers: { authorization: `Bearer ${other.key.secret}`, "content-type": "application/json", accept: "application/json, text/event-stream" } }));
+    expect(refused.status).toBe(413);
+    expect((await accessLogOf(other.key.id)).map((c) => c.status)).toContain(413);
     // A declared length over the limit, and a chunked body without one that passes it.
     const declared = await POST(new Request(MCP, { method: "POST", body: "x".repeat(300 * 1024), headers: { ...auth, "content-type": "application/json", "content-length": String(300 * 1024) } }));
     expect(declared.status).toBe(413);

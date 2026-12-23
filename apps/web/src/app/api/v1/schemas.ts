@@ -1518,6 +1518,7 @@ export const SetupCheckAnswer = z.object({
   exists_already: z.array(setupThing),
   counts: z.object({ history: z.number().int(), targets: z.number().int(), projections: z.number().int(), shares: z.number().int(), alerts: z.number().int() }),
   limits: z.array(setupNote),
+  not_checked: z.array(setupNote).describe("Parts of the file that were not checked, and why: an Access Key's file has no people checked yet."),
   permissions: z.array(z.object({ scope: z.string(), label: z.string(), path: z.string() })).describe("What this connection lacks for parts of the file."),
   rounds: z.object({
     note: z.string().describe("Why nothing can be confirmed through Ziffr yet."),

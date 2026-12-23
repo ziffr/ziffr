@@ -21,6 +21,19 @@ describe("ziffr.setup/1", () => {
 
   it("takes a file with nothing but its format", () => expect(paths(f({}))).toEqual([]));
 
+  it("answers a hostile 1 MiB file at once", () => {
+    // Nested long names over as many inner fields as fit: every path would be thousands of characters long.
+    const hostile = (name: number) => {
+      const inner = Array.from({ length: 80_000 }, (_, i) => `"${i.toString(36)}":1`).join(",");
+      return `${`{"${"a".repeat(name)}":`.repeat(20)}{${inner}}${"}".repeat(20)}`;
+    };
+    const texts = [`{"${"a".repeat(500_000)}":{}}`, hostile(10_000), hostile(200)];
+    for (const t of texts) expect(t.length).toBeLessThanOrEqual(SETUP_LIMITS.bytes);
+    const started = Date.now();
+    for (const t of texts) expect(paths(t).length).toBeGreaterThan(0);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
   it("names each kind of mistake with its path", () => {
     expect(paths("{")).toEqual([""]);
     expect(paths({ format: "ziffr.setup/2" })).toEqual(["format"]);

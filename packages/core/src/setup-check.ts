@@ -8,7 +8,7 @@
 // Security: the file is untrusted input (setup-file.ts bounds and checks it). Every id, slug and name is looked up in
 // the actor's Workspace only, among what the actor may see; a Metric they cannot see reads as none. An address is only
 // ever matched to say that a person the file names is here already: the answer carries the file's words for them, never
-// a name, id or address that the Workspace holds.
+// a name, id or address that the Workspace holds. A key has no address matched at all (`mayCheckPeople`).
 import { parseSetupFile, type SetupFile } from "@ziffr/pack/setup-file";
 import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, type Scope, ASSISTANT_SCOPES, SCOPE_LABEL } from "./actor";
@@ -47,6 +47,8 @@ export type SetupCheck = {
   /** How many past values, targets, Projections, Shares and Alerts the file holds. */
   counts: { history: number; targets: number; projections: number; shares: number; alerts: number };
   limits: SetupNote[];
+  /** Parts of the file that were not checked, and why. */
+  not_checked: SetupNote[];
   /** What the connection lacks for parts of the file; empty for a signed-in person. */
   permissions: { scope: Scope; label: string; path: string }[];
   rounds: {
@@ -66,10 +68,17 @@ const MOST = 100;
 const ROUND_METRICS = 10;
 const NOT_YET = "Ziffr checks a Set-up File but cannot run it yet: nothing is confirmed by voice or on a screen. These are the rounds it will take; until then each part is made by hand or with the single tools.";
 
+/** Whether the file's addresses may be matched against the Workspace: the one place that says so (#3609, the owner's
+ * decision). A signed-in Owner or Admin may. A key only with "setup:apply", a scope that does not exist yet (specs
+ * 0134 #3598 and 0135 #3615), so no key may: switch it on here. Where it may not, the answer is the same for an
+ * address that is known and one that is not. */
+const mayCheckPeople = (actor: Actor | KeyActor) => !actor.key;
+const PEOPLE_NOT_CHECKED = "People were not checked: a connection needs the permission to run a set-up (“setup:apply”) for that, and it cannot be given yet. This answer says nothing about who is in the Workspace.";
+
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 const empty = (): SetupCheck => ({
   ok: false, problems: [], will_make: [], exists_already: [], counts: { history: 0, targets: 0, projections: 0, shares: 0, alerts: 0 },
-  limits: [], permissions: [], rounds: { note: NOT_YET, voice: [], screen_only: [] }, left_for_you: [],
+  limits: [], not_checked: [], permissions: [], rounds: { note: NOT_YET, voice: [], screen_only: [] }, left_for_you: [],
 });
 
 /** The file as the caller sent it, a text or an object already read from JSON. */
@@ -201,12 +210,13 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     out.problem("workspace.answerLanguages", "holds a language Ziffr has no words for.");
   }
 
+  const checksPeople = mayCheckPeople(actorIn);
   // ---- The Starter Kit, by checkPack and the guided set-up's own check ----
   const source = f.kit ? await sourceOfKit(actor, f.kit, out) : null;
   let plan: StartPlan | null = null;
   if (source) {
     unknownAnswers(f, source, out);
-    plan = await checkStartOf(actor, source, startChoices(f));
+    plan = await checkStartOf(actor, source, startChoices(f), { asTyped: true, matchAddresses: checksPeople });
   }
   const planned = plannedMetrics(f, source, plan);
 
@@ -276,10 +286,11 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   // ---- People and Groups ----
   const people = f.people ?? [];
   // Matched on the server only: the answer repeats the file's own words for a person who is here.
-  const context = people.length ? await contextOf(actor, { providers: people.map((p) => ({ who: "new", name: p.name, email: p.email })) }) : null;
+  if (!checksPeople && people.length) out.not_checked.push({ path: "people", message: PEOPLE_NOT_CHECKED });
+  const context = checksPeople && people.length ? await contextOf(actor, { providers: people.map((p) => ({ who: "new", name: p.name, email: p.email })) }) : null;
   const here = new Map((context?.people ?? []).map((p) => [p.id, p.kind]));
   let contacts = 0, invitations = 0, members = 0;
-  people.forEach((p, i) => {
+  (checksPeople ? people : []).forEach((p, i) => {
     const id = context?.byEmail?.get(p.email.trim().toLowerCase());
     const path = `people[${i}]`;
     if (id !== undefined) {
@@ -358,7 +369,7 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   }
   (f.schedules ?? []).forEach((s, i) => (s.metrics ?? []).forEach((r, k) => metric(r, `schedules[${i}].metrics[${k}]`)));
 
-  await limitsOf(actor, f, out, plan, { newMetrics, contacts, invitations, members, ends });
+  await limitsOf(actor, f, out, plan, { forKey: Boolean(actorIn.key), newMetrics, contacts, invitations, members, ends });
 
   permissions(actorIn, f, out);
   rounds(f, source, out);
@@ -369,7 +380,7 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
 /** The limits a set-up would hit, and the guided set-up's own problems once the room is counted for what is really new. */
 async function limitsOf(
   actor: Actor, f: SetupFile, out: Check, plan: StartPlan | null,
-  { newMetrics, contacts, invitations, members, ends }: { newMetrics: number; contacts: number; invitations: number; members: number; ends: Awaited<ReturnType<typeof trialEndsAt>> },
+  { forKey, newMetrics, contacts, invitations, members, ends }: { forKey: boolean; newMetrics: number; contacts: number; invitations: number; members: number; ends: Awaited<ReturnType<typeof trialEndsAt>> },
 ): Promise<void> {
   const ws = actor.workspaceId;
   // ---- The guided set-up's problems, once the room is counted for what is really new ----
@@ -390,7 +401,10 @@ async function limitsOf(
     if (organisation && allowance !== null) {
       const { data, error } = await db().rpc("organisation_people_count", { p_org: organisation });
       if (error || typeof data !== "number") throw new Error("The people could not be counted.");
-      if (data + members > allowance) out.limits.push({ path: "people", message: `Your plan holds ${allowance} people and has ${data}; this file invites ${members} Members.` });
+      if (data + members > allowance) {
+        // A key is not told how many people there are.
+        out.limits.push({ path: "people", message: forKey ? "Your plan has no room for that many Members." : `Your plan holds ${allowance} people and has ${data}; this file invites ${members} Members.` });
+      }
     }
     if (ends && !(await ownerOrAdminHasOwnValue(ws))) out.limits.push({ path: "people", message: "In a trial nobody is invited before an Owner or Admin has recorded a value of their own." });
   }

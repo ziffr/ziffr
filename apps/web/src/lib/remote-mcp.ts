@@ -6,6 +6,8 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { trackMcpCalls } from "@ziffr/core/analytics";
 import { actorForKey } from "@ziffr/core/access-keys";
+import { admitCall, recordCall } from "@ziffr/core/access-log";
+import type { KeyActor } from "@ziffr/core/actor";
 import { assistantDoor, resolveConnectionWorkspace, type ConnectionView } from "@ziffr/core/assistant-connections";
 import { createServer, type WorkspaceHooks } from "@ziffr/mcp";
 import { Ziffr } from "@ziffr/sdk";
@@ -87,6 +89,14 @@ function hooksOf(view: ConnectionView, connectionId: string): WorkspaceHooks {
   };
 }
 
+/** Refuses an oversized request and counts it against the key's limit: it was read, so it costs a call. */
+async function tooLarge(actor: KeyActor): Promise<Response> {
+  const admitted = await admitCall(actor);
+  if (!admitted.ok) return plain(429, `Too many calls with this key; try again in ${admitted.retryAfter} seconds.`, { "retry-after": String(admitted.retryAfter) });
+  await recordCall(actor, { method: "POST", path: "/mcp", status: 413 });
+  return plain(413, "The request is too large.");
+}
+
 /** Answers one request to /mcp. */
 export async function handleMcp(req: Request): Promise<Response> {
   if (!remoteMcpEnabled()) return new Response("Not found.", { status: 404, headers: HEADERS });
@@ -98,13 +108,15 @@ export async function handleMcp(req: Request): Promise<Response> {
   // Stateless: no stream to keep open between requests, and no session to end.
   if (req.method !== "POST") return plain(405, "Send MCP messages with POST.", { allow: "POST" });
   // Counted in bytes while it arrives, never buffered whole first (limited-body.ts).
-  const text = await readLimited(req, MAX_SETUP_BODY);
-  if (text === null) return plain(413, "The request is too large.");
+  // The larger room is only for a credential that may check a Set-up File at all.
+  const mayCheck = actor.key.scopes.includes("metrics:read") || view?.workspaces.some((w) => w.scopes.includes("metrics:read"));
+  const text = await readLimited(req, mayCheck ? MAX_SETUP_BODY : MAX_BODY);
+  if (text === null) return tooLarge(actor);
   let body: unknown;
   let unread = false;
   try { body = JSON.parse(text); } catch { unread = true; }
   // Only one check_setup call on its own gets the larger room.
-  if (Buffer.byteLength(text) > MAX_BODY && (unread || Array.isArray(body) || toolCalls(body)[0]?.params?.name !== "check_setup")) return plain(413, "The request is too large.");
+  if (Buffer.byteLength(text) > MAX_BODY && (unread || Array.isArray(body) || toolCalls(body)[0]?.params?.name !== "check_setup")) return tooLarge(actor);
   if (unread) return plain(400, "The body is not valid JSON.");
 
   const multi = view?.multi === true;

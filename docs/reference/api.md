@@ -2141,6 +2141,9 @@ Checks a Set-up File (ziffr.setup/1) against the key's Workspace and changes not
 | `limits` | array of object | yes |  |
 | `limits[].path` | string | yes | The place in the file, such as people[1].email. |
 | `limits[].message` | string | yes |  |
+| `not_checked` | array of object | yes | Parts of the file that were not checked, and why: an Access Key's file has no people checked yet. |
+| `not_checked[].path` | string | yes | The place in the file, such as people[1].email. |
+| `not_checked[].message` | string | yes |  |
 | `permissions` | array of object | yes | What this connection lacks for parts of the file. |
 | `permissions[].scope` | string | yes |  |
 | `permissions[].label` | string | yes |  |

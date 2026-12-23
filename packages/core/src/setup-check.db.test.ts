@@ -102,6 +102,54 @@ describe("checkSetup", () => {
     expect(await counts(s.id)).toEqual(before);
   });
 
+  it("says only the file's name for someone matched by address, in every answer", async () => {
+    const s = await space();
+    const [guest, known] = [address("guest"), address("known")];
+    const guestId = await s.person("guest", { email: guest });
+    const contactId = await s.contact({ email: known });
+    const kit = {
+      ...KIT,
+      positions: [...KIT.positions, { key: "deputy", name: "Deputy", people: "one" }],
+      contents: { ...KIT.contents, metrics: [{ ...KIT.contents.metrics[0], standIn: "deputy" }] },
+    };
+    const res = await checkSetup(s.by, {
+      format: "ziffr.setup/1", kit: { file: kit },
+      people: [{ key: "g", name: "Filed Gil", email: guest, as: "guest" }, { key: "c", name: "Filed Cleo", email: known, as: "contact" }],
+      choices: { lines: [{ repeat: "site", person: "c" }, { repeat: "site", name: "Second", person: "c" }], who: [{ position: "deputy", person: "g" }] },
+    });
+    const said = res.problems.map((p) => p.message);
+    expect(res.will_make.map((t) => t.name)).toContain("Visits, Filed Cleo");
+    expect(said).toContain("Filed Gil cannot be Deputy.");
+    expect(said).toContain("Two lines of Site are for Filed Cleo: each line is another person.");
+    expect(JSON.stringify(res)).not.toMatch(new RegExp(`guest ${guestId.slice(2, 6)}|Contact ${contactId.slice(2, 6)}|${guestId}|${contactId}`, "i"));
+  });
+
+  it("matches no address for a key: known and unknown answer alike", async () => {
+    const s = await space();
+    const [guest, known, member] = [address("guest"), address("known"), address("member")];
+    await s.person("guest", { email: guest });
+    await s.contact({ email: known });
+    await s.person("member", { email: member });
+    const by: KeyActor = { ...s.by, key: { id: randomUUID(), scopes: ["metrics:read"] } };
+    const kit = {
+      ...KIT,
+      positions: [...KIT.positions, { key: "deputy", name: "Deputy", people: "one" }],
+      contents: { ...KIT.contents, metrics: [{ ...KIT.contents.metrics[0], standIn: "deputy" }] },
+    };
+    const file = (g: string, c: string, m: string) => ({
+      format: "ziffr.setup/1", kit: { file: kit },
+      people: [{ key: "g", name: "Gil", email: g, as: "guest" }, { key: "c", name: "Cleo", email: c, as: "contact" }, { key: "m", name: "Mo", email: m, as: "member" }],
+      choices: { lines: [{ repeat: "site", person: "c" }, { repeat: "site", person: "m" }], who: [{ position: "deputy", person: "g" }] },
+      groups: [{ name: "Site managers", people: ["g", "c", "m"] }],
+      shares: [{ metric: "visits", with: "Site managers", as: "viewer" }],
+    });
+    const answer = await checkSetup(by, file(guest, known, member));
+    expect(answer).toEqual(await checkSetup(by, file(address("a"), address("b"), address("c"))));
+    expect(answer.not_checked.map((n) => n.path)).toEqual(["people"]);
+    expect(answer.will_make.some((t) => ["contact", "invitation", "person"].includes(t.kind))).toBe(false);
+    expect(answer.exists_already).toEqual([]);
+  });
+
   it("looks only in this Workspace and at what the person sees", async () => {
     const s = await space();
     const other = await space();

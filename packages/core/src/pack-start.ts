@@ -598,11 +598,15 @@ function peopleMark(packId: string, answers: StartChoices): string {
 const otherPeople = (open: SetupState, mark: string): string | null =>
   open.made && open.mark !== mark ? "This set-up stopped half way with other people. Name the same people to finish it; change or add people afterwards." : null;
 
+/** How a check reads typed addresses: `asTyped`, someone matched keeps the typed name and a refusal says no kind;
+ * `matchAddresses: false`, no address is looked up and everyone typed reads as new. */
+type Reading = { asTyped?: boolean; matchAddresses?: boolean };
+
 /** The plan of the answers as the Workspace is now, with everything that can be checked before anything is written;
  * `open` is this person's set-up that stopped, whose Metrics are there already. */
-async function checkedPlan(actor: Actor, source: Source, answers: StartChoices, open: SetupState | null): Promise<StartPlan> {
+async function checkedPlan(actor: Actor, source: Source, answers: StartChoices, open: SetupState | null, { asTyped = false, matchAddresses = true }: Reading = {}): Promise<StartPlan> {
   const made = open ? (await stillMade(actor, open.id)).filter((m) => m.kind === "metric").length : 0;
-  const plan = planStart(source.declarations, await roomOf(actor, made), answers, await contextOf(actor, answers));
+  const plan = planStart(source.declarations, await roomOf(actor, made), answers, { ...(await contextOf(actor, matchAddresses ? answers : {})), asTyped });
   if (plan.problems.length) return plan;
   const more = plan.metrics.length - made;
   const why = (open ? otherPeople(open, peopleMark(source.pack.id, answers)) : null) ?? (more > 0 ? await roomFor(actor, more) : null) ?? (await contactRoom(actor, plan.contacts.length));
@@ -620,14 +624,14 @@ export async function checkStart(actor: Actor, ref: PackStartRef, choices: Start
 
 /** `checkStart` on a Pack already read, with what the set-up declares, so a caller can name what a problem is about.
  * The caller has checked who asks (`assertSetsUp`). */
-export async function checkStartOf(actor: Actor, source: Source, choices: StartChoices): Promise<StartPlan> {
-  return planFor(actor, source, cleanChoices(choices));
+export async function checkStartOf(actor: Actor, source: Source, choices: StartChoices, reading: Reading = {}): Promise<StartPlan> {
+  return planFor(actor, source, cleanChoices(choices), reading);
 }
 
-async function planFor(actor: Actor, source: Source, answers: StartChoices): Promise<StartPlan> {
+async function planFor(actor: Actor, source: Source, answers: StartChoices, reading: Reading = {}): Promise<StartPlan> {
   const states = source.installId === null ? [] : await setupStates(actor, source.installId);
   const open = states.find((s) => s.guided && !s.finished && s.by === actor.personId) ?? null;
-  const plan = await checkedPlan(actor, source, answers, open);
+  const plan = await checkedPlan(actor, source, answers, open, reading);
   const taken = states.some((s) => s !== open && (s.finished || s.made > 0)) ? SET_UP : null;
   const why = source.blocked ?? taken ?? (await ended(actor));
   return why ? { ...plan, problems: [why, ...plan.problems] } : plan;

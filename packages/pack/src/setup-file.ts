@@ -279,6 +279,7 @@ export function checkSetupValue(value: unknown, lines: Map<string, number> = new
 
 /** Reads a Set-up File's text: size and depth first, then the schema, then the rules that need no Workspace. */
 export function parseSetupFile(textIn: string): SetupParse {
-  const parsed = parseJson(textIn, { maxBytes: SETUP_LIMITS.bytes, maxDepth: SETUP_LIMITS.depth });
+  // The check names paths, not lines, so none is noted.
+  const parsed = parseJson(textIn, { maxBytes: SETUP_LIMITS.bytes, maxDepth: SETUP_LIMITS.depth, lines: false });
   return parsed.ok ? checkSetupValue(parsed.value, parsed.lines) : parsed;
 }
