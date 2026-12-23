@@ -82,6 +82,11 @@ describe("which figure rolls up", () => {
     expect(log.data).toHaveLength(1);
   });
 
+  it("keeps the sums when the person who made the setting is erased", async () => {
+    await db().from("hierarchy_rollups").update({ created_by: null }).eq("workspace_id", owner.workspaceId!).throwOnError();
+    expect(await sumsOf(owner, MARCH)).toEqual({ Group: [185, 3, 3], DACH: [100, 1, 2] });
+  });
+
   it("follows a new own figure", async () => {
     await enter("DACH", 200, MARCH);
     await runHierarchySums();

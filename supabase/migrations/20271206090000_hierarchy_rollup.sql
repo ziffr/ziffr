@@ -38,12 +38,16 @@ begin
   return null;
 end;
 $$;
-create trigger hierarchy_rollups_sum after insert or update or delete on hierarchy_rollups
+-- Only a change of the setting counts: erasing a person empties `created_by`, which must not touch any sum.
+create trigger hierarchy_rollups_sum after insert or delete or update of number_id, from_period, own_counts on hierarchy_rollups
   for each row execute function mark_sum_rollup();
 
 alter table hierarchy_rollups enable row level security;
 revoke all on table hierarchy_rollups from public, anon, authenticated;
 select attach_demo_guard('hierarchy_rollups');
+
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('hierarchy_rollups', 'created_by', 'erased', 'value');
 
 insert into demo_closed_tables (table_name, reason) values
   ('hierarchy_rollups', 'Hierarchies are not part of the demo.')
