@@ -287,7 +287,7 @@ describe("a request of someone who now only stands in", () => {
     expect(await rowsOf("tokens", { metric_id: s.m.id, submitter_id: s.ben, stands_in_for: s.ann })).toHaveLength(1);
     const [ben] = await rowsOf("profiles", { id: s.ben });
     const reply = replier(own!.id, String(ben!.email));
-    expect(await reply("45")).toMatchObject({ outcome: "refused", said: expect.stringContaining("no Token") });
+    expect(await reply("45")).toMatchObject({ outcome: "refused", said: expect.stringContaining("no longer yours") });
     expect(await s.values()).toEqual([]);
     expect(await s.notes()).toEqual([]);
   });
@@ -541,5 +541,21 @@ describe("a reply after the Token is revoked", () => {
     }
     expect((await s.reply("What was it last month?")).answers).toEqual([{ subject: "Your question", text: "Nothing was saved or changed. This request is no longer yours.", invites: false }]);
     expect(await s.values()).toEqual([]);
+  });
+});
+
+describe("a reply after one of two Tokens is revoked", () => {
+  it("records nothing and names neither Metric", async () => {
+    const s = await setup();
+    const other = await s.w.metric(s.sara, { name: "Headcount", sources: ["web_form", "mail"] });
+    await s.w.token(other.id, s.ann);
+    await db().from("tokens").delete().eq("metric_id", s.m.id);
+    for (const text of ["45", "about 45", "45 and 46", "What was it?"]) {
+      const r = await s.reply(text);
+      expect(r.answers.length).toBeGreaterThan(0);
+      expect(JSON.stringify([r.answers, r.named])).not.toMatch(/Revenue|Headcount/);
+    }
+    expect(await s.values()).toEqual([]);
+    expect((await valuesOf(other.id)).length).toBe(0);
   });
 });

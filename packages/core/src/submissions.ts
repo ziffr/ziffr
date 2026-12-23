@@ -472,7 +472,7 @@ async function chooseToken(input: SubmissionInput, ws: string, sender: Profile, 
     // never by one that stands in for someone, which would record the answer as that person's.
     const forMetric = candidates.filter((t) => t.metric_id === prompt.metric_id);
     const token = forMetric.find((t) => (t.stands_in_for ?? null) === (prompt.stands_in_for ?? null));
-    if (!token) return { refused: { metricId: prompt.metric_id, outcome: "rejected_no_token", detail: `${sender.name} has no Token for ${metricById[prompt.metric_id]?.name ?? "that metric"}.` } };
+    if (!token) return { refused: { metricId: prompt.metric_id, outcome: "rejected_no_token", detail: `${sender.name} has no Token for that metric.` } };
     return { token, prompt, how: "reply to a Prompt" };
   }
   // Only among the sender's own Tokens: a Metric counts when the message holds its name or one of its Other Names, as a

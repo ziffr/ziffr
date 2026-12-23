@@ -497,6 +497,8 @@ async function report(r: Run): Promise<PromptReplyReport> {
     openOffer: offer && { figure: offer.figure, value: offer.value },
     ...(r.from.about?.length === 1 ? { meant: r.figures.findIndex((f) => f.prompt?.id === r.from.about![0]) } : {}),
   });
+  // A value from someone no longer asked stops here, before the intake, and is told no Metric name.
+  if (!r.combined && (reading.kind === "values" || reading.kind === "not_read") && r.figures[0]?.closedWhy === NOT_ASKED) return { outcome: "refused", subject: "Not recorded", text: "Nothing was recorded. This request is no longer yours.", changes: false };
   switch (reading.kind) {
     case "values": return valuesReport(r, reading);
     case "not_read": {
