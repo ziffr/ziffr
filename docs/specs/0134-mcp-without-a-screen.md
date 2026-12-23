@@ -1,8 +1,8 @@
 # 0134: MCP without a screen: do everything by voice
 
-**Status:** draft, 2026-12-23. Nothing is built and there are no tickets yet. **Tracking issue:** to be opened with the first ticket. Builds on spec 0082 (API and MCP parity), spec 0089 (one connection for several Workspaces), ticket #538 (Share Proposals) and ticket #2934 (Deck Mails).
+**Status:** accepted, 2026-12-23. Nothing is built yet. ADR 0024 records the loosened rule. **Tracking issue:** to be opened with the first ticket. Builds on spec 0082 (API and MCP parity), spec 0089 (one connection for several Workspaces), ticket #538 (Share Proposals) and ticket #2934 (Deck Mails).
 
-**Decided by the owner, 2026-12-23:** the MCP Server is a complete front end without a screen. Creating a Workspace, inviting, sharing and sending figures run after the assistant has read the action back and the person has said yes. This loosens the rule that sharing and new mail addresses are confirmed in Ziffr. The choices still open are at the end, each with a recommendation.
+**Decided by the owner, 2026-12-23:** the MCP Server is a complete front end without a screen. Creating a Workspace, inviting, sharing and sending figures run after the assistant has read the action back and the person has said yes. This loosens the rule that sharing and new mail addresses are confirmed in Ziffr. The owner's other decisions are at the end.
 
 ## Why
 
@@ -236,14 +236,14 @@ Nothing is offered on the consent screen until ticket 4 is merged, so no version
 
 By spoken yes: making Admins or Owners, removing people, changing roles, Groups, invite links, approving values, deleting Metrics or Workspaces, billing, Access Keys and connections. Each stays in Ziffr. If "everything" should include any of these, it needs its own decision.
 
-## Open questions for the owner
+## Decided by the owner, 2026-12-23
 
-1. **How long is mail to an outside address held?** Recommended: 5 minutes. No hold means a wrong address cannot be stopped at all.
-2. **Is the Workspace setting on from the start?** Recommended: on in new Workspaces, off in existing ones until an Owner or Admin switches it on, because those teams were told that sharing is confirmed in Ziffr.
-3. **Sending to new addresses: a tick of its own?** Recommended: yes, since this is how figures could leave the company.
-4. **Which roles can be given by voice?** Recommended: Guest by default, Member when said, never Admin or Owner.
-5. **Do figures for an invited person wait until they join?** Recommended: yes, because joining proves the address was heard correctly. The other way is to mail them at once with the invitation.
-6. **May the person add their own words to a mail going outside?** Recommended: no, fixed words only.
-7. **Are the limits in section 9 right?** Recommended as listed, above all 1 new Workspace a day and 3 in 30 days.
-8. **What may the assistant do in a Workspace it created?** Recommended: read, record, and create and change Metrics. The person can tick inviting, sharing and sending beforehand; the whole drive needs those ticks.
-9. **Does `ask_person` also get the two steps?** It sends at once today, after a yes only the model checks. Recommended: leave it, since it reaches only people who already see the Metric, and look again after the evals.
+1. Mail to an outside address is held 5 minutes.
+2. The Workspace setting is on in new Workspaces, off in existing ones until an Owner or Admin switches it on.
+3. Sending to new addresses has a permission of its own.
+4. By voice: Guest by default, Member when said, never Admin or Owner.
+5. Figures for an invited person wait until they join.
+6. No own words in a mail going outside.
+7. The limits of section 9 as listed.
+8. In a Workspace the assistant created: read, record, and create and change Metrics; the rest only when ticked beforehand.
+9. `ask_person` stays without the two steps, to be looked at again after the evals.
