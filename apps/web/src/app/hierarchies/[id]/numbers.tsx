@@ -58,7 +58,7 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
     <li className="space-y-3 py-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0 break-words"><span className="font-medium">{n.name}</span> <span className="text-muted-foreground">{[n.unit, PERIODS[n.period as keyof typeof PERIODS], RULES[n.rule]].filter(Boolean).join(" · ")}</span></span>
-        <span className="flex gap-2">
+        <span className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
           {canChange && <Button type="button" variant="outline" className={PHONE_BUTTON_SM} aria-label={`Change ${n.name}`} onClick={() => show(open === "change" ? null : "change")}>Change</Button>}
           <Button type="button" variant="outline" className={PHONE_BUTTON_SM} aria-label={`Remove ${n.name}`} onClick={() => show(open === "remove" ? null : "remove")}>Remove</Button>
         </span>
@@ -150,7 +150,7 @@ export function NumbersCard({ hierarchyId, numbers, removed, canAdd }: { hierarc
             <Choice id="number-period" label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
             <Choice id="number-time" label="Over several periods" value={aggregation} set={setAggregation} options={Object.entries(OVER_TIME)} />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run(() => addNumber({ hierarchyId, name, rule, period, aggregation, unit }), () => setName(""))}>Add the number</Button>
+            <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run(() => addNumber({ hierarchyId, name, rule, period, aggregation, unit }), () => { setName(""); setUnit(""); })}>Add the number</Button>
           </>
         )}
       </CardContent>
