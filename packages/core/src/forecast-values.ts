@@ -85,6 +85,11 @@ async function storedRows(ws: string, metricIds: number[], window: { from?: stri
   return (await openRows("forecasts", ws, out)).map(toForecast);
 }
 
+/** Every stored forecast of one Metric, replaced ones included, oldest first: for its Metric Record only. */
+export async function allForecasts(ws: string, metricId: number): Promise<Forecast[]> {
+  return storedRows(ws, [metricId], {});
+}
+
 /** The periods of these Metrics that have an actual value, held or not, as "metric period". */
 async function withActual(ws: string, forecasts: Forecast[]): Promise<Set<string>> {
   const found = new Set<string>();
