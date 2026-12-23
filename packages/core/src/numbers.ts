@@ -48,7 +48,7 @@ export function readNumber(text: string, style: NumberStyle): number | null {
   if (groupMarks.size > 1) return null;
   const intRuns = decimal === null ? runs : runs.slice(0, decimal + 1);
   if (decimal !== null && decimal !== marks.length - 1) return null;
-  if (intRuns.length > 1 && (intRuns[0].length > 3 || intRuns.slice(1).some((r) => r.length !== 3))) return null;
+  if (intRuns.length > 1 && !thousands(intRuns) && !indian(intRuns, groupMarks, style)) return null;
   const int = intRuns.join("");
   const frac = decimal === null ? "" : runs[decimal + 1];
   // k, M and bn move the decimal point, so 2,5k is exactly 2500 and not 2.5 × 1000 in floating point.
@@ -66,6 +66,25 @@ export function readNumber(text: string, style: NumberStyle): number | null {
   if (!Number.isFinite(v) || size > ceiling || (size === ceiling && /[1-9]/.test(part))) return null;
   const signed = m[1] && m[1] !== "+" ? -v : v;
   return signed === 0 ? 0 : signed;
+}
+
+/** Whether digit runs are groups of thousands: a first group of one to three, then threes. */
+const thousands = (runs: string[]) => runs[0].length <= 3 && runs.slice(1).every((r) => r.length === 3);
+
+/** Whether they are Indian grouping ("1,25,000"): a first group of one or two, twos, and three at the end. Only with
+ * commas, in a Number Style whose decimal mark is the point. */
+const indian = (runs: string[], marks: Set<string>, style: NumberStyle) =>
+  NUMBER_STYLE_MARKS[style].decimal === "." && marks.has(",") && runs.length > 2 && runs[0].length <= 2 && runs[runs.length - 1].length === 3 && runs.slice(1, -1).every((r) => r.length === 2);
+
+/** Whether a number is written as only the other Number Style would write it: the decimal mark followed by three
+ * digits that end in 0 ("4.300" where "." is the decimal mark), which is almost surely a group of thousands. Returns
+ * that other reading, or null. */
+export function otherStyleReading(text: string, style: NumberStyle): number | null {
+  const mark = NUMBER_STYLE_MARKS[style].decimal === "." ? "\\." : ",";
+  const m = new RegExp(`^([+\\-−])?([1-9]\\d{0,2})${mark}(\\d\\d0)$`, "u").exec(String(text).trim());
+  if (!m) return null;
+  const v = Number(m[2] + m[3]);
+  return m[1] && m[1] !== "+" ? -v : v;
 }
 
 /** A number as it stands in an answer, where it stands, and its value (null when it cannot be read, "1,23,4"). */
@@ -112,6 +131,9 @@ export type AnswerContext = {
 export type AnswerReading =
   | { ok: true; value: number; period: string; named: PeriodWords | null }
   | { ok: false; reason: "no_number" }
+  /** Only of a text reply (reply-reader.ts): a number is there but does not clearly give the value; `value` is what
+   * Ziffr asks back about, `shown` how it is written. */
+  | { ok: false; reason: "unclear_number"; value: number; shown: string }
   | { ok: false; reason: "unreadable_number"; text: string }
   | { ok: false; reason: "several_numbers"; numbers: string[] }
   | { ok: false; reason: "year_or_value"; named: PeriodWords; year: string }

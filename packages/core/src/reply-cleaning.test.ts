@@ -101,9 +101,73 @@ describe("parseReply", () => {
     ["Correction: 12 deals\nCorrection: 13", "Correction: 12 deals", 13],
     ["Correction:\nCorrection: 13", "Correction:", 13],
     ["A correction: 12", "A correction: 12", null],
-    ["Correction 12", "Correction 12", null],
+    ["Correction 12", "", 12],
+    ["correction 45\nThanks\nTim", "Thanks\nTim", 45],
+    ["correction 45 deals", "correction 45 deals", null],
+    ["Correction 12 are missing", "Correction 12 are missing", null],
+    ["Correction: 12,5", "", 12.5],
+    ["Correction: 4.300", "Correction: 4.300", null],
+    ["approved\nCorrection: 4,300 EUR", "approved", 4300],
+    ["yes\nCorrection: $4300", "yes", 4300],
+    ["Correction: 4300 €.", "", 4300],
+    ["correction $4300", "", 4300],
+    ["approved\nCorrection EUR 4300", "approved", 4300],
+    ["yes\nCorrection CHF\u00a04300", "yes", 4300],
+    ["Korrektur: 4.300,5 €", "", 4300.5],
+    ["Correction = 4300", "", 4300],
+    ["> Correction: 4300\nNo, that is wrong", "> Correction: 4300\nNo, that is wrong", null],
+    ["> Correction: 4300\nCorrection: 4100", "> Correction: 4300", 4100],
+    ["- Correction:\u00a04300", "", 4300],
   ])("%j has the words %j and the Correction %j", (text, body, correction) => {
-    expect(parseReply(text)).toEqual({ body, correction });
+    expect(parseReply(text, "1,234.5")).toMatchObject({ body, correction });
+  });
+
+  it.each([
+    ["Correction: 12,5", 12.5],
+    ["Correction: 1.234,50", 1234.5],
+    ["Correction: 4.300", 4300],
+  ])("%j in a 1.234,5 Workspace proposes %j", (text, correction) => {
+    expect(parseReply(text, "1.234,5").correction).toBe(correction);
+  });
+
+  it("reads a number with both marks, which can only be meant one way", () => {
+    expect(parseReply("Correction: 1.234,50", "1,234.5").correction).toBe(1234.5);
+  });
+
+  it.each([
+    ["Correction is 4300", "is 4300"], ["Correction - 4300", "- 4300"], ["Korrektur 4300 Stück", "4300 Stück"],
+    ["correction +/-.5x", "+/-.5x"], ["Corrección es 4300", "es 4300"], ["Correction: ４３００", "４３００"],
+  ])("takes %j for a Correction it cannot read", (line, said) => {
+    expect(parseReply(`approved\n${line}`, "1,234.5")).toMatchObject({ correction: null, unclear: said });
+  });
+
+  it.each(["about 4300", "4,300 deals", "x", "4.300 EUR"])("reports “%s” as not read, and nothing for an empty line", (said) => {
+    expect(parseReply(`approved\nCorrection: ${said}`, "1,234.5")).toMatchObject({ correction: null, unclear: said });
+    expect(parseReply(`Correction: ${said}\nCorrection: 13`, "1,234.5")).toMatchObject({ correction: 13 });
+  });
+
+  it("says which number could not be told apart", () => {
+    expect(parseReply("Correction: 4.300", "1,234.5").unclear).toBe("4.300");
+  });
+});
+
+describe("parseReply blocks broadly and proposes strictly", () => {
+  it.each([
+    "approved, correction: 4300", "yes, correction: 4300", "approved\n– Correction: 4300", "1. Correction: 4300", "(Correction: 4300)",
+    "approved\nCorrection needed\n4300", "approved\nCorrection:", "approved\nKorrektur:",
+  ])("decides nothing on %j and proposes no value", (text) => {
+    const read = parseReply(text, "1,234.5");
+    expect(read.correction).toBeNull();
+    expect(read.unclear).toBeTruthy();
+  });
+
+  it("does the same where the quoted number after an empty Correction was cut", () => {
+    const read = parseReply(newText("approved\nCorrection:\n> 4300"), "1,234.5");
+    expect(read.unclear).toBeTruthy();
+  });
+
+  it.each(["approved", "A correction is needed", "see the correction of last week"])("leaves %j alone", (text) => {
+    expect(parseReply(text, "1,234.5").unclear).toBeUndefined();
   });
 });
 
@@ -113,7 +177,7 @@ describe("a long message is read quickly", () => {
   const units = ["a", " ", "\n", "a ", "1 ", "<", ">", "<p>", "<br ", "<script ", "<style></script>", "On wrote ", " wrote:", "correction:\n", "correction: x\n", "correction: ,\n", "1\n", ", ", "> "];
   const starts = ["", "On ", "correction:", "correction: 1"];
   const inputs = starts.flatMap((start) => units.map((unit) => `${start}${unit.repeat(Math.ceil(SIZE / unit.length)).slice(0, SIZE)}x`));
-  it.each([["stripHtml", stripHtml], ["newText", newText], ["parseReply", parseReply]] as const)("%s", (_name, read) => {
+  it.each([["stripHtml", stripHtml], ["newText", newText], ["parseReply", (text: string) => parseReply(text, "1,234.5")]] as const)("%s", (_name, read) => {
     for (const input of inputs) {
       const began = performance.now();
       read(input);

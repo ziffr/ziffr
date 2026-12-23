@@ -111,9 +111,9 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `attainment_method` | `"ratio"`, `"distance"` or null | no | ratio or distance for an Attainment method of its own; left out or null, it follows the workspace's default. |
 | `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | Ask for a note: when Ziffr asks whoever sent only a number to say what is behind it, inside the confirmation: always, off_target_or_unusual (only when the value is off target or unusual; someone who may not see the Metric is asked every time) or never. It only decides that question: a Value Note can always be sent with a value. Left out, always. |
 | `accepts_future_periods` | boolean | no | People and programs may give a value for a period not yet begun (a forecast), up to 8 periods ahead, and replace it later. Default false. |
-| `submit` | boolean | no | Make the key's creator its Submitter, so the key can submit values to it at once. |
+| `submit` | boolean | no | Make the key's creator its Submitter, so the key can submit values to it at once. Without a workflow the creator is sent no message. |
 | `sources` | array of `"web_form"`, `"mail"`, `"slack"`, `"teams"`, `"telegram"`, `"whatsapp"`, `"api"` (at most 7) | no | Its Sources, the ways values may arrive; left out, every one. |
-| `submitters` | array of string, at most 64 characters (at most 20) | no | Who submits: ids from GET /people (people, Contacts) and GET /feeds (Feeds), at most 20. Each gets a first Prompt. Needs metrics:edit as well. |
+| `submitters` | array of string, at most 64 characters (at most 20) | no | Who submits: ids from GET /people (people, Contacts) and GET /feeds (Feeds), at most 20. Each gets a first Prompt (the key's own creator only with a workflow). Needs metrics:edit as well. |
 | `workflow` | integer or string, at most 120 characters or null | no | One of your own Workflows, by id or exact name (GET /workflows), so the Metric is asked for on its schedule at once. Needs metrics:edit as well. A Workflow with an Approve or Tell step only with workflows:people on a program's key. |
 | `tags` | array of string, at most 100 characters (at most 10) | no | Its Tags, the whole set (at most 10 words of at most 32 characters; no comma, markup or control characters): the Metric carries exactly these afterwards. A word that exists is the same Tag Workspace-wide, a new one is made (at most 200 Tags in a Workspace). Renaming, merging and deleting Tags is done in Ziffr, not here. |
 | `formula` | string, at most 500 characters | no | Makes a Derived Metric: computed from other Metrics you own or edit, by their slugs, such as {revenue} / {orders} or ({revenue} - {cost}) / {revenue} * 100. + - * /, brackets and numbers; change({odometer}) is this period's value minus the previous period's and prev({odometer}) the previous period's (a Derived Metric with these is shown by its own period only); target({commit}) is that Metric's target for the period (its Target Series value, else its Target Range when it has one bound; otherwise no value). Its period is its inputs' own unless given, its unit their unit for sums and differences. It takes no values, so submit, submitters, sources, aggregation, submission_rule and workflow are refused with it. Needs metrics:read as well. |
@@ -1414,7 +1414,7 @@ Adds and removes up to 20 Submitters each, as the key's creator, only when they 
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `add` | array of string, at most 64 characters (at most 20) | no | Ids from GET /people or GET /feeds. Each person or Contact added gets a first Prompt; a Feed turns the API Source on. |
+| `add` | array of string, at most 64 characters (at most 20) | no | Ids from GET /people or GET /feeds. Each person or Contact added gets a first Prompt (the key's own creator only if the Metric has a Workflow); a Feed turns the API Source on. |
 | `remove` | array of string, at most 64 characters (at most 20) | no | Ids of current Submitters. Their earlier values stay. |
 
 **Answer** (200)
@@ -2127,7 +2127,7 @@ For a program that sends a value for a Metric its user names in their own words,
 | `matches[].metrics[].period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | yes | How often it has a value. |
 | `matches[].offer` | object | no | Only where `metrics` is empty, the words are a short name that names no Metric the key's creator sends values to or sees, and the key (scope metrics:write) and its creator may create a Metric now. This call makes nothing. |
 | `matches[].offer.text` | string | yes | The question to put to the person: what would be made. |
-| `matches[].offer.metric` | object | yes | The body to send to POST /metrics, only after the person said yes to the question; then send their value for today. The new Metric's Submitter normally gets a first message, as for any Metric made through the API. |
+| `matches[].offer.metric` | object | yes | The body to send to POST /metrics, only after the person said yes to the question; then send their value for today. It has no schedule, so creating it sends no message. |
 | `matches[].offer.metric.name` | string | yes |  |
 | `matches[].offer.metric.unit` | string | yes |  |
 | `matches[].offer.metric.format` | string | yes |  |

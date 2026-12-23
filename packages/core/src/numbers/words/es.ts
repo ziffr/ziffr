@@ -55,6 +55,13 @@ export const es: AnswerWords = {
       greetings: ["hola", "buenos días", "buenas tardes", "buenas noches", "estimado", "estimada", "querido", "querida"],
       closings: ["saludos", "un saludo", "un cordial saludo", "atentamente", "un abrazo", "gracias", "muchas gracias"],
       sentFrom: ["enviado desde mi …"],
+      filler: ["aproximadamente", "unos", "cerca de", "ahora", "en total", "total", "gracias", "ok"],
+      gives: ["son", "es", "estamos en", "dice", "tenemos"],
+      is: ["es", "son", "era"],
+      subject: ["el", "la", "nuestro", "número", "valor", "total", "cifra"],
+      but: ["pero"],
+      negation: ["no", "nunca", "nadie", "si"],
+      beforePeriod: ["en", "para", "de"],
     },
   },
 };

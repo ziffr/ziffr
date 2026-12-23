@@ -297,7 +297,7 @@ function offerWords(r: Run, f: Figure, offer: ReplyOffer): { sentence: string; l
 }
 
 // Keeps an offer for a "yes". One that cannot be kept is not made: the note is saved either way.
-async function keepFor(r: Run, f: Figure, value: number, noteId: number): Promise<boolean> {
+async function keepFor(r: Run, f: Figure, value: number, noteId: number | null): Promise<boolean> {
   try {
     const stamp = await valueStamp(r.d.workspace_id, f.metric!.id, f.prompt!.period_start, f.metric!.submission_rule);
     await keepOffer(r.d.workspace_id, r.d.id, { promptId: f.prompt!.id, metricId: f.metric!.id, noteId, value, style: r.context.style, stamp });
@@ -310,7 +310,7 @@ async function keepFor(r: Run, f: Figure, value: number, noteId: number): Promis
 
 // "Yes" to an offer: the offered number goes through the intake like any value, with the note's words as its note.
 async function takeOffered(r: Run, f: Figure, offer: { value: number; words: string; noteId: number }): Promise<{ ok: boolean; detail: string }> {
-  const result = await intake(r, f, { text: "yes", offered: true, value: { value: offer.value }, period: f.prompt!.period_start, valueNote: offer.words });
+  const result = await intake(r, f, { text: "yes", offered: true, value: { value: offer.value }, period: f.prompt!.period_start, ...(offer.words ? { valueNote: offer.words } : {}) });
   // Under "add" and "keep both" the earlier value stays, and the words move to the new one rather than showing twice.
   if (!r.mode.dry && result.ok && result.outcome !== "overwritten" && result.valueNote?.saved && offer.noteId) await retireNote(r.d.workspace_id, offer.noteId);
   return { ok: result.ok, detail: withNoteWords(result).detail };
@@ -465,7 +465,13 @@ async function report(r: Run): Promise<PromptReplyReport> {
       const result = await intake(r, r.figures[reading.figure], { text: r.text, unread: reading.reading });
       // `invites`: the answer asks for a better reply, so the mail carries the same reply address; without it the person's
       // second try went to Ziffr's own sending address and nowhere.
-      return { outcome: "refused", subject: "Not recorded", text: result.detail, invites: true, changes: false };
+      // A number Ziffr was not sure of is offered, so that "yes" records it. Only for a reply that is acted on, and only
+      // where the intake got as far as reading it (the sender may submit, the period is open).
+      const f = r.figures[reading.figure];
+      const unsure = reading.reading.reason === "unclear_number" && result.outcome === "rejected_no_value" ? reading.reading : null;
+      const kept = unsure !== null && !r.mode.dry && r.mode.offers === "keep" && f.prompt && f.metric && !f.closedWhy && (await keepFor(r, f, unsure.value, null));
+      const text = kept ? `Nothing was recorded. Did you mean ${unsure!.shown}? Reply yes, or send the number alone.` : result.detail;
+      return { outcome: "refused", subject: "Not recorded", text, invites: true, changes: false, ...(kept ? { offered: true } : {}) };
     }
     case "note": return noteReport(r, reading.figure, reading);
     case "which_figure": {

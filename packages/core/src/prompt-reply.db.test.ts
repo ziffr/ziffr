@@ -15,6 +15,7 @@ import { askForMissingValues } from "./questions";
 import { routeReply, type RepliedDelivery } from "./reply-routing";
 import { submitValue, type SubmissionEffects } from "./submissions";
 import { opened, rowsOf, valuesOf, workspace } from "./test/db-fixtures";
+import { reencryptionJob } from "./workspace-key-job";
 import { periodValueNotes, removeValueNote, writeValueNote } from "./value-notes";
 import type { SubmissionRule } from "./types";
 
@@ -454,5 +455,39 @@ describe("figures that stop being asked", () => {
     // The number it had stays where it was sent: the others answer to theirs.
     expect((await s.reply(`${s.positions.costs}: 7`)).outcome).toBe("recorded");
     expect(await s.values(1)).toEqual([7]);
+  });
+});
+
+describe("a number the first reply does not clearly give", () => {
+  it("is not recorded but asked back, and yes records it", async () => {
+    const s = await setup();
+    const r = await s.reply("Room 42 is booked for the review");
+    expect(r).toMatchObject({ outcome: "refused", said: "Nothing was recorded. Did you mean 42? Reply yes, or send the number alone." });
+    expect(await s.values()).toEqual([]);
+    const [kept] = (await s.offers()) as { note_id: number | null; value_mark: string }[];
+    expect(kept!.note_id).toBeNull();
+    expect((await s.reply("yes")).outcome).toBe("recorded");
+    expect(await s.values()).toEqual([42]);
+    expect(await s.offers()).toEqual([]);
+  });
+
+  it("has its offer deleted by the re-encryption job when its number is not under the current key", async () => {
+    const s = await setup();
+    await s.reply("Room 42 is booked for the review");
+    // As an offer made before the Workspace had its current key.
+    await db().from("reply_offers").update({ value_mark: "42" }).eq("delivery_id", s.deliveryId);
+    const saved = process.env.ZIFFR_SECRETS_KEY;
+    process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 71).toString("base64");
+    try { await reencryptionJob({ only: [s.w.id] }); } finally { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; }
+    expect(await s.offers()).toEqual([]);
+  });
+
+  it("is dropped by any other reply", async () => {
+    const s = await setup();
+    await s.reply("Ask me again in 2 weeks");
+    await s.reply("No, sorry");
+    expect(await s.offers()).toEqual([]);
+    expect((await s.reply("yes")).said).toContain("find a number");
+    expect(await s.values()).toEqual([]);
   });
 });

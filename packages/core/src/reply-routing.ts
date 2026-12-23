@@ -4,7 +4,7 @@
 // the reply reading (prompt-reply.ts), a reply about a question or task into its Thread, a "Correction:" line as a
 // proposed Correction.
 import { takeApprovalsReply } from "./approval-digest";
-import { parseReply } from "./connectors/index";
+import { correctionHelp, parseReply } from "./connectors/index";
 import { db } from "./db";
 import { questionsSentAs } from "./note-question";
 import { takePromptReply, withoutFormLinks, type OfferChoice, type PromptReplyOutcome } from "./prompt-reply";
@@ -13,6 +13,7 @@ import { offerAnsweredAs } from "./reply-offers";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { postReply } from "./threads";
 import { personBlockedIn } from "./user-block";
+import { numberStyleOf } from "./workspace-settings";
 
 /** How long a reply address works, in days. */
 export const REPLY_DAYS = 30;
@@ -88,15 +89,19 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
     return done.outcome;
   }
   if (d.action_id) {
-    const { body, correction } = parseReply(text);
+    const { body, correction, unclear } = parseReply(text, await numberStyleOf(d.workspace_id));
     if ((!body || body.split("\n").every((l) => !l.trim() || isSentFrom(l.trim()))) && correction === null) {
       // A mailed reply that was taken is always answered, with the reply address so the next try works the same. Automatic
       // mail never gets here (receiveEmail drops it first) and the reply limits still count.
       if (via.source === "mail" && !via.onPage) await via.answer("Nothing was added", "Nothing was added: your reply had no text above the quoted message.", undefined, { invites: true });
       return "empty";
     }
-    await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source });
+    await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source },
+      // A Correction that could not be read decides nothing: "approved" above it must not approve the figure it disputes.
+      !unclear);
     await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
+    // The words are posted either way; a number that could not be read is said, so it is not thought to be proposed.
+    if (unclear) await via.answer("No correction proposed", `Your reply was added. ${correctionHelp(unclear)}`, undefined, { invites: via.source === "mail" && !via.onPage });
     return correction === null ? "replied" : "corrected";
   }
   return "unknown_token";
