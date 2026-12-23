@@ -116,6 +116,25 @@ describe("the question to the lead of an upper item", () => {
     expect(await state()).toBe("asked");
   });
 
+  it("is asked at once when no later run would ask in time: a sparse Asking Schedule, or a daily number", async () => {
+    const state = async (metricId: number, period: string) => (await db().from("period_states").select("state").eq("metric_id", metricId).eq("period_start", period).maybeSingle().throwOnError()).data?.state;
+    const id = await cellOf("DACH");
+    // A period after the Metrics began following their Workflows, or nobody would be asked for it at all.
+    // The next run day is 1 June, after April's Due Date.
+    await setMetricWorkflow(lead, id, await saveWorkflow(lead, null, "On the first", { dueWorkingDays: 5, asking: { hour: null, days: { kind: "month_day", day: 1 } }, steps: [{ type: "publish", lock: false }] }));
+    await runWorkflows(ws.id, "2031-05-01", owner.personId!, { queue: true });
+    expect(await state(id, "2031-04-01")).toBe("asked");
+
+    const daily = (await attachNumber(owner, { hierarchyId: hierarchy, name: "Calls", rule: "added_up", period: "day" })).id;
+    const cell = (await db().from("metrics").select("id").eq("hierarchy_item_id", items.get("DACH")!).eq("hierarchy_number_id", daily).single().throwOnError()).data!.id as number;
+    await db().from("metrics").update({ owner_id: lead.personId, created_at: "2026-01-02T00:00:00Z" }).eq("id", cell).throwOnError();
+    await ws.token(cell, lead.personId!);
+    // Due two working days later, but by then the run works on a later day.
+    await setMetricWorkflow(lead, cell, await saveWorkflow(lead, null, "Daily", { dueWorkingDays: 2, steps: [{ type: "publish", lock: false }] }));
+    await runWorkflows(ws.id, "2031-04-02", owner.personId!, { queue: true });
+    expect(await state(cell, "2031-04-01")).toBe("asked");
+  });
+
   it("knows when everything below is in, and tells the lead once, without a figure", async () => {
     const cell = { workspaceId: ws.id, metricId: await cellOf("DACH"), period: MARCH };
     expect(await belowOfCell(cell)).toEqual({ complete: false });

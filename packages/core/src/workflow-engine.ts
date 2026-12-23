@@ -23,6 +23,7 @@ import { visibleMetricIds, visibleMetricIdsStrict } from "./access";
 import { cellValueHidden } from "./cell-sight";
 import { cellsAmong } from "./hierarchy-access";
 import { belowOfCell } from "./hierarchy-lead-hook";
+import { addDaysTo, nextAskingDay } from "./asking-schedule";
 import { getMetrics } from "./workspace-data";
 import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./types";
 import { recordAudit } from "./audit-log";
@@ -235,9 +236,14 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     await checkMissingAlerts(workspaceId, m.id, period, due, asOf);
     const done = new Set(state?.done_steps ?? []);
     // The lead of an upper Hierarchy item is asked when everything below is in, on the Due Date at the latest (spec 0131).
+    // The question waits only if a later run still comes by then and still works on this period: with a sparse Asking
+    // Schedule or a short period there is none, so it goes now and says how many are missing.
     if (!state) {
       const below = await belowOfCell({ workspaceId, metricId: m.id, period });
-      if (below && !below.complete && asOf < due) continue;
+      if (below && !below.complete) {
+        const next = wf.config.asking ? nextAskingDay(wf.config.asking.days, addDaysTo(asOf, 1)) : addDaysTo(asOf, 1);
+        if (next && next <= due && workingPeriod(next, m.period, yearStart) === period) continue;
+      }
       // Reminders that fell due while the question waited are not sent on top of it.
       if (below) for (const [i, s] of wf.config.steps.entries()) if (s.type === "remind" && asOf >= shiftPeriod(due, "day", -s.daysBefore)) done.add(i);
     }
