@@ -238,3 +238,11 @@ The skill that interviews the customer is a piece of work of its own, on top of 
 6. `propose_workspace` takes time zone, week start, year start and currency, and asks for a missing time zone.
 7. Release Lists and Offers are not part of the file.
 8. A key learns whether an address is in the Workspace only with `setup:apply`.
+
+## Open points from trying the interview skill (2026-12-23)
+
+Three wishes of test customers that a Set-up File cannot express. Not decided.
+
+1. **Approval or another rhythm for some Metrics only.** A set-up uses one Workflow of a Kit for the Metrics outside Repeats and one per Repeat (spec 0068). Further Workflows are left out without a word. At the least, `check_setup` should report them.
+2. **A day of the month.** No schedule can say "ask on the first working day of the month".
+3. **A fall only.** No Alert fires when a value falls and stays quiet when it rises.
