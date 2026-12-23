@@ -2,7 +2,11 @@
 
 One n8n workflow that reads a Notion database every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your Notion and never holds your Notion login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) and [Microsoft Excel](excel-feed.md) templates, and it is built on the same shared steps and tested by the same checks.
 
-**Tried against a real n8n and Notion account:** not tried against a real account yet. Whoever tries it first, please say so in the pull request.
+<!-- tried:start n8n/notion (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
 
 | File | Direction | What it does |
 |---|---|---|

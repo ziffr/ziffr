@@ -59,6 +59,7 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
   const paragraphs = [
     "Here are the steps you asked for, to get your numbers from your tool into Ziffr.",
     numbered,
+    ...(next.tried ? [next.tried] : []),
     "On the first run, watch for:\n" + watch,
     "Your Feed Key is not in this email, so that nobody else can use it. Make a new one with the button below and paste it into your tool.",
   ];

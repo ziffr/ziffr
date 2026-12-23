@@ -2,7 +2,13 @@
 
 One n8n workflow that adds up your Attio deals **every day, and again a minute or so after a deal changes in Attio**, and sends the figures **as they stand now** for the quarter that is running to Ziffr through a [Feed](../guides/feeds.md) set to **State**. It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Unlike the other CRM templates ([what they have in common](crm-forecast-feeds.md)) it is not weekly: during the quarter the figures change, and the history of each Metric shows how deals closed or were lost and how the pipeline, commit, worst case and best case moved.
 
-**Tried against a real n8n and Attio:** not yet — owner to try, the scheduled run and the webhook path both. The requests and the webhook check are written after Attio's REST API documentation (2026-12), and the workflow's code is tested against made-up answers. Nothing here was run against Attio, against n8n's Webhook node, against the exchange rate service or against a Ziffr Feed set to State.
+<!-- tried:start n8n/attio-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The requests and the webhook check are written after Attio's REST API documentation (2026-12), and the workflow's code is tested against made-up answers. Nothing here was run against Attio, against n8n's Webhook node, against the exchange rate service or against a Ziffr Feed set to State.
 
 | File | Direction | What it does |
 |---|---|---|

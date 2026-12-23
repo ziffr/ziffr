@@ -2,6 +2,12 @@
 
 One Make blueprint with the Ziffr side done: a scenario that sends one number to a [Feed](../guides/feeds.md) through an HTTP module. It is an [Automation Template](../../GLOSSARY.md): a file you import into your own Make; Ziffr never runs it and the Feed Key it sends with is not in the file. In Ziffr, **Connections → Coming in → Send values → Templates → Make** downloads it with this Ziffr's address and your Metrics' slugs already in it. The steps below are the same ones the app shows after the download, and the same ones it emails you when you press **Email me these steps**.
 
+<!-- tried:start make/send-values (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
 ## Set up
 
 

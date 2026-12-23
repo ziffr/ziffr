@@ -2,7 +2,13 @@
 
 One n8n workflow that runs a query you write in BigQuery once a month and sends the rows it returns to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your warehouse and never holds your Google login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) template, on the same shared steps and checks. For a runner that is not n8n, see spec 0048's SQL Feed.
 
-**Tried against a real n8n and BigQuery:** not yet — owner to try. The node's settings were checked with the n8n tooling.
+<!-- tried:start n8n/bigquery (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The node's settings were checked with the n8n tooling.
 
 | File | Direction | What it does |
 |---|---|---|
