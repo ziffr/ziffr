@@ -11,7 +11,7 @@
 //  - touch a period open work holds back, the demo, a Metric without a cap, or run twice for a day: the day is claimed in
 //    retention_runs before work starts, and a run that stopped is taken over once its lease has run out.
 // It acts for no person (the route is the job secret's); everything it reads is of the Workspace the Metric belongs to.
-import { deleteEndedForecasts, deleteForecasts } from "./forecast-values";
+import { deleteEndedForecasts } from "./forecast-values";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { recordAudit } from "./audit-log";
@@ -154,15 +154,17 @@ const codeOf = (e: unknown): string | null => {
 };
 
 /** Removes values with their history through the one transaction that checks open work and the count. */
-async function removeValues(ws: string, metricId: number, from: string, to: string, periods: string[] | null, expected: number, states: boolean, condensed: string | null = null): Promise<{ values: number; breakdown_rows: number; superseded: number; targets: number }> {
+async function removeValues(ws: string, metricId: number, from: string, to: string, periods: string[] | null, expected: number, states: boolean, condensed: string | null = null, keep: ReadonlySet<string> = new Set()): Promise<{ values: number; breakdown_rows: number; superseded: number; targets: number; forecasts: number }> {
   const { data, error } = await db().rpc("retention_remove_values", { p_ws: ws, p_metric: metricId, p_from: from, p_to: to, p_periods: periods, p_expected: expected, p_states: states, p_condensed: condensed });
   if (error) throw error;
   // Forecasts of the removed periods go too (spec 0131), or they would show again where the actual value was.
-  await deleteForecasts(ws, metricId, to);
-  return data as { values: number; breakdown_rows: number; superseded: number; targets: number };
+  // Only of the removed periods: a period with no value may hold a forecast and open work, and is none of this.
+  const after = new Date(Date.parse(`${to}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const forecasts = await deleteEndedForecasts(ws, metricId, after, (p) => (periods ? periods.includes(p) : p >= from) && !keep.has(p));
+  return { ...(data as { values: number; breakdown_rows: number; superseded: number; targets: number }), forecasts };
 }
 
-type Run = { claim: number; ws: string; metric: Metric; setting: Retention; ys: YearStart; today: string; started: number; tally: Tally; metrics: Metric[]; maxValues: number };
+type Run = { claim: number; ws: string; metric: Metric; setting: Retention; ys: YearStart; today: string; started: number; tally: Tally; metrics: Metric[]; maxValues: number; keep?: ReadonlySet<string> };
 
 /** Condenses one span: the Condensed Value, the check, then the removal of the originals. */
 async function condenseSpan(r: Run, span: string, into: Extract<Retention, { then: "condense" }>["into"], expected: number): Promise<void> {
@@ -191,7 +193,8 @@ async function condenseSpan(r: Run, span: string, into: Extract<Retention, { the
     // Another run finished this span while we were on the way: nothing is left to do.
     if (point && checked.originals === 0) return;
     if (!point || !checked.same) { await take(); r.tally.mismatches++; r.tally.note = mismatchNote(span); await recordAudit(ws, null, { kind: "retention.mismatch", object: { type: "metric", id: metric.id, name: metric.name }, details: { span, into } }); return; }
-    const gone = await removeValues(ws, metric.id, point.period, point.periodEnd, null, checked.originals, false, id);
+    const gone = await removeValues(ws, metric.id, point.period, point.periodEnd, null, checked.originals, false, id, r.keep);
+    r.tally.forecasts += gone.forecasts;
     r.tally.condensed++; r.tally.values += gone.values; r.tally.breakdownRows += gone.breakdown_rows; r.tally.superseded += gone.superseded; r.tally.targets += gone.targets;
     r.tally.periods += expected;
   } catch (e) {
@@ -215,7 +218,8 @@ async function deletePeriods(r: Run, periods: string[], held: readonly PeriodCou
     const expected = values;
     batch = []; values = 0;
     try {
-      const gone = await removeValues(r.ws, r.metric.id, mine[0], mine[mine.length - 1], mine, expected, true);
+      const gone = await removeValues(r.ws, r.metric.id, mine[0], mine[mine.length - 1], mine, expected, true, null, r.keep);
+      r.tally.forecasts += gone.forecasts;
       r.tally.periods += mine.length; r.tally.values += gone.values; r.tally.breakdownRows += gone.breakdown_rows; r.tally.superseded += gone.superseded; r.tally.targets += gone.targets;
       return true;
     } catch (e) {
@@ -249,9 +253,8 @@ async function deleteProjections(r: Run, cutoff: string): Promise<void> {
 
 /** Deletes the forecasts of past periods older than the keep time, on every run and in both modes: a period may hold a
  * forecast and no value, which no removal of values ever reaches. A held-back period keeps its own. */
-async function deleteOldForecasts(r: Run, cutoff: string, heldBack: readonly string[]): Promise<void> {
-  const kept = new Set(heldBack);
-  r.tally.forecasts += await deleteEndedForecasts(r.ws, r.metric.id, cutoff, (p) => !kept.has(p) && periodEnd(p, r.metric.period) < cutoff);
+async function deleteOldForecasts(r: Run, cutoff: string): Promise<void> {
+  r.tally.forecasts += await deleteEndedForecasts(r.ws, r.metric.id, cutoff, (p) => !r.keep?.has(p) && periodEnd(p, r.metric.period) < cutoff);
 }
 
 /** One Metric's day: the plan from what the Metric holds, the cap, then the work in small steps. */
@@ -259,6 +262,8 @@ async function work(r: Run, cap: RetentionCap): Promise<void> {
   const { ws, metric, setting, ys, today } = r;
   const plan = await planRetention(ws, metric, setting, today, ys, r.metrics);
   if (plan.problem) { r.tally.note = plan.problem; return; }
+  // Held back: periods with open work, also those holding only a forecast, and the whole span of one when condensing.
+  r.keep = new Set([...plan.open, ...plan.plan.heldBack]);
   const backlog = backlogOf(setting, metric.period, cap, plan.held, plan.plan, ys);
   // What earlier runs took counts against the cap too: values that arrive for periods already cleared (they are not refused
   // when deleted) must not make room for more than was confirmed.
@@ -275,7 +280,7 @@ async function work(r: Run, cap: RetentionCap): Promise<void> {
     }
   }
   await deleteProjections(r, plan.cutoff);
-  await deleteOldForecasts(r, plan.cutoff, plan.plan.heldBack);
+  await deleteOldForecasts(r, plan.cutoff);
 }
 
 /** The words an Owner reads on the page and in the Audit Log about a run, counts only. */

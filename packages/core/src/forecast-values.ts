@@ -53,14 +53,27 @@ export type Forecast = {
   /** Who approved a held one; its sender can no longer undo it. */
   approvedBy: string | null;
   createdAt: string;
+  /** What is stored but does not open (changed in the database, or under a destroyed key): never read as 0 or as empty. */
+  unreadable: { value: boolean; breakdown: boolean; note: boolean };
 };
 
 type Row = Record<string, unknown>;
 
-function toForecast(r: Row): Forecast {
+function parts(v: unknown): BreakdownInput[] | null {
+  if (typeof v !== "string" || !v) return null;
+  try {
+    return JSON.parse(v) as BreakdownInput[];
+  } catch {
+    return null;
+  }
+}
+
+function toForecast(r: Row, stored: Row): Forecast {
+  const breakdown = parts(r.breakdown);
   return {
+    unreadable: { value: r.value === null || r.value === undefined, breakdown: Boolean(stored.breakdown) && !breakdown, note: Boolean(stored.note) && (r.note === null || r.note === undefined) },
     id: String(r.id), seq: Number(r.seq), metricId: Number(r.metric_id), period: String(r.period_start), value: Number(r.value),
-    breakdown: typeof r.breakdown === "string" && r.breakdown ? (JSON.parse(r.breakdown) as BreakdownInput[]) : null,
+    breakdown,
     submitterId: (r.submitter_id as string | null) ?? null, enteredBy: (r.entered_by as string | null) ?? null,
     submittedByName: (r.submitted_by_name as string | null) ?? null, enteredByName: (r.entered_by_name as string | null) ?? null,
     source: String(r.source), accessKeyId: r.access_key_id === null || r.access_key_id === undefined ? null : Number(r.access_key_id),
@@ -82,7 +95,7 @@ async function storedRows(ws: string, metricIds: number[], window: { from?: stri
     out.push(...((data ?? []) as Row[]));
     if ((data?.length ?? 0) < PAGE) break;
   }
-  return (await openRows("forecasts", ws, out)).map(toForecast);
+  return (await openRows("forecasts", ws, out)).map((r, i) => toForecast(r, out[i]!));
 }
 
 /** Every stored forecast of one Metric, replaced ones included, oldest first: for its Metric Record only. */
@@ -106,10 +119,11 @@ async function withActual(ws: string, forecasts: Forecast[]): Promise<Set<string
 
 /** The forecasts that stand for these Metrics: the latest per period, only for periods with no actual value yet. One that
  * waits for Approval is left out unless `held` asks for it (the period page and history only). */
-export async function currentForecasts(ws: string, metricIds: number[], window: { from?: string | null; to?: string | null } = {}, more: { held?: boolean } = {}): Promise<Forecast[]> {
+export async function currentForecasts(ws: string, metricIds: number[], window: { from?: string | null; to?: string | null } = {}, more: { held?: boolean; unreadable?: boolean } = {}): Promise<Forecast[]> {
   const latest = new Map<string, Forecast>();
   for (const f of await storedRows(ws, metricIds, window)) latest.set(`${f.metricId} ${f.period}`, f);
-  const all = [...latest.values()].filter((f) => more.held || !f.held);
+  // One whose value does not open is no number to show, send or ask about; `unreadable` asks for it (to count or remove).
+  const all = [...latest.values()].filter((f) => (more.held || !f.held) && (more.unreadable || !f.unreadable.value));
   const actual = await withActual(ws, all);
   return all.filter((f) => !actual.has(`${f.metricId} ${f.period}`)).sort((a, b) => a.metricId - b.metricId || a.period.localeCompare(b.period));
 }
@@ -127,7 +141,7 @@ function keptParts(rows: BreakdownInput[]): BreakdownInput[] | null {
 }
 
 const same = (a: Forecast, value: number, parts: BreakdownInput[] | null, who: string | null, note: string | null) =>
-  a.value === value && a.submitterId === who && a.note === note && JSON.stringify(a.breakdown) === JSON.stringify(parts);
+  !a.unreadable.value && !a.unreadable.note && !a.unreadable.breakdown && a.value === value && a.submitterId === who && a.note === note && JSON.stringify(a.breakdown) === JSON.stringify(parts);
 
 async function outsideRange(ws: string, metricId: number, value: number): Promise<boolean> {
   const range = await rangeForWrite(ws, metricId);
@@ -176,6 +190,44 @@ export async function recheckHeldForecasts(ws: string, metricId: number): Promis
   return made;
 }
 
+/** Holds every standing forecast nobody approved that lies outside the Allowed range as it is now (the nightly pass: the
+ * range changed, or a judging failed). A failure for one Metric never stops the others. */
+export async function holdOutsideRange(ws: string): Promise<void> {
+  const ids = new Set<number>();
+  for (let after = 0; ; ) {
+    const { data, error } = await db().from("forecasts").select("metric_id").eq("workspace_id", ws).eq("held", false).is("approved_by", null).gt("metric_id", after).order("metric_id").limit(PAGE);
+    if (error) throw new Error(UNREAD);
+    if (!data?.length) break;
+    for (const r of data) ids.add(Number(r.metric_id));
+    after = Number(data.at(-1)!.metric_id);
+    if (data.length < PAGE) break;
+  }
+  for (const id of ids) {
+    try {
+      const range = await rangeForWrite(ws, id);
+      if (range.min === null && range.max === null) continue;
+      const outside = (await currentForecasts(ws, [id], {}, { held: true })).filter((f) => !f.held && !f.approvedBy && judgeAgainstRange(range, f.value).verdict !== "inside");
+      for (let at = 0; at < outside.length; at += 200) {
+        const { error } = await db().from("forecasts").update({ held: true }).eq("workspace_id", ws).in("id", outside.slice(at, at + 200).map((f) => f.id)).is("approved_by", null);
+        if (error) throw new Error(UNREAD);
+      }
+    } catch (e) {
+      console.error("A forecast could not be judged against the allowed range:", e instanceof Error ? e.message : e);
+    }
+  }
+}
+
+/** After a Contact was merged into a person (spec 0131): an Approval task they now hold for a forecast they sent or entered
+ * is closed and somebody else is asked. */
+export async function reassignOwnForecastTasks(ws: string, personId: string): Promise<void> {
+  const own = (column: "submitter_id" | "entered_by") => db().from("forecasts").select("metric_id, approval_action_id, actions!inner(assignee_id)").eq("workspace_id", ws).eq(column, personId).eq("actions.assignee_id", personId).limit(PAGE);
+  const [sent, entered] = await Promise.all([own("submitter_id"), own("entered_by")]);
+  if (sent.error || entered.error) throw new Error(UNREAD);
+  const rows = [...sent.data, ...entered.data];
+  for (const id of new Set(rows.map((r) => Number(r.approval_action_id)))) await closeTask(ws, id);
+  for (const id of new Set(rows.map((r) => Number(r.metric_id)))) await recheckHeldForecasts(ws, id);
+}
+
 /** The write, or with `write` false only what it would answer. A forecast replaces the one before, whatever the Metric's
  * Submission Rule: the rule is about actual values. One outside the Allowed range is kept, waits for Approval and shows as
  * no forecast until then. */
@@ -185,7 +237,7 @@ const forecastRecording = (write: boolean, note: string | null): Recording => as
   const before = stored.at(-1) ?? null;
   const unchanged = Boolean(before && same(before, value, parts, row.submitter_id, note));
   const held = unchanged ? before!.held : await outsideRange(ws, metric.id, value);
-  const answer = { data: { observation_id: 0, outcome: before ? ("overwritten" as const) : ("recorded" as const), before: before?.value ?? null, after: value, earlier: 0, ...(held ? { heldOutsideRange: true } : {}) }, error: null };
+  const answer = { data: { observation_id: 0, outcome: before ? ("overwritten" as const) : ("recorded" as const), before: before && !before.unreadable.value ? before.value : null, after: value, earlier: 0, ...(held ? { heldOutsideRange: true } : {}) }, error: null };
   if (!write || unchanged) return answer;
   const id = randomUUID();
   const sealed = await sealRow("forecasts", ws, { id, value, breakdown: parts ? JSON.stringify(parts) : null, note });
@@ -212,7 +264,7 @@ export const previewForecast = (note: string | null = null): Recording => foreca
 export async function forecastOfTask(ws: string, actionId: number): Promise<Forecast | null> {
   const { data, error } = await db().from("forecasts").select("*").eq("workspace_id", ws).eq("approval_action_id", actionId).maybeSingle();
   if (error) throw new Error(UNREAD);
-  return data ? toForecast(((await openRows("forecasts", ws, [data as Row])) as Row[])[0]) : null;
+  return data ? toForecast(((await openRows("forecasts", ws, [data as Row])) as Row[])[0]!, data as Row) : null;
 }
 
 /** The held forecast that still waits at this very Approval task (not replaced, no actual value since), or null: what a
@@ -232,19 +284,23 @@ export async function decideForecastTask(ws: string, a: { id: number; metric_id:
   const { data: found } = await db().from("metrics").select("*").eq("id", a.metric_id).eq("workspace_id", ws).maybeSingle();
   const metric = (await openOne("metrics", ws, found)) as Metric | null;
   if (!metric || !(await mayDecide(ws, metric, by, f.submitterId, f.enteredBy))) throw new Error("This approval is not yours, or it is done.");
-  const standing = (await currentForecasts(ws, [a.metric_id], { from: f.period, to: f.period }, { held: true }))[0];
+  const standing = (await currentForecasts(ws, [a.metric_id], { from: f.period, to: f.period }, { held: true, unreadable: true }))[0];
   if (standing?.id !== f.id) {
     await closeTask(ws, a.id);
     throw new Error("This forecast was replaced, or the period has its actual value now.");
   }
+  if (decision === "approve" && f.unreadable.value) throw new Error("This forecast could not be read, so it cannot be approved. Send it back.");
+  // Rejected: it goes, and with it any older one that was never approved either. What stands after is judged first.
+  const rejected = decision === "reject" ? (await storedRows(ws, [a.metric_id], { from: f.period, to: f.period })).filter((x) => x.held).map((x) => x.id) : [];
+  if (decision === "reject") await holdWhatStandsNext(ws, a.metric_id, f.period, (x) => rejected.includes(x.id));
   if (!(await changeActionState(ws, a.id, { to: decision === "approve" ? "closed" : "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
-  // Rejected: it goes, and with it any older one that was never approved either.
   const { data: decided, error } = decision === "approve"
     ? await db().from("forecasts").update({ held: false, approval_action_id: null, approved_by: by }).eq("workspace_id", ws).eq("id", f.id).eq("held", true).select("id")
-    : await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", a.metric_id).eq("period_start", f.period).eq("held", true).select("id");
+    : await db().from("forecasts").delete().eq("workspace_id", ws).in("id", rejected).eq("held", true).select("id");
   if (error) throw new Error("The decision could not be saved. Try again.");
   // Undone while it was being decided: nothing to approve any more.
   if (!decided?.length) throw new Error("This forecast was replaced, or the period has its actual value now.");
+  if (decision === "reject") await recheckHeldForecasts(ws, a.metric_id).catch((e) => console.error("A held forecast could not be asked again:", e instanceof Error ? e.message : e));
   const reason = comment.trim();
   await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: by, body: decision === "approve" ? (reason ? `Approved: ${reason}` : "Approved.") : `Rejected: ${comment}` }]);
   const range = await rangeForWrite(ws, a.metric_id);
@@ -264,62 +320,69 @@ export async function latestForecast(ws: string, metricId: number, period: strin
   return (await storedRows(ws, [metricId], { from: period, to: period })).at(-1) ?? null;
 }
 
-/** An older forecast that stands again is judged against the Allowed range as it is now, and held if outside. One that
- * somebody approved stays approved. */
-async function judgeStanding(ws: string, metricId: number, period: string): Promise<void> {
-  const [standing] = await currentForecasts(ws, [metricId], { from: period, to: period }, { held: true });
-  if (!standing || standing.held || standing.approvedBy || !(await outsideRange(ws, metricId, standing.value))) return;
-  const { error } = await db().from("forecasts").update({ held: true }).eq("workspace_id", ws).eq("id", standing.id).is("approved_by", null);
+/** The forecast that will stand once those `goes` picks are deleted is judged against the Allowed range as it is now, and
+ * held if outside, BEFORE anything is deleted: it never shows unjudged, and a range that cannot be read stops the
+ * deletion. One that somebody approved stays approved. */
+async function holdWhatStandsNext(ws: string, metricId: number, period: string, goes: (f: Forecast) => boolean): Promise<void> {
+  const next = (await storedRows(ws, [metricId], { from: period, to: period })).filter((f) => !goes(f)).at(-1);
+  if (!next || next.held || next.approvedBy || next.unreadable.value || !(await outsideRange(ws, metricId, next.value))) return;
+  const { error } = await db().from("forecasts").update({ held: true }).eq("workspace_id", ws).eq("id", next.id).is("approved_by", null);
   if (error) throw new Error(UNREAD);
 }
 
 /** Deletes one forecast row (Undo): the one before it stands again, and is asked about again if it was held. */
 export async function deleteForecast(ws: string, f: Forecast): Promise<boolean> {
+  await holdWhatStandsNext(ws, f.metricId, f.period, (x) => x.id === f.id);
   // Only as the caller read it: an Approval that lands first changes the row, and nothing is deleted.
   const { data, error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("id", f.id).is("approved_by", null).eq("held", f.held).select("id");
   if (error) throw new Error("The value could not be undone. Try again.");
   if (!data?.length) return false;
   if (f.approvalActionId !== null) await closeTask(ws, f.approvalActionId);
-  await judgeStanding(ws, f.metricId, f.period);
   await recheckHeldForecasts(ws, f.metricId).catch((e) => console.error("A held forecast could not be asked again:", e instanceof Error ? e.message : e));
   return true;
 }
 
 /** Takes away every forecast one Submitter gave for a period (a State Feed's empty set); another's stands again. */
 export async function withdrawForecasts(ws: string, metricId: number, period: string, submitterId: string): Promise<void> {
+  await holdWhatStandsNext(ws, metricId, period, (f) => f.submitterId === submitterId && !f.approvedBy);
   // Never an approved one, also when the Approval lands while this runs.
   const { data, error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("submitter_id", submitterId).is("approved_by", null).select("approval_action_id");
   if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
   for (const r of data ?? []) if (r.approval_action_id !== null) await closeTask(ws, Number(r.approval_action_id));
-  if (data?.length) await judgeStanding(ws, metricId, period);
   await recheckHeldForecasts(ws, metricId).catch((e) => console.error("A held forecast could not be asked again:", e instanceof Error ? e.message : e));
 }
 
-/** Deletes every forecast of a Metric, or only those of periods starting on or before `upTo`, with its values and their
- * Approval tasks. */
-export async function deleteForecasts(ws: string, metricId: number, upTo?: string): Promise<void> {
-  let tasks = db().from("forecasts").select("approval_action_id").eq("workspace_id", ws).eq("metric_id", metricId).not("approval_action_id", "is", null);
-  if (upTo) tasks = tasks.lte("period_start", upTo);
-  const { data, error: unread } = await tasks;
+/** Deletes every forecast of a Metric, with its values and their Approval tasks. */
+export async function deleteForecasts(ws: string, metricId: number): Promise<void> {
+  const { data, error: unread } = await db().from("forecasts").select("approval_action_id").eq("workspace_id", ws).eq("metric_id", metricId).not("approval_action_id", "is", null);
   if (unread) throw new Error("The forecasts could not be deleted. Try again in a moment.");
   for (const r of data ?? []) await closeTask(ws, Number(r.approval_action_id));
-  let q = db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId);
-  if (upTo) q = q.lte("period_start", upTo);
-  const { error } = await q;
+  const { error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId);
   if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
 }
 
-/** Deletes the forecasts of periods that begin before `cutoff` and that `ended` says are over, with their Approval tasks
- * (the Retention job's own pass). Returns how many went. */
-export async function deleteEndedForecasts(ws: string, metricId: number, cutoff: string, ended: (period: string) => boolean): Promise<number> {
-  const rows: { id: string; period_start: string; approval_action_id: number | null }[] = [];
+type Ended = { id: string; approval_action_id: number | null };
+
+/** The stored forecasts of periods beginning before `before` that `ended` picks. */
+async function endedForecasts(ws: string, metricId: number, before: string, ended: (period: string) => boolean): Promise<Ended[]> {
+  const rows: (Ended & { period_start: string })[] = [];
   for (let at = 0; ; at += PAGE) {
-    const { data, error } = await db().from("forecasts").select("id, period_start, approval_action_id").eq("workspace_id", ws).eq("metric_id", metricId).lt("period_start", cutoff).order("seq").range(at, at + PAGE - 1);
+    const { data, error } = await db().from("forecasts").select("id, period_start, approval_action_id").eq("workspace_id", ws).eq("metric_id", metricId).lt("period_start", before).order("seq").range(at, at + PAGE - 1);
     if (error) throw new Error(UNREAD);
     rows.push(...((data ?? []) as typeof rows));
-    if ((data?.length ?? 0) < PAGE) break;
+    if ((data?.length ?? 0) < PAGE) return rows.filter((r) => ended(String(r.period_start)));
   }
-  const gone = rows.filter((r) => ended(String(r.period_start)));
+}
+
+/** How many forecasts {@link deleteEndedForecasts} would delete (the Retention preview). */
+export async function countEndedForecasts(ws: string, metricId: number, before: string, ended: (period: string) => boolean): Promise<number> {
+  return (await endedForecasts(ws, metricId, before, ended)).length;
+}
+
+/** Deletes the forecasts of periods that begin before `before` and that `ended` picks, with their Approval tasks (the
+ * Retention job). Returns how many went. */
+export async function deleteEndedForecasts(ws: string, metricId: number, before: string, ended: (period: string) => boolean): Promise<number> {
+  const gone = await endedForecasts(ws, metricId, before, ended);
   for (const r of gone) if (r.approval_action_id !== null) await closeTask(ws, Number(r.approval_action_id));
   for (let at = 0; at < gone.length; at += 200) {
     const { error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId).in("id", gone.slice(at, at + 200).map((r) => r.id));
