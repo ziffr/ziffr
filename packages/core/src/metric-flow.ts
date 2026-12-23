@@ -373,7 +373,7 @@ async function asked(actor: Actor, metricId: number, scopes?: readonly string[])
   const graph = await gatherFlow(metricId, me);
   if (!graph) throw new Forbidden();
   const may = (scope: Scope) => !scopes || scopes.includes(scope);
-  return cut(actor, role, graph, { metrics, centre, seen, forKey: Boolean(scopes), dashboards: may("dashboards:read") ? dashboards : [], decks: may("decks:read") ? decks : [], alerts: may("alerts:write") });
+  return cut(actor, role, graph, { metrics, centre, seen, forKey: Boolean(scopes), dashboards: may("dashboards:read") ? dashboards : [], decks: may("decks:read") ? decks : [], alerts: may("alerts:write"), saved: may("dashboards:read") });
 }
 
 type Sight = {
@@ -384,6 +384,8 @@ type Sight = {
   decks: Awaited<ReturnType<typeof visibleSight>>["decks"];
   forKey: boolean;
   alerts: boolean;
+  /** Saved widgets are read with Dashboards: a key without that scope gets no name of a saved analysis. */
+  saved: boolean;
 };
 
 async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): Promise<MetricFlow> {
@@ -419,7 +421,7 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   // Widget titles only for the Dashboards the person sees.
   const titled = graph.nodes.filter((n) => (n.kind === "dashboard" || n.kind === "analysis") && own(n));
   const widgetIds = titled.flatMap((n) => (n.kind === "analysis" ? [n.ref as number] : sight.dashboards.some((d) => d.id === n.ref) ? n.widgets ?? [] : []));
-  type WidgetRow = { id: number; dashboard_id: number; title: string | null; metric_ids: number[] | null; settings: WidgetSettings | null };
+  type WidgetRow = { id: number; dashboard_id: number | null; title: string | null; metric_ids: number[] | null; settings: WidgetSettings | null };
   const rows: WidgetRow[] = [];
   for (let at = 0; at < widgetIds.length; at += 200) {
     const { data, error } = await db().from("widgets").select("id, dashboard_id, title, metric_ids, settings").eq("workspace_id", ws).in("id", widgetIds.slice(at, at + 200));
@@ -461,6 +463,8 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
         return d ? { name: d.name, link: { id: d.id }, widgets: (n.widgets ?? []).filter(draws).map((id) => titleOf(id, "Widget")) } : null;
       }
       case "analysis": {
+        // A saved analysis in My Widgets has a person and no Dashboard: theirs alone, and it has no page of its own to open.
+        if (n.personId) return sight.saved && own(n) && n.personId === me ? { name: titleOf(n.ref as number, "Saved analysis") } : null;
         const dashboard = widgets.get(n.ref as number)?.dashboard_id;
         return own(n) && sight.dashboards.some((d) => d.id === dashboard) ? { name: titleOf(n.ref as number, "Pinned analysis"), link: { id: dashboard! } } : null;
       }
@@ -506,7 +510,8 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
     const away = !own(n) ? { elsewhere: true as const } : {};
     return { key: n.key, kind: n.kind, column: n.column, ...(n.step === undefined ? {} : { step: n.step }), count: 1, ...away, ...(shown ?? { unseen: true as const }) };
   };
-  // Another person's Analysis Canvas is their private working set: no box at all, not even a grey one.
+  // Another person's Analysis Canvas is their private working set: no box at all, not even a grey one. (Another person's saved
+  // analyses are never gathered.)
   const nodes = near.filter((n) => !gone.has(n.key) && !(n.kind === "analysis-canvas" && !(own(n) && n.personId === me))).map(cutOne);
   const kept = new Set(nodes.map((n) => n.key));
   edges = edges.filter(([a, b]) => kept.has(a) && kept.has(b));
