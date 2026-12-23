@@ -18,7 +18,7 @@ import { openRows } from "./sealed-columns";
 import { peopleIn, submissionEffects, submitValue, type SubmissionEffects, type SubmissionResult } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { tokenValid, type TokenRow } from "./tokens";
+import { oneToken, tokenValid, type TokenRow } from "./tokens";
 import type { Metric, SourceId } from "./types";
 import { valueOutlook, type ValueOutlook } from "./workflow-engine";
 import { unusualReasons } from "./workflow-rules";
@@ -44,10 +44,10 @@ const dailyLimit = async (actor: Actor) => (actor.workspaceId === DEMO_WORKSPACE
 
 /** What a value of a paste does, or did: recorded as it stands, recorded as history (an Import), replacing, added to
  * or kept beside the value there, a proposed Correction for a Locked period, refused by the In-period Aggregation or for
- * being in the paste twice, or refused for another reason. Whether it asks for Approval is said beside it. */
-export type PasteOutcome = "recorded" | "history" | "replaces" | "adds_up" | "kept_beside" | "locked" | "duplicate" | "refused";
+ * being in the paste twice, skipped as a total, or refused for another reason. Whether it asks for Approval is said beside it. */
+export type PasteOutcome = "recorded" | "history" | "replaces" | "adds_up" | "kept_beside" | "locked" | "duplicate" | "skipped" | "refused";
 
-const OUTCOMES: readonly PasteOutcome[] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked", "duplicate", "refused"];
+const OUTCOMES: readonly PasteOutcome[] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked", "duplicate", "skipped", "refused"];
 
 /** One value of a paste and what it does. Metric, period and earlier value are named only for a Metric the person
  * may see; for any other the row holds the cell's place and text and nothing more. */
@@ -173,9 +173,10 @@ async function settingFor(actor: Actor): Promise<Setting> {
     : { data: [] };
   const all = [...held, ...((others ?? []) as TokenRow[])];
   const tokens = new Map<number, string>();
-  // Their own Token first: a Stand-in's is used only for a Metric they hold no Token of their own for.
-  for (const t of [...held].sort((a, b) => Number(Boolean(a.stands_in_for)) - Number(Boolean(b.stands_in_for)))) {
-    if (!tokens.has(t.metric_id) && tokenValid(t, all)) tokens.set(t.metric_id, t.code);
+  // Their own Token first: a Stand-in's is used only for a Metric they hold no Token of their own for, and stand in on for one person.
+  for (const id of new Set(held.map((t) => t.metric_id))) {
+    const token = oneToken(held.filter((t) => t.metric_id === id && tokenValid(t, all)));
+    if (token) tokens.set(id, token.code);
   }
   const elevated = actor.role === "owner" || actor.role === "admin";
   const history = new Set([...tokens.keys()].filter((id) => elevated || visible.get(id)!.owner_id === actor.personId));
@@ -228,10 +229,13 @@ function refusalOf(v: PasteValue, s: Setting): string | null {
   return takesPaste(m);
 }
 
+/** How the refusal for someone not named as a Submitter begins, for a caller that says more about where to add them. */
+export const NOT_NAMED = "You are not named to send values for";
+
 /** The sentence for a Metric the person sees but is not named to send values for. With takesPaste, the one source of
  * the words, for the refusal of a value and for pasteReasons, so they never differ. */
 const notSender = (m: Metric, mayEdit: boolean) =>
-  `You are not named to send values for ${m.name}. ` + (mayEdit ? "Add yourself under Who submits in its settings." : "Ask its owner to add you.");
+  `${NOT_NAMED} ${m.name}. ` + (mayEdit ? "Add yourself under Who submits in its settings." : "Ask its owner to add you.");
 
 /** Whether the person may add themselves under Who submits: an Owner or Admin, or the Metric's own owner (the same
  * people the paste's "record as history" already trusts). Decides only which hint they read; nothing about the Metric
@@ -253,6 +257,9 @@ function takesPaste(m: Metric): string | null {
   }
   return null;
 }
+
+/** The outcome of a value refused before its Metric's rules are asked. */
+const refusedOutcome = (v: PasteValue): PasteOutcome => (v.problem?.reason === "duplicate" ? "duplicate" : v.problem?.reason === "total" ? "skipped" : "refused");
 
 /** The values to judge, in the order they are recorded: per Metric, oldest period first, so the Unusual Value check
  * compares each with the one before as it stands by then. */
@@ -278,7 +285,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
   for (const v of values) {
     const leftOut = c.leaveOut.has(v.place);
     const why = refusalOf(v, s);
-    if (why) byPlace.set(v.place, refusedRow(v, s, why, leftOut, v.problem?.reason === "duplicate" ? "duplicate" : "refused"));
+    if (why) byPlace.set(v.place, refusedRow(v, s, why, leftOut, refusedOutcome(v)));
     else if (leftOut) byPlace.set(v.place, refusedRow(v, s, "Left out.", true));
     else go.push(v);
   }
@@ -389,7 +396,7 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
   for (const v of read.values) {
     const leftOut = c.leaveOut.has(v.place);
     const why = leftOut ? "Left out." : refusalOf(v, s);
-    if (why) rows.set(v.place, refusedRow(v, s, why, leftOut, !leftOut && v.problem?.reason === "duplicate" ? "duplicate" : "refused"));
+    if (why) rows.set(v.place, refusedRow(v, s, why, leftOut, leftOut ? "refused" : refusedOutcome(v)));
     else go.push(v);
   }
   // A visitor of the demo pastes at most 100 values at a time (spec 0051), refused whole before anything is claimed or recorded.

@@ -438,7 +438,7 @@ export type WorkflowStep =
 export type AskingSchedule = { hour: number | null; days: { kind: "every_day" } | { kind: "weekdays" } | { kind: "chosen_weekdays"; days: number[] } | { kind: "every_n_days"; n: number; from: string } | { kind: "month_day"; day: number | "last" } };
 
 /** A Workflow of the key's creator with its steps. */
-export type WorkflowDetail = { id: number; name: string; due_working_days: number; lock_summary: boolean; steps: WorkflowStep[]; asking: AskingSchedule | null; metrics: number; /** The Metrics that use it which the key's creator sees (at most 50). */ used_by: { slug: string; name: string }[]; updated_at: string };
+export type WorkflowDetail = { id: number; name: string; due_working_days: number; lock_summary: boolean; steps: WorkflowStep[]; asking: AskingSchedule | null; metrics: number; /** The Metrics that use it which the key's creator sees (at most 50). */ used_by: { slug: string; name: string }[]; updated_at: string; /** Only in the answer to a change: the Due Date moved to stay after the ask, or falls before it. */ due_note?: string };
 /** A Workflow Template: how many Approvers it asks to be named, in order, and how many steps it has. It names no person. */
 export type WorkflowTemplate = { id: number; name: string; description: string; approvers: number; steps: number };
 /** What running a Workflow now sent; `ran` is false when today's run was done already (nothing was sent). */
@@ -806,7 +806,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
 /** One box of Where used. `unseen`: something the key may not read, with a kind and a count only. */
-export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[] };
+export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[]; note?: string };
 
 /** Where a Metric's numbers come from and everything that uses it: boxes, lines, and the boxes left out of the chart. */
 export type MetricFlow = { nodes: MetricFlowNode[]; edges: { from: string; to: string }[]; more: number; left: MetricFlowNode[]; truncated?: true };
@@ -1337,5 +1337,5 @@ export class Ziffr {
     }
   }
 }
-export * from "./read-tools";
-export * from "./write-tools";
+export * from "./read-tools.js";
+export * from "./write-tools.js";

@@ -13,7 +13,7 @@ import { periodLabel } from "@ziffr/core/periods";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
 import { themeDrawn } from "@ziffr/core/font-sets";
 import { observationDetailsAction } from "@/app/observation-actions";
-import { RecordSheet } from "@/app/metrics/[slug]/record-value";
+import { RecordSheet, forWhomLabel } from "@/app/metrics/[slug]/record-value";
 import { SeriesProvider } from "@/canvas/series-store";
 import { DashboardReader, type ReadDashboard } from "@/components/dashboard-reader";
 import { OpenActionsButton } from "@/components/metric-actions-panel";
@@ -285,7 +285,7 @@ function Awaited({ entries }: { entries: FrontAwaited[] }) {
                   <p className="text-xs text-muted-foreground">{a.asked.length ? `Asked: ${a.asked.join(", ")}` : a.calculated ? "Worked out from other Metrics" : "No one is asked"}</p>
                   <Marks of={a} />
                 </div>
-                {a.offer && <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => setChosen(a.offer)}><Plus aria-hidden /> {recordLabel(a.span)}</Button>}
+                {a.offer && [a.offer, ...(a.offer.also ?? [])].map((o) => <Button key={o.forWhom?.token ?? 0} variant="outline" size="sm" className="max-md:h-11" onClick={() => setChosen(o)}><Plus aria-hidden /> {forWhomLabel(o) ?? recordLabel(a.span)}</Button>)}
               </li>
             ))}
           </ul>

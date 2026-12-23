@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
-import { addItem, attachNumber, createHierarchy, editNumber, setTellLeads, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, setRollUp, type TreeInput } from "@ziffr/ee-hierarchies";
+import { addItem, applySubmitterChange, previewSubmitterChange, type SubmitterRequest, attachNumber, createHierarchy, editNumber, setTellLeads, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, setRollUp, type TreeInput } from "@ziffr/ee-hierarchies";
 
 /** What the file would make, without making anything. */
 export async function previewTree(input: TreeInput) {
@@ -95,5 +95,19 @@ export async function changeItemAccess(input: { hierarchyId: string; itemId: str
     else await giveItemAccess(actor, input);
     revalidatePath(`/hierarchies/${input.hierarchyId}`);
     return { done: true };
+  });
+}
+
+/** How many numbers the change of Submitters would reach, without making it. */
+export async function previewSubmitters(input: SubmitterRequest) {
+  return attempt(async () => previewSubmitterChange(await currentActor(), input));
+}
+
+/** Adds or removes Submitters on an item and everything below it. */
+export async function changeSubmitters(input: SubmitterRequest) {
+  return attempt(async () => {
+    const r = await applySubmitterChange(await currentActor(), input);
+    revalidatePath(`/hierarchies/${String(input.hierarchyId)}`);
+    return r;
   });
 }

@@ -38,10 +38,22 @@ describe("the value file", () => {
     expect(p.rows[2].detail).toContain('no item called "Norway"');
     expect(p.rows[3].detail).toContain("not a number");
     expect(p.empty).toBe(1);
+    // The period and value the one way; a row that could not be read keeps the file's words.
+    expect(p.rows[0]).toMatchObject({ period: "March 2026", value: "100" });
+    expect(p.rows[4].period).toBe("sometime");
     const done = await recordValueFile(owner, { hierarchyId: hierarchy, file, expected: p.expected });
     expect(done.rows.filter((r) => r.outcome === "recorded").map((r) => r.item)).toEqual(["Germany"]);
     const { data } = await db().from("observations").select("metric_id").eq("workspace_id", ws.id).throwOnError();
     expect(data).toHaveLength(1);
+  });
+
+  it("tells someone not named where to be named for many items, by their role", async () => {
+    const hint = async (actor: Actor) => (await previewValueFile(actor, { hierarchyId: hierarchy, file: csv("Group,Revenue,2026-03,20") })).rows[0].detail;
+    expect(await hint(owner)).toContain("use Who submits on the Hierarchy's own page");
+    const group = (await cell("Group")).id;
+    const seller = ws.actor(await ws.person("member"), "member");
+    await db().from("metrics").update({ owner_id: seller.personId }).eq("id", group).throwOnError();
+    expect(await hint(seller)).toContain("An Owner or Admin can add you on many items at once");
   });
 
   it("offers a file with the person's own cells, and shows nothing to someone without access", async () => {

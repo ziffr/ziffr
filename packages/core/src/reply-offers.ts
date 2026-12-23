@@ -38,15 +38,22 @@ export async function valueStamp(ws: string, metricId: number, period: string, r
   return createHash("sha256").update(JSON.stringify([rule, locked, count ?? 0, latest?.id ?? null, latest?.value_sealed ?? String(latest?.value ?? "")])).digest("hex");
 }
 
-/** Keeps the offer made in answer to a reply to this message; it takes the place of any earlier one. Throws when it
+/** The short mark of one offer, carried in the reply address of the mail that made it, so that a mailed "yes" takes
+ * that offer or nothing: the one offer of a message is replaced by a newer one, while the older mail stays answerable. */
+export const offerTag = (o: Pick<StoredOffer, "delivery_id" | "prompt_id" | "note_id" | "value_mark" | "value_stamp">): string =>
+  createHash("sha256").update(JSON.stringify([o.delivery_id, o.prompt_id, o.note_id, o.value_mark, o.value_stamp])).digest("hex").slice(0, 10);
+
+/** Keeps the offer made in answer to a reply to this message; it takes the place of any earlier one. Answers its mark (offerTag). Throws when it
  * cannot be kept, so that nothing is offered that "yes" could not take. */
-export async function keepOffer(ws: string, deliveryId: number, o: { promptId: number; metricId: number; noteId: number | null; value: number; style: NumberStyle; stamp: string }): Promise<void> {
+export async function keepOffer(ws: string, deliveryId: number, o: { promptId: number; metricId: number; noteId: number | null; value: number; style: NumberStyle; stamp: string }): Promise<string> {
   const cipher = await workspaceCipher(ws);
-  const { error } = await db().from("reply_offers").upsert({
+  const row = {
     delivery_id: deliveryId, workspace_id: ws, prompt_id: o.promptId, metric_id: o.metricId, note_id: o.noteId,
     value_mark: o.noteId === null ? cipher.seal(sealedAt(deliveryId), String(o.value)) : cipher.blindIndex(PURPOSE, String(o.value)) ?? plainMark(deliveryId, o.value), number_style: o.style, value_stamp: o.stamp, answer_message_id: null,
-  }, { onConflict: "delivery_id" });
+  };
+  const { error } = await db().from("reply_offers").upsert(row, { onConflict: "delivery_id" });
   if (error) throw new Error("The offer could not be kept.");
+  return offerTag(row);
 }
 
 /** Takes the open offer of a message, which every reply that is read closes: removed in one write, so two replies at

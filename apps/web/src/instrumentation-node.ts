@@ -23,8 +23,9 @@ export async function registerAskZiffrAtStart(): Promise<void> {
 
 /** Gives the open core what a Hierarchy says below a lead's question (spec 0131); without `ee/hierarchies` it is asked as usual. */
 export async function registerHierarchyLeadAtStart(): Promise<void> {
-  const { registerHierarchyLeadQuestion } = await import("@ziffr/ee-hierarchies");
+  const { registerHierarchyLeadQuestion, registerHierarchyWhereUsed } = await import("@ziffr/ee-hierarchies");
   registerHierarchyLeadQuestion();
+  registerHierarchyWhereUsed();
 }
 
 /** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. */

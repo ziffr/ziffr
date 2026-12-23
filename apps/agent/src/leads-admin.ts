@@ -1,7 +1,7 @@
 // Leads of the Sales Agent (spec 0099): the export and the right to be forgotten, as plain functions the two scripts call.
 import type { DatabaseSync } from "node:sqlite";
 
-const COLUMNS = ["id", "ts", "purpose", "email", "email_kind", "mx_checked", "consent_id", "consent_text", "consent_ts", "language", "note"] as const;
+const COLUMNS = ["id", "ts", "purpose", "email", "email_kind", "mx_checked", "consent_id", "consent_text", "consent_ts", "language", "name", "company", "people", "plan", "note"] as const;
 
 /** One CSV field: quoted when needed, and a leading = + - @ is defused so a spreadsheet never runs it as a formula. */
 export function csvField(v: unknown): string {

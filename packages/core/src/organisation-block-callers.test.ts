@@ -34,6 +34,8 @@ const IN_CORE = core([
   "metrics", "metrics-from-file-run",
   // The Setup Reminder mail asks both answers before it sends to a person in a Workspace.
   "onboarding-reminders",
+  // Naming Submitters for a Hierarchy branch acts as the person in this Workspace: a person blocked there is refused.
+  "hierarchy-submitters",
 ]);
 const IN_WORKSPACE = [...IN_CORE, "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */

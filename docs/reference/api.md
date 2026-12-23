@@ -168,7 +168,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
-| `next_due` | object or null | yes | The next day a value is due: the Due Date of the period the Workflow asks for now while that is today or later, else of the next one. null without a Workflow, and for a Derived or Archived Metric. |
+| `next_due` | object or null | yes | The next day a value is due: the first Due Date from today of a period that has no value and ended after the Metric existed, or was asked for. null without a Workflow, and for a Derived or Archived Metric. |
 
 **Errors**
 
@@ -416,7 +416,7 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
-| `next_due` | object or null | yes | The next day a value is due: the Due Date of the period the Workflow asks for now while that is today or later, else of the next one. null without a Workflow, and for a Derived or Archived Metric. |
+| `next_due` | object or null | yes | The next day a value is due: the first Due Date from today of a period that has no value and ended after the Metric existed, or was asked for. null without a Workflow, and for a Derived or Archived Metric. |
 
 **Errors**
 
@@ -543,7 +543,7 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
-| `next_due` | object or null | yes | The next day a value is due: the Due Date of the period the Workflow asks for now while that is today or later, else of the next one. null without a Workflow, and for a Derived or Archived Metric. |
+| `next_due` | object or null | yes | The next day a value is due: the first Due Date from today of a period that has no value and ended after the Metric existed, or was asked for. null without a Workflow, and for a Derived or Archived Metric. |
 
 **Errors**
 
@@ -901,7 +901,7 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | --- | --- | --- | --- |
 | `nodes` | array of object | yes |  |
 | `nodes[].id` | string | yes |  |
-| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
 | `nodes[].column` | integer, 1 to 5 | yes |  |
 | `nodes[].step` | integer | no |  |
 | `nodes[].count` | integer | yes |  |
@@ -914,13 +914,14 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | `nodes[].link.slug` | string | no |  |
 | `nodes[].hidden` | boolean | no |  |
 | `nodes[].widgets` | array of string | no |  |
+| `nodes[].note` | string | no | Where it stands in a Hierarchy. For the Hierarchy kinds, link.id is the Hierarchy Item and link.slug the Hierarchy Number. |
 | `edges` | array of object | yes |  |
 | `edges[].from` | string | yes |  |
 | `edges[].to` | string | yes |  |
 | `more` | integer | yes |  |
 | `left` | array of object | yes |  |
 | `left[].id` | string | yes |  |
-| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
 | `left[].column` | integer, 1 to 5 | yes |  |
 | `left[].step` | integer | no |  |
 | `left[].count` | integer | yes |  |
@@ -933,6 +934,7 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | `left[].link.slug` | string | no |  |
 | `left[].hidden` | boolean | no |  |
 | `left[].widgets` | array of string | no |  |
+| `left[].note` | string | no | Where it stands in a Hierarchy. For the Hierarchy kinds, link.id is the Hierarchy Item and link.slug the Hierarchy Number. |
 | `truncated` | boolean | no |  |
 
 **Errors**
@@ -2296,6 +2298,7 @@ Makes a Workflow owned by the key's creator, through the same function as the Wo
 | `used_by[].slug` | string | yes |  |
 | `used_by[].name` | string | yes |  |
 | `updated_at` | string | yes |  |
+| `due_note` | string | no | Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it. |
 
 **Errors**
 
@@ -2334,6 +2337,7 @@ A Workflow the key's creator owns, with its Due Date and steps, to change it wit
 | `used_by[].slug` | string | yes |  |
 | `used_by[].name` | string | yes |  |
 | `updated_at` | string | yes |  |
+| `due_note` | string | no | Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it. |
 
 **Errors**
 
@@ -2381,6 +2385,7 @@ Changes the name, Due Date or steps of a Workflow the creator owns; parts left o
 | `used_by[].slug` | string | yes |  |
 | `used_by[].name` | string | yes |  |
 | `updated_at` | string | yes |  |
+| `due_note` | string | no | Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it. |
 
 **Errors**
 
@@ -2475,6 +2480,7 @@ Makes a Workflow owned by the key's creator from a Workflow Template, through th
 | `used_by[].slug` | string | yes |  |
 | `used_by[].name` | string | yes |  |
 | `updated_at` | string | yes |  |
+| `due_note` | string | no | Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it. |
 
 **Errors**
 

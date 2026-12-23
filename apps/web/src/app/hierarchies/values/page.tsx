@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { FormPage } from "@/components/page-templates";
 import { isDemo } from "@/lib/auth";
 import { currentActor } from "@/lib/viewer";
-import { itemsToOpen } from "@ziffr/ee-hierarchies";
+import { itemsToOpen, mayUseHierarchies } from "@ziffr/ee-hierarchies";
 import { ValueFileScreen } from "./screen";
 
 export default async function HierarchyValuesPage({ searchParams }: { searchParams: Promise<{ h?: string }> }) {
@@ -15,7 +15,7 @@ export default async function HierarchyValuesPage({ searchParams }: { searchPara
   if (!hierarchy) notFound();
   return (
     <FormPage title="Send values from a file" keepOnPhone sub={hierarchy.name}>
-      <ValueFileScreen hierarchyId={hierarchy.hierarchyId} />
+      <ValueFileScreen hierarchyId={hierarchy.hierarchyId} canName={mayUseHierarchies(actor)} />
     </FormPage>
   );
 }

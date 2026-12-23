@@ -15,7 +15,7 @@ import { db } from "./db";
 import { workspaceClosed } from "./workspace-closed";
 import { channelWord, track } from "./analytics";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
-import { formatValue, SOURCE_LABEL } from "./format";
+import { formatExact, SOURCE_LABEL } from "./format";
 import { HELD_WORDS, afterRecording, holdBeforeCorrection, judgeCorrected, releaseAfterRefusedCorrection } from "./range-hold";
 import { answeredMeanwhile, LINK_PERIOD_REFUSED } from "./form-link-rules";
 import { figuresMentioned } from "./capture-reading";
@@ -31,7 +31,7 @@ import { addUp } from "./adding-up";
 import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
 import { parseBreakdown } from "./parse";
 import { peopleOf, recogniseSender, type ContactRow } from "./people";
-import { tokenValid } from "./tokens";
+import { oneToken, tokenValid } from "./tokens";
 import { Forbidden, type Actor } from "./actor";
 import { deliver } from "./deliveries";
 import { markLeftOut, onValue, waitsForWorkflow } from "./workflow-engine";
@@ -323,14 +323,14 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     // rightly when it says that is not one of its periods.
     // A period picked on the form holds like a Prompt's: words naming another one record nothing.
     const answer = input.unread ?? readAnswer(input.text, { style, today: parseISO(today), period: metric.period, yearStart: workspaceYearStart, promptPeriod: form.asked, latestPeriod: latestPeriodTaken(metric, current), ...reading });
-    if (!answer.ok) return log({ ...base, ok: false, ...unread(byLink, answer, metric, workspaceYearStart, form.asked ?? current, input.source === "web_form" ? style : null, form.picked) });
+    if (!answer.ok) return log({ ...base, ok: false, ...unread(byLink, answer, metric, workspaceYearStart, form.asked ?? current, input.source === "web_form" ? style : null, form.picked, style) });
     value = answer.value;
     period = answer.period;
   }
   const may = await periodStage({ value, hasBreakdown: breakdown !== null, byLink, preview, ws: workspaceId, metric, token, period, current, yearStart: ys });
   if ("refused" in may) return log({ ...base, ok: false, ...may.refused });
   // The reply writes values the way the workspace does, so a misreading shows at once.
-  const fv = (v: number) => formatValue(metric, v, style);
+  const fv = (v: number) => formatExact(metric, v, style);
   // A value for a period that has not begun is a forecast (spec 0131): kept in its own table, never judged, and nothing
   // that follows an actual value happens for it.
   const forecast = period > current;
@@ -404,7 +404,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
-  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.` });
+  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.`, second: secondWords(result.outcome, { value, before, after: Number(data.after), fv, hideEarlier }) });
   const closeFilled = async () => {
   // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
   // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
@@ -472,16 +472,22 @@ async function chooseToken(input: SubmissionInput, ws: string, sender: Profile, 
     // never by one that stands in for someone, which would record the answer as that person's.
     const forMetric = candidates.filter((t) => t.metric_id === prompt.metric_id);
     const token = forMetric.find((t) => (t.stands_in_for ?? null) === (prompt.stands_in_for ?? null));
-    if (!token) return { refused: { metricId: prompt.metric_id, outcome: "rejected_no_token", detail: `${sender.name} has no Token for ${metricById[prompt.metric_id]?.name ?? "that metric"}.` } };
+    if (!token) return { refused: { metricId: prompt.metric_id, outcome: "rejected_no_token", detail: `${sender.name} has no Token for that metric.` } };
     return { token, prompt, how: "reply to a Prompt" };
   }
   // Only among the sender's own Tokens: a Metric counts when the message holds its name or one of its Other Names, as a
   // value sent unasked is matched (capture-reading.ts). Part of a name is no match: with several Tokens it is asked about.
-  const mine = candidates.map((token) => ({ token, name: metricById[token.metric_id]?.name ?? "", otherNames: otherNames.get(token.metric_id) ?? [] }));
-  const named = figuresMentioned(input.text, mine).map((f) => f.token);
-  if (named.length === 1) return { token: named[0], prompt: null, how: "metric named in the message" };
-  if (candidates.length === 1) return { token: candidates[0], prompt: null, how: viaWords(input.source, pasted, isFeed) };
-  const names = candidates.map((t) => metricById[t.metric_id]?.name).join(", ");
+  // One entry a Metric: their own Token before one that stands in for someone, so their own value stays their own.
+  const byMetric = [...new Set(candidates.map((t) => t.metric_id))].map((id) => { const held = candidates.filter((t) => t.metric_id === id); return { id, token: oneToken(held) }; });
+  const mine = byMetric.map(({ id, token }) => ({ token, id, name: metricById[id]?.name ?? "", otherNames: otherNames.get(id) ?? [] }));
+  const named = figuresMentioned(input.text, mine);
+  const one = named.length === 1 ? named[0] : byMetric.length === 1 ? mine[0] : undefined;
+  if (one) {
+    // Standing in for several people on it, with nothing saying which: never guessed.
+    if (!one.token) return { refused: { metricId: one.id, outcome: "rejected_ambiguous", detail: `${sender.name} stands in for more than one person on ${one.name}. Reply to the request for the one you mean, or use its link.` } };
+    return { token: one.token, prompt: null, how: named.length === 1 ? "metric named in the message" : viaWords(input.source, pasted, isFeed) };
+  }
+  const names = byMetric.map(({ id }) => metricById[id]?.name).join(", ");
   return { refused: { outcome: "rejected_ambiguous", detail: `${sender.name} has Tokens for ${names}. Reply to a Prompt or name the metric.` } };
 }
 
@@ -492,7 +498,7 @@ async function tokenFor(captured: Captured | undefined, ...rest: Parameters<type
   if (!captured) return chooseToken(...rest);
   const [, , sender, candidates] = rest;
   const mine = candidates.filter((t) => t.metric_id === captured.metricId);
-  const token = mine.find((t) => !t.stands_in_for) ?? mine[0];
+  const token = oneToken(mine);
   if (!token) return { refused: { outcome: "rejected_no_token", detail: `${sender.name} has no Token for that metric.` } };
   captured.standIn = Boolean(token.stands_in_for);
   return { token, prompt: null, how: "metric named in the message" };
@@ -516,6 +522,17 @@ export async function guestMayNotSeeEarlier(ws: string, metricId: number, period
 /** Whether the answer must not name what stood in the period: a Guest's unvouched number, or a cell its sender does not see. */
 async function earlierStaysUnsaid(ws: string, metric: Metric, period: string, filled: Filled | null, senderId: string): Promise<boolean> {
   return (await guestMayNotSeeEarlier(ws, metric.id, period, [filled, senderId])) || (await cellValueHidden(ws, metric, filled?.by ?? senderId));
+}
+
+// What became of the earlier and the new number where the request had its answer already (prompt-ways.ts). A held
+// period's earlier number is not named.
+function secondWords(outcome: string, c: { value: number; before: number | null; after: number; fv: (v: number) => string; hideEarlier?: boolean }): string {
+  const before = c.before === null || c.hideEarlier ? null : c.fv(c.before);
+  const value = c.fv(c.value);
+  if (outcome === "overwritten") return before === null ? `${value} has replaced the earlier number.` : `${value} has replaced the earlier ${before}.`;
+  if (outcome === "added") return before === null ? `${value} was added to the earlier number.` : `${value} was added to the earlier ${before}, so the total is now ${c.fv(c.after)}.`;
+  if (outcome === "kept_both") return `the earlier number and ${value} are both kept.`;
+  return `${value} is recorded now.`;
 }
 
 /** What a recording answers the sender, in words (the intake's reply). */
@@ -790,13 +807,13 @@ function numberExample(style: NumberStyle): string {
 
 /** Why an answer recorded nothing, as an outcome and a reply that asks back, naming what was found (spec 0022:
  * a wrong number recorded quietly is worse than a question). */
-function askBack(a: Exclude<AnswerReading, { ok: true }>, metric: Metric, yearStart: YearStart, fallback: string, formStyle: NumberStyle | null, picked: boolean): { outcome: string; detail: string } {
+function askBack(a: Exclude<AnswerReading, { ok: true }>, metric: Metric, yearStart: YearStart, fallback: string, formStyle: NumberStyle | null, picked: boolean, style: NumberStyle): { outcome: string; detail: string } {
   const label = (start: string, span: Span) => midSentence(periodLabel(start, span, yearStart));
   const forNow = label(fallback, metric.period);
   switch (a.reason) {
     case "no_number":
       // The form link shows this at its field, so it says how to fix it; a chat reply speaks of the message.
-      return { outcome: "rejected_no_value", detail: formStyle ? `Type a number, such as ${numberExample(formStyle)}.` : "I couldn't find a number in your reply. Answer with just the number, for example 12.5." };
+      return { outcome: "rejected_no_value", detail: formStyle ? `Type a number, such as ${numberExample(formStyle)}.` : `I couldn't find a number in your reply. Answer with just the number, for example 12${NUMBER_STYLE_MARKS[style].decimal}5.` };
     case "unclear_number":
       return { outcome: "rejected_no_value", detail: `Nothing was recorded. Did you mean ${a.shown}? Send the number alone to record it.` };
     case "unreadable_number":

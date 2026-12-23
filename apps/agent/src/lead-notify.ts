@@ -6,15 +6,15 @@ import type { DatabaseSync } from "node:sqlite";
 import { OWNER_MAIL_NAME, mailSender, oneLine, type MailTransport } from "./lead-digest.ts";
 import { logoAttachment } from "./booking-mail.ts";
 import { MAX_NOTE_CHARS } from "./leads.ts";
-import { instantHtml } from "./owner-mail-html.ts";
+import { contactHtml, instantHtml } from "./owner-mail-html.ts";
 import { runBurnAlerts, type SpendSettings } from "./spend.ts";
 
 /** How the notifier behaves: the flood limit per rolling hour. */
-export interface NotifyConfig { from: string; fromName?: string; to: string; maxPerHour: number; /** When set, every pass also checks for fast spending and mails the owner (spend.ts). */ spend?: SpendSettings }
+export interface NotifyConfig { from: string; fromName?: string; to: string; maxPerHour: number; /** Where contact-form messages go (default sales@ziffr.net). */ salesTo?: string; /** When set, every pass also checks for fast spending and mails the owner (spend.ts). */ spend?: SpendSettings }
 
 const HOUR = 3_600_000;
 
-interface Row { id: number; ts: number; purpose: string; email: string; email_kind: string | null; consent_id: string | null; consent_ts: number | null; note: string; language: string | null }
+interface Row { id: number; ts: number; purpose: string; email: string; email_kind: string | null; consent_id: string | null; consent_ts: number | null; note: string; language: string | null; name?: string | null; company?: string | null; people?: string | null; plan?: string | null }
 
 /** The domain of an address reduced to safe subject characters; "unknown" when nothing usable is left (no header injection possible). */
 export function subjectDomain(email: string): string {
@@ -23,6 +23,18 @@ export function subjectDomain(email: string): string {
 }
 
 const stamp = (ms: number): string => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+
+/** The mail to sales for one contact-form message; replying to it answers the sender. */
+function renderContact(r: Row): { subject: string; text: string; html: string } {
+  const c = { name: oneLine(r.name, 100), company: oneLine(r.company, 100), email: oneLine(r.email, 254), people: oneLine(r.people, 20), plan: oneLine(r.plan, 20), message: oneLine(r.note, 1000), when: stamp(r.ts) };
+  const out = ["Hello,", "", `someone asked about ${c.plan ? `the ${c.plan} plan` : "a plan"} on ziffr.net.`, "", `Name: ${c.name}`, `Company: ${c.company}`, `Email: ${c.email}`];
+  if (c.plan) out.push(`Plan: ${c.plan}`);
+  if (c.people) out.push(`People: ${c.people}`);
+  out.push(`Sent at: ${c.when}`);
+  if (c.message) out.push(`Message: ${c.message}`);
+  out.push("", "Reply to this mail to answer them.", "", "To delete everything about this address: pnpm --filter @ziffr/agent leads:forget <the address above>");
+  return { subject: `${c.plan || "Plan"} enquiry: ${subjectDomain(r.email)}`, text: out.join("\n") + "\n", html: contactHtml(c) };
+}
 
 /** The subject and plain-text body for one lead. */
 export function renderInstant(r: Row): { subject: string; text: string; html: string } {
@@ -57,14 +69,35 @@ export function releaseStaleClaims(db: DatabaseSync, nowMs: number): number {
  * good send the claim stays: one missed mark is better than a duplicate mail. */
 export function createNotifier(db: DatabaseSync, transport: MailTransport, cfg: NotifyConfig): { tick(nowMs: number): Promise<NotifyResult> } {
   let lastMore: number | null = null, started = false;
+  /** Mails contact-form messages to sales, with an hourly limit of their own. Over the limit they wait (never skipped); one that
+   * cannot be sent is left for a retry and does not stop the others. */
+  async function mailSales(nowMs: number, res: NotifyResult): Promise<void> {
+    const used = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE purpose = 'business' AND instant_state IN ('sending','sent','retry') AND instant_at > ?").get(nowMs - HOUR) as { n: number }).n);
+    // Never tried first, so a message the mail server keeps refusing cannot hold back newer ones.
+    const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, consent_ts, note, language, name, company, people, plan FROM leads WHERE purpose = 'business' AND (instant_at IS NULL OR instant_state = 'retry') ORDER BY instant_at IS NOT NULL, instant_at, id LIMIT ?")
+      .all(Math.max(0, cfg.maxPerHour - used)) as unknown as Row[];
+    for (const r of rows) {
+      try {
+        if (Number(db.prepare("UPDATE leads SET instant_at = ?, instant_state = 'sending' WHERE id = ? AND (instant_at IS NULL OR instant_state = 'retry')").run(nowMs, r.id).changes) !== 1) continue;
+        const { subject, text, html } = renderContact(r);
+        const mail = { from: mailSender(cfg.from, cfg.fromName, OWNER_MAIL_NAME), to: cfg.salesTo ?? "sales@ziffr.net", subject, text, html, attachments: [logoAttachment()] };
+        // A refused Reply-To must not hold the enquiry back for good: then it goes without one (the address is in the text).
+        try { await transport.sendMail({ ...mail, replyTo: r.email }).catch(() => transport.sendMail(mail)); }
+        catch (e) { db.prepare("UPDATE leads SET instant_state = 'retry' WHERE id = ? AND instant_state = 'sending'").run(r.id); throw e; }
+        res.sent++;
+        db.prepare("UPDATE leads SET instant_state = 'sent' WHERE id = ?").run(r.id);
+      } catch { res.failed = true; }
+    }
+  }
   return {
     async tick(nowMs) {
       const res: NotifyResult = { sent: 0, skipped: 0, failed: false };
       if (!started) { started = true; try { releaseStaleClaims(db, nowMs); } catch { /* retried by the next start */ } }
       if (cfg.spend) { try { await runBurnAlerts(db, transport, cfg, cfg.spend, nowMs); } catch { res.failed = true; } }
-      const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, consent_ts, note, language FROM leads WHERE instant_at IS NULL OR instant_state = 'retry' ORDER BY id LIMIT 500").all() as unknown as Row[];
+      const rows = db.prepare("SELECT id, ts, purpose, email, email_kind, consent_id, consent_ts, note, language, name, company, people FROM leads WHERE purpose != 'business' AND (instant_at IS NULL OR instant_state = 'retry') ORDER BY id LIMIT 500").all() as unknown as Row[];
+      await mailSales(nowMs, res);
       if (!rows.length) return res;
-      const used = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE instant_state IN ('sending','sent','retry') AND instant_at > ?").get(nowMs - HOUR) as { n: number }).n);
+      const used = Number((db.prepare("SELECT COUNT(*) AS n FROM leads WHERE purpose != 'business' AND instant_state IN ('sending','sent','retry') AND instant_at > ?").get(nowMs - HOUR) as { n: number }).n);
       const claim = db.prepare("UPDATE leads SET instant_at = ?, instant_state = 'sending' WHERE id = ? AND (instant_at IS NULL OR instant_state = 'retry')");
       const mark = db.prepare("UPDATE leads SET instant_at = ?, instant_state = ? WHERE id = ? AND (instant_at IS NULL OR instant_state IN ('retry','sending'))");
       const room = Math.max(0, cfg.maxPerHour - used);

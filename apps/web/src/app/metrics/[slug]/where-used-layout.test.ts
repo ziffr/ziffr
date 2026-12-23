@@ -1,6 +1,6 @@
 import type { FlowNode, MetricFlow } from "@ziffr/core/metric-flow";
 import { describe, expect, it } from "vitest";
-import { boxHeight, boxText, drawing, hrefFor, leftWords, listSections, SIZE, visibleNodes } from "./where-used-layout";
+import { boxHeight, boxText, drawing, hrefFor, leftWords, listSections, showsWhole, SIZE, visibleNodes } from "./where-used-layout";
 
 const node = (id: string, column: FlowNode["column"], more: Partial<FlowNode> = {}): FlowNode => ({ id, kind: "metric", column, count: 1, name: id, ...more });
 const flow: MetricFlow = {
@@ -58,5 +58,24 @@ describe("a box that shows its whole second line", () => {
     expect(boxHeight(grey)).toBe(SIZE.box);
     expect(boxHeight(named)).toBeGreaterThan(SIZE.box);
     expect(drawing({ nodes: [named], edges: [], more: 0, left: [] }, new Set()).boxes[0].height).toBe(boxHeight(named));
+  });
+});
+
+describe("Hierarchy boxes (spec 0131)", () => {
+  const id = "3b2f0c1a-0000-4000-8000-000000000001";
+  const node: FlowNode = { id: "n2", kind: "added-up", column: 3, step: 2, count: 1, name: "Group, Revenue", link: { id, slug: "num-1" }, note: "Added up", figure: { value: 1234.5, period: "November 2026", unit: "EUR", unit_position: "before", decimals: 0 } };
+
+  it("writes the figure with its period and the note, never the kind", () => {
+    const { title, detail } = boxText(node);
+    expect(title).toBe("Group, Revenue");
+    expect(detail).toBe("EUR1,235, November 2026 · Added up");
+  });
+
+  it("opens the item's page for that number", () => {
+    expect(hrefFor(node, "x")).toBe(`/hierarchies/items/${id}?number=num-1`);
+  });
+
+  it("gives a box with a note room for all of it", () => {
+    expect(showsWhole(node)).toBe(true);
   });
 });

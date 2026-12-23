@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts, ee/hierarchies/src/value-file.ts, ee/hierarchies/src/sums.ts, ee/hierarchies/src/lead.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
+<!-- covers: ee/hierarchies/src/**; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
@@ -59,7 +59,19 @@ For many cells at once, open **Hierarchies** and choose **Send values from a fil
 3. Read the preview. Each row says what it would do, or why not: the item or number is not known, the item takes no such number, you are not named to send it, the period is locked or not a period.
 4. Choose **Record**. Approval, locked periods and notes work as they do for any value.
 
-Only Submitters send values, Owners and Admins included: to upload for a cell, first add yourself under **Who submits** on each such cell. An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.
+Only Submitters send values, Owners and Admins included: to upload for a cell, first add yourself, for many items at once, as described in [Name Submitters for many items](#name-submitters-for-many-items) (or under **Who submits** on a single cell). An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.
+
+## Name Submitters for many items
+
+Only Submitters send values, so a new Hierarchy has nobody who can. Owners and Admins name them for many items at once: open the Hierarchy and go to **Who submits**.
+
+1. Choose **Add people** or **Remove people**.
+2. Choose an item. The change covers it and everything below it, as the Hierarchy stands today.
+3. Choose one number, or **All numbers**.
+4. Pick up to 20 people: Members, Guests or Contacts, yourself included.
+5. Press **Preview** to see how many numbers change, then confirm.
+
+Nothing is sent to anyone when you do this: no first request goes out, as it would when you add a Submitter to a single Metric. Removing someone works as it does there: their form links stop, messages still waiting to go out to them are not sent, and the values they sent stay. Each change is in the Audit Log. Items added or moved under the item later are not covered until you run it again. Adding needs a paid plan; removing does not.
 
 ## Choose which figure counts above
 
@@ -96,7 +108,7 @@ While figures are still missing, press the count, such as **231 of 250**. The li
 
 ## Read it from a program or an assistant
 
-An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr over MCP does the same with `list_hierarchies` and `get_hierarchy_item`. These two lookups are there in MCP and the API only: Ask Ziffr in the app and in chat apps cannot look up Hierarchies yet.
+An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr over MCP does the same with `list_hierarchies` and `get_hierarchy_item`. Ask Ziffr has the same two lookups, in the chat apps and in the Practice Inbox, on a Workspace where it answers open questions ([Ask Ziffr in chat](04-connecting.md#ask-ziffr-in-chat)). Ask, for example, "how is DACH doing this month?" or "what is below Sales in March?". You get one line per item with the added-up figure and how many are in, the item's own figure, its Target and the gap, with the same numbers as on the Hierarchy page. A sum that is not complete says so. It answers from your access only: what you may not see is not named and not counted into what you are told.
 
 ## Ask a lead for their number
 

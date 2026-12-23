@@ -102,3 +102,10 @@ export function treeIn<I extends { id: string; name: string }>(tree: { items: I[
     byName.filter((i) => parents.get(i.id) === parent).flatMap((item) => [{ item, level }, ...under(item.id, level + 1)]);
   return under(null, 1);
 }
+
+/** Access grants in the order of the items (`itemIds` in tree order; any other item after them), then by name. */
+export function inTreeOrder<G extends { itemId: string }>(grants: G[], itemIds: string[], nameOf: (grant: G) => string): G[] {
+  const at = new Map(itemIds.map((id, i) => [id, i]));
+  const place = (g: G) => at.get(g.itemId) ?? itemIds.length;
+  return [...grants].sort((a, b) => place(a) - place(b) || nameOf(a).localeCompare(nameOf(b)));
+}

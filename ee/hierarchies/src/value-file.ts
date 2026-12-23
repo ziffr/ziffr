@@ -11,7 +11,7 @@ import { refuseInDemo } from "@ziffr/core/demo";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { otherNameKey } from "@ziffr/core/other-names";
 import { PASTE_LIMITS, readPeriodCell, splitDelimited } from "@ziffr/core/paste-reader";
-import { previewValues, recordPastedValues, type PasteOutcome, type PasteRow } from "@ziffr/core/paste-values";
+import { NOT_NAMED, previewValues, recordPastedValues, type PasteOutcome, type PasteRow } from "@ziffr/core/paste-values";
 import { periodStart, shiftPeriod, type Span } from "@ziffr/core/periods";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
@@ -24,8 +24,9 @@ export const VALUE_FILE_COLUMNS = ["Item", "Number", "Period", "Value"] as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HIERARCHY_NOT_FOUND = "That Hierarchy was not found.";
 
-/** One row of the file with what it does: `line` as a spreadsheet counts it, the file's own words, and either the
- * outcome of the value or why it is refused. */
+/** One row of the file with what it does: `line` as a spreadsheet counts it, and either the outcome of the value or why
+ * it is refused. The period and value are written as Ziffr writes them, or in the file's own words where the row could
+ * not be read. */
 export type ValueFileRow = {
   line: number;
   item: string;
@@ -126,8 +127,17 @@ async function resolve(actor: Actor, input: unknown) {
 /** The line of the file a row of the paste came from: the paste has one row per found row, in the same order. */
 const rowAt = (found: { row: ValueFileRow }[], place: string) => found[Number(place.replace(/^[A-Z]+/, "")) - 1];
 
-function report(resolved: Awaited<ReturnType<typeof resolve>>, pasted: PasteRow[]): ValueFileReport {
-  const done = pasted.map((p): ValueFileRow => ({ ...rowAt(resolved.found, p.place).row, outcome: p.outcome, detail: p.detail, approval: p.approval !== null }));
+/** A refusal for not being named, saying where to be named for many items at once. */
+const whereToBeNamed = (actor: Actor, detail: string) => {
+  if (!detail.startsWith(NOT_NAMED)) return detail;
+  const hint = actor.role === "owner" || actor.role === "admin"
+    ? "To add yourself on many items at once, use Who submits on the Hierarchy's own page."
+    : "An Owner or Admin can add you on many items at once on the Hierarchy's page.";
+  return `${detail} ${hint}`;
+};
+
+function report(actor: Actor, resolved: Awaited<ReturnType<typeof resolve>>, pasted: PasteRow[]): ValueFileReport {
+  const done = pasted.map((p): ValueFileRow => ({ ...rowAt(resolved.found, p.place).row, period: p.periodLabel ?? rowAt(resolved.found, p.place).row.period, value: p.valueText ?? rowAt(resolved.found, p.place).row.value, outcome: p.outcome, detail: whereToBeNamed(actor, p.detail), approval: p.approval !== null }));
   return {
     rows: [...resolved.refused, ...done].sort((a, b) => a.line - b.line),
     empty: resolved.empty,
@@ -138,19 +148,19 @@ function report(resolved: Awaited<ReturnType<typeof resolve>>, pasted: PasteRow[
 /** What each row of the file would do, without recording anything. */
 export async function previewValueFile(actor: Actor, input: { hierarchyId: string; file: string }): Promise<ValueFileReport> {
   const r = await resolve(actor, input);
-  if (!r.found.length) return report(r, []);
+  if (!r.found.length) return report(actor, r, []);
   const p = await previewValues(actor, { text: r.text, layout: "long" });
   if (!p.ok) throw new Refused(p.detail);
-  return report(r, p.rows);
+  return report(actor, r, p.rows);
 }
 
 /** Records the file's rows that can be, each as a paste would, and says what became of every row. */
 export async function recordValueFile(actor: Actor, input: { hierarchyId: string; file: string; expected?: Record<string, string> }): Promise<ValueFileReport> {
   const r = await resolve(actor, input);
-  if (!r.found.length) return report(r, []);
+  if (!r.found.length) return report(actor, r, []);
   const p = await recordPastedValues(actor, { text: r.text, layout: "long", expected: input.expected });
   if (!p.ok) throw new Refused(p.detail);
-  return report(r, p.rows);
+  return report(actor, r, p.rows);
 }
 
 /** A file to fill in: a row for each cell the person submits values for, with the period that last ended and no value. */

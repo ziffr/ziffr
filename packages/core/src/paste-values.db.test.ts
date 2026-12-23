@@ -69,6 +69,15 @@ describe("whose Metrics", () => {
     expect(await valuesOf(seen.id)).toEqual([]);
   });
 
+  it("skips a totals row and lists an unreadable one, recording the rest", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara, { name: "Revenue" }); await w.token(m.id, sara);
+    const text = `Revenue\t${cell(ago(2))}\t10\nRevenue\tsoon\t11\nRevenue\t${cell(ago(1))}\t12\nSumme\t\t33`;
+    const done = ok(await recordPastedValues(w.actor(sara), { text }, quiet()));
+    expect(done.rows.map((r) => r.outcome)).toEqual(["recorded", "refused", "recorded", "skipped"]);
+    expect((await valuesOf(m.id)).map((v) => v.value)).toEqual([10, 12]);
+  });
+
   it("marks each pasted value in the intake log with the cell's text, the sender and the value it became", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const m = await w.metric(sara, { name: "Revenue", unit: "€", format: "currency" }); await w.token(m.id, sara);

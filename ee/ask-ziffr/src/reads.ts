@@ -10,8 +10,11 @@ import { listWorkflowNames, periodTimeline, workflowPeriods } from "@ziffr/core/
 import { schedule } from "@ziffr/core/schedule";
 import { findMetrics } from "@ziffr/core/search";
 import { periodStart, shiftPeriod } from "@ziffr/core/periods";
+import { numberStyleOf } from "@ziffr/core/workspace-settings";
+import { readHierarchiesWithKey, readItemWithKey } from "@ziffr/ee-hierarchies";
+import { itemLine, safeName } from "./hierarchy-lines";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
-import { giveResult, MAX_VALUES, noteTakeaway, OutOfTime, READ_TOOLS, type Budget, type Facts, type MetricFact, type RunTool } from "./tools";
+import { giveResult, MAX_VALUES, noteLine, noteTakeaway, OutOfTime, READ_TOOLS, type Budget, type Facts, type MetricFact, type RunTool } from "./tools";
 
 /** The most pages of values one get_metric reads, and the time kept free at the end of the question (the cap is checked between pages and between tools). */
 const MAX_PAGES = 20;
@@ -20,6 +23,10 @@ const TIME_KEPT_MS = 1_000;
 const NOT_FOUND = { error: "That Metric was not found." };
 const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The most items one Hierarchy read names, and the most characters its rows may take (a tool result is cut at 6,000). */
+const MAX_ITEMS = 40;
+const MAX_ROWS = 15;
+const ROWS_MAX_CHARS = 4_500;
 
 /** The actor the reads run as: the asker, holding the scope to read and no other, so a function that changes data refuses it. */
 const readerOf = (actor: Actor): KeyActor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, key: { id: "ask-ziffr", scopes: ["metrics:read"] } });
@@ -123,6 +130,41 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       const r = await listAnalysesWithKey(ka, slugs);
       for (const sl of slugs) facts.touched.add(sl);
       return { methods: r.groups.flatMap((g) => g.methods).slice(0, 20).map((m) => ({ id: m.id, name: text(m.name, 120), sentence: text(m.sentence, 200), fits: m.fit, slots: Object.keys(m.slots ?? {}), business_plan: m.plan === "Business" })) };
+    }
+    case "list_hierarchies": {
+      // Names of items and Hierarchies cannot be checked again by Metric id when a later turn reads memory: not remembered.
+      facts.unknown = true;
+      let left = MAX_ITEMS;
+      let more = false;
+      const hierarchies = (await readHierarchiesWithKey(ka)).slice(0, 10).map((h) => {
+        const items = h.items.slice(0, left);
+        left -= items.length;
+        if (items.length < h.items.length) more = true;
+        return { name: safeName(h.name), items: items.map((i) => ({ item_id: i.id, name: safeName(i.name) })) };
+      });
+      return { hierarchies, more };
+    }
+    case "get_hierarchy_item": {
+      facts.unknown = true;
+      // What may be seen is decided by `readItemWithKey` alone, as for the API and MCP: an item out of sight is not found.
+      const t = await readItemWithKey(ka, { itemId: text(input.item_id, 64), numberId: text(input.number, 64) || undefined, period: text(input.period, 10) || undefined });
+      const hierarchy = { name: safeName(t.hierarchy.name) };
+      if (!t.number || !t.period) return { hierarchy, item: safeName(t.item.name), note: "There is no number of this Hierarchy you may see here." };
+      const style = await numberStyleOf(ka.workspaceId);
+      const rows: { item_id: string; ref: string; line: string; metric: string | null; has_below: boolean }[] = [];
+      let chars = 0;
+      for (const row of [t.item, ...t.below]) {
+        const line = itemLine(row, t.number, t.period.start, t.yearStart, style);
+        chars += line.en.length + 120;
+        if (rows.length > MAX_ROWS || chars > ROWS_MAX_CHARS) break;
+        rows.push({ item_id: row.itemId, ref: noteLine(facts, line.en, line.de), line: line.en, metric: row.slug, has_below: row.hasBelow });
+      }
+      const left = t.below.length + 1 - rows.length;
+      const more = left > 0 ? noteLine(facts, `There are ${left} more items below ${safeName(t.item.name)} that are not shown here; open the Hierarchy in Ziffr.`, `Unter ${safeName(t.item.name)} gibt es ${left} weitere Einträge, die hier fehlen; öffne die Hierarchie in Ziffr.`) : undefined;
+      return {
+        how: "Ziffr wrote each `line`. Show the ones that answer with {{takeaway:REF}} or as takeaway items of give_answer; never retype their figures. The first row is the item itself, the others are directly below it.",
+        hierarchy, numbers: t.numbers.slice(0, 10).map((n) => ({ id: n.id, name: safeName(n.name) })), rows, ...(more ? { not_shown: more } : {}),
+      };
     }
     case "run_analysis": {
       const slotsIn = input.slots && typeof input.slots === "object" && !Array.isArray(input.slots) ? (input.slots as Record<string, unknown>) : {};

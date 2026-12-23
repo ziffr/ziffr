@@ -85,7 +85,7 @@ export const MetricDetail = MetricDescription.extend({
   next_due: z.object({
     date: z.string().describe("The Due Date, YYYY-MM-DD, in the workspace's calendar."),
     period: z.string().describe("The first day of the period the value is for, YYYY-MM-DD."),
-  }).nullable().describe("The next day a value is due: the Due Date of the period the Workflow asks for now while that is today or later, else of the next one. null without a Workflow, and for a Derived or Archived Metric."),
+  }).nullable().describe("The next day a value is due: the first Due Date from today of a period that has no value and ended after the Metric existed, or was asked for. null without a Workflow, and for a Derived or Archived Metric."),
 });
 
 /** One page of a list; `next` is the cursor for the following page, null on the last. */
@@ -1132,6 +1132,7 @@ export const ApiWorkflowDetail = z.object({
   metrics: z.number().int().describe("How many Metrics use it."),
   used_by: z.array(z.object({ slug: z.string(), name: z.string() })).describe("The Metrics of those that use it which the key's creator sees, at most 50: a change to the Workflow applies to all of them, to the ones they do not see too."),
   updated_at: z.string(),
+  due_note: z.string().optional().describe("Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it."),
 });
 
 /** POST /workflows takes this. */
@@ -1525,10 +1526,11 @@ export const HeadsUpList = z.object({
 
 /** A box of Where used (spec 0120). One the key may not read is `unseen`: a kind and a count, no name, id or link. */
 const MetricFlowNode = z.object({
-  id: z.string(), kind: z.enum(["metric", "asked", "connection", "feed", "import", "access-key", "workflow", "dashboard", "analysis", "analysis-canvas", "alert", "heads-up", "deck", "offer"]),
+  id: z.string(), kind: z.enum(["metric", "asked", "connection", "feed", "import", "access-key", "workflow", "dashboard", "analysis", "analysis-canvas", "alert", "heads-up", "deck", "offer", "hierarchy", "added-up", "item-below"]),
   column: z.number().int().min(1).max(5), step: z.number().int().optional(), count: z.number().int(), unseen: z.literal(true).optional(), elsewhere: z.literal(true).optional(),
   workspaceName: z.string().optional(), name: z.string().optional(), link: z.object({ id: z.union([z.number(), z.string()]), slug: z.string().optional() }).optional(),
   hidden: z.literal(true).optional(), widgets: z.array(z.string()).optional(),
+  note: z.string().describe("Where it stands in a Hierarchy. For the Hierarchy kinds, link.id is the Hierarchy Item and link.slug the Hierarchy Number.").optional(),
 });
 
 /** Where a Metric's numbers come from and everything that uses it. */

@@ -29,8 +29,10 @@ export function parsePricingPage(source: string): PlansBlock {
     const limits = [...t.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => text(m[1] ?? "")).filter(Boolean);
     const month = amount(monthly ?? flat);
     const year = amount(yearly ?? flat);
-    if (!name || month === null || year === null || limits.length === 0) throw new Error(`Pricing page: a plan lacks its name, price or limits: ${text(t).slice(0, 80)}`);
-    return { name: text(name), pricePerMonth: month, pricePerYear: year, currency: "EUR", limits, note: "Price includes VAT." };
+    // A plan sold on request shows "Contact us" instead of amounts: no price to quote.
+    const onRequest = text(flat ?? "") === "Contact us";
+    if (!name || (!onRequest && (month === null || year === null)) || limits.length === 0) throw new Error(`Pricing page: a plan lacks its name, price or limits: ${text(t).slice(0, 80)}`);
+    return { name: text(name), pricePerMonth: month, pricePerYear: year, currency: onRequest ? null : "EUR", limits, note: onRequest ? "Price on request: use the contact form at https://ziffr.net/pricing#contact." : "Price includes VAT." };
   });
   if (plans.length < 3) throw new Error(`Pricing page: expected at least 3 plans, found ${plans.length}; the page shape changed.`);
   const terms = [
