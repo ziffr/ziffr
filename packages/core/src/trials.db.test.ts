@@ -119,6 +119,20 @@ async function holding(n: number) {
   return { person, ids };
 }
 
+describe("a Practice Workspace and the trial rule", () => {
+  it("never counts: a newcomer who holds only that one is offered a trial, makes one and still gets three", async () => {
+    process.env.ZIFFR_TRIAL_DAYS = "7";
+    const sara = await newcomer();
+    // As offerPracticeWorkspaceAtSignIn leaves it: theirs, and they own it.
+    const { data } = await db().from("workspaces").insert({ name: "Practice", practice_for: sara }).select("id").single().throwOnError();
+    made.workspaces.push(data!.id as string);
+    await join(data!.id as string, sara, "owner");
+    expect(await newWorkspaceOffer(sara)).toMatchObject({ refused: false, words: expect.stringContaining("This is a trial.") });
+    for (let i = 0; i < 3; i++) await trial(sara);
+    await expect(trial(sara)).rejects.toThrow(TrialRefused);
+  });
+});
+
 describe("three Workspaces in a trial (spec 0072)", () => {
   it("lets the Owner make two more, which end when the first does whatever the days are by then, and no fourth", async () => {
     const sara = await newcomer();
