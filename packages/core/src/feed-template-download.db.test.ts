@@ -58,7 +58,7 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(feedId).toMatch(/^feed-[0-9a-f-]{36}$/);
     expect(r.next.steps[r.next.steps.length - 1].text).toContain(`${SITE}/connectors/coming-in/feeds?check=${feedId}`);
     expect(r.next.steps.map((x) => x.text).join("\n")).not.toContain(r.key!.secret);
-    expect((await db().from("feed_keys").select("id").eq("feed_id", feedId)).data).toHaveLength(1);
+    expect((await db().from("access_keys").select("id").eq("feed_id", feedId)).data).toHaveLength(1);
     expect(r.workflow).not.toContain(r.key!.secret);
     expect(r.key!.expiresOn > new Date().toISOString().slice(0, 10)).toBe(true);
     expect(r.key!.expiresOn <= new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10)).toBe(true);
