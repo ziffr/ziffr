@@ -2,6 +2,8 @@
 // says. Every Delivery belongs to the Workspace of what it is about, and is recorded in the Outbox. Email ones are
 // also sent once mail is set up (spec 0004, mail.ts), Slack ones once the workspace connects Slack (spec 0007,
 // slack-send.ts); WhatsApp ones once it connects its own number (whatsapp-send.ts); tickets are still simulated.
+import { cellValueHidden } from "./cell-sight";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { CHECK_IN_QUESTION, scaleOf, stepsInWords } from "./rating-scale";
 import type { Actor } from "./actor";
 import { featureAccess } from "./feature-access";
@@ -171,12 +173,22 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
     if (!metric) return;
     about = { name: metric.name, period: periodLabel(a.period_start, metric.period, await yearStartFor(a.workspace_id, metric.period)) };
   }
+  // A Hierarchy cell the recipient does not see (spec 0131): the message carries no figure of Ziffr's question or of a Correction.
+  let { question } = a;
+  let { text, correction } = input;
+  if (a.metric_id !== null) {
+    const [cell] = await getOrdinaryMetrics(a.workspace_id, { ids: [a.metric_id] });
+    if (cell && (await cellValueHidden(a.workspace_id, cell, recipient.id))) {
+      if (a.purpose === "approval" || a.purpose === "self_check") question = a.purpose === "approval" ? "A value to approve." : "A value to check.";
+      if (correction != null) [text, correction] = ["A correction was proposed.", null];
+    }
+  }
   const ref = refFor(a.id);
   const asksToDecide = a.kind === "task" && a.assignee_id === recipient.id && (input.kind === "task" || input.kind === "reminder");
   const { subject, body } = c.render({
     kind: input.kind,
-    action: { id: a.id, kind: a.kind, question: a.question, ...(input.kind === "reminder" && viaOf(a.question) ? { via: viaOf(a.question)! } : {}), metric: about.name, period: about.period, due: a.due_date },
-    sender, recipient, text: input.text, correction: input.correction == null ? null : String(input.correction),
+    action: { id: a.id, kind: a.kind, question, ...(input.kind === "reminder" && viaOf(a.question) ? { via: viaOf(a.question)! } : {}), metric: about.name, period: about.period, due: a.due_date },
+    sender, recipient, text, correction: correction == null ? null : String(correction),
     // An open Approval's task goes to its Approver with the Approve panel open; the id is the only thing in the path, and opening it acts on nothing.
     link: linkTo(`/actions/${a.id}${a.purpose === "approval" && input.kind === "task" && a.assignee_id === recipient.id ? "?do=approve" : ""}`), ref, repliesReturn: repliesReturn(via, a.workspace_id, await settingsInEffect()),
     approval: a.purpose !== "approval" ? undefined : asksToDecide ? "decide" : "about",

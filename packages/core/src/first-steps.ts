@@ -164,7 +164,7 @@ export async function saveFirstStepsPicks(actor: Actor, input: unknown): Promise
 // trial's invitations), and whether it was chosen who sends the values.
 async function resumeAt(workspaceId: string): Promise<FirstStepsResume> {
   const [metrics, guide] = await Promise.all([
-    db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).is("archived_at", null),
+    db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).is("archived_at", null).is("hierarchy_item_id", null),
     db().from("setup_guides").select("providers_chosen_at").eq("workspace_id", workspaceId).maybeSingle(),
   ]);
   if (metrics.error || guide.error) throw new Error("First Steps could not be read.");

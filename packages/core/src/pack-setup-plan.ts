@@ -5,7 +5,7 @@
 // visibility rules the app uses, over the rows as they would be. Only Metrics made here and Metrics the actor sees are
 // named: no other Metric can be seen through anything a Set up makes.
 import type { Actor } from "./actor";
-import { getGroups, getRawShares, getShares, visibilityOfMany, type PlannedRows } from "./access";
+import { getBoardShares, getGroups, getRawShares, visibilityOfMany, type PlannedRows } from "./access";
 import { expandGroupShares } from "./visibility";
 import type { Offer } from "./pack-setup-adding";
 import { fromDashboardTemplate } from "./team-templates";
@@ -175,7 +175,7 @@ export async function planPackSetup(actor: Actor, installId: number, input: Pack
   const scope = [...new Set([...b.metrics.map((m) => m.plan), ...[...onBoards.values()].flat().filter((id) => id > 0)])];
   // Whoever a dashboard that takes the new Metrics is shared with sees them: they are named with the rest.
   const shown = new Set(b.additions.widgets.map((w) => w.dashboard.id));
-  const through = shown.size ? (await getShares(ws)).filter((s) => s.object_type === "dashboard" && shown.has(s.object_id)) : [];
+  const through = shown.size ? (await getBoardShares(ws)).filter((s) => s.object_type === "dashboard" && shown.has(s.object_id)) : [];
   const joins = (person: string, metric: number) => b.additions.widgets.filter((w) => w.add.includes(metric) && (person === actor.personId || through.some((s) => s.object_id === w.dashboard.id && s.user_id === person))).map((w) => `on the dashboard ${w.dashboard.name}`);
   const why = (person: string, metric: number): string[] => {
     const planned = b.metrics.find((m) => m.plan === metric);

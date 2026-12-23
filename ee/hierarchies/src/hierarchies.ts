@@ -1,6 +1,5 @@
 // Hierarchies (GLOSSARY: Hierarchy, Hierarchy Item; spec 0131): made from a tree file after a preview, and changed from a
-// month on so that earlier months keep their place. Until access on items exists, only Owners and Admins, as persons,
-// see or change them; an Access Key or Connection never does. Names are sealed with the Workspace Key.
+// month on so that earlier months keep their place. Only Owners and Admins, as persons, see or change them (others see their items' numbers through Item Access); an Access Key or Connection never does. Names are sealed with the Workspace Key.
 // Ziffr Business License, see ../../LICENSE.
 import { createHash, randomUUID } from "node:crypto";
 import { Forbidden, Refused, can, type Actor } from "@ziffr/core/actor";
@@ -10,6 +9,7 @@ import { db } from "@ziffr/core/db";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { assertFeature } from "@ziffr/core/feature-access";
 import { otherNameKey } from "@ziffr/core/other-names";
+import { createMissingCells } from "@ziffr/core/hierarchy-cells";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 import { peopleIn } from "@ziffr/core/submissions";
 import { personBlockedIn } from "@ziffr/core/user-block";
@@ -17,7 +17,7 @@ import { HIERARCHY_FULL, HIERARCHY_LIMITS, hierarchyName, monthBefore, monthOf, 
 import { readTreeFile } from "./tree-file";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const NOT_FOUND = "That Hierarchy was not found.";
+export const NOT_FOUND = "That Hierarchy was not found.";
 const CHANGED = "This Hierarchy changed meanwhile. Look at it again, then try once more.";
 
 /** A person who may own an item. */
@@ -33,7 +33,7 @@ export function mayUseHierarchies(actor: Actor): boolean {
 }
 
 /** Reads the membership again: the role the caller holds is not taken on trust. */
-async function assertAdmin(actor: Actor): Promise<void> {
+export async function assertAdmin(actor: Actor): Promise<void> {
   refuseInDemo(actor);
   if (mayUseHierarchies(actor)) {
     const { data } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId!).maybeSingle();
@@ -177,7 +177,7 @@ async function save(actor: Actor, h: { id: string; name: string; version: number
   if (error) throw error;
 }
 
-async function record(actor: Actor, kind: AuditKind, details: Record<string, string | number>): Promise<void> {
+export async function record(actor: Actor, kind: AuditKind, details: Record<string, string | number>): Promise<void> {
   // Names of items are the Workspace's words; the log keeps only ids, counts and months.
   await audit(actor, { kind, object: { type: "workspace", id: actor.workspaceId }, details });
 }
@@ -232,7 +232,14 @@ export async function addItem(actor: Actor, input: { hierarchyId: unknown; versi
   if (!(await hierarchyPeople(actor)).some((p) => p.id === ownerId)) throw new Refused("Choose an owner who is a Member of this Workspace.");
   const id = randomUUID();
   await apply(actor, h, [{ id, name, ownerId }], id, [{ itemId: id, parentId: parentIn(h, input.parentId), from, last: null }], (i) => (i === id ? name : nameOf(i)));
+  // The new item gets a cell for every number the Hierarchy has.
+  // Recorded first: the item exists now, whatever becomes of its numbers.
   await record(actor, "hierarchy.item_added", { hierarchy: h.id, item: id, from });
+  try {
+    await createMissingCells(actor, h.id);
+  } catch {
+    throw new Refused("The item was added, but not every number could be made for it. They are made the next time you add or change a number of this Hierarchy.");
+  }
   return { id };
 }
 

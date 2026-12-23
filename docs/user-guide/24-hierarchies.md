@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts; terms: Hierarchy, Hierarchy Item -->
+<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
@@ -28,3 +28,36 @@ Open a Hierarchy and pick a month under **As it stands in** to see the tree as i
 - **End an item** from a month on. It counts until the month before. Move or end the items below it first.
 
 A change never touches earlier months: a country that moves to another region in April still belongs to the old region in March.
+
+## Put numbers on it
+
+Open a Hierarchy and go to **Numbers**. Give the number a name, a unit if it has one, say what one value stands for (a day, a week, a month, a quarter or a year) and how it behaves up the tree:
+
+- **Added up from the items below**, such as revenue.
+- **Each item's own value only**, such as a satisfaction score.
+
+A Hierarchy takes at most 10 numbers. A number whose values are never summed cannot be added up.
+
+Every item gets its own copy of each number, called a **Hierarchy cell**: a Metric with the item's owner, its own target, comments and history. Items you add later get theirs too. Cells stay out of your ordinary lists of Metrics and do not count against your Metric limit.
+
+## Change or remove a number
+
+Next to each number are **Change** and **Remove**. You can change its name, unit and how it behaves up the tree, and the change reaches every item's copy. The period can only change while nothing is recorded for the number, no values, targets or projections.
+
+**Remove** asks you first. The number then leaves every item: its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. To undo it, choose **Bring back** under **Removed numbers**: every item gets its number again, with the values it had. You can't bring one back while the Hierarchy has 10 numbers or another number has its name. While a number is removed, no single item's copy of it can be deleted or brought back on its own.
+
+Ziffr does not yet show the sums or a table of the tree.
+
+## Let people see part of it
+
+Under **Who sees what**, choose a person or a Group, then an item, then **Give access**. They see every number at that item and at every item below it, and nothing above or beside it. When an item moves, what they see moves with it.
+
+- Access works the same for a Guest: they see only what it covers.
+- Owning an item gives you its own numbers, not the numbers of the items below it. Give the owner access if they should see those.
+- Naming someone as a Submitter of a cell does not let them open it. They can still send the value by their form link or by replying when Ziffr asks. They are told only that a value is already there, not what it is, even if they sent it themselves.
+- The Approver of a cell is someone who may see it, and a cell is not handed over to another owner on its own. No named Approver is passed over: while one of them lacks access, the value waits for Approval. Give every Approver access on the item, then enter the value again.
+- A cell cannot be shared by itself, added to a Release List, shown by a View Link or sent outside the Workspace, and a deck that shows one cannot be mailed. A dashboard or deck that shows a cell gives nobody sight of it.
+
+**Remove** takes the access away. Access given on an item higher up still applies.
+
+When an item ends, access from the items above stops reaching it. Access given directly on the ended item keeps working until someone removes it.

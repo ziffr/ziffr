@@ -6,7 +6,7 @@ import { hasUnsafeCharacters, normaliseOtherName } from "@ziffr/core/other-names
 
 /** What a Workspace's Hierarchies may hold. `items` counts ended ones too, `places` is every place of every item. The
  * database function `save_hierarchy` holds the same numbers for hierarchies, items and places. */
-export const HIERARCHY_LIMITS = { hierarchies: 50, items: 1000, places: 5000, levels: 12, name: 120 } as const;
+export const HIERARCHY_LIMITS = { hierarchies: 50, items: 1000, places: 5000, levels: 12, numbers: 10, name: 120 } as const;
 
 /** The words for each limit, said by the checks here and when the database refuses. */
 export const HIERARCHY_FULL = {

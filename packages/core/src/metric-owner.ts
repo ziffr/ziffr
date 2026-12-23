@@ -22,9 +22,10 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
   if (actor.key || actor.role === "guest" || !Number.isInteger(metricId) || typeof toId !== "string") throw new Forbidden();
   refuseInDemo(actor);
   const ws = actor.workspaceId;
-  const m = await openOne("metrics", ws, (await db().from("metrics").select("id, slug, name, owner_id, formula, inputs_checked, owner_taken_by, total_opened_at").eq("id", metricId).eq("workspace_id", ws).maybeSingle()).data);
+  const m = await openOne("metrics", ws, (await db().from("metrics").select("id, slug, name, owner_id, formula, inputs_checked, owner_taken_by, total_opened_at, hierarchy_item_id").eq("id", metricId).eq("workspace_id", ws).maybeSingle()).data);
   const mayAny = actor.role === "owner" || actor.role === "admin";
   if (!m || (m.owner_id !== actor.personId && !mayAny)) throw new Forbidden("Only the Metric's owner, an Owner or an Admin hands it over.");
+  if (m.hierarchy_item_id) throw new Error("A number of a Hierarchy is not handed over on its own. Give people access on the item of the Hierarchy instead.");
   const from = m.owner_id as string;
   if (toId === from) throw new Error("It already belongs to them.");
   const { data: to } = await db().from("memberships").select("role, profiles(name)").eq("workspace_id", ws).eq("user_id", toId).maybeSingle();
@@ -69,8 +70,8 @@ export async function handOverMetric(actor: Actor, metricId: number, toId: strin
 export async function handOverChoices(actor: Actor, metricId: number): Promise<{ id: string; name: string }[]> {
   if (actor.key || actor.role === "guest" || !Number.isInteger(metricId)) return [];
   const ws = actor.workspaceId;
-  const { data: m } = await db().from("metrics").select("owner_id").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
-  if (!m || (m.owner_id !== actor.personId && actor.role !== "owner" && actor.role !== "admin")) return [];
+  const { data: m } = await db().from("metrics").select("owner_id, hierarchy_item_id").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  if (!m || m.hierarchy_item_id || (m.owner_id !== actor.personId && actor.role !== "owner" && actor.role !== "admin")) return [];
   const { data } = await db().from("memberships").select("user_id, profiles(name)").eq("workspace_id", ws).neq("role", "guest").neq("user_id", m.owner_id);
   return (data ?? []).map((r) => ({ id: r.user_id as string, name: (r.profiles as unknown as { name: string } | null)?.name ?? "" })).filter((p) => p.name).sort((a, b) => a.name.localeCompare(b.name));
 }

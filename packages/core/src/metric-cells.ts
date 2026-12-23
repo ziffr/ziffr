@@ -23,10 +23,11 @@ export async function setMetricCells(actor: Actor, metricIds: readonly number[],
   const ws = actor.workspaceId;
   const seen = await visibleMetricIds(ws, actor.personId, await getMetrics(ws));
   if (!ids.every((id) => seen.has(id))) throw new Forbidden();
-  const { data, error: unread } = await db().from("metrics").select("id, name, owner_id, hierarchy_cell").eq("workspace_id", ws).in("id", ids);
+  const { data, error: unread } = await db().from("metrics").select("id, name, owner_id, hierarchy_cell, hierarchy_item_id").eq("workspace_id", ws).in("id", ids);
   if (unread) throw new ServerFault("It could not be saved.");
   if (actor.role !== "owner" && !(data ?? []).every((m) => m.owner_id === actor.personId)) throw new Forbidden("Only the Metric's owner and the Workspace Owners change this.");
   for (const id of ids) await refuseSeededOne(actor, "metrics", id);
+  if (!cell && (data ?? []).some((m) => m.hierarchy_item_id)) throw new Refused("A number of a Hierarchy stays a cell of it.");
   // Only those that still have the other value are written, so each change is recorded once.
   const changing = (await openRows("metrics", ws, data ?? [])).filter((m) => Boolean(m.hierarchy_cell) !== cell);
   if (!changing.length) return;

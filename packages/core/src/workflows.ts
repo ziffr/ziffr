@@ -26,7 +26,8 @@ import type { ChecklistItem, WorkflowConfig, WorkflowStep } from "./types";
 import { audit } from "./audit-log";
 import { releaseRunningTotals, stopWaiting } from "./lock-wait";
 import { getGroups, visibilityOfMany, visibleMetricIdsStrict } from "./access";
-import { getOrdinaryMetrics } from "./workspace-data";
+import { cellsAmong } from "./hierarchy-access";
+import { getMetrics, getOrdinaryMetrics } from "./workspace-data";
 import { guestWorkflowIds } from "./period-timeline";
 import { validCondition, type AlertCondition } from "./alert-rules";
 import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "./alert-limits";
@@ -228,6 +229,7 @@ export async function saveWorkflow(actor: Actor, id: number | null, name: string
   let stored: WorkflowConfig | null = null;
   if (id) stored = await ownWorkflow(actor, id);
   const row = { name: String(name ?? "").trim().slice(0, 80) || "Untitled workflow", config: await cleanConfig(actor, config, stored, opts.keepWebhooks, id), updated_at: new Date().toISOString() };
+  if (id) await refuseUnseeingApprovers(actor.workspaceId, await metricIdsOn(actor.workspaceId, id), row.config);
   // What is stored carries its numbers sealed for the Workflow (spec 0028); everything above works on the opened config.
   const store = async (workflowId: number) => ({ ...row, config: await sealedWorkflowConfig(actor.workspaceId, workflowId, row.config) });
   let before: string | undefined;
@@ -387,12 +389,29 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
   await releaseRunningTotals(ids);
 }
 
+/** A Hierarchy cell takes no Workflow whose named Approvers cannot see it: the Approval task would show them its value
+ * (spec 0131). Asked when the Workflow is attached and when it is saved; every send checks again (workflow-engine). */
+async function refuseUnseeingApprovers(ws: string, metricIds: number[], config: WorkflowConfig | undefined) {
+  const approvers = config?.steps.find((s): s is Extract<WorkflowStep, { type: "approve" }> => s.type === "approve")?.approvers ?? [];
+  if (!approvers.length || !metricIds.length) return;
+  const cells = [...(await cellsAmong(ws, metricIds))];
+  if (!cells.length) return;
+  const metrics = await getMetrics(ws);
+  for (const person of approvers) {
+    const seen = await visibleMetricIdsStrict(ws, person, metrics);
+    if (!cells.every((id) => seen.has(id))) {
+      throw new WorkflowRefused("An Approver of this Workflow cannot see a number of a Hierarchy it is on. Give them access on its item first, or choose another Workflow.");
+    }
+  }
+}
+
 /** A Metric's owner decides which Workflow its values take (none for Derived Metrics). */
 export async function setMetricWorkflow(actor: Actor, metricId: number, workflowId: number | null, opts: { from?: number | null } = {}) {
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("id, name, owner_id, formula, workflow_id").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
   if (!m || m.owner_id !== actor.personId || m.formula) throw new Forbidden();
-  const wf = workflowId === null ? null : (await db().from("workflows").select("id, name").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data;
+  const wf = workflowId === null ? null : (await db().from("workflows").select("id, name, config").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data;
   if (workflowId !== null && !wf) throw new Forbidden();
+  if (wf) await refuseUnseeingApprovers(actor.workspaceId, [metricId], (await openWorkflowRow(actor.workspaceId, wf))?.config as WorkflowConfig | undefined);
   const had = (m.workflow_id as number | null) ?? null;
   // A period that waits for its Lock never passes to another Workflow. Before the write, so a failure locks nothing.
   if (had !== workflowId && (opts.from === undefined || opts.from === had)) await stopWaiting([metricId]);

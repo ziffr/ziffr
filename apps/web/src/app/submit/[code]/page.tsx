@@ -57,7 +57,7 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   const { metric: m, person, period, current, look } = form;
   const named = extras?.named ?? null;
   const offer = periodOffer({
-    running: { start: period, label: periodLabel(period, m.period, form.yearStart), has: current === null ? null : formatValue(m, current, form.numberStyle) },
+    running: { start: period, label: periodLabel(period, m.period, form.yearStart), has: form.currentHidden ? "a value" : current === null ? null : formatValue(m, current, form.numberStyle) },
     runningWords: CURRENT_PERIOD[m.period],
     asked: form.asked,
     named,

@@ -11,6 +11,7 @@ import { Refused, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { audit, recordAudit } from "./audit-log";
 import { db } from "./db";
+import { cellsAmong } from "./hierarchy-access";
 import { refuseInDemo } from "./demo";
 import { openOne } from "./sealed-columns";
 import { deckMetricIds } from "./visibility";
@@ -115,6 +116,7 @@ export async function closedForOutsiders(workspaceId: string, metricIds: readonl
 /** Refuses what would hand a calculated Metric to people outside the target's members, while any offered input lacks Beyond members: a Share
  * to a Guest, a View Link, and the like (spec 0104 decision 4). Judged live from the Offers, not from the Share. The reason names nothing. Metrics without offered inputs pass. */
 export async function assertOutsidersMayReceive(workspaceId: string, metricIds: readonly number[], by: string | null = null): Promise<void> {
+  if ((await cellsAmong(workspaceId, metricIds)).size) throw new Refused("A number of a Hierarchy is shared only through the Hierarchy.");
   const closed = await closedForOutsiders(workspaceId, metricIds);
   if (!closed.size) return;
   // The target's log (spec 0104 decision 8): that a Share was refused and for which Metrics (ids), never a value or the source.

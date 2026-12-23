@@ -1,6 +1,7 @@
 // Sharing (GLOSSARY: Share, Viewer, Editor, Group, View Link): sharing a Metric, dashboard or deck with a person or
 // a Group, "who can see this", and asking for access. Every function takes the Actor first; only the owner shares
 // their own things, only with members of the same Workspace, and Guests share nothing.
+import { cellsAmong } from "./hierarchy-access";
 import { recheckHeldPeriods } from "./range-hold";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "./db";
@@ -89,6 +90,8 @@ async function ownedForSharing(actor: Actor, type: ObjectType, id: number, role:
   if (role !== null && role !== "viewer" && role !== "editor") throw new Forbidden();
   const obj = await sharedObject(actor.workspaceId, type, id);
   if (!obj || obj.owner_id !== actor.personId) throw new Forbidden();
+  // The database refuses it too; this says why (spec 0131).
+  if (type === "metric" && role && (await cellsAmong(actor.workspaceId, [id])).size) throw new Refused("A number of a Hierarchy is shared only through the Hierarchy.");
   // In the demo a visitor shares only what a visitor made, with the demo's made-up people: the seed's Shares are everyone's (spec 0051, ticket 11).
   await refuseSeededOne(actor, table(type), id);
   // A Deck may show an Offered Metric (spec 0100): the twin accepts a live one the owner reads as a member, so the Deck can go to a colleague who is
