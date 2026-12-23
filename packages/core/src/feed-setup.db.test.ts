@@ -35,6 +35,15 @@ describe("createFeedWithSetup", () => {
     expect(JSON.stringify(feed)).not.toContain(r.secret!);
   });
 
+  it("takes a figure that names a question from an Admin and refuses it from a Member or a key", async () => {
+    const w = await ws(); const adm = await w.person("admin"); const ben = await w.person("member");
+    const m = await w.metric(adm, { sources: ["web_form"] });
+    const r = await createFeedWithSetup(w.actor(adm, "admin"), { name: "Survey", metrics: [{ metricId: m.id, figure: "avg:satisfaction-score" }] });
+    expect((await db().from("feed_metric_figures").select("figure").eq("feed_id", r.feedId)).data).toEqual([{ figure: "avg:satisfaction-score" }]);
+    await expect(createFeedWithSetup(w.actor(ben, "member"), { name: "S2", metrics: [{ metricId: m.id, figure: "avg:salary" }] })).rejects.toBeInstanceOf(Forbidden);
+    await expect(createFeedWithSetup({ ...w.actor(adm, "admin"), key: { id: "1", scopes: ["metrics:write"] } } as never, { name: "S3", metrics: [{ metricId: m.id, figure: "sum:salary" }] })).rejects.toBeInstanceOf(Forbidden);
+  });
+
   it("makes a bare Feed with no Metric, schedule or key", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const r = await createFeedWithSetup(w.actor(sara), { name: "Own program", metrics: [] });

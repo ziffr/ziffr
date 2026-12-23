@@ -131,8 +131,8 @@ export function FeedFigure({ metricId, feedId, name, figure, canNarrow }: { metr
   const clean = text.trim();
   const bad = clean !== "" && !FIGURE_OK.test(clean);
   const same = clean === (figure ?? "");
-  // A figure for one person (`owner=...`) is for an Admin; the core refuses it too, this only says so before Save.
-  const needsAdmin = !canNarrow && clean.includes("=");
+  // A figure that names a person or a question (`owner=...`, `avg:salary`) is for an Admin; the core refuses it too, this only says so before Save.
+  const needsAdmin = !canNarrow && (clean.includes("=") || clean.includes(":"));
   const id = `figure-${metricId}-${feedId}`;
   return (
     <form className="mt-1 basis-full space-y-1" onSubmit={(e) => {
