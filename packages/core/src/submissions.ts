@@ -323,7 +323,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     // rightly when it says that is not one of its periods.
     // A period picked on the form holds like a Prompt's: words naming another one record nothing.
     const answer = input.unread ?? readAnswer(input.text, { style, today: parseISO(today), period: metric.period, yearStart: workspaceYearStart, promptPeriod: form.asked, latestPeriod: latestPeriodTaken(metric, current), ...reading });
-    if (!answer.ok) return log({ ...base, ok: false, ...unread(byLink, answer, metric, workspaceYearStart, form.asked ?? current, input.source === "web_form" ? style : null, form.picked) });
+    if (!answer.ok) return log({ ...base, ok: false, ...unread(byLink, answer, metric, workspaceYearStart, form.asked ?? current, input.source === "web_form" ? style : null, form.picked, style) });
     value = answer.value;
     period = answer.period;
   }
@@ -790,13 +790,13 @@ function numberExample(style: NumberStyle): string {
 
 /** Why an answer recorded nothing, as an outcome and a reply that asks back, naming what was found (spec 0022:
  * a wrong number recorded quietly is worse than a question). */
-function askBack(a: Exclude<AnswerReading, { ok: true }>, metric: Metric, yearStart: YearStart, fallback: string, formStyle: NumberStyle | null, picked: boolean): { outcome: string; detail: string } {
+function askBack(a: Exclude<AnswerReading, { ok: true }>, metric: Metric, yearStart: YearStart, fallback: string, formStyle: NumberStyle | null, picked: boolean, style: NumberStyle): { outcome: string; detail: string } {
   const label = (start: string, span: Span) => midSentence(periodLabel(start, span, yearStart));
   const forNow = label(fallback, metric.period);
   switch (a.reason) {
     case "no_number":
       // The form link shows this at its field, so it says how to fix it; a chat reply speaks of the message.
-      return { outcome: "rejected_no_value", detail: formStyle ? `Type a number, such as ${numberExample(formStyle)}.` : "I couldn't find a number in your reply. Answer with just the number, for example 12.5." };
+      return { outcome: "rejected_no_value", detail: formStyle ? `Type a number, such as ${numberExample(formStyle)}.` : `I couldn't find a number in your reply. Answer with just the number, for example 12${NUMBER_STYLE_MARKS[style].decimal}5.` };
     case "unclear_number":
       return { outcome: "rejected_no_value", detail: `Nothing was recorded. Did you mean ${a.shown}? Send the number alone to record it.` };
     case "unreadable_number":

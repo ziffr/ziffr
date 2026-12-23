@@ -60,6 +60,8 @@ export type ReplyValue = {
   /** The rows, when the value is a Breakdown's. */
   rows: { label: string; value: number }[] | null;
   note: ReplyNote | null;
+  /** The words under the value asked something: they are no note, and the answer says so. */
+  asked?: true;
 };
 
 /** A change offered after a note that holds one other number: taken by "yes", worded by `how`. */
@@ -79,6 +81,11 @@ export type ReplyReading =
   | { kind: "note"; figure: number; note: ReplyNote; offer: ReplyOffer | null; holdsNumber: boolean; sendAlone: boolean }
   /** Words that could mean any of these figures: nothing is saved, and Ziffr asks which. */
   | { kind: "which_figure"; figures: number[] }
+  /** Words that put another number in place of the one that is in: nothing is saved until "yes". `how` is null where the
+   * Metric takes no second value. */
+  | { kind: "confirm_change"; figure: number; value: number; how: ReplyOffer["how"] | null }
+  /** A question: nothing is saved, and the answer says that a reply cannot be answered. */
+  | { kind: "question"; figure: number }
   /** "Yes" to the open offer. */
   | { kind: "accept_offer"; figure: number; value: number }
   /** A refusal or thanks once a value is in: nothing is saved and the question is closed. */
@@ -129,6 +136,31 @@ type Line = {
 
 /** A number Ziffr asks back about, written with the Number Style's decimal mark. */
 const unclear = (value: number, style: ReplyContext["style"]): Unread => ({ ok: false, reason: "unclear_number", value, shown: String(value).replace(".", NUMBER_STYLE_MARKS[style].decimal) });
+
+/** Whether words ask something: a question mark that ends a word ("?" inside a link is none). */
+const asks = (text: string) => /[?？](?![\p{L}\p{N}=&])/u.test(text) || text.includes("¿");
+
+/** A text as phrases are looked up in it: lower case, one kind of apostrophe, single spaces. */
+const lowered = (s: string) => s.normalize("NFC").toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ").trim();
+
+/** A text with every given phrase that stands in it as whole words blanked out. */
+function without(text: string, phrases: readonly string[]): string {
+  let out = ` ${text} `;
+  for (const p of phrases.map(lowered).filter(Boolean).sort((a, b) => b.length - a.length)) {
+    for (let at = out.indexOf(p); at >= 0; at = out.indexOf(p, at + 1)) {
+      if (!/[\p{L}\p{N}']/u.test(out.charAt(at - 1)) && !/[\p{L}\p{N}']/u.test(out.charAt(at + p.length))) out = `${out.slice(0, at)} ${out.slice(at + p.length)}`;
+    }
+  }
+  return out;
+}
+
+/** Whether words leave their number open: an approximation, a doubt, hearsay or a plan ("ungefähr 50", "Tim said it's
+ * 42"). Politeness and the Metrics' own names are taken out first. */
+function hedged(text: string, r: Reader): boolean {
+  const clear = without(lowered(text), [...replyWords(r.languages, "polite"), ...r.ctx.figures.map((f) => f.name)]);
+  if (/~ ?\p{N}/u.test(clear)) return true;
+  return without(clear, replyWords(r.languages, "hedge")) !== ` ${clear} `;
+}
 
 /** A reading of one reply: the shared context and the lines' analysis. */
 function reader(ctx: ReplyContext) {
@@ -225,7 +257,7 @@ function givesValue(line: Line, r: Reader, figure: ReplyFigure): boolean {
   }
   const numbers = numbersIn(text, r.ctx.style);
   if (numbers.length !== 1) return false;
-  const lower = (s: string) => s.normalize("NFC").toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ").trim();
+  const lower = lowered;
   // The Metric's name, its unit and the longer words of its name ("42 visits" for Field visits) may stand beside it.
   const names = [figure.name, figure.unit ?? "", ...figure.name.split(/\s+/).filter((w) => w.length >= 4)].map(lower).filter(Boolean).sort((a, b) => b.length - a.length);
   const currencies = ["eur", "euro", "euros", "usd", "gbp", "chf", "dollar", "dollars", ...[...CURRENCIES].map((c) => c.toLowerCase())];
@@ -244,7 +276,30 @@ function givesValue(line: Line, r: Reader, figure: ReplyFigure): boolean {
   for (let hit = beside.find(endsWith); hit; hit = beside.find(endsWith)) head = trimmedEnd(head.slice(0, -hit.length));
   if (list("gives").some(endsWith)) return true;
   const copula = /[:=]$/.test(head) ? head.slice(-1) : list("is").find(endsWith);
-  return copula !== undefined && withoutLeading(head.slice(0, -copula.length), around, true) === "";
+  if (copula !== undefined && withoutLeading(head.slice(0, -copula.length), around, true) === "") return true;
+  // "Umsatz war 4.300 Euro, sorry for late": the Metric's own unit beside the number, one word and "war" before it,
+  // and nothing but politeness after it.
+  const own = ownUnit(figure.unit);
+  const tail = lower(text.slice(numbers[0].to));
+  const unitAfter = own.find((u) => (/^\p{L}/u.test(u) ? opens(tail.trimStart(), u) : tail.trimStart().startsWith(u)));
+  const unitBefore = own.find((u) => before.trimEnd().endsWith(u));
+  if (!unitAfter && !unitBefore) return false;
+  const last = unitAfter ? tail.trimStart().slice(unitAfter.length) : tail;
+  const lead = unitBefore ? before.trimEnd().slice(0, -unitBefore.length).trimEnd() : before.trimEnd();
+  const verb = list("is").find((p) => lead === p || lead.endsWith(` ${p}`));
+  const subject = verb === undefined ? null : withoutLeading(lead.slice(0, -verb.length), around, true).trim();
+  const polite = [...list("filler"), ...replyWords(r.languages, "polite"), ...replyWords(r.languages, "greetings")].sort((a, b) => b.length - a.length);
+  return subject !== null && /^\p{L}*$/u.test(subject) && withoutLeading(last, polite, true) === "";
+}
+
+/** The ways a Metric's own unit is written beside a number; none where the Metric has no unit. */
+function ownUnit(unit: string | undefined): string[] {
+  const code = (unit ?? "").trim().toLowerCase();
+  if (!code) return [];
+  if (code === "eur" || code === "€") return ["€", "eur", "euros", "euro"];
+  if (code === "usd" || code === "$") return ["$", "usd", "dollars", "dollar"];
+  if (code === "gbp" || code === "£") return ["£", "gbp", "pounds", "pound"];
+  return [code];
 }
 
 const unitsOf = (figures: readonly ReplyFigure[]) => figures.flatMap((f) => (f.unit ? [f.unit] : []));
@@ -298,11 +353,17 @@ function secondNumber(first: Line, after: Line[], r: Reader, units: readonly str
   return more.length ? { ok: false, reason: "several_numbers", numbers: [first, ...more].map((l) => l.numbers[0]?.text ?? l.text) } : null;
 }
 
+/** The note under a value; a question is never one, and is answered instead. */
+function noteBeside(under: string[], r: Reader): { note: ReplyNote | null; asked?: true } {
+  const note = noteFrom(noteUnder(under, r.ctx, r.languages));
+  return note && asks(note.text) ? { note: null, asked: true } : { note };
+}
+
 /** A value as one figure's first or new value, read from line `at` on, or why it records nothing. */
 function valueAt(lines: Line[], at: number, figure: number, r: Reader, head: string): ReplyValue | Unread {
   const f = r.ctx.figures[figure];
   const units = unitsOf([f]);
-  const value = (x: Omit<ReplyValue, "figure" | "note">, under: string[]): ReplyValue => ({ figure, ...x, note: noteFrom(noteUnder(under, r.ctx, r.languages)) });
+  const value = (x: Omit<ReplyValue, "figure" | "note">, under: string[]): ReplyValue => ({ figure, ...x, ...noteBeside(under, r) });
   const rows = breakdownAt(lines, at, r, units);
   if (rows) {
     // A Breakdown is for the period asked for, as it is today.
@@ -328,13 +389,19 @@ function firstValue(lines: Line[], r: Reader): ReplyReading {
     if (end > 0) lines = lines.slice(0, end);
   }
   const at = lines.findIndex((l) => l.numbers.length > 0);
+  if (at < 0 && asks(wordsOf(lines.map((l) => l.text), r).join("\n"))) return { kind: "question", figure: 0 };
   if (at >= 0) {
     // In a message that numbered its only figure, "1:" says which one is meant and is no part of the value.
     const head = (r.ctx.numbered ? numbered(lines[at].text, 1)?.rest : undefined) ?? lines[at].text;
     const read = head === lines[at].text ? lines : [...lines.slice(0, at), ...r.analyse([head]), ...lines.slice(at + 1)];
     const v = valueAt(read, at, 0, r, head);
     if (!("figure" in v)) return { kind: "not_read", figure: 0, reading: v };
-    if (v.rows === null && !givesValue(read[at], r, r.ctx.figures[0])) return { kind: "not_read", figure: 0, reading: unclear(v.value, r.ctx.style) };
+    // What is said with the number, in its paragraph: a Breakdown's own rows aside.
+    const texts = read.map((l) => l.text);
+    const stop = texts.findIndex((l, i) => i > at && (l === "" || (r.ctx.email && isSignature(l, r.languages, r.ctx.senderName))));
+    const said = v.rows === null ? texts.slice(0, stop < 0 ? undefined : stop) : texts.slice(0, at);
+    const open = hedged(said.join("\n"), r) || (v.rows === null && asks(texts[at]));
+    if (open || (v.rows === null && !givesValue(read[at], r, r.ctx.figures[0]))) return { kind: "not_read", figure: 0, reading: unclear(v.value, r.ctx.style) };
     return oneValue(v);
   }
   // No line holds a number: read as a whole, as today ("2026" alone is a value; "Q3" alone has no number).
@@ -352,6 +419,14 @@ function noteReading(figure: number, lines: string[], r: Reader): ReplyReading {
   const numbers = numbersOfNote(note, r);
   // A locked period takes a proposal whatever the rule; otherwise a rule that rejects a second value leaves no offer.
   const how: ReplyOffer["how"] | null = f.locked ? "correction" : f.rule === "reject" ? null : f.rule;
+  // The numbers that are not the one in: a correction names both ("4.350, not 4.300").
+  const others = [...new Set(numbers.flatMap((n) => (n.value === null || n.value === f.value ? [] : [n.value])))];
+  const corrects = others.length === 1 && numbers.some((n) => n.value === f.value);
+  const question = asks(note.text);
+  const unsure = question || hedged(note.text, r);
+  // "maybe 45?" and "Tim said it's 45" ask to confirm the number; a longer question is only answered.
+  if (others.length === 1 && (corrects || (unsure && (!question || note.text.split(/\s+/).length <= 4)))) return { kind: "confirm_change", figure, value: others[0], how };
+  if (question) return { kind: "question", figure };
   const other = numbers.length === 1 ? numbers[0].value : null;
   const offer = how && other !== null && other !== f.value ? { figure, value: other, how } : null;
   return { kind: "note", figure, note, offer, holdsNumber: numbers.length > 0, sendAlone: how !== null && numbers.length > 1 };
@@ -451,15 +526,17 @@ function labelledFigures(texts: string[], labels: ({ figure: number; rest: strin
     const [part] = own;
     const reading = r.answerFor(f, part.rest);
     if (!reading.ok) { unread.push({ figure, reading, answer: part.rest }); continue; }
+    if (hedged([part.rest, ...paragraph(part.under, r.ctx, r.languages)].join("\n"), r) || asks(part.rest)) { unread.push({ figure, reading: unclear(reading.value, r.ctx.style), answer: part.rest }); continue; }
     // Two lines for one figure, or a second number alone under it, leave it open which one is meant.
     const second = own.length > 1 ? { ok: false as const, reason: "several_numbers" as const, numbers: heads.flatMap((h) => h.numbers.map((n) => n.text)) } : secondNumber(heads[0], r.analyse(part.under), r, units);
     if (second) { unread.push({ figure, reading: second, answer: part.rest }); continue; }
-    values.push({ figure, value: reading.value, period: reading.period, named: reading.named, answer: part.rest, rows: null, note: noteFrom(noteUnder(part.under, r.ctx, r.languages)) });
+    values.push({ figure, value: reading.value, period: reading.period, named: reading.named, answer: part.rest, rows: null, ...noteBeside(part.under, r) });
   }
   if (!values.length && !unread.length && !closed.length && noted.length === 1) return noteReading(noted[0].figure, noted[0].lines, r);
   for (const n of noted) {
     const note = noteFrom(n.lines);
-    if (note) notes.push({ figure: n.figure, note, holdsNumber: numbersOfNote(note, r).length > 0 });
+    // A question is never published as a note.
+    if (note && !asks(note.text)) notes.push({ figure: n.figure, note, holdsNumber: numbersOfNote(note, r).length > 0 });
   }
   return { kind: "values", values, notes, unread, closed, open: stillOpen(figures, values) };
 }
@@ -491,8 +568,9 @@ function severalFigures(lines: Line[], r: Reader): ReplyReading {
       if (figures[figure].value !== null) { skipped.push(figure); return; }
       const reading = r.answerFor(figures[figure], texts[at]);
       if (!reading.ok) { unread.push({ figure, reading, answer: texts[at] }); return; }
-      const note = noteFrom(noteUnder(texts.slice(at + 1, alone[figure + 1] ?? texts.length), r.ctx, r.languages));
-      values.push({ figure, value: reading.value, period: reading.period, named: reading.named, answer: texts[at], rows: null, note });
+      const under = texts.slice(at + 1, alone[figure + 1] ?? texts.length);
+      if (hedged([texts[at], ...paragraph(under, r.ctx, r.languages)].join("\n"), r) || asks(texts[at])) { unread.push({ figure, reading: unclear(reading.value, r.ctx.style), answer: texts[at] }); return; }
+      values.push({ figure, value: reading.value, period: reading.period, named: reading.named, answer: texts[at], rows: null, ...noteBeside(under, r) });
     });
     return { kind: "values", values, notes: [], unread, closed, skipped, open: stillOpen(figures, values) };
   }
@@ -500,14 +578,21 @@ function severalFigures(lines: Line[], r: Reader): ReplyReading {
   if (!filled.length) return nothingRead;
   const { meant } = r.ctx;
   const one = meant !== undefined && filled.includes(meant) ? meant : filled.length === 1 ? filled[0] : null;
-  if (one === null) return { kind: "which_figure", figures: filled };
+  if (one === null) return asks(wordsOf(texts, r).join("\n")) ? { kind: "question", figure: filled[0] } : { kind: "which_figure", figures: filled };
   return noteReading(one, wordsOf(texts, r), r);
+}
+
+/** Whether a line is one of these words, alone or with a sign-off behind it ("Ja, passt so. Gruß Stefan"). */
+function saidOnLine(line: string, words: string[], r: Reader): boolean {
+  if (words.includes(plainLine(line))) return true;
+  if (!r.ctx.email) return false;
+  return [...line.matchAll(/[.,!] /g)].some((m) => words.includes(plainLine(line.slice(0, m.index))) && isSignature(line.slice(m.index + 2).trim(), r.languages, r.ctx.senderName));
 }
 
 /** Whether a reply is one of these words and nothing else (an email's signature aside). */
 function saysOnly(texts: string[], words: string[], r: Reader): boolean {
   const under = noteUnder(texts.slice(1), r.ctx, r.languages);
-  return words.includes(plainLine(texts[0])) && under.every((t) => t === "");
+  return saidOnLine(texts[0], words, r) && under.every((t) => t === "");
 }
 
 /** Whether a "yes" takes the offer: nothing else is written after it, however far down, up to the signature (quoted text

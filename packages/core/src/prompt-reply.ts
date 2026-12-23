@@ -21,6 +21,7 @@ import { numberedFigures, type NumberedFigure } from "./internal/combined-delive
 import { inboundOn, mailOn } from "./mail";
 import { normalizeMetric } from "./metric-row";
 import { askOnReply, closeQuestions, openProposals } from "./note-question";
+import { NUMBER_STYLE_MARKS } from "./number-style";
 import { periodLabel } from "./periods";
 import { claimOffer, keepOffer, offeredValue, peekOffer, valueStamp, type StoredOffer } from "./reply-offers";
 import { readReply, type ReplyContext, type ReplyFigure, type ReplyOffer, type ReplyReading, type ReplyValue } from "./reply-reader";
@@ -352,6 +353,38 @@ async function noteReport(r: Run, i: number, reading: Extract<ReplyReading, { ki
   return { ...report, text: `${prefix}${lines.join(" ")}`, noEmail: quiet };
 }
 
+/** What a reply that asked something is told: Ziffr answers no questions, and nothing is taken from one. */
+const NO_ANSWERS = "I can’t answer questions here";
+
+async function questionReport(r: Run, i: number): Promise<PromptReplyReport> {
+  const f = r.figures[i];
+  const name = f.metric ? f.metric.name : "the Metric";
+  return { outcome: "refused", subject: "Your question", text: `Nothing was saved or changed: ${NO_ANSWERS}. Open ${name} in Ziffr to see its values and what it counts, or ask a colleague. To give a value, send the number alone.`, invites: true, changes: false };
+}
+
+/** A correction, or a number said with a doubt, once a value is in: nothing is saved until the person says "yes". */
+async function changeReport(r: Run, i: number, reading: Extract<ReplyReading, { kind: "confirm_change" }>): Promise<PromptReplyReport> {
+  const f = r.figures[i];
+  const refused = (text: string, more: Partial<PromptReplyReport> = {}): PromptReplyReport => ({ outcome: "refused", subject: "Not recorded", text, changes: false, ...more });
+  const why = f.closedWhy ?? (reading.how === null ? "this Metric takes no second value. To correct it, open it in Ziffr" : null);
+  if (why) return refused(`Nothing was changed: ${why.replace(/\.$/, "")}.`);
+  if (f.held?.proposal || f.held?.replaced) return refused(`Nothing was changed. ${SEND_ALONE}`, { invites: true });
+  const offer: ReplyOffer = { figure: i, value: reading.value, how: reading.how! };
+  const words = offerWords(r, f, offer);
+  const take = `${f.position}:${offer.how}:${offer.value}`;
+  if (r.mode.dry) {
+    const label = words.label.replace(/^Save the note and (.)/, (_, c: string) => c.toUpperCase());
+    return { outcome: "recorded", subject: "Recorded", text: `${label}.`, offer: { take, label }, changes: true };
+  }
+  const choice = r.mode.offers;
+  if (typeof choice === "object" && choice.take === take) {
+    const done = await takeOffered(r, f, { value: offer.value, words: "", noteId: 0 });
+    return { outcome: done.ok ? "recorded" : "refused", subject: done.ok ? "Recorded" : "Not recorded", text: done.detail, changes: done.ok };
+  }
+  const kept = choice === "keep" && (await keepFor(r, f, offer.value, null));
+  return refused(`Nothing was changed yet. ${kept ? words.sentence : SEND_ALONE}`, { invites: true, ...(kept ? { offered: true } : {}) });
+}
+
 /** Plain numbers whose order does not say which figure each is for: nothing is taken, and Ziffr asks. */
 async function unplacedReport(r: Run): Promise<PromptReplyReport> {
   const asked = r.figures.filter((f) => f.closedWhy === null);
@@ -421,6 +454,10 @@ async function valuesReport(r: Run, reading: Extract<ReplyReading, { kind: "valu
       invites = true;
     }
   }
+  if (reading.values.some((v) => v.asked)) {
+    text.push(`${NO_ANSWERS}, so your question was not saved.`);
+    quiet = false;
+  }
   const outcome = recorded ? "recorded" : noted ? "noted" : "refused";
   const ask = await question(r, without);
   return {
@@ -434,9 +471,11 @@ const nothing = (outcome: PromptReplyOutcome, subject = "", text = ""): PromptRe
 
 /** A mailed reply with no words of its own (nothing above the quote, only a signature): answered, with the same reply
  * address, so the person is not left waiting. Other ways, and a preview, stay silent. */
-const noWords = (from: ReplyFrom, dry: boolean | undefined): PromptReplyReport => (from.source === "mail" && !dry
-  ? { outcome: "empty", subject: "Not recorded", text: "I got your reply, but it had no text above the quoted message. Answer with just the number, for example 12.5.", invites: true, changes: false }
-  : nothing("empty"));
+async function noWords(d: PromptDelivery, from: ReplyFrom, dry: boolean | undefined): Promise<PromptReplyReport> {
+  if (from.source !== "mail" || dry) return nothing("empty");
+  const example = `12${NUMBER_STYLE_MARKS[await numberStyleOf(d.workspace_id)].decimal}5`;
+  return { outcome: "empty", subject: "Not recorded", text: `I got your reply, but it had no text above the quoted message. Answer with just the number, for example ${example}.`, invites: true, changes: false };
+}
 
 // The offer still open for this message, which the reply closes (a look at a Held Reply leaves it), with its figure.
 async function openOffer(r: Run): Promise<{ figure: number; value: number; words: string; noteId: number } | null> {
@@ -461,7 +500,7 @@ async function report(r: Run): Promise<PromptReplyReport> {
     case "not_read": {
       // Only a greeting or a signature (a bare "Sent from my iPhone"): the person wrote nothing of their own.
       const langs = r.context.languages ?? ["en"];
-      if (r.from.source === "mail" && r.text.split("\n").every((l) => !l.trim() || isGreeting(l.trim(), langs) || isSignature(l.trim(), langs))) return noWords(r.from, r.mode.dry);
+      if (r.from.source === "mail" && r.text.split("\n").every((l) => !l.trim() || isGreeting(l.trim(), langs) || isSignature(l.trim(), langs))) return noWords(r.d, r.from, r.mode.dry);
       const result = await intake(r, r.figures[reading.figure], { text: r.text, unread: reading.reading });
       // `invites`: the answer asks for a better reply, so the mail carries the same reply address; without it the person's
       // second try went to Ziffr's own sending address and nowhere.
@@ -470,10 +509,12 @@ async function report(r: Run): Promise<PromptReplyReport> {
       const f = r.figures[reading.figure];
       const unsure = reading.reading.reason === "unclear_number" && result.outcome === "rejected_no_value" ? reading.reading : null;
       const kept = unsure !== null && !r.mode.dry && r.mode.offers === "keep" && f.prompt && f.metric && !f.closedWhy && (await keepFor(r, f, unsure.value, null));
-      const text = kept ? `Nothing was recorded. Did you mean ${unsure!.shown}? Reply yes, or send the number alone.` : result.detail;
+      const text = kept ? `Nothing was recorded. Did you mean ${written(r, f, unsure!.value)}? Reply yes, or send the number alone.` : result.detail;
       return { outcome: "refused", subject: "Not recorded", text, invites: true, changes: false, ...(kept ? { offered: true } : {}) };
     }
     case "note": return noteReport(r, reading.figure, reading);
+    case "question": return questionReport(r, reading.figure);
+    case "confirm_change": return changeReport(r, reading.figure, reading);
     case "which_figure": {
       const names = await Promise.all(reading.figures.map(async (i) => `${r.figures[i].position}. ${await labelOf(r, r.figures[i])}`));
       const how = r.from.source === "telegram" ? "Reply to the request with" : r.from.source === "teams" ? "On the request’s card, send" : "Reply with";
@@ -488,7 +529,7 @@ async function report(r: Run): Promise<PromptReplyReport> {
       if (!r.mode.dry) await closeQuestions(r.d.workspace_id, r.d.id);
       return nothing("closed");
     }
-    case "nothing": return reading.yes ? nothing("empty", "Nothing was changed", "Nothing was changed: there is no open offer to say yes to.") : noWords(r.from, r.mode.dry);
+    case "nothing": return reading.yes ? nothing("empty", "Nothing was changed", "Nothing was changed: there is no open offer to say yes to.") : noWords(r.d, r.from, r.mode.dry);
   }
 }
 
@@ -563,13 +604,35 @@ export async function takeEntries(d: PromptDelivery, entries: readonly ReplyEntr
   return { outcome: recorded ? "recorded" : noted ? "noted" : "refused", subject: "Your values", bare: true, changes: recorded || noted, text: [lines.join("\n"), ...(ask ? [ask.text] : [])].join("\n\n"), ...(ask ? { asked: ask.asked } : {}) };
 }
 
+/** The Metric and Period each figure of a message asks for, numbered where there are several. */
+async function askedFor(d: PromptDelivery, source: ReplyFrom["source"]): Promise<string[]> {
+  const figures = (await figuresFor(d, source))?.filter((f) => f.metric && f.prompt) ?? [];
+  return Promise.all(figures.map(async (f) => `${d.combined ? `${f.position}. ` : ""}${await labelOf({ d }, f)}`));
+}
+
+/** An answer mail's subject and words with what it is about, so that two questions never share a thread and a "yes" is
+ * sent to the one it means. The labels are of the recipient's own request. */
+export async function namedForMail(d: PromptDelivery, subject: string, text: string): Promise<{ subject: string; text: string }> {
+  const labels = await askedFor(d, "mail");
+  if (!labels.length) return { subject, text };
+  const about = labels.length === 1 ? labels[0] : `${labels[0].replace(/^\d+\. /, "")} and ${labels.length - 1} more`;
+  return { subject: `${subject}: ${about}`, text: text && `${labels.length === 1 ? labels[0] : `About: ${labels.join("; ")}`}\n\n${text}` };
+}
+
 /** Reads a reply to a request from the person it went to and acts on it, or, with `dry`, says what it would do and
  * writes nothing. The words returned answer the sender alone. */
 export async function takePromptReply(d: PromptDelivery, text: string, from: ReplyFrom, mode: ReplyMode): Promise<PromptReplyReport> {
+  const out = await readAndTake(d, text, from, mode);
+  // Only a mail has threads that mix; a chat answer sits under its own question.
+  return from.source === "mail" && out.text ? { ...out, ...(await namedForMail(d, out.subject, out.text)) } : out;
+}
+
+// takePromptReply before the answer is named.
+async function readAndTake(d: PromptDelivery, text: string, from: ReplyFrom, mode: ReplyMode): Promise<PromptReplyReport> {
   if (!d.combined) {
     const { data: prompt } = await db().from("prompts").select("id, source, metric_id, submitter_id").eq("id", d.prompt_id!).eq("workspace_id", d.workspace_id).maybeSingle();
     if (!prompt || prompt.submitter_id !== d.recipient_id) return nothing("unknown_token");
-    if (!text) return noWords(from, mode.dry);
+    if (!text) return noWords(d, from, mode.dry);
     // What this Delivery offered: the Source its own message asked to be answered on. With several ways a Prompt has one
     // Delivery per way, and each takes the reply of its own way only (prompt-ways.ts).
     if ((await answerSourceOf(d, prompt.source)) !== from.source) {
@@ -580,7 +643,7 @@ export async function takePromptReply(d: PromptDelivery, text: string, from: Rep
       return { outcome: "form_link", subject: "Your value was not recorded", text: why, link: form, changes: false };
     }
   }
-  if (!text) return noWords(from, mode.dry);
+  if (!text) return noWords(d, from, mode.dry);
   const figures = await figuresFor(d, from.source);
   if (!figures) return nothing("unknown_token");
   if (d.combined && !figures.some((f) => f.closedWhy === null)) return { outcome: "form_link", subject: "Your values were not recorded", text: "Nothing in this message takes a reply any more. Open the link in the message, or open Ziffr.", changes: false };

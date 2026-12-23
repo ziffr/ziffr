@@ -25,7 +25,7 @@ import { addressIn } from "./mail";
 import { recordAudit } from "./audit-log";
 import { asksForValues, REPLY_DAYS, routeReply, type RepliedDelivery } from "./reply-routing";
 import { NOTE_FIELD_QUESTION } from "./ask-note";
-import { takePromptReply, withoutFormLinks, type NoteField, type OfferChoice } from "./prompt-reply";
+import { takePromptReply, namedForMail, withoutFormLinks, type NoteField, type OfferChoice } from "./prompt-reply";
 import { submissionEffects } from "./submissions";
 import { answerSourceOf } from "./prompt-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -106,7 +106,8 @@ export async function holdReply(d: RepliedDelivery, reply: string, address: stri
       if (!prompt || prompt.submitter_id !== d.recipient_id) return "unknown_token";
       if (!text) return "empty";
       if ((await answerSourceOf(d, prompt.source)) !== "mail") {
-        await say("Your value was not recorded", "This Metric does not take values by email. Use your form link.");
+        const about = await namedForMail(d, "Your value was not recorded", "This Metric does not take values by email. Use your form link.");
+        await say(about.subject, about.text);
         return "refused";
       }
     }
@@ -138,9 +139,12 @@ export async function holdReply(d: RepliedDelivery, reply: string, address: stri
   if (error || !row) throw new Error("The reply could not be held.");
   try {
     // Through the person's own address on file (deliveries.ts reads it when sending), never the sender's.
+    const words = `Ziffr received a reply to one of its emails from your address, but your email provider did not vouch for the sender, so nothing has been recorded yet.\n\nIf you sent it, open the link and press Confirm. If you did not, ignore this email: nothing will happen, and the link stops working after ${HELD_REPLY_HOURS} hours.`;
+    // Named by the Metric and Period, to the address on file only, so that two of these are told apart.
+    const about = asksForValues(d) ? await namedForMail(d, "Confirm your reply to Ziffr", words) : { subject: "Confirm your reply to Ziffr", text: words };
     await deliverNotice(d.workspace_id, {
-      recipientId: d.recipient_id, senderId: null, via: "email", subject: "Confirm your reply to Ziffr",
-      text: `Ziffr received a reply to one of its emails from your address, but your email provider did not vouch for the sender, so nothing has been recorded yet.\n\nIf you sent it, open the link and press Confirm. If you did not, ignore this email: nothing will happen, and the link stops working after ${HELD_REPLY_HOURS} hours.`,
+      recipientId: d.recipient_id, senderId: null, via: "email", subject: about.subject,
+      text: about.text,
       link: `/api/confirm-reply/${token}`,
     });
   } catch {

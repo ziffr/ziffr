@@ -34,7 +34,10 @@ function replier(deliveryId: number, address: string) {
     const { data: d } = await db().from("deliveries").select(COLUMNS).eq("id", deliveryId).single();
     const answers: Answer[] = [];
     const outcome = await routeReply(d as RepliedDelivery, text, { source: "mail", sender: address, answer: async (subject, said, _link, how) => { answers.push({ subject, text: said, invites: Boolean(how?.invites) }); } }, quiet);
-    return { outcome, answers, said: answers.map((a) => a.text).join("\n") };
+    // What each answer is about stands in front of it; the tests below read the words behind it, and `named` keeps it.
+    const named = answers.map((a) => ({ subject: a.subject, about: /^Revenue, \w+ \d{4}(?=\n\n)/.exec(a.text)?.[0] ?? "" }));
+    const plain = answers.map((a) => ({ ...a, subject: a.subject.replace(/: Revenue, \w+ \d{4}$/, ""), text: a.text.replace(/^Revenue, \w+ \d{4}\n\n/, "") }));
+    return { outcome, named, answers: plain, said: plain.map((a) => a.text).join("\n") };
   };
 }
 
@@ -489,5 +492,40 @@ describe("a number the first reply does not clearly give", () => {
     expect(await s.offers()).toEqual([]);
     expect((await s.reply("yes")).said).toContain("find a number");
     expect(await s.values()).toEqual([]);
+  });
+});
+
+describe("replies that are not a firm number", () => {
+  it("names the Metric and Period in the answer's subject and words", async () => {
+    const s = await setup();
+    const r = await s.reply("45");
+    expect(r.named).toEqual([{ about: expect.stringMatching(/^Revenue, \w+ \d{4}$/), subject: expect.stringMatching(/^Recorded: Revenue, \w+ \d{4}$/) }]);
+  });
+
+  it("asks before a correction in words replaces the value, saving no note", async () => {
+    const s = await setup();
+    await s.reply("45");
+    const asked = await s.reply("Oh sorry, correction: it's 47, not 45.");
+    expect(asked.said).toBe("Nothing was changed yet. Your value is still 45. To change it to 47, reply yes.");
+    expect(await s.values()).toEqual([45]);
+    expect(await s.notes()).toEqual([]);
+    await s.reply("Yes, that's right.");
+    expect(await s.values()).toEqual([47]);
+  });
+
+  it("answers a question without saving it or replacing the note", async () => {
+    const s = await setup();
+    await s.reply("45\nTwo deals moved.");
+    const r = await s.reply("What was it last month?");
+    expect(r.said).toContain("I can’t answer questions here");
+    expect(await s.notes()).toEqual(["Two deals moved."]);
+  });
+
+  it("records a hedged number only after a yes", async () => {
+    const s = await setup();
+    expect((await s.reply("circa 50, I'll only know Friday")).said).toBe("Nothing was recorded. Did you mean 50? Reply yes, or send the number alone.");
+    expect(await s.values()).toEqual([]);
+    await s.reply("yes");
+    expect(await s.values()).toEqual([50]);
   });
 });

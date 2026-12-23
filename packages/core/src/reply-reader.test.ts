@@ -342,7 +342,7 @@ describe("replies accepted today", () => {
   }
 
   const SAME = [
-    "45", " 45 ", "45.", "45 €", "€45", "1,234.5", "-3", "12k", "actually 45", "about 45 last month", "We closed 45",
+    "45", " 45 ", "45.", "45 €", "€45", "1,234.5", "-3", "12k", "actually 45", "We closed 45",
     "October: 45", "45 in October", "October\n45", "last month 45", "2026", "45 for October 2026", "North 40\nSouth 5",
     "North: 40; South: 5", "North 40\nSouth 5\nTotal 45", "45\nthanks", "45\n\nBest regards", "Hello\n45", "Revenue 45\nall good",
   ];
@@ -447,9 +447,8 @@ describe("long input is read quickly", () => {
 
 describe("a number clearly given records at once", () => {
   it.each([
-    "45", "it's 45", "It’s 45.", "Tim said it's 45", "According to Tim we are at 45 last month.", "I asked Priya, she says 45 but not yet confirmed",
-    "45. Note: includes one big order from Tim", "45 - Tim said so", "approx 45", "about 45 so far", "The number is 45", "Revenue: 45", "We closed 45",
-    "45\n\nBest regards\nTim\nMain Street 12", "es sind 45", "Tim sagt, es sind 45", "Wir stehen bei ca. 45.", "Die Zahl ist 45", "45, danke", "Aktuell sind es 45", "1,25,000",
+    "45", "it's 45", "It’s 45.", "45. Note: includes one big order from Tim", "The number is 45", "Revenue: 45", "We closed 45",
+    "45\n\nBest regards\nTim\nMain Street 12", "es sind 45", "Die Zahl ist 45", "45, danke", "Aktuell sind es 45", "1,25,000",
   ])("%j", (text) => {
     expect(read(text, [open()], { email: true, languages: ["en", "de"] }).kind).toBe("values");
   });
@@ -479,5 +478,65 @@ describe("a number in a sentence is asked back", () => {
 
   it("takes a yes to the offered number", () => {
     expect(read("yes", [open()], { openOffer: { figure: 0, value: 42 } }).kind).toBe("accept_offer");
+  });
+});
+
+const mail: Setup = { email: true, languages: ["de", "en"], style: "1.234,5", senderName: "Stefan Sonntag" };
+const money = () => open({ name: "Auftragswert", unit: "EUR" });
+
+describe("a hedged or second-hand number is asked back", () => {
+  it.each([
+    "ungefähr 50, genau weiß ich es erst am Freitag", "50, I'll only know Friday", "maybe 50", "I think it's 50", "circa 50", "~50", "about 50 last month",
+    "Tim said it's 42\n\nSent from my iPhone", "Tim sagt, es sind 42", "Wir stehen bei ca. 42.", "42, is that right?", "our forecast is 42",
+  ])("%j", (text) => {
+    expect(short(read(text, [open()], mail))).toBe("not_read unclear_number");
+  });
+
+  it.each(["about 45", "maybe 45?", "Tim said it's 45"])("once a value is in, %j asks to confirm the change", (text) => {
+    expect(read(text, [filled(42)], mail)).toMatchObject({ kind: "confirm_change", value: 45 });
+  });
+
+  it("does not take a Metric's own name for a hedge", () => {
+    expect(short(read("Plan 45", [open({ name: "Plan" })], mail))).toBe("values 0=45");
+  });
+});
+
+describe("a correction in words asks to confirm the replacement", () => {
+  it.each([
+    ["Oh sorry, correction: it's 4.350 Euro, not 4.300.", 4300, 4350],
+    ["Actually it's 45, not 42. Tim miscounted.", 42, 45],
+  ])("%j", (text, held, value) => {
+    expect(read(text, [filled(held)], mail)).toMatchObject({ kind: "confirm_change", value, how: "overwrite" });
+  });
+});
+
+describe("a question is never a note", () => {
+  const asked = ["Quick question: do you mean only new companies, or also new contacts at existing customers?", "What was it last month?", "Was it 40 or 41?"];
+  it.each(asked)("%j", (text) => {
+    for (const figures of [[open()], [filled(42)]]) {
+      const r = read(text, figures, mail);
+      expect(["question", "not_read"]).toContain(r.kind);
+    }
+    expect(read(text, [filled(42)], mail).kind).toBe("question");
+  });
+
+  it("records the number and leaves a question under it out of the note", () => {
+    expect(read("45\nZählt Berlin mit?", [open()], mail)).toMatchObject({ kind: "values", values: [{ value: 45, note: null, asked: true }] });
+  });
+});
+
+describe("a yes in other words takes the offer", () => {
+  it.each(["Ja, passt so.", "Ja, passt so. Gruß Stefan", "Ja, passt so.\n\nViele Grüße\nStefan", "Stimmt!", "yes, that's right"])("%j", (text) => {
+    expect(read(text, [open()], { ...mail, openOffer: { figure: 0, value: 50 } }).kind).toBe("accept_offer");
+  });
+});
+
+describe("politeness around a number with the Metric's own unit", () => {
+  const polite = "Hallo,\n\nUmsatz war 4.300 Euro, sorry for late\n\nViele Grüße\nStefan Sonntag\nHauptstr. 12\n80331 München\n+49 89 123456";
+  it("records it", () => {
+    expect(short(read(polite, [money()], mail))).toBe("values 0=4300");
+  });
+  it.each(["Umsatz war 4.300", "Umsatz war 4.300 Euro, davon 200 offen", "Das Lager hat 4.300 Euro gekostet", "Unser Ziel war 4.300 Euro"])("asks about %j", (text) => {
+    expect(short(read(text, [money()], mail))).toContain("not_read");
   });
 });

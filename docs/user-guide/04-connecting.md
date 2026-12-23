@@ -42,7 +42,17 @@ Ziffr reads every number the same way, whichever way it came in: a reply, the fo
 
 You can answer in a short sentence. Ziffr first takes out the words that name a period and reads them as the period, never as the value: "today", "yesterday", "last week", "this month", "October", "Q3", "week 46", "KW 46", "2026", "FY 2026/27", and dates such as "12.11.", "12/11" or "2026-11-12". Ziffr understands the words of your Workspace's Answer Languages: English, German, French, Spanish, Italian or Dutch ([Workspace settings](16-workspace-settings.md#answer-languages)). Then exactly one number must be left.
 
-A reply to a Prompt records the number at once only when the words clearly give it: the number alone or with its unit or currency, after words such as "it's", "we are at", "we made" or "Priya says" ("es sind", "wir stehen bei" and the like in German), after "Revenue:" or "it is", or at the start before a full stop or a "but". A number that merely stands in a sentence, such as "Room 42 is booked" or "ask me again in 2 weeks", is not recorded: Ziffr asks "Did you mean 42?", and you reply "yes" or send the number alone. An email signature or postal address under the answer is not read.
+A reply to a Prompt records the number at once only when the words clearly give it: the number alone or with its unit or currency, after words such as "it's", "we are at" or "we made" ("es sind", "wir stehen bei" and the like in German), after "Revenue:" or "it is", or at the start before a full stop or a "but", or with the Metric's own unit after one word, as in "Umsatz war 4.300 Euro, sorry for late". A number that merely stands in a sentence, such as "Room 42 is booked" or "ask me again in 2 weeks", is not recorded: Ziffr asks "Did you mean 42?", and you reply "yes" or send the number alone. An email signature or postal address under the answer is not read.
+
+| You reply by mail or chat | What happens |
+| --- | --- |
+| `maybe 50`, `ungefähr 50, I'll know Friday`, `I think 50`, `circa 50` | Nothing is recorded: "Did you mean 50?" |
+| `Tim said it's 42`, or another second-hand or planned number | Nothing is recorded: "Did you mean 42?" |
+| `it's 4.350, not 4.300` once 4,300 is in | Nothing changes until you say yes: "Your value is still 4,300. To change it to 4,350, reply yes." |
+| `What was it last month?` or another question | Nothing is saved, and no note is replaced. Ziffr says that it can't answer questions; open the Metric in Ziffr. |
+| `yes`, `Yes, that's right.`, `Ja, passt so.` | Takes the number Ziffr asked about |
+
+Every answer mail names the Metric and the period in its subject and first line, so two requests stay apart. A "yes" answers only the request it replies to.
 
 | You write | Ziffr records |
 | --- | --- |

@@ -58,6 +58,10 @@ export type HandWords = {
     closings: string[];
     /** The line a mail app adds ("sent from my …"); "…" stands for the device's name. */
     sentFrom: string[];
+    /** Words that leave a number open (an approximation, a doubt, hearsay, a plan): it is asked back, never recorded. */
+    hedge: string[];
+    /** Politeness that may stand beside a value and says nothing about it ("sorry for the delay"). */
+    polite: string[];
     /** Words that may stand beside a value without changing what it says ("about", "so far"). */
     filler: string[];
     /** Phrases right before a number that say it is the value ("it's", "we are at"). */
