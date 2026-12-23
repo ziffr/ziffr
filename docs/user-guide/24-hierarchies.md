@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts, ee/hierarchies/src/lead.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
+<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts, ee/hierarchies/src/value-file.ts, ee/hierarchies/src/sums.ts, ee/hierarchies/src/lead.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
@@ -46,6 +46,21 @@ Next to each number are **Change** and **Remove**. You can change its name, unit
 
 **Remove** asks you first. The number then leaves every item: its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. To undo it, choose **Bring back** under **Removed numbers**: every item gets its number again, with the values it had. You can't bring one back while the Hierarchy has 10 numbers or another number has its name. While a number is removed, no single item's copy of it can be deleted or brought back on its own.
 
+## Fill in the figures
+
+A cell takes values the way any Metric does: name someone under **Who submits** on the cell and Ziffr asks them, or let a [Feed](../guides/feeds.md#into-a-hierarchy) send them. An item with items below it takes its own figure the same ways. A person who is asked for several cells in the same run gets one message with one form for all of them.
+
+### Send values from a file
+
+For many cells at once, open **Hierarchies** and choose **Send values from a file** under the Hierarchy.
+
+1. Choose **Download a file to fill in**. It lists the cells you are named to send values for under **Who submits**, with the period that last ended. You can also write your own file (CSV or a workbook) with the columns **Item**, **Number**, **Period** and **Value**, one row per cell.
+2. Fill in **Value** and choose the file. Rows without a value are left out.
+3. Read the preview. Each row says what it would do, or why not: the item or number is not known, the item takes no such number, you are not named to send it, the period is locked or not a period.
+4. Choose **Record**. Approval, locked periods and notes work as they do for any value.
+
+An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.
+
 ## Choose which figure counts above
 
 An item with items below it can have two figures: the sum of what is below, and a figure of its own, such as the number a country lead reports. The own figure is recorded like any other value of the item's Hierarchy cell (by a Feed, a file, a reply or the form), with its history, notes and Approval. It never overwrites the sum.
@@ -78,6 +93,10 @@ You see an item, its path and the items below it only as far as your access reac
 While figures are still missing, press the count, such as **231 of 250**. The list below the item shows each one that is missing: where it sits, who is asked for it and when it was due. **Nobody is asked for it** means that no one has to send it. A value that is **Waiting for approval** or **Rejected** is not in the sum yet, so it is on the list too. The list is shown only if you may see every figure below the item, like the count itself. Where own figures count above, nothing below an item whose own figure is given is listed, because that figure stands for all of it.
 
 **Remind** sends the usual reminder to the people who owe the value. It is there once the value is due, for the cell's owner and for Admins and Owners. Quiet Hours apply, and nobody gets two reminders within ten minutes.
+
+## Read it from a program or an assistant
+
+An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr does the same with `list_hierarchies` and `get_hierarchy_item`.
 
 ## Ask a lead for their number
 

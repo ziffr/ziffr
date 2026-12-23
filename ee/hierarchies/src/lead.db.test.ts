@@ -157,6 +157,7 @@ describe("the question to the lead of an upper item", () => {
     const told = await openRows("deliveries", ws.id, (await notices()).slice(before));
     expect(told).toHaveLength(1);
     expect(String(told[0].body)).toContain("everything below is in");
-    expect(String(told[0].body)).not.toContain("15");
+    // Without the link: its random item id may hold those digits.
+    expect(String(told[0].body).split("\nOpen:")[0]).not.toContain("15");
   });
 });

@@ -90,6 +90,17 @@ describe("/mcp", () => {
     expect(log.map((l) => `${l.method} ${l.status}`)).toEqual(expect.arrayContaining(["GET 200", "POST 201", "GET 404"]));
   });
 
+  it("reads Hierarchies through the API too (spec 0131)", async () => {
+    const { key } = await setup();
+    const client = await remote(key.secret);
+    const listed = await client.callTool({ name: "list_hierarchies", arguments: {} });
+    expect(listed.isError, text(listed)).toBeFalsy();
+    expect(json(listed)).toEqual({ hierarchies: [] });
+    const item = await client.callTool({ name: "get_hierarchy_item", arguments: { item_id: "00000000-0000-0000-0000-000000000000" } });
+    expect(item.isError).toBe(true);
+    expect(text(item)).not.toContain("no such route");
+  });
+
   it("deletes no Metric: delete_metric says what deleting would do and links to it (#1497)", async () => {
     const { key, orders } = await setup(["metrics:read", "metrics:write"]);
     const client = await remote(key.secret);
