@@ -93,7 +93,7 @@ export function ValueFileScreen({ hierarchyId }: { hierarchyId: string }) {
                     <span className="break-words tabular-nums">{r.period}: {r.value}</span>
                   </div>
                   <p className={GOES.includes(r.outcome) ? "text-muted-foreground" : "text-destructive"}>
-                    Row {r.line}: {WORDS[r.outcome][done ? 1 : 0]}{r.approval ? ", waits for Approval" : ""}{r.detail ? `. ${r.detail}` : ""}
+                    Row {r.line}: {r.outcome === "refused" ? `${WORDS.refused[0]}. ${r.detail}` : r.detail || WORDS[r.outcome][done ? 1 : 0]}{r.approval ? " Waits for Approval." : ""}
                   </p>
                 </li>
               ))}

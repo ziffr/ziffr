@@ -7,6 +7,7 @@ import { visibleMetricIds } from "@ziffr/core/access";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { textCell } from "@ziffr/core/csv-cells";
 import { db } from "@ziffr/core/db";
+import { refuseInDemo } from "@ziffr/core/demo";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { otherNameKey } from "@ziffr/core/other-names";
 import { PASTE_LIMITS, readPeriodCell, splitDelimited } from "@ziffr/core/paste-reader";
@@ -43,6 +44,7 @@ type NumberRow = { id: string; name: string; period: Span };
 
 /** What both the file and the template start from: the items the person may name and the Hierarchy's numbers. */
 async function read(actor: Actor, hierarchyId: string) {
+  refuseInDemo(actor);
   const me = await who(actor);
   if (!UUID.test(hierarchyId)) throw new Refused(HIERARCHY_NOT_FOUND);
   const { data: found } = await db().from("hierarchies").select("id").eq("workspace_id", me.ws).eq("id", hierarchyId).maybeSingle().throwOnError();
@@ -72,6 +74,7 @@ const BREAKS = /[\t\r\n"]/;
 
 /** The rows of the file, each with the slug of its cell or why it has none. */
 async function resolve(actor: Actor, input: unknown) {
+  refuseInDemo(actor);
   const i = (input ?? {}) as { hierarchyId?: unknown; file?: unknown };
   if (typeof i.hierarchyId !== "string" || typeof i.file !== "string") throw new Refused("Choose a CSV file.");
   if (new TextEncoder().encode(i.file).length > PASTE_LIMITS.bytes) throw new Refused("That file is larger than 256 KB.");

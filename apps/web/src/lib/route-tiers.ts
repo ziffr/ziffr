@@ -164,7 +164,7 @@ export const ROUTE_TIERS = {
   "/hierarchies/new": "phone-ok",
   "/hierarchies/[id]": "phone-ok",
   "/hierarchies/items/[itemId]": "phone-ok",
-  "/hierarchies/values/[id]": "phone-ok",
+  "/hierarchies/values": "phone-ok",
   "/welcome/import": "desktop-first",
   "/welcome/import/[id]": "desktop-first",
 } as const satisfies Record<string, RouteTier>;
@@ -323,7 +323,7 @@ export const ROUTE_LAYOUTS = {
   "/hierarchies/new": "reading",
   "/hierarchies/[id]": "reading",
   "/hierarchies/items/[itemId]": "wide",
-  "/hierarchies/values/[id]": "reading",
+  "/hierarchies/values": "reading",
   "/welcome/import": "reading",
   "/welcome/import/[id]": "reading",
 } as const satisfies Record<keyof typeof ROUTE_TIERS, RouteLayout>;

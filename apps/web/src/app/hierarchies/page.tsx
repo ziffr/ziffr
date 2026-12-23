@@ -32,7 +32,7 @@ export default async function HierarchiesPage() {
               ))}
             </ul>
           )}
-          {h.items.length > 0 && <Link href={`/hierarchies/values/${h.hierarchyId}`} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4" aria-label={`Send values from a file for ${h.name}`}>Send values from a file</Link>}
+          {h.items.length > 0 && <Link href={`/hierarchies/values?h=${h.hierarchyId}`} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4" aria-label={`Send values from a file for ${h.name}`}>Send values from a file</Link>}
         </PageCard>
       ))}
       {admin && all.length === 0 && <p className="text-sm text-muted-foreground">No Hierarchy yet. Make one from a file with a row per item.</p>}

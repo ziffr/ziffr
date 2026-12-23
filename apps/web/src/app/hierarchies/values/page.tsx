@@ -8,14 +8,14 @@ import { currentActor } from "@/lib/viewer";
 import { itemsToOpen } from "@ziffr/ee-hierarchies";
 import { ValueFileScreen } from "./screen";
 
-export default async function HierarchyValuesPage({ params }: { params: Promise<{ id: string }> }) {
-  const [demo, actor, { id }] = await Promise.all([isDemo(), currentActor(), params]);
+export default async function HierarchyValuesPage({ searchParams }: { searchParams: Promise<{ h?: string }> }) {
+  const [demo, actor, { h }] = await Promise.all([isDemo(), currentActor(), searchParams]);
   if (demo) notFound();
-  const hierarchy = (await itemsToOpen(actor)).find((h) => h.hierarchyId === id);
+  const hierarchy = (await itemsToOpen(actor)).find((x) => x.hierarchyId === h);
   if (!hierarchy) notFound();
   return (
     <FormPage title="Send values from a file" keepOnPhone sub={hierarchy.name}>
-      <ValueFileScreen hierarchyId={id} />
+      <ValueFileScreen hierarchyId={hierarchy.hierarchyId} />
     </FormPage>
   );
 }
