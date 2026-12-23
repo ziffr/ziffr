@@ -68,12 +68,12 @@ export function TreeFileScreen({ thisYear }: { thisYear: string }) {
             <Input id="tree-from" type="month" value={from} onChange={(e) => { setFrom(e.target.value); changed(); }} />
           </div>
           <div className="space-y-2">
-            <input ref={input} type="file" accept=".csv,text/csv,text/plain" className="sr-only" aria-label="Tree file" disabled={pending} onChange={(e) => choose(e.target.files?.[0])} />
+            <input ref={input} type="file" accept=".csv,text/csv,text/plain" className="sr-only" aria-label="CSV file" disabled={pending} onChange={(e) => choose(e.target.files?.[0])} />
             <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => input.current?.click()}><Upload aria-hidden /> Choose your file</Button>
             {file && <p className="break-all text-sm text-muted-foreground">{file.name}</p>}
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          {!preview && <Button type="button" className={PHONE_BUTTON} disabled={pending || !file || !name.trim()} onClick={show}>Show the tree</Button>}
+          {!preview && <Button type="button" className={PHONE_BUTTON} disabled={pending || !file || !name.trim()} onClick={show}>Show the preview</Button>}
         </CardContent>
       </Card>
 

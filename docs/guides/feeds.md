@@ -143,6 +143,23 @@ When the other system can call a URL but not Ziffr's API (a form tool, a shop, a
 
 The webhook takes one value, `{ "metric": "sign-ups", "value": 1 }`, with an optional `period` and `breakdown`, or `{ "items": [ … ] }` with up to 500. It refuses calls without the secret (403) and bodies that are not values (400) before anything reaches Ziffr, passes an `Idempotency-Key` header on, and answers with Ziffr's results. Whoever knows the secret can send values for every Metric the Feed submits to, so give the Feed only the Metrics the webhook is meant for. For a Metric that counts events, such as one sign-up per call, use the In-period Aggregation "add up".
 
+## Into a Hierarchy
+
+A number of a [Hierarchy](../user-guide/24-hierarchies.md) (Business) has one **Hierarchy cell** per item, and each cell is a Metric with its own slug. A Feed sends to it as to any Metric.
+
+1. Open the cell from the item's page (**History and notes of the own figure** for an item with items below it), choose **Who submits** and add the Feed.
+2. Find the slugs. `GET /api/v1/feed` lists every cell the Feed submits to. With an Access Key that has `metrics:read`, `GET /api/v1/hierarchies/items/{itemId}` names the slug of each item's cell in the field `metric`, so a mapping of CRM owner or territory to slug can be built from it.
+3. Send the figures from the CRM, one item per cell:
+
+```json
+{ "items": [
+  { "metric": "revenue-austria", "period": "2026-03-01", "value": 41200 },
+  { "metric": "revenue-switzerland", "period": "2026-03-01", "value": 38900 }
+] }
+```
+
+**A manager's override** is the own figure of an item with items below it, such as a country lead's forecast for Germany. Send it to that item's cell like any other value (`{ "metric": "revenue-germany", "value": 90000 }`), from a second Feed or the same one, or let the manager be asked for it. It never replaces the sum of what is below: both are shown side by side. Whether the level above adds up the own figure or the sum is chosen under **Change what counts** in the Hierarchy.
+
 ## After a lost connection
 
 You sent a batch and never saw the answer. Did Ziffr take it?

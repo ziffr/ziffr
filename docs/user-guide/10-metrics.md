@@ -126,7 +126,8 @@ A cell names a Metric by its name or its slug, without regard to capitals or ext
 
 ### How periods and numbers are read
 
-- **Periods** are read the way Ziffr reads an answer to a Prompt: "2026-10", "Oct-26", "October 2026", "Q3 2026", "KW 46", "2026-W46", or a date such as "2026-10-15", "15.10.2026" or "10/15/2026" in the order your Workspace writes dates. A date inside a period counts as that period, so "2026-10-15" is October for a monthly Metric. A period of another length than the Metric's (a month for a weekly Metric) is refused, and so is a period that has not begun yet. A spreadsheet's date number such as "46296" is never guessed.
+- **Periods** are read the way Ziffr reads an answer to a Prompt: "2026-10", "Oct-26", "Oct 26", "October 2026", "Q3 2026", "KW 46", "2026-W46", or a date such as "2026-10-15", "15.10.2026" or "10/15/2026" in the order your Workspace writes dates. A date inside a period counts as that period, so "2026-10-15" is October for a monthly Metric. A period of another length than the Metric's (a month for a weekly Metric) is refused, and so is a period that has not begun yet. A spreadsheet's date number such as "46296" is never guessed. "Jan 25" is January 2025 for a Metric counted monthly; for one counted in days or weeks it could also be 25 January, so it is refused and asks for the full date.
+- **Rows Ziffr cannot read** do not stop the rest. A period it cannot read is listed with its row (or column) number and text. A total, such as a row headed "Total", "Sum" or "Summe", is skipped and said so. Nothing is recorded before you confirm the preview. A paste in which most periods cannot be read is refused whole, and the message names the first such row.
 - **Numbers** are read in the Workspace's **Number Style**, as everywhere else. A currency sign or code is taken off when it is the Metric's unit ("€1,200" for a Metric in €), and a percent sign for a percent Metric. A "%" on a Metric whose unit is not a percent is refused, never divided by 100. "(1,200)" in brackets is −1,200. An empty cell is skipped. A spreadsheet error such as "#N/A" or "#DIV/0!" is refused by name.
 
 ### The preview
@@ -142,6 +143,7 @@ The preview lists every value, grouped by Metric: its cell (such as C7), the per
 | **locked** | The period is Locked, so the value goes to the Metric Owner as a proposed Correction. |
 | **duplicate** | The period has a value and the Metric refuses a second one (First), or the paste holds two values for the same Metric and period. Both are refused, never one picked. |
 | **refused** | With the reason, such as "not a Metric you submit for", a Derived Metric, a Metric that does not take values from the web form, a period in the future, or "not a number". A Metric you cannot see is named in the same words whether it exists or not. |
+| **skipped** | A total, such as a "Summe" row. It is not recorded. |
 | **as history** | Will be recorded as history (below). |
 
 In the demo, the personal form link of a Metric the demo came with opens only in a demo visit; a Metric you made there has none to open for anyone else.

@@ -346,6 +346,12 @@ export async function getSums(actor: Actor, ask: { numberId: string; itemIds: re
   if (!ws || !person || actor.key || actor.viaKey) throw new Forbidden("Sign in to see a Hierarchy.");
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle().throwOnError();
   if (!member || (await personBlockedIn(person, ws))) throw new Forbidden("You are not in this Workspace.");
+  return sumsSeenBy(ws, person, ask);
+}
+
+/** `getSums` for a person already checked to be in the Workspace (by this file or `who`): not for callers outside this
+ * package, which would skip that check. */
+export async function sumsSeenBy(ws: string, person: string, ask: { numberId: string; itemIds: readonly string[]; periodStarts: readonly string[] }): Promise<ItemSum[]> {
   const itemIds = [...new Set(ask.itemIds)].filter((id) => UUID.test(id)).slice(0, 1000);
   const periods = [...new Set(ask.periodStarts)].filter((d) => DAY.test(d) && !Number.isNaN(Date.parse(d))).slice(0, SUM_PERIODS_MOST);
   if (!UUID.test(ask.numberId) || !itemIds.length || !periods.length) return [];
@@ -401,4 +407,15 @@ export async function getSums(actor: Actor, ask: { numberId: string; itemIds: re
     const shown = typeof sum?.value === "number" ? sum : undefined;
     return { itemId, periodStart, value: shown?.value ?? null, countIn: updating ? null : shown?.count_in ?? 0, countOf: bottom, updating };
   });
+}
+
+/** Whether everything below an item is added up and in, for the timing of a question and no more: it takes no Actor and
+ * returns no figure. False while the item's sum is waiting to be worked out. */
+export async function allBelowIn(ws: string, hierarchyId: string, numberId: string, itemId: string, periodStart: string, places: readonly Place[]): Promise<boolean> {
+  const tree = treeOf(places, monthOf(periodStart));
+  const before = await pending(ws, hierarchyId, numberId, [periodStart]);
+  if (before.treeChanged || toWorkOut(tree.parent, before.marks).includes(itemId)) return false;
+  const { data } = await db().from("hierarchy_sums").select("count_in, stale").eq("workspace_id", ws).eq("number_id", numberId).eq("item_id", itemId).eq("period_start", periodStart).maybeSingle().throwOnError();
+  const row = data as { count_in: number; stale: boolean | null } | null;
+  return Boolean(row && !row.stale && row.count_in >= bottomItems(tree, itemId).length);
 }

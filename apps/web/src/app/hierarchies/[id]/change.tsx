@@ -45,7 +45,7 @@ export function ChangeTree({ hierarchy, month, items, people, me }: { hierarchy:
 
   return (
     <Card>
-      <CardHeader><CardTitle>Change the tree</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Change the items</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         {field("change", "What to do", change, (v) => { setChange(v as keyof typeof WORDS); setError(null); }, Object.entries(WORDS).map(([id, words]) => ({ id, name: words })))}
         {change === "add" && (

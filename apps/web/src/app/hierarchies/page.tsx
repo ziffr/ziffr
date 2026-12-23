@@ -17,7 +17,7 @@ export default async function HierarchiesPage() {
   const all = await itemsToOpen(actor);
   if (!admin && all.length === 0) notFound();
   return (
-    <FormPage title="Hierarchies" keepOnPhone sub="A tree of items with owners, such as a sales organisation or a product range.">
+    <FormPage title="Hierarchies" keepOnPhone sub="Items with owners, one below another, such as a sales organisation or a product range.">
       {all.map((h) => (
         <PageCard key={h.hierarchyId} title={h.name} action={admin ? <Link href={`/hierarchies/${h.hierarchyId}`} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4" aria-label={`Set up ${h.name}`}>Set up</Link> : undefined}>
           {h.items.length === 0 ? <p className="text-sm text-muted-foreground">No item this month.</p> : (
@@ -32,6 +32,7 @@ export default async function HierarchiesPage() {
               ))}
             </ul>
           )}
+          {h.items.length > 0 && <Link href={`/hierarchies/values?h=${h.hierarchyId}`} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4" aria-label={`Send values from a file for ${h.name}`}>Send values from a file</Link>}
         </PageCard>
       ))}
       {admin && all.length === 0 && <p className="text-sm text-muted-foreground">No Hierarchy yet. Make one from a file with a row per item.</p>}

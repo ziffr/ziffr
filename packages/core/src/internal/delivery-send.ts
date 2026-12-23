@@ -16,6 +16,8 @@ import { anyHeld, mayTellOfOffered, readServedOffer } from "../offered-served";
 import { approvalsStand } from "../approval-digest";
 import { composeAtSend, withCombinedLink } from "./combined-delivery";
 import { sendingLimit } from "../sending-limit";
+import { withBelow } from "../hierarchy-lead-hook";
+import { slackEscape } from "../connectors/slack";
 
 /** Stands in a Prompt's stored text for the recipient's personal form link, which is added only when it is sent. */
 export const FORM_LINK = "[your personal form link]";
@@ -128,6 +130,18 @@ async function offeredAlertStands(d: AboutMetric & { alert_id?: number | null })
   return data.kind !== "missing_after_due" || !read.offered.series.some((p) => p.period === data.fired_period);
 }
 
+/** Puts what is below a Hierarchy cell into its Prompt's words, on the row the sender holds only: never stored, so the
+ * Outbox never shows it, and checked for this recipient at the moment the message leaves (rule 3). */
+async function addBelow(d: AboutMetric) {
+  if ((d.kind !== "prompt" && d.kind !== "reminder") || !d.prompt_id || !d.recipient_id || typeof d.body !== "string") return;
+  const [{ data: p }, { data: way }] = await Promise.all([
+    db().from("prompts").select("metric_id, period_start").eq("id", d.prompt_id).eq("workspace_id", d.workspace_id).maybeSingle(),
+    db().from("deliveries").select("connector").eq("id", d.id).eq("workspace_id", d.workspace_id).maybeSingle(),
+  ]);
+  if (!p || !way) return;
+  d.body = await withBelow(d.body, { workspaceId: d.workspace_id, personId: d.recipient_id, metricId: p.metric_id as number, period: p.period_start as string, escape: way.connector === "slack" ? slackEscape : undefined });
+}
+
 /** Why a Delivery must not go out because its Metric is archived (GLOSSARY: Archived Metric), or null. Checked when it
  * is sent, not only when it was queued: a Prompt checked just before the archive and queued just after, or one put
  * back in the queue after a stopped send, would otherwise still ask. Prompts by their Prompt or form link, task
@@ -137,6 +151,8 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
   if (d.combined) return composeAtSend(d);
   // "A value arrives" and "all values are in" (#3510): the same, from what the recipient may see now, stops included.
   if (d.tell_arrivals) return composeTellArrivals(d);
+  // The question to the lead of an upper Hierarchy item says what is below (spec 0131), to those who may see it.
+  await addBelow(d);
   const ws = d.workspace_id;
   // A Checklist Item's message (spec 0045) stops when the person said "stop telling me" after it was queued; it names no Metric.
   if (d.kind === "checklist") {
