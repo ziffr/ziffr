@@ -464,7 +464,8 @@ export async function removeSeriesRows(actor: Actor, metricId: number, kind: "ta
 }
 
 /** The metric, when the actor owns it in their workspace; only its owner sets targets and projections. */
-async function seriesOwnerMetric(actor: Actor, metricId: number, kind: string) {
+/** The Metric whose Target Series or Projections the actor may write, or the refusal (also asked by the Set-up File check). */
+export async function seriesOwnerMetric(actor: Actor, metricId: number, kind: string) {
   if (kind !== "target" && kind !== "projection") throw new Forbidden("Unknown series.");
   const m = await editableMetric(actor, metricId, "targets and projections");
   if (kind === "target" && m.total_targets === "parts") throw new Refused("Its target is the targets of the Metrics it adds up. Choose its own target first.");

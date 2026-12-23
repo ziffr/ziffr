@@ -11,6 +11,9 @@
 // a name, id or address that the Workspace holds. A key has no address matched at all (`mayCheckPeople`).
 import { parseSetupFile, type SetupFile } from "@ziffr/pack/setup-file";
 import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
+import { ALERTS_PER_METRIC } from "./alert-limits";
+import type { AlertCondition } from "./alert-rules";
+import { AlertRefused, checkPossible, checkReachable, type AlertDelivery } from "./alerts";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, type Scope, ASSISTANT_SCOPES, SCOPE_LABEL } from "./actor";
 import { issuer } from "./assistant-connections";
 import { db } from "./db";
@@ -19,6 +22,7 @@ import { yearStartOf } from "./fiscal-year";
 import { checkFormula, type FormulaInput } from "./formula";
 import { countingOrganisation } from "./guest-allowance";
 import { ownerOrAdminHasOwnValue } from "./invite-gate";
+import { assertSeriesFitsRating, editableMetric, seriesOwnerMetric } from "./metrics";
 import { checkAnswerLanguages } from "./numbers/languages";
 import { outsideSeriesDays, periodStart, projectionOver, type Span, type YearStart } from "./periods";
 import { checkPackValue } from "./pack";
@@ -28,9 +32,13 @@ import { checkStartOf, contactRoom, contextOf, fileSource, startSource, type Pac
 import type { StartPlan } from "./pack-start-plan";
 import { fills, startSelection, type StartChoices, type StartPerson } from "./pack-start-steps";
 import { resolvePeopleAllowance } from "./people-allowance";
+import { homeCards, MAX_HOME_CARDS, MAX_PINNED_METRICS } from "./pinned-metrics";
 import { isPracticeWorkspace } from "./practice";
+import { scaleFromChoice, scaleOf, stepsInWords, takesValue, type Scale } from "./rating-scale";
 import { sendingLimit } from "./sending-limit";
+import { ownedForSharing } from "./sharing";
 import { trialEndsAt } from "./trials";
+import type { Metric } from "./types";
 import { getMetrics } from "./workspace-data";
 import { checkProfile } from "./workspace-profile";
 import { workflowSchedule } from "./workflows";
@@ -158,14 +166,14 @@ function unknownAnswers(f: SetupFile, source: Source, out: Check) {
 }
 
 /** The guided set-up uses one Workflow and one dashboard of a Starter Kit for the Metrics outside Repeats and one for
- * each Repeat, and no dashboard whose Slots it cannot fill: names those it leaves. In the author's own Kit that is a
- * problem; in a Kit named by reference it is only said. */
+ * each Repeat, no dashboard or Deck whose Slots it cannot fill and, where some Deck Templates list Slide Types, only
+ * those: names what it leaves. In the author's own Kit that is a problem; in a Kit named by reference it is only said. */
 function unusedTemplates(f: SetupFile, source: Source, out: Check) {
   const d = source.declarations;
   const selection = startSelection(d);
-  const contents = (f.kit?.file as { contents?: Record<"dashboards" | "workflows", { key?: unknown }[] | undefined> } | undefined)?.contents;
+  const contents = (f.kit?.file as { contents?: Record<"dashboards" | "workflows" | "decks", { key?: unknown }[] | undefined> } | undefined)?.contents;
   const scope = (per: string | undefined) => (per === undefined ? "the Metrics outside Repeats" : `the Repeat “${d.repeats?.find((r) => r.key === per)?.name ?? per}”`);
-  const say = (list: "dashboards" | "workflows", key: string, message: string) => {
+  const say = (list: "dashboards" | "workflows" | "decks", key: string, message: string) => {
     if (f.kit?.ref) out.notes.push({ path: "kit.ref", message });
     else out.problem(`kit.file.contents.${list}[${(contents?.[list] ?? []).findIndex((x) => x.key === key)}]`, message);
   };
@@ -176,14 +184,25 @@ function unusedTemplates(f: SetupFile, source: Source, out: Check) {
       : "its Slots take Metrics this set-up does not make";
     say("dashboards", t.key, `The dashboard “${t.name}” is not made: ${why}.`);
   }
+  for (const t of d.decks ?? []) {
+    if (selection.decks.includes(t)) continue;
+    const why = !t.slots.length
+      ? "it names no number, so there are no slides to make from it"
+      : fills(t.slots, undefined, selection.entries)
+        ? "where a Starter Kit brings Deck Templates that list Slide Types, a set-up makes only those"
+        : "its Slots take Metrics this set-up does not make";
+    say("decks", t.key, `The Deck “${t.name}” is not made: ${why}.`);
+  }
   for (const w of d.workflows ?? []) {
     if (selection.workflows.includes(w)) continue;
     say("workflows", w.key, `The Workflow “${w.name}” is not used: a set-up uses one Workflow for ${scope(w.per)}, and that is “${selection.workflows.find((x) => x.per === w.per)!.name}”.`);
   }
 }
 
-type Seen = { id: number; slug: string; name: string; period: FormulaInput["period"]; aggregation: FormulaInput["aggregation"]; formula: string | null; total: FormulaInput["total"]; archived_at: string | null };
-type Planned = { key: string; name: string; path: string; period: string; derived: boolean; lines: Set<string>; per: boolean };
+type Seen = { id: number; slug: string; name: string; period: FormulaInput["period"]; aggregation: FormulaInput["aggregation"]; formula: string | null; total: FormulaInput["total"]; owner_id: string; total_targets?: string | null; archived_at: string | null; kind?: string | null; scale?: unknown; workflow_id?: number | null };
+type Planned = { key: string; name: string; path: string; period: string; derived: boolean; lines: Set<string>; per: boolean; rating: boolean; scale?: Scale; partsTarget: boolean };
+/** A Metric a part of the file names: one of the file's own, or one that is here already (`there`). */
+type Named = { name: string; period: string; rating: boolean; scale?: Scale; partsTarget: boolean; there?: Seen };
 
 /** The Metrics the file would make: the Starter Kit's (once per line) and its own. */
 function plannedMetrics(f: SetupFile, source: Source | null, plan: StartPlan | null): { things: { key: string; name: string; path: string }[]; keys: Map<string, Planned> } {
@@ -192,13 +211,13 @@ function plannedMetrics(f: SetupFile, source: Source | null, plan: StartPlan | n
   const at = f.kit?.ref ? "kit.ref" : "kit.file";
   (source?.declarations.metrics ?? []).forEach((m) => {
     const made = plan?.metrics.filter((x) => x.key === m.key) ?? [];
-    keys.set(m.key, { key: m.key, name: m.name, path: at, period: m.period, derived: !m.takesValues, per: m.per !== undefined, lines: new Set(made.flatMap((x) => (x.line ? [x.line] : []))) });
+    keys.set(m.key, { key: m.key, name: m.name, path: at, period: m.period, derived: !m.takesValues, per: m.per !== undefined, lines: new Set(made.flatMap((x) => (x.line ? [x.line] : []))), rating: false, partsTarget: m.total?.targets === "parts" });
     for (const x of made.length ? made : [{ name: m.name }]) things.push({ key: m.key, name: x.name, path: at });
   });
   (f.metrics ?? []).forEach((m, i) => {
     const extra = m as SetupFile["metrics"] extends (infer T)[] | undefined ? T & { period?: string } : never;
     if (keys.has(m.key)) return;
-    keys.set(m.key, { key: m.key, name: m.name, path: `metrics[${i}]`, period: extra.period ?? "month", derived: m.formula !== undefined, per: false, lines: new Set() });
+    keys.set(m.key, { key: m.key, name: m.name, path: `metrics[${i}]`, period: extra.period ?? "month", derived: m.formula !== undefined, per: false, lines: new Set(), rating: m.kind === "rating", partsTarget: false });
     things.push({ key: m.key, name: m.name, path: `metrics[${i}]` });
   });
   return { things, keys };
@@ -304,6 +323,16 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   (f.metrics ?? []).forEach((m, i) => {
     const x = m as typeof m & { period?: FormulaInput["period"] };
     if (source?.declarations.metrics.some((k) => k.key === m.key)) out.problem(`metrics[${i}].key`, `“${m.key}” is a key of the Starter Kit already.`);
+    if (m.kind === "rating") {
+      try {
+        const scale = scaleFromChoice(typeof m.scale === "string" ? m.scale : "custom", m.scale);
+        const mine = planned.keys.get(m.key);
+        if (mine) mine.scale = scale;
+      } catch (e) {
+        if (!(e instanceof Refused)) throw e;
+        out.problem(`metrics[${i}].scale`, e.message);
+      }
+    }
     if (x.formula === undefined) return;
     const why = checkFormula(x.formula, inputs, { slug: x.key, period: x.period ?? "month" });
     if (why) out.problem(`metrics[${i}].formula`, why);
@@ -344,15 +373,15 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   const lineNames = new Set((plan?.lines ?? []).map((l) => l.name));
   // A Starter Kit that could not be read: a key that is not found may be one of its own, so it is not called wrong.
   const unread = Boolean(f.kit) && !source;
-  /** Whether a part may name this Metric; `values`: it takes a value, a target or a Projection. Answers the Period of
-   * the Metric it names, when there is one. */
-  const metric = (ref: string, path: string, line?: string, values = false): string | undefined => {
+  /** Whether a part may name this Metric; `values`: it takes a value there, so a line is said and it is not
+   * calculated. Answers the Metric it names, when there is one. */
+  const metric = (ref: string, path: string, line?: string, values = false): Named | undefined => {
     const mine = planned.keys.get(ref);
     if (mine) {
       if (values && mine.derived) out.problem(path, `“${mine.name}” is calculated and takes no values.`);
       if (line !== undefined && !mine.lines.has(line)) out.problem(path.replace(/metric$/, "line"), lineNames.has(line) ? `“${mine.name}” is not made once for each “${line}”.` : "No line of “choices.lines” has this name.");
       else if (line === undefined && mine.per && values) out.problem(path.replace(/metric$/, "line"), `Say for which line: “${mine.name}” is made once for each.`);
-      return mine.period;
+      return mine;
     }
     const other = existing(ref);
     if (!other) {
@@ -361,7 +390,22 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     }
     if (line !== undefined) out.problem(path.replace(/metric$/, "line"), "A Metric that exists has no lines.");
     if (values && other.formula) out.problem(path, `“${other.name}” is calculated and takes no values.`);
-    return other.period;
+    const rating = other.kind === "rating";
+    return { name: other.name, period: other.period, rating, scale: rating ? scaleOf(other.scale) ?? undefined : undefined, partsTarget: other.total_targets === "parts", there: other };
+  };
+  /** Refuses an archived Metric, as entry, Alerts and Home do. */
+  const inUse = (m: Named | undefined, path: string) => {
+    if (m?.there?.archived_at) out.problem(path, `“${m.name}” is archived: bring it back first.`);
+  };
+  /** The operations that run a part are asked who may; asked once all paths are read, so their answers come last. */
+  const asks: { path: string; words: string; ask: () => unknown }[] = [];
+  const may = (path: string, words: string, ask: () => unknown) => asks.push({ path, words, ask });
+  const onlyOwner = (m: Named | undefined, path: string, words: string) => {
+    if (m?.there && m.there.owner_id !== actor.personId) out.problem(path, `${words} Only the owner of “${m.name}” does that.`);
+  };
+  const editor = (m: Named | undefined, path: string, what: string) => {
+    const there = m?.there;
+    if (there) may(path, `Only the Metric's owner and its Editors change ${what}.`, () => editableMetric(actor, there.id, what));
   };
   // The period rule of entry (periods.ts): weeks are ISO weeks, and quarters and years follow the business year, the
   // file's own where it sets one.
@@ -371,28 +415,83 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     const first = periodStart(day, period as Span, yearStart);
     if (first !== day) out.problem(path, `${day} is not the first day of its ${period}: write ${first}.`);
   };
-  (f.submitters ?? []).forEach((s, i) => metric(s.metric, `submitters[${i}].metric`, s.line));
-  (f.standIns ?? []).forEach((s, i) => metric(s.metric, `standIns[${i}].metric`, s.line));
-  (f.history ?? []).forEach((p, i) => {
-    firstDay(p.period, metric(p.metric, `history[${i}].metric`, p.line, true), `history[${i}].period`);
-    if (p.period > clock.today) out.problem(`history[${i}].period`, "Past values only: this day has not come yet.");
+  let existingRating: string | undefined; // the first part that needs the plan for a Rating that is here
+  (f.submitters ?? []).forEach((s, i) => {
+    const path = `submitters[${i}].metric`;
+    const m = metric(s.metric, path, s.line);
+    if (m && (planned.keys.get(s.metric)?.derived || m.there?.formula)) out.problem(path, `“${m.name}” is calculated and takes no values.`);
+    editor(m, path, "who submits");
   });
-  // Targets and Projections: the days entry takes (periods.ts).
+  (f.standIns ?? []).forEach((s, i) => {
+    onlyOwner(metric(s.metric, `standIns[${i}].metric`, s.line), `standIns[${i}].metric`, "A Stand-in cannot be set here.");
+    if (byKey.get(s.standIn)?.as === "guest") out.problem(`standIns[${i}].standIn`, "A Guest cannot stand in for someone.");
+  });
+  (f.history ?? []).forEach((p, i) => {
+    const at = `history[${i}]`;
+    const m = metric(p.metric, `${at}.metric`, p.line, true);
+    firstDay(p.period, m?.period, `${at}.period`);
+    if (p.period > clock.today) out.problem(`${at}.period`, "Past values only: this day has not come yet.");
+    inUse(m, `${at}.metric`);
+    if (!m?.rating) return;
+    if (m.there) existingRating ??= at;
+    if (p.breakdown?.length) out.problem(`${at}.breakdown`, "A Rating takes a Step, with no breakdown.");
+    if (m.scale && !takesValue(m.scale, p.value)) out.problem(`${at}.value`, `“${m.name}” is a Rating: a value is one of its Steps: ${stepsInWords(m.scale)}.`);
+  });
+  // Targets and Projections: the days entry takes (periods.ts) and who and what `saveSeriesRows` refuses.
   const series = (list: "targets" | "projections") => (f[list] ?? []).forEach((p, i) => {
+    const kind = list === "targets" ? "target" : "projection";
     const path = `${list}[${i}].period`;
-    const period = metric(p.metric, `${list}[${i}].metric`, p.line);
-    firstDay(p.period, period, path);
+    const named = `${list}[${i}].metric`;
+    const m = metric(p.metric, named, p.line);
+    firstDay(p.period, m?.period, path);
     if (outsideSeriesDays(p.period)) out.problem(path, `${p.period} is not between 1900 and 2199.`);
-    else if (list === "projections" && period !== undefined && projectionOver(p.period, clock.today, period as Span, yearStart)) {
+    else if (list === "projections" && m && projectionOver(p.period, clock.today, m.period as Span, yearStart)) {
       out.problem(path, `${p.period} is over: a Projection is for the current period or a later one.`);
     }
+    if (!m) return;
+    try {
+      assertSeriesFitsRating({ kind: m.rating ? "rating" : "number" }, kind);
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      return out.problem(named, e.message);
+    }
+    const there = m.there;
+    if (there) may(named, "Only the Metric's owner and its Editors change targets and projections.", () => seriesOwnerMetric(actor, there.id, kind));
+    else if (kind === "target" && m.partsTarget) out.problem(named, "Its target is the targets of the Metrics it adds up.");
   });
   series("targets");
   series("projections");
-  (f.alerts ?? []).forEach((a, i) => metric(a.metric, `alerts[${i}].metric`, a.line));
+  const alertsOn = new Map<string, number>();
+  (f.alerts ?? []).forEach((a, i) => {
+    const path = `alerts[${i}].metric`;
+    const m = metric(a.metric, path, a.line);
+    const delivery = (a as { delivery?: AlertDelivery }).delivery;
+    if (delivery && !actorIn.key) may(`alerts[${i}].delivery`, "You cannot be reached that way here.", () => checkReachable(actor, delivery));
+    if (!m) return;
+    const one = JSON.stringify([a.metric, a.line ?? ""]);
+    alertsOn.set(one, (alertsOn.get(one) ?? 0) + 1);
+    if (alertsOn.get(one)! > ALERTS_PER_METRIC) out.problem(`alerts[${i}]`, `A person holds at most ${ALERTS_PER_METRIC} Alerts on one Metric.`);
+    if (m.rating) return out.problem(path, "A Rating takes no Alert: its values are Steps, not figures to cross a level.");
+    inUse(m, path);
+    const there = m.there;
+    if (!there) return;
+    if ((there as { uses_offered_inputs?: boolean }).uses_offered_inputs) out.problem(path, "This number is calculated from numbers offered by another Workspace, so it cannot have an Alert yet.");
+    // A target of this file is there by the time the Alert is made.
+    if (a.condition.kind === "share_of_target" && (f.targets ?? []).some((t) => existing(t.metric) === there)) return;
+    may(`alerts[${i}].condition`, "This Alert cannot be made on this Metric.", () => checkPossible(actor, there as unknown as Metric, a.condition as AlertCondition));
+  });
   (f.hierarchies ?? []).forEach((h, i) => h.items.forEach((x, j) => (x.metrics ?? []).forEach((r, k) => metric(r, `hierarchies[${i}].items[${j}].metrics[${k}]`))));
   (f.feeds ?? []).forEach((x, i) => (x.metrics ?? []).forEach((r, k) => metric(r, `feeds[${i}].metrics[${k}]`)));
-  (f.home?.pinned ?? []).forEach((r, i) => metric(r, `home.pinned[${i}]`));
+  const pins: Pick<Metric, "kind" | "period">[] = [];
+  (f.home?.pinned ?? []).forEach((r, i) => {
+    const m = metric(r, `home.pinned[${i}]`);
+    if (!m) return;
+    inUse(m, `home.pinned[${i}]`);
+    if (m.rating && m.there) existingRating ??= `home.pinned[${i}]`;
+    pins.push({ kind: m.rating ? "rating" : "number", period: m.period as Metric["period"] });
+    if (pins.length > MAX_PINNED_METRICS || homeCards(pins) > MAX_HOME_CARDS) out.problem(`home.pinned[${i}]`, `Home holds up to ${MAX_HOME_CARDS} cards (two Ratings share one).`);
+  });
+  if (existingRating && !(await featureAccess(actor, "goals_ratings")).value) out.limits.push({ path: existingRating, message: "Ratings are not part of this Workspace's plan." });
 
   const kitDashboards = new Set((source?.declarations.dashboards ?? []).map((d) => d.key));
   const seeDashboards = !actorIn.key || actorIn.key.scopes.includes("dashboards:read");
@@ -404,8 +503,16 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   };
   if (f.home?.dashboard !== undefined) dashboard(f.home.dashboard, "home.dashboard");
   (f.shares ?? []).forEach((s, i) => {
-    if (s.metric !== undefined) metric(s.metric, `shares[${i}].metric`);
-    if (s.dashboard !== undefined) dashboard(s.dashboard, `shares[${i}].dashboard`);
+    const share = (type: "metric" | "dashboard", id: number, path: string) => may(path, `Only the owner shares this ${type === "metric" ? "Metric" : "dashboard"}.`, () => ownedForSharing(actor, type, id, s.as));
+    if (s.metric !== undefined) {
+      const there = metric(s.metric, `shares[${i}].metric`)?.there;
+      if (there) share("metric", there.id, `shares[${i}].metric`);
+    }
+    if (s.dashboard !== undefined) {
+      dashboard(s.dashboard, `shares[${i}].dashboard`);
+      if (!kitDashboards.has(s.dashboard) && ids.has(s.dashboard)) share("dashboard", Number(s.dashboard), `shares[${i}].dashboard`);
+    }
+    if (byKey.get(s.with)?.as === "guest" && s.as === "editor") out.problem(`shares[${i}].as`, "A Guest can only be given a view.");
     const person = byKey.get(s.with);
     if (person?.as === "contact") out.problem(`shares[${i}].with`, "A Contact has no sign-in, so nothing can be shared with them.");
     else if (!person && !fileGroups.has(norm(s.with)) && !groupNames.has(norm(s.with))) out.problem(`shares[${i}].with`, "Names no person of “people” and no Group.");
@@ -419,7 +526,21 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     const own = new Set((data ?? []).map((w) => String(w.id)));
     for (const a of asked) if (!own.has(a.ref)) out.problem(`schedules[${a.i}].workflow`, "Names no Workflow of the Starter Kit and none of yours.");
   }
-  (f.schedules ?? []).forEach((s, i) => (s.metrics ?? []).forEach((r, k) => metric(r, `schedules[${i}].metrics[${k}]`)));
+  (f.schedules ?? []).forEach((s, i) => (s.metrics ?? []).forEach((r, k) => {
+    const path = `schedules[${i}].metrics[${k}]`;
+    const m = metric(r, path);
+    if (m && (planned.keys.get(r)?.derived || m.there?.formula)) out.problem(path, `“${m.name}” is calculated, so nobody is asked for it.`);
+    inUse(m, path);
+    onlyOwner(m, path, "Nobody can be asked for it from here.");
+  }));
+  for (const a of asks) {
+    try {
+      await a.ask();
+    } catch (e) {
+      if (!(e instanceof Forbidden) && !(e instanceof Refused) && !(e instanceof AlertRefused)) throw e;
+      out.problem(a.path, e.message === "Forbidden" ? a.words : e.message);
+    }
+  }
 
   await limitsOf(actor, f, out, plan, { forKey: Boolean(actorIn.key), newMetrics, contacts, invitations, members, ends });
 

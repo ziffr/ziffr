@@ -239,4 +239,37 @@ describe("checkSetup", () => {
     expect(res.ok).toBe(true);
     expect(res.permissions.map((p) => p.scope)).toEqual(["metrics:write", "workflows:write", "values:submit"]);
   });
+
+  it("reports what the operations of a run would refuse", async () => {
+    const s = await space();
+    const admin = await s.person("admin");
+    const theirs = await s.metric(s.owner, { name: "Theirs" });
+    const old = await s.metric(admin, { name: "Old", archived_at: new Date().toISOString() });
+    await db().from("shares").insert({ workspace_id: s.id, object_type: "metric", object_id: theirs.id, user_id: admin, role: "viewer" });
+    const res = await checkSetup(s.actor(admin, "admin"), {
+      format: "ziffr.setup/1",
+      metrics: [{ key: "mood", name: "Mood", kind: "rating", scale: "yes-no" }],
+      people: [{ key: "g", name: "Gil", email: address("g"), as: "guest" }, { key: "m", name: "Mo", email: address("m"), as: "member" }],
+      history: [{ metric: "mood", period: "2025-01-01", value: 7 }, { metric: old.slug, period: "2025-01-01", value: 1 }],
+      targets: [{ metric: "mood", period: "2025-01-01", value: 2 }, { metric: theirs.slug, period: "2025-01-01", value: 2 }],
+      projections: [{ metric: "mood", period: "2099-01-01", value: 2 }],
+      shares: [{ metric: theirs.slug, with: "m", as: "viewer" }, { metric: "mood", with: "g", as: "editor" }],
+      standIns: [{ metric: theirs.slug, person: "m", standIn: "g" }],
+      submitters: [{ metric: theirs.slug, people: ["m"] }],
+      schedules: [{ metrics: [theirs.slug], every: "month" }],
+      alerts: [{ metric: "mood", condition: { kind: "below", value: 1 } }, { metric: theirs.slug, condition: { kind: "missing_after_due" } }],
+    });
+    expect(res.problems.map((p) => p.path).sort()).toEqual([
+      "alerts[0].metric", "alerts[1].condition", "history[0].value", "history[1].metric", "projections[0].metric", "schedules[0].metrics[0]",
+      "shares[0].metric", "shares[1].as", "standIns[0].metric", "standIns[0].standIn", "submitters[0].metric", "targets[0].metric", "targets[1].metric",
+    ]);
+  });
+
+  it("names each Deck of the Starter Kit that is not made", async () => {
+    const s = await space();
+    const deck = (key: string, name: string, suggests?: string) => ({ key, template: { format: "ziffr.deck-template/1", name, slots: [{ label: "Visits", ...(suggests ? { suggests } : {}), multiple: true }], slides: [{ shapes: [{ shape: "widget", view: "number", slots: [0], x: 64, y: 56, w: 300, h: 80 }] }] } });
+    const kit = { ...KIT, contents: { ...KIT.contents, decks: [deck("one", "One", "visits"), deck("two", "Two")] } };
+    const res = await checkSetup(s.by, { ...example(), kit: { file: kit } });
+    expect(res.problems).toEqual([{ path: "kit.file.contents.decks[1]", message: "The Deck “Two” is not made: its Slots take Metrics this set-up does not make." }]);
+  });
 });
