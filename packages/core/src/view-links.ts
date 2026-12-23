@@ -188,6 +188,8 @@ export async function buildView(type: "dashboard" | "deck", id: number, allowed?
   // A calculated Metric over offered numbers that lack Beyond members never goes out through a link (spec 0104 ticket 5).
   // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
   const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
+  // A Hierarchy cell never leaves the Workspace by a link (spec 0131).
+  for (const m of full.metrics) if (m.hierarchy_item_id) closed.add(m.id);
   const ids = new Set(metricIds.filter((m) => full.metrics.some((x) => x.id === m) && !closed.has(m) && (!allowed || allowed.includes(m))));
   // A slide naming a Metric the link does not show is left out whole, before anything on it is cut away: its typed
   // words are written around that number.
@@ -240,6 +242,8 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   const full = await withWorkspaceDay(ws, await getCanvasData(ws, obj.owner_id, { seriesOf: [...new Set(asked.flatMap((s) => s.metrics))], keepNoteId: true }));
   // While a link is being made (`allowed` unset) the Metric stays in, so the check at creation refuses it with its reason.
   const closed = allowed ? await hiddenFromOutsiders(ws, full.metrics) : new Set<number>();
+  // A Hierarchy cell never leaves the Workspace by a link (spec 0131).
+  for (const m of full.metrics) if (m.hierarchy_item_id) closed.add(m.id);
   const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !closed.has(m) && (!allowed || allowed.includes(m))));
   // Offered Metrics a slide lists: only while the Offer's beyond-members switch is on (spec 0088 D1), as `beyond`, and only those the link was made with.
   const off = await offeredDeckForLink(ws, obj.owner_id, new Set(asked.flatMap((s) => s.metrics).filter((m) => !allowed || allowed.includes(m))));

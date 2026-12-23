@@ -32,6 +32,7 @@ import { Forbidden, type Actor } from "./actor";
 import { deliver } from "./deliveries";
 import { markLeftOut, onValue, waitsForWorkflow } from "./workflow-engine";
 import { settlePrompts } from "./prompt-ways";
+import { cellValueHidden } from "./cell-sight";
 import { audit } from "./audit-log";
 import { ownerFillStage, standInFillStage, standInLateRefusal, type Filled } from "./fill-in-check";
 import { enteredByWords, settleFilled } from "./fill-in-tell";
@@ -337,7 +338,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (limited) return log({ ...base, ok: false, ...limited });
   // A Guest is never told a number nobody has vouched for: when the period waits for approval or was rejected, the answer
   // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
-  const hideEarlier = await guestMayNotSeeEarlier(workspaceId, metric.id, period, [filled, senderId]);
+  const hideEarlier = await earlierStaysUnsaid(workspaceId, metric, period, filled, senderId);
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const { data, error } = await record(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
@@ -454,6 +455,11 @@ export async function guestMayNotSeeEarlier(ws: string, metricId: number, period
   if (!held?.length) return false;
   const { data, error: roleError } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personId).maybeSingle();
   return Boolean(roleError) || !data || !["owner", "admin", "member"].includes(data.role);
+}
+
+/** Whether the answer must not name what stood in the period: a Guest's unvouched number, or a cell its sender does not see. */
+async function earlierStaysUnsaid(ws: string, metric: Metric, period: string, filled: Filled | null, senderId: string): Promise<boolean> {
+  return (await guestMayNotSeeEarlier(ws, metric.id, period, [filled, senderId])) || (await cellValueHidden(ws, metric, filled?.by ?? senderId));
 }
 
 /** What a recording answers the sender, in words (the intake's reply). */

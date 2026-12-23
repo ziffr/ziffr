@@ -60,7 +60,7 @@ function offeredAsMetric(offered: readonly OfferedInput[], slug: string): Metric
  * inputs' values, so a Metric someone only sees (a view Share, a widget on a shared dashboard, a Stand-in's Token) is
  * not one: they could republish it wider than its owner allowed, and keep receiving it after the access ended. */
 export async function shareableBy(ws: string, person: string, all: Metric[]): Promise<Set<number>> {
-  const edited = new Set((await getShares(ws)).filter((s) => s.object_type === "metric" && s.user_id === person && s.role === "editor").map((s) => s.object_id));
+  const edited = new Set((await getShares(ws, false, person)).filter((s) => s.object_type === "metric" && s.user_id === person && s.role === "editor").map((s) => s.object_id));
   return new Set(all.filter((m) => m.owner_id === person || edited.has(m.id)).map((m) => m.id));
 }
 

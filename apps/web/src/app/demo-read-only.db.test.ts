@@ -490,6 +490,11 @@ const CASES: Record<string, Case> = {
   "hierarchy-actions:previewTree": { blocked: () => [{ name: "Sales", from: "2026-01", file: "Item,Parent,Owner email\nGroup,," }] },
   "hierarchy-actions:createTree": { blocked: () => [{ name: "Sales", from: "2026-01", file: "Item,Parent,Owner email\nGroup,,", previewKey: "key" }] },
   "hierarchy-actions:changeTree": { blocked: () => [{ change: "add", hierarchyId: "x", version: 1, from: "2026-01", name: "North", parentId: "" }] },
+  "hierarchy-actions:addNumber": { blocked: () => [{ hierarchyId: "x", name: "Revenue", rule: "own", period: "month", aggregation: "sum", unit: "" }] },
+  "hierarchy-actions:changeNumber": { blocked: () => [{ hierarchyId: "x", numberId: "x", name: "Revenue", rule: "own", period: "month", unit: "" }] },
+  "hierarchy-actions:dropNumber": { blocked: () => [{ hierarchyId: "x", numberId: "x" }] },
+  "hierarchy-actions:bringBackNumber": { blocked: () => [{ hierarchyId: "x", numberId: "x" }] },
+  "hierarchy-actions:changeItemAccess": { blocked: () => [{ hierarchyId: "x", itemId: "x", personId: "x" }] },
   "series-actions:handOverMetricTo": { blocked: (i) => [i.ownMetric, "t-nobody"] },
   "series-actions:archiveMetric": { open: (i) => [i.ownMetric] },
   // Every Metric of the demo is shared or drawn, where switching on is refused in words before any write, so the closed-setting check has no sentence to meet; a visitor's own free Metric is hidden in demo-open-metrics.db.test.ts.

@@ -3,6 +3,7 @@
 // decide it (they lost sight of the Metric, became a Guest, were blocked) decides nothing.
 import { db } from "./db";
 import { visibleMetricIds } from "./access";
+import { cellsAmong } from "./hierarchy-access";
 import { personBlockedIn } from "./user-block";
 import type { Metric, WorkflowStep } from "./types";
 
@@ -45,6 +46,6 @@ export async function takerRefusal(round: ApprovalRound, personId: string): Prom
   if (await personBlockedIn(personId, round.ws)) return "A blocked person cannot take an Approval.";
   // The step's own Approver was chosen to approve. Everyone else, a named Stand-in too, must see the Metric already:
   // neither moving an Approval nor naming a Stand-in ever shows a number to someone new.
-  if (round.named[round.index] === personId) return null;
+  if (round.named[round.index] === personId && !(await cellsAmong(round.ws, [round.metricId])).size) return null;
   return (await visibleMetricIds(round.ws, personId, round.metrics)).has(round.metricId) ? null : "Only someone who sees the Metric can take this Approval.";
 }

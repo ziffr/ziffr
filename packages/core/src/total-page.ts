@@ -58,7 +58,7 @@ export async function totalPage(actor: Actor, totalId: number): Promise<TotalPag
   if (!seen.has(total.id)) return null;
   const parts = (await readParts(ws))[total.id] ?? [];
   const isOwner = total.owner_id === actor.personId && actor.role !== "guest";
-  const editor = isOwner || (actor.role !== "guest" && (await getShares(ws)).some((s) => s.workspace_id === ws && s.object_type === "metric" && s.object_id === total.id && s.user_id === actor.personId && s.role === "editor"));
+  const editor = isOwner || (actor.role !== "guest" && (await getShares(ws, false, actor.personId)).some((s) => s.workspace_id === ws && s.object_type === "metric" && s.object_id === total.id && s.user_id === actor.personId && s.role === "editor"));
   const demo = ws === DEMO_WORKSPACE_ID;
   const mayChange = editor && !actor.key && !demo && (isOwner || !total.total.open);
   const values = await getLatestObservations(ws, { metricIds: parts.map((p) => p.part) });
