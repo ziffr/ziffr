@@ -87,7 +87,7 @@ export function SpreadsheetLinks({ listId, links, ended, canMake }: { listId: st
             <p className="text-sm font-medium">Copy this address now. It is not shown again. Anyone who has it can read these numbers, so keep it to yourself.</p>
             <Input readOnly value={address} onFocus={(e) => e.currentTarget.select()} aria-label="Address for the spreadsheet" className="h-12 text-base" />
             <Button type="button" variant="outline" onClick={() => void navigator.clipboard?.writeText(address)} className="h-12 text-base">Copy the address</Button>
-            <p className="text-sm text-muted-foreground"><strong>Google Sheets:</strong> in a cell, type =IMPORTDATA(&quot;the address&quot;). Sheets refreshes it by itself from time to time. <strong>Excel:</strong> Data, Get Data, From Web, paste the address, then Refresh All whenever you want new numbers. The periods are full dates, such as 2026-11-01, the first day of the period.</p>
+            <p className="text-sm text-muted-foreground"><strong>Google Sheets:</strong> in a cell, type =IMPORTDATA(&quot;the address&quot;; &quot;,&quot;; &quot;en_US&quot;). Keep the end: it makes decimals arrive as numbers in every language of Sheets. Sheets refreshes it by itself from time to time. <strong>Excel:</strong> Data, Get Data, From Web, paste the address, then Refresh All whenever you want new numbers. The periods are full dates, such as 2026-11-01, the first day of the period.</p>
           </div>
         )}
         {links.length > 0 && (

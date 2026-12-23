@@ -8,7 +8,7 @@ import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { localTime, workspaceClock } from "@ziffr/core/workspace-clock";
 import { yearStartChoices } from "@ziffr/core/fiscal-year";
-import { workspaceAnswerLanguages, workspaceAssistantsActAfterYes, workspaceAttainmentMethod, workspaceName, workspaceNumberStyle, workspaceProfile, workspaceQuickAdd } from "@ziffr/core/workspace-settings";
+import { workspaceAnswerLanguages, workspaceAssistantsActAfterYes, workspaceAttainmentMethod, workspaceName, workspaceNumberStyle, workspaceProfile, workspaceQuickAdd, workspaceStage } from "@ziffr/core/workspace-settings";
 import { ANSWER_LANGUAGES } from "@ziffr/core/numbers";
 import { COUNTRIES, CURRENCIES } from "@ziffr/core/workspace-profile";
 import { workspaceEncrypted } from "@ziffr/core/workspace-keys";
@@ -20,6 +20,8 @@ import { QuietHoursForm } from "../quiet-hours-form";
 import { WorkspaceNameForm, WorkspaceProfileForm } from "./forms";
 import { NumberStyleForm } from "./number-style";
 import { AnswerLanguagesForm } from "./answer-languages";
+import { featureAccess } from "@ziffr/core/feature-access";
+import { StageForm } from "./stage-form";
 import { AttainmentMethodForm } from "./attainment-method";
 import { YearStartForm } from "./year-start";
 import { QuickAddForm } from "./quick-add";
@@ -55,6 +57,8 @@ export default async function WorkspaceSettingsPage() {
   // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
   if (actor.role === "guest") redirect("/metrics");
   const [name, time, profile, demo, year, numbers, answers, attainment, quiet, encrypted, quickAdd] = await Promise.all([workspaceName(actor), workspaceClock(actor), workspaceProfile(actor), isDemo(), yearStartChoices(actor), workspaceNumberStyle(actor), workspaceAnswerLanguages(actor), workspaceAttainmentMethod(actor), quietHours(actor), workspaceEncrypted(actor), workspaceQuickAdd(actor)]);
+  // The demo has no Stages (spec 0136). `promotion` is the plan's: without it a Stage can only be taken away.
+  const [stage, promotion] = demo ? [null, null] : await Promise.all([workspaceStage(actor), featureAccess(actor, "promotion")]);
   // Offered only once hold, notice and undo exist (spec 0134); the demo connects no assistants.
   const actsAfterYes = AFTER_A_YES_OFFERED && !demo ? await workspaceAssistantsActAfterYes(actor) : null;
   // The default Retention is for Owners and Admins to read, and for Owners to set (spec 0033); everyone else sees no section.
@@ -84,6 +88,7 @@ export default async function WorkspaceSettingsPage() {
   return (
     <FormPage title="Workspace" sub={canEdit ? "The workspace's name, its day, when its year starts, how it writes and reads numbers and computes Attainment, and what kind of business it is." : demo ? "The demo can't be changed." : "Only Owners and Admins change these."}>
         <WorkspaceNameForm name={name} canEdit={canEdit} />
+        {!demo && <StageForm stage={stage} canEdit={actor.role === "owner"} allowed={promotion?.value === true} />}
         {organisation && <OrganisationNameForm id={organisation.id} name={organisation.name} lastRename={organisation.lastRename} peopleLink={await organisationAdminScreensOn(organisation.id)} />}
         {/* About your business comes right after the name: the answers are what suggestions are made from (spec 0052). */}
         <WorkspaceProfileForm profile={profile} canEdit={canEdit} countries={named(COUNTRIES, "region").sort((a, b) => a.name.localeCompare(b.name, "en"))} currencies={named(CURRENCIES, "currency")} />

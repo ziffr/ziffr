@@ -34,7 +34,8 @@ import { ensureWorkspaceKey, undoImportingWorkspace, workspaceCipher } from "./w
 import { readVerifiedWorkspaceExport, WorkspaceExportProblem, DEFAULT_READER_LIMITS } from "./workspace-export-file";
 import { knownTimeZone, setWorkspaceClock, workspaceClock, workspaceToday } from "./workspace-clock";
 import { setYearStart } from "./fiscal-year";
-import { setAttainmentMethod } from "./workspace-settings";
+import { featureAccess } from "./feature-access";
+import { setAttainmentMethod, setWorkspaceStage } from "./workspace-settings";
 import { STARTER_THEME } from "./standard-themes";
 import { addThemeFromFile, MAX_WORKSPACE_THEMES, setDefaultFontSet } from "./workspace-themes";
 import { createGroup, setGroupMember } from "./team";
@@ -835,6 +836,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // A Font Set's key comes from the file: only one this Ziffr lists is kept, any other is left out.
   const teamFonts = fontSet(w.fontSet)?.key;
   if (teamFonts) await setDefaultFontSet(actor, teamFonts);
+  // A label only: left out where the Workspace's plan has no Promotion, rather than refusing the whole import.
+  if (w.stage !== undefined && (await featureAccess(actor, "promotion")).value === true) await setWorkspaceStage(actor, w.stage);
 
   const writeFormulas = async () => {
     for (const f of formulas.splice(0)) await writeFormula(actor, { id: f.id, name: f.name }, withSlugs(f.formula, (k) => keys.get(k) ?? "-"));

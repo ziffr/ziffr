@@ -1,6 +1,8 @@
 "use client";
 // What the sidebar and its phone sheet share (spec 0036; GLOSSARY: Workspace, Demo Mode): the main destinations, the
 // person's own pages, the Workspace list, and the phone sheet's account row.
+import type { Stage } from "@ziffr/core/stage";
+import { StageMark } from "@/components/stage-mark";
 import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
 import { ArrowLeftRight, Building2, ChevronRight, LogOut, Plus } from "lucide-react";
@@ -37,7 +39,7 @@ export const YOU: NavItem[] = [
 /** The signed-in person; null in the demo, where `demo` holds its controls instead. `installationAdmin` adds the
  * Installation settings to their menu (spec 0025), `plan` adds Plan and billing (Owners and Admins); the pages check again. `demo` is true where this Ziffr offers the
  * demo (the switcher does not list it: every person has a Practice Workspace; /demo still opens it). */
-export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string; practice?: boolean }[]; current: string; practiceMaking?: boolean; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean; plan?: boolean; showcase?: { name: string; people: { id: string; name: string; role: string; workspace: string }[]; current: string } };
+export type Account = { name: string; workspaces: { id: string; name: string; organisation?: string; practice?: boolean; stage?: Stage }[]; current: string; practiceMaking?: boolean; installationAdmin?: boolean; installationHref?: string; guest?: boolean; demo?: boolean; sendFeedback?: boolean; plan?: boolean; showcase?: { name: string; people: { id: string; name: string; role: string; workspace: string }[]; current: string } };
 
 /** The Installation's page, for Installation Admins only. */
 export const INSTALLATION: NavItem = { href: "/installation", label: "Installation settings" };
@@ -64,16 +66,17 @@ export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [opening, setOpening] = useState<string | null>(null);
-  const current = account.workspaces.find((w) => w.id === account.current)?.name ?? "Workspace";
+  const here = account.workspaces.find((w) => w.id === account.current);
+  const current = here?.name ?? "Workspace";
   return (
     <li>
       <MenuRow icon={<Building2 aria-hidden />} aria-expanded={open} aria-controls="more-switch" disabled={pending} onClick={() => setOpen(!open)}>
-        <span className="truncate">{current}</span><ChevronRight aria-hidden className={cn("ml-auto transition-transform motion-reduce:transition-none", open && "rotate-90")} />
+        <span className="truncate">{current}</span><StageMark stage={here?.stage} className="ml-2" /><ChevronRight aria-hidden className={cn("ml-auto transition-transform motion-reduce:transition-none", open && "rotate-90")} />
       </MenuRow>
       {open && (
         <ul id="more-switch" className="ml-5 border-l border-border pl-2">
           {account.workspaces.filter((w) => w.id !== account.current).map((w) => (
-            <li key={w.id}><MenuRow icon={pending && opening === w.id ? <Spinner /> : <ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => { setOpening(w.id); start(async () => { told(await switchWorkspace(w.id)); }); }}>{pending && opening === w.id ? <span role="status" className="truncate">Opening {w.name}…</span> : <span className="truncate">{w.name}</span>}{w.organisation && !(pending && opening === w.id) && <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{w.organisation}</span>}</MenuRow></li>
+            <li key={w.id}><MenuRow icon={pending && opening === w.id ? <Spinner /> : <ArrowLeftRight aria-hidden />} disabled={pending} onClick={() => { setOpening(w.id); start(async () => { told(await switchWorkspace(w.id)); }); }}>{pending && opening === w.id ? <span role="status" className="truncate">Opening {w.name}…</span> : <><span className="truncate">{w.name}</span><StageMark stage={w.stage} className="ml-2" /></>}{w.organisation && !(pending && opening === w.id) && <span className="ml-auto truncate pl-2 text-xs text-muted-foreground">{w.organisation}</span>}</MenuRow></li>
           ))}
           {account.practiceMaking && <li><PracticeMakingRow /></li>}
           {/* A plain link: one more Workspace gets a frame without this one's names (spec 0093), so the page is loaded anew. */}
@@ -115,7 +118,7 @@ export function WorkspaceChoices({ account, start, onOpening }: { account: Accou
               {/* The Practice Workspace is a group of its own: a line sets it apart from Organisations that have a name above them. */}
               {w.practice && account.workspaces[i - 1]?.organisation && <DropdownMenuSeparator />}
               {w.organisation && w.organisation !== account.workspaces[i - 1]?.organisation && <p className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{w.organisation}</p>}
-              <DropdownMenuRadioItem value={w.id}>{w.name}</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value={w.id}>{w.name}<StageMark stage={w.stage} className="ml-auto" /></DropdownMenuRadioItem>
             </Fragment>
           ))}
         </DropdownMenuRadioGroup>
