@@ -90,7 +90,7 @@ export function parseReply(text: string, style: NumberStyle): { body: string; co
 }
 
 /** How to write a Correction, said where its number could not be read. */
-export const correctionHelp = (number: string): string => `No correction was proposed: ${number.slice(0, 40)} can be read in more than one way. Write it without thousands separators, such as “Correction: 4300”.`;
+export const correctionHelp = (number: string): string => `No correction was proposed, and nothing was approved or confirmed: ${number.slice(0, 40)} can be read in more than one way. Write it without thousands separators, such as “Correction: 4300”.`;
 
 const ANY = /.*/y;
 const LINE_BREAK = /[\n\r\u2028\u2029]/;

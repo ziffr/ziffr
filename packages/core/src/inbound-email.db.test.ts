@@ -352,6 +352,19 @@ describe("replies by email", () => {
   });
 });
 
+describe("a reply whose Correction cannot be read", () => {
+  it.each([["approval", "approved"], ["self_check", "yes"]])("decides nothing on a %s: the words are only posted", async (purpose, word) => {
+    const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
+    const m = await w.metric(sara);
+    const { data: action } = await db().from("actions").insert({ metric_id: m.id, period_start: "2026-10-01", asker_id: sara, assignee_id: ben, kind: "task", purpose, question: "Is October right?", workspace_id: w.id }).select("id").single();
+    const token = "b".repeat(31) + purpose[0];
+    await db().from("deliveries").insert({ connector: "email", recipient_id: ben, sender_id: sara, kind: "task", action_id: action!.id, workspace_id: w.id, subject: "Check", body: "x", mail_state: "sent", reply_token: token });
+    // With commands on this would reach the decision, which throws here as no value waits.
+    expect(await receiveEmail(await parseInbound(reply({ from: await emailOf(ben), token, text: `${word}\r\nCorrection: 4.300` })))).toBe("replied");
+    expect((await db().from("actions").select("status").eq("id", action!.id).single()).data!.status).toBe("open");
+  });
+});
+
 describe("a mailbox reply's sender check (#1830)", () => {
   it("is not vouched for by the forwarding provider's name, only by a name set for the mailbox", async () => {
     const raw = reply({ from: "ann@example.test", token: "t".repeat(32), text: "5" }).replace(`reply+${"t".repeat(32)}@${DOMAIN}`, `ziffr+${"t".repeat(32)}@mail.example.test`);

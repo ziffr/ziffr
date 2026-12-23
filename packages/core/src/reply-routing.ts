@@ -96,7 +96,9 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
       if (via.source === "mail" && !via.onPage) await via.answer("Nothing was added", "Nothing was added: your reply had no text above the quoted message.", undefined, { invites: true });
       return "empty";
     }
-    await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source });
+    await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source },
+      // A Correction that could not be read decides nothing: "approved" above it must not approve the figure it disputes.
+      !unclear);
     await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
     // The words are posted either way; a number that could not be read is said, so it is not thought to be proposed.
     if (unclear) await via.answer("No correction proposed", `Your reply was added. ${correctionHelp(unclear)}`, undefined, { invites: via.source === "mail" && !via.onPage });

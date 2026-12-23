@@ -63,18 +63,18 @@ export async function recordSimulatedMessage(actor: Actor, input: Omit<Submissio
 async function replyContext(deliveryId: number, text: string) {
   const d = await actionDelivery(deliveryId);
   if (!CONNECTORS[d.connector as ConnectorId]?.capabilities.includes("replies")) throw new Forbidden();
-  const { body, correction } = parseReply(String(text ?? "").slice(0, 2000), await numberStyleOf(DEMO_WORKSPACE_ID));
+  const { body, correction, unclear } = parseReply(String(text ?? "").slice(0, 2000), await numberStyleOf(DEMO_WORKSPACE_ID));
   if (!body && correction === null) throw new Error("Write an answer first.");
   const a = await participants(DEMO_WORKSPACE_ID, d.action_id);
   if (!a || ![a.asker_id, a.assignee_id, a.owner_id].includes(d.recipient_id)) throw new Error("Only the people on this thread can reply.");
-  return { d, a, body, correction, who: await firstName(d.recipient_id) };
+  return { d, a, body, correction, unclear, who: await firstName(d.recipient_id) };
 }
 
 /** What the recipient's answer where the Delivery reached them would do in its Thread, in a sentence. */
 export async function simulateReply(actor: Actor, deliveryId: number, text: string): Promise<string> {
   demoOnly(actor);
-  const { a, d, body, correction, who } = await replyContext(deliveryId, text);
-  if (a.purpose === "approval" && a.assignee_id === d.recipient_id && a.status === "open" && correction === null) {
+  const { a, d, body, correction, unclear, who } = await replyContext(deliveryId, text);
+  if (!unclear && a.purpose === "approval" && a.assignee_id === d.recipient_id && a.status === "open" && correction === null) {
     if (/^\s*approved?\b/i.test(body)) return `${who}'s answer would approve the value.`;
     if (/^\s*send back\b/i.test(body)) return `${who}'s answer would send the value back.`;
   }
@@ -89,7 +89,7 @@ const ANSWERED_FROM: Partial<Record<ConnectorId, ChangeSource>> = { email: { typ
 export async function recordSimulatedReply(actor: Actor, deliveryId: number, text: string): Promise<string> {
   demoOnly(actor);
   refuseInDemo(actor, "connector-actions:recordSimulatedReply");
-  const { a, d, body, correction, who } = await replyContext(deliveryId, text);
+  const { a, d, body, correction, unclear, who } = await replyContext(deliveryId, text);
   // A Delivery is answered once in a reset window (it stays "answered" until the next Demo Reset): otherwise one Delivery could be
   // answered again and again, each answer a message in its Thread. A visit counts it as one reply (`thread_messages`).
   // The claim is one conditional update, so two answers at once cannot both pass.
@@ -97,8 +97,8 @@ export async function recordSimulatedReply(actor: Actor, deliveryId: number, tex
   if (d.status === "answered") throw new Error(ANSWERED);
   const { data: claimed } = await db().from("deliveries").update({ status: "answered" }).eq("id", d.id).eq("workspace_id", DEMO_WORKSPACE_ID).neq("status", "answered").select("id");
   if (!claimed?.length) throw new Error(ANSWERED);
-  await postReply(DEMO_WORKSPACE_ID, d.action_id, d.recipient_id, body, correction, ANSWERED_FROM[d.connector as ConnectorId] ?? { type: "app" });
-  if (a.purpose === "approval" && a.assignee_id === d.recipient_id && a.status === "open" && correction === null && /^\s*(approved?|send back)\b/i.test(body)) {
+  await postReply(DEMO_WORKSPACE_ID, d.action_id, d.recipient_id, body, correction, ANSWERED_FROM[d.connector as ConnectorId] ?? { type: "app" }, !unclear);
+  if (!unclear && a.purpose === "approval" && a.assignee_id === d.recipient_id && a.status === "open" && correction === null && /^\s*(approved?|send back)\b/i.test(body)) {
     return `${who}'s answer ${/^\s*approved?\b/i.test(body) ? "approved the value" : "sent the value back"}.`;
   }
   return correction !== null ? `${who}'s answer is in the thread, proposing ${correction} as a correction.` : `${who}'s answer is in the thread.`;
