@@ -173,7 +173,7 @@ async function markMoves(ws: string, deadline: number): Promise<boolean> {
 }
 
 /** Works out one number for one period, bottom up. Answers how many sums were written or taken away, or null when the
- * tree changed meanwhile (then nothing is written and the marks stay), or "lost" when the claim is another run's. */
+ * tree changed or a period was condensed meanwhile (then nothing is written and the marks stay), or "lost" when the claim is another run's. */
 async function workOut(w: Ws, numberId: string, period: string, marks: readonly Mark[], claim: string): Promise<number | null | "lost"> {
   const n = w.numbers.get(numberId);
   if (!n || n.rule !== "added_up" || n.removed_at) return 0;
@@ -191,7 +191,8 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
     }
   }
   // A skipped item keeps its stored sum: its parts were condensed, so they are no longer there to add.
-  const condensed = new Set((await condensedSpans(w.id, [...leafCells.values()])).filter((s) => s.period_start <= period && s.period_end >= period).map((s) => s.metric_id));
+  const condensedNow = async () => new Set((await condensedSpans(w.id, [...leafCells.values()])).filter((s) => s.period_start <= period && s.period_end >= period).map((s) => s.metric_id));
+  const condensed = await condensedNow();
   const skipped = new Set(uppers.filter((u) => (tree.children.get(u) ?? []).some((c) => condensed.has(leafCells.get(c) ?? -1))));
   for (const u of skipped) stored.add(u);
 
@@ -199,6 +200,9 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
   for (const ids of slices([...leafCells.values()])) {
     for (const o of await getLatestObservations(w.id, { metricIds: ids, from: period, to: period })) if (o.period_start === period) value.set(o.metric_id, o.value);
   }
+  // Condensed while the values were read: some were already gone. Nothing is written; it is read again.
+  const since = await condensedNow();
+  if (since.size !== condensed.size || [...since].some((id) => !condensed.has(id))) return null;
   const have = new Map<string, { value: number; countIn: number }>();
   for (const ids of slices([...stored], 100)) {
     const rows = await all<Stored>((a, b) => db().from("hierarchy_sums").select("*").eq("workspace_id", w.id).eq("number_id", numberId).eq("period_start", period).in("item_id", ids).order("id").range(a, b));
@@ -263,7 +267,7 @@ async function workOff(ws: string, claim: string, deadline: number): Promise<{ s
       const done = await workOut(w, list[0].number_id, list[0].period_start, list, claim);
       // Another run has the Workspace now: it works off what is left.
       if (done === "lost") return { sums, left: true };
-      // The tree moved on: read it again.
+      // The tree or the condensed periods moved on: read again.
       if (done === null) break;
       sums += done;
       for (const stamps of slices(list.map((m) => m.stamp))) await db().from("hierarchy_sum_marks").delete().eq("workspace_id", ws).in("stamp", stamps).throwOnError();

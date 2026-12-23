@@ -9,6 +9,19 @@ import { addItem, createHierarchy, getHierarchy, moveItem, previewHierarchy } fr
 import { attachNumber, giveItemAccess } from "./numbers";
 import { getSums, runHierarchySums } from "./sums";
 
+// Lets a test act right after the job has first asked which periods are condensed (read inside the core, past the spy below).
+const condensing = vi.hoisted(() => ({ after: null as null | (() => Promise<void>) }));
+vi.mock("@ziffr/core/condensed-values", async (original) => {
+  const real = await original<typeof import("@ziffr/core/condensed-values")>();
+  return { ...real, condensedSpans: async (...args: Parameters<typeof real.condensedSpans>) => {
+    const spans = await real.condensedSpans(...args);
+    const run = condensing.after;
+    condensing.after = null;
+    await run?.();
+    return spans;
+  } };
+});
+
 // Lets a test act right after the code under test has read a table, to stand in for someone else's change in between.
 const spy = vi.hoisted(() => ({ reads: [] as string[], after: null as null | { table: string; run: () => Promise<void> } }));
 vi.mock("@ziffr/core/db", async (original) => {
@@ -206,5 +219,19 @@ describe("stored sums", () => {
     expect(spy.reads.indexOf("done hierarchy_sum_moves")).toBeLessThan(spy.reads.indexOf("ask hierarchy_sum_marks"));
     await runHierarchySums();
     expect(await figures(["Nordics"], APRIL)).toEqual({ Nordics: [39, 3, 4] });
+  });
+
+  it("write nothing from values read while their period was being condensed", async () => {
+    const kept = await figures(["Nordics"], APRIL);
+    const metric = await cellOf("Germany");
+    await enter("Germany", 31, APRIL);
+    condensing.after = async () => {
+      await db().from("condensed_values").insert({ id: crypto.randomUUID(), workspace_id: ws.id, metric_id: metric, period_start: APRIL, period_end: "2026-04-30", span: "month", held: 1, of: 1, payload: "condensed" }).throwOnError();
+      await db().from("observations").delete().eq("metric_id", metric).eq("period_start", APRIL).throwOnError();
+    };
+    await runHierarchySums();
+    expect(condensing.after).toBeNull();
+    expect(await figures(["Nordics"], APRIL)).toEqual(kept);
+    expect(kept).toEqual({ Nordics: [39, 3, 4] });
   });
 });
