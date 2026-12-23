@@ -851,6 +851,40 @@ const zohoForecast = () => feedFlow({
   return ["Owners", "Pick periods", "Questions", "Read totals"];
 });
 
+// ---- Google Forms (spec 0133): the answers of a form, as the response sheet holds them, added up for each period ----
+const FORMS = {
+  key: "google-forms", id: "google-forms", system: "forms", label: "Google Forms", file: "google-forms-feed.json", guide: "google-forms-feed.md", usesFeedSchedule: true,
+  reads: "The answers of a Google Form, read from its response sheet (one row for each response): how many answered, the average, sum, smallest or largest of a number question, and the share who gave one answer, for any ended period of a Metric: day, week, month, quarter or year. The period of an answer is the time it was sent, or a period the person typed into one question.",
+  needs: "A Google account that can read the form's response sheet, and a Google Sheets credential in n8n.",
+  fillIn: "the sheet of your form, your time zone and which column holds the period", credLabel: "Google Sheets", readNames: ["Read the form answers"],
+};
+/** The figures of a form: a name, then (all but a plain count) the question as its header written in small letters with hyphens, and for share the answer after "=". Free words are why `rest` is a pattern of what follows the ":". */
+const FORMS_FIGURES = {
+  count: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$" },
+  avg: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$", needsRest: true },
+  sum: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$", needsRest: true },
+  min: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$", needsRest: true },
+  max: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}$", needsRest: true },
+  share: { kind: "range", rest: "^[a-z0-9][a-z0-9-]{0,59}=[a-z0-9._-]{1,40}$", needsRest: true },
+};
+const formsFeed = () => feedFlow({
+  ...FORMS, pagedReader: true,
+  figures: fill(code("forms-figures"), { PERIODS: PERIODS_HELPER }),
+  settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["spreadsheetId", "REPLACE-WITH-THE-SPREADSHEET-ID-OF-THE-RESPONSE-SHEET"], ["sheetName", "REPLACE-WITH-THE-TAB-NAME-OR-LEAVE-TO-USE-Form Responses 1"], ["periodColumn", "REPLACE-WITH-THE-PERIOD-QUESTION-OR-LEAVE-TO-USE-Timestamp"], ["numberFormat", "REPLACE-WITH-us-OR-european-OR-LEAVE-TO-USE-auto"], ["dateOrder", "REPLACE-WITH-day-first-OR-LEAVE-TO-USE-month-first"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"]],
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"count\", \"count:<question>\", \"avg:<question>\", \"sum:<question>\", \"min:<question>\", \"max:<question>\" or \"share:<question>=<answer>\", with the question as its header written in small letters with hyphens (\"Satisfaction score\" is satisfaction-score). Each answer counts in the period of its Timestamp, or of the period column you name in the Settings.",
+}, (w, x, y) => {
+  pickNode(w, x, y, { figures: FORMS_FIGURES });
+  // A sheet with no response yet answers with nothing: let the flow go on so that it ends quietly instead of stopping unseen.
+  const read = w.add("Read the form answers", "n8n-nodes-base.googleSheets", {
+    resource: "sheet", operation: "read",
+    documentId: { __rl: true, value: "={{ $('Settings').first().json.spreadsheetId }}", mode: "id" },
+    sheetName: { __rl: true, value: "={{ ($('Settings').first().json.sheetName || '').startsWith('REPLACE-WITH') || !$('Settings').first().json.sheetName ? 'Form Responses 1' : $('Settings').first().json.sheetName }}", mode: "name" },
+    options: {},
+  }, x + 220, y, 4.5, { credentials: { googleSheetsOAuth2Api: { name: "Google Sheets account" } } });
+  read.alwaysOutputData = true;
+  return ["Pick periods", "Read the form answers"];
+});
+
 // ---- Any system (spec 0043): the Ziffr half only, with yellow notes on the canvas that say what each part is for ----
 const ANY = {
   key: "any", id: "any", system: "any", label: "Any system", file: "any-feed.json", guide: "any-feed.md",
@@ -1036,7 +1070,7 @@ const DAILY_AT_6_RULE = { interval: [{ triggerAtHour: 6 }] };
 /** The files kept next to the generator (never in docs/automations): the fixture flow the period test builds on. */
 export function generateFixtures() { return { "fixtures/period-test-flow.json": JSON.stringify(periodTestFlow().file(), null, 2) + "\n" }; }
 
-const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, ANY];
+const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, FORMS, ANY];
 
 /** Fetching a Scheduled Export when it is ready (spec 0132): verify, list the runs with an `exports:read` key, fetch and check each file. */
 function exportsFrom() {
@@ -1071,7 +1105,7 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
     "exports-from-ziffr.json": exportsFrom(),
   };
-  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
+  const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).

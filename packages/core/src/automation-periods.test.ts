@@ -130,6 +130,13 @@ describe("parseFigure: the text is only a lookup key", () => {
     expect(lib.parseFigure("closed:owner=1234567", FIGURES).figure).toEqual({ name: "closed", kind: "range", args: { owner: "1234567" } });
     expect(lib.parseFigure("closed:stage=won", FIGURES).figure?.args).toEqual({ stage: "won" });
   });
+  it("takes what follows the colon whole for a figure with a rest pattern, and asks for it when it is needed", () => {
+    const table = { count: { kind: "range", rest: "^[a-z0-9._=-]{1,60}$" }, avg: { kind: "range", rest: "^[a-z0-9._-]{1,60}$", needsRest: true } };
+    expect(lib.parseFigure("avg:satisfaction-score", table).figure).toEqual({ name: "avg", kind: "range", args: { rest: "satisfaction-score" } });
+    expect(lib.parseFigure("count", table).figure).toEqual({ name: "count", kind: "range", args: {} });
+    expect(lib.parseFigure("avg", table).why).toContain('needs a ":"');
+    expect(lib.parseFigure("avg:Bad Words", table).why).toBeDefined();
+  });
 });
 
 describe("runReport", () => {
