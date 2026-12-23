@@ -43,9 +43,9 @@ const hasPeopleStep = (c: WorkflowConfig) => (c?.steps ?? []).some((s) => s.type
 async function ownWorkflow(creator: Actor, ref: WorkflowRef): Promise<{ id: number; name: string; config: WorkflowConfig }> {
   const rows = (await db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", creator.workspaceId).eq("owner_id", creator.personId)).data ?? [];
   const mine = await openWorkflowRows(creator.workspaceId, rows);
-  const found = typeof ref === "number"
-    ? mine.filter((w) => w.id === ref)
-    : mine.filter((w) => String(w.name).trim().toLowerCase() === String(ref).trim().toLowerCase());
+  const named = typeof ref === "string" ? mine.filter((w) => String(w.name).trim().toLowerCase() === ref.trim().toLowerCase()) : [];
+  // A name first, then the id: assistants send ids as text too (ticket #3637).
+  const found = named.length ? named : mine.filter((w) => String(w.id) === String(ref).trim());
   if (found.length > 1) throw new WorkflowChoiceRefused(`You own more than one Workflow called "${String(ref)}"; name it by its id (list_workflows).`);
   if (!found.length) throw new WorkflowChoiceRefused("You own no such Workflow. Name one of yours by its id or exact name (list_workflows), or null for none.");
   const w = found[0];
