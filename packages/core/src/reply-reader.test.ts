@@ -234,6 +234,38 @@ describe("the offer", () => {
   });
 });
 
+describe("a quoted line in a chat", () => {
+  it.each(["> 45", "  > 45", "> 45\n> Revenue: 45"])("supplies no value: %j", (text) => {
+    expect(read(text).kind).toBe("nothing");
+  });
+  it("is left out beside the person's own number", () => {
+    expect(short(read("> 45\n47"))).toBe("values 0=47");
+  });
+  it("supplies no Breakdown", () => {
+    expect(read("> North: 4\n> South: 5").kind).toBe("nothing");
+  });
+});
+
+describe("a number that is denied or only asked about is asked back", () => {
+  it.each(["I can't confirm it's 45", "I can’t confirm it's 45", "I cannot say it's 45", "it isn't 45", "it wasn't 45", "nobody says 45", "please check if it's 45", "tell me whether it's 45", "prüf, ob es 45 sind", "falls es 45 sind", "niemand sagt, es sind 45"])("%j", (text) => {
+    expect(short(read(text, [open()], { email: true, languages: ["en", "de"] }))).toBe("not_read unclear_number");
+  });
+  it.each(["no, it's 45", "no idea, it's 45"])("records after an answer %j", (text) => {
+    expect(short(read(text, [open()], { email: true, languages: ["en", "de"] }))).toBe("values 0=45");
+  });
+});
+
+describe("yes with more written under it", () => {
+  const offered: Setup = { openOffer: { figure: 0, value: 42 } };
+  it.each([{}, email])("takes no offer %#", (over) => {
+    expect(read("yes\n\n\nno wait, it is 45", [filled()], { ...over, ...offered }).kind).not.toBe("accept_offer");
+    expect(read("yes\n\n\nno wait, it is 45", [open()], { ...over, ...offered }).kind).not.toBe("accept_offer");
+  });
+  it("still takes it with empty lines only, above a signature", () => {
+    expect(short(read("yes\n\n\nBest regards\nAnna", [filled()], { ...email, ...offered }))).toBe("accept 0 42");
+  });
+});
+
 const three = () => [open(), open({ name: "New customers" }), open({ name: "Churn", unit: "%" })];
 
 table("several figures", [
@@ -310,7 +342,7 @@ describe("replies accepted today", () => {
   }
 
   const SAME = [
-    "45", " 45 ", "45.", "45 €", "€45", "1,234.5", "-3", "12k", "actually 45", "about 45 last month", "We closed 45 deals",
+    "45", " 45 ", "45.", "45 €", "€45", "1,234.5", "-3", "12k", "actually 45", "We closed 45",
     "October: 45", "45 in October", "October\n45", "last month 45", "2026", "45 for October 2026", "North 40\nSouth 5",
     "North: 40; South: 5", "North 40\nSouth 5\nTotal 45", "45\nthanks", "45\n\nBest regards", "Hello\n45", "Revenue 45\nall good",
   ];
@@ -411,4 +443,118 @@ describe("long input is read quickly", () => {
     for (const parents of [false, true]) parseBreakdown(`Name\tValue\tParent\n${text}`, "1,234.5", { parents });
     if (!process.env.STRYKER_MUTATOR_WORKER) expect(performance.now() - started).toBeLessThan(30_000);
   }, 120_000);
+});
+
+describe("a number clearly given records at once", () => {
+  it.each([
+    "45", "it's 45", "It’s 45.", "45. Note: includes one big order from Tim", "The number is 45", "Revenue: 45", "We closed 45",
+    "45\n\nBest regards\nTim\nMain Street 12", "es sind 45", "Die Zahl ist 45", "45, danke", "Aktuell sind es 45", "1,25,000",
+  ])("%j", (text) => {
+    expect(read(text, [open()], { email: true, languages: ["en", "de"] }).kind).toBe("values");
+  });
+});
+
+describe("a number in a sentence is asked back", () => {
+  it.each([
+    "We had 3 meetings about it, number follows tomorrow", "Please call Tim on ext. 42", "Room 42 is booked for the review", "Ask me again in 2 weeks",
+    "We closed 45 deals", "Our meeting room is 42", "it's not 42", "Raum 42 ist gebucht", "Frag mich in 2 Wochen wieder", "Wir hatten 3 Termine dazu",
+    "Is it 42?", "4.300", "it's 4.300",
+  ])("%j", (text) => {
+    expect(short(read(text, [open()], { email: true, languages: ["en", "de"] }))).toBe("not_read unclear_number");
+  });
+
+  it("asks about 4300 for 4.300 where the point is the decimal mark, and records 4.3 written as such", () => {
+    expect(read("4.300", [open()])).toMatchObject({ reading: { value: 4300, shown: "4300" } });
+    expect(short(read("4.3", [open()]))).toBe("values 0=4.3");
+  });
+
+  it("never reads a signature block without a separator line", () => {
+    expect(short(read("no idea sorry\n\nBest regards\nTim Example\nHauptstr. 12\n80331 München", [open()], { email: true }))).toBe("not_read no_number");
+  });
+
+  it("lets a word of the Metric's name stand beside the number", () => {
+    expect(short(read("42 visits", [open({ name: "Field visits" })]))).toBe("values 0=42");
+  });
+
+  it("takes a yes to the offered number", () => {
+    expect(read("yes", [open()], { openOffer: { figure: 0, value: 42 } }).kind).toBe("accept_offer");
+  });
+});
+
+const mail: Setup = { email: true, languages: ["de", "en"], style: "1.234,5", senderName: "Stefan Sonntag" };
+const money = () => open({ name: "Auftragswert", unit: "EUR" });
+
+describe("a hedged or second-hand number is asked back", () => {
+  it.each([
+    "ungefähr 50, genau weiß ich es erst am Freitag", "50, I'll only know Friday", "maybe 50", "I think it's 50", "circa 50", "~50", "about 50 last month",
+    "Tim said it's 42\n\nSent from my iPhone", "Tim sagt, es sind 42", "Wir stehen bei ca. 42.", "42, is that right?", "our forecast is 42",
+  ])("%j", (text) => {
+    expect(short(read(text, [open()], mail))).toBe("not_read unclear_number");
+  });
+
+  it.each(["about 45", "maybe 45?", "Tim said it's 45"])("once a value is in, %j asks to confirm the change", (text) => {
+    expect(read(text, [filled(42)], mail)).toMatchObject({ kind: "confirm_change", value: 45 });
+  });
+
+  it("does not take a Metric's own name for a hedge", () => {
+    expect(short(read("Plan 45", [open({ name: "Plan" })], mail))).toBe("values 0=45");
+  });
+});
+
+describe("a correction in words asks to confirm the replacement", () => {
+  it.each([
+    ["Oh sorry, correction: it's 4.350 Euro, not 4.300.", 4300, 4350],
+    ["Actually it's 45, not 42. Tim miscounted.", 42, 45],
+  ])("%j", (text, held, value) => {
+    expect(read(text, [filled(held)], mail)).toMatchObject({ kind: "confirm_change", value, how: "overwrite" });
+  });
+});
+
+describe("a question is never a note", () => {
+  const asked = ["Quick question: do you mean only new companies, or also new contacts at existing customers?", "What was it last month?", "Was it 40 or 41?"];
+  it.each(asked)("%j", (text) => {
+    for (const figures of [[open()], [filled(42)]]) {
+      const r = read(text, figures, mail);
+      expect(["question", "not_read"]).toContain(r.kind);
+    }
+    expect(read(text, [filled(42)], mail).kind).toBe("question");
+  });
+
+  it("records the number and leaves a question under it out of the note", () => {
+    expect(read("45\nZählt Berlin mit?", [open()], mail)).toMatchObject({ kind: "values", values: [{ value: 45, note: null, asked: true }] });
+  });
+});
+
+describe("a yes in other words takes the offer", () => {
+  it.each(["Ja, passt so.", "Ja, passt so. Gruß Stefan", "Ja, passt so.\n\nViele Grüße\nStefan", "Stimmt!", "yes, that's right"])("%j", (text) => {
+    expect(read(text, [open()], { ...mail, openOffer: { figure: 0, value: 50 } }).kind).toBe("accept_offer");
+  });
+});
+
+describe("politeness around a number with the Metric's own unit", () => {
+  const polite = "Hallo,\n\nUmsatz war 4.300 Euro, sorry for late\n\nViele Grüße\nStefan Sonntag\nHauptstr. 12\n80331 München\n+49 89 123456";
+  it("records it where the word before \"war\" names the Metric", () => {
+    expect(short(read(polite, [{ ...money(), otherNames: ["Umsatz"] }], mail))).toBe("values 0=4300");
+  });
+  it("asks where that word names something else", () => {
+    expect(short(read(polite, [money()], mail))).toContain("not_read");
+    expect(short(read("Costs were 4,300 euros", [open({ name: "Revenue", unit: "EUR" })], mail))).toContain("not_read");
+  });
+  it.each(["Umsatz war 4.300", "Umsatz war 4.300 Euro, davon 200 offen", "Das Lager hat 4.300 Euro gekostet", "Unser Ziel war 4.300 Euro"])("asks about %j", (text) => {
+    expect(short(read(text, [money()], mail))).toContain("not_read");
+  });
+});
+
+describe("a footer is never the note", () => {
+  it.each([
+    "This email and any attachments are confidential. See section 4.2 of our terms. Registered No. 1234567, VAT 812345678.",
+    "Diese E-Mail enthält vertrauliche Informationen.\nGeschäftsführer: Max Muster, Amtsgericht München HRB 98765, USt-IdNr. DE812345678",
+    "________________________________\nVon: Ziffr <z@example.test>\nGesendet: Dienstag\nBetreff: Zahl",
+  ])("%j", (footer) => {
+    for (const text of [`42\n${footer}`, `42\n\n${footer}`]) {
+      const r = read(text, [open()], email);
+      expect(short(r)).toBe("values 0=42");
+      expect(JSON.stringify(r)).not.toMatch(/confidential|vertraulich|HRB|___/);
+    }
+  });
 });

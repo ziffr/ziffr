@@ -26,9 +26,9 @@ export type DeliveryRow = {
   /** Whether an email really went out (spec 0004); "outbox" is recorded only, as for the simulated Connections. */
   mail_state: "outbox" | "queued" | "sending" | "sent" | "failed"; last_error: string | null;
   actions: { kind: "question" | "task"; status: string; question: string } | null;
-  prompts: { source: string; answered_at: string | null; answered_source: string | null; submitter_id: string; metric_id: number } | null;
+  prompts: { source: string; answered_at: string | null; answered_source: string | null; submitter_id: string; metric_id: number; stands_in_for: string | null } | null;
 };
-type TokenRow = { code: string; metric_id: number; submitter_id: string };
+type TokenRow = { code: string; metric_id: number; submitter_id: string; stands_in_for: string | null };
 
 /** What "Ask for missing values now" did, never calling a request made that goes nowhere because it was stopped. */
 function missingWords({ asked, stopped }: { asked: number; stopped: number }): string {
@@ -80,7 +80,7 @@ export function Outbox({ isOwner, people, deliveries, tokens, demo, changes = fa
     ) : (
       <>
       <ol className="mt-4 space-y-3">
-        {deliveries.slice(0, shownCount).map((d) => <DeliveryCard key={d.id} d={d} demo={demo} changes={changes} ways={d.prompt_id ? deliveries.filter((x) => x.prompt_id === d.prompt_id).length : 1} to={name(d.recipient_id)} formCode={d.prompts ? tokens.find((t) => t.metric_id === d.prompts!.metric_id && t.submitter_id === d.prompts!.submitter_id)?.code : undefined} />)}
+        {deliveries.slice(0, shownCount).map((d) => <DeliveryCard key={d.id} d={d} demo={demo} changes={changes} ways={d.prompt_id ? deliveries.filter((x) => x.prompt_id === d.prompt_id).length : 1} to={name(d.recipient_id)} formCode={d.prompts ? tokens.find((t) => t.metric_id === d.prompts!.metric_id && t.submitter_id === d.prompts!.submitter_id && (t.stands_in_for ?? null) === (d.prompts!.stands_in_for ?? null))?.code : undefined} />)}
       </ol>
       {deliveries.length > shownCount && <Button variant="outline" className="mt-4 max-sm:min-h-11" onClick={() => setShownCount((n) => n + PAGE)}>Show older ({deliveries.length - shownCount} more)</Button>}
       </>

@@ -28,6 +28,7 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 const address = (who: string) => `${who}-${randomUUID().slice(0, 8)}@example.test`;
+import { postReply } from "./threads";
 const quiet = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) });
 const emailOf = async (person: string) => (await db().from("profiles").select("email").eq("id", person).single()).data!.email as string;
 
@@ -251,6 +252,10 @@ describe("replies by email", () => {
     const benMail = await emailOf(ben);
     expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Yes, checked with the bank.\r\n\r\n-- \r\nBen, Finance" })))).toBe("replied");
     expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Actually not.\r\nCorrection: 1250" })))).toBe("corrected");
+    // Each answer is confirmed to its writer by a short mail that quotes it.
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${benMail}" subject:"Added to the Thread"`)}`)).json() as { messages: { ID: string }[] };
+    const told = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0]!.ID}`)).json() as { Text: string };
+    expect(told.Text).toContain("Added to the Thread: “Yes, checked with the bank.”");
     const thread = await openRows("thread_messages", w.id, (await db().from("thread_messages").select("id, author_id, body, correction_value, correction_value_sealed").eq("action_id", actionId).order("id")).data);
     expect(thread).toEqual(expect.arrayContaining([
       expect.objectContaining({ author_id: ben, body: "Yes, checked with the bank.", correction_value: null }),
@@ -262,6 +267,8 @@ describe("replies by email", () => {
     const parse = (o: Parameters<typeof reply>[0]) => parseInbound(reply(o));
     expect(await receiveEmail(await parse({ from: address("forwarded-to"), token: d.reply_token!, text: "99" }))).toBe("wrong_sender");
     expect(await receiveEmail(await parse({ from: annMail, token: "x".repeat(32), text: "99" }))).toBe("unknown_token");
+    // An address that also marks an offer gives the same token, and the mark.
+    expect(await parse({ from: annMail, token: `${d.reply_token!}.0123456789`, text: "yes" })).toMatchObject({ tokens: [d.reply_token], offerTag: "0123456789" });
     // A token for another domain is no token.
     expect((await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "99" }).replace(DOMAIN, "elsewhere.test"))).tokens).toEqual([]);
     expect(await receiveEmail(await parse({ from: annMail, token: d.reply_token!, text: "I am away until Monday.", headers: "Auto-Submitted: auto-replied" }))).toBe("automatic");
@@ -349,6 +356,30 @@ describe("replies by email", () => {
     expect((await db().from("actions").select("status").eq("id", action!.id).single()).data!.status).toBe("open");
     // Vouched for, it reaches the Approval itself (which finds no value waiting here, so says so).
     await expect(receiveEmail(await approve())).rejects.toThrow(/not waiting for this approval/);
+  });
+});
+
+describe("a reply whose Correction cannot be read", () => {
+  it.each([["approval", "approved", "4.300", "replied"], ["self_check", "yes", "about $4300", "replied"], ["approval", "approved", "4,300 EUR", "corrected"]] as const)("decides nothing on a %s by “%s” above “Correction: %s”", async (purpose, word, said, outcome) => {
+    const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
+    const m = await w.metric(sara);
+    const { data: action } = await db().from("actions").insert({ metric_id: m.id, period_start: "2026-10-01", asker_id: sara, assignee_id: ben, kind: "task", purpose, question: "Is October right?", workspace_id: w.id }).select("id").single();
+    const token = "b".repeat(31) + purpose[0];
+    await db().from("deliveries").insert({ connector: "email", recipient_id: ben, sender_id: sara, kind: "task", action_id: action!.id, workspace_id: w.id, subject: "Check", body: "x", mail_state: "sent", reply_token: token });
+    // With commands on this would reach the decision, which throws here as no value waits.
+    expect(await receiveEmail(await parseInbound(reply({ from: await emailOf(ben), token, text: `${word}\r\nCorrection: ${said}` })))).toBe(outcome);
+    expect((await db().from("actions").select("status").eq("id", action!.id).single()).data!.status).toBe("open");
+  });
+});
+
+describe("a Correction written in the app, where no number is read from the words", () => {
+  it.each([["approval", "approved, correction: 4300"], ["approval", "approved\n– Correction: 4300"], ["self_check", "yes, correction: 4300"]])("decides nothing on a %s by “%s”", async (purpose, text) => {
+    const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
+    const m = await w.metric(sara);
+    const { data: action } = await db().from("actions").insert({ metric_id: m.id, period_start: "2026-10-01", asker_id: sara, assignee_id: ben, kind: "task", purpose, question: "Is October right?", workspace_id: w.id }).select("id").single();
+    // With the decision reached this would throw, as no value waits.
+    await postReply(w.id, action!.id as number, ben, text, null);
+    expect((await db().from("actions").select("status").eq("id", action!.id).single()).data!.status).toBe("open");
   });
 });
 

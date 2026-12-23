@@ -1,6 +1,6 @@
 // Which periods the personal form link offers and which one is picked to start with (GLOSSARY: Token, Prompt, Period).
-// Pure, from what the core already gave the page: the running period, the periods asked for that still wait, and, for
-// the link's own signed-in person, the period their address names. The core decides again what it records.
+// Pure, from what the core already gave the page: the running period, the periods asked for that still wait, the
+// period the address names and, for the link's own signed-in person, what they may record there. The core decides again what it records.
 
 /** One period the form can be set to, with what it already holds and, for the signed-in person, the last value before it. */
 export type PeriodChoice = {
@@ -19,13 +19,16 @@ export type PeriodOffer = { choices: PeriodChoice[]; preselected: string; select
 type Held = { start: string; label: string; has: string | null };
 
 /** The form's periods. With no earlier period waiting there is nothing to pick: the one the address names, else the
- * running one. Otherwise the running one and every waiting one, starting at the address's, else the newest asked for. */
+ * running one. Otherwise the running one and every waiting one, starting at the address's (the named one, or one asked of
+ * this link), else the newest asked for. */
 export function periodOffer(i: {
   running: Held;
   /** The running period in words, such as "this week". */
   runningWords: string;
   /** The periods asked for that still wait, newest first; the running one among them when it was asked for. */
   asked: { start: string; label: string }[];
+  /** The period the address names, as it came: taken only when it is one asked for, so anything else does nothing. */
+  address?: unknown;
   /** An earlier period the signed-in person's address names. */
   named: Held | null;
   /** The signed-in person's address names the running period. */
@@ -48,6 +51,6 @@ export function periodOffer(i: {
   const periods: Held[] = [i.running, ...earlier.map((a) => ({ ...a, has: null }))];
   if (i.named && !periods.some((p) => p.start === i.named!.start)) periods.push(i.named);
   const choices = periods.map(choice).sort((a, b) => b.start.localeCompare(a.start));
-  const preselected = i.named?.start ?? (i.namedRunning ? i.running.start : i.asked[0].start);
+  const preselected = i.named?.start ?? (i.namedRunning ? i.running.start : (i.asked.find((a) => a.start === i.address) ?? i.asked[0]).start);
   return { choices, preselected, selectable: true };
 }

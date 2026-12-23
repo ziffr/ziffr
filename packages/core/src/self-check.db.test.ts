@@ -187,6 +187,29 @@ describe("the Self-check", () => {
   });
 });
 
+describe("what a reply to a Self-check says it did", () => {
+  it("is confirmed or corrected only where the value was decided", async () => {
+    const { w, sara, m } = await alone("self-check");
+    await w.value(m.id, thisMonth(), 100, sara);
+    await onValue(m.id, thisMonth(), sara);
+    expect(await postReply(w.id, (await openCheck(m.id)).id, sara, "confirm", null)).toMatchObject({ did: "confirmed", said: "Confirmed by you; published." });
+    await w.value(m.id, lastMonth(), 100, sara);
+    await onValue(m.id, lastMonth(), sara);
+    expect(await postReply(w.id, (await openCheck(m.id)).id, sara, "", 90)).toMatchObject({ did: "corrected", said: expect.any(String) });
+  });
+
+  it("is passed on where someone else can approve by now", async () => {
+    const { w, sara, m, workflowId } = await alone("self-check");
+    await w.value(m.id, thisMonth(), 100, sara);
+    await onValue(m.id, thisMonth(), sara);
+    const check = await openCheck(m.id);
+    const ada = await w.person("member");
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: m.id, user_id: ada, role: "viewer" });
+    await saveWorkflow(w.actor(sara), workflowId, "Close", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [ada], values: "every" }, { type: "publish", lock: false }] });
+    expect(await postReply(w.id, check.id, sara, "confirm", null)).toMatchObject({ did: "passed_on", said: expect.stringContaining("approval asked from") });
+  });
+});
+
 describe("counting it without approval", () => {
   it("publishes at once, with a note and an Audit Log entry, and asks nobody", async () => {
     const { w, sara, m } = await alone("count");

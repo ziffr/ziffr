@@ -57,7 +57,7 @@ export const FEATURES = {
   // Every paid plan from Founder onward carries it (Ziffr Cloud's data); the demo and Practice Workspaces have it on (see featureAccess).
   goals_ratings: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Ratings and Goals: Metrics whose values are steps on a Scale, with a check-in sentence." },
   // Hierarchies (spec 0131, ee/hierarchies): making a Hierarchy and changing its items. Reading what exists never needs it.
-  hierarchies: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Hierarchies: a tree of items with owners, made from a file." },
+  hierarchies: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Hierarchies: items with owners, one level below another, made from a file." },
   // The four counted limits (spec 0087), all with no limit by default. The Workspace Allowance (ticket 1B) and the Workspace Limit
   // and Metric Pool (ticket 1b, metric-limit-grants.ts) are stored for the database to read; the People Allowance (ticket 1c, people-allowance.ts) is stored the same way.
   workspaces: { kind: "number", combine: "override_replaces_size", tier: "free", default: null, description: "Workspace Allowance: the most Workspaces an Organisation may hold; no limit unless set." },

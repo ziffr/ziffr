@@ -5,7 +5,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import type { RecordingOffer } from "@ziffr/core/record-own-value";
-import { RecordSheet } from "@/app/metrics/[slug]/record-value";
+import { RecordSheet, forWhomLabel } from "@/app/metrics/[slug]/record-value";
 import { Button } from "@/components/ui/button";
 import { RecordActionContext, type RecordAction } from "@/views/no-values-note";
 import { recordLabel } from "@/views/no-values-words";
@@ -16,7 +16,9 @@ export function RecordActions({ offers, children }: { offers: Record<number, Rec
   const [chosen, setChosen] = useState<RecordingOffer | null>(null);
   const action = useCallback<RecordAction>((metrics) => {
     const m = metrics.find((x) => x.id !== undefined && offers[x.id]);
-    return m ? <Button variant="outline" size="sm" className="max-md:h-11" onClick={() => setChosen(offers[m.id!])}><Plus aria-hidden /> {recordLabel(m.period)}</Button> : null;
+    if (!m) return null;
+    const offer = offers[m.id!];
+    return <>{[offer, ...(offer.also ?? [])].map((o) => <Button key={o.forWhom?.token ?? 0} variant="outline" size="sm" className="max-md:h-11" onClick={() => setChosen(o)}><Plus aria-hidden /> {forWhomLabel(o) ?? recordLabel(m.period)}</Button>)}</>;
   }, [offers]);
   return (
     <RecordActionContext value={action}>

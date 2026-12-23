@@ -58,7 +58,7 @@ describe("answers by Telegram", () => {
     const d = await latest(w.id, ann);
     expect(await receiveTelegramUpdate(text(user, "42", d.telegram_message_id))).toBe("recorded");
     expect(await receiveTelegramUpdate(text(user, "actually 43", d.telegram_message_id))).toBe("noted");
-    expect(lastSaid()).toBe("Saved as your note. Your value is still 42. To change it to 43, reply yes.");
+    expect(lastSaid()).toBe("Saved as your note: “actually 43”. Your value is still 42. To change it to 43, reply yes.");
     const [offer] = await rowsOf("reply_offers", { delivery_id: d.id });
     const answer = Number(offer!.answer_message_id);
     expect(answer).toBeGreaterThan(0);
@@ -78,7 +78,10 @@ describe("answers by Telegram", () => {
     expect(lastSaid()).toContain("Found several numbers: “2” and “1”");
     expect(await receiveTelegramUpdate(text(user, "letzten Monat 4", d.telegram_message_id))).toBe("refused");
     expect(lastSaid()).toMatch(/This Prompt asks for/);
-    expect(await receiveTelegramUpdate(text(user, "diesen Monat hatten wir 3 Besuche", d.telegram_message_id))).toBe("recorded");
+    // "Besuche" is not the Metric's word, so the number is asked back and "ja" records it.
+    expect(await receiveTelegramUpdate(text(user, "diesen Monat hatten wir 3 Besuche", d.telegram_message_id))).toBe("refused");
+    expect(lastSaid()).toContain("Did you mean 3?");
+    expect(await receiveTelegramUpdate(text(user, "ja", d.telegram_message_id))).toBe("recorded");
     expect((await valuesOf(m.id)).map((o) => ({ value: o.value }))).toEqual([{ value: 3 }]);
   });
 

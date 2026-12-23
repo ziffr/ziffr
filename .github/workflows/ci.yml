@@ -113,6 +113,8 @@ jobs:
       - name: Code health (knip, duplication)
         run: pnpm health
       # The docs site (apps/docs) builds from the repository's docs; a broken internal link or anchor fails the build.
+      - name: The published packages load in plain Node
+        run: pnpm check:published
       - name: Docs site builds, with no broken links
         run: pnpm --filter @ziffr/docs build
       - name: Known-vulnerable dependencies (production)

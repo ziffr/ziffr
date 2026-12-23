@@ -1,7 +1,7 @@
 // The offer after a reply's note (spec 0064, "The offer"; GLOSSARY: Value Note, In-period Aggregation): the words that held
 // one other number were saved as the note, and "yes", as the person's next reply in the same place, records that number.
 // Kept here: which note it came from, a keyed mark of the number and the state of the period's values, never the words
-// or the number. It checks no rights: prompt-reply.ts calls it for a reply from the person the message went to, and the
+// or the number (but see sealedAt for a number Ziffr was not sure of, which has no note). It checks no rights: prompt-reply.ts calls it for a reply from the person the message went to, and the
 // value itself goes through the intake, which checks everything again.
 import { createHash } from "node:crypto";
 import { db } from "./db";
@@ -15,7 +15,11 @@ import type { SubmissionRule } from "./types";
 const PURPOSE = "reply_offers.value";
 
 /** An open offer as it is kept. */
-export type StoredOffer = { delivery_id: number; prompt_id: number; metric_id: number; note_id: number; value_mark: string; number_style: string; value_stamp: string };
+export type StoredOffer = { delivery_id: number; prompt_id: number; metric_id: number; note_id: number | null; value_mark: string; number_style: string; value_stamp: string };
+
+// An offer with no note (a number Ziffr was not sure of, before any value is in) has nothing to read the number from
+// again, so `value_mark` holds it sealed with the Workspace Key, plain where the Workspace has none (as its values are).
+const sealedAt = (deliveryId: number) => ({ table: "reply_offers", column: "value_mark", row: deliveryId });
 
 const COLUMNS = "delivery_id, prompt_id, metric_id, note_id, value_mark, number_style, value_stamp";
 
@@ -34,15 +38,22 @@ export async function valueStamp(ws: string, metricId: number, period: string, r
   return createHash("sha256").update(JSON.stringify([rule, locked, count ?? 0, latest?.id ?? null, latest?.value_sealed ?? String(latest?.value ?? "")])).digest("hex");
 }
 
-/** Keeps the offer made in answer to a reply to this message; it takes the place of any earlier one. Throws when it
+/** The short mark of one offer, carried in the reply address of the mail that made it, so that a mailed "yes" takes
+ * that offer or nothing: the one offer of a message is replaced by a newer one, while the older mail stays answerable. */
+export const offerTag = (o: Pick<StoredOffer, "delivery_id" | "prompt_id" | "note_id" | "value_mark" | "value_stamp">): string =>
+  createHash("sha256").update(JSON.stringify([o.delivery_id, o.prompt_id, o.note_id, o.value_mark, o.value_stamp])).digest("hex").slice(0, 10);
+
+/** Keeps the offer made in answer to a reply to this message; it takes the place of any earlier one. Answers its mark (offerTag). Throws when it
  * cannot be kept, so that nothing is offered that "yes" could not take. */
-export async function keepOffer(ws: string, deliveryId: number, o: { promptId: number; metricId: number; noteId: number; value: number; style: NumberStyle; stamp: string }): Promise<void> {
+export async function keepOffer(ws: string, deliveryId: number, o: { promptId: number; metricId: number; noteId: number | null; value: number; style: NumberStyle; stamp: string }): Promise<string> {
   const cipher = await workspaceCipher(ws);
-  const { error } = await db().from("reply_offers").upsert({
+  const row = {
     delivery_id: deliveryId, workspace_id: ws, prompt_id: o.promptId, metric_id: o.metricId, note_id: o.noteId,
-    value_mark: cipher.blindIndex(PURPOSE, String(o.value)) ?? plainMark(deliveryId, o.value), number_style: o.style, value_stamp: o.stamp, answer_message_id: null,
-  }, { onConflict: "delivery_id" });
+    value_mark: o.noteId === null ? cipher.seal(sealedAt(deliveryId), String(o.value)) : cipher.blindIndex(PURPOSE, String(o.value)) ?? plainMark(deliveryId, o.value), number_style: o.style, value_stamp: o.stamp, answer_message_id: null,
+  };
+  const { error } = await db().from("reply_offers").upsert(row, { onConflict: "delivery_id" });
   if (error) throw new Error("The offer could not be kept.");
+  return offerTag(row);
 }
 
 /** Takes the open offer of a message, which every reply that is read closes: removed in one write, so two replies at
@@ -78,6 +89,11 @@ export async function offersAnsweredAs(messageId: number): Promise<number[]> {
  * changed, the note was removed or its words deleted, or the words no longer give that number. */
 export async function offeredValue(ws: string, o: StoredOffer, period: string, rule: SubmissionRule, reading: Omit<ReplyContext, "figures" | "email" | "style">): Promise<{ value: number; words: string; noteId: number } | null> {
   if ((await valueStamp(ws, o.metric_id, period, rule)) !== o.value_stamp) return null;
+  if (o.note_id === null) {
+    const stored = (await workspaceCipher(ws)).open(sealedAt(Number(o.delivery_id)), o.value_mark);
+    const value = stored ? Number(stored) : Number.NaN;
+    return Number.isFinite(value) ? { value, words: "", noteId: 0 } : null;
+  }
   const note = noteThreads(await noteEntries(ws, o.metric_id, period)).find((t) => t.first.id === Number(o.note_id));
   if (!note || note.removed || note.erased || !note.latest.words) return null;
   const value = loneNumber(note.latest.words, { ...reading, style: o.number_style as NumberStyle });

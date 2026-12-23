@@ -4,15 +4,19 @@
 // the reply reading (prompt-reply.ts), a reply about a question or task into its Thread, a "Correction:" line as a
 // proposed Correction.
 import { takeApprovalsReply } from "./approval-digest";
-import { parseReply } from "./connectors/index";
+import { correctionHelp, parseReply } from "./connectors/index";
 import { db } from "./db";
+import { formatExact } from "./format";
 import { questionsSentAs } from "./note-question";
 import { takePromptReply, withoutFormLinks, type OfferChoice, type PromptReplyOutcome } from "./prompt-reply";
+import { quotedSentence } from "./quoted-words";
 import { isSentFrom } from "./reply-cleaning";
 import { offerAnsweredAs } from "./reply-offers";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { postReply } from "./threads";
 import { personBlockedIn } from "./user-block";
+import { getMetrics } from "./workspace-data";
+import { numberStyleOf } from "./workspace-settings";
 
 /** How long a reply address works, in days. */
 export const REPLY_DAYS = 30;
@@ -34,11 +38,13 @@ export type ReplyChannel = {
   notes?: Record<number, string>;
   /** The Prompts of the question this reply answers, where the way says which message it replies to. */
   about?: number[];
+  /** By email: the offer mark of the address the reply was sent to, or null for an address without one. */
+  offerTag?: string | null;
   /** `link` is the address Ziffr put at the end of its answer, which an email draws as its button. `bare` says a chat
    * shows the words alone, `invites` that they ask for a further reply (an email then carries the reply address), and
    * `ask` that they end with the question for a note, which a chat gives its reply box or buttons. A chat may answer
    * with the id of the message it sent, where a reply or a button can name it. */
-  answer: (subject: string, text: string, link?: string, how?: { bare?: boolean; invites?: boolean; ask?: boolean }) => Promise<number | string | void>;
+  answer: (subject: string, text: string, link?: string, how?: { bare?: boolean; invites?: boolean; ask?: boolean; offerTag?: string }) => Promise<number | string | void>;
 };
 
 /** What became of a reply. */
@@ -79,25 +85,41 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
     const done = await takePromptReply(d, text, via, { submission, offers, ask: !via.onPage && via.source !== "teams", typed: via.notes });
     // A message with several figures counts as answered once each is in, which closing its Prompts sees to.
     if (done.outcome === "recorded" && !d.combined) await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
-    // The person learns what became of their reply. A saved note with nothing else to say sends no email back.
-    if (done.text && !(via.source === "mail" && done.noEmail && !via.onPage)) {
-      const sent = await via.answer(done.subject, done.text, done.link, { bare: done.bare, invites: done.invites, ask: Boolean(done.asked) });
+    // The person learns what became of their reply. A saved note is confirmed too, by email as in a chat.
+    if (done.text) {
+      const sent = await via.answer(done.subject, done.text, done.link, { bare: done.bare, invites: done.invites, ask: Boolean(done.asked), offerTag: done.offerTag });
       if (done.offered && typeof sent === "number") await offerAnsweredAs(d.workspace_id, d.id, sent);
       if (done.asked && sent !== undefined && sent !== null) await questionsSentAs(d.workspace_id, d.id, done.asked, String(sent));
     }
     return done.outcome;
   }
   if (d.action_id) {
-    const { body, correction } = parseReply(text);
+    const { body, correction, unclear } = parseReply(text, await numberStyleOf(d.workspace_id));
     if ((!body || body.split("\n").every((l) => !l.trim() || isSentFrom(l.trim()))) && correction === null) {
       // A mailed reply that was taken is always answered, with the reply address so the next try works the same. Automatic
       // mail never gets here (receiveEmail drops it first) and the reply limits still count.
       if (via.source === "mail" && !via.onPage) await via.answer("Nothing was added", "Nothing was added: your reply had no text above the quoted message.", undefined, { invites: true });
       return "empty";
     }
-    await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source });
+    const { did, metricId, said } = await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source },
+      // A Correction that could not be read decides nothing: "approved" above it must not approve the figure it disputes.
+      !unclear);
     await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
+    // The person reads back what was added, their own words only (quoted-words.ts). By email it carries no reply
+    // address, and like all of Ziffr's mail it is marked automatic, so two machines cannot keep each other talking.
+    // A Correction's answer names the number, exactly; a reply that decided the task says that, not that it was added.
+    const metric = correction === null ? undefined : (await getMetrics(d.workspace_id)).find((m) => m.id === metricId);
+    const number = correction === null ? "" : metric ? formatExact(metric, correction, await numberStyleOf(d.workspace_id)) : String(correction);
+    // A decision is told in the engine's own words, so nothing reads as published or decided that was not.
+    const added = { approved: "Approval given", sent_back: "Sent back", done: "Marked done", confirmed: "Confirmed", passed_on: "Passed to an Approver", corrected: `Corrected to ${number}`, posted: correction === null ? "Added to the Thread" : `Proposed ${number} as a Correction in the Thread` }[did];
+    const words = quotedSentence(body || text);
+    // The words are posted either way; a number that could not be read is said, so it is not thought to be proposed.
+    if (unclear) await via.answer("No correction proposed", `${added}: ${words} ${correctionHelp(unclear)}`, undefined, { bare: true, invites: via.source === "mail" && !via.onPage });
+    else await via.answer(added, said !== undefined ? `${did === "corrected" ? `${added}. ` : ""}${sentence(said)} Your words: ${words}` : `${added}: ${words}`, undefined, { bare: true });
     return correction === null ? "replied" : "corrected";
   }
   return "unknown_token";
 }
+
+/** The engine's words as a sentence of their own; nothing for none. */
+const sentence = (said: string) => (said ? `${said.charAt(0).toUpperCase()}${said.slice(1).replace(/\.?$/, ".")}` : "");

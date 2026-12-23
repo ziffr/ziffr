@@ -5,8 +5,9 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@ziffr/core/db";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { createHierarchy, previewHierarchy } from "./hierarchies";
-import { attachNumber } from "./numbers";
+import { attachNumber, giveItemAccess } from "./numbers";
 import { runHierarchySums } from "./sums";
+import { getItemTable } from "./table";
 
 const ON = Boolean(process.env.ZIFFR_TIMING);
 const ITEMS = 1000;
@@ -80,6 +81,27 @@ describe.runIf(ON)("stored sums, the budgets", () => {
     const many = await workEverythingOff();
 
     console.log(`stored sums: ${cells.length} cells, ${WEEKS} weeks; one value ${one.ms} ms (${one.sums} sums), 4,000 values ${many.ms} ms (${many.sums} sums), set-up ${setUp.ms} ms (${setUp.sums} sums) (plus up to ${PAUSE_MS} ms until the clock calls)`);
+    // Opening an item's table: the top (the most below it), the middle and the bottom of the chain, for an Admin with
+    // access on everything and for a Member with the same access.
+    const { data: items } = await db().from("hierarchy_memberships").select("item_id, parent_id").eq("workspace_id", ws.id).is("parent_id", null).single().throwOnError();
+    const top = (items as { item_id: string }).item_id;
+    const member = ws.actor(await ws.person("member"), "member");
+    await giveItemAccess(owner, { itemId: top, personId: owner.personId });
+    await giveItemAccess(owner, { itemId: top, personId: member.personId });
+    const chain = [cells.find((c) => c.id === deep)!.hierarchy_item_id];
+    while (above.has(chain[0])) chain.unshift(above.get(chain[0])!);
+    const opened: number[] = [];
+    for (const who of [owner, member]) {
+      for (const itemId of [top, chain[5], chain[chain.length - 1]]) {
+        const start = Date.now();
+        const table = await getItemTable(who, { itemId, period: monday(0) });
+        opened.push(Date.now() - start);
+        expect(table.item.name).not.toBe("");
+      }
+    }
+    console.log(`item table at ${ITEMS} items (top, middle, bottom; Admin then Member): ${opened.join(", ")} ms`);
+    expect(Math.max(...opened)).toBeLessThan(500);
+
     expect(one.sums).toBe(LEVELS - 1);
     expect(many.sums).toBeGreaterThan(0);
     expect(one.ms + PAUSE_MS).toBeLessThan(10_000);

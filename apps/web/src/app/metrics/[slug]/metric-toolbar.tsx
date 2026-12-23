@@ -73,6 +73,8 @@ export function MetricToolbar(p: MetricToolbarProps) {
     return () => window.removeEventListener(OPEN_METRIC_DIALOG, on);
   }, []);
   const pinned = p.pinned ?? null;
+  // An assistant or a system sends without naming for whom, so they are offered only to someone recording for themself (or one person).
+  const ownRecord = Boolean(p.record) && !p.record?.forWhom;
   const [pinning, setPinning] = useState(false);
   async function flipPin() {
     setPinning(true);
@@ -91,7 +93,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
     ...(p.askable ? [{ label: "Ask me now", icon: <Send aria-hidden />, onSelect: () => { void askNow(p.metric.id); } }] : []),
     ...(p.alert ? [{ label: "Alert me…", icon: <Bell aria-hidden />, onSelect: () => { setTimeout(() => setAlertOpen(true), 0); } }] : []),
     // For someone who submits the Metric: every way to bring its past values in, in one place (paste, template, assistant, system).
-    ...(p.record || p.canPaste ? [{ label: "Fill past periods…", icon: <History aria-hidden />, onSelect: show("fill") }] : []),
+    ...(ownRecord || p.canPaste ? [{ label: "Fill past periods…", icon: <History aria-hidden />, onSelect: show("fill") }] : []),
     // Duplicating creates a Metric, which Guests may not; a Derived Metric's formula does not carry over.
     ...(p.canDuplicate ? [{ label: "Duplicate", icon: <Copy aria-hidden />, onSelect: () => router.push(`/metrics/new?copy=${p.metric.id}`) }] : []),
     ...(p.dashboards.length || p.canCreateDashboard ? [{ label: "Add to dashboard", icon: <LayoutDashboard aria-hidden />, sub: [
@@ -124,8 +126,8 @@ export function MetricToolbar(p: MetricToolbarProps) {
         <Link href={ANALYZE_HREF(p.metric.slug)} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><ChartColumn aria-hidden /> Analyze</Link>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}
       </ObjectToolbar>
-      {(p.record || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: Boolean(p.record), system: Boolean(p.record) }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}
-      {p.record && <AssistantPrompt metric={{ ...p.metric, mcpUrl: p.mcp }} open={open === "assistant"} onOpenChange={(o) => setOpen(o ? "assistant" : null)} />}
+      {(ownRecord || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: ownRecord, system: ownRecord }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}
+      {ownRecord && <AssistantPrompt metric={{ ...p.metric, mcpUrl: p.mcp }} open={open === "assistant"} onOpenChange={(o) => setOpen(o ? "assistant" : null)} />}
       {p.alert && <AlertMe metric={p.metric} mine={p.alert.mine} choices={p.alert.choices} webhooks={p.alert.webhooks} controlled />}
       {p.archive.allowed && !p.archive.archived && <ArchiveMetric metricId={p.metric.id} slug={p.metric.slug} name={p.metric.name} totals={p.archive.totals} open={open === "archive"} onOpenChange={(o) => setOpen(o ? "archive" : null)} />}
       {p.canDelete && (

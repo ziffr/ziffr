@@ -297,6 +297,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `rewriteCells` (hierarchy-cells.ts): renames and re-units the cells inside changing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `archiveCells` (hierarchy-cells.ts): archives the cells inside removing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `restoreCells` (hierarchy-cells.ts): brings back the cells inside bringing back a removed number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
+- `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 
 ## app-only: a person's own settings and channels
 
@@ -629,6 +630,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setAnswerLanguages` (workspace-settings.ts): Workspace settings
 - `setAttainmentMethod` (workspace-settings.ts): Workspace settings
 - `setQuickAdd` (workspace-settings.ts): Workspace settings
+- `setAssistantsActAfterYes` (workspace-settings.ts): Workspace settings, set by a person only; not shown until spec 0134 ticket 4
 - `setAcceptsOffers` (accepts-offers.ts): Workspace settings, Owner only, not switched on yet (spec 0088)
 - `makeOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
 - `withdrawOffer` (offers.ts): Offered Metrics, a person at the screen only (not a key), not switched on yet (spec 0088 ticket 4)
@@ -814,6 +816,8 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `auditMany` (audit-log.ts): writes the Audit Log lines of one change made to many things at once; only the core calls it
+- `auditSubmitters` (metrics.ts): writes the Audit Log lines of Submitters added or removed; only the core calls it
 - `installationHealth` (installation-health.ts): the Installation panel's Health tab, and the job `jobs/replies` reads the Mailbox's state on its schedule; no program calls it
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do
@@ -905,6 +909,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `askPersonInChat` (chat-ask-person.ts): asking a person by typing in a chat app (spec 0123); chat apps only, no REST route, because a Connector proves who wrote and the REST route for asking is `ask` with a key; sends only after "yes send <number>", through the core `ask`
 - `askInChatRefusal` (chat-ask-person.ts): plain words for why a person may not ask in chat now; chat apps only, no REST route
 - `answerUnasked` (chat-route.ts): what a chat app says to a message of a linked person that Quick add does not take, after the router decided (spec 0119); a Connector proves who wrote, and nothing is recorded without a press of Yes
+- `cannotAnswerFor` (chat-say-for.ts): the chat refusal followed by the exact message to send, naming only Metrics the asker sends values for; chat text only, called by `answerUnasked` and `askInChat`, records nothing
 - `askOfOffer` (chat-route.ts): rebuilds the words of a follow-up ask that a WhatsApp answer offered (spec 0119), from a structured offer and what the asker sees now; called only by the WhatsApp reply, which is a Connector message
 - `askInChat` (ask-chat.ts): answers an open question in a chat app with the Workspace's own Model Key, after the router decided (spec 0119); called only from a Connector's message, which proves who wrote
 - `askAvailableFor` (ask-ziffr-hook.ts): whether the model answer is switched on for a person (add-on, key, Installation); it changes nothing and no program asks for it
@@ -925,6 +930,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setChatWrites` (model-key.ts): the Chat writes switch of Ask Ziffr (spec 0123, ticket 6); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
+- `proposeChange` (assistant-proposals.ts): prepares one change an assistant confirms later (spec 0134, ticket 2); the kinds of change and the tools that call it come with later tickets, so no route reaches it yet
+- `confirmAssistantProposal` (assistant-proposals.ts): runs a prepared change once, from its one-time id (spec 0134, ticket 2); the confirm tool comes with a later ticket, so no route reaches it yet
 - `chatWritesRefusal` (model-key.ts): the check that stops a Chat Proposal from being confirmed (spec 0123, ticket 6); the chat apps reach it through the confirm step, not an API route
 - `openModelKeyForLoop` (model-key.ts): opens the sealed Model Key for one question of Ask Ziffr in a chat app (spec 0119, ticket 11); the key is never returned to a person, so no route reaches it
 - `noteModelKeyOutcome` (model-key.ts): notes in our own words that the provider refused the key or had no credit (spec 0119, ticket 11); only the model loop of a chat question calls it, so no route reaches it
@@ -951,6 +958,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `whatChanged` (what-changed.ts): the What changed (Metrics) widget's read (spec 0126), as the person; the widget's own route `/api/canvas/what-changed` is a canvas read the scan does not follow
 - `budgetedRank` (heads-ups.ts): the Heads-up budget lane the What changed (Metrics) read runs in (spec 0126); only `whatChanged` calls it, so no route reaches it
 - `overdueBoard` (overdue-board.ts): the Overdue board widget's read (spec 0126), as the person; the widget's own route `/api/canvas/overdue-board` is a canvas read the scan does not follow, and `askAgain` there is a server action, never an API route (the board names people, so no View Link or API carries it)
+- `remindSubmitters` (remind-again.ts): the sending half of a screen's Remind button (the Overdue board, a Hierarchy's missing list, spec 0131), which checks who may remind before calling it; a program asks through its Workflow
 - `homeAnswer` (chat-home.ts): the "how are we doing" answer of Ask Ziffr in chat (spec 0119), called only by `answerUnasked`; chat text made as the asker from the Metrics they see, and the API has the data behind it
 - `waitingItems` (chat-waiting.ts): the numbered list of what waits for the person in chat (spec 0119), as the person; the API lists the same Actions with `listActionsWithKey`
 - `waitingAnswer` (chat-waiting.ts): the chat text of that list, called only by `answerUnasked`

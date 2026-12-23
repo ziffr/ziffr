@@ -19,6 +19,8 @@ const CALCULATES = ["packages/core/src/series.ts"];
 /** Files that take a Rating's value only as a Step, or take no Rating at all. Each entry names the exact line of code that does it, so a
  * file cannot stay on this list after the guard is gone (a mere mention of "rating" proves nothing). */
 const REFUSES_RATINGS: { file: string; guard: string; why: string }[] = [
+  { file: "ee/hierarchies/src/where-used.ts", guard: "isNotApplicable(value)", why: "\"Not applicable\" is shown as no figure; nothing is calculated over several values" },
+  { file: "ee/hierarchies/src/table.ts", guard: "isNotApplicable(recorded)", why: "\"Not applicable\" is no figure and judges no gap; nothing is calculated over several values" },
   { file: "packages/core/src/heads-ups.ts", guard: 'm.kind !== "rating"', why: "inUse(): a Rating is no Heads-up input" },
   { file: "packages/core/src/metrics.ts", guard: "ratingChangeRefusal(", why: "a Rating's description, range and formula rules" },
   { file: "packages/core/src/workspace-import.ts", guard: "takesValue(m.scale, r.value)", why: "each imported value must be a Step" },
@@ -39,8 +41,10 @@ const UNUSUAL_CHECK_GUARDS: { file: string; fn: string; guard: string }[] = [
 /** Files that read observations only to store, keep, count, move, delete, ask, remind or show a value as it was recorded: no average,
  * trend, roll-up or chart is made from what they read. A file that starts to calculate moves to CALCULATES. */
 const KEEPS_AND_ASKS = [
+  "ee/hierarchies/src/missing.ts", // only asks whether this period already has a value; calculates nothing
   "ee/hierarchies/src/sums.ts", // adds up, but never a Rating: a Rating number cannot be "added up" (numbers.ts refuses it); here it reads period starts
   "packages/core/src/forecast-values.ts", // only asks whether a period already has an actual value; calculates nothing
+  "packages/core/src/api-metric-workflow.ts", // only asks whether a period already has a value; calculates nothing
   "packages/core/src/practice-involve.ts", // only asks whether this period already has a value; calculates nothing
   "packages/core/src/practice-copy.ts", // keeps a value as recorded in a copied Value Note's "said of", Not applicable (-1) too, as the demo's seed does
   "ee/release-lists/src/release-lists.ts", "ee/release-lists/src/release-reminders.ts",

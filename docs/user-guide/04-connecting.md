@@ -37,14 +37,30 @@ Ziffr reads every number the same way, whichever way it came in: a reply, the fo
 
 - **Either way of writing works.** `1,5` and `1.5` are both one and a half; `1.234,5`, `1,234.5`, `1 234,5` and `1'234.5` are all the same number. You may add a sign (`-5`, `+5`) or `k`, `M` and `bn` (`2,5k` is 2,500, `1,5 bn` is 1,500,000,000).
 - **One case depends on your Workspace.** A single dot or comma followed by exactly three digits, such as `1.500`, could be either. Ziffr reads it the way your Workspace writes numbers (its Number Style, see [Workspace settings](16-workspace-settings.md)): fifteen hundred where you write `1.234,5`, one and a half where you write `1,234.5`.
+- **In a reply, a number that looks written the other way is asked back.** Where you write `1,234.5`, "4.300" would be four point three, but someone who writes the German way means four thousand three hundred. So when the three digits end in 0, Ziffr records nothing and asks you to send it without the separator.
+- **Grouping the Indian way** (`1,25,000`) is read where you write `1,234.5`.
 
-You can answer in a sentence. Ziffr first takes out the words that name a period and reads them as the period, never as the value: "today", "yesterday", "last week", "this month", "October", "Q3", "week 46", "KW 46", "2026", "FY 2026/27", and dates such as "12.11.", "12/11" or "2026-11-12". Ziffr understands the words of your Workspace's Answer Languages: English, German, French, Spanish, Italian or Dutch ([Workspace settings](16-workspace-settings.md#answer-languages)). Then exactly one number must be left, and that is the value.
+You can answer in a short sentence. Ziffr first takes out the words that name a period and reads them as the period, never as the value: "today", "yesterday", "last week", "this month", "October", "Q3", "week 46", "KW 46", "2026", "FY 2026/27", and dates such as "12.11.", "12/11" or "2026-11-12". Ziffr understands the words of your Workspace's Answer Languages: English, German, French, Spanish, Italian or Dutch ([Workspace settings](16-workspace-settings.md#answer-languages)). Then exactly one number must be left.
+
+A reply to a Prompt records the number at once only when the words clearly give it: the number alone or with its unit or currency, after words such as "it's", "we are at" or "we made" ("es sind", "wir stehen bei" and the like in German), after "Revenue:" or "it is", or at the start before a full stop or a "but", or with the Metric's own unit after its name or one of its Other Names, as in "Auftragswert war 4.300 Euro, sorry for late". A number that merely stands in a sentence, such as "Room 42 is booked" or "ask me again in 2 weeks", is not recorded: Ziffr asks "Did you mean 42?", and you reply "yes" or send the number alone. An email signature or postal address under the answer is not read, and a legal disclaimer, company details or a ruler line under it is never saved as a note.
+
+| You reply by mail or chat | What happens |
+| --- | --- |
+| `maybe 50`, `ungefähr 50, I'll know Friday`, `I think 50`, `circa 50` | Nothing is recorded: "Did you mean 50?" |
+| `Tim said it's 42`, or another second-hand or planned number | Nothing is recorded: "Did you mean 42?" |
+| `it's 4.350, not 4.300` once 4,300 is in | Nothing changes until you say yes: "Your value is still 4,300. To change it to 4,350, reply yes." |
+| `What was it last month?` or another question | Nothing is saved, and no note is replaced. Ziffr says that it can't answer questions; open the Metric in Ziffr. |
+| `yes`, `Yes, that's right.`, `Ja, passt so.` | Takes the number Ziffr asked about |
+
+Every answer mail names the Metric and the period in its subject and first line, so two requests stay apart. A "yes" answers only the request it replies to, and by email only the mail that asked: a "yes" to an older mail, after Ziffr has asked something newer, changes nothing and you send the number alone.
+
+A confirmation also quotes back what was saved: the number, exactly as stored, or the words of your note or answer (long words are shortened).
 
 | You write | Ziffr records |
 | --- | --- |
-| `we had 2 signups last week` | 2, for last week |
+| `we had 2 last week` | 2, for last week |
 | `KW 46: 2` | 2, for week 46 |
-| `Q3 revenue 4500` | 4,500, for Q3, if the Metric counts quarters |
+| `Q3 revenue: 4500` | 4,500, for Q3, if the Metric is called Revenue and counts quarters |
 | `October: 12,5` | 12.5, for October, if the Metric counts months |
 | `yesterday 340 pc` | 340, for the period yesterday falls in |
 
@@ -93,6 +109,8 @@ A Feed is never sent Prompts. If a Feed's value is missing after the Due Date, t
 ### An AI assistant
 
 The **MCP Server** lets an AI assistant read the Metrics you may see, send in values and build dashboards. An assistant on the internet, such as Claude.ai, connects by your Ziffr's address and you approve it ([Connecting an assistant](17-your-settings.md#connecting-an-assistant)); one on your own computer uses an Access Key you create. The assistant sees no more than you allow. What to ask it, and the ready-made requests it offers, are in [Working with an assistant](17-your-settings.md#working-with-an-assistant).
+
+It cannot add people, and says where you do that.
 
 ## How Ziffr reaches people
 
@@ -147,14 +165,17 @@ In Slack, Telegram and Microsoft Teams you can ask Ziffr a question in your **di
 | `my week`, "who has not answered" | What is due from you, and what is still open. |
 | `/away`, `/away until Friday`, "I'm back" | Shows, sets or clears your [Away dates](17-your-settings.md#away). |
 | `help`, "how can you help me", "what can you do" | A few examples of what works, with or without a Model Key. |
-| `my Metrics`, "which metrics do i have" | The Metrics you may see, each with its period and latest value (the first 15, then "and N more"), with a link. Hidden Metrics and ones you may not see are left out. |
-| `undo` | Takes back the last value you sent from that chat. |
+| A greeting in front, or another word order: "Hello, which numbers I have? And what you can do?", "how we are doing" | The same as the plain words. |
+| `my Metrics`, "which metrics do i have", "which numbers I have" | The Metrics you may see, each with its period and latest value (the first 15, then "and N more"), with a link. Hidden Metrics and ones you may not see are left out. If you see none, Ziffr says how to add one. |
+| "please make for me new number: bread I sell each day", "create a new metric", "erstelle eine neue Kennzahl" | Chat cannot create a Metric and records nothing: Ziffr says to choose New metric in Ziffr (with the link), or to ask your own assistant over MCP. |
+| `undo`, also "undo please" or "bitte rückgängig" | Takes back the last value you sent from that chat. |
+| Words Ziffr cannot take: "today i sell 142 breads", "correct Bread sold to 124 please", "undo please, that was wrong" | Nothing is changed, and the answer ends with the exact message to send, such as "Send: Bread sold 142" or "send: undo". |
 
 A question is never recorded as a value. If a message holds one Metric and one number, Ziffr asks "Did you mean to record 42 for Revenue?" with **Yes** and **No**, and records nothing until you press Yes. A name Ziffr does not know, or one of a Metric you may not see, gets the same "I do not know a Metric called that"; Ziffr never says that a hidden Metric exists.
 
-"I cannot answer that here" means the question is not one of the above. Ziffr says what does work. For open questions, connect your own assistant ([An AI assistant](#an-ai-assistant)).
+"I cannot answer that here" means the question is not one of the above. Ziffr says what does work and, where your message holds a number or names a Metric you send values for, the exact message to send. Ziffr only repeats a number you typed, names up to three of your Metrics where it is not clear which you mean, and writes `<number>` where it is not clear which number. For open questions, connect your own assistant ([An AI assistant](#an-ai-assistant)).
 
-On a Team or Business plan, a Workspace that has connected its own Model Key can have Ziffr answer open questions in your direct message too. Ziffr first says "One moment, I am looking…", then sends the answer. It answers one question at a time per person: a second one while the first runs gets "I am still on your last question" and is not counted. The answer is built only from numbers you may see. Where Ziffr cannot check any part of what the assistant wrote and has no figure to show, it gives the same "I cannot answer that here" line with what does work, never only "I could not check part of this". In a Slack channel or a group Ziffr still gives the fixed line.
+On a Team or Business plan, a Workspace that has connected its own Model Key can have Ziffr answer open questions in your direct message too. Ziffr first says "One moment, I am looking…", then sends the answer. It answers one question at a time per person: a second one while the first runs gets "I am still on your last question" and is not counted. The answer is built only from numbers you may see. That includes [Hierarchies](24-hierarchies.md): you can ask about an item and what is below it, as far as your access reaches. Where Ziffr cannot check any part of what the assistant wrote and has no figure to show, it gives the same "I cannot answer that here" line with what does work, never only "I could not check part of this". In a Slack channel or a group Ziffr still gives the fixed line.
 
 #### Doing things by chat (Chat writes)
 

@@ -117,22 +117,24 @@ export type RecordedValue = { ok: boolean; detail: string; noteKept?: boolean; a
 
 /** A Submitter records a value for a Metric from its page, through the same intake as their form link (In-period Aggregation,
  * Locks, Approvals, Retention); the core checks they submit it and reads the text, so only strings are taken here. */
-export async function recordValue(metricId: number, input: { value: string; breakdown?: string; period?: string; note?: string }): Promise<RecordedValue | { error: string }> {
+export async function recordValue(metricId: number, input: { value: string; breakdown?: string; period?: string; note?: string; forToken?: number }): Promise<RecordedValue | { error: string }> {
   // A visitor's texts (the total, the Breakdown's labels) go through the text rules first (spec 0051).
   return attempt(() => inDemoVisit("series-actions:recordValue", async (visiting) => sendOwn(metricId, input?.period, (actor) => recordOwnValue(actor, Number(metricId), {
     value: demoTextForVisit(visiting, String(input?.value ?? ""), "name"), breakdown: demoTextForVisit(visiting, String(input?.breakdown ?? ""), "message"), period: input?.period ? String(input.period) : undefined,
     // The demo keeps no notes.
     note: !visiting && typeof input?.note === "string" ? input.note : undefined,
+    ...(input?.forToken === undefined ? {} : { forToken: Number(input.forToken) }),
   }))));
 }
 
 /** A Submitter checks in on a Rating from its page: one Step and an optional note, recorded together through the same intake (Goal check-in, spec 0122). The core
  * checks the plan (`goals_ratings`), that they submit it and that the number is a Step of the Scale, so only a number, a period and a note are taken here. */
-export async function recordCheckIn(metricId: number, input: { step: number; period?: string; note?: string }): Promise<RecordedValue | { error: string }> {
+export async function recordCheckIn(metricId: number, input: { step: number; period?: string; note?: string; forToken?: number }): Promise<RecordedValue | { error: string }> {
   return attempt(() => inDemoVisit("series-actions:recordCheckIn", async (visiting) => sendOwn(metricId, input?.period, (actor) => coreRecordCheckIn(actor, Number(metricId), {
     step: Number(input?.step), period: input?.period ? String(input.period) : undefined,
     // The demo keeps no notes.
     note: !visiting && typeof input?.note === "string" ? input.note : undefined,
+    ...(input?.forToken === undefined ? {} : { forToken: Number(input.forToken) }),
   }))));
 }
 

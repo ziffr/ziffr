@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "noEmit": false, "declaration": true, "outDir": "dist", "rootDir": "generated", "allowJs": false, "checkJs": false, "types": [] },
+  "compilerOptions": { "noEmit": false, "module": "NodeNext", "moduleResolution": "NodeNext", "declaration": true, "outDir": "dist", "rootDir": "generated", "allowJs": false, "checkJs": false, "types": [] },
   "include": ["generated"]
 }

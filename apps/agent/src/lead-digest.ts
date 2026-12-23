@@ -26,7 +26,7 @@ export function mailSender(address: string, name: string | undefined, fallbackNa
 }
 
 /** Anything with nodemailer's `sendMail`, so tests can pass a stub or the JSON transport. */
-export interface MailTransport { sendMail(mail: { from: string | MailSender; to: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: "inline" }> }): Promise<unknown> }
+export interface MailTransport { sendMail(mail: { from: string | MailSender; to: string; replyTo?: string; subject: string; text: string; html?: string; attachments?: Array<{ filename: string; content: Buffer; contentType: string; cid: string; contentDisposition: "inline" }> }): Promise<unknown> }
 
 /** A setting is missing or wrong; the message says which, without echoing any secret. */
 export class DigestConfigError extends Error {}
@@ -86,7 +86,7 @@ export function renderDigest(rows: Row[], total: number, kinds: { business: numb
   if (spend) out.push(...spendLines(spend), "");
   rows.forEach((r, i) => {
     const kind = r.email_kind === "business" ? "business address" : r.email_kind === "free_mail" ? "free mail address" : "address type unknown";
-    const why = r.purpose === "stay_in_touch" ? `agreed to stay in touch (consent sentence ${oneLine(r.consent_id, 60) || "unknown"})` : "asked for a follow-up";
+    const why = r.purpose === "business" ? "asked about a paid plan (sent to sales)" : r.purpose === "stay_in_touch" ? `agreed to stay in touch (consent sentence ${oneLine(r.consent_id, 60) || "unknown"})` : "asked for a follow-up";
     out.push(`${i + 1}. ${stamp(r.ts, "UTC")} UTC / ${stamp(r.ts, "Europe/Berlin")} Europe/Berlin`,
       `   Address: ${oneLine(r.email, 254)} (${kind})`, `   Why: ${why}`);
     const note = oneLine(r.note, MAX_NOTE_CHARS);

@@ -35,9 +35,9 @@
     },
     {
       "name": "Team",
-      "pricePerMonth": 19,
-      "pricePerYear": 190,
-      "currency": "EUR",
+      "pricePerMonth": null,
+      "pricePerYear": null,
+      "currency": null,
       "limits": [
         "10 Workspaces",
         "No limit on numbers or people",
@@ -45,13 +45,13 @@
         "All 16 analyses",
         "Write your own analyses"
       ],
-      "note": "Price includes VAT."
+      "note": "Price on request: use the contact form at https://ziffr.net/pricing#contact."
     },
     {
       "name": "Business",
-      "pricePerMonth": 79,
-      "pricePerYear": 790,
-      "currency": "EUR",
+      "pricePerMonth": null,
+      "pricePerYear": null,
+      "currency": null,
       "limits": [
         "Unlimited Workspaces",
         "No limit on numbers or people",
@@ -59,7 +59,7 @@
         "All 16 analyses",
         "Write your own analyses"
       ],
-      "note": "Price includes VAT."
+      "note": "Price on request: use the contact form at https://ziffr.net/pricing#contact."
     }
   ],
   "faq": [

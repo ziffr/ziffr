@@ -6,6 +6,16 @@ Ziffr is source-available: you can run it yourself, on a laptop to try it or on 
 
 You need Docker with Compose 2.24 or newer, and about 1 GB of free memory.
 
+The app is not limited in memory. If you limit its container (`mem_limit`), give it 640 MiB or more, and at 640 MiB tell Node how much of it to use, in a `compose.override.yml` next to `compose.yml`:
+
+```yaml
+services:
+  app:
+    mem_limit: 640m
+    environment:
+      NODE_OPTIONS: --max-old-space-size=448
+```
+
 ```sh
 curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/compose.yml -o compose.yml
 docker compose up -d

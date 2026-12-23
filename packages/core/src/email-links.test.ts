@@ -31,9 +31,11 @@ const CODE = `tk-${"AbC123_-".repeat(20)}`;
 
 const fake = vi.hoisted(() => ({ rows: {} as Record<string, unknown>, rpc: {} as Record<string, unknown>, noTheme: false, workspace: "Acme" }));
 vi.mock("./db", () => {
-  const query = (table: string): unknown => new Proxy({}, { get: (_t, key) => key === "then"
-    ? (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ data: fake.rows[table] ?? null, error: null, count: 0 }).then(ok, no)
-    : () => query(table) });
+  // As the database answers: one row for `single` and `maybeSingle`, a list otherwise.
+  const answer = (table: string, one: boolean) => { const row = fake.rows[table]; return one || row === undefined ? (row ?? null) : [row].flat(); };
+  const query = (table: string, one = false): unknown => new Proxy({}, { get: (_t, key) => key === "then"
+    ? (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ data: answer(table, one), error: null, count: 0 }).then(ok, no)
+    : () => query(table, one || key === "single" || key === "maybeSingle") });
   return { db: () => ({ from: query, rpc: async (name: string) => ({ data: fake.rpc[name] ?? null, error: null }) }) };
 });
 vi.mock("./sealed-columns", async (actual) => ({ ...(await actual<object>()), openRows: async (_t: string, _w: string, rows: unknown[]) => rows, openNames: async (_w: string, rows: unknown[]) => rows }));
@@ -257,9 +259,13 @@ describe("emails that are no Delivery", () => {
 
 /** A reply by email to a Prompt of a Metric that takes no value by email: Ziffr answers with the form link. */
 async function answered() {
-  fake.rows.deliveries = { id: 1, workspace_id: "w1", recipient_id: "p1", kind: "prompt", prompt_id: 3, action_id: null, connector: "email", created_at: new Date().toISOString(), answer_source: "web_form" };
-  fake.rows.prompts = { id: 3, source: "web_form", metric_id: 9, submitter_id: "p1" };
+  const WS = "11111111-1111-4111-8111-111111111111";
+  fake.rows.deliveries = { id: 1, workspace_id: WS, recipient_id: "p1", kind: "prompt", prompt_id: 3, action_id: null, connector: "email", created_at: new Date().toISOString(), answer_source: "web_form" };
+  fake.rows.prompts = { id: 3, source: "web_form", metric_id: 9, submitter_id: "p1", period_start: "2026-11-01" };
+  // The answer mail says what it is about, so the Metric's name is in it: here the hostile name of the test that asks.
+  fake.rows.metrics = { id: 9, name: fake.workspace, unit: "", period: "month" };
   fake.rows.inbound_emails = { id: 1 };
+  fake.rows.tokens = { code: CODE, metric_id: 9, submitter_id: "p1", stand_in_id: null, stands_in_for: null, expires_at: null };
   expect(await receiveEmail({ automatic: false, verified: true, failed: false, from: "ann@example.test", tokens: ["t".repeat(32)], messageId: "<r@test>", text: "42" }, { transport })).toBe("form_link");
   return sent[0];
 }

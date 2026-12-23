@@ -73,7 +73,7 @@ import { ratingTargetStep, ratingTargetWords } from "@ziffr/core/rating-target";
 import { CopyRating } from "./copy-rating";
 import { OpenQuestions } from "./overview-aside";
 import { BreakdownAside } from "./breakdown-aside";
-import { RecordValue, type RecordOffer } from "./record-value";
+import { RecordValue, type CheckInOffer, type RecordOffer } from "./record-value";
 import { Person } from "@/components/avatar";
 import { Badge } from "@/components/ui/badge";
 import { MetricWorkspace } from "./workspace";
@@ -147,6 +147,15 @@ function pinState(actor: Actor, metric: { id: number; archived_at?: unknown }, d
 /** The settings line of a Metric that takes forecasts (GLOSSARY: Forecast); nothing where it takes none. */
 function ForecastsRow({ on }: { on?: boolean }) {
   return on ? <Row k="Forecasts">Accepted up to 8 periods ahead</Row> : null;
+}
+
+/** The record offer with the Step question of a Rating (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing. */
+async function withCheckIn(actor: Parameters<typeof ratingCheckIn>[0], record: RecordOffer | null, metric: { id: number; kind?: string; polarity: CheckInOffer["polarity"]; period: Parameters<typeof periodLabel>[1] }, last: { period: string; value: number } | null | undefined, yearStart: Parameters<typeof periodLabel>[2]): Promise<RecordOffer | null> {
+  if (!record || metric.kind !== "rating") return record;
+  const c = await ratingCheckIn(actor, metric.id);
+  const checkIn = c ? { question: c.question, steps: c.steps, polarity: metric.polarity, last: last ? { period: periodLabel(last.period, metric.period, yearStart), value: last.value, note: await lastCheckInNote(actor, metric.id, last.period) } : null } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." };
+  // Where the person records for several people, each offer asks the same Step question.
+  return { ...record, checkIn, also: record.also?.map((o) => ({ ...o, checkIn })) };
 }
 
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[] }> }) {
@@ -227,9 +236,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     getForecasts(slug),
   ]));
   // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
-  const recordOffer: RecordOffer | null = record && metric.kind === "rating"
-    ? { ...record, checkIn: await ratingCheckIn(actor, metric.id).then(async (c) => (c ? { question: c.question, steps: c.steps, polarity: metric.polarity, last: last ? { period: periodLabel(last.period, metric.period, yearStart), value: last.value, note: await lastCheckInNote(actor, metric.id, last.period) } : null } : { unavailable: "Your plan no longer includes Ratings, so no new check-in is taken. What is recorded stays." })) }
-    : record;
+  const recordOffer = await withCheckIn(actor, record, metric, last, yearStart);
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
   const fillIn = metric.formula || tab !== "settings" ? null : await once(() => fillInOffer(actor, metric.id, wfPeriod));
   const markers = [...new Set(actions.map((a) => a.period_start))];

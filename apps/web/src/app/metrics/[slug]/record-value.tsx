@@ -22,14 +22,29 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 export type RecordOffer = RecordingOffer & { checkIn?: CheckInOffer | { unavailable: string } };
 
 /** The check-in a Rating asks: the Steps, the Metric's Polarity (which end is better) and the latest Step on record (what the person answers relative to). */
-type CheckInOffer = { question: string; steps: { label: string; value: number }[]; polarity?: string; last?: { period: string; value: number; note?: string | null } | null };
+export type CheckInOffer = { question: string; steps: { label: string; value: number }[]; polarity?: string; last?: { period: string; value: number; note?: string | null } | null };
 
 /** The Record a value button with its form; for a Rating the button says Check in. */
-export function RecordValue({ offer, wide, quiet, label, onClose }: { offer: RecordOffer; /** An outline button, where the page already has its filled one (the empty line under the figures). */ quiet?: boolean; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {
+export function RecordValue(props: { offer: RecordOffer; /** An outline button, where the page already has its filled one (the empty line under the figures). */ quiet?: boolean; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {
+  const { offer, wide } = props;
+  if (!offer.also?.length) return <RecordButton {...props} />;
+  // Standing in for several people: one button each, and each records under that person.
+  return (
+    <span className={wide ? "flex w-full flex-col gap-2" : "inline-flex flex-wrap gap-2"}>
+      {[offer, ...offer.also].map((o) => <RecordButton key={o.forWhom?.token} {...props} offer={o} />)}
+    </span>
+  );
+}
+
+/** The words of the button for an offer that records for someone else, or null. */
+export const forWhomLabel = (offer: RecordOffer): string | null => offer.forWhom ? `${offer.checkIn ? "Check in" : "Record"} for ${offer.forWhom.name}` : null;
+
+/** One button with its slide-over. */
+function RecordButton({ offer, wide, quiet, label, onClose }: Parameters<typeof RecordValue>[0]) {
   const [open, setOpen] = useState(false);
   return (
     <RecordSheet offer={offer} open={open} onOpenChange={(next) => { setOpen(next); if (!next) onClose?.(); }}>
-      <SheetTrigger className={buttonVariants({ variant: quiet ? "outline" : "default", className: wide ? "w-full" : "max-md:h-11" })}><Plus aria-hidden /> {label ?? (offer.checkIn ? "Check in" : "Record a value")}</SheetTrigger>
+      <SheetTrigger className={buttonVariants({ variant: quiet ? "outline" : "default", className: wide ? "w-full" : "max-md:h-11" })}><Plus aria-hidden /> {forWhomLabel(offer) ?? label ?? (offer.checkIn ? "Check in" : "Record a value")}</SheetTrigger>
     </RecordSheet>
   );
 }
@@ -40,7 +55,7 @@ export function RecordSheet({ offer, open, onOpenChange, children }: { offer: Re
     <Sheet open={open} onOpenChange={onOpenChange}>
       {children}
       <SheetContent>
-        <SheetHeader><SheetTitle>{offer.checkIn ? "Check in on" : "Record a value for"} {offer.name}</SheetTitle><SheetDescription>Goes the way a value sent by your form link does: {offer.rule.toLowerCase()}, and the Metric&apos;s checks and approvals apply.</SheetDescription></SheetHeader>
+        <SheetHeader><SheetTitle>{offer.checkIn ? "Check in on" : "Record a value for"} {offer.name}{offer.forWhom && `, standing in for ${offer.forWhom.name}`}</SheetTitle><SheetDescription>Goes the way a value sent by your form link does: {offer.rule.toLowerCase()}, and the Metric&apos;s checks and approvals apply.</SheetDescription></SheetHeader>
         <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-4">{offer.checkIn && "unavailable" in offer.checkIn ? <p role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm">{offer.checkIn.unavailable}</p> : offer.checkIn ? <CheckInForm offer={offer} checkIn={offer.checkIn} /> : <RecordForm offer={offer} />}</div>
       </SheetContent>
     </Sheet>
@@ -68,7 +83,7 @@ function CheckInForm({ offer, checkIn }: { offer: RecordingOffer; checkIn: Check
   const f = useRecordingForm(offer);
   const has = f.chosen.has === null ? null : (checkIn.steps.find((st) => String(st.value) === f.chosen.has)?.label ?? f.chosen.has);
   return (
-    <form className="flex flex-col gap-4" onSubmit={f.submit((period, note) => recordCheckIn(offer.metricId, { step: Number(step), period, ...(note ? { note } : {}) }), () => setStep(""))}>
+    <form className="flex flex-col gap-4" onSubmit={f.submit((period, note) => recordCheckIn(offer.metricId, { step: Number(step), period, ...(note ? { note } : {}), ...(offer.forWhom ? { forToken: offer.forWhom.token } : {}) }), () => setStep(""))}>
       <FormHead f={f} offer={offer} has={has} />
       {checkIn.last && <LastCheckIn view={view} last={checkIn.last} />}
       <fieldset>
@@ -120,7 +135,7 @@ function RecordForm({ offer }: { offer: RecordingOffer }) {
   // The Breakdown's rows are read from the form when it is sent.
   let rows = "";
   return (
-    <form className="flex flex-col gap-4" onSubmit={f.submit((period, note) => recordValue(offer.metricId, { value, breakdown: rows, period, ...(note ? { note } : {}) }), () => { setValue(""); setBreakdown(false); }, (form) => { rows = String(new FormData(form).get("breakdown") ?? ""); })}>
+    <form className="flex flex-col gap-4" onSubmit={f.submit((period, note) => recordValue(offer.metricId, { value, breakdown: rows, period, ...(note ? { note } : {}), ...(offer.forWhom ? { forToken: offer.forWhom.token } : {}) }), () => { setValue(""); setBreakdown(false); }, (form) => { rows = String(new FormData(form).get("breakdown") ?? ""); })}>
       <FormHead f={f} offer={offer} has={f.chosen.has} />
       {f.answer?.ask && <AskedNote key={f.answer.ask} code={f.answer.ask} redraw />}
       {/* While the question stands the form's own note field gives way, until a further number is typed. */}
