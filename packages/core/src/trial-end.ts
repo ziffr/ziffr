@@ -5,6 +5,7 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
+import { forgetSlackAccountLinks } from "./slack-account-links";
 import { currentForecasts } from "./forecast-values";
 import { closeForSystem } from "./system-closes";
 import { sendWebhooksNow } from "./webhook-send";
@@ -142,7 +143,10 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
   // A hosted Organisation's install is shared: a closing Workspace only stops using it; the install ends with its Organisation's Admin.
   const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
-  if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) {
+    const { data: ended } = await db().from("slack_installations").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null).select("team_id, organisation_id");
+    for (const e of ended ?? []) await forgetSlackAccountLinks(e.organisation_id as string, e.team_id as string);
+  }
   // A hosted install this Workspace holds moves to another open Workspace of its Organisation, or ends with a revoked token.
   // Logged, not thrown, and only the error's name and message (never the token or row values): the rest of the cut-off must still happen.
   else {

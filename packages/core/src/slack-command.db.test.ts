@@ -1,12 +1,14 @@
 // The /workspace slash command of Slack (spec 0112, ticket 4), against the database: what it tells, who it tells it to,
 // and that it never names a Workspace the person is not a member of.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { currentChatWorkspace } from "./chat-current-workspace";
 import { receiveSlackCommand, slackCommandReply } from "./slack-command";
 import { fakeSlack } from "./test/fake-slack";
-import { hostedInstallation } from "./test/db-fixtures";
+import { hostedInstallation, opened } from "./test/db-fixtures";
+import { DISCONNECT_PATH } from "./connection-notice-words";
+import { disconnectByLink } from "./connection-notices";
 import { slackBotOfTeam } from "./slack-connection";
 import { linkSlackByCode, slackUserFor, startSlackLink, unlinkSlack } from "./slack-people";
 import { slackCommandFixture } from "./test/slack-command-fixture";
@@ -211,5 +213,24 @@ describe("/workspace after linking as the app links", () => {
     await slackUserFor({ ...bot, workspaceId: s.ids[1] }, s.ann);
     expect(await owner(s.team, s.user)).toEqual([s.ann]);
     expect(await owner(s.team, found)).toEqual([]);
+  });
+
+  it("answers not linked after the disconnect link in the connection email", async () => {
+    vi.stubEnv("ZIFFR_SMTP_URL", process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425");
+    vi.stubEnv("ZIFFR_MAIL_FROM", "Ziffr <ziffr@example.test>");
+    cleanups.push(async () => { vi.unstubAllEnvs(); });
+    const { s, bot } = await unlinked();
+    await linkSlackByCode(bot, s.user, (await startSlackLink({ personId: s.ann, workspaceId: s.ids[0], role: "member" })).code);
+    expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "listed" });
+    const token = async () => {
+      const { data } = await db().from("deliveries").select("*").eq("workspace_id", s.ids[0]).eq("recipient_id", s.ann);
+      const mails = await opened("deliveries", s.ids[0], (data ?? []) as never[]) as unknown as { body: string }[];
+      return new RegExp(`${DISCONNECT_PATH}(\\S+)$`, "m").exec(mails.map((m) => m.body).join("\n"))?.[1];
+    };
+    const link = await token();
+    expect(link).toBeDefined();
+    expect(await disconnectByLink(link!)).toMatchObject({ service: "slack" });
+    expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "not_linked" });
+    expect(await owner(s.team, s.user)).toEqual([]);
   });
 });
