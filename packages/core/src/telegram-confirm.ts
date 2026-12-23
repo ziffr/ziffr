@@ -24,6 +24,7 @@ import { settingsInEffect } from "./settings-in-effect";
 import { callTelegram } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
 import { confirmationAddressOrHelp, mailOnItsWay, mailStateOf } from "./confirm-mail";
+import { mayAnswer } from "./practice";
 
 /** How long the confirmation link in the email works. */
 export const TELEGRAM_CONFIRM_MINUTES = 30;
@@ -200,7 +201,7 @@ export async function confirmTelegram(token: string, number: unknown): Promise<T
   const workspace = await workspaceNameOf(f.workspaceId);
   const { data: profile } = await db().from("profiles").select("id, name").eq("id", f.personId).maybeSingle();
   const person = profile ? (await openNames(f.workspaceId, [profile]))[0]?.name : null;
-  await tellChat(f.chatId, `Connected as ${person ?? "you"} in ${workspace}: you get their Ziffr messages here. If that is not you, send /stop. To answer a message, reply to it.`);
+  if (await mayAnswer(f.workspaceId, "telegram", String(f.chatId))) await tellChat(f.chatId, `Connected as ${person ?? "you"} in ${workspace}: you get their Ziffr messages here. If that is not you, send /stop. To answer a message, reply to it.`);
   try {
     await deliverNotice(f.workspaceId, {
       recipientId: f.personId, senderId: null, via: "email", subject: "Telegram is connected to Ziffr",

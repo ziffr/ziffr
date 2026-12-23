@@ -1,6 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
+import { holdsBack } from "./held-sending";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { oldSlidesFor } from "./old-deck";
 import { hashToken } from "./link-token";
@@ -390,6 +391,8 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
   if (!link || link.revoked_at || link.expires_at < new Date().toISOString().slice(0, 10)) return null;
   // A link of a trial that has ended shows nothing, though its last day may run to midnight (never outlives the trial).
   if (await trialEnded(String(link.workspace_id))) return null;
+  // A Workspace that holds what goes out serves no View Link, whenever it was made (spec 0136).
+  if (await holdsBack(String(link.workspace_id), "view_link")) return null;
   // A Snapshot's link counts for its dashboard (object_id); recordView ignores an id that is gone.
   if (opts.count && (link.object_type === "dashboard" || link.object_type === "deck")) {
     void recordView({ workspaceId: String(link.workspace_id) }, { kind: link.object_type, id: Number(link.object_id) }, "link");

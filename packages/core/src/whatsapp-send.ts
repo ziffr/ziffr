@@ -14,7 +14,7 @@ import { failForGood, startChatSend, withFormLink } from "./internal/delivery-se
 import { withApprovalNote } from "./internal/approval-note";
 import { giveUpAfter, OPT_OUT_KINDS, type SendResult } from "./mail";
 import { sendingLimit } from "./sending-limit";
-import { heldBack, isPracticeWorkspace, PRACTICE_HELD, wayClosed } from "./practice";
+import { heldBack, isPracticeWorkspace, PRACTICE_HELD, wayClosed, mayAnswer } from "./practice";
 import { tellIfAnswered } from "./prompt-ways";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { claimTrialSend, keepInOutbox, trialEnded } from "./trials";
@@ -344,6 +344,9 @@ async function sendOwed(): Promise<{ sent: number; failed: number }> {
       ? `Your Ziffr confirmation number is ${m.digits}. Type it on the page you opened from your email. Never give it to anyone else.`
       : `You are connected to Ziffr in the workspace “${(await whatsAppWorkspaceName(m.workspaceId)).replace(/[\r\n]+/g, " ").slice(0, 100)}”. Ziffr can send your requests here now, and answers you send count as yours.${(await isPracticeWorkspace(m.workspaceId)) ? ` This is a practice Workspace: it sends only to the number ending in ${m.waId.slice(-4)}.` : ""} To stop it, send STOP ALL.`;
   for (const m of await owedWhatsAppMessages(50, whatsAppSends)) {
+    // Not to anyone the Workspace holds back (spec 0136). What is held is never sent later, so it is owed no longer: left
+    // owed, it would fill the capped read on every run and take it from other Workspaces.
+    if (!(await mayAnswer(m.workspaceId, "whatsapp", m.mark))) { await markOwedWhatsAppSent(m); continue; }
     const out = await sendWhatsAppText(m.workspaceId, { waId: m.waId, mark: m.mark }, await say(m));
     if (out === "sent") { await markOwedWhatsAppSent(m); sent++; } else if (out === "failed") failed++;
   }

@@ -1,0 +1,22 @@
+{
+  "name": "@ziffr/ee-promotion",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Promotion (spec 0136): made-up values for a Workspace that holds what goes out. A paid feature.",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ziffr/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}

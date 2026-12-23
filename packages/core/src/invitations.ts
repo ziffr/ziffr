@@ -23,6 +23,7 @@ import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
 import { addressIn, brandedParts, headerSafe, sentByLine, isAddress, mailboxKey, mailOn, sendMail, type MailTransport, MAIL_NOT_ARRIVING } from "./mail";
+import { holdOf } from "./held-sending";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
@@ -407,6 +408,11 @@ export async function invitationFor(t: string, viewerEmail?: string | null) {
   return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, asked, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString(), trialThen(await settingsInEffect()) === "keep") } : null };
 }
 
+/** Refuses a new way in while the Workspace holds what goes out (spec 0136): joining would show the joiner what is held. */
+async function assertLetsIn(workspaceId: string): Promise<void> {
+  if ((await holdOf(workspaceId)).on) throw new Error("This Workspace lets nobody new in at the moment: it is holding what goes out. Ask its Owner.");
+}
+
 /** The signed-in person accepts an invitation and becomes a member with its role (one already a member keeps their
  * role). An email invitation needs that very address, verified, and works once. Returns the workspace. */
 export async function acceptInvitation(who: SignedIn, t: string): Promise<string> {
@@ -421,6 +427,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
     if (m?.role === "guest" && count) {
       // The same gates as a first accept, before anything is made: an ended trial or a paused person (Organisation Block) gets no new Share by opening the link again. A failed read throws (fail closed).
       if (await trialEnded(inv.workspace_id as string)) throw new Error("This invitation does not work any more. The trial has ended.");
+      await assertLetsIn(inv.workspace_id as string);
       if (await personBlockedIn(who.personId, inv.workspace_id as string)) throw new Error("Your access to this Organisation's Workspaces is paused, so you cannot join one now. Ask its Organisation Admins.");
       let made: MadeShare[];
       try { made = await finishGuestShares(inv.workspace_id as string, who.personId, inv.id as number); }
@@ -438,6 +445,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   // In a trial only an invitation by email works, while it runs: a link cannot be counted or limited by address.
   if (await trialEnded(inv.workspace_id as string)) throw new Error("This invitation does not work any more. The trial has ended.");
   if (!inv.email) await assertNotTrial(inv.workspace_id as string, "Joining by a link");
+  await assertLetsIn(inv.workspace_id as string);
   // An Organisation Block (spec 0114) takes no new way in: accepting waits until it is lifted.
   if (await personBlockedIn(who.personId, inv.workspace_id as string)) throw new Error("Your access to this Organisation's Workspaces is paused, so you cannot join one now. Ask its Organisation Admins.");
   if (inv.email && inv.email !== who.verifiedEmail?.toLowerCase()) throw new Error(`This invitation is for ${inv.email}. Sign in with that address.`);
@@ -673,6 +681,7 @@ export async function decideJoinRequest(actor: Actor, id: number, approve: boole
   assertCan(actor, "manage-members");
   // No request can reach a trial (joinableWorkspaces leaves them out), but one that got there anyway lets nobody in.
   if (approve) await assertNotTrial(actor.workspaceId, "Joining");
+  if (approve) await assertLetsIn(actor.workspaceId);
   // The People Allowance (spec 0087 D9): checked before the request is marked, so a refusal leaves it open for later.
   if (approve) {
     const { data: asked } = await db().from("join_requests").select("person_id").eq("id", id).eq("workspace_id", actor.workspaceId).eq("status", "open").maybeSingle();
