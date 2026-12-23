@@ -3,6 +3,7 @@
 import { db } from "@ziffr/core/db";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { assertFeature } from "@ziffr/core/feature-access";
+import { personBlockedIn } from "@ziffr/core/user-block";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -16,12 +17,15 @@ export async function promotionEnds(actor: Actor, targetWorkspaceId: unknown): P
   const ids = [actor.workspaceId, targetWorkspaceId];
   const [members, workspaces] = await Promise.all([
     db().from("memberships").select("workspace_id, role").eq("user_id", actor.personId).in("workspace_id", ids).throwOnError(),
-    db().from("workspaces").select("id, name, organisation_id, practice_for").in("id", ids).throwOnError(),
+    db().from("workspaces").select("id, name, organisation_id, practice_for, closed_by_admin_at, importing_at, deleting_at").in("id", ids).throwOnError(),
   ]);
   if (ids.some((id) => !members.data?.some((m) => m.workspace_id === id && m.role === "owner"))) throw new Forbidden("Only an Owner of both Workspaces promotes.");
   const source = workspaces.data?.find((w) => w.id === actor.workspaceId);
   const target = workspaces.data?.find((w) => w.id === targetWorkspaceId);
   if (!source || !target) throw new Forbidden();
+  // Neither end may be closed, half imported or on its way out, and the person may be blocked or paused for neither.
+  if ([source, target].some((w) => w.closed_by_admin_at || w.importing_at || w.deleting_at)) throw new Refused("A Workspace that is closed, being imported or being deleted takes no part in a Promotion.");
+  if ((await Promise.all(ids.map((id) => personBlockedIn(actor.personId, id)))).some(Boolean)) throw new Forbidden("Your access is paused.");
   if (!source.organisation_id || source.organisation_id !== target.organisation_id) throw new Refused("Both Workspaces must belong to the same Organisation.");
   if (source.practice_for || target.practice_for) throw new Refused("A Practice Workspace takes no part in a Promotion.");
   const at = (workspaceId: string): Actor => ({ workspaceId, personId: actor.personId, role: "owner" });

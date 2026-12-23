@@ -88,6 +88,9 @@ export async function undoPair(actor: Actor, input: { targetWorkspaceId: string 
   const ends = await promotionEnds(actor, input.targetWorkspaceId);
   const target = await readSide(ends.target);
   const part = visiblePart(target.parts, input.kind, input.id);
+  const source = await readSide(ends.source);
+  if (!source.parts.get(refOf(input.kind, part.lineage))?.seen) throw new Forbidden();
+  if (await usedElsewhere(ends, KIND_TABLES[input.kind], part.lineage)) throw new Refused("A third Workspace of your Organisation has this part too, so this pair cannot be undone.");
   await setLineage(KIND_TABLES[input.kind], ends.target.workspaceId, part.id, crypto.randomUUID());
   for (const { table, parent } of INSIDE[input.kind] ?? []) {
     const rows = await db().from(table).select("id").eq(parent, part.id).eq("workspace_id", ends.target.workspaceId).throwOnError();

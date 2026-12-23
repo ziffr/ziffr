@@ -2,6 +2,7 @@
 // knows which side changed since. It holds no definition. Internal to the package; applying a Promotion writes it.
 import { createHash } from "node:crypto";
 import { db } from "@ziffr/core/db";
+import { allRows } from "@ziffr/core/workspace-data";
 import { workspaceCipher } from "@ziffr/core/workspace-keys";
 import type { PromotionKind } from "./kinds";
 import { canonical } from "./refs";
@@ -25,14 +26,18 @@ async function hasher(workspaceId: string): Promise<(value: unknown) => string> 
   };
 }
 
+type BaseRow = { kind: string; lineage_id: string; fields: Record<string, string> };
+
 /** What was last promoted between the two. */
 export async function readBases(one: string, other: string): Promise<Bases> {
   const [a, b] = ordered(one, other);
   const [hash, rows] = await Promise.all([
     hasher(a),
-    db().from("promotion_bases").select("kind, lineage_id, fields").eq("workspace_a", a).eq("workspace_b", b).throwOnError(),
+    // Page by page: the database returns a limited number of rows at once, and a missing base would read as never promoted.
+    allRows<BaseRow>((from, to) => db().from("promotion_bases").select("kind, lineage_id, fields").eq("workspace_a", a).eq("workspace_b", b)
+      .order("kind").order("lineage_id").range(from, to).throwOnError() as unknown as PromiseLike<{ data: BaseRow[] | null }>),
   ]);
-  return { hash, last: new Map((rows.data ?? []).map((r) => [`${r.kind}:${r.lineage_id}`, r.fields as Record<string, string>])) };
+  return { hash, last: new Map(rows.map((r) => [`${r.kind}:${r.lineage_id}`, r.fields])) };
 }
 
 /** Writes the fields of parts as now promoted between the two Workspaces. */

@@ -2,7 +2,8 @@
 // left-hand column of the spec: never values, people, Shares or anything that sends. Each part says whether the person
 // may see and change it, so a preview can count what is hidden without naming it. The caller has checked the Actor.
 import type { Actor } from "@ziffr/core/actor";
-import { getShares, visibleDashboards, visibleDecks } from "@ziffr/core/access";
+import { mayReadItem } from "@ziffr/core/checklist-rules";
+import { getGroups, getShares, visibleDashboards, visibleDecks } from "@ziffr/core/access";
 import { db } from "@ziffr/core/db";
 import { describedDeck } from "@ziffr/core/deck-form";
 import { readKeptSlides } from "@ziffr/core/deck-kept-slides";
@@ -13,7 +14,7 @@ import { openRows } from "@ziffr/core/sealed-columns";
 import { textMetricIds } from "@ziffr/core/slide-text";
 import { readTags } from "@ziffr/core/tag-rows";
 import { tagSight } from "@ziffr/core/tag-sight";
-import type { Metric, WidgetSettings } from "@ziffr/core/types";
+import type { ChecklistItem, Metric, WidgetSettings } from "@ziffr/core/types";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
 import { openWorkflowRows } from "@ziffr/core/workflow-rows";
 import { allRows, getMetrics } from "@ziffr/core/workspace-data";
@@ -215,12 +216,22 @@ function withoutPeople(value: unknown): unknown {
 }
 
 async function addWorkflows(c: Context, list: Row[]): Promise<void> {
+  const groupIds = (await getGroups(c.actor.workspaceId)).filter((g) => g.members.includes(c.actor.personId)).map((g) => g.id);
+  const viewer = { id: c.actor.personId, role: c.actor.role, groupIds };
   for (const row of await openWorkflowRows(c.actor.workspaceId, list)) {
     const part = blank("workflow", row, String(row.name));
     const config = (row.config ?? {}) as Record<string, unknown> & { steps?: PeopleStep[] };
     const { steps, ...rest } = config;
     if (row.owner_id !== c.actor.personId) part.locked = "Only the Workflow's owner changes it.";
-    part.fields = { name: row.name, ...rest, steps: withRefs((steps ?? []).map(stepDefinition), lookup(c, part)) };
+    // A Checklist Item's words go only to who may read them (spec 0045). One that may not be read covers the whole
+    // Workflow, so it is neither compared nor overwritten, and its words are in no field.
+    const readable = (steps ?? []).map((s) => {
+      if (s.type !== "checklist" || mayReadItem(s as unknown as ChecklistItem, viewer, String(row.owner_id))) return s;
+      part.covers = true;
+      const { text: _text, ...wordless } = s;
+      return wordless;
+    });
+    part.fields = { name: row.name, ...rest, steps: withRefs(readable.map(stepDefinition), lookup(c, part)) };
     add(c, part);
   }
 }

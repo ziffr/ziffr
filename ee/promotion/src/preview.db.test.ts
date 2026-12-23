@@ -4,6 +4,7 @@ import type { Actor } from "@ziffr/core/actor";
 import { createDashboard } from "@ziffr/core/dashboards";
 import { db } from "@ziffr/core/db";
 import { createMetric } from "@ziffr/core/metrics";
+import { readBases } from "./bases";
 import { confirmPair, previewPromotion, recordPromoted, undoPair, type PreviewPart, type PromotionPreview } from "./index";
 
 const hooks = { recordCreated: async () => {}, promptSubmitter: async () => {} };
@@ -179,6 +180,51 @@ describe("previewPromotion", () => {
     const to = { targetWorkspaceId: live.workspaceId };
     await confirmPair(test, { ...to, kind: "workflow", sourceId: mine, targetId: theirs });
     expect(part(await previewPromotion(test, to), "Monthly").refusals).toEqual(["Only the Workflow's owner changes it."]);
+  });
+
+  it("leaves out the words of a Checklist Item the person may not read", async () => {
+    const { test, live } = await setup();
+    const other = await person("Item owner");
+    await db().from("memberships").insert({ workspace_id: test.workspaceId, user_id: other, role: "owner" }).throwOnError();
+    const item = { type: "checklist", kind: "info", id: "it_1", text: "Secret words", day: 1, people: [other], groups: [], readGroup: 999999 };
+    await insert("workflows", { workspace_id: test.workspaceId, owner_id: other, name: "Kept", config: { dueWorkingDays: 3, steps: [item] } });
+    const preview = await previewPromotion(test, { targetWorkspaceId: live.workspaceId });
+    expect(part(preview, "Kept")).toMatchObject({ status: "refused", changes: [] });
+    expect(JSON.stringify(preview)).not.toContain("Secret words");
+  });
+
+  it("reads every last promoted part, past one page", async () => {
+    const { test, live } = await setup();
+    const [workspace_a, workspace_b] = [test.workspaceId, live.workspaceId].sort();
+    await db().from("promotion_bases").insert(Array.from({ length: 1005 }, () => ({ workspace_a, workspace_b, kind: "metric", lineage_id: crypto.randomUUID(), fields: {} }))).throwOnError();
+    expect((await readBases(test.workspaceId, live.workspaceId)).last.size).toBe(1005);
+  });
+
+  it("refuses a Workspace that is closed, importing or being deleted, and a paused person", async () => {
+    const { me, organisationId, test, live } = await setup();
+    const to = { targetWorkspaceId: live.workspaceId };
+    for (const [workspaceId, column] of [[live.workspaceId, "closed_by_admin_at"], [test.workspaceId, "importing_at"], [live.workspaceId, "deleting_at"]]) {
+      await db().from("workspaces").update({ [column]: new Date().toISOString() }).eq("id", workspaceId).throwOnError();
+      await expect(previewPromotion(test, to)).rejects.toThrow("takes no part");
+      await db().from("workspaces").update({ [column]: null }).eq("id", workspaceId).throwOnError();
+    }
+    await db().from("organisation_blocks").insert({ organisation_id: organisationId, person_id: me, blocked_by: me }).throwOnError();
+    await expect(previewPromotion(test, to)).rejects.toThrow("paused");
+  });
+
+  it("undoes a pair only where the source has the part and no third Workspace does", async () => {
+    const { me, organisationId, test, live } = await setup();
+    const source = await createMetric(test, { name: "Orders" }, hooks);
+    const target = await createMetric(live, { name: "Orders" }, hooks);
+    const to = { targetWorkspaceId: live.workspaceId };
+    const undo = () => undoPair(test, { ...to, kind: "metric", id: String(target.id) });
+    await expect(undo()).rejects.toThrow();
+    await confirmPair(test, { ...to, kind: "metric", sourceId: String(source.id), targetId: String(target.id) });
+    const third = await workspace(organisationId, [me], "Third");
+    const copy = await createMetric({ ...test, workspaceId: third }, { name: "Orders" }, hooks);
+    const { data } = await db().from("metrics").select("lineage_id").eq("id", target.id).single().throwOnError();
+    await rename(copy.id, { lineage_id: data!.lineage_id });
+    await expect(undo()).rejects.toThrow("third Workspace");
   });
 
   it("sees a change of capitals as a change", async () => {
