@@ -61,7 +61,6 @@ const age = async (person: string) => {
     await db().from("assistant_proposals").update({ created_at: back(r.created_at), expires_at: back(r.expires_at) }).eq("id", r.id);
   }
 };
-const due = async (person: string) => { await db().from("assistant_proposals").update({ hold_until: new Date(Date.now() - 1000).toISOString() }).eq("person_id", person).eq("state", "held"); };
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const shares = async (w: string) => (await db().from("shares").select("object_type, object_id, role, user_id").eq("workspace_id", w)).data!;
 const links = async (w: string) => (await db().from("view_links").select("id, revoked_at").eq("workspace_id", w)).data!;

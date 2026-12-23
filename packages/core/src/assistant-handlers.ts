@@ -8,6 +8,8 @@ import type { AssistantProposalHandler, AssistantProposalKind } from "./assistan
 export const ASSISTANT_PROPOSAL_HANDLERS: Partial<Record<AssistantProposalKind, AssistantProposalHandler<never, unknown>>> = {
   /** Invite by spoken yes; read late, because the handler's module imports this registry back. */
   get invitation() { return invitationHandler as AssistantProposalHandler<never, unknown>; },
+  /** A Share by spoken yes. */
   get share() { return shareHandler as AssistantProposalHandler<never, unknown>; },
+  /** A View Link by spoken yes, held five minutes. */
   get view_link() { return viewLinkHandler as AssistantProposalHandler<never, unknown>; },
 };

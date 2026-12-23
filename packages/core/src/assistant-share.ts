@@ -106,14 +106,15 @@ export const shareHandler: AssistantProposalHandler<ShareConfirmArgs, ShareConfi
     const recipient = await recipientOf(person, row);
     const as = row.role === "editor" ? "as Editor: they can look and change" : "as Viewer: they can look, not change";
     const readBack = `Share ${list(things.map(named))} with ${recipient.words} ${as}. They can see it at once. You can undo the Share, but what they saw stays seen.`;
-    const { words: _words, members, ...facts } = recipient;
-    return { readBack, facts: { recipient: facts, things, role: row.role }, unsaid: [within, members] };
+    const { type, id, label, address, members } = recipient;
+    return { readBack, facts: { recipient: { type, id, label, address }, things, role: row.role }, unsaid: [within, members] };
   },
   /** Gives the Shares. */
   async run(actor, args) {
     await confirmShareProposal(creatorOf(actor), args.proposal, null);
     return { kind: "share", emailState: null, viewLinkId: null };
   },
+  /** One Share of the day's limit. */
   uses: () => ({ shares: 1 }),
   /** The words of the email to the person. */
   notice(_args, facts) {
@@ -165,6 +166,7 @@ export const viewLinkHandler: AssistantProposalHandler<ShareConfirmArgs, ShareCo
     const { data } = await db().from("share_proposals").select("view_link_id").eq("id", args.proposal).maybeSingle();
     return { kind: "view_link", emailState: made.emailState, viewLinkId: (data?.view_link_id as number | null) ?? null };
   },
+  /** One new address of the day's limit. */
   uses: () => ({ new_addresses: 1 }),
   /** The words of the email to the person. */
   notice(_args, facts) {

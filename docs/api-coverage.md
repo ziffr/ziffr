@@ -931,7 +931,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setChatWrites` (model-key.ts): the Chat writes switch of Ask Ziffr (spec 0123, ticket 6); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
-- `proposeChange` (assistant-proposals.ts): prepares one change an assistant confirms later (spec 0134); the API reaches it through the route of each kind of change
 - `undoAssistantAction` (assistant-held.ts): the person's Stop or Undo under Connected assistants; no key may use it
 - `thisWasNotMe` (assistant-held.ts): the person's "This was not me"; no key may use it
 - `assistantActions` (assistant-held.ts): the list of what the person's assistants did, for Connected assistants; no key may read it
