@@ -5,6 +5,7 @@ import { visibleMetricIds } from "@ziffr/core/access";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { addSubmitters, metricEffects } from "@ziffr/core/metrics";
+import { tokenValid } from "@ziffr/core/tokens";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { createHierarchy, getHierarchy, previewHierarchy } from "./hierarchies";
@@ -69,20 +70,34 @@ describe("Submitters for an item and everything below it", () => {
     expect(await logged("metric.submitter_removed")).toBe(2);
   });
 
-  it("turns a Stand-in Token into the person's own, keeping their link", async () => {
+  it("adds the person's own Token beside a Stand-in Token, which stays temporary", async () => {
     const cover = await ws.person("member");
     const cell = (await getMetrics(ws.id)).find((m) => m.hierarchy_item_id === items.get("Nordics") && m.hierarchy_number_id === revenue)!.id;
-    await db().from("tokens").insert({ code: `tk-test-${cell}-cover`, metric_id: cell, submitter_id: cover, stands_in_for: member.personId, expires_at: "2020-01-01" }).throwOnError();
+    const temporary = { code: `tk-test-${cell}-cover`, submitter_id: cover, stands_in_for: member.personId, expires_at: "2020-01-01" };
+    await db().from("tokens").insert({ ...temporary, metric_id: cell }).throwOnError();
+    const held = async () => (await db().from("tokens").select("code, submitter_id, stands_in_for, expires_at").eq("metric_id", cell).eq("submitter_id", cover).order("id").throwOnError()).data!;
+    const unchanged = async () => {
+      const all = (await db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("metric_id", cell).throwOnError()).data!;
+      expect(await held()).toContainEqual(temporary);
+      // It gained nothing, so it has lapsed as before.
+      expect(tokenValid(all.find((t) => t.submitter_id === cover && t.stands_in_for)!, all)).toBe(false);
+    };
     const over = { itemId: items.get("Nordics"), numberId: revenue, personIds: [cover] };
-    expect(await applySubmitterChange(owner, request(over))).toEqual({ cells: 1, submitters: 1, of: 1 });
-    const { data } = await db().from("tokens").select("code, stands_in_for, expires_at").eq("metric_id", cell).eq("submitter_id", cover).throwOnError();
-    expect(data).toEqual([{ code: `tk-test-${cell}-cover`, stands_in_for: null, expires_at: null }]);
-    expect(await applySubmitterChange(owner, request({ ...over, remove: true }))).toEqual({ cells: 1, submitters: 1, of: 1 });
+    const one = { cells: 1, submitters: 1, of: 1 };
+
+    expect(await previewSubmitterChange(owner, request(over))).toEqual(one);
+    expect(await applySubmitterChange(owner, request(over))).toEqual(one);
+    expect(await held()).toEqual([temporary, { code: expect.any(String), submitter_id: cover, stands_in_for: null, expires_at: null }]);
+    await unchanged();
+    // With two Tokens on one cell the person counts once, and only their own goes.
+    expect(await previewSubmitterChange(owner, request({ ...over, remove: true }))).toEqual(one);
+    expect(await applySubmitterChange(owner, request({ ...over, remove: true }))).toEqual(one);
+    expect(await held()).toEqual([temporary]);
 
     // The same on the single Metric.
-    await db().from("tokens").insert({ code: `tk-test-${cell}-again`, metric_id: cell, submitter_id: cover, stands_in_for: member.personId }).throwOnError();
     expect(await addSubmitters(owner, cell, [cover], { ...metricEffects, promptSubmitter: async () => false })).toEqual([cover]);
-    expect((await db().from("tokens").select("stands_in_for").eq("metric_id", cell).eq("submitter_id", cover).throwOnError()).data).toEqual([{ stands_in_for: null }]);
+    expect(await held()).toHaveLength(2);
+    await unchanged();
   });
 
   it("is for Owners and Admins of this Workspace, about its own people and items", async () => {
