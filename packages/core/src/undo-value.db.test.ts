@@ -111,14 +111,11 @@ describe("Undo under each In-period Aggregation", () => {
 
 describe("Undo is refused", () => {
   it("for a value that changed nothing, sealed or not (#2724)", async () => {
-    // Under Replace the same person's same number writes nothing at all (below), so here another person sends it.
     for (const rule of ["overwrite", "add"] as const) {
       const t = await setup(rule);
       await t.send(10);
-      const by = rule === "add" ? t.ann_ : t.w.actor(t.owner);
-      if (rule === "overwrite") await t.w.token(t.m.id, t.owner);
-      expect(await submitObservation(by, t.m.slug, { value: rule === "add" ? 0 : 10, period }, quiet())).toMatchObject({ ok: true });
-      await expect(undoValue(by, { metric: t.m.slug, period })).rejects.toThrow(UNDO_REFUSALS.unchanged);
+      await t.send(rule === "add" ? 0 : 10);
+      await expect(t.undo()).rejects.toThrow(UNDO_REFUSALS.unchanged);
       expect(await t.values()).toEqual([10]);
       // A real change is still stored anew and can be undone.
       await t.send(rule === "add" ? 5 : 20);
@@ -477,27 +474,5 @@ describe("The list of what may be undone after a bulk upload", () => {
     const results = await Promise.allSettled(offers.map((o) => undoValue(t.ann_, { metric: t.m.slug, period: o.period, recording: o.recording })));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(2);
     expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
-  });
-});
-
-describe("The same number sent again (the form, the API and chat)", () => {
-  it("writes nothing for the same person, so the first value keeps its Undo", async () => {
-    const t = await setup("overwrite");
-    await t.send(10);
-    const first = (await t.latest()).id as number;
-    await t.send(10);
-    expect((await t.latest()).id).toBe(first);
-    expect(await undoOffers(t.ann_, t.m.id)).toHaveLength(1);
-    expect(await t.undo(first)).toMatchObject({ empty: true });
-    expect(await t.values()).toEqual([]);
-  });
-
-  it("writes it again when it was sent back", async () => {
-    const t = await setup("overwrite");
-    await t.send(10);
-    const first = (await t.latest()).id as number;
-    await db().from("period_states").upsert({ metric_id: t.m.id, period_start: period, state: "submitted", rejected: true }, { onConflict: "metric_id,period_start" });
-    await t.send(10);
-    expect((await t.latest()).id).not.toBe(first);
   });
 });

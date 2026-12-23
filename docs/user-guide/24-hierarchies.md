@@ -56,7 +56,7 @@ For many cells at once, open **Hierarchies** and choose **Send values from a fil
 
 1. Choose **Download a file to fill in**. It lists the cells you are named to send values for under **Who submits**, with the period that last ended. You can also write your own file (CSV or a workbook) with the columns **Item**, **Number**, **Period** and **Value**, one row per cell.
 2. Fill in **Value** and choose the file. Rows without a value are left out.
-3. Read the preview. Each row says what it would do, or why not: the item or number is not known, the item takes no such number, you are not named to send it, the period is locked or not a period. A number the period already holds is **Unchanged** and is not written again (where a new value replaces the old one).
+3. Read the preview. Each row says what it would do, or why not: the item or number is not known, the item takes no such number, you are not named to send it, the period is locked or not a period. A number you sent yourself, on the web form or by pasting, that the period already holds is **Unchanged** and is not written again (where a new value replaces the old one).
 4. Choose **Record**. Approval, locked periods and notes work as they do for any value.
 
 Only Submitters send values, Owners and Admins included: to upload for a cell, first add yourself, for many items at once, as described in [Name Submitters for many items](#name-submitters-for-many-items) (or under **Who submits** on a single cell). An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.

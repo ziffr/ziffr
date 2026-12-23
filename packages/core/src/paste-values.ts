@@ -14,6 +14,7 @@ import { yearStartOf } from "./fiscal-year";
 import { formatValue } from "./format";
 import { periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { PASTE_LIMITS, pasteProblemText, pasteReadingText, readPaste, type PasteLayout, type PasteMetric, type PasteValue } from "./paste-reader";
+import { aggregationOf } from "./record-value";
 import { openRows } from "./sealed-columns";
 import { peopleIn, submissionEffects, submitValue, type SubmissionEffects, type SubmissionResult } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
@@ -278,12 +279,27 @@ export async function previewValues(actor: Actor, input: PasteInput): Promise<Pa
   return report(s, read, rows);
 }
 
-/** Whether a pasted value is what the period already holds, so that writing it again would change nothing and only take
- * the Undo of the first recording away: then it is not written. Only where a new value replaces the old one (adding and
- * keeping both do something with an equal number). A value someone else entered for the person is not theirs yet (spec
- * 0046), and one sent back may be sent again. */
-function sameAsThere(m: Metric, value: number, there: Observation | undefined, sentBack: boolean, person: string): boolean {
-  return m.submission_rule === "overwrite" && !sentBack && there !== undefined && Number(there.value) === value && (!there.entered_by || there.entered_by === person);
+/** The stored values a paste of the same number need not write again: the person's own, sent by the web form or a paste, of a
+ * Metric where a new value replaces the old one and the period's figure is its Last value. Writing it again would change
+ * nothing and only take the Undo of the first recording away. Never another person's, another way in's or a Filled-in
+ * Value (spec 0046): theirs would be left without a recording, and the earlier Undo would take the number with it. */
+async function repeatable(s: Setting, latest: Observation[]): Promise<Set<number>> {
+  const mine = latest.filter((o) => o.submitter_id === s.actorId && o.source === "web_form" && !o.access_key_id && s.visible.get(o.metric_id)?.submission_rule === "overwrite");
+  const metricIds = [...new Set(mine.map((o) => o.metric_id))];
+  const last = new Set((await Promise.all(metricIds.map(async (id) => ((await aggregationOf(id)) === "last" ? id : null)))).filter((id) => id !== null));
+  const ids = mine.filter((o) => last.has(o.metric_id)).map((o) => o.id);
+  const own = new Set<number>();
+  // In parts, so that the list of ids stays short enough to ask for. A part that cannot be read skips nothing.
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db().from("observations").select("id").eq("workspace_id", s.ws).in("id", ids.slice(i, i + 200)).is("entered_by", null);
+    for (const r of data ?? []) own.add(Number(r.id));
+  }
+  return own;
+}
+
+/** Whether a pasted value is such a repeat: one sent back may be sent again. */
+function sameAsThere(own: Set<number>, value: number, there: Observation | undefined, sentBack: boolean): boolean {
+  return there !== undefined && own.has(there.id) && !sentBack && Number(there.value) === value;
 }
 const unchangedWords = (there: string): string => `Already ${there}: nothing to record.`;
 
@@ -318,6 +334,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
     const locked = where((x) => x.state === "locked");
     const sentBack = where((x) => x.rejected);
     const outlook = new Map(outlooks);
+    const own = await repeatable(s, latest);
     for (const v of inRecordingOrder(go)) {
       const m = s.visible.get(v.metricId!)!;
       const ys = metricYearStart(m, s);
@@ -330,7 +347,7 @@ async function judge(s: Setting, c: Checked, values: PasteValue[]): Promise<Past
         byPlace.set(v.place, { ...row, outcome: "refused", detail: condensedRefusal(condensed.condensed_on) });
         continue;
       }
-      if (sameAsThere(m, v.value!, stored.get(key), sentBack.has(key), s.actorId)) {
+      if (sameAsThere(own, v.value!, stored.get(key), sentBack.has(key))) {
         byPlace.set(v.place, { ...row, outcome: "unchanged", before: fv(there!), detail: unchangedWords(fv(there!)) });
         continue;
       }
@@ -425,12 +442,13 @@ export async function recordPastedValues(actor: Actor, input: PasteInput, effect
     : [[], { data: [] }];
   const stored = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, o]));
   const sentBack = new Set((back ?? []).map((x) => `${x.metric_id} ${x.period_start}`));
+  const own = await repeatable(s, latest);
   // What is there already is not written again: it takes nothing of the day's limit.
   go = go.filter((v) => {
     const m = s.visible.get(v.metricId!)!;
     const key = `${m.id} ${v.period}`;
     const there = stored.get(key);
-    if (!sameAsThere(m, v.value!, there, sentBack.has(key), s.actorId)) return true;
+    if (!sameAsThere(own, v.value!, there, sentBack.has(key))) return true;
     const words = formatValue(m, Number(there!.value), s.style);
     rows.set(v.place, { ...refusedRow(v, s, unchangedWords(words), false, "unchanged"), before: words, ...(c.expected.has(v.place) && c.expected.get(v.place) !== "unchanged" ? { changed: true } : {}) });
     return false;

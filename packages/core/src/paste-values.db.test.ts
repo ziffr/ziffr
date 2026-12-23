@@ -432,3 +432,31 @@ it("writes nothing when the same values are pasted again, so the first Undo stay
   expect(changed.counts).toMatchObject({ unchanged: 2, replaces: 1 });
   expect(await undoOffers(w.actor(sara), m.id)).toHaveLength(3);
 });
+
+it("writes a number that is there again when another person, another way or an Average is behind it", async () => {
+  const w = await ws();
+  const sara = await w.person("owner");
+  const ann = await w.person("member");
+  const m = await w.metric(sara, { name: "Signups" });
+  await w.token(m.id, sara);
+  await w.token(m.id, ann);
+  const text = `Signups\t${cell(ago(2))}\t1\nSignups\t${cell(ago(1))}\t10`;
+  ok(await recordPastedValues(w.actor(sara), { text }, quiet()));
+
+  // Ann's is a submission of her own: it is written, so Sara's Undo can no longer take the number away.
+  const hers = ok(await recordPastedValues(w.actor(ann, "member"), { text }, quiet()));
+  expect(hers.counts).toMatchObject({ replaces: 2, unchanged: 0 });
+  expect(await undoOffers(w.actor(sara), m.id)).toEqual([]);
+
+  await db().from("observations").update({ source: "slack" }).eq("metric_id", m.id);
+  expect(ok(await previewValues(w.actor(ann, "member"), { text })).counts).toMatchObject({ replaces: 2, unchanged: 0 });
+
+  await db().from("observations").update({ source: "web_form" }).eq("metric_id", m.id);
+  expect(ok(await previewValues(w.actor(ann, "member"), { text })).counts).toMatchObject({ unchanged: 2 });
+  await db().from("observations").update({ entered_by: sara }).eq("metric_id", m.id);
+  expect(ok(await previewValues(w.actor(ann, "member"), { text })).counts).toMatchObject({ unchanged: 0 });
+
+  await db().from("observations").update({ entered_by: null }).eq("metric_id", m.id);
+  await db().from("metrics").update({ in_period_aggregation: "average" }).eq("id", m.id);
+  expect(ok(await previewValues(w.actor(ann, "member"), { text })).counts).toMatchObject({ unchanged: 0 });
+});
