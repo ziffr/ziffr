@@ -45,11 +45,11 @@ describe("the value file", () => {
   });
 
   it("tells someone not named where to be named for many items, by their role", async () => {
-    const hint = async (actor: Actor) => (await previewValueFile(actor, { hierarchyId: hierarchy, file: csv("Austria,Revenue,2026-03,20") })).rows[0].detail;
+    const hint = async (actor: Actor) => (await previewValueFile(actor, { hierarchyId: hierarchy, file: csv("Group,Revenue,2026-03,20") })).rows[0].detail;
     expect(await hint(owner)).toContain("use Who submits on the Hierarchy's own page");
-    const austria = (await cell("Austria")).id;
+    const group = (await cell("Group")).id;
     const seller = ws.actor(await ws.person("member"), "member");
-    await ws.share(austria, seller.personId!);
+    await db().from("metrics").update({ owner_id: seller.personId }).eq("id", group).throwOnError();
     expect(await hint(seller)).toContain("An Owner or Admin can add you on many items at once");
   });
 
