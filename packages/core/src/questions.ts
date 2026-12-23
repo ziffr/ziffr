@@ -104,7 +104,8 @@ export async function ask(actor: Actor, input: AskInput, opts: { /** The way in 
   // Everyone is refused an assignee who cannot see the Metric, the app included (owner decision): the question would show them its name and number.
   await assertAssigneeSees(actor, Number(input.metricId), String(input.assigneeId));
   // A question is answered with a value or a Correction: never of a period further ahead than the Metric takes (spec 0131).
-  await assertPeriodTaken(ws, Number(input.metricId), input.period);
+  // A Task asks for no value, so it may be about any period; a Correction proposed in its Thread is checked there.
+  if (kind === "question") await assertPeriodTaken(ws, Number(input.metricId), input.period);
   const { data: obs } = await db().from("observations").select("id").eq("metric_id", input.metricId).eq("period_start", input.period).eq("workspace_id", ws).order("created_at", { ascending: false }).limit(1);
   const group = input.readGroupId ? (await db().from("groups").select("id").eq("id", input.readGroupId).eq("workspace_id", ws).maybeSingle()).data : null;
   const id = await insertWithinLimits(actor, {

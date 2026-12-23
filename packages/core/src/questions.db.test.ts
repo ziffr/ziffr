@@ -96,6 +96,13 @@ describe("questions and tasks", () => {
     expect((await whoCanBeAsked(w.actor(sara), m.id, [ben, ann, ben, gus])).sort()).toEqual([ben, gus].sort());
     expect(await whoCanBeAsked(w.actor(gus, "guest"), m.id, [sara, ben, gus])).toEqual([gus]);
   });
+  it("takes a Task about a period far ahead, and no Question about it", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara); await w.share(m.id, ben);
+    const ask2099 = (kind: "task" | "question") => ask(w.actor(sara), { metricId: m.id, period: "2099-01-01", assigneeId: ben, text: "Plan it", kind });
+    expect(await ask2099("task")).toBeGreaterThan(0);
+    await expect(ask2099("question")).rejects.toThrow(/has not begun/);
+  });
   it("lets only the people on a Thread reply, only the asker close, only the assignee finish", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
     const m = await w.metric(sara);
