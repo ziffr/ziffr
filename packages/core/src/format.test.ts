@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { axisLabels, changesInPoints, compactValue, formatChange, formatPoints, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, longUnit, tickUnit, targetAxis, targetStatus, targetText, type ValueUnit } from "./format";
+import { axisLabels, changesInPoints, compactValue, formatChange, formatPoints, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatExact, formatNumber, formatPercent, formatValue, longUnit, tickUnit, targetAxis, targetStatus, targetText, type ValueUnit } from "./format";
 import { NUMBER_STYLES, type NumberStyle } from "./number-style";
 import { readNumber } from "./numbers";
 import { metric } from "./test/fixtures";
@@ -38,6 +38,16 @@ const WRITTEN: [ValueUnit, number, NumberStyle, string][] = [
   [{ ...plain, decimals: 6 }, 0.000001, "1,234.5", "0.000001"],
   [{ ...plain, decimals: 2 }, 0.000001, "1,234.5", "0.00"],
 ];
+
+describe("formatExact", () => {
+  it("never rounds what was recorded to the Metric's decimals", () => {
+    const money: ValueUnit = { format: "number", unit: "€", decimals: 0, unit_position: "after" };
+    const style = NUMBER_STYLES[0]!;
+    expect(formatExact(money, 12500.5, style)).toBe(formatValue({ ...money, decimals: 1 }, 12500.5, style));
+    expect(formatExact(money, 12500, style)).toBe(formatValue(money, 12500, style));
+    expect(formatExact(money, 0.1 + 0.2, style)).toBe(formatValue({ ...money, decimals: 1 }, 0.3, style));
+  });
+});
 
 describe("formatValue", () => {
   it.each(WRITTEN)("writes %j, %d in %s as %s", (m, v, style, text) => {

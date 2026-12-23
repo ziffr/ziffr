@@ -252,6 +252,10 @@ describe("replies by email", () => {
     const benMail = await emailOf(ben);
     expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Yes, checked with the bank.\r\n\r\n-- \r\nBen, Finance" })))).toBe("replied");
     expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Actually not.\r\nCorrection: 1250" })))).toBe("corrected");
+    // Each answer is confirmed to its writer by a short mail that quotes it.
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${benMail}" subject:"Added to the Thread"`)}`)).json() as { messages: { ID: string }[] };
+    const told = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0]!.ID}`)).json() as { Text: string };
+    expect(told.Text).toContain("Added to the Thread: “Yes, checked with the bank.”");
     const thread = await openRows("thread_messages", w.id, (await db().from("thread_messages").select("id, author_id, body, correction_value, correction_value_sealed").eq("action_id", actionId).order("id")).data);
     expect(thread).toEqual(expect.arrayContaining([
       expect.objectContaining({ author_id: ben, body: "Yes, checked with the bank.", correction_value: null }),
