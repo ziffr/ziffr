@@ -14,7 +14,7 @@ const home = String(cfg.homeCurrency ?? '').trim().toUpperCase();
 const closeAttr = String(cfg.closeDateAttribute ?? '').trim().replace(/^REPLACE-WITH-[\s\S]*/, '');
 const named = (v) => v !== undefined && v !== null && String(v).trim() !== '' && !String(v).trim().startsWith('REPLACE-WITH-');
 const LOST_FIGURES = ['closedLost', 'yearLost', 'closedLostDeals', 'yearLostDeals', 'closedLostCycleAvg', 'closedLostCycleMedian', 'yearLostCycleAvg', 'yearLostCycleMedian'];
-const wantsLost = [...LOST_FIGURES.map((f) => cfg[f + 'Metric']), ...[].concat($('Owners').first().json.owners ?? []).flatMap((l) => LOST_FIGURES.map((f) => l?.[f]))].some(named);
+const wantsLost = [...(p.feed ?? []).map((m) => (LOST_FIGURES.includes(m.figure) ? m.slug : '')), ...LOST_FIGURES.map((f) => cfg[f + 'Metric']), ...[].concat($('Owners').first().json.owners ?? []).flatMap((l) => LOST_FIGURES.map((f) => l?.[f]))].some(named);
 // The deal attributes of the Settings node. A slug left as it came counts as not set (the value attribute is then `value`).
 const slugOf = (v, dflt) => { const t = String(v ?? '').trim(); return t === '' || t.startsWith('REPLACE-WITH-') ? dflt : t; };
 const attr = (key, dflt) => {
