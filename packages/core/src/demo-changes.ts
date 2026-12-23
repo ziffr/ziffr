@@ -442,6 +442,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setAnswerLanguages",
     "settings-actions:setAttainmentMethod",
     "settings-actions:setQuickAdd",
+    "settings-actions:setAssistantsActAfterYes",
     "settings-actions:setAcceptsOffers",
     "ask-ziffr-actions:saveAskKey",
     "ask-ziffr-actions:replaceAskKey",
