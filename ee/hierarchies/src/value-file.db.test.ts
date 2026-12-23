@@ -1,0 +1,65 @@
+// The value file and Feeds against the database (GLOSSARY: Hierarchy cell, Submitter, Feed; spec 0131): a row finds its
+// cell, unknown items and cells that take no values are refused by name, and the paste rules decide the rest.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type Actor, type FeedActor } from "@ziffr/core/actor";
+import { db } from "@ziffr/core/db";
+import { addFeedToMetric, createFeed, submitFeedObservations } from "@ziffr/core/feeds";
+import { workspace } from "@ziffr/core/test/db-fixtures";
+import { createHierarchy, getHierarchy, previewHierarchy } from "./hierarchies";
+import { attachNumber } from "./numbers";
+import { previewValueFile, recordValueFile, valueFileTemplate } from "./value-file";
+
+type Ws = Awaited<ReturnType<typeof workspace>>;
+let ws: Ws, owner: Actor, other: Actor, sales: string, hierarchy: string;
+const items = new Map<string, string>();
+
+beforeAll(async () => {
+  ws = await workspace("hierarchy-values");
+  owner = ws.actor(await ws.person("owner"), "owner");
+  other = ws.actor(await ws.person("member"), "member");
+  const tree = { name: "Sales", from: "2026-01", file: "Item,Parent,Owner email\nGroup,,\nDACH,Group,\nGermany,DACH,\nAustria,DACH,\n" };
+  hierarchy = (await createHierarchy(owner, { ...tree, previewKey: (await previewHierarchy(owner, tree)).previewKey })).id;
+  for (const i of (await getHierarchy(owner, hierarchy)).items) items.set(i.name, i.id);
+  sales = (await attachNumber(owner, { hierarchyId: hierarchy, name: "Revenue", rule: "added_up", period: "month" })).id;
+});
+afterAll(async () => ws.cleanup());
+
+const cell = async (item: string) => (await db().from("metrics").select("id, slug").eq("hierarchy_item_id", items.get(item)!).eq("hierarchy_number_id", sales).single().throwOnError()).data as { id: number; slug: string };
+const csv = (...rows: string[]) => ["Item,Number,Period,Value", ...rows].join("\n");
+
+describe("the value file", () => {
+  it("previews each row, names what it refuses, and records only cells the person submits for", async () => {
+    await ws.token((await cell("Germany")).id, owner.personId!);
+    const file = csv("Germany,Revenue,2026-03,100", "Austria,Revenue,2026-03,20", "Norway,Revenue,2026-03,1", "Germany,Margin,2026-03,1", "Germany,Revenue,sometime,1", "DACH,Revenue,2026-03,");
+    const p = await previewValueFile(owner, { hierarchyId: hierarchy, file });
+    expect(p.rows.map((r) => [r.line, r.outcome])).toEqual([[2, "recorded"], [3, "refused"], [4, "refused"], [5, "refused"], [6, "refused"]]);
+    expect(p.rows[1].detail).toContain("not named to send");
+    expect(p.rows[2].detail).toContain('no item called "Norway"');
+    expect(p.rows[3].detail).toContain("not a number");
+    expect(p.empty).toBe(1);
+    const done = await recordValueFile(owner, { hierarchyId: hierarchy, file, expected: p.expected });
+    expect(done.rows.filter((r) => r.outcome === "recorded").map((r) => r.item)).toEqual(["Germany"]);
+    const { data } = await db().from("observations").select("metric_id").eq("workspace_id", ws.id).throwOnError();
+    expect(data).toHaveLength(1);
+  });
+
+  it("offers a file with the person's own cells, and shows nothing to someone without access", async () => {
+    expect(await valueFileTemplate(owner, hierarchy)).toMatch(/^Item,Number,Period,Value\r\n"Germany","Revenue",\d{4}-\d{2},\r\n$/);
+    await expect(valueFileTemplate(other, hierarchy)).rejects.toThrow("That Hierarchy was not found.");
+    await expect(previewValueFile(other, { hierarchyId: hierarchy, file: csv("Germany,Revenue,2026-03,1") })).rejects.toThrow("That Hierarchy was not found.");
+    await expect(previewValueFile(owner, { hierarchyId: hierarchy, file: "a,b\n1,2" })).rejects.toThrow("columns Item, Number");
+  });
+
+  it("takes a Feed's figures for a leaf and an upper item's own figure", async () => {
+    const feed = await createFeed(owner, "CRM");
+    const slugs = [];
+    for (const item of ["Austria", "DACH"]) {
+      const c = await cell(item);
+      await addFeedToMetric(owner, c.id, feed.id);
+      slugs.push(c.slug);
+    }
+    const actor: FeedActor = { feedId: feed.id, workspaceId: ws.id, feed: true, key: { id: "k", scopes: ["feed:submit"] } };
+    const results = await submitFeedObservations(actor, slugs.map((metric) => ({ metric, value: 7, period: "2026-03-01" })));
+    expect(results.map((r) => r.status)).toEqual(["recorded", "recorded"]);
+  });
+});
