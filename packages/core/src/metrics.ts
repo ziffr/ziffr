@@ -623,13 +623,18 @@ async function holdCombinedOfRemoved(ws: string, metricIds: number[], ids: strin
 /** Takes the Tokens of these people, and of anyone standing in for them, from these Metrics of the Workspace, and holds
  * back the messages that would still ask them. The caller has checked who may, and passes few enough Metrics that
  * Metrics times people stays well below what one query returns (submitterBatch). Returns what was removed. */
-export async function withdrawSubmitters(ws: string, metricIds: number[], ids: string[]): Promise<{ metric_id: number; submitter_id: string }[]> {
+export async function withdrawSubmitters(ws: string, metricIds: number[], ids: string[], onGone: (gone: { metric_id: number; submitter_id: string }[]) => void): Promise<void> {
   await holdPromptsOfRemoved(ws, metricIds, ids);
-  const { data: gone } = await db().from("tokens").delete().in("metric_id", metricIds).eq("workspace_id", ws).in("submitter_id", ids).is("stands_in_for", null).select("metric_id, submitter_id");
-  await db().from("tokens").delete().in("metric_id", metricIds).eq("workspace_id", ws).in("stands_in_for", ids);
+  const tokens = () => db().from("tokens").delete().in("metric_id", metricIds).eq("workspace_id", ws);
+  // A failed delete is never read as nothing to remove: the person would keep their form link.
+  const failed = "Not every Submitter could be removed. Run it again: what is gone already stays gone.";
+  const direct = await tokens().in("submitter_id", ids).is("stands_in_for", null).select("metric_id, submitter_id");
+  if (direct.error) throw new Error(failed);
+  // Said before the next step can fail, so the caller records what did go.
+  onGone((direct.data ?? []) as { metric_id: number; submitter_id: string }[]);
+  if ((await tokens().in("stands_in_for", ids)).error) throw new Error(failed);
   await holdLatePrompts(ws, metricIds, ids);
   await holdCombinedOfRemoved(ws, metricIds, ids);
-  return (gone ?? []) as { metric_id: number; submitter_id: string }[];
 }
 
 /** How many Metrics one batch of a change of Submitters takes for this many people. */
@@ -637,12 +642,16 @@ export const submitterBatch = (people: number) => Math.max(1, Math.min(100, Math
 
 /** Stops people submitting to a Metric, for its owner and its Editors: their Tokens go, and those of anyone standing
  * in for them on it, and Prompts to those Tokens that wait or are kept in the Outbox are not sent. Their earlier values
- * stay, as do the Threads, Tasks and Approver steps they are in. Returns who was removed. */
+ * stay, as do the Threads, Tasks and Approver steps they are in. Returns who was removed; throws when a Token could not
+ * be deleted. */
 export async function removeSubmitters(actor: Actor, metricId: number, personIds: unknown): Promise<string[]> {
   const m = await editableMetric(actor, metricId, "who submits");
-  const gone = await withdrawSubmitters(actor.workspaceId, [m.id as number], submitterIds(personIds));
-  const removed = [...new Set(gone.map((t) => t.submitter_id))];
-  await auditSubmitters(actor, "metric.submitter_removed", removed.map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id })));
+  let removed: string[] = [];
+  try {
+    await withdrawSubmitters(actor.workspaceId, [m.id as number], submitterIds(personIds), (gone) => { removed = [...new Set(gone.map((t) => t.submitter_id))]; });
+  } finally {
+    await auditSubmitters(actor, "metric.submitter_removed", removed.map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id })));
+  }
   if (removed.length) await recordVersion("metric", m.id, actor.personId, { message: removed.length === 1 ? "Removed a Submitter" : `Removed ${removed.length} Submitters` });
   return removed;
 }

@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { addNumber, bringBackNumber, changeItemAccess, changeNumber, changeTellLeads, dropNumber } from "@/app/hierarchy-actions";
 import { PHONE_BUTTON, PHONE_BUTTON_SM } from "@/app/setup/phone";
-import { isActionError } from "@/lib/action-error";
+import { isActionError, type ActionError } from "@/lib/action-error";
 import type { YearStart } from "@ziffr/core/periods";
 import { RollUpSetting } from "./rollup";
 
@@ -39,11 +39,11 @@ export function Choice({ id, label, value, set, options }: { id: string; label: 
 export function useChange() {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const run = (said: string, change: () => Promise<unknown>, done?: () => void) => start(async () => {
+  const run = <T,>(said: string | ((answer: T) => string), change: () => Promise<T | ActionError>, done?: () => void) => start(async () => {
     setError(null);
     const answer = await change();
     if (isActionError(answer)) setError(answer.error);
-    else { toast.success(said); done?.(); }
+    else { toast.success(typeof said === "function" ? said(answer) : said); done?.(); }
   });
   return { error, pending, run };
 }

@@ -64,7 +64,7 @@ export function SubmittersCard({ hierarchyId, items, numbers, people, canAdd }: 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {found && found.cells > 0
           ? (
-            <Button type="button" className={PHONE_BUTTON} disabled={pending} onClick={() => run(remove ? "Submitters removed." : "Submitters added.", () => changeSubmitters(request), () => { setFound(null); setPicked([]); })}>
+            <Button type="button" className={PHONE_BUTTON} disabled={pending} onClick={() => run((done) => `${remove ? "Removed from" : "Added to"} ${done.cells} ${done.cells === 1 ? "number" : "numbers"}.`, () => changeSubmitters(request), () => { setFound(null); setPicked([]); })}>
               {pending ? "Working" : `${remove ? "Remove from" : "Add to"} ${found.cells} ${found.cells === 1 ? "number" : "numbers"}`}
             </Button>
           )

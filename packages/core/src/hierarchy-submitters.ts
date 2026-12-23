@@ -52,15 +52,19 @@ export async function changeCellSubmitters(actor: Actor, metricIds: readonly num
       const holds = new Set((has ?? []).map((t) => `${t.metric_id} ${t.submitter_id}`));
       // For an addition the pairs that are missing, for a removal the pairs that are there.
       let pairs = cells.flatMap((c) => ids.filter((p) => holds.has(`${c.id} ${p}`) === options.remove).map((p) => ({ cell: c, person: p })));
+      const record = () => changed.push(...pairs.map((p) => ({ metric: p.cell, personId: p.person, ...(options.remove ? {} : { askNow: false }) })));
       if (options.apply && options.remove) {
-        const gone = await withdrawSubmitters(ws, batch, ids);
-        const went = new Set(gone.map((t) => `${t.metric_id} ${t.submitter_id}`));
-        pairs = cells.flatMap((c) => ids.filter((p) => went.has(`${c.id} ${p}`)).map((p) => ({ cell: c, person: p })));
+        await withdrawSubmitters(ws, batch, ids, (gone) => {
+          const went = new Set(gone.map((t) => `${t.metric_id} ${t.submitter_id}`));
+          pairs = cells.flatMap((c) => ids.filter((p) => went.has(`${c.id} ${p}`)).map((p) => ({ cell: c, person: p })));
+          record();
+        });
+        continue;
       } else if (options.apply && pairs.length) {
         const { error } = await db().from("tokens").insert(pairs.map((p) => newSubmitterToken(p.cell.id, p.person)));
         if (error) throw new Error("Not every item's Submitters could be added. Run it again: what is there already is left as it is.");
       }
-      changed.push(...pairs.map((p) => ({ metric: p.cell, personId: p.person, ...(options.remove ? {} : { askNow: false }) })));
+      record();
     }
   } finally {
     // What was written is recorded also when a later batch fails.
