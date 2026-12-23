@@ -507,6 +507,16 @@ describe("a number the first reply does not clearly give", () => {
   });
 });
 
+describe("an offered duration", () => {
+  it("is taken by yes for a Metric counted in that unit", async () => {
+    const s = await sent();
+    await db().from("metrics").update({ unit: "days" }).eq("id", s.m.id);
+    expect((await s.reply("Closed after 14 days")).said).toContain("reply yes");
+    expect((await s.reply("yes")).outcome).toBe("recorded");
+    expect(await s.values()).toEqual([14]);
+  });
+});
+
 describe("replies that are not a firm number", () => {
   it("names the Metric and Period in the answer's subject and words", async () => {
     const s = await setup();

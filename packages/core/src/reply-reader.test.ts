@@ -575,3 +575,34 @@ describe("a footer is never the note", () => {
     }
   });
 });
+
+describe("a note said on the value line", () => {
+  it("ends at the first empty line of an email", () => {
+    expect(short(read("42. Note: two deals moved\nto November.\n\nOur office is closed on Friday.", [open()], email))).toBe('values 0=42 "two deals moved\nto November."');
+  });
+  it.each(["42 EUR. Note: includes 3 big orders", "42 €, Note: includes 3 big orders", "42. Note: includes 3 big orders"])("is taken from %j", (text) => {
+    const r = read(text, [open({ unit: "EUR" })], email);
+    expect(short(r)).toBe('values 0=42 "includes 3 big orders"');
+    expect(r).toMatchObject({ values: [{ answer: expect.not.stringContaining("orders") }] });
+  });
+  it("neither hedges nor asks about the number", () => {
+    expect(short(read("42. Note: maybe more next month", [open()], email))).toBe('values 0=42 "maybe more next month"');
+  });
+  it.each(["about 42. Note: includes big orders", "42. Note: includes big orders\n43"])("is kept from the log where %j is not read", (text) => {
+    const r = read(text, [open()], email);
+    expect(r).toMatchObject({ kind: "not_read", logged: expect.not.stringContaining("orders") });
+  });
+  it("is kept from the log for one of several figures", () => {
+    expect(JSON.stringify(read("1: 42 pieces. Note: includes big orders\n2: 7", [open({ unit: "pieces" }), open()]))).not.toContain("orders");
+  });
+});
+
+it.each([{}, email])("reads the number under a yes with no offer open %#", (over) => {
+  expect(short(read("yes\n\n\n45", [open()], over))).toBe("values 0=45");
+});
+
+it("takes a Metric's name that holds an extension's word for no extension", () => {
+  const figure = open({ name: "Kosten pro Apparat", otherNames: ["Gerätekosten je Apparat"] });
+  for (const name of [figure.name, ...figure.otherNames!]) expect(short(read(`${name}: 42`, [figure], email))).toBe("values 0=42");
+  expect(short(read("Ruf mich unter Apparat 42 an", [figure], email))).toBe("not_read no_number");
+});

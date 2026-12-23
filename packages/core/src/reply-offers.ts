@@ -87,7 +87,7 @@ export async function offersAnsweredAs(messageId: number): Promise<number[]> {
 
 /** The number an offer still stands for and the words it came from, or null when it holds no longer: the period's values
  * changed, the note was removed or its words deleted, or the words no longer give that number. */
-export async function offeredValue(ws: string, o: StoredOffer, period: string, rule: SubmissionRule, reading: Omit<ReplyContext, "figures" | "email" | "style">): Promise<{ value: number; words: string; noteId: number } | null> {
+export async function offeredValue(ws: string, o: StoredOffer, period: string, rule: SubmissionRule, unit: string | undefined, reading: Omit<ReplyContext, "figures" | "email" | "style">): Promise<{ value: number; words: string; noteId: number } | null> {
   if ((await valueStamp(ws, o.metric_id, period, rule)) !== o.value_stamp) return null;
   if (o.note_id === null) {
     const stored = (await workspaceCipher(ws)).open(sealedAt(Number(o.delivery_id)), o.value_mark);
@@ -96,7 +96,7 @@ export async function offeredValue(ws: string, o: StoredOffer, period: string, r
   }
   const note = noteThreads(await noteEntries(ws, o.metric_id, period)).find((t) => t.first.id === Number(o.note_id));
   if (!note || note.removed || note.erased || !note.latest.words) return null;
-  const value = loneNumber(note.latest.words, { ...reading, style: o.number_style as NumberStyle });
+  const value = loneNumber(note.latest.words, { ...reading, style: o.number_style as NumberStyle }, unit);
   if (value === null) return null;
   const cipher = await workspaceCipher(ws);
   const marks = [...cipher.blindIndexes(PURPOSE, String(value)), plainMark(Number(o.delivery_id), value)];
