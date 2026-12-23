@@ -13,29 +13,48 @@ export type BreakingChange = { field: string; values: number; sentence: string }
 
 const LABELS: Record<string, string> = { unit: "unit", period: "period", formula: "formula", scale: "Scale", allowed_min: "Allowed range", allowed_max: "Allowed range" };
 
-async function count(table: "observations" | "series_values", workspaceId: string, ids: number[]): Promise<number> {
-  const found = await db().from(table).select("metric_id", { count: "exact", head: true }).eq("workspace_id", workspaceId).in("metric_id", ids).throwOnError();
-  return found.count ?? 0;
+/** What one Metric of the target holds: its values, and its targets and projections by period. */
+export type Held = { values: number; byPeriod: number };
+
+/** Ids and slugs asked about in one request. */
+const BATCH = 500;
+const batches = <T>(list: T[]): T[][] => Array.from({ length: Math.ceil(list.length / BATCH) }, (_, i) => list.slice(i * BATCH, (i + 1) * BATCH));
+
+/** Counts what the target's Metrics hold, for all of them together. A Derived Metric takes no values of its own: its
+ * history is that of what it is calculated from. */
+export async function heldValues(target: Actor, metrics: { id: number; formula?: string | null }[]): Promise<(id: number) => Held> {
+  const slugsOf = new Map(metrics.map((m) => [m.id, m.formula ? formulaInputs(m.formula) : []]));
+  const bySlug = new Map<string, number>();
+  for (const slugs of batches([...new Set([...slugsOf.values()].flat())])) {
+    const found = await db().from("metrics").select("id, slug").eq("workspace_id", target.workspaceId).in("slug", slugs).throwOnError();
+    for (const r of found.data ?? []) bySlug.set(String(r.slug), Number(r.id));
+  }
+  const counts = new Map<number, Held>();
+  for (const ids of batches([...new Set([...slugsOf.keys(), ...bySlug.values()])])) {
+    const found = await db().rpc("promotion_value_counts", { p_workspace: target.workspaceId, p_metrics: ids }).throwOnError();
+    for (const r of (found.data ?? []) as { metric_id: number; observations: number; series: number }[]) counts.set(Number(r.metric_id), { values: Number(r.observations), byPeriod: Number(r.series) });
+  }
+  return (id) => {
+    const own = new Set([id, ...(slugsOf.get(id) ?? []).flatMap((s) => bySlug.get(s) ?? [])]);
+    return { values: [...own].reduce((sum, i) => sum + (counts.get(i)?.values ?? 0), 0), byPeriod: counts.get(id)?.byPeriod ?? 0 };
+  };
 }
 
 const words = (e: unknown): string => (e instanceof Error ? e.message : "This change is refused on the Metric's page.");
 
 /** What taking the source's changes would break in the target, and why some of them are refused outright. */
-export async function metricRisks(target: Actor, source: Part, existing: Part, changes: FieldChange[]): Promise<{ breaking: BreakingChange[]; refusals: string[] }> {
+export async function metricRisks(target: Actor, source: Part, existing: Part, changes: FieldChange[], held: (id: number) => Held): Promise<{ breaking: BreakingChange[]; refusals: string[] }> {
   const m = existing.metric;
   const next = source.metric;
   const differing = new Set(changes.map((c) => c.field));
   const refusals: string[] = [];
   if (!m || !next || !differing.size) return { breaking: [], refusals };
   if (existing.locked) return { breaking: [], refusals: [existing.locked] };
-  // A Derived Metric takes no values of its own: its history is that of what it is calculated from.
-  const slugs = m.formula ? formulaInputs(m.formula) : [];
-  const inputs = slugs.length ? (await db().from("metrics").select("id").eq("workspace_id", target.workspaceId).in("slug", slugs).throwOnError()).data ?? [] : [];
-  const values = await count("observations", target.workspaceId, [m.id, ...inputs.map((i) => Number(i.id))]);
+  const { values, byPeriod } = held(m.id);
   if (differing.has("kind")) refusals.push("A Number does not become a Rating, or a Rating a Number.");
   if (differing.has("period")) {
     if (values) refusals.push("The period cannot change once the Metric has values: they would sit in the wrong periods.");
-    else if (await count("series_values", target.workspaceId, [m.id])) refusals.push("The period cannot change while the Metric has targets or projections by period.");
+    else if (byPeriod) refusals.push("The period cannot change while the Metric has targets or projections by period.");
   }
   if (m.kind === "rating") {
     const columns = next as unknown as Record<string, unknown>;

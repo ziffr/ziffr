@@ -3,12 +3,16 @@
 // on the server.
 import { db } from "@ziffr/core/db";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
-import { promotionEnds, type Ends } from "./access";
+import { paced, promotionEnds, type Ends } from "./access";
 import { dropBase } from "./bases";
-import { readSide, refOf, type Part } from "./definitions";
+import { byId, idKey, readSide, refOf, type Part } from "./definitions";
 import { KIND_TABLES, PROMOTION_KINDS, type PartRef, type PromotionKind } from "./kinds";
 
-type Pairing = { targetWorkspaceId: string; kind: PromotionKind; sourceId: string; targetId: string };
+type Pair = { kind: PromotionKind; sourceId: string; targetId: string };
+/** The pairs a person confirmed at once. */
+type Pairing = { targetWorkspaceId: string; pairs: Pair[] };
+/** The most pairs one confirmation takes. */
+const MOST_PAIRS = 500;
 
 /** Entries inside a part that keep an identity of their own: a Dashboard's Widgets, a Hierarchy's items and numbers. */
 const INSIDE: Partial<Record<PromotionKind, { table: string; parent: string; key: string }[]>> = {
@@ -28,9 +32,9 @@ async function usedElsewhere(ends: Ends, table: string, lineage: string): Promis
   return Boolean(found.data?.length);
 }
 
-function visiblePart(parts: Map<string, Part>, kind: PromotionKind, id: unknown): Part {
-  const found = [...parts.values()].find((p) => p.kind === kind && p.id === id && p.seen);
-  if (!found) throw new Forbidden();
+function visiblePart(index: Map<string, [string, Part]>, kind: PromotionKind, id: unknown): Part {
+  const found = index.get(idKey(kind, id))?.[1];
+  if (!found?.seen) throw new Forbidden();
   return found;
 }
 
@@ -64,30 +68,51 @@ function checkInput(input: { kind?: unknown; sourceId?: unknown; targetId?: unkn
   if (!(PROMOTION_KINDS as readonly unknown[]).includes(input.kind) || ids.some((k) => typeof input[k] !== "string")) throw new Refused("Name the two parts to pair.");
 }
 
-/** Records that two parts of the two Workspaces are the same thing, after the person confirmed it. */
+/** Records that parts of the two Workspaces are the same things, after the person confirmed it. All pairs are checked
+ * before any is written. */
 export async function confirmPair(actor: Actor, input: Pairing): Promise<void> {
-  checkInput(input, ["sourceId", "targetId"]);
-  const ends = await promotionEnds(actor, input.targetWorkspaceId);
+  const pairs: unknown = input.pairs;
+  if (!Array.isArray(pairs) || !pairs.length || pairs.length > MOST_PAIRS) throw new Refused("Name the parts to pair.");
+  for (const pair of pairs) checkInput((pair ?? {}) as Pair, ["sourceId", "targetId"]);
+  await paced(actor, () => pair(actor, input.targetWorkspaceId, pairs as Pair[]));
+}
+
+async function pair(actor: Actor, targetWorkspaceId: string, pairs: Pair[]): Promise<void> {
+  const ends = await promotionEnds(actor, targetWorkspaceId);
   const [source, target] = await Promise.all([readSide(ends.source), readSide(ends.target)]);
-  const mine = visiblePart(source.parts, input.kind, input.sourceId);
-  const theirs = visiblePart(target.parts, input.kind, input.targetId);
-  if (mine.lineage === theirs.lineage) return;
-  if (source.parts.has(refOf(input.kind, theirs.lineage)) || target.parts.has(refOf(input.kind, mine.lineage))) throw new Refused("One of the two is already paired with another part. Undo that pair first.");
-  const table = KIND_TABLES[input.kind];
-  // The one identity that other Workspaces of the Organisation also carry is the one that stays.
-  const [theirsUsed, mineUsed] = await Promise.all([usedElsewhere(ends, table, theirs.lineage), usedElsewhere(ends, table, mine.lineage)]);
-  if (theirsUsed && mineUsed) throw new Refused("Each of the two is already paired with a part in another Workspace. Undo one of those pairs first.");
-  if (theirsUsed) await setLineage(table, ends.source.workspaceId, mine.id, theirs.lineage);
-  else await setLineage(table, ends.target.workspaceId, theirs.id, mine.lineage);
-  await pairInside(ends, input.kind, mine.id, theirs.id);
+  const [mineById, theirsById] = [byId(source), byId(target)];
+  // Each part takes one pair: the same pair named twice counts once.
+  const wanted = [...new Map(pairs.map((p) => [`${idKey(p.kind, p.sourceId)} ${p.targetId}`, p])).values()];
+  if (new Set(wanted.map((p) => idKey(p.kind, p.sourceId))).size < wanted.length || new Set(wanted.map((p) => idKey(p.kind, p.targetId))).size < wanted.length) throw new Refused("A part can be paired with one other part only.");
+  const writes: { kind: PromotionKind; mine: Part; theirs: Part; keep: "mine" | "theirs" }[] = [];
+  for (const { kind, sourceId, targetId } of wanted) {
+    const mine = visiblePart(mineById, kind, sourceId);
+    const theirs = visiblePart(theirsById, kind, targetId);
+    if (mine.lineage === theirs.lineage) continue;
+    if (source.parts.has(refOf(kind, theirs.lineage)) || target.parts.has(refOf(kind, mine.lineage))) throw new Refused("One of the two is already paired with another part. Undo that pair first.");
+    const table = KIND_TABLES[kind];
+    // The one identity that other Workspaces of the Organisation also carry is the one that stays.
+    const [theirsUsed, mineUsed] = await Promise.all([usedElsewhere(ends, table, theirs.lineage), usedElsewhere(ends, table, mine.lineage)]);
+    if (theirsUsed && mineUsed) throw new Refused("Each of the two is already paired with a part in another Workspace. Undo one of those pairs first.");
+    writes.push({ kind, mine, theirs, keep: theirsUsed ? "theirs" : "mine" });
+  }
+  for (const { kind, mine, theirs, keep } of writes) {
+    if (keep === "theirs") await setLineage(KIND_TABLES[kind], ends.source.workspaceId, mine.id, theirs.lineage);
+    else await setLineage(KIND_TABLES[kind], ends.target.workspaceId, theirs.id, mine.lineage);
+    await pairInside(ends, kind, mine.id, theirs.id);
+  }
 }
 
 /** Undoes a pair: the target's part, and what is inside it, get identities of their own again. */
 export async function undoPair(actor: Actor, input: { targetWorkspaceId: string } & PartRef): Promise<void> {
   checkInput({ kind: input.kind, targetId: input.id }, ["targetId"]);
+  await paced(actor, () => unpair(actor, input));
+}
+
+async function unpair(actor: Actor, input: { targetWorkspaceId: string } & PartRef): Promise<void> {
   const ends = await promotionEnds(actor, input.targetWorkspaceId);
   const target = await readSide(ends.target);
-  const part = visiblePart(target.parts, input.kind, input.id);
+  const part = visiblePart(byId(target), input.kind, input.id);
   const source = await readSide(ends.source);
   if (!source.parts.get(refOf(input.kind, part.lineage))?.seen) throw new Forbidden();
   if (await usedElsewhere(ends, KIND_TABLES[input.kind], part.lineage)) throw new Refused("A third Workspace of your Organisation has this part too, so this pair cannot be undone.");

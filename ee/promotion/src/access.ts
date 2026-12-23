@@ -2,10 +2,26 @@
 // is checked on the target. A refusal does not say whether a Workspace the person is no Owner of exists.
 import { db } from "@ziffr/core/db";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
+import { admitPaced, type Pace } from "@ziffr/core/form-pace";
 import { assertFeature } from "@ziffr/core/feature-access";
 import { personBlockedIn } from "@ziffr/core/user-block";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** How often one person may compare or pair in a minute, in one process: each ask reads two whole Workspaces. */
+export const PROMOTION_PER_MINUTE = 30;
+const paces = new Map<string, Pace>();
+
+/** Runs one ask of a person within their pace, or says how long to wait. */
+export async function paced<T>(actor: Actor, run: () => Promise<T>): Promise<T> {
+  const admitted = admitPaced(paces, [{ key: actor.personId, atOnce: 2, perMinute: PROMOTION_PER_MINUTE, busyRetry: 2 }], Date.now());
+  if (!admitted.ok) throw new Refused(admitted.message);
+  try {
+    return await run();
+  } finally {
+    admitted.done();
+  }
+}
 
 /** The two ends of a Promotion, each with the person as its Owner, and the Organisation they share. */
 export type Ends = { source: Actor; target: Actor; organisationId: string; names: { source: string; target: string } };

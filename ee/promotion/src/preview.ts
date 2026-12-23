@@ -7,11 +7,11 @@
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
-import { promotionEnds, type Ends } from "./access";
+import { paced, promotionEnds, type Ends } from "./access";
 import { readBases, writeBases, type Bases } from "./bases";
-import { metricRisks, type BreakingChange } from "./breaking";
+import { heldValues, metricRisks, type BreakingChange } from "./breaking";
 import { compare, type FieldChange, type PromotionStatus } from "./compare";
-import { readSide, type Part, type Side } from "./definitions";
+import { byId, idKey, readSide, type Part, type Side } from "./definitions";
 import { PROMOTION_KINDS, type PartRef, type PromotionKind } from "./kinds";
 import { canonical, REF } from "./refs";
 
@@ -103,16 +103,17 @@ async function sourceWarnings(ends: Ends): Promise<(part: Part, existing: Part |
 }
 
 /** The selected references and everything they need, with who needs what. */
-function closure(source: Side, selection: string[] | null): { selected: Set<string>; requiredBy: Map<string, string[]> } {
-  const requiredBy = new Map<string, string[]>();
+function closure(source: Side, selection: string[] | null): { selected: Set<string>; requiredBy: Map<string, Set<string>> } {
+  const requiredBy = new Map<string, Set<string>>();
   if (!selection) return { selected: new Set(source.parts.keys()), requiredBy };
+  const ticked = new Set(selection);
   const selected = new Set(selection);
   const queue = [...selection];
   while (queue.length) {
     const part = source.parts.get(queue.shift()!)!;
     for (const need of part.needs) {
       if (!source.parts.get(need)?.seen) continue;
-      if (!selection.includes(need)) requiredBy.set(need, [...new Set([...(requiredBy.get(need) ?? []), part.name])]);
+      if (!ticked.has(need)) requiredBy.set(need, (requiredBy.get(need) ?? new Set<string>()).add(part.name));
       if (!selected.has(need)) { selected.add(need); queue.push(need); }
     }
   }
@@ -125,12 +126,13 @@ const covers = (side: Side, part: Part): boolean => part.covers || [...part.need
 function chosen(source: Side, ticked: unknown): string[] | null {
   if (ticked === undefined || ticked === null) return null;
   if (!Array.isArray(ticked) || ticked.length > 5000) throw new Refused("Say which parts to promote.");
-  return ticked.map((t) => {
+  const index = byId(source);
+  return [...new Set(ticked.map((t) => {
     const want = (typeof t === "object" && t !== null ? t : {}) as { kind?: unknown; id?: unknown };
-    const found = [...source.parts].find(([, p]) => p.seen && !p.archived && p.kind === want.kind && p.id === want.id);
-    if (!found) throw new Refused("A ticked part is not there any more.");
+    const found = typeof want.id === "string" ? index.get(idKey(want.kind, want.id)) : undefined;
+    if (!found || !found[1].seen || found[1].archived) throw new Refused("A ticked part is not there any more.");
     return found[0];
-  });
+  }))];
 }
 
 function fingerprint(source: Side, target: Side, bases: Bases, rest: unknown): string {
@@ -142,12 +144,21 @@ const baseKey = (ref: string) => ref.slice(REF.length);
 
 /** Compares the actor's Workspace with the target. `parts`, when given, are the ticked ones, by their ids in the source. */
 export async function previewPromotion(actor: Actor, input: { targetWorkspaceId: string; parts?: PartRef[] }): Promise<PromotionPreview> {
+  return paced(actor, () => preview(actor, input));
+}
+
+async function preview(actor: Actor, input: { targetWorkspaceId: string; parts?: PartRef[] }): Promise<PromotionPreview> {
   const ends = await promotionEnds(actor, input.targetWorkspaceId);
   const [source, target, bases, settings] = await Promise.all([readSide(ends.source), readSide(ends.target), readBases(ends.source.workspaceId, ends.target.workspaceId), settingsOf(ends)]);
   const { selected, requiredBy } = closure(source, chosen(source, input.parts));
   const [offers, channels] = await Promise.all([offerWarnings(ends, [...source.parts.values()].filter((p) => p.seen && !covers(source, p)), source.names), sourceWarnings(ends)]);
   const names = { was: new Map([...source.names, ...target.names]), now: new Map([...target.names, ...source.names]) };
 
+  // Counted once for every Metric the source has a counterpart of.
+  const held = await heldValues(ends.target, [...source.parts.keys()].flatMap((ref) => {
+    const t = target.parts.get(ref);
+    return t?.seen && t.metric ? [t.metric] : [];
+  }));
   const parts: PreviewPart[] = [];
   for (const [ref, part] of source.parts) {
     if (!part.seen || part.archived) continue;
@@ -157,7 +168,7 @@ export async function previewPromotion(actor: Actor, input: { targetWorkspaceId:
     const needs = [...part.needs].flatMap((r) => { const n = source.parts.get(r); return n?.seen ? [{ kind: n.kind, id: n.id }] : []; });
     const shown: PreviewPart = {
       kind: part.kind, sourceId: part.id, targetId: existing?.id ?? null, name: part.name, status: "new", changes: [], needs,
-      selected: selected.has(ref), requiredBy: requiredBy.get(ref) ?? [], breaking: [], refusals: [], warnings: [...offers(part), ...channels(part, existing)],
+      selected: selected.has(ref), requiredBy: [...(requiredBy.get(ref) ?? [])], breaking: [], refusals: [], warnings: [...offers(part), ...channels(part, existing)],
     };
     if (covers(source, part) || (existing && covers(target, existing))) {
       shown.status = "refused";
@@ -169,7 +180,7 @@ export async function previewPromotion(actor: Actor, input: { targetWorkspaceId:
       shown.changes = result.changes;
       if (result.changes.length && existing.locked) shown.refusals = [existing.locked];
       if (part.kind === "metric") {
-        const risks = await metricRisks(ends.target, part, existing, result.changes.filter((c) => c.changedSide !== "target"));
+        const risks = await metricRisks(ends.target, part, existing, result.changes.filter((c) => c.changedSide !== "target"), held);
         shown.breaking = risks.breaking;
         if (risks.refusals.length) shown.refusals = risks.refusals;
       }

@@ -60,7 +60,7 @@ describe("previewPromotion", () => {
     expect(first.proposedPairs).toEqual([{ kind: "metric", sourceId: String(source.id), targetId: String(target.id), name: "Visitors" }]);
     expect(JSON.stringify(first)).not.toContain("lineage");
 
-    await confirmPair(test, { ...to, kind: "metric", sourceId: String(source.id), targetId: String(target.id) });
+    await confirmPair(test, { ...to, pairs: [{ kind: "metric", sourceId: String(source.id), targetId: String(target.id) }] });
     const paired = part(await previewPromotion(test, to), "Visitors");
     expect(paired.status).toBe("changed");
     expect(paired.changes).toEqual([expect.objectContaining({ field: "description", was: "Old", now: "New", changedSide: null, defaultTake: true })]);
@@ -105,7 +105,7 @@ describe("previewPromotion", () => {
     expect(part(preview, "Revenue")).toMatchObject({ selected: true, requiredBy: ["Board"] });
 
     const existing = await createMetric(live, { name: "Revenue", unit: "USD" }, hooks);
-    await confirmPair(test, { ...to, kind: "metric", sourceId: String(revenue.id), targetId: String(existing.id) });
+    await confirmPair(test, { ...to, pairs: [{ kind: "metric", sourceId: String(revenue.id), targetId: String(existing.id) }] });
     await rename(revenue.id, { unit: "EUR" });
     await db().from("observations").insert({ workspace_id: live.workspaceId, metric_id: existing.id, period_start: "2026-01-01", value: 1, submitter_id: me, source: "web_form" }).throwOnError();
     const breaking = part(await previewPromotion(test, to), "Revenue").breaking;
@@ -178,7 +178,7 @@ describe("previewPromotion", () => {
     const mine = await insert("workflows", { workspace_id: test.workspaceId, owner_id: me, name: "Monthly", config: config(3) });
     const theirs = await insert("workflows", { workspace_id: live.workspaceId, owner_id: other, name: "Monthly", config: config(5) });
     const to = { targetWorkspaceId: live.workspaceId };
-    await confirmPair(test, { ...to, kind: "workflow", sourceId: mine, targetId: theirs });
+    await confirmPair(test, { ...to, pairs: [{ kind: "workflow", sourceId: mine, targetId: theirs }] });
     expect(part(await previewPromotion(test, to), "Monthly").refusals).toEqual(["Only the Workflow's owner changes it."]);
   });
 
@@ -219,12 +219,38 @@ describe("previewPromotion", () => {
     const to = { targetWorkspaceId: live.workspaceId };
     const undo = () => undoPair(test, { ...to, kind: "metric", id: String(target.id) });
     await expect(undo()).rejects.toThrow();
-    await confirmPair(test, { ...to, kind: "metric", sourceId: String(source.id), targetId: String(target.id) });
+    await confirmPair(test, { ...to, pairs: [{ kind: "metric", sourceId: String(source.id), targetId: String(target.id) }] });
     const third = await workspace(organisationId, [me], "Third");
     const copy = await createMetric({ ...test, workspaceId: third }, { name: "Orders" }, hooks);
     const { data } = await db().from("metrics").select("lineage_id").eq("id", target.id).single().throwOnError();
     await rename(copy.id, { lineage_id: data!.lineage_id });
     await expect(undo()).rejects.toThrow("third Workspace");
+  });
+
+  it("pairs a list at once, counts each Metric's values and takes a part ticked twice once", async () => {
+    const { me, test, live } = await setup();
+    const make = async (name: string, values: number) => {
+      const source = await createMetric(test, { name, unit: "EUR" }, hooks);
+      const target = await createMetric(live, { name, unit: "USD" }, hooks);
+      for (let month = 1; month <= values; month++) await db().from("observations").insert({ workspace_id: live.workspaceId, metric_id: target.id, period_start: `2026-0${month}-01`, value: 1, submitter_id: me, source: "web_form" }).throwOnError();
+      return { kind: "metric" as const, sourceId: String(source.id), targetId: String(target.id) };
+    };
+    const pairs = [await make("Costs", 1), await make("Margin", 2)];
+    const to = { targetWorkspaceId: live.workspaceId };
+    await expect(confirmPair(test, { ...to, pairs: [pairs[0], { ...pairs[1], targetId: pairs[0].targetId }] })).rejects.toThrow("one other part");
+    await confirmPair(test, { ...to, pairs: [...pairs, pairs[0]] });
+    const ticked = { kind: "metric" as const, id: pairs[0].sourceId };
+    const preview = await previewPromotion(test, { ...to, parts: [ticked, ticked] });
+    expect(part(preview, "Costs").breaking).toEqual([expect.objectContaining({ values: 1 })]);
+    expect(part(preview, "Margin").breaking).toEqual([expect.objectContaining({ values: 2 })]);
+    expect(preview.parts.filter((p) => p.selected).map((p) => p.name)).toEqual(["Costs"]);
+  });
+
+  it("slows one person down who asks too often", async () => {
+    const { test } = await setup();
+    const ask = () => previewPromotion(test, { targetWorkspaceId: "x" });
+    for (let i = 0; i < 30; i++) await expect(ask()).rejects.not.toThrow("Slow down");
+    await expect(ask()).rejects.toThrow("Slow down");
   });
 
   it("sees a change of capitals as a change", async () => {
@@ -233,7 +259,7 @@ describe("previewPromotion", () => {
     const target = await createMetric(live, { name: "Sales", description: "net" }, hooks);
     const to = { targetWorkspaceId: live.workspaceId };
     const parts = [{ kind: "metric" as const, id: String(source.id) }];
-    await confirmPair(test, { ...to, ...parts[0], sourceId: parts[0].id, targetId: String(target.id) });
+    await confirmPair(test, { ...to, pairs: [{ kind: "metric", sourceId: parts[0].id, targetId: String(target.id) }] });
     await recordPromoted(test, { ...to, parts });
     const before = (await previewPromotion(test, to)).token;
     await rename(source.id, { description: "NET" });

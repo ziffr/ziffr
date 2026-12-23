@@ -49,6 +49,11 @@ export type Part = {
 /** One Workspace's parts, by their reference, with the names references are shown by. */
 export type Side = { parts: Map<string, Part>; names: Map<string, string> };
 
+/** A side's parts by kind and row id, as a browser names them, each with its reference. */
+export const byId = (side: Side): Map<string, [string, Part]> => new Map([...side.parts].map(([ref, p]) => [idKey(p.kind, p.id), [ref, p]]));
+/** The key byId files a part under. */
+export const idKey = (kind: unknown, id: unknown): string => `${String(kind)} ${String(id)}`;
+
 /** The reference of a part: its kind and lineage. */
 export const refOf = (kind: PromotionKind, lineage: string): string => `${REF}${kind}:${lineage}`;
 
