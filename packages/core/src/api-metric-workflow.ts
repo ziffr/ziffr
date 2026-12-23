@@ -7,7 +7,7 @@
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { db } from "./db";
 import { yearStartFor } from "./fiscal-year";
-import { periodStart, shiftPeriod } from "./periods";
+import { periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { WorkflowRefused } from "./workflows";
 import { dueDate, workingPeriod } from "./workflow-rules";
@@ -83,12 +83,33 @@ export async function checkWorkflowChoice(actor: Actor | KeyActor, creator: Acto
   return { id: target, from: current };
 }
 
+/** The first period, from the last one that ended, whose Due Date is today or later and that a Schedule would list
+ * (schedule.ts): no value is in, and it ended on or after the day the Metric and the actor's own Token existed, or
+ * somebody was asked for it. An earlier one Ziffr may never ask for, so it is never called due. Reads periods only. */
+async function nextDue(ws: string, personId: string, metric: Pick<Metric, "id" | "period">, cfg: WorkflowConfig, clock: { today: string; timeZone: string; made: string; yearStart: YearStart }): Promise<ApiNextDue | null> {
+  const { today, timeZone, made, yearStart } = clock;
+  const [{ data: tokens }, { data: prompts }] = await Promise.all([
+    db().from("tokens").select("created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("submitter_id", personId).is("stands_in_for", null),
+    db().from("prompts").select("period_start").eq("workspace_id", ws).eq("metric_id", metric.id).is("answered_at", null).order("period_start", { ascending: false }).limit(500),
+  ]);
+  const since = [made, tokens?.[0]?.created_at as string | undefined].flatMap((at) => (at ? [localTime(new Date(at), timeZone).day] : [])).sort().at(-1)!;
+  const asked = new Set((prompts ?? []).map((p) => String(p.period_start)));
+  let start = workingPeriod(today, metric.period, yearStart);
+  // Far enough for the longest Due Date (30 working days) of a daily Metric.
+  for (let i = 0; i < 60; i++, start = periodStart(shiftPeriod(start, metric.period, 1), metric.period, yearStart)) {
+    const date = dueDate(start, metric.period, cfg);
+    if (date < today || (periodEnd(start, metric.period) < since && !asked.has(start))) continue;
+    const { data: values } = await db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", start).limit(1);
+    if (!values?.length) return { date, period: start };
+  }
+  return null;
+}
+
 /** A Metric's Workflow and its next Due Date for the Metric page's answer to a program: both null without a Workflow,
- * for a Derived or an Archived Metric (nothing is asked for). The next Due Date is the one of the period a Workflow
- * asks for now (the last one that ended) while that is today or later, else the one of the period after. */
+ * for a Derived or an Archived Metric (nothing is asked for). The next Due Date is nextDue's. */
 export async function workflowFacts(actor: Actor | KeyActor, metric: Pick<Metric, "id" | "period" | "formula" | "archived_at">, now = new Date()): Promise<{ workflow: ApiMetricWorkflow | null; next_due: ApiNextDue | null; next_asked: ApiNextAsked | null }> {
   const ws = actor.workspaceId;
-  const { data: row } = await db().from("metrics").select("workflow_id").eq("id", metric.id).eq("workspace_id", ws).single();
+  const { data: row } = await db().from("metrics").select("workflow_id, created_at").eq("id", metric.id).eq("workspace_id", ws).single();
   const id = (row?.workflow_id as number | null) ?? null;
   if (id === null) return { workflow: null, next_due: null, next_asked: null };
   const w = await openWorkflowRow(ws, (await db().from("workflows").select("id, name, owner_id, config").eq("id", id).eq("workspace_id", ws).maybeSingle()).data);
@@ -104,11 +125,6 @@ export async function workflowFacts(actor: Actor | KeyActor, metric: Pick<Metric
   const asking: AskingSchedule = cfg.asking ?? { hour: null, days: { kind: "every_day" } };
   const askDay = nextAskingRun(asking, runHour, local);
   const next_asked = askDay ? { day: askDay, hour: askingHour(asking, runHour), time_zone: timeZone } : null;
-  let period = workingPeriod(today, metric.period, yearStart);
-  let date = dueDate(period, metric.period, cfg);
-  if (date < today) {
-    period = periodStart(shiftPeriod(period, metric.period, 1), metric.period, yearStart);
-    date = dueDate(period, metric.period, cfg);
-  }
-  return { workflow, next_due: { date, period }, next_asked };
+  const next_due = await nextDue(ws, actor.personId, metric, cfg, { today, timeZone, made: String(row!.created_at), yearStart });
+  return { workflow, next_due, next_asked };
 }
