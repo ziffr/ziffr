@@ -6,11 +6,13 @@ import { createDerivedMetric } from "./derived-metrics";
 import { db } from "./db";
 import { estimateExport, exportChoices, exportScreenRules } from "./export-choices";
 import { workspace } from "./test/db-fixtures";
-import { must } from "./test/offered-fixtures";
+import { must, offeredSetup } from "./test/offered-fixtures";
+import { addMetricTags } from "./tags";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
+  await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
 }, 120_000);
 
 async function forEveryone(workspaceId: string, metricId: number) {
@@ -59,6 +61,35 @@ describe("choosing what a Scheduled Export writes", () => {
     await w.unshare(source.id, owner);
     expect((await exportChoices(a)).metrics.map((m) => m.id)).toEqual([shared.id]);
     expect(await estimateExport(a, { metricIds: [derived.id], format: "csv" })).toMatchObject({ metrics: 0, leftOut: 1, rows: 0 });
+  });
+
+  it("counts no Offered value that waits for approval in the source Workspace", async () => {
+    const s = await offeredSetup(cleanups);
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
+    await s.offer({ beyond_members: true });
+    const estimate = () => estimateExport(s.actor(s.maker, "owner"), { metricIds: [s.metric.id], format: "csv" });
+    expect(await estimate()).toMatchObject({ metrics: 1, leftOut: 0, rows: 2 });
+    await must(db().from("period_states").insert({ metric_id: s.metric.id, period_start: "2026-02-01", state: "approval", workspace_id: s.src.id }));
+    expect(await estimate()).toMatchObject({ metrics: 1, leftOut: 0, rows: 1 });
+  });
+
+  it("counts no own value that waits for approval", async () => {
+    const { w, a, shared } = await setup();
+    await w.value(shared.id, "2026-09-01", 1);
+    await w.value(shared.id, "2026-10-01", 2);
+    await must(db().from("period_states").insert({ metric_id: shared.id, period_start: "2026-10-01", state: "submitted", workspace_id: w.id }));
+    expect(await estimateExport(a, { metricIds: [shared.id], format: "csv" })).toMatchObject({ rows: 1 });
+  });
+
+  it("does not tell of private Metrics through a Tag", async () => {
+    const { w, a, shared } = await setup();
+    const other = await w.person("member");
+    const secret = await w.metric(other);
+    await addMetricTags(a, shared.id, ["Sales"]);
+    await addMetricTags(w.actor(other, "member"), secret.id, ["Sales", "Hidden"]);
+    const [sales] = (await exportChoices(a)).tags;
+    const unseen = (await must(db().from("metric_tags").select("tag_id").eq("metric_id", secret.id).neq("tag_id", sales!.id).single()))!.tag_id;
+    expect(await estimateExport(a, { tagIds: [sales!.id, unseen], format: "csv" })).toMatchObject({ metrics: 1, leftOut: 0 });
   });
 
   it("refuses Members", async () => {

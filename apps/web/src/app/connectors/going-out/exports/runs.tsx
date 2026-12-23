@@ -7,7 +7,13 @@ import { count } from "../../rows";
 const RESULT = { running: "Running", ready: "Ready", failed: "Failed" } as const;
 const GONE: Record<string, string> = { expired: "their time was up", not_visible: "they held something that may no longer be given out", workspace_closed: "the Workspace was closed" };
 
-const deleted = (r: ExportRun) => `Files deleted: ${GONE[r.filesDeletedReason ?? ""] ?? "they are no longer kept"}.`;
+const deleted = (reason: string | null) => `Files deleted: ${GONE[reason ?? ""] ?? "they are no longer kept"}.`;
+
+/** Whether a ready run's files are still there: past their time they are not, even before they are deleted. */
+function files(r: ExportRun, timeZone: string) {
+  if (r.filesDeletedAt) return deleted(r.filesDeletedReason);
+  return new Date(r.expiresAt) <= new Date() ? deleted("expired") : `Files kept until ${at(r.expiresAt, timeZone)}.`;
+}
 
 function push(p: NonNullable<ExportRun["push"]>, timeZone: string) {
   if (p.state === "pushed") return `Sent to storage${p.pushedAt ? ` on ${at(p.pushedAt, timeZone)}` : ""}.`;
@@ -29,7 +35,7 @@ export function Runs({ runs, timeZone }: { runs: ExportRun[]; timeZone: string }
             <p><span className="font-medium">Run {r.number}: {RESULT[r.status]}</span> <span className="text-muted-foreground">{at(r.createdAt, timeZone)}, {r.trigger === "now" ? "Run now" : "on schedule"}</span></p>
             {r.reason && <p className="text-destructive">{r.reason}</p>}
             {r.status === "ready" && <p className="text-muted-foreground">{size(r.size ?? 0)}, {count(r.rows ?? 0, "row")}, {count(r.metrics ?? 0, "Metric")}{r.leftOut ? `, ${r.leftOut} left out (see manifest.json)` : ""}.</p>}
-            {r.status === "ready" && <p className="text-muted-foreground">{r.filesDeletedAt ? deleted(r) : `Files kept until ${at(r.expiresAt, timeZone)}.`} {r.fetchedAt ? `Fetched ${at(r.fetchedAt, timeZone)}.` : "Not fetched by a program."}</p>}
+            {r.status === "ready" && <p className="text-muted-foreground">{files(r, timeZone)} {r.fetchedAt ? `Fetched ${at(r.fetchedAt, timeZone)}.` : "Not fetched by a program."}</p>}
             {r.push && <p className="text-muted-foreground">{push(r.push, timeZone)}</p>}
           </li>
         ))}

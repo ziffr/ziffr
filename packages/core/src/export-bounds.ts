@@ -16,13 +16,14 @@ export class TooMuch extends Error {
 
 const CHUNK = 100;
 
-/** How many recorded values or Breakdown rows these Metrics hold, counted by the database. */
-export async function count(table: "observations" | "breakdown_rows", ids: number[]): Promise<number> {
+/** How many recorded values or Breakdown rows these Metrics hold (of `periods` only, if given), counted by the database. */
+export async function count(table: "observations" | "breakdown_rows", ids: number[], periods?: string[]): Promise<number> {
   // A Breakdown row knows its value, not its Metric.
-  const [columns, metric] = table === "observations" ? ["id", "metric_id"] : ["id, observations!inner(metric_id)", "observations.metric_id"];
+  const [columns, metric, period] = table === "observations" ? ["id", "metric_id", "period_start"] : ["id, observations!inner(metric_id)", "observations.metric_id", "observations.period_start"];
   let sum = 0;
   for (let at = 0; at < ids.length; at += CHUNK) {
-    const { count: n, error } = await db().from(table).select(columns, { count: "exact", head: true }).in(metric, ids.slice(at, at + CHUNK));
+    const query = db().from(table).select(columns, { count: "exact", head: true }).in(metric, ids.slice(at, at + CHUNK));
+    const { count: n, error } = await (periods ? query.in(period, periods) : query);
     if (error || n === null) throw new Error("The values could not be counted.");
     sum += n;
   }

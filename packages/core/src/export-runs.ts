@@ -163,7 +163,7 @@ async function ownValues(ws: string, all: Metric[], shown: Metric[], seen: Set<n
 }
 
 /** The `values` rows of one Offered Metric: its source's final values, as an Offer carries them. */
-function offeredValues(id: number, m: ExportedOffer): ValueRow[] {
+export function offeredValues(id: number, m: ExportedOffer): ValueRow[] {
   return m.series.filter((p) => p.value !== null && p.value !== undefined).flatMap((p) => {
     const row = { metric: `offered-${id}`, period_start: p.period, period_end: periodEnd(p.period, m.period), unit: m.unit ?? "", changed_at: m.changed[p.period] ?? "" };
     return [{ ...row, value: p.value, breakdown: "" }, ...lines(m.breakdowns[p.period] ?? []).map((b) => ({ ...row, value: b.value, breakdown: b.label }))];
