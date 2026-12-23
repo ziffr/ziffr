@@ -1,21 +1,23 @@
 # CRM sales forecast templates: what the five have in common
 
-Five [Automation Templates](../../GLOSSARY.md) send the weekly figures of the **Sales forecast** Pack from a CRM into Ziffr through a [Feed](../guides/feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md), [Pipedrive](pipedrive-forecast-feed.md), [Attio](attio-forecast-feed.md) and [Zoho CRM](zoho-forecast-feed.md). You import one into your own n8n. Ziffr never runs it and never holds your CRM login. This page says what they send and when; each CRM's page says how to set it up.
+Five [Automation Templates](../../GLOSSARY.md) send the figures of the **Sales forecast** Pack (closed, pipeline and the like) from a CRM into Ziffr through a [Feed](../guides/feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md), [Pipedrive](pipedrive-forecast-feed.md), [Attio](attio-forecast-feed.md) and [Zoho CRM](zoho-forecast-feed.md). You import one into your own n8n. Ziffr never runs it and never holds your CRM login. This page says what they send and when; each CRM's page says how to set it up and, in its own words, whether it was ever tried against a real account.
 
-**Attio is the exception:** its template is not weekly. It sends the figures of the running quarter as they stand now, every day and after a change, to a Feed set to State, with more figures (lost, worst case, next quarter, the year). Read [its page](attio-forecast-feed.md) instead of the weeks and reruns below.
+**Attio is the exception:** it does not look back at ended periods. It sends the figures of the running quarter as they stand now, every day and after a change, to a Feed set to State, with more figures (lost, worst case, next quarter, the year). Read [its page](attio-forecast-feed.md) instead of the periods and reruns below.
 
 ## The figures
 
-| Setting | Figure | What is added up |
+In Ziffr, each Metric says which figure it takes: on the Metric's page, under **Who submits**, the line of your Feed has the field **Figure** (the figure text, such as `closed`). Nobody opens n8n to add a Metric: add the Feed under **Who submits**, type the figure, and the next run files it. The template looks the text up in its own table of figures; a text it does not know is skipped and named in the run's report.
+
+| Figure text | Figure | What is added up |
 |---|---|---|
-| `closedMetric` | Closed this quarter | Deals won since the quarter began, up to the end of the week. |
-| `pipelineMetric` | Pipeline value | Open deals that close in this quarter, those in the commit included, those won not. |
-| `commitMetric` (optional) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. HubSpot and Salesforce only (Attio has its own definition: see its page). |
-| `bestCaseMetric` (optional) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. HubSpot and Salesforce only (Attio has its own definition: see its page). |
+| `closed` | Closed this quarter | Deals won since the quarter began, up to the end of the period. |
+| `pipeline` | Pipeline value | Open deals, those in the commit included, those won not. |
+| `commit` (HubSpot, Salesforce) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. (Attio has its own definition: see its page.) |
+| `best-case` (HubSpot, Salesforce) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. (Attio has its own definition: see its page.) |
 
-Commit and best case are off until you put a slug in their settings. In the Pack, **Commit** is the call each salesperson makes. A sum from the CRM replaces that call with what the deals' categories say, so send it only if that is how your team calls its quarter. In the Pack, the team's figures are [Totals](../user-guide/10-metrics.md#adding-up-metrics-a-total), which take no values: leave the team's settings empty and list each salesperson under [Owners](#each-salespersons-own-figures). The calculated Metrics need nothing.
+A Metric without a figure is still found by the older settings (`closedMetric`, `pipelineMetric` and so on) and the **Owners** node, so a flow you set up before keeps working. Commit and best case are off until a Metric asks for them. In the Pack, **Commit** is the call each salesperson makes. A sum from the CRM replaces that call with what the deals' categories say, so ask for it only if that is how your team calls its quarter. In the Pack, the team's figures are [Totals](../user-guide/10-metrics.md#adding-up-metrics-a-total), which take no values: give a figure only to each salesperson's Metric (see [Each salesperson's own figures](#each-salespersons-own-figures)). The calculated Metrics need nothing.
 
-Only a Metric's slug, the week and a number are sent to Ziffr: no deal, company, contact, name or email. The CRM is only read. The figures are worked out from amounts, owner ids and, to choose what counts, each deal's state, dates, currency and forecast category. Ids you put in the **Owners** node stay in n8n. **What n8n receives from the CRM can be more than the figures need:**
+Only a Metric's slug, the period and a number are sent to Ziffr: no deal, company, contact, name or email. The CRM is only read. The figures are worked out from amounts, owner ids and, to choose what counts, each deal's state, dates, currency and forecast category. Owner ids stay in n8n and in your Feed's figure texts. **What n8n receives from the CRM can be more than the figures need:**
 
 | CRM | What reaches your n8n |
 |---|---|
@@ -27,13 +29,15 @@ Only a Metric's slug, the week and a number are sent to Ziffr: no deal, company,
 
 n8n keeps what a run read: see [What n8n keeps](#what-n8n-keeps).
 
-## Week, quarter and time zone
+## Which period, when it runs, and the closing window
 
-- **The week** is the one that ended last, Monday to Sunday, in the time zone you put in the setting `timeZone` (such as `Europe/Berlin`). Its value is filed under that week's Monday.
-- **The quarter** is the one the week starts in, counted from the month your Workspace's year starts in (Ziffr tells the template). A week that spans two quarters belongs to the first: Closed this quarter then stops at the quarter's last day.
-- **When it runs:** every Monday at 12:00 UTC, which is Monday or early Tuesday everywhere. You may move it earlier on Monday, to read the pipeline closer to the week's end. It must still be after 00:00 UTC on Monday, or the run stops and says that Ziffr still counts the week as running. The schedule is read in the workflow's time zone in n8n (UTC as shipped).
-- **Pipeline, commit and best case are what the CRM says at the moment of the run.** A CRM does not tell what its pipeline was last Sunday. So they are sent only when the run is on a Monday or Tuesday. A run later in the week sends Closed this quarter only and says why. A missed week stays empty: type it in if you know it.
-- Deals dated before this quarter that are still open are not in the pipeline. Move their close date in the CRM, or they count nowhere.
+- **One flow, any period.** The same flow files a weekly, a monthly and a quarterly Metric, each under its own period. On every run it asks Ziffr which Metrics the Feed fills and which of their periods already hold a value, and files only the last period that has ended and is still empty. A weekly Metric is filled on the first run after the week, a monthly one on the first run after the month ends. Quarters and years count from the month your Workspace's year starts in (Ziffr tells the template). Days, weeks, months, quarters and years are read in the time zone in the setting `timeZone` (such as `Europe/Berlin`).
+- **When it runs** is the Feed's own setting in Ziffr, **How often it runs** on the Feeds page: every hour, every day, every few days or on chosen weekdays, at a time and in a time zone. It is once a day at 06:00 until you change it. The schedule is written into the file you download, so after a change you download the file again and import it again. A file you took from these docs runs once a day.
+- **Closed deals can be asked for any ended period.** "Deals won between two dates" is the same answer next week as it is today, so it is exact however late the run is.
+- **The pipeline cannot.** A CRM does not tell what its pipeline was last Sunday, only what it is now. So for the first two days after a period ended (the closing window, the setting `closingDays`) the figure as it stands now is filed like any value. After that it is still filed, so the period is not left empty, but with a Value Note such as "Approximate: filed 4 days late, read as it stood on 17 Dec", and the run's report says so. Example: a monthly Metric for March is filled on 1 April with the pipeline as it was that morning; if n8n was off until 8 April, March gets the pipeline of 8 April, marked as approximate. Look for the note on the period's page.
+- **No gap is left, no value touched.** A period that already has a value is never sent again. A run that neither sends nor skips a Metric for a stated reason fails, so n8n shows it.
+- **Looking back.** The setting `lookback` (1 as shipped) lets a run also fill earlier empty periods, newest first. History further back is typed or [pasted](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet).
+- Deals dated before the quarter that are still open are in the pipeline when they stand open now. A deal without a close date counts nowhere in a closed figure.
 
 ## No value is not 0
 
@@ -43,11 +47,17 @@ A deal without an amount counts as 0, and the output says how many there were.
 
 ## Reruns
 
-The template asks Ziffr which weeks already have a value and never sends such a week again, whether a person, an earlier run or another system sent it. So a rerun overwrites nothing, adds nothing and doubles nothing. To change a figure that is in, including one sent back at Approval, a person who submits the Metric records it (**Record a value**) and picks the week.
+The template asks Ziffr which periods already have a value and never sends such a period again, whether a person, an earlier run or another system sent it. So a rerun overwrites nothing, adds nothing and doubles nothing. To change a figure that is in, including one sent back at Approval, a person who submits the Metric records it (**Record a value**) and picks the period.
+
+One more thing to know: if Ziffr refused a batch, it keeps that answer under the batch's `Idempotency-Key` for 24 hours and gives the same refusal again even after you fixed the cause. The templates add a salt to the key, so a fixed batch goes through on the next run; if you send by hand, change the batch or wait 24 hours (**Check my setup** says so when the last call was refused).
 
 ## Each salesperson's own figures
 
-The node **Owners** holds one table, empty as shipped, in which a line maps a CRM owner to that person's Metrics:
+Give a salesperson's Metric a figure that names the person: `closed:owner=1234567` (their CRM user id). The first run lists the ids that have deals in its output, which is how you find one. Because a Feed Key sees every person's data, only an **Owner or Admin** can type a figure with `owner=` in it; a Metric Editor asks one of them. A figure for the whole team, such as `closed`, can be set by the Metric's owner or an Editor.
+
+Leave the team's Metric without a figure if your team figure is added up from the salespeople's Metrics, as in the Pack: that sum then counts only the salespeople with Metrics, so deals of owners with no Metric are not in it, and the run's output lists their ids. A team Metric with the figure `closed` adds up **all** deals.
+
+**The older way still works.** The node **Owners** holds a table, empty as shipped, in which a line maps a CRM owner to that person's Metrics by slug. A Metric that has no figure is looked up there:
 
 ```js
 const OWNERS = [
@@ -56,7 +66,7 @@ const OWNERS = [
 ];
 ```
 
-Use the slugs of your own Metrics (the last part of a Metric's address), such as those the Pack made for each salesperson. A figure you leave out is not sent. Leave a team slug empty if your team figure is added up from the salespeople's Metrics, as in the Pack: that sum counts only the salespeople with Metrics, so deals of owners with no line are not in it, and the run's output lists their ids. A team slug you do fill adds up **all** deals.
+The slug of a Metric is shown in its settings as **Name in Feeds and the API**, with a **Copy** button. A figure you leave out is not sent.
 
 One Feed fills at most 100 Metrics with these templates: with four figures each, the team and 24 salespeople. For more, import the template a second time with a second Feed.
 
@@ -118,12 +128,17 @@ Figure text is data: only digits for ids and listed names are allowed, and a tex
 
 ## Set up, the part in Ziffr
 
-1. Install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.
-2. **Connectors → Coming in → Feeds**: make a Feed, and a Feed Key with an end date within a year. Copy the key (shown once).
-3. On each Metric the template fills, add the Feed under **Who submits**. A person who stays a Submitter is still asked on Monday while the week has no value: take them off to stop that, and keep (or add) whoever should be able to correct a figure. **Fill from n8n** on a Metric makes the Feed a Submitter, does step 2 if you like, and hands you the file with your Ziffr address in it.
-4. In n8n, add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.
+The short path, which each CRM's page spells out with your own values in it:
 
-Then follow the CRM's page, press **Execute workflow** once on a Monday or Tuesday, compare the figures with your CRM, and activate the workflow.
+1. Install and set up the **Sales forecast** Pack, or make the Metrics yourself (a Metric of any period works). Their unit should be the currency the template adds up.
+2. **Connections, Coming in, Feeds, New Feed**: give the Feed a name, choose **An automation tool**, tick the Metrics it fills with a **Figure** each, and choose **How often it runs**. **Create a key now and show it once**, and copy it: Ziffr shows it only once.
+3. Download the n8n file. It already holds your Ziffr address, the schedule and an empty credential called **Ziffr Feed Key: ** and your Feed's name. Nothing secret is in it.
+4. In n8n import the file, open that one credential and paste your Feed Key after `Bearer `, once. Connect the CRM (its login or token, as its page says), press **Execute workflow**, and switch the workflow on. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.
+5. Back in Ziffr press **Check my setup** under the Feed. It lists every Metric as ready or says what to open and change; paste the whole Feed Key into its field if you are not sure the key in n8n is the right one. The Feed's last call then shows `changed`.
+
+Later, to add a Metric, nobody opens n8n: add the Feed under the Metric's **Who submits**, type its figure, and the next run files it. Only when you change the schedule do you download the file again.
+
+Then follow the CRM's page, compare the first figures with your CRM's own report, and activate the workflow.
 
 ## What n8n keeps
 
@@ -134,16 +149,16 @@ By default n8n may save each run with everything its nodes received, and whoever
 
 ## What happens in Ziffr
 
-- A Feed is never asked for a value. If the week's value is still missing after the Due Date, the Pack's Workflow tells the Metric's owner and names the Feed.
-- The first value for the week that just ended is an [Import](../../GLOSSARY.md): it is recorded **without the Unusual Value check**, so the Pack's 25 % mark does not apply to it.
+- A Feed is never asked for a value. If the period's value is still missing after the Due Date, the Pack's Workflow tells the Metric's owner and names the Feed.
+- The first value for the period that just ended is an [Import](../../GLOSSARY.md): it is recorded **without the Unusual Value check**, so the Pack's 25 % mark does not apply to it.
 - Under a Workflow whose Approver approves **every value**, as in the Pack, it still waits for that approval.
-- A locked week takes no value: it goes to the Metric's owner as a proposed Correction.
+- A locked period takes no value: it goes to the Metric's owner as a proposed Correction.
 - A value Ziffr refuses fails the run, so n8n shows it.
 
 ## Limits of all five
 
 - **Read only.** The templates never write to the CRM.
-- **Past weeks are not filled.** For history, type or [paste](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet) it.
+- **Only recent periods are filled.** A run takes the last ended period (and, with `lookback`, a few earlier ones). For history, type or [paste](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet) it.
 - **All pipelines count together.** To count one, add a filter to the read nodes in n8n.
 - **Look at the first run's figures yourself** and compare them with the CRM's own report. A permission that hides some deals gives a sum that is too low, and nothing can tell.
 - **CRMs change their APIs.** If a read is refused, import the template again from this repository or report it.
