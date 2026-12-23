@@ -1290,6 +1290,14 @@ _Avoid_: Deck email, emailed share, send-out
 An address one person said a spoken yes is enough for, for Deck Mails in one Workspace. Added only by the tick "Next time, a spoken yes is enough for this address" on that person's own Send screen, never by an assistant or key; the person sees and removes them in Ziffr. Exactly that address, and no other spelling of it. Not a Contact and not a Submitter.
 _Avoid_: Whitelist, allowlist, trusted recipient, saved contact
 
+**Assistant Proposal** (proposed, spec 0134):
+One exact change an assistant has prepared through the MCP Server and Ziffr has written out for reading aloud: creating a Workspace, inviting someone or sending a Figures Message. It does nothing until the same connection confirms it with its one-time id, within 10 minutes, after the person's spoken yes. Ziffr cannot check that yes, so the connection needs a permission the person ticked, and limits, a notice and undo apply. One is open per connection and it runs at most once. Not a Share Proposal, which can also be confirmed in Ziffr, nor a Chat Proposal, which Ask Ziffr makes in a chat app.
+_Avoid_: Command, voice command, pending action
+
+**Figures Message** (proposed, spec 0134):
+The figures of up to 10 Metrics, one period each, that a person has Ziffr send to one other person, in Ziffr's fixed words. Someone in the Workspace gets only Metrics they may see, by their Delivery Preference; an address outside gets only Metrics the sender owns, by email. The values are read when it leaves. Not a Deck Mail, which carries a file, and not a Share, which gives access.
+_Avoid_: Report, digest, figures mail
+
 **Print Pass**:
 What lets the optional PDF service open the printed slides of one Deck as one person, once, for under a minute. It is bound to the person, the Workspace and the deck, and gives no sign-in and nothing else: what the slides show is checked again when they are opened. Nobody sees or keeps one. Not an Access Key and not a View Link.
 _Avoid_: Render token, print token, magic link
