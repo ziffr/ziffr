@@ -1556,7 +1556,7 @@ The workspace's live Feeds by id and name, to name one as a Submitter. Not /feed
 
 `POST /feeds` · scope `feeds:write`
 
-Makes a Feed (an intake point that sends values with its own Feed Key), owned by the key's creator, as in Settings: only for a program's key whose creator is an Owner or Admin; never for an assistant. The Feed has NO key: a key cannot make keys, so a person makes its Feed Key in Ziffr, on the Team page. The answer says so. The Audit Log records it.
+Makes a Feed (an intake point that sends values with its own Feed Key), owned by the key's creator, as in Settings: only for a program's key whose creator is an Owner or Admin; never for an assistant. The Feed has NO key: a key cannot make keys, so a person makes its Feed Key in Ziffr, under Connections → Coming in → Feeds. The answer says so. The Audit Log records it.
 
 **Body** (JSON)
 

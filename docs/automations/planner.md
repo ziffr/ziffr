@@ -1,55 +1,70 @@
 # Planner (Automation Template)
 
-Two n8n workflows that keep Planner in step with the Tasks given in Ziffr. They are an [Automation Template](../../GLOSSARY.md): files in this repository that you import into your own n8n. Ziffr never runs them and never holds your Planner account. Ziffr does not support Planner; if Planner changes something and a template breaks, it is fixed by a pull request. The messages and the endpoint they use are in the [Webhooks guide](../guides/webhooks.md).
+Here you can have the Tasks given to you in Ziffr appear in Planner, and have a tick or a reply in Planner come back to Ziffr. Use it when you plan your day in Planner and do not want to check a second list.
 
-**Tried against a real n8n and Planner:** not yet — owner to try.
+This is an [Automation Template](../../GLOSSARY.md): two n8n workflow files that you import into your own n8n. Ziffr never runs them and never holds your Planner account. Ziffr does not support Planner itself; if Planner changes something and a template breaks, it is fixed by a pull request. The messages and the endpoint the workflows use are in the [Webhooks guide](../guides/webhooks.md).
+
+**Tried against a real n8n and Planner:** not yet tried against a real account.
 
 | File | Direction | What it does |
 |---|---|---|
-| [`planner-from-ziffr.json`](planner-from-ziffr.json) | Ziffr to Planner | A Task given to someone becomes a task; changes to its text or due date follow; a Task done in Ziffr is ticked off. |
-| [`planner-to-ziffr.json`](planner-to-ziffr.json) | Planner to Ziffr | Completing a task (100 %) marks the Task done, setting it back reopens the Task, and a line `Reply: …` after the line that ends with `write "Reply: your text" below this line.` in the task's notes becomes a message in the Thread. |
+| [`planner-from-ziffr.json`](planner-from-ziffr.json) | Ziffr to Planner | A Task given to you becomes a task; changes to its text or due date follow; a Task done in Ziffr is ticked off. |
+| [`planner-to-ziffr.json`](planner-to-ziffr.json) | Planner to Ziffr | Setting a task to 100 % marks the Task done, setting it back reopens it, and a `Reply:` line in the task's notes becomes a message in the Thread. |
 
-Import one or both: each works alone, but without the first, tasks have no ref in their notes (the task's description) and the second has nothing to report.
+You can use one file or both. Without the first, tasks carry no ref, so the second has nothing to report.
 
-## Set up
+## Set up the two workflows
 
-1. In Ziffr, **Connectors → Going out → Webhooks**: add a Webhook with the events `action.created`, `action.updated` and `action.done`. Copy its **id** and its **secret** (shown once). The address comes in step 5. For your own tasks, make it a **Personal Webhook** (**You → Your Webhooks**, hearing the tasks and questions given to you or asked by you): a Workspace Webhook sends the tasks of a Metric not shared with Everyone bare. The rest of this guide is the same for both, and **assigneeEmail** is your own Ziffr address.
-2. In n8n, import both files (**Workflows → Import from file**).
-3. In each workflow open the **Settings** node and fill in your Ziffr address, the Webhook's id and secret, and the id of the plan and of the bucket new tasks go into (Microsoft Graph: `GET /me/planner/plans`, `GET /planner/plans/{id}/buckets`).
-4. Add a credential **OAuth2 API** in n8n for Microsoft Graph (the Microsoft identity platform, scope `https://graph.microsoft.com/Tasks.ReadWrite offline_access`) and choose it in the HTTP Request nodes.
-5. In *Ziffr to Planner*, replace the Webhook path with a long random string, activate the workflow, and put its **production URL** into the Webhook in Ziffr. Use **Send test event**: the log shows `200`.
-6. Activate *Planner to Ziffr*.
+You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin. A self-hosted n8n also needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, so that the workflows can check and sign messages.
 
-The secret sits in the Settings node of your n8n, so only people who may edit workflows there can read it. On a self-hosted n8n the Code nodes need `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
+1. In n8n, import both files (**Workflows → Import from file**).
+2. Find the ids of the plan and of the bucket for new tasks with Microsoft Graph: `GET /me/planner/plans` and `GET /planner/plans/{id}/buckets`.
+3. Add an **OAuth2 API** credential for Microsoft Graph (Microsoft identity platform, scope `https://graph.microsoft.com/Tasks.ReadWrite offline_access`) and choose it in the HTTP Request nodes.
+4. In the *Ziffr to Planner* workflow, open **Ziffr event** and replace the path with a long random text. Turn the workflow on (**Publish**, called **Activate** in older n8n) and copy its **production URL**.
+5. In Ziffr, open **Connections → Going out → Webhooks**. Under **New Webhook**, fill in **Name** and **Address (https)** with that URL. Under **Events it gets**, tick **A task or question is given**, **A task or question changes** and **A task is done or closed**. Press **Add Webhook**.
+6. Copy the **Webhook secret** (shown only once), press **I have copied it**, and copy the **Webhook id** from the Webhook's row.
+7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret, your own Ziffr email address as **assigneeEmail** and the ids from step 2.
+8. In Ziffr press **Send test event** on the Webhook. The Webhook's log shows `200`.
+9. Turn on the *Planner to Ziffr* workflow.
 
-## What the workflows do
+You now have both directions running. New Tasks arrive within about five minutes, and so do your ticks and replies.
 
-The task's notes (the task's description) holds what Ziffr says about it: the Metric and period, the value and Target, the last values, the latest comment in its Thread, who asked, the Due Date and the Workspace, then the link and, last, the ref with where to write a reply. A redacted message has only the last two.
+**Only for your own Tasks.** If you want only what concerns you, add the Webhook under **Your settings → Webhooks** instead, with the same events. It hears the tasks and questions given to you or asked by you. An Owner or Admin must allow personal Webhooks first. A Workspace Webhook sends a Task on a Metric that not everyone may see with no text at all.
 
-**Heading and text.** A Task whose text is one line of at most 100 characters is headed by that text. A longer or many-lined one is headed by its Metric and period (without a Metric, its first line, cut), and the whole text comes first in the notes, line by line, above what Ziffr says about it. The value is followed by the day it was last recorded. A `Reply:` line that is part of the Task's text is not sent back.
+## Work on a Task
 
-Ziffr to Planner: the Webhook node keeps the **raw body**; a Code node checks the signature and the five-minute window, drops a delivery it has handled (the message `id` in the signed body, one day; the `X-Ziffr-Delivery` header carries the same value but is not signed), an event older than the last it saw for that ref (`updated_at`), and an event this Webhook reported itself (`source.webhook_id`). It then answers `200` at once, so Ziffr does not wait for Planner. A Planner task keeps its text in a separate *details* object, so a new task takes three calls (create, read the details, write the notes) and an update reads the task first for the `If-Match` value Planner demands. The ref leads the title, `[ZIF-12] Send the report`, and also the first line of the notes; a task is read only when **both** name the same ref. A first event looks the plan up for a task with exactly the title it would write before creating one.
+Example: in the Northwind Workspace a Task "Check the late deliveries" is given to you on the Metric Average delivery time.
 
-Planner to Ziffr: every five minutes the plan is read, and for each task with a ref the workflow compares its state with what Ziffr was last told, and signs and sends `done`, `reopen` or `reply`. An answer of `200` (even `changed: false`) or `409` is written down, so it is not sent again; anything else is tried again next time.
+1. Within about five minutes a task with that heading appears in your plan. The notes shows the Metric and period, the value (with the day it was last recorded) and Target, the last values, the latest comment in the Thread, who asked, the Due Date and the Workspace. It ends with a link to Ziffr and the line with the ref that says where to write a reply.
+2. To answer, add a line under the line that ends with `write "Reply: your text" below this line.`, for example `Reply: Two orders were held at customs`. It appears in the Task's Thread in Ziffr, marked as coming through the Webhook.
+3. Set the task to 100 % (**Completed**) in Planner. Ziffr marks the Task done.
 
-## Limits
+The heading is the Task's text if it is one line of at most 100 characters. Otherwise it is the Metric and period (or the first line, cut short), and the full text comes first in the notes. A `Reply:` line that is part of the Task's own text is not sent back.
 
-- **Up to five minutes** out of Ziffr: messages are sent by the deliveries job, so a new or changed Task may take that long to arrive.
-- **Tasks only.** A Question is ignored: it is answered in Ziffr. A redacted message (a Metric not shared with Everyone) becomes a task titled "A Ziffr task for you (ZIF-12)" with a link, and nothing else.
-- **One person's list.** The workflow takes only Tasks whose assignee email is the one in **assigneeEmail** (Settings); with none filled in it takes nothing. The Webhook is sent every Action of the Workspace, and without this a task of someone else would land in this list and could be ticked off in their name. For several people, import the pair once per person and list, each with their own address.
-- **Five minutes** until a change in Planner reaches Ziffr (Planner is read, not pushed). The workflow looks at the plan's tasks whose title starts with a ref, the newest 40.
-- **Replies are one line.** Below the line that ends with `write "Reply: your text" below this line.` that the workflow writes, `Reply:` followed by text in the notes (the task's description), up to 1,000 characters; a changed line is sent again as a new message.
-- **Memory is n8n's static data**, which holds only while the workflow is active. The worst case after losing it is a `done` sent twice, which Ziffr takes as `changed: false`.
-- **Ziffr allows 60 requests a minute** per Webhook; a run sends at most 30.
-- Editing the title or the due date in Planner does not change it in Ziffr. Ziffr's rules win: a Task Ziffr closed itself cannot be reopened from here, and the answer `409` is written down.
-- **Notes (the task's description) are written safely.** Every value Ziffr sends (the Task's text line by line) has line breaks and other control characters stripped before it goes into the notes (the task's description), and only a `Reply:` line **after** the last line Ziffr wrote is read, so no name can forge a reply.
-- **A task speaks only for its own Action.** Ticks and replies name the Action by the task's id (the link made when it was created), never by a ref written in a task, so someone who can edit the plan cannot act on other Actions by typing a ref.
-- **The secret is in n8n's saved runs.** The Settings node's output is stored with each execution. In the workflow's settings, set **Save successful production executions** to *Do not save* (and failed ones too, if you can spare them), and keep who may open executions small.
-- If Planner changes its API and a template breaks, it is fixed by a pull request; Ziffr does not support Planner.
-- **Not assigned.** A new task lands in the bucket unassigned; Planner needs a person's directory id for that, which the workflow does not look up.
-- **Titles carry the ref.** `[ZIF-12]` at the start of the title is how the workflow finds its tasks again; keep it when you rename a task.
-- **A plan, not a list.** A Planner task needs a plan and a bucket, so it is not "my list" as in To Do: everyone in the plan sees it.
-- **Everyone in the plan speaks for the assignee.** The workflow cannot tell who in Planner ticked a task or wrote a `Reply:` line, so anyone who can edit the plan can mark a Task done or add a Thread message as the person it was given to, shown in Ziffr as "via" the Webhook. Use a plan that only that person (and people you trust) can edit.
-- **An existing task is taken as the workflow's own only if it ends as the workflow would have written it** (its last two lines: the link and the ref line, and in Planner the same title), so a task someone else made with just a ref in it is not. A task made by the earlier template has the old text and is taken only if that text is unchanged. Numbers or a comment that changed in the meantime do not make a second task.
-- **A step that fails after Ziffr was answered is not tried again.** The workflow answers `200` first so Ziffr does not wait for Planner; if Planner then refuses (a busy moment, a concurrent edit), that change is lost, and the next change to the Task brings the task up to date.
-- Ids from Ziffr are checked for their shape before they go into a request address.
+## What the workflows check
+
+- A message from Ziffr must have a correct signature and be at most five minutes old. A repeated message, one older than the last seen for that Task, and a change that your own tick or reply caused are dropped.
+- Before it makes a Planner task, the workflow looks in the plan for one it already wrote, so a retry does not make a second one. It takes an existing task as its own only if it ends with the two lines the workflow writes (the link and the ref) and has the same title. A task where someone else only typed the ref does not count. A changed number or comment does not cause a second task.
+- Line breaks and other control characters are removed from everything Ziffr sends, and only a `Reply:` line below the last line Ziffr wrote is read. No name can fake a reply.
+- A tick or reply that Ziffr accepted, or refused because the first change wins, is not sent again. After any other answer it is tried again at the next run.
+- The workflow answers Ziffr before it calls Planner, so that Ziffr does not wait. If Planner then refuses a change (busy, or edited at the same moment), it is not tried again. The next change to the Task brings the task up to date.
+
+## Rules and limits
+
+- **Tasks only.** Questions are answered in Ziffr. A Task on a Metric that not everyone may see arrives from a Workspace Webhook as "A Ziffr task for you (ZIF-12)" with a link and nothing else.
+- **One person's list.** Only Tasks whose assignee email is the one in **assigneeEmail** (Settings) are taken; if it is empty, nothing is. For several people, import the pair once for each person.
+- **Five minutes** each way. Planner is read every five minutes; messages from Ziffr are sent on a schedule.
+- **The newest 40 tasks** of the plan whose title starts with a ref are read.
+- **Replies are one line** of up to 1,000 characters. A changed line is sent again as a new message.
+- **Editing** the title or date in Planner does not change it in Ziffr. A Task that Ziffr closed itself cannot be reopened from Planner.
+- **Anyone who can edit the plan speaks for you.** Their tick or `Reply:` line counts as yours. Use a plan that only you, and people you trust, can edit.
+- A tick or reply can only act on the Task it belongs to; typing a ref into another one does nothing.
+- Ziffr allows 60 requests a minute for each Webhook; a run sends at most 30.
+- The workflows keep what they sent in n8n's static data. It is saved only while a workflow is on, and deleting the workflow loses it. If that memory is lost, a "done" may be sent twice, which Ziffr ignores.
+- **Keep the secret private.** It sits in the Settings node, where people who may edit your n8n workflows can read it, and in n8n's saved runs. In the workflow settings set **Save successful production executions** to *Do not save* (and failed ones too, if you can), and keep the number of people who can open executions small.
+- **The title starts with the ref**, for example `[ZIF-12] Send the report`, and the first line of the notes names it too. Keep both when you rename a task: a task is read only when both name the same ref.
+- New tasks are not assigned to anyone, and everyone in the plan sees them.
+
+## Related
+
+- [Webhooks guide](../guides/webhooks.md)

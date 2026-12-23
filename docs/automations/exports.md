@@ -1,24 +1,35 @@
 # Fetch a Scheduled Export with n8n
 
-The workflow [`exports-from-ziffr.json`](exports-from-ziffr.json) waits for the `export.ready` message of a [Scheduled Export](../guides/scheduled-exports.md), fetches the run's files with an Access Key, checks each one against its SHA-256 and hands them to your own step. It has not been tried against a real account: run it once by hand and look at what arrives.
+Here you can have the files of a [Scheduled Export](../guides/scheduled-exports.md) arrive in your own n8n as soon as they are ready. Use it when you load your numbers into a database or another tool and do not want to download them by hand.
 
-## Set up
+The workflow [`exports-from-ziffr.json`](exports-from-ziffr.json) waits for the message that a run is ready, fetches its files with an Access Key, checks each one against its SHA-256 and hands them to your own step. It has not been tried against a real account: run it once and look at what arrives.
 
-1. In Ziffr, under **Settings → Webhooks**, add a Webhook with the events **An export is ready** and **An export failed**. Keep its signing secret.
-2. Under **Connections → Going out → Scheduled Exports**, open the export, choose that Webhook and save. The page shows the export's id.
-3. Under **Settings → Access Keys**, create a key of the kind **Fetch a Scheduled Export** for this export. It can fetch this export and nothing else.
-4. In n8n, import the file. Fill in the **Settings** node (your Ziffr address, the signing secret, the export's id).
-5. Add a **Header Auth** credential to **List runs** and **Fetch file**: name `Authorization`, the value is the word `Bearer`, a space and the key.
-6. Replace the path of **Ziffr event** with a long random string, activate the workflow and put its production URL into the Webhook.
-7. Put your own steps after **Your step: load the files** and, if you want to be told of a failed run, after **Your step: a run failed**.
+## Set up the workflow
 
-A self-hosted n8n needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
+You must be an Owner or Admin in Ziffr. Your n8n needs an `https` address that Ziffr can reach, and a self-hosted one needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
+
+1. In Ziffr, make the export under **Connections → Going out → Scheduled Exports** (for example "Warehouse", CSV, every day at 06:00), if you have none. The page shows the export's id.
+2. In n8n, import the file. In **Ziffr event** replace the path with a long random text, turn the workflow on (**Publish**, or **Activate**) and copy its production URL.
+3. In Ziffr, open **Connections → Going out → Webhooks**. Add a Webhook with that address and tick the events **An export is ready** and **An export failed**. Press **Add Webhook**, copy the **Webhook secret** (shown once) and press **I have copied it**.
+4. Back on the export, choose this Webhook under **Webhook** and press **Save**.
+5. In **Your settings → Access Keys**, create a key: tick **Fetch a Scheduled Export**, pick the export under **Which Scheduled Export**, set **Until** and press **Create key**. It can fetch this export and nothing else.
+6. In n8n, fill in the **Settings** node: your Ziffr address, the Webhook secret and the export's id.
+7. Add a **Header Auth** credential to **List runs** and **Fetch file**: name `Authorization`, value `Bearer`, a space and the key.
+8. Open **Fetch file**, choose **Options → Add option → Batching**, and set **Items per Batch** to `1` and **Batch Interval** to `500` milliseconds. A key fetches at most 2 files at once, and without this the run stops with "too many requests".
+9. Put your own steps after **Your step: load the files** and, to hear of a failed run, after **Your step: a run failed**.
+
+To try it, press **Run now** on the export. The files arrive as `run-1-values.csv`, `run-1-metrics.csv` and `run-1-manifest.json` (CSV format).
 
 ## What it does
 
-- Refuses a message whose signature does not match or is older than five minutes.
-- Takes only messages of the export named in Settings. The addresses it calls are built from Settings, never from the message.
-- Remembers the newest run it fetched, so a message that never arrived is caught up with the next one, and a repeated message fetches nothing. The memory lasts while the workflow is active.
-- Each file arrives as `run-<number>-<name>`. A file that does not match its checksum stops the execution.
+- Refuses a message whose signature does not match or that is older than five minutes.
+- Takes only messages of the export named in Settings. It builds the addresses it calls from Settings, never from the message.
+- Remembers the newest run it fetched. A message that never arrived is caught up with the next one, and a repeated message fetches nothing. This memory lasts while the workflow is on.
+- A file that does not match its checksum stops the execution.
 
-Ziffr keeps a run's files for a limited time (48 hours unless your Installation says otherwise). A run not fetched by then is gone, and Ziffr warns on the export's page.
+Ziffr keeps a run's files for 48 hours, unless your Installation says otherwise. A run not fetched by then is gone, and the export's page warns you.
+
+## Related
+
+- [Scheduled Exports](../guides/scheduled-exports.md)
+- [Webhooks](../guides/webhooks.md)

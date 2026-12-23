@@ -1,6 +1,8 @@
 # HubSpot to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that asks HubSpot once a month how many deals were won and how many contacts were created, and sends the two counts to Ziffr as values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it and never holds your HubSpot login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as a program written with `@ziffr/feed-kit`.
+This n8n workflow asks HubSpot once a month how many deals were won and how many contacts were created, and records both counts in Ziffr. Use it when those two numbers are all you need; for pipeline and forecast figures use [HubSpot forecast](hubspot-forecast-feed.md).
+
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it and never holds your HubSpot login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
 
 <!-- tried:start n8n/hubspot (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,20 +12,24 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`hubspot-feed.json`](hubspot-feed.json) | HubSpot to Ziffr | On the 1st of every month at 9 (UTC): asks Ziffr which months are filled, then HubSpot's search for the totals (read only), sends the two figures for the month that has just ended to the Feed endpoint, and fails the run if Ziffr refuses one. |
+| [`hubspot-feed.json`](hubspot-feed.json) | HubSpot to Ziffr | On the 1st of every month at 9 (UTC): asks Ziffr which months are filled, asks HubSpot's search for the two totals (read only), sends them for the month that has just ended, and fails the run if Ziffr refuses one. |
 
 ## The figures
 
-Both are for the **month that has just ended** (the run on 1 November sends the values for 1 October), so each Metric gets one value a month. A month that already has a value is not sent again, so a rerun or a manual run on another day never overwrites, adds to or doubles it, whatever the Metric's In-period Aggregation. Make the Metrics **monthly**; a Metric of another period refuses the value.
-
 | Figure | How it is counted |
 |---|---|
-| Deals won | Deals that are closed won (`hs_is_closed_won`) and whose close date is in that month. |
-| New contacts | Contacts whose create date is in that month. |
+| Deals won | Deals that are closed won (`hs_is_closed_won`) with a close date in that month. |
+| New contacts | Contacts created in that month. |
 
-Only HubSpot's own total comes back: the template asks for one record (only its id) and reads the count, so no name, email or amount is read into n8n, and nothing but the count is sent to Ziffr. The month is in UTC.
+Both are for the month that has just ended, in UTC: the run on 1 November sends the values for 1 October. Make the Metrics **monthly**; a Metric of another period refuses the value. A month that already has a value is never sent again, so a rerun does not double it.
+
+Only HubSpot's totals are read: the template asks for one record id and reads the count, so no name, email or amount reaches n8n.
+
+Northwind would point these at its Metrics `deals-closed` and `new-customers`, if those are monthly in its Workspace.
 
 ## Set up
+
+First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric. Then:
 
 <!-- steps:start n8n/hubspot (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -50,8 +56,12 @@ On the first run, watch for:
 
 ## Limits
 
-- **Two figures only.** For the value of deals, a pipeline or a team's own numbers, change the **Count** nodes' filters in n8n, or use a sheet.
-- **Past months are not filled.** Use the assistant text on a Metric ("Fill past periods with my assistant…") for the history.
-- **A refused value fails the run**, so n8n shows it as failed. Last month has no value yet, so it is an Import: it is recorded without the Unusual Value check. Look at the first run's numbers yourself.
-- **The private app can only read deals and contacts**, and its token stays in n8n. The Feed Key can write values for its Feed's Metrics and nothing else. Both are secrets: if one leaks, revoke it (HubSpot: the app's token; Ziffr: **Connectors → Coming in → Feeds**).
-- **HubSpot can change.** If its search API asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.
+- Two figures only. For deal value or a team's own numbers, change the filters in the **Count** nodes, or use a sheet.
+- Past months are not filled. On a Metric, **Fill past periods with my assistant…** gives you a text for the history.
+- A refused value fails the run. Last month had no value yet, so it is an Import without the Unusual Value check: look at the first numbers yourself.
+- The HubSpot private app can only read deals and contacts and its token stays in n8n. The Feed Key can only write values. If one leaks, revoke it (HubSpot: the app's token; Ziffr: **Connections**, **Coming in**, **Feeds**).
+- If HubSpot changes its search API, import the file again or fix the node.
+
+## Related
+
+[Feeds](../guides/feeds.md) · [HubSpot forecast](hubspot-forecast-feed.md) · [All Automation Templates](README.md)

@@ -73,10 +73,10 @@ Share, Who can see this and View Links open on top of one another with a **Back*
 | Fill in past periods | `apps/web/src/app/metrics/[slug]/fill-past.tsx` |
 | Snapshot menu dialogs | `snapshot-menu.tsx` |
 | Starter Kits: marketplace, manage, export | `apps/web/src/app/settings/starter-kits/` |
-| Gallery, Workflow templates, Themes, deck editor, design view dialogs | `app/gallery/screen.tsx`, `app/workflows/templates.tsx`, `app/themes/screen.tsx`, `app/decks/[id]/editor.tsx`, `views/design-view.tsx` |
+| Gallery, Workflow templates, Themes, deck editor, design view dialogs | `app/gallery/screen.tsx`, `app/workflows/templates.tsx`, `app/themes/screen.tsx`, `decks/slides/slide-editor.tsx`, `views/design-view.tsx` |
 | Assistant prompt | `apps/web/src/app/metrics/[slug]/assistant-prompt.tsx` |
 
-**Modal and stays one (confirmation):** `confirm-dialog.tsx`, `delete-metric.tsx`, `archive-metric.tsx`, `delete-deck.tsx`.
+**Modal and stays one (confirmation):** `confirm-dialog.tsx`, `delete-metrics.tsx`, `archive-metric.tsx`, `delete-deck.tsx`.
 
 **Neither:** the search window (`search-dialog.tsx`, a command palette over the page) and the Widget frame's dialogs in `widget-frame.tsx` are checked one by one when a ticket reaches them. The Preview of a template is not a panel; it is drawn inside one.
 

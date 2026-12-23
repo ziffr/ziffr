@@ -1,6 +1,8 @@
 # Salesforce sales forecast to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that follows the schedule of your [Feed](../guides/feeds.md) (every day at 9 as shipped), asks Ziffr which periods of its Metrics are still empty, asks Salesforce for opportunity totals (read only) and sends each Metric the figure it is given: **Closed**, **Pipeline**, **Commit**, **Best case**, or one salesperson's own. It fills a day, week, month, quarter or year Metric, each for its own period. It is an [Automation Template](automation-templates.md); the older settings still work as the fallback.
+With this n8n workflow, won opportunities, the open pipeline, commit and best case arrive in Ziffr from Salesforce without anyone typing them. It runs on your [Feed](../guides/feeds.md)'s schedule (every day at 9 as shipped) and fills the last ended day, week, month, quarter or year of each Metric.
+
+It is an [Automation Template](README.md): a file you import into your own n8n. It asks Salesforce for totals only (read only). Reruns, salespeople and late figures work as in [the CRM forecast templates](crm-forecast-feeds.md).
 
 <!-- tried:start n8n/salesforce-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -8,32 +10,11 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 <!-- tried:end -->
 
-**How far it was checked:** The queries are written for Salesforce's REST Query API (version 62.0), and the workflow's code is tested against made-up answers.
-
-| File | Direction | What it does |
-|---|---|---|
-| [`salesforce-forecast-feed.json`](salesforce-forecast-feed.json) | Salesforce to Ziffr | On the Feed's schedule: asks Ziffr which periods are empty, picks the figure of each Metric, runs up to two grouped queries (read only), and sends the values with a note where they are approximate. |
-
-## The figures
-
-Each Metric of the Feed says which figure it is (in Ziffr, on the Metric's Feed line). The figure text is lowercase, such as `closed` or `closed:owner=005000000000001aaa`.
-
-| Figure | Kind | What it adds up |
-|---|---|---|
-| `closed` | range | Won opportunities (`IsWon = true`) whose `CloseDate` lies in the Metric's own period, by `OwnerId`. |
-| `pipeline` | snapshot | Open opportunities (`IsClosed = false`) as they stand now, whatever their close date. |
-| `commit` | snapshot | Closed in the period, plus the open opportunities with the forecast category `Forecast`. |
-| `bestcase` | snapshot | As commit, plus the categories `BestCase` and `MostLikely`. |
-
-Each figure takes `:owner=<id>` for one salesperson: the User id (starting `005`, the 18-character form, in lower case: Salesforce's 15-character form tells upper from lower case, which the lower case of a figure text would lose, so it is never taken in a figure text; the 18-character form stays unique when lowercased. In the **Owners** table either form may stand: a 15-character id is made 18 characters long first). Without it, the figure is the team's. A snapshot of an ended period is filed late with a Value Note that says it is approximate; closed is exact, since it is read for the period's days.
-
-The figure text is data: an id with anything but letters and digits, a quote, a semicolon or an unknown figure is skipped with a reason and never reaches a query. Salesforce does the adding up: no opportunity and no name is read, only totals per owner and forecast category. The queries are `SELECT OwnerId, SUM(Amount), COUNT(Id), COUNT(Amount) ... GROUP BY OwnerId` and the same with `ForecastCategory`; a grouped query answers at once with at most 2,000 rows, and more stops the run. An opportunity without an amount counts as 0 and the note says how many. A category the template does not know stops the run. In an org with several currencies, Salesforce gives the totals in the org's default currency.
-
-Closed was "this quarter to date" in the earlier weekly form and is now the Metric's own period, and pipeline is every open opportunity; compare them before you switch a Pack's Metrics over.
-
-`CloseDate` is a date without a time, so your time zone decides only which period is meant.
+**How far it was checked:** the queries are written for Salesforce's REST Query API (version 62.0), and the workflow's code is tested against made-up answers.
 
 ## Set up
+
+Before the steps, [create the Feed in Ziffr](crm-forecast-feeds.md#set-up-the-part-in-ziffr) at [app.ziffr.net/connectors/coming-in/feeds](https://app.ziffr.net/connectors/coming-in/feeds) (you need to be a Workspace Owner or Admin). Where the steps say the **Sales forecast** Starter Kit, they mean the **Sales forecast** Starter Kit.
 
 <!-- steps:start n8n/salesforce-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -60,8 +41,55 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
+**About late figures:** the steps mention a note for a pipeline read late. A Feed you make with **New Feed** saves no Value Notes: the figure is filed as it stands, and only the run's output in n8n says it was late. See [When it runs](crm-forecast-feeds.md#when-it-runs-and-which-period-it-fills).
+
+**About "Closed this quarter":** `closed` counts only the deals won within the Metric's own period, so a weekly Metric gets one week's wins. See [The figures](crm-forecast-feeds.md#the-figures).
+
+Example: Northwind gives the weekly Metric "Pipeline value, North" the figure `pipeline:owner=005000000000001aaa` (the salesperson's User id in lower case) and the monthly Metric "Closed-won value" the figure `closed`. The first run in December sends November's won opportunities.
+
+## The figures
+
+Each Metric says which figure it is, on its Feed line in Ziffr (the field **Figure**), in lowercase.
+
+| Figure | What it adds up |
+|---|---|
+| `closed` | Won opportunities (`IsWon = true`) whose `CloseDate` lies in the Metric's own period, by `OwnerId`. Exact however late. |
+| `pipeline` | Open opportunities (`IsClosed = false`) as they stand now, whatever their close date. |
+| `commit` | Closed in the period, plus the open opportunities with the forecast category `Forecast`. |
+| `bestcase` | As commit, plus the categories `BestCase` and `MostLikely`. |
+
+Note the spelling `bestcase` (HubSpot's template takes `best-case`). `pipeline`, `commit` and `bestcase` include what is open at the time of the run; filed late, the run says they are approximate.
+
+**One salesperson:** add `:owner=<id>`, the User id that starts `005`, in the **18-character form, in lower case**. Salesforce's 15-character form tells upper from lower case, which a figure text cannot keep, so it is never taken in a figure; the 18-character form stays unique in lower case. In the **Owners** table either form may stand. Without `:owner=`, the figure is the team's.
+
+A figure that is not listed, or an id with anything but letters and digits, a quote or a semicolon, is skipped with a reason and never reaches a query.
+
+A Metric without a figure is looked up in the older settings and the **Owners** table.
+
+**Before you switch over from the older weekly form:** `closed` used to mean "this quarter to date" and is now the Metric's own period, and `pipeline` is every open opportunity. Compare the figures before you move the Starter Kit's Metrics.
+
+## How Salesforce is read
+
+| What | How |
+|---|---|
+| Totals | Salesforce does the adding up, by owner and forecast category: `SELECT OwnerId, SUM(Amount), COUNT(Id), COUNT(Amount) ... GROUP BY OwnerId`, and the same with `ForecastCategory`. No opportunity and no name is read. |
+| Size | A grouped query answers with at most 2,000 rows; more stops the run. |
+| No amount | The opportunity counts as 0 and the run says how many. |
+| Unknown category | Stops the run. |
+| Currency | In an org with several currencies, the totals come in the org's default currency. |
+| Close date | A date without a time, so your time zone only decides which period is meant. |
+
+| File | Direction | What it does |
+|---|---|---|
+| [`salesforce-forecast-feed.json`](salesforce-forecast-feed.json) | Salesforce to Ziffr | Asks Ziffr which periods are empty, picks the figure of each Metric, runs up to two grouped queries and sends the values. |
+
 ## Limits
 
 - Your org must have the **Forecast Category** field on opportunities, which Salesforce has as standard.
 - The org's fiscal year setting is not read: quarters follow your Ziffr Workspace's year start. Set it to the same month.
 - The login stays in n8n; revoke it in Salesforce if it leaks.
+
+## Related
+
+- [What the CRM forecast templates have in common](crm-forecast-feeds.md)
+- [Feeds](../guides/feeds.md)
