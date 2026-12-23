@@ -30,7 +30,7 @@ const headers = [...new Set(items.slice(0, 50).flatMap((j) => Object.keys(j)))].
 if (headers.length > MAX_COLUMNS) throw new Error('The sheet has ' + headers.length + ' columns; this template reads at most ' + MAX_COLUMNS + '.');
 const slug = (t) => String(t ?? '').toLowerCase().replace(/ß/g, 'ss').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 // What a cell looks like, never what it says: letters become a, digits 9. Survey answers must not reach run logs or notes.
-const shape = (v) => String(v).slice(0, 12).replace(/[A-Za-z\u00C0-\u024F]/g, 'a').replace(/[0-9]/g, '9');
+const shape = (v) => String(v).slice(0, 12).replace(/\p{L}|\p{M}/gu, 'a').replace(/\p{N}/gu, '9').replace(/[^a9 .,:;%()+\-\/]/gu, '?');
 const cell = (item, header) => { const v = item[header]; return v === undefined || v === null ? '' : typeof v === 'number' ? v : String(v).trim().slice(0, MAX_CELL); };
 const periodHeader = headers.find((h) => h === periodColumn) ?? headers.find((h) => h.trim().toLowerCase() === periodColumn.toLowerCase()) ?? headers.find((h) => slug(h) === slug(periodColumn));
 if (periodHeader === undefined) throw new Error('Settings: periodColumn "' + periodColumn + '" is not a header of the sheet. The headers are: ' + headers.slice(0, 15).join(', ') + (headers.length > 15 ? ', and more' : '') + '. No figure was sent.');

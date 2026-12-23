@@ -198,6 +198,9 @@ describe("google-forms-feed.json: numbers written either way", () => {
     const r = await go([month("s", "sum:amount")], [{ Timestamp: "11/03/2026 10:00:00", Amount: "secret 42" }]);
     expect(r!.none).toContain("shaped like aaaaaa 99");
     expect(r!.none).not.toContain("secret");
+    const other = await go([month("s", "sum:amount")], [{ Timestamp: "11/03/2026 10:00:00", Amount: "Привет ٣ 你好" }]);
+    expect(other!.none).toContain("shaped like aaaaaa 9 aa");
+    expect(other!.none).not.toMatch(/Привет|你好|٣/);
   });
 
   it("refuses a setting it does not know", async () => {
