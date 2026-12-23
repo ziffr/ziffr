@@ -25,7 +25,6 @@ const MOST = 400;
 const ID = /^[A-Za-z0-9_-]{20,100}$/;
 const EXCEL_ID = /^[A-Za-z0-9!_.-]{4,200}$/;
 const TABLE = /^[A-Za-z_][A-Za-z0-9_.]{0,254}$/;
-// eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 /** The Google Sheets id in a pasted link (`https://docs.google.com/spreadsheets/d/<id>/edit#gid=0`) or an id typed as it is. */

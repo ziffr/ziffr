@@ -1,7 +1,7 @@
 // Getting an n8n template for a Feed against the real database (spec 0043, ticket 5; GLOSSARY: Automation Template, Feed,
 // Feed Key): only Owners and Admins, the file with this Ziffr's address and no key in it, the Feed made a Submitter of the
 // Metrics, a Feed Key made only when asked and shown once, everything named checked before anything is made.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { actorForSecret } from "./access-keys";
 import { Forbidden, type FeedActor } from "./actor";
 import { db } from "./db";
@@ -378,7 +378,7 @@ describe("where the numbers are (sheet and tab)", () => {
   it("refuses a link that is not a Google Sheet, a bad id, a tab that n8n would run as an expression, control characters, long text and fields it does not ask for, before anything is made", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
-    const bad = [
+    const bad: Record<string, string>[] = [
       { sheet: "https://evil.example.com/spreadsheets/d/" + ID },
       { sheet: "not a link" },
       { sheet: `${ID}/../x` },
