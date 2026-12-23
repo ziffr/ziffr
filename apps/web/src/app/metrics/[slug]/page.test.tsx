@@ -20,7 +20,9 @@ vi.mock("@ziffr/core/pinned-metrics", () => ({ isMetricPinned: async () => false
 vi.mock("server-only", () => ({}));
 // Modules the page's parts import make their database client as they load: an address nothing listens on, never called.
 vi.hoisted(() => Object.assign(process.env, { SUPABASE_URL: "http://localhost:1", SUPABASE_SERVICE_ROLE_KEY: "none" }));
+const getForecasts = vi.hoisted(() => vi.fn(async () => []));
 vi.mock("@/lib/data", () => ({
+  getForecasts, getForecastRows: async () => [],
   getAllSeries: async () => ({ metrics: [SEEN, UNSEEN, DERIVED], series: { "seen-input": points, "unseen-input": points, result: points }, targets: {}, condensed: {} }),
   getMetricSeries: async () => ({ metrics: [SEEN, UNSEEN, DERIVED], series: { "seen-input": points, "unseen-input": points, result: points }, targets: {}, condensed: {} }),
   getProfiles: async () => [], getYearStart: async () => 1, getToday: async () => "2026-03-15", getNumberStyle: async () => "1,234.5", getAttainmentMethod: async () => "ratio",
@@ -105,10 +107,12 @@ describe("the Metric page of a Metric the viewer may not see", () => {
   // Issue #3390: it answers as for a Metric that does not exist, with no name and no hint that it is there.
   const open = (slug: string, tab?: string) => MetricPage({ params: Promise.resolve({ slug }), searchParams: Promise.resolve({ tab }) }).then(() => null, (e: unknown) => e as { digest?: string; message?: string });
   it.each([undefined, "targets", "history", "settings"])("is not found like a missing one (%s tab)", async (tab) => {
+    getForecasts.mockClear();
     const unseen = await open("unseen-input", tab);
     const missing = await open("no-such-metric", tab);
     expect(unseen?.digest).toMatch(/404|NOT_FOUND/);
     expect(unseen?.digest).toBe(missing?.digest);
     expect(JSON.stringify(unseen)).not.toMatch(/Payroll/);
+    expect(getForecasts).not.toHaveBeenCalled();
   });
 });

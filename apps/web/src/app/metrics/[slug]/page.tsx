@@ -157,7 +157,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const asked: Tab = TABS.some((t) => t.id === sp.tab) ? (sp.tab as Tab) : "overview";
     // The acting person is read with the rest: it only names who asks, and every read below still checks what they may see.
   // Only the Analysis tab sets this Metric against the others; every other tab reads this one's values and inputs only.
-  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor, given] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor(), getForecasts(slug)]);
+  const [{ metrics, series, targets: aimedTargets, condensed }, people, viewer, demo, yearStart, numberStyle, attainmentMethod, today, actor] = await Promise.all([getMetricSeries(slug), getProfiles(), viewerId(), isDemo(), getYearStart(), getNumberStyle(), getAttainmentMethod(), getToday(), currentActor()]);
   // Where visitors may change the demo (spec 0051) a Metric is archived and brought back there too; the core refuses the seed's own.
   const demoChangesP = demo ? visitorsMayChangeDemo() : Promise.resolve(false);
   const metric = metrics.find((m) => m.slug === slug);
@@ -203,7 +203,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
   const once = readingOnce();
   // Only Description shows the Feeds, the currency and what is asked next.
-  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }] = await once(() => Promise.all([
+  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
@@ -223,6 +223,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     demoChangesP,
     // The Settings tab's own reads: the Feeds, the currency, the stand-ins and where each next Prompt goes.
     settingsReads(actor, metric.id, tab === "settings"),
+    // Read only after the refusal above: forecasts are never asked for on behalf of someone who does not see the Metric.
+    getForecasts(slug),
   ]));
   // A Rating is checked in on with a Step (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing.
   const recordOffer: RecordOffer | null = record && metric.kind === "rating"
