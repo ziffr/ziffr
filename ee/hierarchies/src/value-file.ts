@@ -93,7 +93,8 @@ async function resolve(actor: Actor, input: unknown) {
   const [yearStart, reading] = await Promise.all([yearStartOf(me.ws), answerReadingOf(me.ws)]);
   const itemsByName = new Map<string, string[]>();
   for (const [id, name] of names) itemsByName.set(otherNameKey(name), [...(itemsByName.get(otherNameKey(name)) ?? []), id]);
-  const numberByName = new Map(numbers.map((n) => [otherNameKey(n.name), n]));
+  // Only numbers the person sees a cell of: a guessed name of a hidden one is answered like one that does not exist.
+  const numberByName = new Map(numbers.filter((n) => me.admin || cells.some((c) => c.hierarchy_number_id === n.id)).map((n) => [otherNameKey(n.name), n]));
   const cellOf = new Map(cells.map((c) => [`${c.hierarchy_item_id} ${c.hierarchy_number_id}`, c]));
 
   const refused: ValueFileRow[] = [];
@@ -113,7 +114,7 @@ async function resolve(actor: Actor, input: unknown) {
     const n = numberByName.get(otherNameKey(number));
     if (!id.length) no(`There is no item called "${item}" in this Hierarchy, or you may not see it.`);
     else if (id.length > 1) no(`More than one item is called "${item}".`);
-    else if (!n) no(`"${number}" is not a number of this Hierarchy.`);
+    else if (!n) no(`"${number}" is not a number of this Hierarchy, or you may not see it.`);
     else if (!cellOf.has(`${id[0]} ${n.id}`)) no(`${item} takes no ${n.name}, or you may not see it.`);
     else if ([period, value].some((c) => BREAKS.test(c))) no("A cell of this row holds a quote or a line break.");
     else if (!readPeriodCell(period, { today, yearStart, ...reading })) no(`"${period}" is not a period. Write it like 2026-03, Q1 2026 or 2026-03-02.`);

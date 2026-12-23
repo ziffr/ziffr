@@ -754,7 +754,8 @@ export type HierarchyRow = {
   id: string;
   name: string;
   has_below: boolean;
-  added_up: { value: number | null; count_in: number; count_of: number; updating: boolean } | null;
+  /** `count_in` is null while the figure is being worked out (`updating`). */
+  added_up: { value: number | null; count_in: number | null; count_of: number; updating: boolean } | null;
   own: number | null;
   /** The slug of the Metric that holds this item's own figure; null where you may not see it or it takes none. */
   metric: string | null;

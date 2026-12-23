@@ -404,7 +404,7 @@ const hierarchyRow = z.object({
   has_below: z.boolean().describe("You may see at least one item directly below."),
   added_up: z.object({
     value: z.number().nullable(),
-    count_in: z.number().int().describe("How many of the parts have a figure."),
+    count_in: z.number().int().nullable().describe("How many of the parts have a figure; null while the figure is still being worked out."),
     count_of: z.number().int(),
     updating: z.boolean().describe("The figure is still being worked out."),
   }).nullable().describe("What is added up from below; null where nothing is below, the number is not added up, or you may not see every part."),

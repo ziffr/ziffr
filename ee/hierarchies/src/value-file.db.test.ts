@@ -71,4 +71,16 @@ describe("the value file", () => {
     const results = await submitFeedObservations(actor, slugs.map((metric) => ({ metric, value: 7, period: "2026-03-01" })));
     expect(results.map((r) => r.status)).toEqual(["recorded", "recorded"]);
   });
+
+  it("answers a number the person sees no cell of like one that does not exist", async () => {
+    await attachNumber(owner, { hierarchyId: hierarchy, name: "Margin", rule: "added_up", period: "month" });
+    const seller = ws.actor(await ws.person("member"), "member");
+    const germany = (await cell("Germany")).id;
+    await db().from("metrics").update({ owner_id: seller.personId }).eq("id", germany).throwOnError();
+    await ws.token(germany, seller.personId!);
+    const file = csv("Germany,Margin,2026-03,1", "Germany,Nonsense,2026-03,1", "Germany,Revenue,2026-03,1");
+    const p = await previewValueFile(seller, { hierarchyId: hierarchy, file });
+    expect(p.rows.slice(0, 2).map((r) => r.detail)).toEqual(["Margin", "Nonsense"].map((n) => `"${n}" is not a number of this Hierarchy, or you may not see it.`));
+    expect(p.rows[2].outcome).not.toBe("refused");
+  });
 });
