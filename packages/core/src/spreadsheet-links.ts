@@ -8,7 +8,7 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
-import { textCell, valueCell } from "./csv-cells";
+import { storedValueCell, textCell } from "./csv-cells";
 import { db } from "./db";
 import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { assertNotMadeUp } from "./made-up-person";
@@ -195,7 +195,9 @@ async function spreadsheetCsv(workspaceId: string, personId: string, picked: num
       const spans = condensed[m.id] ?? [];
       const rows: Line[] = (series[m.slug] ?? []).filter((p) => !inCondensed(spans, p.period)).map((p) => {
         const s = stateOf.get(p.period);
-        return { start: p.period, period: m.period, value: p.value, status: valueStateWords(waiting.has(p.period) ? "approval" : s?.state, s?.so_far) };
+        // A Total is added up here: 15 digits drop the binary noise (0.1 + 0.2). A stored value is served as it is.
+        const value = m.formula ? Number(p.value.toPrecision(15)) : p.value;
+        return { start: p.period, period: m.period, value, status: valueStateWords(waiting.has(p.period) ? "approval" : s?.state, s?.so_far) };
       });
       for (const c of spans) {
         const value = valueOfParts(m.aggregation, [partOfCondensed(c)], c.of);
@@ -204,7 +206,7 @@ async function spreadsheetCsv(workspaceId: string, personId: string, picked: num
       }
       rows.sort((a, b) => a.start.localeCompare(b.start));
       for (const r of rows.slice(-SPREADSHEET_PERIODS)) {
-        lines.push([textCell(m.name), textCell(m.unit ?? ""), r.period, r.start.slice(0, 10), valueCell(r.value, m.decimals), r.status].join(","));
+        lines.push([textCell(m.name), textCell(m.unit ?? ""), r.period, r.start.slice(0, 10), storedValueCell(r.value), r.status].join(","));
       }
     }
   }

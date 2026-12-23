@@ -214,6 +214,17 @@ describe("a sound file", () => {
   });
 });
 
+describe("a file that carries a Stage", () => {
+  it("gives the new Workspace the same label", async () => {
+    const { person, email } = await importer();
+    const [header, ...rest] = records(email);
+    const head = header as Extract<WorkspaceExportRecord, { kind: "header" }>;
+    const status = await run(person, [{ ...head, workspace: { ...head.workspace, stage: "test" } }, ...rest]);
+    expect(status).toMatchObject({ status: "done", problem: null });
+    expect((await db().from("workspaces").select("stage").eq("id", status.workspaceId!).single()).data?.stage).toBe("test");
+  });
+});
+
 describe("a file that names Font Sets", () => {
   it("applies the listed ones and leaves out any other key, without refusing the file", async () => {
     const { person, email } = await importer();
