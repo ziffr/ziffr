@@ -11,12 +11,13 @@ import { db } from "./db";
 import { deliver, deliverNotice } from "./deliveries";
 import { yearStartFor } from "./fiscal-year";
 import { formatValue } from "./format";
-import { periodLabel } from "./periods";
+import { periodEnd, periodLabel, type Span } from "./periods";
 import { mayDecide, chooseApprover, rangeForWrite, type SentBackBatch } from "./range-hold";
 import type { BreakdownInput, Recording } from "./record-value";
 import { cleanNote } from "./value-note-store";
 import { insertSealed, openOne, openRows, sealRow } from "./sealed-columns";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import { workspaceToday } from "./workspace-clock";
 import { numberStyleOf } from "./workspace-settings";
 import type { Metric, Observation } from "./types";
 
@@ -191,8 +192,10 @@ export async function recheckHeldForecasts(ws: string, metricId: number): Promis
 }
 
 /** Holds every standing forecast nobody approved that lies outside the Allowed range as it is now (the nightly pass: the
- * range changed, or a judging failed). A failure for one Metric never stops the others. */
-export async function holdOutsideRange(ws: string): Promise<void> {
+ * range changed, or a judging failed). Only of periods not ended on `asOf`: a narrowed range would otherwise ask about
+ * every old period that never got a value, all at once. A failure for one Metric never stops the others. */
+export async function holdOutsideRange(ws: string, asOf?: string): Promise<void> {
+  const today = asOf ?? (await workspaceToday(ws));
   const ids = new Set<number>();
   for (let after = 0; ; ) {
     const { data, error } = await db().from("forecasts").select("metric_id").eq("workspace_id", ws).eq("held", false).is("approved_by", null).gt("metric_id", after).order("metric_id").limit(PAGE);
@@ -206,7 +209,9 @@ export async function holdOutsideRange(ws: string): Promise<void> {
     try {
       const range = await rangeForWrite(ws, id);
       if (range.min === null && range.max === null) continue;
-      const outside = (await currentForecasts(ws, [id], {}, { held: true })).filter((f) => !f.held && !f.approvedBy && judgeAgainstRange(range, f.value).verdict !== "inside");
+      const { data: metric, error: noMetric } = await db().from("metrics").select("period").eq("workspace_id", ws).eq("id", id).single();
+      if (noMetric) throw new Error(UNREAD);
+      const outside = (await currentForecasts(ws, [id], {}, { held: true })).filter((f) => !f.held && !f.approvedBy && periodEnd(f.period, metric.period as Span) >= today && judgeAgainstRange(range, f.value).verdict !== "inside");
       for (let at = 0; at < outside.length; at += 200) {
         const { error } = await db().from("forecasts").update({ held: true }).eq("workspace_id", ws).in("id", outside.slice(at, at + 200).map((f) => f.id)).is("approved_by", null);
         if (error) throw new Error(UNREAD);
@@ -217,15 +222,23 @@ export async function holdOutsideRange(ws: string): Promise<void> {
   }
 }
 
-/** After a Contact was merged into a person (spec 0131): an Approval task they now hold for a forecast they sent or entered
- * is closed and somebody else is asked. */
-export async function reassignOwnForecastTasks(ws: string, personId: string): Promise<void> {
-  const own = (column: "submitter_id" | "entered_by") => db().from("forecasts").select("metric_id, approval_action_id, actions!inner(assignee_id)").eq("workspace_id", ws).eq(column, personId).eq("actions.assignee_id", personId).limit(PAGE);
-  const [sent, entered] = await Promise.all([own("submitter_id"), own("entered_by")]);
-  if (sent.error || entered.error) throw new Error(UNREAD);
-  const rows = [...sent.data, ...entered.data];
-  for (const id of new Set(rows.map((r) => Number(r.approval_action_id)))) await closeTask(ws, id);
-  for (const id of new Set(rows.map((r) => Number(r.metric_id)))) await recheckHeldForecasts(ws, id);
+/** An Approval task held by the one who sent or entered its forecast is closed and somebody else is asked (spec 0131):
+ * after a Contact was merged into `personId`, and for anyone in the nightly pass, which retries what failed then. A
+ * failure for one task never stops the others. */
+export async function reassignOwnForecastTasks(ws: string, personId?: string): Promise<void> {
+  const own: { metricId: number; actionId: number }[] = [];
+  for (let after = 0; ; ) {
+    const { data, error } = await db().from("forecasts").select("seq, metric_id, approval_action_id, submitter_id, entered_by, actions!inner(assignee_id)").eq("workspace_id", ws).not("approval_action_id", "is", null).gt("seq", after).order("seq").limit(PAGE);
+    if (error) throw new Error(UNREAD);
+    for (const r of data ?? []) {
+      const holder = (r.actions as unknown as { assignee_id: string | null }).assignee_id;
+      if (holder && (personId === undefined || holder === personId) && (holder === r.submitter_id || holder === r.entered_by)) own.push({ metricId: Number(r.metric_id), actionId: Number(r.approval_action_id) });
+    }
+    if ((data?.length ?? 0) < PAGE) break;
+    after = Number(data!.at(-1)!.seq);
+  }
+  for (const o of own) await closeTask(ws, o.actionId).catch((e) => console.error("A forecast's approval could not be reassigned:", e instanceof Error ? e.message : e));
+  for (const id of new Set(own.map((o) => o.metricId))) await recheckHeldForecasts(ws, id).catch((e) => console.error("A held forecast could not be asked for approval:", e instanceof Error ? e.message : e));
 }
 
 /** The write, or with `write` false only what it would answer. A forecast replaces the one before, whatever the Metric's

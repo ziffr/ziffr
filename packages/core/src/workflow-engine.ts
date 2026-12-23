@@ -293,7 +293,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
   // schedule does not, and a failure never fails the run.
   if (scope === "all") {
     // Held values outside an Allowed range that nobody could be asked about get their task once someone qualifies (before the digests, so it is in them).
-    await recheckWorkspaceHeld(workspaceId).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
+    await recheckWorkspaceHeld(workspaceId, asOf).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
     try { log.push(...(await sendApprovalDigests(workspaceId, { queue }))); } catch (e) { console.error("Approvals messages could not be sent:", e instanceof Error ? e.message : e); }
   }
   return log;
