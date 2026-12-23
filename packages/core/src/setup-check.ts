@@ -1,0 +1,457 @@
+// Checking a Set-up File (spec 0135; GLOSSARY: Set-up File, Pack, Contact, Submitter, Share, Access Key): what is wrong
+// in it, what a set-up would make and what exists already, which limits it would hit, which permissions the connection
+// lacks, how it could be confirmed and what only a person can do. It writes nothing. A Starter Kit in it is checked by
+// `checkPack` and by the guided set-up's own check (pack-start.ts `checkStartOf`), never by a copy of their rules.
+// Who: Owners and Admins only, never in the demo. A key may ask when it holds "metrics:read", the scope under which it
+// already lists the Workspace's Metrics, people and Groups: spec 0068 keeps setting up away from keys, and this sets
+// nothing up.
+// Security: the file is untrusted input (setup-file.ts bounds and checks it). Every id, slug and name is looked up in
+// the actor's Workspace only, among what the actor may see; a Metric they cannot see reads as none. An address is only
+// ever matched to say that a person the file names is here already: the answer carries the file's words for them, never
+// a name, id or address that the Workspace holds.
+import { parseSetupFile, type SetupFile } from "@ziffr/pack/setup-file";
+import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
+import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, type Scope, ASSISTANT_SCOPES, SCOPE_LABEL } from "./actor";
+import { issuer } from "./assistant-connections";
+import { db } from "./db";
+import { featureAccess } from "./feature-access";
+import { checkFormula, type FormulaInput } from "./formula";
+import { countingOrganisation } from "./guest-allowance";
+import { ownerOrAdminHasOwnValue } from "./invite-gate";
+import { checkAnswerLanguages } from "./numbers/languages";
+import { checkPackValue } from "./pack";
+import { previewOfChecked } from "./packs";
+import { assertSetsUp, roomFor } from "./pack-setup-install";
+import { checkStartOf, contactRoom, contextOf, fileSource, startSource, type PackStartRef, type Source } from "./pack-start";
+import type { StartPlan } from "./pack-start-plan";
+import type { StartChoices, StartPerson } from "./pack-start-steps";
+import { resolvePeopleAllowance } from "./people-allowance";
+import { isPracticeWorkspace } from "./practice";
+import { sendingLimit } from "./sending-limit";
+import { trialEndsAt } from "./trials";
+import { getMetrics } from "./workspace-data";
+import { checkProfile } from "./workspace-profile";
+import { workflowSchedule } from "./workflows";
+
+/** A problem or a limit: the place in the file and words that say what to do. */
+export type SetupNote = { path: string; message: string };
+/** Something the set-up would make, or that is here already. */
+export type SetupThing = { path: string; kind: "metric" | "dashboard" | "workflow" | "deck" | "contact" | "invitation" | "person" | "group"; name: string; slug?: string };
+/** What `check_setup` answers. */
+export type SetupCheck = {
+  /** True when there is neither a problem nor a limit in the way. */
+  ok: boolean;
+  problems: SetupNote[];
+  will_make: SetupThing[];
+  exists_already: SetupThing[];
+  /** How many past values, targets, Projections, Shares and Alerts the file holds. */
+  counts: { history: number; targets: number; projections: number; shares: number; alerts: number };
+  limits: SetupNote[];
+  /** What the connection lacks for parts of the file; empty for a signed-in person. */
+  permissions: { scope: Scope; label: string; path: string }[];
+  rounds: {
+    /** Why nothing can be confirmed through Ziffr yet. */
+    note: string;
+    /** The rounds a confirmation by voice would take, in order. */
+    voice: { what: string; paths: string[] }[];
+    screen_only: SetupNote[];
+  };
+  /** Steps only a person can do, with where to do them. */
+  left_for_you: { path: string; step: string; link: string }[];
+};
+
+/** The most problems one answer names. */
+const MOST = 100;
+/** The most Metrics a round by voice reads out. */
+const ROUND_METRICS = 10;
+const NOT_YET = "Ziffr checks a Set-up File but cannot run it yet: nothing is confirmed by voice or on a screen. These are the rounds it will take; until then each part is made by hand or with the single tools.";
+
+const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
+const empty = (): SetupCheck => ({
+  ok: false, problems: [], will_make: [], exists_already: [], counts: { history: 0, targets: 0, projections: 0, shares: 0, alerts: 0 },
+  limits: [], permissions: [], rounds: { note: NOT_YET, voice: [], screen_only: [] }, left_for_you: [],
+});
+
+/** The file as the caller sent it, a text or an object already read from JSON. */
+function read(input: unknown): ReturnType<typeof parseSetupFile> {
+  if (typeof input === "string") return parseSetupFile(input);
+  let text: string;
+  try {
+    text = JSON.stringify(input) ?? "";
+  } catch {
+    return { ok: false, problems: [{ path: "", line: null, message: "The file is nested too deeply to be read." }] };
+  }
+  // Read again as a text, so an object is held to the same size and depth.
+  return parseSetupFile(text);
+}
+
+type Check = SetupCheck & { problem: (path: string, message: string) => void };
+
+/** The Starter Kit of the file as the guided set-up reads it, or null with its problems named. */
+async function sourceOfKit(actor: Actor, kit: NonNullable<SetupFile["kit"]>, out: Check): Promise<Source | null> {
+  try {
+    if (kit.ref) return await startSource(actor, kit.ref as PackStartRef);
+    const res = checkPackValue(kit.file);
+    if (!res.ok) {
+      for (const p of res.problems) out.problem(p.path ? `kit.file.${p.path}` : "kit.file", p.message);
+      return null;
+    }
+    return await fileSource(actor, res.pack, await previewOfChecked(actor, res, { source: "upload", signed: false }));
+  } catch (e) {
+    if (!(e instanceof Forbidden) && !(e instanceof Refused)) throw e;
+    out.problem(kit.ref ? "kit.ref" : "kit.file", e.message === "Forbidden" ? "There is no such Starter Kit here." : e.message);
+    return null;
+  }
+}
+
+/** The file's answers as the guided set-up takes them: a person is “me” or a name with an address. */
+function startChoices(f: SetupFile): StartChoices {
+  const people = new Map((f.people ?? []).map((p) => [p.key, p]));
+  const person = (ref: string): StartPerson => {
+    const p = people.get(ref);
+    return p ? { who: "new", name: p.name, email: p.email } : { who: "me" };
+  };
+  const c = f.choices ?? {};
+  return {
+    ...(c.lines ? { lines: c.lines.map((l) => ({ repeat: l.repeat, ...(l.name === undefined ? {} : { name: l.name }), ...(l.person === undefined ? {} : { person: person(l.person) }), ...(l.others ? { others: l.others.map((o) => ({ position: o.position, person: person(o.person) })) } : {}) })) } : {}),
+    ...(c.who ? { who: c.who.map((w) => ({ position: w.position, person: person(w.person) })) } : {}),
+    ...(c.providers ? { providers: c.providers.map(person) } : {}),
+    ...(c.numbers ? { numbers: c.numbers } : {}),
+    ...(c.source ? { source: c.source } : {}),
+  };
+}
+
+/** Where in the answers a problem of the guided set-up's plan belongs; its words say which question it is. */
+function choicePath(message: string): string {
+  if (/provides these numbers/i.test(message)) return "choices.providers";
+  if (/ lines?\b|Repeats|Add at least one|room for \d+ of/i.test(message)) return "choices.lines";
+  if (/cannot be |Say who it is|Pick someone/i.test(message)) return "choices.who";
+  if (/email|Practice Workspace/i.test(message)) return "people";
+  return "kit";
+}
+
+/** Names the answers that point at nothing in the Starter Kit. */
+function unknownAnswers(f: SetupFile, source: Source, out: Check) {
+  const d = source.declarations;
+  const positions = new Set((d.positions ?? []).map((p) => p.key));
+  const repeats = new Set((d.repeats ?? []).map((r) => r.key));
+  const metrics = new Set(d.metrics.map((m) => m.key));
+  (f.choices?.lines ?? []).forEach((l, i) => {
+    if (!repeats.has(l.repeat)) out.problem(`choices.lines[${i}].repeat`, `“${l.repeat}” is not a Repeat of this Starter Kit.`);
+    (l.others ?? []).forEach((o, j) => { if (!positions.has(o.position)) out.problem(`choices.lines[${i}].others[${j}].position`, `“${o.position}” is not a Position of this Starter Kit.`); });
+  });
+  (f.choices?.who ?? []).forEach((w, i) => { if (!positions.has(w.position)) out.problem(`choices.who[${i}].position`, `“${w.position}” is not a Position of this Starter Kit.`); });
+  (f.choices?.numbers ?? []).forEach((n, i) => { if (!metrics.has(n.metric)) out.problem(`choices.numbers[${i}].metric`, `“${n.metric}” is not a Metric of this Starter Kit.`); });
+}
+
+type Seen = { id: number; slug: string; name: string; period: FormulaInput["period"]; aggregation: FormulaInput["aggregation"]; formula: string | null; total: FormulaInput["total"]; archived_at: string | null };
+type Planned = { key: string; name: string; path: string; period: string; derived: boolean; lines: Set<string>; per: boolean };
+
+/** The Metrics the file would make: the Starter Kit's (once per line) and its own. */
+function plannedMetrics(f: SetupFile, source: Source | null, plan: StartPlan | null): { things: { key: string; name: string; path: string }[]; keys: Map<string, Planned> } {
+  const keys = new Map<string, Planned>();
+  const things: { key: string; name: string; path: string }[] = [];
+  const at = f.kit?.ref ? "kit.ref" : "kit.file";
+  (source?.declarations.metrics ?? []).forEach((m) => {
+    const made = plan?.metrics.filter((x) => x.key === m.key) ?? [];
+    keys.set(m.key, { key: m.key, name: m.name, path: at, period: m.period, derived: !m.takesValues, per: m.per !== undefined, lines: new Set(made.flatMap((x) => (x.line ? [x.line] : []))) });
+    for (const x of made.length ? made : [{ name: m.name }]) things.push({ key: m.key, name: x.name, path: at });
+  });
+  (f.metrics ?? []).forEach((m, i) => {
+    const extra = m as SetupFile["metrics"] extends (infer T)[] | undefined ? T & { period?: string } : never;
+    if (keys.has(m.key)) return;
+    keys.set(m.key, { key: m.key, name: m.name, path: `metrics[${i}]`, period: extra.period ?? "month", derived: m.formula !== undefined, per: false, lines: new Set() });
+    things.push({ key: m.key, name: m.name, path: `metrics[${i}]` });
+  });
+  return { things, keys };
+}
+
+/** Checks a Set-up File against the actor's Workspace and writes nothing (Owners and Admins, never in the demo; a key
+ * needs "metrics:read"). `input` is the file's text or the object read from it. */
+export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Promise<SetupCheck> {
+  assertScope(actorIn, "metrics:read");
+  const actor = actorIn.key ? creatorOf(actorIn) : actorIn;
+  assertSetsUp(actor);
+
+  const found = empty();
+  const out: Check = Object.assign(found, {
+    problem: (path: string, message: string) => {
+      if (found.problems.length < MOST && !found.problems.some((p) => p.path === path && p.message === message)) found.problems.push({ path, message });
+    },
+  });
+  const done = (): SetupCheck => {
+    const { problem: _problem, ...answer } = out; // eslint-disable-line @typescript-eslint/no-unused-vars
+    return { ...answer, ok: !answer.problems.length && !answer.limits.length };
+  };
+  const parsed = read(input);
+  if (!parsed.ok) {
+    for (const p of parsed.problems) out.problem(p.path, p.message);
+    return done();
+  }
+  const f = parsed.file;
+  const ws = actor.workspaceId;
+  out.counts = { history: f.history?.length ?? 0, targets: f.targets?.length ?? 0, projections: f.projections?.length ?? 0, shares: f.shares?.length ?? 0, alerts: f.alerts?.length ?? 0 };
+
+  if (f.workspace?.profile) {
+    const r = checkProfile(f.workspace.profile);
+    if (!r.ok) out.problem(`workspace.profile.${r.field}`, "Pick this from the list of Workspace → General.");
+    for (const k of Object.keys(f.workspace.profile)) if (!(k in (r.ok ? r.profile : {})) && r.ok) out.problem(`workspace.profile.${k}`, "is not part of the Workspace Profile.");
+  }
+  if (f.workspace?.answerLanguages && checkAnswerLanguages(f.workspace.answerLanguages)?.length !== f.workspace.answerLanguages.length) {
+    out.problem("workspace.answerLanguages", "holds a language Ziffr has no words for.");
+  }
+
+  // ---- The Starter Kit, by checkPack and the guided set-up's own check ----
+  const source = f.kit ? await sourceOfKit(actor, f.kit, out) : null;
+  let plan: StartPlan | null = null;
+  if (source) {
+    unknownAnswers(f, source, out);
+    plan = await checkStartOf(actor, source, startChoices(f));
+  }
+  const planned = plannedMetrics(f, source, plan);
+
+  // ---- What the actor sees ----
+  const [all, groups, dashboards, practice, ends, clock] = await Promise.all([
+    getMetrics(ws), getGroups(ws), visibleDashboards(ws, actor.personId), isPracticeWorkspace(ws), trialEndsAt(ws), workflowSchedule(actor),
+  ]);
+  const visible = await visibleMetricIds(ws, actor.personId, all);
+  const seen = (all.filter((m) => visible.has(m.id)) as unknown as Seen[]);
+  const bySlug = new Map(seen.map((m) => [m.slug, m]));
+  const byId = new Map(seen.map((m) => [String(m.id), m]));
+  const byName = new Map<string, Seen>();
+  for (const m of [...seen].sort((a, b) => Number(Boolean(b.archived_at)) - Number(Boolean(a.archived_at)))) byName.set(norm(m.name), m);
+  const existing = (ref: string) => bySlug.get(ref) ?? byId.get(ref);
+
+  // ---- Metrics that exist already: reported, never guessed ----
+  const decisions = new Map((f.existing ?? []).map((e) => [e.metric, e]));
+  const used = new Set<string>();
+  (f.existing ?? []).forEach((e, i) => {
+    const mine = planned.keys.get(e.metric);
+    if (!mine) return out.problem(`existing[${i}].metric`, `“${e.metric}” is no Metric of this file.`);
+    if (e.use === undefined) return;
+    if (mine.per) return out.problem(`existing[${i}].use`, "This Metric is made once for each line, so one Metric cannot stand for it: use “make”: true.");
+    const other = bySlug.get(e.use);
+    if (!other) return out.problem(`existing[${i}].use`, "No Metric you can see has this slug.");
+    if (other.period !== mine.period) out.problem(`existing[${i}].use`, `“${other.name}” is counted by ${other.period}, not by ${mine.period}.`);
+    used.add(e.metric);
+    out.exists_already.push({ path: `existing[${i}]`, kind: "metric", name: other.name, slug: other.slug });
+  });
+  let newMetrics = 0;
+  for (const t of planned.things) {
+    if (used.has(t.key)) continue;
+    const same = byName.get(norm(t.name));
+    const decided = decisions.get(t.key);
+    if (same && !decided) {
+      out.exists_already.push({ path: t.path, kind: "metric", name: same.name, slug: same.slug });
+      out.problem(t.path, `A Metric named “${same.name}” exists already (${same.slug}). Add to “existing”: {"metric":"${t.key}","use":"${same.slug}"} to use it, or {"metric":"${t.key}","make":true} to make another.`);
+      continue;
+    }
+    newMetrics++;
+    out.will_make.push({ path: t.path, kind: "metric", name: t.name });
+  }
+  for (const kind of ["dashboard", "workflow", "deck"] as const) {
+    for (const x of plan?.[`${kind}s`] ?? []) out.will_make.push({ path: f.kit?.ref ? "kit.ref" : "kit.file", kind, name: x.name });
+  }
+
+  // ---- Metrics the file writes itself ----
+  const inputs: FormulaInput[] = [
+    ...(seen as unknown as FormulaInput[]),
+    ...(f.metrics ?? []).map((m) => {
+      const x = m as typeof m & { period?: FormulaInput["period"]; aggregation?: FormulaInput["aggregation"] };
+      return { slug: x.key, name: x.name, period: x.period ?? "month", aggregation: x.aggregation ?? "sum", formula: x.formula ?? null } as FormulaInput;
+    }),
+  ];
+  (f.metrics ?? []).forEach((m, i) => {
+    const x = m as typeof m & { period?: FormulaInput["period"] };
+    if (source?.declarations.metrics.some((k) => k.key === m.key)) out.problem(`metrics[${i}].key`, `“${m.key}” is a key of the Starter Kit already.`);
+    if (x.formula === undefined) return;
+    const why = checkFormula(x.formula, inputs, { slug: x.key, period: x.period ?? "month" });
+    if (why) out.problem(`metrics[${i}].formula`, why);
+  });
+  if ((f.metrics ?? []).some((m) => m.kind === "rating") && !(await featureAccess(actor, "goals_ratings")).value) {
+    out.limits.push({ path: "metrics", message: "Ratings are not part of this Workspace's plan." });
+  }
+  if (f.hierarchies?.length && !(await featureAccess(actor, "hierarchies")).value) out.limits.push({ path: "hierarchies", message: "Hierarchies are not part of this Workspace's plan." });
+
+  // ---- People and Groups ----
+  const people = f.people ?? [];
+  // Matched on the server only: the answer repeats the file's own words for a person who is here.
+  const context = people.length ? await contextOf(actor, { providers: people.map((p) => ({ who: "new", name: p.name, email: p.email })) }) : null;
+  const here = new Map((context?.people ?? []).map((p) => [p.id, p.kind]));
+  let contacts = 0, invitations = 0, members = 0;
+  people.forEach((p, i) => {
+    const id = context?.byEmail?.get(p.email.trim().toLowerCase());
+    const path = `people[${i}]`;
+    if (id !== undefined) {
+      out.exists_already.push({ path, kind: "person", name: p.name });
+      if (p.as !== "contact" && here.get(id) === "contact") { invitations++; if (p.as === "member") members++; out.will_make.push({ path, kind: "invitation", name: p.name }); }
+      return;
+    }
+    if (practice) return out.problem(path, "A Practice Workspace takes no new people.");
+    if (p.as === "contact") { contacts++; out.will_make.push({ path, kind: "contact", name: p.name }); }
+    else { invitations++; if (p.as === "member") members++; out.will_make.push({ path, kind: "invitation", name: p.name }); }
+  });
+  const byKey = new Map(people.map((p) => [p.key, p]));
+  const groupNames = new Set(groups.map((g) => norm(g.name)));
+  (f.groups ?? []).forEach((g, i) => {
+    const there = groupNames.has(norm(g.name));
+    (there ? out.exists_already : out.will_make).push({ path: `groups[${i}]`, kind: "group", name: g.name });
+  });
+  const fileGroups = new Set((f.groups ?? []).map((g) => norm(g.name)));
+
+  // ---- Every other part names Metrics, lines and dashboards that exist ----
+  const lineNames = new Set((plan?.lines ?? []).map((l) => l.name));
+  // A Starter Kit that could not be read: a key that is not found may be one of its own, so it is not called wrong.
+  const unread = Boolean(f.kit) && !source;
+  /** Whether a part may name this Metric; `values`: it takes a value, a target or a Projection. */
+  const metric = (ref: string, path: string, line?: string, values = false) => {
+    const mine = planned.keys.get(ref);
+    if (mine) {
+      if (values && mine.derived) out.problem(path, `“${mine.name}” is calculated and takes no values.`);
+      if (line !== undefined && !mine.lines.has(line)) out.problem(path.replace(/metric$/, "line"), lineNames.has(line) ? `“${mine.name}” is not made once for each “${line}”.` : "No line of “choices.lines” has this name.");
+      else if (line === undefined && mine.per && values) out.problem(path.replace(/metric$/, "line"), `Say for which line: “${mine.name}” is made once for each.`);
+      return;
+    }
+    const other = existing(ref);
+    if (!other && unread) return;
+    if (!other) return out.problem(path, "Names no Metric of this file and none that you can see.");
+    if (line !== undefined) out.problem(path.replace(/metric$/, "line"), "A Metric that exists has no lines.");
+    if (values && other.formula) out.problem(path, `“${other.name}” is calculated and takes no values.`);
+  };
+  (f.submitters ?? []).forEach((s, i) => metric(s.metric, `submitters[${i}].metric`, s.line));
+  (f.standIns ?? []).forEach((s, i) => metric(s.metric, `standIns[${i}].metric`, s.line));
+  (f.history ?? []).forEach((p, i) => {
+    metric(p.metric, `history[${i}].metric`, p.line, true);
+    if (p.period > clock.today) out.problem(`history[${i}].period`, "Past values only: this day has not come yet.");
+  });
+  (f.targets ?? []).forEach((p, i) => metric(p.metric, `targets[${i}].metric`, p.line));
+  (f.projections ?? []).forEach((p, i) => metric(p.metric, `projections[${i}].metric`, p.line));
+  (f.alerts ?? []).forEach((a, i) => metric(a.metric, `alerts[${i}].metric`, a.line));
+  (f.hierarchies ?? []).forEach((h, i) => h.items.forEach((x, j) => (x.metrics ?? []).forEach((r, k) => metric(r, `hierarchies[${i}].items[${j}].metrics[${k}]`))));
+  (f.feeds ?? []).forEach((x, i) => (x.metrics ?? []).forEach((r, k) => metric(r, `feeds[${i}].metrics[${k}]`)));
+  (f.home?.pinned ?? []).forEach((r, i) => metric(r, `home.pinned[${i}]`));
+
+  const kitDashboards = new Set((source?.declarations.dashboards ?? []).map((d) => d.key));
+  const seeDashboards = !actorIn.key || actorIn.key.scopes.includes("dashboards:read");
+  const ids = new Set(seeDashboards ? dashboards.map((d) => String(d.id)) : []);
+  const dashboard = (ref: string, path: string) => {
+    if (kitDashboards.has(ref) || ids.has(ref) || unread) return;
+    if (!seeDashboards) out.permissions.push({ scope: "dashboards:read", label: SCOPE_LABEL["dashboards:read"], path });
+    out.problem(path, seeDashboards ? "Names no dashboard of the Starter Kit and none that you can see." : "Names no dashboard of the Starter Kit, and this connection may not read dashboards.");
+  };
+  if (f.home?.dashboard !== undefined) dashboard(f.home.dashboard, "home.dashboard");
+  (f.shares ?? []).forEach((s, i) => {
+    if (s.metric !== undefined) metric(s.metric, `shares[${i}].metric`);
+    if (s.dashboard !== undefined) dashboard(s.dashboard, `shares[${i}].dashboard`);
+    const person = byKey.get(s.with);
+    if (person?.as === "contact") out.problem(`shares[${i}].with`, "A Contact has no sign-in, so nothing can be shared with them.");
+    else if (!person && !fileGroups.has(norm(s.with)) && !groupNames.has(norm(s.with))) out.problem(`shares[${i}].with`, "Names no person of “people” and no Group.");
+  });
+  const kitWorkflows = new Set((source?.declarations.workflows ?? []).map((w) => w.key));
+  const asked = (f.schedules ?? []).flatMap((s, i) => (s.workflow !== undefined && !kitWorkflows.has(s.workflow) && !unread ? [{ ref: s.workflow, i }] : []));
+  if (asked.length) {
+    // Only one's own: a set-up changes no one else's Workflow.
+    const { data, error } = await db().from("workflows").select("id").eq("workspace_id", ws).eq("owner_id", actor.personId);
+    if (error) throw new Error("The Workflows could not be read.");
+    const own = new Set((data ?? []).map((w) => String(w.id)));
+    for (const a of asked) if (!own.has(a.ref)) out.problem(`schedules[${a.i}].workflow`, "Names no Workflow of the Starter Kit and none of yours.");
+  }
+  (f.schedules ?? []).forEach((s, i) => (s.metrics ?? []).forEach((r, k) => metric(r, `schedules[${i}].metrics[${k}]`)));
+
+  // ---- The guided set-up's problems, once the room is counted for what is really new ----
+  const room = newMetrics ? await roomFor(actor, newMetrics) : null;
+  const kitRoom = plan?.metrics.length ? await roomFor(actor, plan.metrics.length) : null;
+  const contactsFull = contacts ? await contactRoom(actor, contacts) : null;
+  const planRoom = plan?.contacts.length ? await contactRoom(actor, plan.contacts.length) : null;
+  for (const why of plan?.problems ?? []) if (why !== kitRoom && why !== planRoom) out.problem(choicePath(why), why);
+
+  // ---- Limits ----
+  if (room) out.limits.push({ path: f.metrics?.length ? "metrics" : "kit", message: room });
+  if (contactsFull) out.limits.push({ path: "people", message: contactsFull });
+  if (invitations) {
+    const perDay = await sendingLimit("invitationsPerWorkspace");
+    if (invitations > perDay) out.limits.push({ path: "people", message: `A Workspace sends at most ${perDay} invitations a day; this file has ${invitations}.` });
+    const organisation = members ? await countingOrganisation(ws) : null;
+    const allowance = organisation ? await resolvePeopleAllowance(organisation) : null;
+    if (organisation && allowance !== null) {
+      const { data, error } = await db().rpc("organisation_people_count", { p_org: organisation });
+      if (error || typeof data !== "number") throw new Error("The people could not be counted.");
+      if (data + members > allowance) out.limits.push({ path: "people", message: `Your plan holds ${allowance} people and has ${data}; this file invites ${members} Members.` });
+    }
+    if (ends && !(await ownerOrAdminHasOwnValue(ws))) out.limits.push({ path: "people", message: "In a trial nobody is invited before an Owner or Admin has recorded a value of their own." });
+  }
+  const perPerson = await sendingLimit("valuesPerPerson");
+  if (out.counts.history > perPerson) out.limits.push({ path: "history", message: `A person records at most ${perPerson} values a day; this file has ${out.counts.history}.` });
+
+  permissions(actorIn, f, out);
+  rounds(f, source, out);
+  leftForYou(f, source, out);
+  return done();
+}
+
+/** The scopes an assistant could be given that parts of the file need and this key lacks. */
+function permissions(actor: Actor | KeyActor, f: SetupFile, out: SetupCheck) {
+  if (!actor.key) return;
+  const contents = (f.kit?.file as { contents?: Record<string, unknown[]> } | undefined)?.contents;
+  const needs: [boolean, Scope, string][] = [
+    [Boolean(f.metrics?.length || f.kit), "metrics:write", f.metrics?.length ? "metrics" : "kit"],
+    [Boolean(f.submitters?.length), "metrics:edit", "submitters"],
+    [Boolean(f.standIns?.length), "metrics:edit", "standIns"],
+    [Boolean(f.targets?.length), "metrics:edit", "targets"],
+    [Boolean(f.projections?.length), "metrics:edit", "projections"],
+    [Boolean(f.schedules?.length), "workflows:write", "schedules"],
+    [Boolean(contents?.workflows?.length), "workflows:write", "kit"],
+    [Boolean(f.history?.length), "values:submit", "history"],
+    [Boolean(contents?.dashboards?.length), "dashboards:write", "kit"],
+    [Boolean(f.alerts?.length), "alerts:write", "alerts"],
+  ];
+  const given = new Set<Scope>(actor.key.scopes as Scope[]);
+  for (const [wanted, scope, path] of needs) {
+    if (!wanted || given.has(scope) || !ASSISTANT_SCOPES.includes(scope) || out.permissions.some((p) => p.scope === scope)) continue;
+    out.permissions.push({ scope, label: SCOPE_LABEL[scope], path });
+  }
+}
+
+/** The rounds a confirmation by voice takes (spec 0135, "Confirming"), and what only a screen confirms. */
+function rounds(f: SetupFile, source: Source | null, out: SetupCheck) {
+  const voice = out.rounds.voice;
+  const screen = out.rounds.screen_only;
+  const add = (what: string, paths: string[]) => { if (paths.length) voice.push({ what, paths }); };
+  if (f.workspace) add("Settings", ["workspace"]);
+  const metrics = out.will_make.filter((t) => t.kind === "metric");
+  for (let i = 0; i < metrics.length; i += ROUND_METRICS) {
+    add(`Metrics ${i + 1} to ${Math.min(i + ROUND_METRICS, metrics.length)}, with their dashboard and Workflow`, [...new Set(metrics.slice(i, i + ROUND_METRICS).map((t) => t.path))]);
+  }
+  const people = f.people ?? [];
+  const made = new Set(out.will_make.map((t) => `${t.kind} ${t.path}`));
+  const at = (kind: string) => people.flatMap((p, i) => (made.has(`${kind} people[${i}]`) && /^[\x21-\x7e]+$/.test(p.email.trim()) ? [`people[${i}]`] : []));
+  add("Contacts", at("contact"));
+  add("Past values, targets and Projections", (["history", "targets", "projections"] as const).filter((k) => f[k]?.length));
+  const inFile = new Set((f.groups ?? []).map((g) => norm(g.name)));
+  add("Shares as Viewer", (f.shares ?? []).flatMap((s, i) => (s.as === "viewer" && !inFile.has(norm(s.with)) ? [`shares[${i}]`] : [])));
+  add("Invitations", at("invitation"));
+
+  people.forEach((p, i) => { if (!/^[\x21-\x7e]+$/.test(p.email.trim())) screen.push({ path: `people[${i}]`, message: "An address with other than ASCII characters is not read out." }); });
+  if (f.groups?.length) screen.push({ path: "groups", message: "Making Groups and adding members is confirmed on a screen." });
+  (f.shares ?? []).forEach((s, i) => {
+    if (s.as === "editor") screen.push({ path: `shares[${i}]`, message: "A Share as Editor is confirmed on a screen." });
+    else if (inFile.has(norm(s.with))) screen.push({ path: `shares[${i}]`, message: "A Share with a Group this file makes is confirmed on a screen." });
+  });
+  const approves = source?.declarations.workflows?.some((w) => w.approvers > 0 || (w.uses ?? []).some((u) => ["approve", "told", "snapshot", "tick", "tickStandIn"].includes(u.place)));
+  if (approves) screen.push({ path: "kit", message: "Approvers, Tell steps, Send Snapshot steps and Checklist Tasks for others are confirmed on a screen." });
+  const contents = (f.kit?.file as { contents?: { themes?: unknown[] } } | undefined)?.contents;
+  if (contents?.themes?.length || source?.view?.items.some((i) => i.kind === "theme")) screen.push({ path: "kit", message: "A Starter Kit with a Theme is confirmed on a screen, by an Owner." });
+  if (source?.assistantTexts.length) screen.push({ path: "kit", message: "The Starter Kit holds words that read like instructions to an assistant: a person reads them on a screen." });
+  if (f.feeds?.length) screen.push({ path: "feeds", message: "Feeds are confirmed on a screen." });
+  if (f.hierarchies?.length) screen.push({ path: "hierarchies", message: "Hierarchies are confirmed on a screen." });
+}
+
+/** What only a person can do, with the page where. */
+function leftForYou(f: SetupFile, source: Source | null, out: SetupCheck) {
+  const add = (path: string, step: string, page: string) => out.left_for_you.push({ path, step, link: `${issuer()}${page}` });
+  if (f.kit) add("kit", "Set the Starter Kit up yourself in Ziffr: a Set-up File cannot be run yet.", "/settings/starter-kits");
+  if (source?.declarations.workflows?.some((w) => w.approvers > 0)) add("kit", "Check who approves: no assistant chooses that.", "/workflows");
+  if (out.will_make.some((t) => t.kind === "invitation")) add("people", "Send the invitations.", "/team");
+  if (f.feeds?.length) add("feeds", "Make each Feed's key: a key is shown to you alone.", "/connectors/coming-in/feeds");
+  if (f.people?.length) add("people", "Each person picks their own channels and Delivery Preference, and signs in to Slack, Teams, Telegram or WhatsApp at the provider.", "/settings/profile");
+}

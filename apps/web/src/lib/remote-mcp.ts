@@ -25,6 +25,8 @@ export const mcpAddress = (): string | null => (remoteMcpEnabled() ? mcpUrl() : 
 
 /** Most a request to /mcp may carry: one JSON-RPC message, or a few, with room for a long Breakdown. */
 const MAX_BODY = 256 * 1024;
+/** Most a single `check_setup` call may carry: a Set-up File of 1 MiB (spec 0135) and its wrapping. */
+const MAX_SETUP_BODY = 1_300_000;
 
 const HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
 
@@ -96,10 +98,14 @@ export async function handleMcp(req: Request): Promise<Response> {
   // Stateless: no stream to keep open between requests, and no session to end.
   if (req.method !== "POST") return plain(405, "Send MCP messages with POST.", { allow: "POST" });
   // Counted in bytes while it arrives, never buffered whole first (limited-body.ts).
-  const text = await readLimited(req, MAX_BODY);
+  const text = await readLimited(req, MAX_SETUP_BODY);
   if (text === null) return plain(413, "The request is too large.");
   let body: unknown;
-  try { body = JSON.parse(text); } catch { return plain(400, "The body is not valid JSON."); }
+  let unread = false;
+  try { body = JSON.parse(text); } catch { unread = true; }
+  // Only one check_setup call on its own gets the larger room.
+  if (Buffer.byteLength(text) > MAX_BODY && (unread || Array.isArray(body) || toolCalls(body)[0]?.params?.name !== "check_setup")) return plain(413, "The request is too large.");
+  if (unread) return plain(400, "The body is not valid JSON.");
 
   const multi = view?.multi === true;
   if (!multi) {

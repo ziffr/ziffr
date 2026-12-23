@@ -2102,6 +2102,71 @@ Finds Metrics by name, and "Metric + period" when the words include a period ("c
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Check a Set-up File
+
+`POST /setups/check` · scope `metrics:read`
+
+Checks a Set-up File (ziffr.setup/1) against the key's Workspace and changes nothing: every problem with its path, what a set-up would make and what exists already, the limits it would hit, the permissions the key lacks, how it could be confirmed and what only a person can do. Its Starter Kit is checked like an upload and like the guided set-up. Only for a key whose creator is an Owner or Admin, never in the demo. It reads only what the creator may see; of a person who is here already it says so in the file's own words and nothing else. A Set-up File cannot be run yet.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `file` | object | yes | The Set-up File (format ziffr.setup/1, at most 1 MiB): see docs/reference/setup.schema.json. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `ok` | boolean | yes | True when there is neither a problem nor a limit in the way. |
+| `problems` | array of object | yes |  |
+| `problems[].path` | string | yes | The place in the file, such as people[1].email. |
+| `problems[].message` | string | yes |  |
+| `will_make` | array of object | yes |  |
+| `will_make[].path` | string | yes |  |
+| `will_make[].kind` | `"metric"`, `"dashboard"`, `"workflow"`, `"deck"`, `"contact"`, `"invitation"`, `"person"`, `"group"` | yes |  |
+| `will_make[].name` | string | yes |  |
+| `will_make[].slug` | string | no |  |
+| `exists_already` | array of object | yes |  |
+| `exists_already[].path` | string | yes |  |
+| `exists_already[].kind` | `"metric"`, `"dashboard"`, `"workflow"`, `"deck"`, `"contact"`, `"invitation"`, `"person"`, `"group"` | yes |  |
+| `exists_already[].name` | string | yes |  |
+| `exists_already[].slug` | string | no |  |
+| `counts` | object | yes |  |
+| `counts.history` | integer | yes |  |
+| `counts.targets` | integer | yes |  |
+| `counts.projections` | integer | yes |  |
+| `counts.shares` | integer | yes |  |
+| `counts.alerts` | integer | yes |  |
+| `limits` | array of object | yes |  |
+| `limits[].path` | string | yes | The place in the file, such as people[1].email. |
+| `limits[].message` | string | yes |  |
+| `permissions` | array of object | yes | What this connection lacks for parts of the file. |
+| `permissions[].scope` | string | yes |  |
+| `permissions[].label` | string | yes |  |
+| `permissions[].path` | string | yes |  |
+| `rounds` | object | yes |  |
+| `rounds.note` | string | yes | Why nothing can be confirmed through Ziffr yet. |
+| `rounds.voice` | array of object | yes |  |
+| `rounds.voice[].what` | string | yes |  |
+| `rounds.voice[].paths` | array of string | yes |  |
+| `rounds.screen_only` | array of object | yes |  |
+| `rounds.screen_only[].path` | string | yes | The place in the file, such as people[1].email. |
+| `rounds.screen_only[].message` | string | yes |  |
+| `left_for_you` | array of object | yes |  |
+| `left_for_you[].path` | string | yes |  |
+| `left_for_you[].step` | string | yes |  |
+| `left_for_you[].link` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key's creator is not an Owner or Admin, or this is the demo.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Find the Metric to send a value to, by a person's words
 
 `POST /metric-matches` · scope `metrics:read`

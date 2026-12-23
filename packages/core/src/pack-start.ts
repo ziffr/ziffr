@@ -123,7 +123,8 @@ const CHANGED = "The Marketplace's file for this Starter Kit is not the one you 
 
 // ---- The Pack ----
 
-type Source = {
+/** A Pack as the set-up reads it, installed or not. */
+export type Source = {
   installId: number | null; pack: { id: string; name: string; version: string }; declarations: StartDeclarations; entries: DrawnEntry[]; templates: DeclaredTemplate[]; assistantTexts: { path: string; text: string }[]; blocked: string | null;
   /** The Preview of a Pack not installed yet. */
   view: PackPreview | null;
@@ -159,7 +160,7 @@ export async function installedSource(actor: Actor, installId: number): Promise<
 
 /** The Workspace's install of a Pack under this id, if it has one, as a set-up reads it; blocked where it came from
  * somewhere else than the set-up was started from. */
-async function installedAs(actor: Actor, packId: string, from: "included" | "marketplace"): Promise<Source | null> {
+async function installedAs(actor: Actor, packId: string, from: "included" | "marketplace" | "upload"): Promise<Source | null> {
   const { data: has, error } = await db().from("pack_installs").select("id, source").eq("workspace_id", actor.workspaceId).eq("pack_id", packId).maybeSingle();
   if (error) throw new Error("The Starter Kit could not be read.");
   if (!has) return null;
@@ -614,13 +615,38 @@ async function checkedPlan(actor: Actor, source: Source, answers: StartChoices, 
 export async function checkStart(actor: Actor, ref: PackStartRef, choices: StartChoices): Promise<StartPlan> {
   assertSetsUp(actor);
   const answers = cleanChoices(choices);
-  const source = await sourceOf(actor, ref);
+  return planFor(actor, await sourceOf(actor, ref), answers);
+}
+
+/** `checkStart` on a Pack already read, with what the set-up declares, so a caller can name what a problem is about.
+ * The caller has checked who asks (`assertSetsUp`). */
+export async function checkStartOf(actor: Actor, source: Source, choices: StartChoices): Promise<StartPlan> {
+  return planFor(actor, source, cleanChoices(choices));
+}
+
+async function planFor(actor: Actor, source: Source, answers: StartChoices): Promise<StartPlan> {
   const states = source.installId === null ? [] : await setupStates(actor, source.installId);
   const open = states.find((s) => s.guided && !s.finished && s.by === actor.personId) ?? null;
   const plan = await checkedPlan(actor, source, answers, open);
   const taken = states.some((s) => s !== open && (s.finished || s.made > 0)) ? SET_UP : null;
   const why = source.blocked ?? taken ?? (await ended(actor));
   return why ? { ...plan, problems: [why, ...plan.problems] } : plan;
+}
+
+/** A Starter Kit named by reference, as a check of a set-up reads it (Owners and Admins). Nothing is written. */
+export async function startSource(actor: Actor, ref: PackStartRef): Promise<Source> {
+  assertSetsUp(actor);
+  return sourceOf(actor, ref);
+}
+
+/** A Starter Kit of the person's own file, already checked: its install when the Workspace has it from an uploaded
+ * file, else what installing it would keep. `preview` is what `previewOfChecked` gave. Nothing is written. */
+export async function fileSource(actor: Actor, pack: Pack, preview: PackPreview): Promise<Source> {
+  assertSetsUp(actor);
+  return (await installedAs(actor, pack.id, "upload")) ?? {
+    installId: null, ...startFromPack(pack), assistantTexts: preview.assistantTexts, blocked: preview.blocked,
+    view: preview, fileMark: null, signed: false, add: null,
+  };
 }
 
 /** What the preview of a Pack draws: its entries for Sample Data, and its first dashboard, or, for a Pack without one,

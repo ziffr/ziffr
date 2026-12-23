@@ -164,6 +164,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `startOptions` (pack-start.ts): Packs
 - `startPackStep` (pack-start.ts): Packs
 - `checkStart` (pack-start.ts): Packs
+- `checkStartOf` (pack-start.ts): Packs; the API reaches it only through `checkSetup`, which checks a Set-up File in `POST /api/v1/setups/check` and writes nothing
+- `startSource` (pack-start.ts): Packs; the API reaches it only through `checkSetup`, which checks a Set-up File in `POST /api/v1/setups/check` and writes nothing
+- `fileSource` (pack-start.ts): Packs; the API reaches it only through `checkSetup`, which checks a Set-up File in `POST /api/v1/setups/check` and writes nothing
 - `startDrawing` (pack-start.ts): Packs
 - `startScreen` (pack-start.ts): Packs
 - `packAfter` (pack-after.ts): Packs
