@@ -17,7 +17,9 @@ const load = (file: string) => JSON.parse(readFileSync(new URL(file, dir), "utf8
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, dir), "utf8"));
 /** A fixture whose linked external tasks belong to `system` (the fixtures link microsoft-todo). */
 const linkedTo = (name: string, system: string, id?: string) => { const f = fixture(name); f.data.external_ids = f.data.external_ids.map((e: Param) => ({ ...e, system, ...(id !== undefined ? { external_id: id } : {}) })); return f; };
-const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+/** The steps file (spec 0043) is written by hand and is no template: the generator does not make it. */
+const STEPS_FILE = "template-steps.json";
+const files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== STEPS_FILE);
 /** The bridges between a Webhook and a task system (spec 0034); the Feed templates (spec 0043) have their own checks below. */
 const bridges = files.filter((f) => /-(from|to)-ziffr\.json$/.test(f));
 const feedFiles = files.filter((f) => f.endsWith("-feed.json"));
@@ -1614,9 +1616,10 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
     pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "next-pipeline", nextCommitMetric: "next-commit", nextWorstMetric: "next-worst", nextBestMetric: "next-best",
     closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "year-won", yearLostMetric: "year-lost", ...extra });
   const period = { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", quarters: attioQuarters(2025, 4), today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) };
-  const run = (o: { open?: Param[]; won?: Param[]; lost?: Param[]; set?: V; owners?: Param[]; rates?: Param }) =>
+  const run = (o: { open?: Param[]; won?: Param[]; lost?: Param[]; set?: V; owners?: Param[]; rates?: Param; feed?: Param[]; skipped?: string[] }) =>
     runNode(wf, "Figures", { items: [{ json: {} }], nodes: {
-      Period: [{ json: period }], Settings: [{ json: settings(o.set) }], Owners: [{ json: { owners: o.owners ?? [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }],
+      "What is filled": [{ json: { metrics: { items: [] } } }],
+      Period: [{ json: { ...period, feed: o.feed ?? [], feedSkipped: o.skipped ?? [] } }], Settings: [{ json: settings(o.set) }], Owners: [{ json: { owners: o.owners ?? [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }],
       "Read won deals": [{ json: { data: o.won ?? [] } }], "Read lost deals": [{ json: { data: o.lost ?? [] } }], "Read open deals": [{ json: { data: o.open ?? [] } }],
       "Read rates": [{ json: o.rates ?? { date: "2025-11-14", rates: { USD: 2 } } }],
     } });
@@ -1729,8 +1732,34 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
     await expect(run({ open, owners: [{ owner: "A", bestCase: "x" }] })).rejects.toThrow(/“bestCase” is not known/);
   });
 
+  it("fills the Metrics the Period node accepted by their figure, leaves the rest to Settings and Owners, and says what the Period node left out", async () => {
+    const bare = { pipelineMetric: "", worstMetric: "", bestMetric: "", commitMetric: "", nextPipelineMetric: "", nextCommitMetric: "", nextWorstMetric: "", nextBestMetric: "", closedWonMetric: "", closedLostMetric: "", yearWonMetric: "", yearLostMetric: "" };
+    const out = await run({ open, set: bare, feed: [{ slug: "pipe", figure: "pipeline", owner: "" }, { slug: "pipe-a", figure: "pipeline", owner: "A" }], skipped: ["The Metric odd is left out: x."] });
+    expect(values(out)).toMatchObject({ pipe: 430, "pipe-a": 250 });
+    expect(Object.keys(values(out)).sort()).toEqual(["pipe", "pipe-a"]);
+    expect(noted(out)).toMatch(/The Metric odd is left out/);
+    // Settings win: a Metric the Settings fill is not taken a second time, and another Metric with the same figure is skipped and said.
+    const both = await run({ open, set: { ...bare, pipelineMetric: "pipe" }, feed: [{ slug: "pipe", figure: "pipeline", owner: "" }, { slug: "pipe2", figure: "pipeline", owner: "" }] });
+    expect(Object.keys(values(both))).toEqual(["pipe"]);
+    expect(noted(both)).toMatch(/pipe2 has the figure pipeline, which the Settings or Owners already fill/);
+    // An owner id that does not look like an id is never used, even if it got this far.
+    expect(Object.keys(values(await run({ open, set: bare, feed: [{ slug: "x", figure: "pipeline", owner: "A;drop" }, { slug: "y", figure: "pipeline", owner: "" }] })))).toEqual(["y"]);
+    // No Metric anywhere: the run says where to name one.
+    await expect(run({ open, set: bare, feed: [] })).rejects.toThrow(/give a Metric of the Feed its figure in Ziffr/);
+  });
+
+  it("never sends 0 for a figure whose attribute or lost stage is not set, whoever named the Metric", async () => {
+    const bare = { pipelineMetric: "", worstMetric: "", bestMetric: "", commitMetric: "", nextPipelineMetric: "", nextCommitMetric: "", nextWorstMetric: "", nextBestMetric: "", closedWonMetric: "", closedLostMetric: "", yearWonMetric: "", yearLostMetric: "" };
+    const feed = ["commit", "worst", "best", "nextWorst", "closedLost", "pipeline"].map((f) => ({ slug: "m-" + f.toLowerCase(), figure: f, owner: "" }));
+    const out = await run({ open, set: { ...bare, commitAttribute: "", worstAttribute: "", bestAttribute: "" }, feed });
+    expect(Object.keys(values(out)).sort()).toEqual(["m-closedlost", "m-pipeline"]); // the lost stage is set in this fixture
+    expect(noted(out)).toMatch(/commitAttribute is not set, so no commit figure/);
+    expect(noted(out)).toMatch(/worstAttribute is not set/);
+    expect(noted(out)).toMatch(/bestAttribute is not set/);
+  });
+
   it("checks before any deal is read that what a named Metric needs is named, and that the old stage lists are gone", async () => {
-    const check = (set: V, stages: Param = { won: ["Won"], lost: ["Lost"], open: ["Lead"] }) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages } }], "Read stages": [{ json: { data: [{ title: "Won" }, { title: "Lost" }, { title: "Lead" }] } }], Settings: [{ json: set }], Owners: [{ json: { owners: [] } }] } });
+    const check = (set: V, stages: Param = { won: ["Won"], lost: ["Lost"], open: ["Lead"] }) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Period: [{ json: { feed: [] } }], Stages: [{ json: { stages } }], "Read stages": [{ json: { data: [{ title: "Won" }, { title: "Lost" }, { title: "Lead" }] } }], Settings: [{ json: set }], Owners: [{ json: { owners: [] } }] } });
     await expect(check({ worstMetric: "worst", commitAttribute: "commit" })).rejects.toThrow(/worstAttribute is not set/);
     await expect(check({ commitMetric: "c" })).rejects.toThrow(/commitAttribute is not set/);
     await expect(check({ nextCommitMetric: "nc" })).rejects.toThrow(/commitAttribute is not set/);
@@ -1777,7 +1806,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
   // Today 2026-12-15, Fiscal Year from January.
   const period = { period: "2026-10-01", quarterFirst: "2026-10-01", quarterLast: "2026-12-31", nextFirst: "2027-01-01", nextLast: "2027-03-31", yearFirst: "2026-01-01", quarters: attioQuarters(2026, 4), today: "2026-12-15", nowMs: Date.UTC(2026, 11, 15), fromMs: Date.UTC(2026, 9, 1), beforeMs: Date.UTC(2027, 0, 1), nextBeforeMs: Date.UTC(2027, 3, 1), yearFromMs: Date.UTC(2026, 0, 1) };
   const byStage = (all: typeof deals, ts: string[]) => all.filter((d) => ts.includes((d.values.stage[0] as unknown as { status: { title: string } }).status.title));
-  const run = (all = deals) => runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }],
+  const run = (all = deals) => runNode(wf, "Figures", { items: [{ json: {} }], nodes: { "What is filled": [{ json: { metrics: { items: [] } } }], Period: [{ json: period }], Settings: [{ json: settings }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }],
     "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
 
   it("adds up the six real deals: worst and best are plain numbers in the deal's own currency, an unchecked box is not committed", async () => {
@@ -1807,7 +1836,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
       closedDeal(8, "Lost", 10, "2026-03-31"), closedDeal(9, "Lost", 20, "2026-06-30", { owner: owner2 }), closedDeal(10, "Lost", 40, "2026-12-15"),
     ];
     const runWith = (all: typeof deals, owners: Param[] = [], set: Param = eur, rates: Param = { date: "2026-12-14", rates: { USD: 2 } }) =>
-      runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: set }], Owners: [{ json: { owners } }], Stages: [{ json: { stages } }],
+      runNode(wf, "Figures", { items: [{ json: {} }], nodes: { "What is filled": [{ json: { metrics: { items: [] } } }], Period: [{ json: period }], Settings: [{ json: set }], Owners: [{ json: { owners } }], Stages: [{ json: { stages } }],
         "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: rates }] } });
     const table = (out: { json: Param }[], metric: string) => Object.fromEntries((out[0].json.rows as { metric: string; period: string; value: number }[]).filter((r) => r.metric === metric).map((r) => [r.period, r.value]));
 
@@ -1836,7 +1865,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
     });
 
     it("sends no 0 for any quarter when Attio showed no deal at all, and skips a figure whose slug was left as it came", async () => {
-      const none = await runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: eur }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [] } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
+      const none = await runNode(wf, "Figures", { items: [{ json: {} }], nodes: { "What is filled": [{ json: { metrics: { items: [] } } }], Period: [{ json: period }], Settings: [{ json: eur }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [] } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
       expect(none[0].json.rows).toEqual([]);
       const skip = await runWith(history, [], { ...eur, closedLostMetric: "REPLACE-WITH-THE-CLOSED-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP" });
       expect(table(skip, "lost")).toEqual({});
@@ -1862,7 +1891,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
   });
 
   it("matches the stage titles exactly, emoji included, and prints the titles Attio has so they can be copied", async () => {
-    const check = (st: Param) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages: st } }], "Read stages": [{ json: { data: ["Lead", "In Progress", "Won 🎉", "Lost"].map((title) => ({ title })) } }], Settings: [{ json: {} }], Owners: [{ json: { owners: [] } }] } });
+    const check = (st: Param) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Period: [{ json: { feed: [] } }], Stages: [{ json: { stages: st } }], "Read stages": [{ json: { data: ["Lead", "In Progress", "Won 🎉", "Lost"].map((title) => ({ title })) } }], Settings: [{ json: {} }], Owners: [{ json: { owners: [] } }] } });
     expect((await check(stages))[0].json.found).toEqual(["Lead", "In Progress", "Won 🎉", "Lost"]);
     await expect(check({ ...stages, won: ["Won"] })).rejects.toThrow(/It has: “Lead”, “In Progress”, “Won 🎉”, “Lost”/);
     // The request filters by the exact title; the emoji travels in JSON.

@@ -32,6 +32,13 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(settingsOf(r.workflow).filter((x) => x.name !== "ziffrUrl").every((x) => x.value.startsWith("REPLACE-WITH-"))).toBe(true);
     expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     expect(r.key).toBeNull();
+    // The next steps carry this person's own values, and never a key.
+    const steps = r.next.steps.map((x) => x.text).join("\n");
+    expect(steps).toContain(SITE);
+    expect(steps).toContain("HR sheet");
+    expect(steps).toContain(r.metrics[0].slug);
+    expect(steps).toContain("ziffr-google-sheets.json");
+    expect(r.next.steps.some((x) => x.link === "feeds")).toBe(true);
     expect(r.startSheet).toBe(`metric,value,period\n${r.metrics[0].slug},,\n${r.metrics[1].slug},,\n`);
     expect((await listFeeds(w.actor(sara))).map((f) => f.name)).toEqual(["HR sheet"]);
     expect(await tokens(a.id)).toBe(1);
@@ -310,6 +317,23 @@ describe("the Feed's schedule in the file", () => {
     expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
     expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
+    expect(r.workflow).not.toContain(r.metrics[0].slug);
+  });
+
+  it("gives the Attio template the Feed's schedule (State mode), the credential slot and the Start here note, with no Metric list and no key in the file", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Pipeline" });
+    const { id: feedId } = await createFeed(w.actor(sara), "Attio");
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "weekdays", days: [1], hour: 8, minute: 0 }, timeZone: "Europe/Berlin" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "attio-forecast", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const file = JSON.parse(r.workflow) as N8n;
+    // The Attio webhook trigger is not a schedule: only the daily trigger follows the Feed.
+    expect(triggers(r.workflow).map((t) => t.name)).toContain("Mondays at 08:00");
+    expect(triggers(r.workflow).some((t) => /Every day at 6/.test(t.name))).toBe(false);
+    expect(file.settings!.timezone).toBe("Europe/Berlin");
+    expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
+    expect(r.workflow).toContain("Ziffr Feed Key: Attio");
+    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
 

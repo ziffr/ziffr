@@ -710,9 +710,12 @@ describe("attio-forecast-feed.json", () => {
     expect(byMetric(await run_(attio({ won: [stamp("2026-09-30T21:30:00Z")] })))["closed-won"]).toBe(0);
   });
   it("stops when a stage you named is not Attio's, listing the stages it has", async () => {
-    const check = (st: Param, stages?: unknown[], settings: Param = {}) => run(wf, "Check stages", { ...attio({ st, stages }), Settings: attioSettings(settings), Owners: one({ owners: [] }) });
+    const check = (st: Param, stages?: unknown[], settings: Param = {}, feed: Param[] = []) => run(wf, "Check stages", { ...attio({ st, stages }), Settings: attioSettings(settings), Owners: one({ owners: [] }), Period: one({ feed }) });
     await expect(check({ open: ["Lead", "Negociation"] })).rejects.toThrow(/“Negociation”.*It has: “Lead”, “Negotiation”, “Won”, “Lost”/);
     await expect(check({})).resolves.toBeTruthy();
+    // A figure a Feed Metric carries is checked like one of the Settings (the Period node has already left out one that needs an unset attribute), but a lost figure of the Feed with no lost stage never stops the run.
+    await expect(check({}, undefined, { commitAttribute: "" }, [{ slug: "c", figure: "commit", owner: "" }])).rejects.toThrow(/commitAttribute is not set/);
+    await expect(check({ lost: [] }, undefined, { closedLostMetric: "", yearLostMetric: "" }, [{ slug: "l", figure: "closedLost", owner: "" }])).resolves.toBeTruthy();
     await expect(check({ won: ["Lead"] })).rejects.toThrow(/both won and open/);
     await expect(check({ lost: ["Won"] })).rejects.toThrow(/won and lost/);
     // commit, worst and best are attributes of the deal now: a Metric for one needs its attribute named in the Settings
@@ -967,6 +970,28 @@ describe("attio-forecast-feed.json: shape", () => {
     const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
     expect(trigger.parameters).toEqual({ rule: { interval: [{ triggerAtHour: 6 }] } });
     expect((await run(wf, "Owners", {}))[0].json).toEqual({ owners: [] });
+  });
+  it("reads the Feed's Metrics page by page; a wrong figure on a Feed Metric leaves only that Metric out, a wrong Metric of the Settings stops the run", async () => {
+    const wf = load("attio");
+    expect(nodeOf(wf, "What is filled").parameters.options).toBeDefined();
+    const setO = { pipelineMetric: "REPLACE-WITH-X", closedWonMetric: "REPLACE-WITH-Y", commitAttribute: "commit_3", worstAttribute: "REPLACE-WITH-W" };
+    const go = async (metrics: Param[], s: Param = setO, owners: Param[] = []) => (await run(wf, "Period", { Settings: attioSettings(s), "What is filled": attioOverview({ metrics }), Owners: one({ owners }) }, { at: MID_QUARTER }))[0].json as { feed: Param[]; feedSkipped: string[] };
+    const q = { period: "quarter", current: "2026-10-01" };
+    const ok = await go([{ slug: "pipe", ...q, figure: "pipeline" }, { slug: "pipe-a", ...q, figure: "pipeline:owner=A" }]);
+    expect(ok.feed).toEqual([{ slug: "pipe", figure: "pipeline", owner: "" }, { slug: "pipe-a", figure: "pipeline", owner: "A" }]);
+    const bad = await go([
+      { slug: "month", period: "month", current: "2026-10-01", figure: "pipeline" }, { slug: "odd", ...q, figure: "Pipeline" }, { slug: "odd2", ...q, figure: "pipeline:owner=A;drop" },
+      { slug: "odd3", ...q, figure: "pipeline:team=A" }, { slug: "wrong-day", period: "quarter", current: "2026-07-01", figure: "best" }, { slug: "need", ...q, figure: "worst" },
+      { slug: "d1", ...q, figure: "commit" }, { slug: "d2", ...q, figure: "commit" }, { slug: "fine", ...q, figure: "closedWonDeals" },
+    ]);
+    expect(bad.feed).toEqual([{ slug: "fine", figure: "closedWonDeals", owner: "" }]);
+    const why = bad.feedSkipped.join(" | ");
+    for (const m of ["month", "odd", "odd2", "odd3", "wrong-day", "need", "d1", "d2"]) expect(why, m).toContain("The Metric " + m + " is left out");
+    expect(why).toMatch(/worst needs Settings: worstAttribute/);
+    // The Settings win: a Feed Metric for a figure they already fill is left out.
+    expect((await go([{ slug: "other", ...q, figure: "pipeline" }], { pipelineMetric: "pipeline" })).feed).toEqual([]);
+    // A Metric named in the Settings that does not fit still stops the run.
+    await expect(go([{ slug: "pipeline", period: "month", current: "2026-10-01" }], { pipelineMetric: "pipeline" })).rejects.toThrow(/pipeline is not quarterly/);
   });
   it("the example line of the table works once its comment is taken away", async () => {
     const code = String(nodeOf(load("attio"), "Owners").parameters.jsCode).replace("  // { owner", "  { owner");

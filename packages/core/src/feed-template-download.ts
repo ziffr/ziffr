@@ -29,6 +29,8 @@ import { audit } from "./audit-log";
 import { Forbidden, type Actor } from "./actor";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed } from "./feeds";
 import { editableMetric } from "./metrics";
+import { downloadFileName, nextStepsFor } from "./template-steps-data";
+import type { TemplateSteps } from "./template-steps";
 import { db } from "./db";
 import { feedScheduleOf } from "./feed-schedule";
 import { n8nScheduleRule, scheduleSentence, type FeedScheduleSetting } from "./feed-schedule-rules";
@@ -135,6 +137,8 @@ export type TemplateDownload = {
   feed: { id: string; name: string };
   key: { secret: string; expiresOn: string } | null;
   metrics: { slug: string; name: string }[];
+  /** What to do next with this file, in order, with this Feed's and these Metrics' own values in it, and what to watch on the first run. Holds no key. */
+  next: TemplateSteps;
   /** For an n8n file: the name of the empty credential slot the person fills once (never the key); null for Make. */
   credential: string | null;
   /** The Feed's schedule in words and its time zone, for the note beside the file; null for a template that runs on its own timing (only a template marked usesFeedSchedule follows the Feed). */
@@ -167,29 +171,46 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 /** A Feed Key travels in a header: over plain http only to this computer, never to a name on a network. */
 const plainHttpIsLocal = (address: string) => !address.startsWith("http://") || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(address);
 
+/** The steps of a template with this download's own values in them; a template without steps is a mistake a test catches. */
+export function stepsFor(tool: "n8n" | "make" | "zapier", templateId: string, siteUrl: string, feedName: string, metrics: { slug: string }[], file: string): TemplateSteps {
+  const next = nextStepsFor(tool, templateId, { address: siteUrl, feed: feedName, slugs: metrics.map((m) => m.slug), file });
+  if (!next) throw new Error("This template has no steps.");
+  return next;
+}
+
 /** What both ways of filling Metrics ask for: the Metrics, one Feed and whether to make a key. */
 type FeedChoice = Omit<TemplateDownloadInput, "template">;
 
 /** Checks the address and the Metrics, then does what both ways need: the Feed (made if named), its place among the
  * Metrics' Submitters and, if asked, a new key. `label` names a new Feed left unnamed, `keyName` the new key. */
-async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string, templateId: string | null) {
+/** Checks the address a file or an email would carry: one this Installation may send to. */
+export function assertSiteAddress(siteUrl: string): void {
   if (!ADDRESS.test(siteUrl) || !plainHttpIsLocal(siteUrl)) throw new Error("This Ziffr cannot make this; its address is not set, or is not https (set ZIFFR_SITE_URL).");
-  const asked = Array.isArray(input.metrics) ? input.metrics.map(Number) : [];
+}
+
+/** The Metrics a person names (by id), each one whose Submitters they may change, not Derived, with a slug the templates take: all checked before anything is made. */
+export async function checkedMetrics(actor: Actor, ids: unknown): Promise<{ id: number; slug: string; name: string }[]> {
+  const asked = Array.isArray(ids) ? ids.map(Number) : [];
   if (!asked.length || asked.length > DOWNLOAD_METRICS_MAX || asked.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(asked).size !== asked.length) {
     throw new Error(`Pick 1 to ${DOWNLOAD_METRICS_MAX} Metrics.`);
   }
-  const feedInput = input.feed as { id?: unknown; name?: unknown } | null;
-  if (!feedInput || (typeof feedInput.id !== "string" && typeof feedInput.name !== "string")) throw new Error("Pick a Feed, or name a new one.");
-
   // The Metrics first: one the person may not change, or a Derived one, stops everything before a Feed is made.
   const metrics: { id: number; slug: string; name: string }[] = [];
   for (const id of asked) {
     const m = await editableMetric(actor, id, "who submits");
-    if (m.formula) throw new Error(`“${m.name}” is computed from other Metrics; it takes no values.`);
+    if (m.formula) throw new Error(`\u201c${m.name}\u201d is computed from other Metrics; it takes no values.`);
     // Checked again here, since a slug goes into a flow's settings and a starter sheet: one the templates would refuse stops everything.
-    if (!SLUG.test(String(m.slug))) throw new Error(`“${m.name}” has an address too long or odd for the templates; rename it first.`);
+    if (!SLUG.test(String(m.slug))) throw new Error(`\u201c${m.name}\u201d has an address too long or odd for the templates; rename it first.`);
     metrics.push({ id, slug: String(m.slug), name: String(m.name) });
   }
+  return metrics;
+}
+
+async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string, templateId: string | null) {
+  assertSiteAddress(siteUrl);
+  const feedInput = input.feed as { id?: unknown; name?: unknown } | null;
+  if (!feedInput || (typeof feedInput.id !== "string" && typeof feedInput.name !== "string")) throw new Error("Pick a Feed, or name a new one.");
+  const metrics = await checkedMetrics(actor, input.metrics);
   let feed: { id: string; name: string };
   if (typeof feedInput.id === "string") {
     const f = await liveFeed(actor.workspaceId, feedInput.id).catch(() => { throw new Forbidden("Pick one of this Workspace's Feeds."); });
@@ -226,15 +247,17 @@ export function templateFigureNames(templateId: string): string[] {
   const entry = TEMPLATES.find((t) => t.id === templateId);
   const file = entry ? WORKFLOWS[entry.file] : undefined;
   if (!file) return [];
+  // A template whose figures are listed in more than one node (Attio's Period node checks twelve, its Figures node knows all of them) gives every name.
+  const names = new Set<string>();
   for (const n of file.nodes) {
     const code = n.parameters.jsCode;
     if (typeof code !== "string") continue;
     const obj = /\nconst FIGURES = (\{[\s\S]*?\});\n/.exec(code);
     if (obj) { try { return Object.keys(JSON.parse(obj[1]) as Record<string, unknown>).map((k) => k.toLowerCase()); } catch { return []; } }
     const list = /\nconst FIGURES = \[([\s\S]*?)\];\n/.exec(code);
-    if (list) return [...list[1].replace(/\/\/[^\n]*/g, "").matchAll(/'([A-Za-z0-9_.-]{1,80})'/g)].map((x) => x[1].toLowerCase());
+    if (list) for (const x of list[1].replace(/\/\/[^\n]*/g, "").matchAll(/'([A-Za-z0-9_.-]{1,80})'/g)) names.add(x[1].toLowerCase());
   }
-  return [];
+  return [...names];
 }
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
@@ -250,7 +273,8 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     // The address is checked by feedFor; the slugs by the slug rule; the key is never part of the file.
     const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug), steps: makeStartHere(feed.name) });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
-    return { fileName: `ziffr-make-${t.id}.blueprint.json`, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), scheduleNote: null, credential: null };
+    const fileName = downloadFileName("make", t.id);
+    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName), scheduleNote: null, credential: null };
   }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
@@ -283,7 +307,8 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
 
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
-  return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), scheduleNote: schedule && noteOf(schedule), credential };
+  const fileName = downloadFileName("n8n", template.id);
+  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName), scheduleNote: schedule && noteOf(schedule), credential };
 }
 
 /** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */
@@ -295,6 +320,8 @@ export type ZapierBlocks = {
   feed: { id: string; name: string };
   key: { expiresOn: string } | null;
   metrics: { slug: string; name: string }[];
+  /** What to do next, in order, with this Feed's and these Metrics' own values in it. Holds no key. */
+  next: TemplateSteps;
   /** How often the Feed's Zap should run, in words with the time zone: Zapier's own schedule is set in Zapier. */
   scheduleNote: string;
 };
@@ -316,5 +343,6 @@ export async function zapierBlocksFor(actor: Actor, siteUrl: string, input: Feed
     data: `{ "items": [\n${entries.join(",\n")}\n] }`,
     feed, key: key && { expiresOn: key.expiresOn }, metrics: metrics.map(({ slug, name }) => ({ slug, name })),
     scheduleNote: noteOf(await feedScheduleOf(actor, feed.id)),
+    next: stepsFor("zapier", "custom-request", siteUrl, feed.name, metrics, ""),
   };
 }

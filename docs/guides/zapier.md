@@ -152,6 +152,28 @@ More on each answer: [When Ziffr cannot be reached](connect-any-system.md#when-z
 - Give each system its own Feed with only the Metrics it needs. A Feed Key can record values for those and see which periods have one. It cannot read a value or see a person.
 - If the key may have been seen, revoke it under **Connections → Coming in → Feeds**, make a new one and put it in the Zap. Ziffr remembers delivery keys for each Feed Key on its own, so do not replay old runs with the new key: they would be recorded again.
 
+## The steps in short
+
+The same list the app shows after you fill from Zapier.
+
+<!-- steps:start zapier/custom-request (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+2. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
+3. In Zapier make a Zap: a trigger from your system (or **Schedule by Zapier**), then, if the trigger does not carry the number, a step that reads it.
+4. Add the app **Webhooks by Zapier** with the event **Custom Request** (it needs a Zapier plan with Webhooks) and paste the method, the URL (`https://your-ziffr.example`), the headers and the body from the copy blocks Ziffr showed.
+5. In the Authorization header put your Feed Key after `Bearer `. In the body replace each `[number for …]` with the field from the earlier step. Until you do, the body is not valid JSON and a run records nothing. The slugs in the body are `metric-slug`.
+6. Test the step, then turn the Zap on.
+
+On the first run, watch for:
+
+- The test answers 200 and lists one result for each figure.
+- In Ziffr each Metric shows its value, with the source "Feed".
+- An answer 401 means the Feed Key is wrong, ended or revoked. An answer 400 names the field that is wrong, often a number that is still `[number for …]`.
+- Keep the Zap private: the key sits in it.
+
+<!-- steps:end -->
+
 ## Check that it works
 
 **Connections → Coming in → Feeds** shows the Feed's recent calls and how many values were recorded and refused in the last 24 hours. The Metric's history shows the value under the Feed's name. Nobody asks a Feed for a value, so give the Metric's Workflow an **Escalation** step: that is how the owner hears that the Zap stopped sending.

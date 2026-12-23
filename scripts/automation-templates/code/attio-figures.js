@@ -102,7 +102,29 @@ const people = table.map((line, i) => {
   for (const f of FIGURES) slugs[f] = once(slugIn(line[f], where + ': ' + f));
   return { owner, slugs };
 });
-if (used.size === 0) throw new Error('Name at least one Metric to fill, in the Settings node or in Owners.');
+// The Feed's own Metrics: a Metric whose figure text in Ziffr is a figure name (closedWon) or a figure name narrowed to a salesperson
+// (closedWon:owner=<id>) is filled without a slug in Settings or Owners. The text is only a key to look up: the name is matched
+// exactly against FIGURES, the owner id must look like an id (OWNER) and is only ever compared, never put into a request. A Metric
+// the Settings or Owners already name, or a figure the Settings already fill, is left to them. Anything else that is odd is skipped and said.
+// The Period node has already checked each of them (exact name, owner id shape, period, what the figure needs) and left out the wrong
+// ones; here a slug that is not a slug, one the Settings or Owners already use, or a figure they already fill, is left out again.
+for (const why of p.feedSkipped ?? []) notes.push({ why });
+for (const m of p.feed ?? []) {
+  const name = m.figure;
+  const slug = typeof m.slug === 'string' && SLUG.test(m.slug) ? m.slug : '';
+  const owner = String(m.owner ?? '');
+  if (!slug || !FIGURES.includes(name) || (owner !== '' && !OWNER.test(owner))) continue;
+  if (used.has(slug)) continue; // already named in Settings or Owners
+  let slugs = team;
+  if (owner) {
+    let person = people.find((x) => ownerKey(x.owner) === ownerKey(owner));
+    if (!person) { person = { owner, slugs: Object.fromEntries(FIGURES.map((f) => [f, ''])), fromFeed: true }; people.push(person); seenOwners.add(ownerKey(owner)); }
+    slugs = person.slugs;
+  }
+  if (slugs[name]) { notes.push({ why: 'The Metric ' + slug + ' has the figure ' + name + ', which the Settings or Owners already fill with another Metric: it is skipped.' }); continue; }
+  slugs[name] = once(slug);
+}
+if (used.size === 0) throw new Error('Name at least one Metric to fill: give a Metric of the Feed its figure in Ziffr, or name it in the Settings node or in Owners.');
 
 const sum = (list, field) => list.reduce((total, l) => total + (field === undefined ? l.amount : l[field] === null ? 0 : l[field].amount), 0);
 const timed = (l) => l.filter((x) => x.days !== null && x.days !== undefined);
@@ -148,7 +170,12 @@ const figuresOf = (list) => {
 // A figure that cannot be told is left out, and the run says why once.
 const left = {};
 for (const f of FIGURES) {
-  if (f.startsWith('next') && !closeAttr) left[f] = 'closeDateAttribute is empty, so next quarter\'s deals cannot be told from this quarter\'s: no next-quarter figure is sent. Name a close date attribute of your deals in the Settings node.';
+  // Never a 0 for a figure whose attribute or stage is not set: a sum of nothing would pass for the real thing and could replace a recorded value.
+  if (f.includes('ommit') && !commitAttr) left[f] = 'commitAttribute is not set, so no commit figure is sent. Name the commit flag of your deals in the Settings node.';
+  else if (/^(worst|nextWorst)$/.test(f) && !worstAttr) left[f] = 'worstAttribute is not set, so no worst-case figure is sent. Name it in the Settings node.';
+  else if (/^(best|nextBest)$/.test(f) && !bestAttr) left[f] = 'bestAttribute is not set, so no best-case figure is sent. Name it in the Settings node.';
+  else if (f.includes('Lost') && !(STAGES.lost ?? []).length) left[f] = 'Stages: lost is empty, so no lost figure is sent. Name the stage(s) that mean a deal is lost.';
+  else if (f.startsWith('next') && !closeAttr) left[f] = 'closeDateAttribute is empty, so next quarter\'s deals cannot be told from this quarter\'s: no next-quarter figure is sent. Name a close date attribute of your deals in the Settings node.';
 }
 const said = new Set();
 const rows = [];
