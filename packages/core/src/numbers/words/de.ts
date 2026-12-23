@@ -58,7 +58,7 @@ export const de: AnswerWords = {
       is: ["ist", "sind", "war", "waren", "beträgt", "betrug"],
       subject: ["es", "das", "die", "der", "unser", "unsere", "zahl", "wert", "summe", "stand", "ergebnis", "anzahl"],
       but: ["aber", "allerdings"],
-      negation: ["nicht", "kein", "keine", "bezweifle", "unsicher"],
+      negation: ["nicht", "kein", "keine", "bezweifle", "unsicher", "nie", "niemand", "keiner", "keinen", "keinem", "ob", "falls", "wenn"],
       beforePeriod: ["in", "im", "für", "fürs", "am", "vom", "von"],
     },
   },

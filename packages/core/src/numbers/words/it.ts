@@ -58,7 +58,7 @@ export const it: AnswerWords = {
       is: ["è", "sono", "era"],
       subject: ["il", "la", "nostro", "numero", "valore", "totale", "cifra"],
       but: ["ma", "però"],
-      negation: ["non", "mai"],
+      negation: ["non", "mai", "nessuno", "se"],
       beforePeriod: ["in", "per", "di", "a"],
     },
   },

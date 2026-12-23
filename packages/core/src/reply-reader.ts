@@ -93,7 +93,9 @@ const REPLY_CHARS = 5000;
 function linesOf(text: string, ctx: ReplyContext, languages: readonly string[]): string[] {
   const bounded = String(text).slice(0, REPLY_CHARS);
   const body = ctx.email ? newText(bounded) : bounded;
-  const lines = body.split(/\r\n?|[\n\u2028\u2029]/).map((l) => l.trim());
+  // In a chat a line starting with ">" is someone else's words quoted: it never supplies a value (an email's quoted text
+  // is cut by newText).
+  const lines = body.split(/\r\n?|[\n\u2028\u2029]/).map((l) => l.trim()).filter((l) => ctx.email || !l.startsWith(">"));
   const from = (at: number) => {
     const first = lines.findIndex((l, i) => i >= at && l !== "");
     return first < 0 ? lines.length : first;
@@ -193,7 +195,7 @@ const opens = (text: string, phrase: string) => phrase !== "" && text.startsWith
 /** A text with every given phrase taken off its start, one after another, along with the punctuation between them when
  * `marks` says so. */
 function withoutLeading(text: string, phrases: readonly string[], marks: boolean): string {
-  const skip = marks ? /^[\s\p{Sc}%.,;:!()\-–—"“”„=*>]+/u : /^[\s\p{Sc}%]+/u;
+  const skip = marks ? /^[\s\p{Sc}%.,;:!()\-–—"“”„=*]+/u : /^[\s\p{Sc}%]+/u;
   let rest = text.replace(skip, "");
   for (let hit = phrases.find((p) => opens(rest, p)); hit; hit = phrases.find((p) => opens(rest, p))) rest = rest.slice(hit.length).replace(skip, "");
   return rest;
@@ -231,7 +233,9 @@ function givesValue(line: Line, r: Reader, figure: ReplyFigure): boolean {
   const after = withoutLeading(lower(text.slice(numbers[0].to)), beside, false);
   if (after !== "" && !ENDS.test(after) && !list("but").some((w) => opens(after, w))) return false;
   const before = lower(text.slice(0, numbers[0].from));
-  if (before.split(/[^\p{L}\p{N}']+/u).some((w) => list("negation").includes(w))) return false;
+  // "No, it's 45" and "no idea, it's 42" answer first and then give the number: that "no" (and "si,") negates nothing.
+  const negated = before.replace(/^(?:no(?: idea)?|si)\s*[,.;!\-–—]/u, " ");
+  if (negated.split(/[^\p{L}\p{N}']+/u).some((w) => list("negation").includes(w))) return false;
   const around = [...beside, ...list("subject"), ...replyWords(r.languages, "greetings")];
   if (withoutLeading(before, around, true) === "") return true;
   // The words right before the number, approximations and currencies aside.
@@ -506,6 +510,13 @@ function saysOnly(texts: string[], words: string[], r: Reader): boolean {
   return words.includes(plainLine(texts[0])) && under.every((t) => t === "");
 }
 
+/** Whether a "yes" takes the offer: nothing else is written after it, however far down, up to the signature (quoted text
+ * is gone already). "Yes" and, lower down, "no wait, it is 45" takes nothing. */
+function nothingFollows(texts: string[], r: Reader): boolean {
+  const end = r.ctx.email ? texts.findIndex((l, i) => i > 0 && isSignature(l, r.languages, r.ctx.senderName)) : -1;
+  return texts.slice(1, end < 0 ? undefined : end).every((t) => t === "");
+}
+
 /** Reads a text reply (spec 0064, "Reading a reply"). The same reader takes every Connector's replies; an email is
  * cleaned first. */
 export function readReply(text: string, ctx: ReplyContext): ReplyReading {
@@ -514,10 +525,10 @@ export function readReply(text: string, ctx: ReplyContext): ReplyReading {
   if (!texts.length) return { kind: "nothing" };
   const offer = ctx.openOffer;
   const yes = saysOnly(texts, replyWords(r.languages, "yes"), r);
-  if (yes && offer) return { kind: "accept_offer", figure: offer.figure, value: offer.value };
+  if (yes && offer && nothingFollows(texts, r)) return { kind: "accept_offer", figure: offer.figure, value: offer.value };
   if (ctx.figures.some((f) => f.value !== null)) {
     // "Yes" with no open offer saves nothing: it never approves, sends back or confirms anything.
-    if (yes) return { kind: "nothing", yes: true };
+    if (yes && !offer) return { kind: "nothing", yes: true };
     if (saysOnly(texts, ["-", ...replyWords(r.languages, "no")], r)) return { kind: "closed" };
   }
   const lines = r.analyse(texts);

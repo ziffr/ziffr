@@ -234,6 +234,38 @@ describe("the offer", () => {
   });
 });
 
+describe("a quoted line in a chat", () => {
+  it.each(["> 45", "  > 45", "> 45\n> Revenue: 45"])("supplies no value: %j", (text) => {
+    expect(read(text).kind).toBe("nothing");
+  });
+  it("is left out beside the person's own number", () => {
+    expect(short(read("> 45\n47"))).toBe("values 0=47");
+  });
+  it("supplies no Breakdown", () => {
+    expect(read("> North: 4\n> South: 5").kind).toBe("nothing");
+  });
+});
+
+describe("a number that is denied or only asked about is asked back", () => {
+  it.each(["I can't confirm it's 45", "I can’t confirm it's 45", "I cannot say it's 45", "it isn't 45", "it wasn't 45", "nobody says 45", "please check if it's 45", "tell me whether it's 45", "prüf, ob es 45 sind", "falls es 45 sind", "niemand sagt, es sind 45"])("%j", (text) => {
+    expect(short(read(text, [open()], { email: true, languages: ["en", "de"] }))).toBe("not_read unclear_number");
+  });
+  it.each(["no, it's 45", "no idea, it's 45"])("records after an answer %j", (text) => {
+    expect(short(read(text, [open()], { email: true, languages: ["en", "de"] }))).toBe("values 0=45");
+  });
+});
+
+describe("yes with more written under it", () => {
+  const offered: Setup = { openOffer: { figure: 0, value: 42 } };
+  it.each([{}, email])("takes no offer %#", (over) => {
+    expect(read("yes\n\n\nno wait, it is 45", [filled()], { ...over, ...offered }).kind).not.toBe("accept_offer");
+    expect(read("yes\n\n\nno wait, it is 45", [open()], { ...over, ...offered }).kind).not.toBe("accept_offer");
+  });
+  it("still takes it with empty lines only, above a signature", () => {
+    expect(short(read("yes\n\n\nBest regards\nAnna", [filled()], { ...email, ...offered }))).toBe("accept 0 42");
+  });
+});
+
 const three = () => [open(), open({ name: "New customers" }), open({ name: "Churn", unit: "%" })];
 
 table("several figures", [

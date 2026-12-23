@@ -28,6 +28,7 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 const address = (who: string) => `${who}-${randomUUID().slice(0, 8)}@example.test`;
+import { postReply } from "./threads";
 const quiet = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => {}), afterValue: vi.fn(async () => []) });
 const emailOf = async (person: string) => (await db().from("profiles").select("email").eq("id", person).single()).data!.email as string;
 
@@ -361,6 +362,17 @@ describe("a reply whose Correction cannot be read", () => {
     await db().from("deliveries").insert({ connector: "email", recipient_id: ben, sender_id: sara, kind: "task", action_id: action!.id, workspace_id: w.id, subject: "Check", body: "x", mail_state: "sent", reply_token: token });
     // With commands on this would reach the decision, which throws here as no value waits.
     expect(await receiveEmail(await parseInbound(reply({ from: await emailOf(ben), token, text: `${word}\r\nCorrection: ${said}` })))).toBe(outcome);
+    expect((await db().from("actions").select("status").eq("id", action!.id).single()).data!.status).toBe("open");
+  });
+});
+
+describe("a Correction written in the app, where no number is read from the words", () => {
+  it.each([["approval", "approved, correction: 4300"], ["approval", "approved\n– Correction: 4300"], ["self_check", "yes, correction: 4300"]])("decides nothing on a %s by “%s”", async (purpose, text) => {
+    const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
+    const m = await w.metric(sara);
+    const { data: action } = await db().from("actions").insert({ metric_id: m.id, period_start: "2026-10-01", asker_id: sara, assignee_id: ben, kind: "task", purpose, question: "Is October right?", workspace_id: w.id }).select("id").single();
+    // With the decision reached this would throw, as no value waits.
+    await postReply(w.id, action!.id as number, ben, text, null);
     expect((await db().from("actions").select("status").eq("id", action!.id).single()).data!.status).toBe("open");
   });
 });

@@ -60,7 +60,7 @@ export const fr: AnswerWords = {
       is: ["est", "était", "sont"],
       subject: ["le", "la", "notre", "nombre", "chiffre", "valeur", "total"],
       but: ["mais"],
-      negation: ["pas", "jamais"],
+      negation: ["pas", "jamais", "personne", "aucun", "aucune", "si", "s'il"],
       beforePeriod: ["en", "pour", "de"],
     },
   },

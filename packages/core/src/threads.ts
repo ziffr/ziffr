@@ -1,5 +1,6 @@
 // Thread replies (GLOSSARY: Thread, Correction), wherever they are written: in Ziffr or answered through a Connection.
 // Every function looks the Action up in one Workspace only.
+import { disputedByCorrection } from "./connectors/types";
 import { db } from "./db";
 import { track } from "./analytics";
 import { insertSealed, reserveIds, sealRow } from "./sealed-columns";
@@ -52,11 +53,14 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
   }
   // `commands` is false for a program's reply (API, MCP): its words are only words. "approve", "send back", "confirm" and
   // a Correction decide a value only from the channels a person uses, never through a scope that cannot (ticket #427).
+  // Words that dispute the value without a number that could be taken ("approved, correction: 4300") approve and confirm
+  // nothing: they are posted as words. The app's path comes here without parseReply, so it is checked here.
+  const disputed = correction === null && disputedByCorrection(body) !== undefined;
   if (commands && a.purpose === "approval" && a.assignee_id === authorId && a.status === "open" && correction === null) {
     const { approve, sendBack } = await import("./workflow-engine");
     // "approved: the new price list explains it": the words after it are the reason, kept with a held value (one line).
     const ok = body.match(/^\s*approved?\b[ \t]*[:,\-\u2013\u2014]?[ \t]*([^\n]*)/i);
-    if (ok) { await approve(ws, actionId, authorId, source, ok[1]!.trim()); return; }
+    if (ok && !disputed) { await approve(ws, actionId, authorId, source, ok[1]!.trim()); return; }
     const back = body.match(/^\s*send back\s*:?\s*([\s\S]*)$/i);
     if (back) { await sendBack(ws, actionId, authorId, back[1].trim().slice(0, 1000), source); return; }
   }
@@ -70,7 +74,7 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
   if (commands && a.purpose === "self_check" && a.assignee_id === authorId && a.status === "open") {
     const { confirmSelfCheck, correctSelfCheck } = await import("./workflow-engine");
     if (correction !== null) { await correctSelfCheck(ws, actionId, authorId, correction, source); return; }
-    if (/^\s*(confirm(ed)?|yes)\b/i.test(body)) { await confirmSelfCheck(ws, actionId, authorId, source); return; }
+    if (!disputed && /^\s*(confirm(ed)?|yes)\b/i.test(body)) { await confirmSelfCheck(ws, actionId, authorId, source); return; }
   }
   const row = {
     action_id: actionId,

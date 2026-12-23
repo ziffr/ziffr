@@ -15,6 +15,7 @@ import { askForMissingValues } from "./questions";
 import { routeReply, type RepliedDelivery } from "./reply-routing";
 import { submitValue, type SubmissionEffects } from "./submissions";
 import { opened, rowsOf, valuesOf, workspace } from "./test/db-fixtures";
+import { reencryptionJob } from "./workspace-key-job";
 import { periodValueNotes, removeValueNote, writeValueNote } from "./value-notes";
 import type { SubmissionRule } from "./types";
 
@@ -467,6 +468,17 @@ describe("a number the first reply does not clearly give", () => {
     expect(kept!.note_id).toBeNull();
     expect((await s.reply("yes")).outcome).toBe("recorded");
     expect(await s.values()).toEqual([42]);
+    expect(await s.offers()).toEqual([]);
+  });
+
+  it("has its offer deleted by the re-encryption job when its number is not under the current key", async () => {
+    const s = await setup();
+    await s.reply("Room 42 is booked for the review");
+    // As an offer made before the Workspace had its current key.
+    await db().from("reply_offers").update({ value_mark: "42" }).eq("delivery_id", s.deliveryId);
+    const saved = process.env.ZIFFR_SECRETS_KEY;
+    process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 71).toString("base64");
+    try { await reencryptionJob({ only: [s.w.id] }); } finally { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; }
     expect(await s.offers()).toEqual([]);
   });
 

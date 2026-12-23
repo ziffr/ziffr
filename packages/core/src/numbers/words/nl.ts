@@ -57,7 +57,7 @@ export const nl: AnswerWords = {
       is: ["is", "zijn", "was"],
       subject: ["het", "dat", "de", "ons", "onze", "aantal", "getal", "waarde", "totaal"],
       but: ["maar"],
-      negation: ["niet", "geen"],
+      negation: ["niet", "geen", "nooit", "niemand", "als", "of"],
       beforePeriod: ["in", "voor", "van"],
     },
   },

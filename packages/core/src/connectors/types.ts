@@ -75,7 +75,9 @@ export const PREFERENCE_KIND: Record<DeliveryKind, PreferenceKind> = {
  * and is read in the Workspace's Number Style (numbers.ts). Without one the whole reply is its words, so that no value
  * changes. `unclear` holds what a Correction line says where that is no number that reads one way ("4.300" where "." is
  * the decimal mark, "is 4300") and no later line gives one: the caller then decides nothing by the other words
- * ("approved"), and tells the person how to write it. */
+ * ("approved"), and tells the person how to write it. It also holds what was said where no Correction was read at all and
+ * a Correction word stands anywhere before a digit or colon (see disputedByCorrection): proposing is strict, blocking is
+ * broad. */
 export function parseReply(text: string, style: NumberStyle): { body: string; correction: number | null; unclear?: string } {
   let unclear: string | undefined;
   for (const line of correctionLines(text)) {
@@ -90,11 +92,23 @@ export function parseReply(text: string, style: NumberStyle): { body: string; co
     // Only the line that proposes the value is not part of the words.
     return { body: (text.slice(0, line.from) + text.slice(runEnd(text, line.after, ANY))).trim(), correction };
   }
+  unclear ??= disputedByCorrection(text);
   return { body: text.trim(), correction: null, ...(unclear === undefined ? {} : { unclear }) };
 }
 
+/** The line that disputes a value: a Correction word anywhere in the reply ("approved, correction: 4300", "– Correction:
+ * 4300", "Correction needed" above a number) with a digit, a colon or "=" somewhere after it, later lines included.
+ * Such a reply approves and confirms nothing, whether or not a number can be read from it. Undefined otherwise. */
+export function disputedByCorrection(text: string): string | undefined {
+  const word = text.matchAll(CORRECTION_WORD).next().value;
+  if (!word || !/[\p{Nd}:=\uff1a]/u.test(text.slice(word.index + word[0].length))) return undefined;
+  let from = word.index;
+  while (from > 0 && !LINE_BREAK.test(text[from - 1])) from--;
+  return text.slice(from, runEnd(text, word.index, ANY)).trim().slice(0, 40);
+}
+
 /** How to write a Correction, said where its number could not be read. */
-export const correctionHelp = (said: string): string => `No correction was proposed, and nothing was approved or confirmed: “${said.slice(0, 40)}” could not be read as one number. Write the number alone, without thousands separators, such as “Correction: 4300”.`;
+export const correctionHelp = (said: string): string => `No correction was proposed, and nothing was approved or confirmed: “${said.slice(0, 40)}” could not be read as one number. Write the number alone on a line of its own, without thousands separators, such as “Correction: 4300”.`;
 
 const ANY = /.*/y;
 const LINE_BREAK = /[\n\r\u2028\u2029]/;

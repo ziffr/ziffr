@@ -143,12 +143,31 @@ describe("parseReply", () => {
 
   it.each(["about 4300", "4,300 deals", "x", "4.300 EUR"])("reports “%s” as not read, and nothing for an empty line", (said) => {
     expect(parseReply(`approved\nCorrection: ${said}`, "1,234.5")).toMatchObject({ correction: null, unclear: said });
-    expect(parseReply("approved\nCorrection:", "1,234.5").unclear).toBeUndefined();
     expect(parseReply(`Correction: ${said}\nCorrection: 13`, "1,234.5")).toMatchObject({ correction: 13 });
   });
 
   it("says which number could not be told apart", () => {
     expect(parseReply("Correction: 4.300", "1,234.5").unclear).toBe("4.300");
+  });
+});
+
+describe("parseReply blocks broadly and proposes strictly", () => {
+  it.each([
+    "approved, correction: 4300", "yes, correction: 4300", "approved\n– Correction: 4300", "1. Correction: 4300", "(Correction: 4300)",
+    "approved\nCorrection needed\n4300", "approved\nCorrection:", "approved\nKorrektur:",
+  ])("decides nothing on %j and proposes no value", (text) => {
+    const read = parseReply(text, "1,234.5");
+    expect(read.correction).toBeNull();
+    expect(read.unclear).toBeTruthy();
+  });
+
+  it("does the same where the quoted number after an empty Correction was cut", () => {
+    const read = parseReply(newText("approved\nCorrection:\n> 4300"), "1,234.5");
+    expect(read.unclear).toBeTruthy();
+  });
+
+  it.each(["approved", "A correction is needed", "see the correction of last week"])("leaves %j alone", (text) => {
+    expect(parseReply(text, "1,234.5").unclear).toBeUndefined();
   });
 });
 

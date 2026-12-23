@@ -308,6 +308,21 @@ type Count = { table_name: string; column_name: string; total: number; plain: nu
 /** The longest one Workspace holds the job in a turn, so a big one cannot keep the others waiting. */
 const WORKSPACE_SECONDS = 20;
 
+/** Deletes the offers without a note ("Did you mean 42?") whose number is not sealed under the current key version.
+ * Such a sealed number is the one thing in reply_offers that needs the key, and an offer is short-lived, so it is
+ * dropped and not re-sealed; the person writes the number again. Offers with a note hold only a hash. False when the
+ * database refused. */
+async function dropStaleOffers(workspaceId: string, current: number): Promise<boolean> {
+  const { data, error } = await db().from("reply_offers").select("delivery_id, value_mark").eq("workspace_id", workspaceId).is("note_id", null);
+  if (error) return false;
+  for (const r of data ?? []) {
+    if (sealedVersion(r.value_mark as string) === current) continue;
+    const gone = await db().from("reply_offers").delete().eq("workspace_id", workspaceId).eq("delivery_id", r.delivery_id).eq("value_mark", r.value_mark);
+    if (gone.error) return false;
+  }
+  return true;
+}
+
 /** One Workspace: its key made if it has none, then its tables sealed until none is left or the time is up. */
 async function passWorkspace(id: string, globalDeadline: number, batch: number, out: KeyJobResult): Promise<void> {
   const claimed = await db().rpc("claim_seal_pass", { p_workspace: id, p_minutes: 10 });
@@ -326,6 +341,8 @@ async function passWorkspace(id: string, globalDeadline: number, batch: number, 
     // Per "table.column": rows the pass held back (on the table's first column) and ones that would not open.
     const held: Record<string, number> = {};
     const unopenableSeen: Record<string, number> = {};
+    const offersGone = await dropStaleOffers(id, cipher.version);
+    if (!offersGone) out.errors += 1;
     for (const table of TABLES) {
       const limit = Math.min(batch, ROWS_AT_ONCE[table] ?? batch);
       const skip: string[] = [];
@@ -392,7 +409,7 @@ async function passWorkspace(id: string, globalDeadline: number, batch: number, 
       if (!scanDue(was, cipher.version, versions, now)) continue;
       if (!(await scanThing(cipher, id, thing, deadline, was, now, out))) unfinished = true;
     }
-    full = !unfinished;
+    full = !unfinished && offersGone;
     if (full) out.keysDestroyed += await destroySettledKeys(id, cipher.version, versions, now);
   } catch {
     // Nothing logged: the message could only name a Workspace's key trouble; the page shows which Workspaces wait.
