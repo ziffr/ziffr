@@ -225,6 +225,23 @@ Only an Owner chooses it, under **Stage** on **General**, and then chooses **Sav
 
 A Workspace Export carries the Stage as a label, and an import applies it where the new Workspace's plan has Promotion. The demo has no Stages.
 
+### Hold what goes out
+
+While you build or test, you can keep a Workspace from sending anything to people. An Owner turns on **Hold what goes out** on **General**; Ziffr suggests it when the Stage is Build or Test. It is part of **Promotion** (the Business plan and the trial; always there on a self-hosted Ziffr). Turning it off, and removing made-up numbers, always works.
+
+While it is on:
+
+- Messages by email, Slack, Teams, Telegram and WhatsApp wait in the Outbox unless the person who would receive them is a **tester**. An Owner picks the testers among the Members.
+- Webhooks (and with them the automations that listen to them), Release Lists, chat Round-ups, Offered Metrics to other Workspaces, View Links, calendar and spreadsheet links of people who are not testers, scheduled exports and import links are all kept back. Offers already made show nothing to the other Workspace meanwhile and serve again when you turn it off; until then you cannot make a new Offer or widen one.
+- Nobody new gets in: an invitation cannot be accepted and a request to join cannot be approved.
+- Ziffr's own account emails, billing and your Members' own reading of the Workspace are not affected.
+
+Turning it off asks you to confirm and lists what would now be sent or opened again. **Nothing that was held is sent afterwards.**
+
+You can fill chosen Metrics with **made-up numbers** for past periods that have no value. A Metric with such numbers says so on its page, and **Remove made-up numbers** takes them out again, also while the hold is off or your plan no longer has Promotion. A made-up number that somebody changes is an ordinary value from then on and stays; undoing the change marks it as made up again. A Workspace Export leaves them out, and an import of a held Workspace starts held.
+
+Metrics in a held Workspace do not count toward your plan's Metric limit, as long as there are no more of them than your plan allows.
+
 ### Name
 
 The **Workspace name** is what everyone sees in the Workspace switcher and in Invitations. Type a new one (up to 80 characters) and choose **Save**.

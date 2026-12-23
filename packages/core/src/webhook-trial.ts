@@ -2,6 +2,7 @@
 // #646): a trial may hold Webhooks, within smaller limits, reaching public addresses only, unless the operator turns that
 // off (ZIFFR_TRIAL_WEBHOOKS, Installation settings → Trials; the numbers are Trial Limits). One place answers what a Workspace's Webhooks may do, so
 // creating, testing and sending (and Personal Webhooks, spec 0037 ticket 1) all apply the same rules.
+import { HELD_REFUSED, holdOf } from "./held-sending";
 import { operatorPrivateHosts } from "./outbound-request";
 import { heldBack, PRACTICE_REFUSED } from "./practice";
 import { sendingLimit } from "./sending-limit";
@@ -29,7 +30,7 @@ const TRIAL_ENDED = "This trial has ended: nothing is sent any more.";
  * data: a Workspace id and the Installation's settings only. */
 export async function webhookRules(workspaceId: string, given?: Settings): Promise<WebhookRules> {
   // Nothing leaves a Practice Workspace (spec 0063): no Webhook there is made, tested or sent to.
-  if (await heldBack(workspaceId, "webhook")) return { trial: false, allowed: false, why: PRACTICE_REFUSED, maxWebhooks: 0, sendsPerDay: 0, privateHosts: [] };
+  if (await heldBack(workspaceId, "webhook")) return { trial: false, allowed: false, why: (await holdOf(workspaceId)).on ? HELD_REFUSED : PRACTICE_REFUSED, maxWebhooks: 0, sendsPerDay: 0, privateHosts: [] };
   // Nothing leaves a Workspace an Installation Admin closed: no Webhook there is made, tested or sent to.
   if (await workspaceClosed(workspaceId)) return { trial: false, allowed: false, why: "This Workspace is closed.", maxWebhooks: 0, sendsPerDay: 0, privateHosts: [] };
   // trialEndsAt turns a trial that has ended into an ordinary Workspace first where trials are kept (spec 0029).
