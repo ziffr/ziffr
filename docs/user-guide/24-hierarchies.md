@@ -1,11 +1,11 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
+<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/table.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
 A **Hierarchy** is a tree, such as your sales organisation by region and country, or your product range. Each entry is a **Hierarchy Item** with a name and an owner, and it sits under one other item or at the top.
 
-Owners and Admins of a Workspace can see and change Hierarchies. Making and changing them needs a paid plan; what you already have stays readable.
+Owners and Admins of a Workspace can see and change Hierarchies. Other people see the items they have access on (see [Let people see part of it](#let-people-see-part-of-it)). Making and changing them needs a paid plan; what you already have stays readable.
 
 ## Make one from a file
 
@@ -46,7 +46,19 @@ Next to each number are **Change** and **Remove**. You can change its name, unit
 
 **Remove** asks you first. The number then leaves every item: its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. To undo it, choose **Bring back** under **Removed numbers**: every item gets its number again, with the values it had. You can't bring one back while the Hierarchy has 10 numbers or another number has its name. While a number is removed, no single item's copy of it can be deleted or brought back on its own.
 
-Ziffr does not yet show the sums or a table of the tree.
+## Look at an item and what is below it
+
+On **Metrics**, choose **Hierarchies**, then an item. An Owner or Admin can also tap an item's name in the tree. Every item has a page with a link of its own, which you can keep or send to someone who may see it.
+
+The page shows the item's figures, then one table with the items directly below it:
+
+- **Added up**: the sum of everything below. **Own figure**: what the item's owner recorded. The two are never mixed.
+- **Target** and **Gap**: how far the figure is from the item's target. For an item with items below it, the added-up figure is compared, and the gap says **Not final** until every figure is in.
+- **In**: how many of the figures below have arrived, such as 231 of 250.
+
+**Updating** means something below changed and the sum is being worked out; reload the page in a moment. Tap a name to go down, and use the path above the title to go back up. With several numbers, choose one above the table. The arrows next to the period show earlier and later periods. You first see the last completed period.
+
+You see an item, its path and the items below it only as far as your access reaches.
 
 ## Let people see part of it
 

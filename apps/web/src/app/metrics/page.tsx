@@ -20,7 +20,7 @@ import { currentActor, viewerId } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { can } from "@ziffr/core/actor";
 import { mayUseMetricFile } from "@ziffr/core/metrics-from-file-may";
-import { mayUseHierarchies } from "@ziffr/ee-hierarchies";
+import { hasItemsToOpen, mayUseHierarchies } from "@ziffr/ee-hierarchies";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { targetInEffect } from "@ziffr/core/target-in-effect";
 import { Change, COLOUR_LEGEND, TargetChip } from "@/components/target-chip";
@@ -95,19 +95,21 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
   const marks = metricListMarksOnce(actor).catch(() => new Map<number, MetricListMark>());
   // One round for everything that needs only the person or the Metrics already read: they do not wait for each other.
-  const [teams, offeredToMe, spreadsheet, sight, origins, tagged, visible] = await Promise.all([
+  const [teams, offeredToMe, spreadsheet, sight, origins, tagged, visible, ownItems] = await Promise.all([
     teamsOffered(actor.workspaceId),
     // Numbers other Workspaces offer this one (spec 0100 ticket 12): the core answers null unless this is a member for themselves, Offers are on and there is a live Offer. The archived view lists only this Workspace's own Metrics.
     demo || sp.show === "archived" ? null : listOfferedForPicker(actor).catch(() => null),
     // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
     demo ? false : spreadsheetLinksOn(actor),
     ordinaryTagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all),
+    // Only offers the link to Hierarchies to someone with access on an item; the pages decide again.
+    demo || mayUseHierarchies(actor) ? false : hasItemsToOpen(actor).catch(() => false),
   ]);
   // One source for who may start things: the core's `can`. A Guest sees no button that would be refused.
   const creates = can(actor, "create");
   // Creating many Metrics from a file is for an Owner or Admin; the page and its core decide again (spec 0115). Not offered in the shared demo.
   const fromFile = mayUseMetricFile(actor) && !demo;
-  const hierarchies = mayUseHierarchies(actor) && !demo;
+  const hierarchies = (mayUseHierarchies(actor) || ownItems) && !demo;
   const seen = all.filter((m) => visible.has(m.id));
   // Archived Metrics (GLOSSARY: Archived Metric) are listed only under their own filter.
   const showArchived = sp.show === "archived";

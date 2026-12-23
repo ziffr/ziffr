@@ -8,7 +8,7 @@ import { targetFor, targetGap } from "@ziffr/core/compare";
 import { db } from "@ziffr/core/db";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { childrenIn } from "@ziffr/core/hierarchy-access";
-import { periodStart, shiftPeriod, type Span } from "@ziffr/core/periods";
+import { periodStart, shiftPeriod, type YearStart, type Span } from "@ziffr/core/periods";
 import { openRows } from "@ziffr/core/sealed-columns";
 import type { Metric } from "@ziffr/core/types";
 import { personBlockedIn } from "@ziffr/core/user-block";
@@ -22,7 +22,7 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 export const ITEM_NOT_FOUND = "That item was not found.";
 
 /** How the figures of one number are written. */
-export type NumberFormat = { unit: string | null; unit_position: Metric["unit_position"]; decimals: number; format: Metric["format"]; polarity: Metric["polarity"]; scale: Metric["scale"] };
+export type NumberFormat = { unit: string; unit_position: Metric["unit_position"]; decimals: number; format: Metric["format"]; polarity: Metric["polarity"]; scale: Metric["scale"] };
 /** One item with its figures for the chosen number and period, as this person may see them. */
 export type TableRow = {
   itemId: string;
@@ -46,7 +46,7 @@ export type ItemTable = {
   numbers: { id: string; name: string }[];
   number: ({ id: string; name: string; addedUp: boolean; span: Span } & NumberFormat) | null;
   period: { start: string; previous: string; next: string | null } | null;
-  yearStart: number;
+  yearStart: YearStart;
   item: TableRow;
   below: TableRow[];
 };
@@ -188,7 +188,7 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
     hierarchy: { id: h.id, name: h.name },
     path: path.map((id) => ({ id, name: names.get(id) ?? "" })),
     numbers: offered.map((n) => ({ id: n.id, name: n.name })),
-    number: number && { id: number.id, name: number.name, addedUp: number.rule === "added_up", span: number.period, unit: number.unit, unit_position: number.unit_position, decimals: number.decimals, format: number.format, polarity: number.polarity, scale: number.scale },
+    number: number && { id: number.id, name: number.name, addedUp: number.rule === "added_up", span: number.period, unit: number.unit ?? "", unit_position: number.unit_position, decimals: number.decimals, format: number.format, polarity: number.polarity, scale: number.scale },
     period: at,
     yearStart,
     item: row(ask.itemId),

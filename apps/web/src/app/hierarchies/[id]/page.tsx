@@ -1,5 +1,6 @@
 // One Hierarchy as it stands in a month (spec 0131; GLOSSARY: Hierarchy, Hierarchy Item), with adding, moving and ending
 // items from a month on, its numbers, and who has access on which item. Only an Owner or Admin finds the page; the core decides again on every read and change.
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormPage } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
               <ul className="space-y-1 text-sm">
                 {rows.map((r) => (
                   <li key={r.item.id} style={{ paddingLeft: `${(r.level - 1) * 0.75}rem` }} className="break-words">
-                    <span className="font-medium">{r.item.name}</span> <span className="text-muted-foreground">{r.item.ownerName ?? "no owner"}</span>
+                    <Link href={`/hierarchies/items/${r.item.id}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">{r.item.name}</Link> <span className="text-muted-foreground">{r.item.ownerName ?? "no owner"}</span>
                   </li>
                 ))}
               </ul>
