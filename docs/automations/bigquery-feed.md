@@ -2,7 +2,13 @@
 
 One n8n workflow that runs a query you write in BigQuery once a month and sends the rows it returns to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your warehouse and never holds your Google login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) template, on the same shared steps and checks. For a runner that is not n8n, see spec 0048's SQL Feed.
 
-**Tried against a real n8n and BigQuery:** not yet — owner to try. The node's settings were checked with the n8n tooling.
+<!-- tried:start n8n/bigquery (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The node's settings were checked with the n8n tooling.
 
 | File | Direction | What it does |
 |---|---|---|
@@ -29,15 +35,16 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 1. In Google Cloud make a **service account** that has the roles **BigQuery Job User** (to run queries) and **BigQuery Data Viewer** on the datasets the query reads, and no others. Make a key for it, or use n8n's Google login.
 2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
 3. Make the Metrics (monthly). This file fills `metric-slug`.
-4. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
-5. In n8n choose **Workflows, Import from file** and pick `bigquery-feed.json`.
-6. Open **Settings**: your Ziffr address (`https://your-ziffr.example`). Open **Your query**: choose the project and write your query. It returns a column `metric` (one of `metric-slug`) and a column `value` and a column `period` (the period's first day).
-7. Add the credential **Google BigQuery** in n8n and choose it in **Your query**.
-8. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-9. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow.
+4. In n8n choose **Workflows, Import from file** and pick `bigquery-feed.json`.
+5. Open **Your query**: choose the project and write your query. It returns a column `metric` (one of `metric-slug`) and a column `value` and a column `period` (the period's first day).
+6. Add the credential **Google BigQuery** in n8n and choose it in **Your query**.
+7. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+8. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow.
+9. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - In Ziffr each Metric shows its value, with the source "Feed".
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.

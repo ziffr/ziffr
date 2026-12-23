@@ -2,6 +2,7 @@
 // says. Every Delivery belongs to the Workspace of what it is about, and is recorded in the Outbox. Email ones are
 // also sent once mail is set up (spec 0004, mail.ts), Slack ones once the workspace connects Slack (spec 0007,
 // slack-send.ts); WhatsApp ones once it connects its own number (whatsapp-send.ts); tickets are still simulated.
+import { HIDDEN_CORRECTION, questionWithoutFigure } from "./access";
 import { cellValueHidden } from "./cell-sight";
 import { getOrdinaryMetrics } from "./workspace-data";
 import { CHECK_IN_QUESTION, scaleOf, stepsInWords } from "./rating-scale";
@@ -179,8 +180,8 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   if (a.metric_id !== null) {
     const [cell] = await getOrdinaryMetrics(a.workspace_id, { ids: [a.metric_id] });
     if (cell && (await cellValueHidden(a.workspace_id, cell, recipient.id))) {
-      if (a.purpose === "approval" || a.purpose === "self_check") question = a.purpose === "approval" ? "A value to approve." : "A value to check.";
-      if (correction != null) [text, correction] = ["A correction was proposed.", null];
+      question = questionWithoutFigure(a.purpose, question);
+      if (correction != null) [text, correction] = [HIDDEN_CORRECTION, null];
     }
   }
   const ref = refFor(a.id);

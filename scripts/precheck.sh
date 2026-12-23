@@ -27,6 +27,7 @@ step "No fixed colours in the app's code (the allow-list says why)" node scripts
 step "Bookkeeping tests (api coverage, lists, generated files, demo table)" bash scripts/bookkeeping-tests.sh
 step "Pages and overlays use the shared layouts (ratchet)" node scripts/layout-scan.mjs
 step "Reads per request are cached or say why (ratchet)" node scripts/request-reads.mjs
+step "Template pages claim a trial only as the index says (tried, hash)" node scripts/automation-templates/steps-docs.mjs --check
 step "Docs audit" node scripts/docs-audit.mjs
 if command -v vale >/dev/null 2>&1; then
   step "Prose (Vale)" vale --minAlertLevel=error docs/guides docs/user-guide docs/specs docs/security README.md CONTRIBUTING.md AGENTS.md SECURITY.md CHANGELOG.md

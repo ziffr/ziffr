@@ -10,10 +10,10 @@ import { auditOrRefuse } from "./audit-log";
 import { Refused, type Actor } from "./actor";
 import { ziffrEmailHtml } from "./branded-email";
 import { assertManagesFeeds, liveFeed } from "./feeds";
-import { checkedMetrics, assertSiteAddress } from "./feed-template-download";
+import { checkedMetrics, assertSiteAddress, feedCredentialName } from "./feed-template-download";
 import { headerSafe, mailOn, sendMail, type MailTransport } from "./mail";
 import { unlinked } from "./mail-links";
-import { plain } from "./template-steps";
+import { feedCheckLink, plain } from "./template-steps";
 import { downloadFileName, nextStepsFor, stepsKey } from "./template-steps-data";
 
 /** How many times an hour one person may have these steps mailed. */
@@ -36,7 +36,9 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
   if (input.tool !== "n8n" && input.tool !== "make" && input.tool !== "zapier") throw new Error("Pick a tool.");
   const feed = await liveFeed(actor.workspaceId, String(input.feedId));
   const metrics = await checkedMetrics(actor, input.metrics);
-  const next = nextStepsFor(input.tool, String(input.template), { address: siteUrl, feed: unlinked(headerSafe(feed.name)).replace(/[“”"«»„]/g, "'").slice(0, 80), slugs: metrics.map((m) => m.slug), file: downloadFileName(input.tool, String(input.template)) });
+  const feedName = unlinked(headerSafe(feed.name)).replace(/[“”"«»„]/g, "'").slice(0, 80);
+  // The credential name is made from the Feed's name alone and the check link from this Installation's own address and the Feed's id as the database has it (liveFeed found it in the acting person's Workspace): neither holds a key or text from the browser.
+  const next = nextStepsFor(input.tool, String(input.template), { address: siteUrl, feed: feedName, slugs: metrics.map((m) => m.slug), file: downloadFileName(input.tool, String(input.template)), credential: unlinked(feedCredentialName(feedName)), checkLink: feedCheckLink(siteUrl, feed.person_id) });
   if (!next) throw new Error("This template has no steps.");
   if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr, so these steps cannot be sent. Copy them from the screen instead.");
   const { data: me } = await db().from("profiles").select("email").eq("id", actor.personId).maybeSingle();
@@ -57,6 +59,7 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
   const paragraphs = [
     "Here are the steps you asked for, to get your numbers from your tool into Ziffr.",
     numbered,
+    ...(next.tried ? [next.tried] : []),
     "On the first run, watch for:\n" + watch,
     "Your Feed Key is not in this email, so that nobody else can use it. Make a new one with the button below and paste it into your tool.",
   ];

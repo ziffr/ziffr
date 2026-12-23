@@ -2,7 +2,13 @@
 
 One n8n workflow that follows the schedule of your [Feed](../guides/feeds.md) (every day at 9 as shipped), asks Ziffr which periods of its Metrics are still empty, asks Salesforce for opportunity totals (read only) and sends each Metric the figure it is given: **Closed**, **Pipeline**, **Commit**, **Best case**, or one salesperson's own. It fills a day, week, month, quarter or year Metric, each for its own period. It is an [Automation Template](automation-templates.md); the older settings still work as the fallback.
 
-**Tried against a real n8n and Salesforce:** not yet — owner to try. The new figure form has not been tried either. The queries are written for Salesforce's REST Query API (version 62.0), and the workflow's code is tested against made-up answers.
+<!-- tried:start n8n/salesforce-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The queries are written for Salesforce's REST Query API (version 62.0), and the workflow's code is tested against made-up answers.
 
 | File | Direction | What it does |
 |---|---|---|
@@ -33,18 +39,19 @@ Closed was "this quarter to date" in the earlier weekly form and is now the Metr
 
 1. In Salesforce use a **user of its own** for this that may **read all opportunities** (View All on Opportunity, and read on the fields Amount, Close Date, Stage and Owner) and may change nothing. The totals hold only what that user can see: one who sees only some opportunities gives sums that are too low.
 2. Make a connected app (or external client app) for n8n, and in n8n a **Salesforce OAuth2 API** credential signed in as that user. n8n asks for full access in that credential; the user's permissions are what keeps it to reading.
-3. In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.
+3. In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.
 4. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
-5. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, add the Feed under **Who submits** on each Metric. A person who stays a Submitter is still asked on Monday while the week has no value: take them off to stop that, and keep whoever should be able to correct a figure.
-6. In n8n choose **Workflows, Import from file** and pick `salesforce-forecast-feed.json`.
-7. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), your Salesforce address (`instanceUrl`, such as `https://yourcompany.my.salesforce.com`; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.
-8. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric use `closed:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.
-9. Choose the Salesforce credential in **Read totals**.
-10. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.
-11. Press **Execute workflow** once on a Monday or Tuesday, compare the figures with your CRM, and activate the workflow.
+5. In n8n choose **Workflows, Import from file** and pick `salesforce-forecast-feed.json`.
+6. Open the **Settings** node: your Salesforce address (`instanceUrl`, such as `https://yourcompany.my.salesforce.com`; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.
+7. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric use `closed:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.
+8. Choose the Salesforce credential in **Read totals**.
+9. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+10. Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.
+11. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - Compare **Closed this quarter** and **Pipeline value** in Ziffr with your CRM's own report. A difference usually means a different time zone, currency or visibility of deals.
 - The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's id.

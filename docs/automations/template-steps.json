@@ -1,35 +1,41 @@
 {
-  "about": "The steps of every Automation Template, written once (spec 0043). The app shows them after a download or Fill from Zapier, the email 'Email me these steps' sends them, and the guide of each template carries them between marker lines (node scripts/automation-templates/steps-docs.mjs writes them, --check fails when a page differs). A step is a text, or '@name' for a step in 'shared'. Placeholders: {address} this Ziffr's address, {slugs} the Metrics' slugs, {feed} the Feed's name, {file} the file. **bold** and `code` are the only markup. Never put a key or any secret here.",
+  "about": "The steps of every Automation Template, written once (spec 0043). The app shows them after a download or Fill from Zapier, the email 'Email me these steps' sends them, and the guide of each template carries them between marker lines (node scripts/automation-templates/steps-docs.mjs writes them, --check fails when a page differs). A step is a text, or '@name' for a step in 'shared'. Placeholders: {address} this Ziffr's address, {slugs} the Metrics' slugs, {feed} the Feed's name, {file} the file, {credential} the name of the credential slot in the file (Ziffr Feed Key: and the Feed's name), {checkLink} the link to the Feed's Check my setup, written out in full. **bold** and `code` are the only markup. Never put a key or any secret here.",
   "shared": {
     "steps": {
       "feedKey": {
         "text": "In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for {feed}, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.",
         "link": "feeds"
       },
-      "whoSubmits": "{feed} is already a Submitter of {slugs} if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.",
-      "headerAuth": "In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.",
-      "headerAuthCrm": "In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.",
+      "headerAuth": "In n8n open the credential {credential}, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.",
       "import": "In n8n choose **Workflows, Import from file** and pick `{file}`.",
       "runDaily": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow: it runs every day at 9 (UTC).",
       "runOnce": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow.",
-      "crmZiffrPart": "In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.",
-      "crmWhoSubmits": "{feed} is already a Submitter of {slugs} if you got this file from Ziffr. If you took it from the docs, add the Feed under **Who submits** on each Metric. A person who stays a Submitter is still asked on Monday while the week has no value: take them off to stop that, and keep whoever should be able to correct a figure.",
-      "crmRun": "Press **Execute workflow** once on a Monday or Tuesday, compare the figures with your CRM, and activate the workflow.",
+      "crmZiffrPart": "In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.",
+      "crmRun": "Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.",
       "crmOwners": "For salespeople with their own Metrics, fill in the **Owners** node.",
-      "crmFigures": "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download."
+      "crmFigures": "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
+      "check": {
+        "text": "In Ziffr press **Check my setup** under {feed}, or open {checkLink}. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).",
+        "link": "check"
+      }
     },
     "watch": {
       "feed": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
         "The run ends green and **Send to Ziffr** shows one result for each figure.",
         "In Ziffr each Metric shows its value, with the source \"Feed\".",
         "An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.",
         "Running it again is safe: the same figures go out with the same key, so nothing is counted twice."
       ],
       "crm": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
         "The run ends green and **Send to Ziffr** shows one result for each figure.",
         "Compare **Closed this quarter** and **Pipeline value** in Ziffr with your CRM's own report. A difference usually means a different time zone, currency or visibility of deals.",
         "The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's id.",
         "An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric."
+      ],
+      "check": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`."
       ]
     }
   },
@@ -37,12 +43,12 @@
     "n8n/google-sheets": {
       "steps": [
         "@feedKey",
-        "@whoSubmits",
         "@import",
-        "Open the **Settings** node and fill in your Ziffr address ({address}), the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab. The sheet needs the columns `metric`, `value` and, if you like, `period`: put {slugs} in the column `metric`.",
+        "Open the **Settings** node and fill in the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab. The sheet needs the columns `metric`, `value` and, if you like, `period`: put {slugs} in the column `metric`.",
         "Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet**.",
         "@headerAuth",
-        "@runDaily"
+        "@runDaily",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -52,12 +58,12 @@
     "n8n/excel": {
       "steps": [
         "@feedKey",
-        "@whoSubmits",
         "@import",
-        "Open the **Settings** node and fill in your Ziffr address ({address}), the workbook's id (the OneDrive or SharePoint item id), the name of the sheet and the name of the table. The starter workbook from Ziffr has the table `ZiffrValues` on a sheet `Values`, with the columns `metric`, `value` and `period` and a row for each of {slugs}.",
+        "Open the **Settings** node and fill in the workbook's id (the OneDrive or SharePoint item id), the name of the sheet and the name of the table. The starter workbook from Ziffr has the table `ZiffrValues` on a sheet `Values`, with the columns `metric`, `value` and `period` and a row for each of {slugs}.",
         "Add the credential **Microsoft Excel OAuth2 API** in n8n and choose it in **Read the table**. n8n's credential needs an app registration in Microsoft Entra (a client id and secret); n8n's Microsoft credentials guide says how. Ask for the least access you can: the template only reads, so grant read access to files if n8n lets you choose.",
         "@headerAuth",
-        "@runDaily"
+        "@runDaily",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -67,15 +73,15 @@
     "n8n/notion": {
       "steps": [
         "@feedKey",
-        "@whoSubmits",
         "In Notion make an internal integration: open notion.so/profile/integrations, choose **New integration**, type **Internal**, and give it **Read content** access only. Copy its secret.",
         "**Share the database with the integration.** This is the step people miss: an integration sees nothing until a page is shared with it. Open the database in Notion, choose the **...** menu at the top right, then **Connections**, and add your integration. Without this the run stops with an error saying the database cannot be found.",
         "Copy the database's id: the 32 characters in its address, between the last `/` and the `?` (open the database as a full page first).",
         "@import",
-        "Open the **Settings** node and fill in your Ziffr address ({address}) and the database id. The database needs a property `metric` and a property `value` (and, if you like, `period`): put {slugs} in `metric`.",
+        "Open the **Settings** node and fill in the database id. The database needs a property `metric` and a property `value` (and, if you like, `period`): put {slugs} in `metric`.",
         "Add the credential **Notion API** in n8n with the integration's secret and choose it in **Read the database**.",
         "@headerAuth",
-        "@runDaily"
+        "@runDaily",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -85,14 +91,14 @@
     "n8n/airtable": {
       "steps": [
         "@feedKey",
-        "@whoSubmits",
         "In Airtable make a personal access token at airtable.com/create/tokens. Give it the scope `data.records:read` (and `webhook:manage` only if you use the change path in the guide) and access to **that one base**. Copy the token: it is shown once.",
         "Find the ids: open the table in Airtable; its address looks like `https://airtable.com/appXXXXXXXXXXXXXX/tblYYYYYYYYYYYYYY/...`. The part starting with `app` is the base id, the part starting with `tbl` is the table id.",
         "@import",
-        "Open the **Settings** node and fill in your Ziffr address ({address}), the base id and the table id. If the table has its own field names, fill in the optional entries too. The table's `metric` field holds {slugs}.",
+        "Open the **Settings** node and fill in the base id and the table id. If the table has its own field names, fill in the optional entries too. The table's `metric` field holds {slugs}.",
         "Add the credential **Airtable Personal Access Token API** in n8n with your token and choose it in **Read the table**.",
         "@headerAuth",
-        "@runDaily"
+        "@runDaily",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -104,12 +110,12 @@
         "In Stripe open **Developers, API keys, Create restricted key**: give it **read** access to **Subscriptions** and nothing else. Never use a secret key with write access.",
         "@feedKey",
         "Make the Metrics (monthly, any names). This file fills {slugs}.",
-        "@whoSubmits",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}), the slug of each Metric ({slugs}; leave a figure's slug empty to skip it) and the currency, three letters such as `eur`.",
+        "Open the **Settings** node: the slug of each Metric ({slugs}; leave a figure's slug empty to skip it) and the currency, three letters such as `eur`.",
         "Add the credential **Stripe API** (the restricted key) in n8n and choose it in both **Read** nodes.",
         "@headerAuth",
-        "Press **Execute workflow** once: whatever the day, the values are for the last whole month. Then activate the workflow."
+        "Press **Execute workflow** once: whatever the day, the values are for the last whole month. Then activate the workflow.",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -121,12 +127,12 @@
         "In Shopify open **Settings, Apps and sales channels, Develop apps** (the shop owner may have to allow custom app development first): create an app, and under **Configuration, Admin API integration** give it the scopes **read_reports** and **read_customers** and nothing else. Install it and copy the **Admin API access token**: it is shown once.",
         "@feedKey",
         "Make the Metrics (monthly, any names). This file fills {slugs}.",
-        "@whoSubmits",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}), your shop's name (the part of `your-shop.myshopify.com` before `.myshopify.com`, not the address you show customers), and the slug of each Metric ({slugs}; leave a figure's slug empty to skip it).",
+        "Open the **Settings** node: your shop's name (the part of `your-shop.myshopify.com` before `.myshopify.com`, not the address you show customers), and the slug of each Metric ({slugs}; leave a figure's slug empty to skip it).",
         "In n8n add a credential of the type **Header Auth** named `Shopify Access Token`: name `X-Shopify-Access-Token`, value the Admin API access token. Choose it in both **Read** nodes.",
         "@headerAuth",
-        "Press **Execute workflow** once, in the first days of the month: the values are for the last whole month. Then activate the workflow."
+        "Press **Execute workflow** once, in the first days of the month: the values are for the last whole month. Then activate the workflow.",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -138,12 +144,12 @@
         "In HubSpot open **Settings, Integrations, Private Apps, Create a private app**, with the scopes `crm.objects.deals.read` and `crm.objects.contacts.read` and no other. Copy its access token.",
         "@feedKey",
         "Make the Metrics (monthly, any names). This file fills {slugs}.",
-        "@whoSubmits",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}) and the slug of each Metric ({slugs}; leave a figure's slug empty to skip it).",
+        "Open the **Settings** node: the slug of each Metric ({slugs}; leave a figure's slug empty to skip it).",
         "Add the credential **HubSpot App Token** (the private app's token) in n8n and choose it in both **Count** nodes.",
         "@headerAuth",
-        "Press **Execute workflow** once. In Ziffr the Metrics show last month's values, from \"Feed\". Then activate the workflow."
+        "Press **Execute workflow** once. In Ziffr the Metrics show last month's values, from \"Feed\". Then activate the workflow.",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -155,12 +161,12 @@
         "In Google Cloud make a **service account** that has the roles **BigQuery Job User** (to run queries) and **BigQuery Data Viewer** on the datasets the query reads, and no others. Make a key for it, or use n8n's Google login.",
         "@feedKey",
         "Make the Metrics (monthly). This file fills {slugs}.",
-        "@whoSubmits",
         "@import",
-        "Open **Settings**: your Ziffr address ({address}). Open **Your query**: choose the project and write your query. It returns a column `metric` (one of {slugs}) and a column `value` and a column `period` (the period's first day).",
+        "Open **Your query**: choose the project and write your query. It returns a column `metric` (one of {slugs}) and a column `value` and a column `period` (the period's first day).",
         "Add the credential **Google BigQuery** in n8n and choose it in **Your query**.",
         "@headerAuth",
-        "@runOnce"
+        "@runOnce",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -172,12 +178,12 @@
         "In Snowflake make a **user and a role** that may use one warehouse and has `SELECT` on the tables the query reads, and nothing else.",
         "@feedKey",
         "Make the Metrics (monthly). This file fills {slugs}.",
-        "@whoSubmits",
         "@import",
-        "Open **Settings**: your Ziffr address ({address}). Open **Your query** and write your query. It returns a column `metric` (one of {slugs}) and a column `value` and a column `period` (the period's first day).",
+        "Open **Your query** and write your query. It returns a column `metric` (one of {slugs}) and a column `value` and a column `period` (the period's first day).",
         "Add the credential **Snowflake** in n8n (account, database, warehouse, user and its login, role) and choose it in **Your query**.",
         "@headerAuth",
-        "@runOnce"
+        "@runOnce",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -189,13 +195,13 @@
         "In HubSpot make a **service key** (or a private app, which HubSpot now calls a legacy app) with the one scope `crm.objects.deals.read`. Copy its token.",
         "@crmZiffrPart",
         "@feedKey",
-        "@crmWhoSubmits",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}) and your time zone.",
+        "Open the **Settings** node: your time zone.",
         "@crmFigures For a salesperson's own Metric use `closed:owner=<their HubSpot owner id>`; leave commit and best case as they are to skip them. The first run lists the ids that have deals in the output of **Figures**; HubSpot's Owners API says who each one is.",
         "Add the credential for the token in n8n (**HubSpot App Token**; newer n8n versions call it **HubSpot Service Key**) and choose it in **Read won deals**, **Read open deals** and **Read forecast categories**.",
-        "@headerAuthCrm",
-        "@crmRun"
+        "@headerAuth",
+        "@crmRun",
+        "@check"
       ],
       "watch": [
         "@crm",
@@ -208,13 +214,13 @@
         "Make a connected app (or external client app) for n8n, and in n8n a **Salesforce OAuth2 API** credential signed in as that user. n8n asks for full access in that credential; the user's permissions are what keeps it to reading.",
         "@crmZiffrPart",
         "@feedKey",
-        "@crmWhoSubmits",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}), your Salesforce address (`instanceUrl`, such as `https://yourcompany.my.salesforce.com`; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.",
+        "Open the **Settings** node: your Salesforce address (`instanceUrl`, such as `https://yourcompany.my.salesforce.com`; only a `salesforce.com` address is taken, since the login is sent there) and your time zone.",
         "@crmFigures For a salesperson's own Metric use `closed:owner=<their User id>` (starting `005`; the address of a user's page in Setup holds it). Leave commit and best case as they are to skip them.",
         "Choose the Salesforce credential in **Read totals**.",
-        "@headerAuthCrm",
-        "@crmRun"
+        "@headerAuth",
+        "@crmRun",
+        "@check"
       ],
       "watch": [
         "@crm",
@@ -226,13 +232,13 @@
         "In Pipedrive take the **API token** of a user who **sees all deals** (Personal preferences, API). Pipedrive cannot limit a token to reading: it can do what its user can. Use a user with as few rights as will still see the deals. The workflow only sends `GET` requests.",
         "@crmZiffrPart",
         "@feedKey",
-        "@crmWhoSubmits",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}), your deals' currency (such as `EUR`) and your time zone.",
+        "Open the **Settings** node: your deals' currency (such as `EUR`) and your time zone.",
         "In n8n add a credential of the type **Header Auth** named `Pipedrive API Token`: name `x-api-token`, value the token. Choose it in **Read won deals** and **Read open deals**. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter `api.pipedrive.com`.",
-        "@headerAuthCrm",
+        "@headerAuth",
         "@crmFigures For a salesperson's own Metric use `closed:owner=<their Pipedrive user id>`.",
-        "@crmRun"
+        "@crmRun",
+        "@check"
       ],
       "watch": [
         "@crm",
@@ -244,16 +250,18 @@
         "In Attio make an **API key** (Workspace settings, Developers) with the scopes **Read** for records (`record_permission:read`) and the object configuration (`object_configuration:read`), and nothing else.",
         "In Ziffr the Feed must stay on **State** (the default for a new Feed): Ziffr then keeps the newest figures.",
         "@feedKey",
-        "Make sure the Metrics are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**. {feed} is already a Submitter of them if you got this file from Ziffr; if you took it from the docs, add the Feed under **Who submits** on each Metric.",
+        "Make sure the Metrics are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**.",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}), `homeCurrency`, your time zone, `closeDateAttribute` if you have one, and the attributes of your deals that hold the commit flag and the worst and best case.",
+        "Open the **Settings** node: `homeCurrency`, your time zone, `closeDateAttribute` if you have one, and the attributes of your deals that hold the commit flag and the worst and best case.",
         "Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.",
         "In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.",
-        "@headerAuthCrm",
+        "@headerAuth",
         "@crmFigures",
-        "Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes."
+        "Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.",
+        "@check"
       ],
       "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
         "The run ends green and **Send to Ziffr** shows one result for each figure.",
         "Compare the pipeline and closed figures in Ziffr with Attio's own report. A difference usually means a different time zone, currency or the stages you named.",
         "If the run stops with a list of stages, a stage title in **Stages** is not one Attio has: copy the titles from that list.",
@@ -266,15 +274,16 @@
         "In the Zoho **API Console** of your data centre (for .eu: `https://api-console.zoho.eu`) choose **Add Client**, then **Server-based Applications**, not a Self Client: n8n's **Connect** button needs a redirect address, so paste n8n's **OAuth Callback URL** there. The workflow needs the scopes `ZohoCRM.modules.deals.READ` and `ZohoCRM.coql.READ`.",
         "@crmZiffrPart",
         "@feedKey",
-        "@crmWhoSubmits",
         "@import",
         "In n8n add a credential **Zoho OAuth2 API** named `Zoho account` (pick your Data Center, paste the client id and secret, press **Connect**) and choose it in **Read totals**.",
-        "Open the **Settings** node: your Ziffr address ({address}), `zohoApiDomain` for your data centre (for .eu: `https://www.zohoapis.eu`), your time zone, and if your stages are named differently `wonStages` and `lostStages`, spelled as in Zoho.",
-        "@headerAuthCrm",
+        "Open the **Settings** node: `zohoApiDomain` for your data centre (for .eu: `https://www.zohoapis.eu`), your time zone, and if your stages are named differently `wonStages` and `lostStages`, spelled as in Zoho.",
+        "@headerAuth",
         "@crmFigures For a salesperson's own Metric use `closed:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.",
-        "@crmRun"
+        "@crmRun",
+        "@check"
       ],
       "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
         "The run ends green and **Send to Ziffr** shows one result for each figure.",
         "Compare the totals in Ziffr with Zoho's own report: they come from the queries `SUM(Amount)` and `COUNT(Amount)` per Owner, so a difference usually means a different time zone, a currency, or deals the Zoho user cannot see.",
         "The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's Zoho user id.",
@@ -285,12 +294,12 @@
       "steps": [
         "@feedKey",
         "Make the Metrics ({slugs}) and let them take values from the Feed.",
-        "@whoSubmits",
         "@import",
-        "Open the **Settings** node: your Ziffr address ({address}) and the slug of the Metric ({slugs}). Add a line for each further Metric if you want to use it in your own code.",
+        "Open the **Settings** node: the slug of the Metric ({slugs}). Add a line for each further Metric if you want to use it in your own code.",
         "Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Then edit the code of **Figures** to turn what was read into rows, or let your last node output `metric` and `value` fields.",
         "@headerAuth",
-        "Press **Execute workflow** once. Then activate the workflow, and change the schedule if every day at 9 is not what you want."
+        "Press **Execute workflow** once. Then activate the workflow, and change the schedule if every day at 9 is not what you want.",
+        "@check"
       ],
       "watch": [
         "@feed",
@@ -300,14 +309,15 @@
     "make/send-values": {
       "steps": [
         "@feedKey",
-        "@whoSubmits",
         "In Make create a scenario, open the three dots menu and choose **Import Blueprint**, then pick `{file}`.",
         "Add the module that reads your system in front of the **HTTP** module. The file sends to {address}.",
         "In the **HTTP** module put your Feed Key after `Bearer ` in the Authorization header (or keep it in a Make keychain, never in a shared scenario).",
         "In the body replace each `REPLACE-WITH-NUMBER` with the number from the module before it. The slugs in the body are {slugs}. Until you do, the body is not valid JSON and a run records nothing.",
-        "Run the scenario once, then switch it on and choose its schedule."
+        "Run the scenario once, then switch it on and choose its schedule.",
+        "@check"
       ],
       "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
         "The HTTP module answers 200 and its result lists one item for each figure.",
         "In Ziffr each Metric shows its value, with the source \"Feed\".",
         "An answer 401 means the Feed Key is wrong, ended or revoked. An answer 400 names the field that is wrong, often a number that is still `REPLACE-WITH-NUMBER`.",
@@ -317,13 +327,14 @@
     "zapier/custom-request": {
       "steps": [
         "@feedKey",
-        "@whoSubmits",
         "In Zapier make a Zap: a trigger from your system (or **Schedule by Zapier**), then, if the trigger does not carry the number, a step that reads it.",
         "Add the app **Webhooks by Zapier** with the event **Custom Request** (it needs a Zapier plan with Webhooks) and paste the method, the URL ({address}), the headers and the body from the copy blocks Ziffr showed.",
         "In the Authorization header put your Feed Key after `Bearer `. In the body replace each `[number for …]` with the field from the earlier step. Until you do, the body is not valid JSON and a run records nothing. The slugs in the body are {slugs}.",
-        "Test the step, then turn the Zap on."
+        "Test the step, then turn the Zap on.",
+        "@check"
       ],
       "watch": [
+        "In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.",
         "The test answers 200 and lists one result for each figure.",
         "In Ziffr each Metric shows its value, with the source \"Feed\".",
         "An answer 401 means the Feed Key is wrong, ended or revoked. An answer 400 names the field that is wrong, often a number that is still `[number for …]`.",

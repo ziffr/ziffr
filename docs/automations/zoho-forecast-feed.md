@@ -4,7 +4,13 @@ One n8n workflow that asks Zoho CRM for deal totals every day and sends the **Cl
 
 **No commit and no best case:** Zoho CRM has no forecast category that maps to them cleanly, so a person sends those, as the Pack expects.
 
-**Tried against a real Zoho CRM:** partly. On 2026-12-22 the first run on an account in the EU data centre (API v7, COQL) failed on the query syntax. It was fixed (`Closing_Date between 'a' and 'b'` as one condition, no `COUNT(Stage)`), and then the won-deals query and the pipeline ran correctly (a pipeline of 620,000 was recorded in a test Workspace). Since then the template changed: the pipeline query no longer has a date (`Stage not in (...)` alone, all open deals as they stand), the figures come from the Feed's figure text, and the periods are the Metrics' own. **That form has not been run against a real Zoho yet**, and neither has a quarter or a figure per owner. Not yet tried over a longer time (several weeks, several currencies). A deal without an amount counts as 0; Zoho does not let one query count them, so the run does not tell you how many.
+<!-- tried:start n8n/zoho-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+An earlier version was tried on 2026-12-22 against Zoho CRM, EU data centre, API v7 (COQL). This version has not been. The first run failed on the query syntax and was fixed; then the won-deals query and the pipeline ran correctly (a pipeline of 620,000 was recorded in a test Workspace).
+
+<!-- tried:end -->
+
+**Not yet run against a real Zoho CRM:** the open-pipeline query without a date (`Stage not in (...)` alone, all open deals as they stand), the figures read from the Feed's figure text, the Metrics' own periods, a quarter and a figure per owner. Not yet tried over a longer time (several weeks, several currencies). A deal without an amount counts as 0; Zoho does not let one query count them, so the run does not tell you how many.
 
 | File | Direction | What it does |
 |---|---|---|
@@ -44,18 +50,19 @@ The addresses differ by data centre. Set `zohoApiDomain` to yours: `https://www.
 
 1. In Zoho use a **user who may read all deals**, ideally one that can only read: n8n's Zoho login asks for wider scopes than the workflow needs (it covers the whole Zoho CRM node), so a read-only Zoho user keeps it from writing. The workflow itself only sends two COQL queries, which read.
 2. In the Zoho **API Console** of your data centre (for .eu: `https://api-console.zoho.eu`) choose **Add Client**, then **Server-based Applications**, not a Self Client: n8n's **Connect** button needs a redirect address, so paste n8n's **OAuth Callback URL** there. The workflow needs the scopes `ZohoCRM.modules.deals.READ` and `ZohoCRM.coql.READ`.
-3. In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.
+3. In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.
 4. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
-5. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, add the Feed under **Who submits** on each Metric. A person who stays a Submitter is still asked on Monday while the week has no value: take them off to stop that, and keep whoever should be able to correct a figure.
-6. In n8n choose **Workflows, Import from file** and pick `zoho-forecast-feed.json`.
-7. In n8n add a credential **Zoho OAuth2 API** named `Zoho account` (pick your Data Center, paste the client id and secret, press **Connect**) and choose it in **Read totals**.
-8. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), `zohoApiDomain` for your data centre (for .eu: `https://www.zohoapis.eu`), your time zone, and if your stages are named differently `wonStages` and `lostStages`, spelled as in Zoho.
-9. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.
-10. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric use `closed:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.
-11. Press **Execute workflow** once on a Monday or Tuesday, compare the figures with your CRM, and activate the workflow.
+5. In n8n choose **Workflows, Import from file** and pick `zoho-forecast-feed.json`.
+6. In n8n add a credential **Zoho OAuth2 API** named `Zoho account` (pick your Data Center, paste the client id and secret, press **Connect**) and choose it in **Read totals**.
+7. Open the **Settings** node: `zohoApiDomain` for your data centre (for .eu: `https://www.zohoapis.eu`), your time zone, and if your stages are named differently `wonStages` and `lostStages`, spelled as in Zoho.
+8. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+9. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download. For a salesperson's own Metric use `closed:owner=<their Zoho user id>`; only an Owner or Admin can set a figure for one person, so a Metric Editor asks one.
+10. Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.
+11. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - Compare the totals in Ziffr with Zoho's own report: they come from the queries `SUM(Amount)` and `COUNT(Amount)` per Owner, so a difference usually means a different time zone, a currency, or deals the Zoho user cannot see.
 - The first run lists the ids that have deals in the output of **Figures**, which is how you find a salesperson's Zoho user id.

@@ -2,7 +2,13 @@
 
 One n8n workflow with everything on the Ziffr side done, so that only your own system's side is left to you: you put your system's nodes in one marked place and hand over plain rows. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it and never holds your system's login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as a program written with `@ziffr/feed-kit`. Use it when your system is not one of the other templates (Google Sheets, Excel, Stripe, HubSpot, BigQuery, Snowflake).
 
-**Tried against a real n8n:** no, not yet — owner to try. The Code nodes are tested against fixtures, the workflow itself has not been opened in n8n.
+<!-- tried:start n8n/any (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The Code nodes are tested against fixtures; the workflow itself has not been opened in n8n.
 
 | File | Direction | What it does |
 |---|---|---|
@@ -26,15 +32,16 @@ At most 500 rows go in one run. A row Ziffr would refuse (not a slug, not a numb
 
 1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
 2. Make the Metrics (`metric-slug`) and let them take values from the Feed.
-3. Your Feed is already a Submitter of `metric-slug` if you got this file from Ziffr. If you took it from the docs, open each Metric, then **Who submits**, and add the Feed.
-4. In n8n choose **Workflows, Import from file** and pick `any-feed.json`.
-5. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`) and the slug of the Metric (`metric-slug`). Add a line for each further Metric if you want to use it in your own code.
-6. Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Then edit the code of **Figures** to turn what was read into rows, or let your last node output `metric` and `value` fields.
-7. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
-8. Press **Execute workflow** once. Then activate the workflow, and change the schedule if every day at 9 is not what you want.
+3. In n8n choose **Workflows, Import from file** and pick `any-feed.json`.
+4. Open the **Settings** node: the slug of the Metric (`metric-slug`). Add a line for each further Metric if you want to use it in your own code.
+5. Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Then edit the code of **Figures** to turn what was read into rows, or let your last node output `metric` and `value` fields.
+6. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+7. Press **Execute workflow** once. Then activate the workflow, and change the schedule if every day at 9 is not what you want.
+8. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
 
+- In Ziffr, **Check my setup** lists every Metric as ready; the Feed's last call shows `changed`.
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - In Ziffr each Metric shows its value, with the source "Feed".
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.

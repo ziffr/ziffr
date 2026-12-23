@@ -6,6 +6,7 @@
 import { featureAccess } from "@ziffr/core/feature-access";
 import { listReleaseLists } from "@ziffr/ee-release-lists";
 import { listWebhooks } from "@ziffr/core/webhooks";
+import { listScheduledExports } from "@ziffr/core/scheduled-exports";
 import { listPersonalWebhooksForAdmin } from "@ziffr/core/personal-webhooks";
 import { webhookRules } from "@ziffr/core/webhook-trial";
 import { personalWebhooksAllowed } from "@ziffr/core/personal-webhook-state";
@@ -23,6 +24,7 @@ export default async function GoingOutPage() {
   const hooks = hooksAllowed ? [...(await listWebhooks(actor)), ...(await listPersonalWebhooksForAdmin(actor))] : null;
   // A Member's own (spec 0037): never in the demo or to a Guest, and only where the Workspace allows them.
   const own = !demo && actor.role === "member" && (await webhookRules(actor.workspaceId)).allowed && (await personalWebhooksAllowed(actor.workspaceId));
+  const exports = admin ? await listScheduledExports(actor) : null;
   const keys = admin ? await listAccessKeys(actor) : null;
   const links = admin ? (await listWorkspaceViewLinks(actor)).length + (await listCalendarLinks(actor)).length + (await listSpreadsheetLinks(actor)).length : null;
   return (
@@ -31,6 +33,7 @@ export default async function GoingOutPage() {
         <Row href="/connectors/going-out/messages" title="Messages to people" status="Who gets what, and what was sent" />
         {releases && <Row href="/connectors/going-out/release-lists" title="Release Lists" status={releases.length ? count(releases.length, "list") : "None yet"} />}
         {admin && <Row href="/connectors/going-out/webhooks" title="Webhooks" status={!hooks ? "Not available here" : hooks.length ? count(hooks.length, "Webhook") : "None yet"} />}
+        {exports && <Row href="/connectors/going-out/exports" title="Scheduled Exports" status={exports.length ? count(exports.length, "Scheduled Export") : "Files of your numbers, on a schedule"} />}
         {own && <Row href="/settings/your-webhooks" title="Your Webhooks" status="Your tasks, Alerts and picked values, to your own tool" />}
         {keys && <Row href="/connectors/going-out/keys" title="Access Keys" status={keys.length ? count(keys.length, "key") : "None yet"} />}
         {links !== null && <Row href="/connectors/going-out/links" title="Links that show data" status={links ? count(links, "link") : "None yet"} />}

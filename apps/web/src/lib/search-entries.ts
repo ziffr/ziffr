@@ -34,6 +34,7 @@ const PAGES: Entry[] = [
   page("/connectors/coming-in/feeds", "Feeds", "Connections", "sql import automatic programs"),
   page("/connectors/going-out/keys", "All Access Keys", "Connections", "api token tokens key keys of the workspace calendar spreadsheet"),
   page("/connectors/going-out/webhooks", "Webhooks", "Connections", "webhook callback events http notify"),
+  page("/connectors/going-out/exports", "Scheduled Exports", "Connections", "export schedule csv json warehouse bi s3 sftp files"),
   page("/changes", "Changes", "Workspace settings", "history versions activity log recent"),
   page("/settings/plan", "Plan and billing", "Your settings", "plan size upgrade billing invoices pay trial limit limits workspace limit"),
   page("/settings/workspace#retention", "Retention", "Workspace settings", "retention storage keep delete older values"),

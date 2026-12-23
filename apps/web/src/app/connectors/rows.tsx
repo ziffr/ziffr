@@ -28,6 +28,7 @@ const BACK = {
   "coming-in": { href: "/connectors/coming-in", label: "Coming in" },
   "going-out": { href: "/connectors/going-out", label: "Going out" },
   messages: { href: "/connectors/going-out/messages", label: "Messages to people" },
+  exports: { href: "/connectors/going-out/exports", label: "Scheduled Exports" },
 };
 
 /** A row's own page: the way back, an optional link to the other side, then the content. */
