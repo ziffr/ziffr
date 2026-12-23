@@ -28,6 +28,8 @@ create table hierarchy_sum_marks (
   item_id uuid not null,
   period_start date not null,
   moved boolean not null default false,
+  -- A real move took an item from under this one, or put one there. Only then may a sum of condensed values be dropped.
+  parts boolean not null default false,
   stamp bigint not null default nextval('hierarchy_sum_stamp'),
   primary key (number_id, item_id, period_start)
 );
@@ -140,6 +142,9 @@ revoke all on function note_sum_move(hierarchy_memberships, integer) from public
 create function mark_sum_places() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
+  -- An update that leaves the place as it was is no move.
+  if tg_op = 'UPDATE' and (old.hierarchy_id, old.item_id, old.parent_id, old.from_month, old.last_month)
+    is not distinct from (new.hierarchy_id, new.item_id, new.parent_id, new.from_month, new.last_month) then return null; end if;
   if tg_op <> 'INSERT' then perform note_sum_move(old, -1); end if;
   if tg_op <> 'DELETE' then perform note_sum_move(new, 1); end if;
   return null;

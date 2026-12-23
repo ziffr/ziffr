@@ -36,7 +36,7 @@ export type ItemSum = {
 
 type Place = { hierarchy_id: string; item_id: string; parent_id: string | null; from_month: string; last_month: string | null };
 type NumberRow = { id: string; hierarchy_id: string; rule: string; removed_at: string | null };
-type Mark = { number_id: string; item_id: string; period_start: string; moved: boolean; stamp: number };
+type Mark = { number_id: string; item_id: string; period_start: string; moved: boolean; parts: boolean; stamp: number };
 type Move = { hierarchy_id: string; item_id: string; parent_id: string; from_month: string; last_month: string | null; delta: number; stamp: number };
 type Stored = { item_id: string; number_id: string; period_start: string; value: number | null; count_in: number; count_of: number };
 type Tree = { children: Map<string, string[]>; parent: Map<string, string> };
@@ -122,7 +122,11 @@ async function markMoves(ws: string): Promise<void> {
   const pairs = new Map<string, Move[]>();
   for (const m of moves) pairs.set(`${m.parent_id} ${m.item_id}`, [...(pairs.get(`${m.parent_id} ${m.item_id}`) ?? []), m]);
   const periodsOf = new Map<string, string[]>();
-  const marks = new Map<string, Omit<Mark, "stamp"> & { workspace_id: string }>();
+  // Real moves, and changes taken back again (or saved unchanged): both are worked out, only the first may drop a sum
+  // of condensed values. Written apart, so the second never takes `parts` off a mark that has it.
+  type NewMark = { workspace_id: string; number_id: string; item_id: string; period_start: string; moved: boolean; parts?: boolean };
+  const real = new Map<string, NewMark>();
+  const same = new Map<string, NewMark>();
   for (const list of pairs.values()) {
     const { hierarchy_id, parent_id, item_id } = list[0];
     const before = list.filter((m) => m.delta < 0);
@@ -139,11 +143,15 @@ async function markMoves(ws: string): Promise<void> {
       // Moved and back again: the job may have added up in between, so its months are worked out all the same.
       const undone = list.filter((m) => m.delta === 0);
       for (const period of new Set([...stored, ...own])) {
-        if (monthChanged(before, after, monthOf(period)) || monthChanged(undone, [], monthOf(period))) marks.set(`${n.id} ${parent_id} ${period}`, { workspace_id: w.id, number_id: n.id, item_id: parent_id, period_start: period, moved: true });
+        const mark = { workspace_id: w.id, number_id: n.id, item_id: parent_id, period_start: period, moved: true };
+        const key = `${n.id} ${parent_id} ${period}`;
+        if (monthChanged(before, after, monthOf(period))) real.set(key, { ...mark, parts: true });
+        else if (monthChanged(undone, [], monthOf(period))) same.set(key, mark);
       }
     }
   }
-  for (const rows of slices([...marks.values()])) await db().from("hierarchy_sum_marks").upsert(rows, { onConflict: "number_id,item_id,period_start" }).throwOnError();
+  for (const rows of slices([...real.values()])) await db().from("hierarchy_sum_marks").upsert(rows, { onConflict: "number_id,item_id,period_start" }).throwOnError();
+  for (const rows of slices([...same].filter(([key]) => !real.has(key)).map(([, mark]) => mark))) await db().from("hierarchy_sum_marks").upsert(rows, { onConflict: "number_id,item_id,period_start" }).throwOnError();
   // Only what is still as it was read: a change made meanwhile has a new stamp and stays.
   for (const stamps of slices(moves.map((m) => m.stamp))) await db().from("hierarchy_sum_moves").delete().eq("workspace_id", w.id).in("stamp", stamps).throwOnError();
 }
@@ -184,10 +192,11 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
 
   const write: Record<string, unknown>[] = [];
   const gone: string[] = [];
-  // A move takes away what stood there: the old figure may hold parts that are no longer below.
-  const moved = marks.some((m) => m.moved);
+  // A real move takes away what stood there, also from a condensed sum: it may hold parts that are no longer below.
+  // Nothing else does: the stored sum of condensed values cannot be worked out again.
+  const changed = new Set(toWorkOut(tree.parent, marks.filter((m) => m.parts)));
   for (const u of uppers) {
-    if (skipped.has(u) && !moved) continue;
+    if (skipped.has(u) && !changed.has(u)) continue;
     let total = 0;
     let countIn = 0;
     for (const c of skipped.has(u) ? [] : tree.children.get(u) ?? []) {
@@ -219,7 +228,7 @@ async function workOff(ws: string, deadline: number): Promise<{ sums: number; le
     // made later stays waiting for the next round instead of being taken off the list by a run that never saw it. The
     // marks are read before the cells and numbers, so none of them is newer than what it is worked out from.
     await markMoves(ws);
-    const marks = await all<Mark>((a, b) => db().from("hierarchy_sum_marks").select("number_id, item_id, period_start, moved, stamp").eq("workspace_id", ws).order("stamp").range(a, b));
+    const marks = await all<Mark>((a, b) => db().from("hierarchy_sum_marks").select("number_id, item_id, period_start, moved, parts, stamp").eq("workspace_id", ws).order("stamp").range(a, b));
     if (!marks.length) return { sums, left: false };
     const w = await load(ws);
     const groups = new Map<string, Mark[]>();
@@ -271,7 +280,7 @@ export async function runHierarchySums(budgetMs = 40_000): Promise<{ ran: boolea
 async function pending(ws: string, hierarchyId: string, numberId: string, periods: readonly string[]) {
   const moves = await db().from("hierarchy_sum_moves").select("stamp").eq("workspace_id", ws).eq("hierarchy_id", hierarchyId).limit(1).throwOnError();
   const moved = await db().from("hierarchy_sum_marks").select("stamp").eq("workspace_id", ws).eq("number_id", numberId).eq("moved", true).limit(1).throwOnError();
-  const marks = await all<Mark>((a, b) => db().from("hierarchy_sum_marks").select("number_id, item_id, period_start, moved, stamp").eq("workspace_id", ws).eq("number_id", numberId).in("period_start", [...periods]).order("stamp").range(a, b));
+  const marks = await all<Mark>((a, b) => db().from("hierarchy_sum_marks").select("number_id, item_id, period_start, moved, parts, stamp").eq("workspace_id", ws).eq("number_id", numberId).in("period_start", [...periods]).order("stamp").range(a, b));
   return { treeChanged: Boolean(moves.data?.length || moved.data?.length), marks };
 }
 

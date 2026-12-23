@@ -148,6 +148,21 @@ describe("stored sums", () => {
     expect(await figures(["Nordics"], APRIL)).toEqual({ Nordics: [39, 3, 3] });
   });
 
+  it("keep the sum of a condensed period through a save that moves nothing", async () => {
+    const metric = await cellOf("Sweden");
+    await db().from("condensed_values").insert({ id: crypto.randomUUID(), workspace_id: ws.id, metric_id: metric, period_start: MARCH, period_end: "2026-03-31", span: "month", held: 1, of: 1, payload: "condensed" }).throwOnError();
+    const kept = await figures(["Nordics"], MARCH);
+    const { data: place } = await db().from("hierarchy_memberships").select("*").eq("item_id", items.get("Sweden")!).eq("parent_id", items.get("Nordics")!).limit(1).single().throwOnError();
+    const row = place as Record<string, unknown> & { id: string };
+    await db().from("hierarchy_memberships").update({ parent_id: row.parent_id }).eq("id", row.id).throwOnError();
+    expect((await db().from("hierarchy_sum_moves").select("stamp").eq("workspace_id", ws.id).throwOnError()).data).toHaveLength(0);
+    await db().from("hierarchy_memberships").delete().eq("id", row.id).throwOnError();
+    await db().from("hierarchy_memberships").insert({ ...row, id: undefined }).throwOnError();
+    await runHierarchySums();
+    expect(await figures(["Nordics"], MARCH)).toEqual(kept);
+    expect(kept).toEqual({ Nordics: [7, 1, 1] });
+  });
+
   it("read what is waiting in an order that cannot miss a move, and show nothing until it is worked out", async () => {
     await addItem(owner, { hierarchyId: hierarchy, version: (await getHierarchy(owner, hierarchy)).version, from: "2026-01", name: "Norway", parentId: items.get("Nordics") }).then(({ id }) => items.set("Norway", id));
     spy.reads.length = 0;
