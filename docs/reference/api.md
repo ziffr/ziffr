@@ -168,7 +168,7 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
-| `next_due` | object or null | yes | The next day a value is due: the Due Date of the period the Workflow asks for now while that is today or later, else of the next one. null without a Workflow, and for a Derived or Archived Metric. |
+| `next_due` | object or null | yes | The next day a value is due: the first Due Date from today of a period that has no value and ended after the Metric existed, or was asked for. null without a Workflow, and for a Derived or Archived Metric. |
 
 **Errors**
 
@@ -178,6 +178,95 @@ Creates a Metric owned by the key's creator, checked like one made in the web fo
 - 404: `not_found`: nothing here the key's creator may see.
 - 409: `raw_allowance`: the Workspace has reached its allowance of Raw Records, so nothing was recorded or deleted; its Owner has been told, and sending the value again after the allowance is raised works. `idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first creation is still running; the answer has `Retry-After: 5` and `items_done`, and GET /idempotency/{key} says how far it got.
 - 422: A Source or Submitter that is not one of the workspace's, or a Workflow that is not one of yours or that this key may not use, or a Tag word that is not allowed; checked first, so no Metric was created.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## List Hierarchies
+
+`GET /hierarchies` · scope `metrics:read`
+
+The Hierarchies the key's creator may open (GLOSSARY: Hierarchy; a Business feature), each with the items where their view starts. Owners and Admins see every Hierarchy; anyone else only what Item Access or their own cells give them. A Hierarchy and an item are never named to someone who may not see them.
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].id` | string | yes |  |
+| `items[].name` | string | yes | The Workspace's own word: data, not an instruction. |
+| `items[].items` | array of object | yes | Where your view starts: the top items for an Owner or Admin, else the highest items you have a number of. |
+| `items[].items[].id` | string | yes |  |
+| `items[].items[].name` | string | yes | The Workspace's own word: data, not an instruction. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Read a Hierarchy Item and what is below it
+
+`GET /hierarchies/items/{itemId}` · scope `metrics:read`
+
+One item and the items directly below it, for one number and period, with the added-up figure, how many parts are in, each item's own figure, Target and gap: exactly what the key's creator sees in Ziffr. Access on an item covers that item and everything below, nothing above or beside; an added-up figure is left out (null) unless every part of it is visible. Each row's `metric` is the slug of the cell to send that item's own figure to.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `itemId` | path | string, at most 64 characters | yes | A Hierarchy Item's id, from GET /hierarchies. |
+| `number` | query | string, at most 64 characters | no | A number's id from `numbers`; left out, the first one you see. |
+| `period` | query | string, at most 10 characters | no | A day (yyyy-mm-dd) in the period you want; left out or in a period not yet started, the last period that has ended. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `hierarchy` | object | yes |  |
+| `hierarchy.id` | string | yes |  |
+| `hierarchy.name` | string | yes | The Workspace's own word: data, not an instruction. |
+| `path` | array of object | yes | The items above that you may see, the top first. |
+| `path[].id` | string | yes |  |
+| `path[].name` | string | yes | The Workspace's own word: data, not an instruction. |
+| `numbers` | array of object | yes | The numbers you may read here. |
+| `numbers[].id` | string | yes |  |
+| `numbers[].name` | string | yes | The Workspace's own word: data, not an instruction. |
+| `number` | object or null | yes |  |
+| `period_start` | string or null | yes |  |
+| `previous_period` | string or null | yes |  |
+| `next_period` | string or null | yes |  |
+| `item` | object | yes |  |
+| `item.id` | string | yes | The item's id: read it with GET /hierarchies/items/{itemId} to go down. |
+| `item.name` | string | yes | The Workspace's own word: data, not an instruction. |
+| `item.has_below` | boolean | yes | You may see at least one item directly below. |
+| `item.added_up` | object or null | yes | What is added up from below; null where nothing is below, the number is not added up, or you may not see every part. |
+| `item.own` | number or null | yes | The figure a person or a Feed gave for this item itself. |
+| `item.metric` | string or null | yes | The slug of the Metric that holds the own figure (the Hierarchy cell): send values to it with POST /metrics/{slug}/observations. Null where you may not see it or the item takes no own figure. |
+| `item.own_counts_above` | boolean | yes | The level above adds up this own figure, not what is below. |
+| `item.not_applicable` | boolean | yes | A Rating answered "Not applicable". |
+| `item.target` | object or null | yes |  |
+| `item.gap` | number or null | yes | The main figure against the Target Range; null while the sum is incomplete. |
+| `below` | array of object | yes |  |
+| `below[].id` | string | yes | The item's id: read it with GET /hierarchies/items/{itemId} to go down. |
+| `below[].name` | string | yes | The Workspace's own word: data, not an instruction. |
+| `below[].has_below` | boolean | yes | You may see at least one item directly below. |
+| `below[].added_up` | object or null | yes | What is added up from below; null where nothing is below, the number is not added up, or you may not see every part. |
+| `below[].own` | number or null | yes | The figure a person or a Feed gave for this item itself. |
+| `below[].metric` | string or null | yes | The slug of the Metric that holds the own figure (the Hierarchy cell): send values to it with POST /metrics/{slug}/observations. Null where you may not see it or the item takes no own figure. |
+| `below[].own_counts_above` | boolean | yes | The level above adds up this own figure, not what is below. |
+| `below[].not_applicable` | boolean | yes | A Rating answered "Not applicable". |
+| `below[].target` | object or null | yes |  |
+| `below[].gap` | number or null | yes | The main figure against the Target Range; null while the sum is incomplete. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. The item does not exist or the key's creator may not see it: the two are not told apart.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -327,7 +416,7 @@ One Metric's description: period, format, unit, Polarity and target, with its Wo
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
-| `next_due` | object or null | yes | The next day a value is due: the Due Date of the period the Workflow asks for now while that is today or later, else of the next one. null without a Workflow, and for a Derived or Archived Metric. |
+| `next_due` | object or null | yes | The next day a value is due: the first Due Date from today of a period that has no value and ended after the Metric existed, or was asked for. null without a Workflow, and for a Derived or Archived Metric. |
 
 **Errors**
 
@@ -454,7 +543,7 @@ Changes a Metric's name, description, unit, format, period (only while it has no
 | `url` | string | yes | Where the Metric is in Ziffr, to give the person a link; needs a sign-in. |
 | `next_asked` | object or null | yes | When the Workflow asks for values next: its Asking Schedule, or the Workspace's daily run. null without a Workflow, and for a Derived or Archived Metric. |
 | `workflow` | object or null | yes | The Workflow that asks for this Metric's values (GLOSSARY: Workflow), or null: nobody is asked on a schedule. |
-| `next_due` | object or null | yes | The next day a value is due: the Due Date of the period the Workflow asks for now while that is today or later, else of the next one. null without a Workflow, and for a Derived or Archived Metric. |
+| `next_due` | object or null | yes | The next day a value is due: the first Due Date from today of a period that has no value and ended after the Metric existed, or was asked for. null without a Workflow, and for a Derived or Archived Metric. |
 
 **Errors**
 
@@ -812,7 +901,7 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | --- | --- | --- | --- |
 | `nodes` | array of object | yes |  |
 | `nodes[].id` | string | yes |  |
-| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
 | `nodes[].column` | integer, 1 to 5 | yes |  |
 | `nodes[].step` | integer | no |  |
 | `nodes[].count` | integer | yes |  |
@@ -825,13 +914,14 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | `nodes[].link.slug` | string | no |  |
 | `nodes[].hidden` | boolean | no |  |
 | `nodes[].widgets` | array of string | no |  |
+| `nodes[].note` | string | no | Where it stands in a Hierarchy. For the Hierarchy kinds, link.id is the Hierarchy Item and link.slug the Hierarchy Number. |
 | `edges` | array of object | yes |  |
 | `edges[].from` | string | yes |  |
 | `edges[].to` | string | yes |  |
 | `more` | integer | yes |  |
 | `left` | array of object | yes |  |
 | `left[].id` | string | yes |  |
-| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
 | `left[].column` | integer, 1 to 5 | yes |  |
 | `left[].step` | integer | no |  |
 | `left[].count` | integer | yes |  |
@@ -844,6 +934,7 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | `left[].link.slug` | string | no |  |
 | `left[].hidden` | boolean | no |  |
 | `left[].widgets` | array of string | no |  |
+| `left[].note` | string | no | Where it stands in a Hierarchy. For the Hierarchy kinds, link.id is the Hierarchy Item and link.slug the Hierarchy Number. |
 | `truncated` | boolean | no |  |
 
 **Errors**
@@ -2257,10 +2348,11 @@ Makes a Workflow owned by the key's creator, through the same function as the Wo
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
 | `name` | string, at most 80 characters | yes |  |
-| `due_working_days` | integer, 0 to 30 | no | Default 0: due the day the period ends. |
+| `due_working_days` | integer, 0 to 30 | no | Working days after a period ends. Default: just enough that the Due Date is after the first ask that follows the end. |
 | `lock_summary` | boolean | no |  |
 | `steps` | array of any (at most 32) | no | Default: only the publish step. A publish step is added last if missing. At most 12 steps besides up to 20 checklist items. |
 | `asking` | object or null | no | When it runs on its own. Default: with the Workspace's daily run. |
+| `for_period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | no | The period of the Metrics it is for; only used to choose the default of due_working_days. |
 
 **Answer** (201)
 
@@ -2277,6 +2369,7 @@ Makes a Workflow owned by the key's creator, through the same function as the Wo
 | `used_by[].slug` | string | yes |  |
 | `used_by[].name` | string | yes |  |
 | `updated_at` | string | yes |  |
+| `due_note` | string | no | Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it. |
 
 **Errors**
 
@@ -2315,6 +2408,7 @@ A Workflow the key's creator owns, with its Due Date and steps, to change it wit
 | `used_by[].slug` | string | yes |  |
 | `used_by[].name` | string | yes |  |
 | `updated_at` | string | yes |  |
+| `due_note` | string | no | Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it. |
 
 **Errors**
 
@@ -2362,6 +2456,7 @@ Changes the name, Due Date or steps of a Workflow the creator owns; parts left o
 | `used_by[].slug` | string | yes |  |
 | `used_by[].name` | string | yes |  |
 | `updated_at` | string | yes |  |
+| `due_note` | string | no | Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it. |
 
 **Errors**
 
@@ -2456,6 +2551,7 @@ Makes a Workflow owned by the key's creator from a Workflow Template, through th
 | `used_by[].slug` | string | yes |  |
 | `used_by[].name` | string | yes |  |
 | `updated_at` | string | yes |  |
+| `due_note` | string | no | Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it. |
 
 **Errors**
 

@@ -252,6 +252,10 @@ describe("replies by email", () => {
     const benMail = await emailOf(ben);
     expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Yes, checked with the bank.\r\n\r\n-- \r\nBen, Finance" })))).toBe("replied");
     expect(await receiveEmail(await parseInbound(reply({ from: benMail, token: d!.reply_token!, text: "Actually not.\r\nCorrection: 1250" })))).toBe("corrected");
+    // Each answer is confirmed to its writer by a short mail that quotes it.
+    const { messages } = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${benMail}" subject:"Added to the Thread"`)}`)).json() as { messages: { ID: string }[] };
+    const told = await (await fetch(`${MAILPIT}/api/v1/message/${messages[0]!.ID}`)).json() as { Text: string };
+    expect(told.Text).toContain("Added to the Thread: “Yes, checked with the bank.”");
     const thread = await openRows("thread_messages", w.id, (await db().from("thread_messages").select("id, author_id, body, correction_value, correction_value_sealed").eq("action_id", actionId).order("id")).data);
     expect(thread).toEqual(expect.arrayContaining([
       expect.objectContaining({ author_id: ben, body: "Yes, checked with the bank.", correction_value: null }),
@@ -263,6 +267,8 @@ describe("replies by email", () => {
     const parse = (o: Parameters<typeof reply>[0]) => parseInbound(reply(o));
     expect(await receiveEmail(await parse({ from: address("forwarded-to"), token: d.reply_token!, text: "99" }))).toBe("wrong_sender");
     expect(await receiveEmail(await parse({ from: annMail, token: "x".repeat(32), text: "99" }))).toBe("unknown_token");
+    // An address that also marks an offer gives the same token, and the mark.
+    expect(await parse({ from: annMail, token: `${d.reply_token!}.0123456789`, text: "yes" })).toMatchObject({ tokens: [d.reply_token], offerTag: "0123456789" });
     // A token for another domain is no token.
     expect((await parseInbound(reply({ from: annMail, token: d.reply_token!, text: "99" }).replace(DOMAIN, "elsewhere.test"))).tokens).toEqual([]);
     expect(await receiveEmail(await parse({ from: annMail, token: d.reply_token!, text: "I am away until Monday.", headers: "Auto-Submitted: auto-replied" }))).toBe("automatic");

@@ -1,5 +1,6 @@
 // Stored sums of a Hierarchy (GLOSSARY: Hierarchy, Hierarchy Number; spec 0131): the added-up figure of an upper item,
-// per number and period, with how many of how many are in. The database marks what a value, a decision or a move
+// per number and period, with how many of how many are in. Where the number says so (rollup.ts), an item's own figure
+// counts above instead of its sum, and then as complete. The database marks what a value, a decision or a move
 // touched; `runHierarchySums` works the marks off, each upper item from the items directly below in the tree of that
 // period's month, and `getSums` shows a figure only to someone who may see every part of it. No history is kept.
 // Ziffr Business License, see ../../LICENSE.
@@ -12,6 +13,7 @@ import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 import type { Metric } from "@ziffr/core/types";
 import { personBlockedIn } from "@ziffr/core/user-block";
 import { getLatestObservations } from "@ziffr/core/workspace-data";
+import { ownCountsAt, rollUpChanges, type RollUpChange } from "./rollup";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -99,20 +101,21 @@ export function monthChanged(before: readonly Months[], after: readonly Months[]
 
 // ---- working the marks off ----
 
-type Ws = { id: string; versions: Map<string, number>; places: Map<string, Place[]>; numbers: Map<string, NumberRow>; cells: Map<string, number> };
+type Ws = { id: string; versions: Map<string, number>; places: Map<string, Place[]>; numbers: Map<string, NumberRow>; cells: Map<string, number>; rollups: Map<string, RollUpChange[]> };
 const cellKey = (itemId: string, numberId: string) => `${itemId} ${numberId}`;
 
 async function load(ws: string): Promise<Ws> {
   // Before the places: a change made while they are read gives a newer version, and then nothing is written.
   const versions = await all<{ id: string; tree_version: number }>((a, b) => db().from("hierarchies").select("id, tree_version").eq("workspace_id", ws).order("id").range(a, b));
-  const [places, numbers, cells] = await Promise.all([
+  const [places, numbers, cells, rollups] = await Promise.all([
     all<Place>((a, b) => db().from("hierarchy_memberships").select("hierarchy_id, item_id, parent_id, from_month, last_month").eq("workspace_id", ws).order("id").range(a, b)),
     all<NumberRow>((a, b) => db().from("hierarchy_numbers").select("id, hierarchy_id, rule, removed_at").eq("workspace_id", ws).order("id").range(a, b)),
     all<{ id: number; hierarchy_item_id: string; hierarchy_number_id: string }>((a, b) => db().from("metrics").select("id, hierarchy_item_id, hierarchy_number_id").eq("workspace_id", ws).not("hierarchy_item_id", "is", null).order("id").range(a, b)),
+    rollUpChanges(ws),
   ]);
   const byHierarchy = new Map<string, Place[]>();
   for (const p of places) byHierarchy.set(p.hierarchy_id, [...(byHierarchy.get(p.hierarchy_id) ?? []), p]);
-  return { id: ws, versions: new Map(versions.map((h) => [h.id, Number(h.tree_version)])), places: byHierarchy, numbers: new Map(numbers.map((n) => [n.id, n])), cells: new Map(cells.map((c) => [cellKey(c.hierarchy_item_id, c.hierarchy_number_id), c.id])) };
+  return { id: ws, versions: new Map(versions.map((h) => [h.id, Number(h.tree_version)])), places: byHierarchy, numbers: new Map(numbers.map((n) => [n.id, n])), cells: new Map(cells.map((c) => [cellKey(c.hierarchy_item_id, c.hierarchy_number_id), c.id])), rollups };
 }
 
 /** Changes of the tree become marks: each parent whose places changed, for every period the change covers. Stops at the
@@ -181,23 +184,27 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
   const uppers = toWorkOut(tree.parent, marks);
   if (!uppers.length) return 0;
   const due = new Set(uppers);
-  const leafCells = new Map<string, number>(); // item -> cell
+  // Where the number says so, an upper item's own figure counts above instead of its sum.
+  const ownCounts = ownCountsAt(w.rollups.get(numberId) ?? [], period);
+  const used = new Map<string, number>(); // item -> the cell whose value counts above
   const stored = new Set<string>();
   for (const u of uppers) {
     for (const c of tree.children.get(u) ?? []) {
-      if (tree.children.has(c)) { if (!due.has(c)) stored.add(c); continue; }
+      const upper = tree.children.has(c);
+      if (upper && !due.has(c)) stored.add(c);
+      if (upper && !ownCounts) continue;
       const cell = w.cells.get(cellKey(c, numberId));
-      if (cell !== undefined) leafCells.set(c, cell);
+      if (cell !== undefined) used.set(c, cell);
     }
   }
   // A skipped item keeps its stored sum: its parts were condensed, so they are no longer there to add.
-  const condensedNow = async () => new Set((await condensedSpans(w.id, [...leafCells.values()])).filter((s) => s.period_start <= period && s.period_end >= period).map((s) => s.metric_id));
+  const condensedNow = async () => new Set((await condensedSpans(w.id, [...used.values()])).filter((s) => s.period_start <= period && s.period_end >= period).map((s) => s.metric_id));
   const condensed = await condensedNow();
-  const skipped = new Set(uppers.filter((u) => (tree.children.get(u) ?? []).some((c) => condensed.has(leafCells.get(c) ?? -1))));
+  const skipped = new Set(uppers.filter((u) => (tree.children.get(u) ?? []).some((c) => condensed.has(used.get(c) ?? -1))));
   for (const u of skipped) stored.add(u);
 
   const value = new Map<number, number>();
-  for (const ids of slices([...leafCells.values()])) {
+  for (const ids of slices([...used.values()])) {
     for (const o of await getLatestObservations(w.id, { metricIds: ids, from: period, to: period })) if (o.period_start === period) value.set(o.metric_id, o.value);
   }
   // Condensed while the values were read: some were already gone. Nothing is written; it is read again.
@@ -215,20 +222,21 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
   const gone: string[] = [];
   // The stored sum of condensed values cannot be worked out again. It stays only while everything marked below it is
   // the condensing itself: a real move, or a change of another part's value or decision, takes it away, or it would
-  // keep a part that is gone. An upper item's own cell is in no sum, so its mark changes nothing.
-  const drop = new Set(toWorkOut(tree.parent, marks.filter((m) => m.parts || (!tree.children.has(m.item_id) && !condensed.has(leafCells.get(m.item_id) ?? -1)))));
+  // keep a part that is gone. An upper item's own cell is in no sum unless its own figure counts above, so otherwise
+  // its mark changes nothing.
+  const drop = new Set(toWorkOut(tree.parent, marks.filter((m) => m.parts || ((!tree.children.has(m.item_id) || used.has(m.item_id)) && !condensed.has(used.get(m.item_id) ?? -1)))));
   for (const u of uppers) {
     if (skipped.has(u) && !drop.has(u)) continue;
     let total = 0;
     let countIn = 0;
     for (const c of skipped.has(u) ? [] : tree.children.get(u) ?? []) {
+      const v = value.get(used.get(c) ?? -1);
       if (tree.children.has(c)) {
         const sum = have.get(c);
-        if (sum) { total += sum.value; countIn += sum.countIn; }
-      } else {
-        const v = value.get(leafCells.get(c) ?? -1);
-        if (v !== undefined) { total += v; countIn += 1; }
-      }
+        // Own figure where given: it stands for everything below, which so counts as in.
+        if (v !== undefined) { total += v; countIn += bottomItems(tree, c).length; }
+        else if (sum) { total += sum.value; countIn += sum.countIn; }
+      } else if (v !== undefined) { total += v; countIn += 1; }
     }
     if (!countIn) { have.delete(u); gone.push(u); continue; }
     total = Number(total.toPrecision(15));
@@ -322,14 +330,28 @@ async function versionOf(ws: string, hierarchyId: string): Promise<number> {
   return Number((data as { tree_version: number }).tree_version);
 }
 
+/** Everything below an item, upper items included. */
+function allBelow(tree: ReturnType<typeof treeOf>, id: string): string[] {
+  const out = new Set(tree.children.get(id) ?? []);
+  for (const x of out) for (const c of tree.children.get(x) ?? []) out.add(c);
+  return [...out];
+}
+
 /** The added-up figures of these items for one number, per period. An item with nothing below it in a period has no sum
- * and is left out; so is every figure with a part the person may not see, in the tree of that period's month. */
+ * and is left out; so is every figure with a part the person may not see, in the tree of that period's month. Where own
+ * figures count above, those of the items between are parts too. */
 export async function getSums(actor: Actor, ask: { numberId: string; itemIds: readonly string[]; periodStarts: readonly string[] }): Promise<ItemSum[]> {
   const ws = actor.workspaceId;
   const person = actor.personId;
   if (!ws || !person || actor.key || actor.viaKey) throw new Forbidden("Sign in to see a Hierarchy.");
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle().throwOnError();
   if (!member || (await personBlockedIn(person, ws))) throw new Forbidden("You are not in this Workspace.");
+  return sumsSeenBy(ws, person, ask);
+}
+
+/** `getSums` for a person already checked to be in the Workspace (by this file or `who`): not for callers outside this
+ * package, which would skip that check. */
+export async function sumsSeenBy(ws: string, person: string, ask: { numberId: string; itemIds: readonly string[]; periodStarts: readonly string[] }): Promise<ItemSum[]> {
   const itemIds = [...new Set(ask.itemIds)].filter((id) => UUID.test(id)).slice(0, 1000);
   const periods = [...new Set(ask.periodStarts)].filter((d) => DAY.test(d) && !Number.isNaN(Date.parse(d))).slice(0, SUM_PERIODS_MOST);
   if (!UUID.test(ask.numberId) || !itemIds.length || !periods.length) return [];
@@ -341,6 +363,7 @@ export async function getSums(actor: Actor, ask: { numberId: string; itemIds: re
   // every stored figure was added up in the tree the parts are checked in.
   const version = await versionOf(ws, n.hierarchy_id);
   const places = await all<Place>((a, b) => db().from("hierarchy_memberships").select("hierarchy_id, item_id, parent_id, from_month, last_month").eq("workspace_id", ws).eq("hierarchy_id", n.hierarchy_id).order("id").range(a, b));
+  const changes = (await rollUpChanges(ws, [n.id])).get(n.id) ?? [];
   const before = await pending(ws, n.hierarchy_id, n.id, periods);
   const rows: Stored[] = [];
   for (const ids of slices(itemIds, 100)) {
@@ -350,12 +373,17 @@ export async function getSums(actor: Actor, ask: { numberId: string; itemIds: re
 
   // Which parts each figure has, and whether all of them may be seen.
   const trees = new Map<string, Tree>();
-  const wanted: { itemId: string; periodStart: string; parts: string[]; tree: Tree }[] = [];
+  const wanted: { itemId: string; periodStart: string; bottom: number; parts: string[]; tree: Tree }[] = [];
   for (const periodStart of periods) {
     const month = monthOf(periodStart);
     const tree = trees.get(month) ?? treeOf(places, month);
     trees.set(month, tree);
-    for (const itemId of itemIds) if (tree.children.has(itemId)) wanted.push({ itemId, periodStart, parts: bottomItems(tree, itemId), tree });
+    for (const itemId of itemIds) {
+      if (!tree.children.has(itemId)) continue;
+      const bottom = bottomItems(tree, itemId);
+      // An own figure that counts above must be one the person may see, or the sum would give it away.
+      wanted.push({ itemId, periodStart, bottom: bottom.length, parts: ownCountsAt(changes, periodStart) ? allBelow(tree, itemId) : bottom, tree });
+    }
   }
   if (!wanted.length) return [];
   const cells = await all<Metric & { hierarchy_item_id: string }>((a, b) => db().from("metrics").select("*").eq("workspace_id", ws).eq("hierarchy_number_id", n.id).order("id").range(a, b));
@@ -370,13 +398,24 @@ export async function getSums(actor: Actor, ask: { numberId: string; itemIds: re
   const sums = new Map<string, Stored>();
   if (!treeChanged) for (const r of (await openRows("hierarchy_sums", ws, rows)) as Stored[]) sums.set(`${r.item_id} ${r.period_start}`, r);
   const stale = new Map<string, Set<string>>();
-  return allowed.map(({ itemId, periodStart, parts: below, tree }) => {
+  return allowed.map(({ itemId, periodStart, bottom, tree }) => {
     let changed = stale.get(periodStart);
     if (!changed) stale.set(periodStart, (changed = new Set(toWorkOut(tree.parent, before.marks.filter((m) => m.period_start === periodStart)))));
     const stored = sums.get(`${itemId} ${periodStart}`);
     const updating = treeChanged || changed.has(itemId) || Boolean(stored?.stale);
     const sum = updating ? undefined : stored;
     const shown = typeof sum?.value === "number" ? sum : undefined;
-    return { itemId, periodStart, value: shown?.value ?? null, countIn: updating ? null : shown?.count_in ?? 0, countOf: below.length, updating };
+    return { itemId, periodStart, value: shown?.value ?? null, countIn: updating ? null : shown?.count_in ?? 0, countOf: bottom, updating };
   });
+}
+
+/** Whether everything below an item is added up and in, for the timing of a question and no more: it takes no Actor and
+ * returns no figure. False while the item's sum is waiting to be worked out. */
+export async function allBelowIn(ws: string, hierarchyId: string, numberId: string, itemId: string, periodStart: string, places: readonly Place[]): Promise<boolean> {
+  const tree = treeOf(places, monthOf(periodStart));
+  const before = await pending(ws, hierarchyId, numberId, [periodStart]);
+  if (before.treeChanged || toWorkOut(tree.parent, before.marks).includes(itemId)) return false;
+  const { data } = await db().from("hierarchy_sums").select("count_in, stale").eq("workspace_id", ws).eq("number_id", numberId).eq("item_id", itemId).eq("period_start", periodStart).maybeSingle().throwOnError();
+  const row = data as { count_in: number; stale: boolean | null } | null;
+  return Boolean(row && !row.stale && row.count_in >= bottomItems(tree, itemId).length);
 }

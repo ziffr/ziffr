@@ -3,7 +3,7 @@
 // an item's name is given to Owners, Admins and people who see one of its cells; figures and targets only from a visible
 // cell; an added-up figure only where `getSums` shows it (every part visible). Ziffr Business License, see ../../LICENSE.
 import { getGroups, visibleMetricIds } from "@ziffr/core/access";
-import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
+import { assertScope, Forbidden, Refused, type Actor, type KeyActor } from "@ziffr/core/actor";
 import { targetFor, targetGap } from "@ziffr/core/compare";
 import { db } from "@ziffr/core/db";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
@@ -15,7 +15,8 @@ import { personBlockedIn } from "@ziffr/core/user-block";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { isNotApplicable } from "@ziffr/core/rating-reader";
 import { getLatestObservations, getSeriesValues } from "@ziffr/core/workspace-data";
-import { getSums, type ItemSum } from "./sums";
+import { ownCountsAt, rollUpChanges } from "./rollup";
+import { sumsSeenBy, type ItemSum } from "./sums";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -33,10 +34,15 @@ export type TableRow = {
   sum: ItemSum | null;
   /** The figure a person or a Feed gave for this item itself. */
   own: number | null;
+  /** Where the own figure's history and notes are: the cell's Metric, only for a cell the person may see. */
+  slug: string | null;
+  /** The own figure is what the level above adds up: the number says so for the period, items are below and it is given. */
+  ownRollsUp: boolean;
   /** The own answer is a Rating's "Not applicable": no figure, and no gap. */
   notApplicable: boolean;
   target: { min: number | null; max: number | null } | null;
-  /** The main figure (added up where items are below, else own) against the target; null while the sum is incomplete. */
+  /** The main figure (added up where items are below, else own; the own one where it rolls up) against the target;
+   * null while the sum is incomplete. */
   gap: number | null;
 };
 /** One item of a Hierarchy and the items directly below it. */
@@ -48,6 +54,8 @@ export type ItemTable = {
   number: ({ id: string; name: string; addedUp: boolean; span: Span } & NumberFormat) | null;
   period: { start: string; previous: string; next: string | null } | null;
   yearStart: YearStart;
+  /** In this period the level above adds up each item's own figure where given, not what is below. */
+  ownCounts: boolean;
   item: TableRow;
   below: TableRow[];
 };
@@ -59,9 +67,13 @@ type Who = { ws: string; person: string; admin: boolean };
 
 /** A signed-in person of the Workspace, any role, never a key; their role is read, not taken on trust. */
 export async function who(actor: Actor): Promise<Who> {
-  const ws = actor.workspaceId;
-  const person = actor.personId;
-  if (!ws || !person || actor.key || actor.viaKey) throw new Forbidden("Sign in to see a Hierarchy.");
+  if (actor.key || actor.viaKey) throw new Forbidden("Sign in to see a Hierarchy.");
+  return memberOf(actor.workspaceId, actor.personId);
+}
+
+/** A person in a Workspace with what their role there allows, read from the database. */
+async function memberOf(ws: string | undefined, person: string | null | undefined): Promise<Who> {
+  if (!ws || !person) throw new Forbidden("Sign in to see a Hierarchy.");
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle().throwOnError();
   if (!member || (await personBlockedIn(person, ws))) throw new Forbidden("You are not in this Workspace.");
   return { ws, person, admin: member.role === "owner" || member.role === "admin" };
@@ -106,7 +118,28 @@ export async function namesOf(ws: string, itemIds: readonly string[]): Promise<M
  * sees unless another is asked for) and one period (the last one that has ended unless another is asked for). An item
  * the person may not see is answered like one that does not exist. */
 export async function getItemTable(actor: Actor, ask: { itemId: string; numberId?: string; period?: string }): Promise<ItemTable> {
-  const me = await who(actor);
+  return tableFor(await who(actor), ask);
+}
+
+/** `getItemTable` for the API and MCP: an Access Key with "metrics:read" (or its creator) reads what its creator sees on
+ * the web, no more. An item out of sight is "That was not found.", which the API answers with 404. */
+export async function readItemWithKey(actor: Actor | KeyActor, ask: { itemId: string; numberId?: string; period?: string }): Promise<ItemTable> {
+  assertScope(actor, "metrics:read");
+  try {
+    return await tableFor(await memberOf(actor.workspaceId, actor.personId), ask);
+  } catch (e) {
+    if (e instanceof Refused && e.message === ITEM_NOT_FOUND) throw new Forbidden("That was not found.");
+    throw e;
+  }
+}
+
+/** The Hierarchies this key's creator may open, each with the items where their view starts (see `itemsToOpen`). */
+export async function readHierarchiesWithKey(actor: Actor | KeyActor): Promise<{ id: string; name: string; items: { id: string; name: string }[] }[]> {
+  assertScope(actor, "metrics:read");
+  return (await openFor(await memberOf(actor.workspaceId, actor.personId))).map((h) => ({ id: h.hierarchyId, name: h.name, items: h.items }));
+}
+
+async function tableFor(me: Who, ask: { itemId: string; numberId?: string; period?: string }): Promise<ItemTable> {
   if (!UUID.test(ask.itemId)) throw new Refused(ITEM_NOT_FOUND);
   const { data: found } = await db().from("hierarchy_items").select("id, hierarchy_id").eq("workspace_id", me.ws).eq("id", ask.itemId).maybeSingle().throwOnError();
   if (!found) throw new Refused(ITEM_NOT_FOUND);
@@ -159,17 +192,19 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
   const number = offered.find((n) => n.id === ask.numberId) ?? offered.find((n) => n.id === guess?.id) ?? offered[0] ?? null;
   const at = number ? periodFor(number.period) : null;
   // Another number with another span may lie in another month, whose tree can differ: read again with it named.
-  if (number && at && `${at.start.slice(0, 7)}-01` !== month) return getItemTable(actor, { itemId: ask.itemId, numberId: number.id, period: at.start });
+  if (number && at && `${at.start.slice(0, 7)}-01` !== month) return tableFor(me, { itemId: ask.itemId, numberId: number.id, period: at.start });
 
   const mine = new Map(seen.filter((c) => c.hierarchy_number_id === number?.id && here.includes(c.hierarchy_item_id)).map((c) => [c.hierarchy_item_id, c]));
   const ids = [...mine.values()].map((c) => c.id);
-  const [names, opened, values, series, sums] = await Promise.all([
+  const [names, opened, values, series, sums, rollUps] = await Promise.all([
     namesOf(me.ws, [...here, ...path]),
     openRows("metrics", me.ws, [...mine.values()]) as Promise<Cell[]>,
     at && ids.length ? getLatestObservations(me.ws, { metricIds: ids, from: at.start, to: at.start }) : [],
     ids.length ? getSeriesValues(me.ws, ids) : null,
-    number && at && number.rule === "added_up" ? getSums(actor, { numberId: number.id, itemIds: here, periodStarts: [at.start] }) : [],
+    number && at && number.rule === "added_up" ? sumsSeenBy(me.ws, me.person, { numberId: number.id, itemIds: here, periodStarts: [at.start] }) : [],
+    number && number.rule === "added_up" ? rollUpChanges(me.ws, [number.id]) : null,
   ]);
+  const ownCounts = Boolean(at && number && ownCountsAt(rollUps?.get(number.id) ?? [], at.start));
   const cellOf = new Map(opened.map((c) => [c.hierarchy_item_id, c]));
   const valueOf = new Map(values.filter((o) => o.period_start === at?.start).map((o) => [o.metric_id, o.value]));
   const sumOf = new Map(sums.map((s) => [s.itemId, s]));
@@ -186,8 +221,10 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
     const hasBelow = (children.get(itemId) ?? []).some(mayName);
     // Not judged while the sum is incomplete, being worked out, or not shown to this person. This takes the whole tree:
     // the own figure of an item with hidden items below is not the total.
-    const main = children.has(itemId) && number?.rule === "added_up" ? (sum && !sum.updating && sum.countIn === sum.countOf ? sum.value : null) : own;
-    return { itemId, name: names.get(itemId) ?? "", hasBelow, sum, own, notApplicable, target, gap: cell && target && main !== null ? targetGap(cell, main, target) : null };
+    // Where own figures count above, a given one is the item's figure, complete whatever is below.
+    const ownRollsUp = ownCounts && own !== null && children.has(itemId);
+    const main = children.has(itemId) && number?.rule === "added_up" && !ownRollsUp ? (sum && !sum.updating && sum.countIn === sum.countOf ? sum.value : null) : own;
+    return { itemId, name: names.get(itemId) ?? "", hasBelow, sum, own, slug: cell?.slug ?? null, ownRollsUp: ownRollsUp && hasBelow, notApplicable, target, gap: cell && target && main !== null ? targetGap(cell, main, target) : null };
   };
 
   const [h] = (await openRows("hierarchies", me.ws, [hierarchy.data as { id: string; name: string }])) as { id: string; name: string }[];
@@ -198,6 +235,7 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
     number: number && { id: number.id, name: number.name, addedUp: number.rule === "added_up", span: number.period, unit: number.unit ?? "", unit_position: number.unit_position, decimals: number.decimals, format: number.format, polarity: number.polarity, scale: number.scale },
     period: at,
     yearStart,
+    ownCounts,
     item: row(ask.itemId),
     below: shown.map(row).sort((a, b) => a.name.localeCompare(b.name)),
   };
@@ -206,7 +244,10 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
 /** The items where this person's view of each Hierarchy starts: the top ones for an Owner or Admin, else the highest
  * items they see a cell of, in this month's tree. */
 export async function itemsToOpen(actor: Actor): Promise<{ hierarchyId: string; name: string; items: { id: string; name: string }[] }[]> {
-  const me = await who(actor);
+  return openFor(await who(actor));
+}
+
+async function openFor(me: Who): Promise<{ hierarchyId: string; name: string; items: { id: string; name: string }[] }[]> {
   const [{ data: list }, places, today] = await Promise.all([
     db().from("hierarchies").select("id, name").eq("workspace_id", me.ws).order("created_at").order("id").throwOnError(),
     pages<Place & { hierarchy_id: string }>((a, b) => db().from("hierarchy_memberships").select("hierarchy_id, item_id, parent_id, from_month, last_month").eq("workspace_id", me.ws).order("id").range(a, b)),

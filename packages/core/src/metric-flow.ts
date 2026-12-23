@@ -12,6 +12,7 @@ import { visitKey } from "./demo-visit";
 import { feedChoices } from "./feeds";
 import { admitPaced, type Pace, type PaceLimit } from "./form-pace";
 import { SOURCE_LABEL } from "./format";
+import { hierarchyFlow, type FlowFigure, type HierarchyFlow } from "./hierarchy-flow-hook";
 import { listHeadsUps } from "./heads-ups";
 import { FLOW_STEPS, FLOW_WALK, gatherFlow, type FlowKind, type Gathered, type GatheredNode } from "./metric-flow-gather";
 import { readOfferedNames } from "./offered-metrics";
@@ -93,6 +94,10 @@ export type FlowNode = {
   hidden?: true;
   /** The titles of the Dashboard's widgets that draw it. */
   widgets?: string[];
+  /** Where it stands in a Hierarchy (spec 0131), in words. */
+  note?: string;
+  /** A Hierarchy box's figure; never sent to an Access Key. */
+  figure?: FlowFigure;
 };
 
 /** A Metric's Where used: boxes, the lines between them, and what the limits left out: `left` lists it and `more` counts it.
@@ -101,7 +106,7 @@ export type MetricFlow = { nodes: FlowNode[]; edges: { from: string; to: string 
 
 /** A box as it is cut, still carrying its gathering key; for a half of a split box, the key of the box it was split from; and for a
  * merged box, every box behind it with its count. None of the three leaves the core. */
-export type CutNode = Omit<FlowNode, "id"> & { key: string; of?: string; behind?: ReadonlyMap<string, number> };
+export type CutNode = Omit<FlowNode, "id"> & { key: string; of?: string; behind?: ReadonlyMap<string, number>; /** Kept before the rest when the boxes are too many. */ first?: true };
 
 /** The boxes behind a box, each with its count, so that two halves of one are not counted twice. */
 const originals = (box: CutNode) => new Map(box.behind ?? [[box.of ?? box.key, box.count]]);
@@ -258,6 +263,7 @@ const numbered = (box: CutNode, id: string): FlowNode => {
   delete n.key;
   delete n.of;
   delete n.behind;
+  delete n.first;
   return { id, ...n };
 };
 
@@ -294,7 +300,8 @@ function leftOut(boxes: CutNode[]): FlowNode[] {
  * named boxes come first and unseen ones by kind, count and what feeds them, never by the order of their database ids. */
 export function boundFlow(nodes: CutNode[], edges: [string, string][], far: CutNode[], limit = FLOW_BOXES): MetricFlow {
   const near = [2, 1, 3, 4, 5];
-  const place = (a: CutNode, b: CutNode) => near.indexOf(a.column) - near.indexOf(b.column) || (a.step ?? 0) - (b.step ?? 0) || Number(Boolean(a.unseen)) - Number(Boolean(b.unseen));
+  const rank = (n: CutNode) => (n.column === 2 ? 0 : n.first ? 1 : 2);
+  const place = (a: CutNode, b: CutNode) => rank(a) - rank(b) || near.indexOf(a.column) - near.indexOf(b.column) || (a.step ?? 0) - (b.step ?? 0) || Number(Boolean(a.unseen)) - Number(Boolean(b.unseen));
   const before = new Map<string, string[]>();
   for (const [from, to] of edges) before.set(to, [...(before.get(to) ?? []), from]);
   // Unseen boxes are shuffled first, so what still ties after sorting says nothing either.
@@ -535,7 +542,16 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
   const collapsed = collapseUnseen(split.nodes, split.edges);
   // Past the last step only Metrics are ever listed, without a Workspace: anything more would say there is a shorter way there.
   const past = split.past.filter((n) => n.kind === "metric").map((n) => { const box = { ...n }; delete box.workspaceName; return box; });
-  return { ...boundFlow(collapsed.nodes, collapsed.edges, [...far.map(cutOne), ...past]), ...(truncated ? { truncated: true as const } : {}) };
+  // A Hierarchy cell's place (ee/hierarchies), already cut with `seen`. Added after the steps are counted: the way up
+  // goes to the top. A key is given no figures and no name it does not see a cell of, whoever its creator is.
+  const tree = await hierarchyFlow({ workspaceId: ws, personId: me, metricId: centre.id, seen, admin: !sight.forKey && role !== "member", figures: !sight.forKey });
+  const boxes = hierarchyNodes(tree);
+  return { ...boundFlow([...collapsed.nodes, ...boxes], [...collapsed.edges, ...(tree?.edges ?? [])], [...far.map(cutOne), ...past]), ...(truncated ? { truncated: true as const } : {}) };
+}
+
+/** The Hierarchy's boxes as cut boxes; the Hierarchy and the way up are kept first when there are too many. */
+function hierarchyNodes(tree: HierarchyFlow | null): CutNode[] {
+  return (tree?.boxes ?? []).map((b) => ({ ...b, count: 1, ...(b.kind === "item-below" ? {} : { first: true as const }) }));
 }
 
 const STRUCTURE_REFUSED = "Only an Organisation Admin may do that.";
@@ -579,13 +595,16 @@ export async function metricFlowStructure(actor: Actor, metricId: number, option
     await writeOrganisationLog({ organisationId, kind: "Where used structure viewed", actorId: actor.personId, workspaceId });
     const graph = await gatherFlow(metricId, actor.personId);
     if (!graph) throw new Forbidden(STRUCTURE_REFUSED);
-    return await structure(organisationId, graph);
+    // Counts only: every box of a Hierarchy counts here, whoever may see it, and no name or figure of it leaves.
+    const cells = (await getMetrics(workspaceId)).map((m) => m.id);
+    const tree = await hierarchyFlow({ workspaceId, personId: actor.personId, metricId, seen: new Set(cells), admin: true, figures: false, structure: true });
+    return await structure(organisationId, graph, { workspaceId, metricId, tree });
   } finally {
     pace.done();
   }
 }
 
-async function structure(organisationId: string, graph: Gathered): Promise<MetricFlow> {
+async function structure(organisationId: string, graph: Gathered, hierarchy: { workspaceId: string; metricId: number; tree: HierarchyFlow | null }): Promise<MetricFlow> {
   const { data, error } = await db().from("workspaces").select("id, name").eq("organisation_id", organisationId);
   if (error) throw new Error("Where this Metric is used could not be read. Try again in a moment.");
   const names = new Map((data ?? []).map((w) => [w.id as string, String(w.name)]));
@@ -607,5 +626,18 @@ async function structure(organisationId: string, graph: Gathered): Promise<Metri
     const from = keys.get(a), to = keys.get(b);
     if (from && to && from !== to) edges.set(`${from}>${to}`, [from, to]);
   }
-  return { ...boundFlow(grouped(graph.nodes), [...edges.values()], grouped(graph.far)), ...(graph.truncated ? { truncated: true as const } : {}) };
+  const groups = new Map<string, CutNode>();
+  const groupKeys = new Map([[`metric:${hierarchy.metricId}`, keys.get(`metric:${hierarchy.metricId}`) ?? ""]]);
+  for (const b of hierarchy.tree?.boxes ?? []) {
+    const key = `${b.column}:${b.kind}:${hierarchy.workspaceId}`;
+    groupKeys.set(b.key, key);
+    const box = groups.get(key);
+    if (box) box.count++;
+    else groups.set(key, { key, kind: b.kind, column: b.column, count: 1, unseen: true, workspaceName: names.get(hierarchy.workspaceId) ?? "" });
+  }
+  for (const [a, b] of hierarchy.tree?.edges ?? []) {
+    const from = groupKeys.get(a), to = groupKeys.get(b);
+    if (from && to && from !== to) edges.set(`${from}>${to}`, [from, to]);
+  }
+  return { ...boundFlow([...grouped(graph.nodes), ...groups.values()], [...edges.values()], grouped(graph.far)), ...(graph.truncated ? { truncated: true as const } : {}) };
 }

@@ -9,6 +9,6 @@ import { mayUseHierarchies, TREE_FILE_TEMPLATE } from "@ziffr/ee-hierarchies";
 export async function GET() {
   if ((await isDemo()) || !mayUseHierarchies(await currentActor())) notFound();
   return new Response(TREE_FILE_TEMPLATE, {
-    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="tree-file-template.csv"', "cache-control": "private, no-store" },
+    headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="hierarchy-template.csv"', "cache-control": "private, no-store" },
   });
 }

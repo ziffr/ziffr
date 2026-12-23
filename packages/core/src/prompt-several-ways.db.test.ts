@@ -3,11 +3,13 @@
 // messages are updated; a later answer follows the Metric's rule and is never dropped silently; a way that does not reach
 // the person is left out; quiet hours hold each Delivery; a reminder goes by the first way only; a reply counts only from
 // the person it went to, on the way it was offered on.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
+import { CONNECTORS } from "./connectors";
 import { db } from "./db";
 import { deliverPrompt, waysFor } from "./deliveries";
 import { connectorsView, submissionForm } from "./page-data";
+import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { setMyQuietHours } from "./quiet-hours";
 import { setPreference } from "./questions";
 import { routeReply, type ReplyChannel } from "./reply-routing";
@@ -23,6 +25,8 @@ import { PROMPT_ANSWERED } from "./internal/delivery-send";
 import { fakeSlack } from "./test/fake-slack";
 import { fakeTelegram } from "./test/fake-telegram";
 import { opened, valuesOf, workspace } from "./test/db-fixtures";
+import { runWorkflows } from "./workflow-engine";
+import { saveWorkflow } from "./workflows";
 
 let slack: Awaited<ReturnType<typeof fakeSlack>>;
 let tg: Awaited<ReturnType<typeof fakeTelegram>>;
@@ -62,6 +66,20 @@ const reply = (d: Row, ann: string, source: "mail" | "slack" | "telegram", text:
   const via: ReplyChannel = { source, sender: "x", provenPersonId: ann, answer: async (subject, body) => { said.push(`${subject}: ${body}`); } };
   return routeReply({ id: d.id, workspace_id: d.workspace_id, recipient_id: d.recipient_id, kind: d.kind, action_id: d.action_id, prompt_id: d.prompt_id }, text, via).then((outcome) => ({ outcome, said: said.join("\n") }));
 };
+
+describe("a run where one of a person's ways fails (ticket #3652)", () => {
+  it("counts them as asked by the way that was made, and does not ask them again each run", async () => {
+    const { w, sara, ann, m } = await setup();
+    const wf = await saveWorkflow(w.actor(sara), null, "Chase", { dueWorkingDays: 1, steps: [{ type: "publish", lock: false }] });
+    await w.patchMetric(m.id, { workflow_id: wf, created_at: new Date(Date.now() - 200 * 86_400_000).toISOString() });
+    const late = shiftPeriod(periodStart(new Date(), "month", JANUARY), "day", 25);
+    const spy = vi.spyOn(CONNECTORS.telegram as unknown as { renderPrompt: () => never }, "renderPrompt").mockImplementation(() => { throw new Error("boom"); });
+    await expect(runWorkflows(w.id, late, sara, { queue: true })).rejects.toThrow("boom");
+    spy.mockRestore();
+    await runWorkflows(w.id, late, sara, { queue: true });
+    expect((await deliveries(w.id, ann)).map((d) => d.connector)).toEqual(["slack"]);
+  });
+});
 
 describe("a Prompt goes by every way the person chose, at once", () => {
   it("makes one Prompt and one Delivery per way, in order, each sent where it can be", async () => {

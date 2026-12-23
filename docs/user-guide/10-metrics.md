@@ -126,7 +126,8 @@ A cell names a Metric by its name or its slug, without regard to capitals or ext
 
 ### How periods and numbers are read
 
-- **Periods** are read the way Ziffr reads an answer to a Prompt: "2026-10", "Oct-26", "October 2026", "Q3 2026", "KW 46", "2026-W46", or a date such as "2026-10-15", "15.10.2026" or "10/15/2026" in the order your Workspace writes dates. A date inside a period counts as that period, so "2026-10-15" is October for a monthly Metric. A period of another length than the Metric's (a month for a weekly Metric) is refused, and so is a period that has not begun yet. A spreadsheet's date number such as "46296" is never guessed.
+- **Periods** are read the way Ziffr reads an answer to a Prompt: "2026-10", "Oct-26", "Oct 26", "October 2026", "Q3 2026", "KW 46", "2026-W46", or a date such as "2026-10-15", "15.10.2026" or "10/15/2026" in the order your Workspace writes dates. A date inside a period counts as that period, so "2026-10-15" is October for a monthly Metric. A period of another length than the Metric's (a month for a weekly Metric) is refused, and so is a period that has not begun yet. A spreadsheet's date number such as "46296" is never guessed. "Jan 25" is January 2025 for a Metric counted monthly; for one counted in days or weeks it could also be 25 January, so it is refused and asks for the full date.
+- **Rows Ziffr cannot read** do not stop the rest. A period it cannot read is listed with its row (or column) number and text. A total, such as a row headed "Total", "Sum" or "Summe", is skipped and said so. Nothing is recorded before you confirm the preview. A paste in which most periods cannot be read is refused whole, and the message names the first such row.
 - **Numbers** are read in the Workspace's **Number Style**, as everywhere else. A currency sign or code is taken off when it is the Metric's unit ("€1,200" for a Metric in €), and a percent sign for a percent Metric. A "%" on a Metric whose unit is not a percent is refused, never divided by 100. "(1,200)" in brackets is −1,200. An empty cell is skipped. A spreadsheet error such as "#N/A" or "#DIV/0!" is refused by name.
 
 ### The preview
@@ -142,6 +143,7 @@ The preview lists every value, grouped by Metric: its cell (such as C7), the per
 | **locked** | The period is Locked, so the value goes to the Metric Owner as a proposed Correction. |
 | **duplicate** | The period has a value and the Metric refuses a second one (First), or the paste holds two values for the same Metric and period. Both are refused, never one picked. |
 | **refused** | With the reason, such as "not a Metric you submit for", a Derived Metric, a Metric that does not take values from the web form, a period in the future, or "not a number". A Metric you cannot see is named in the same words whether it exists or not. |
+| **skipped** | A total, such as a "Summe" row. It is not recorded. |
 | **as history** | Will be recorded as history (below). |
 
 In the demo, the personal form link of a Metric the demo came with opens only in a demo visit; a Metric you made there has none to open for anyone else.
@@ -548,7 +550,7 @@ The question never says why it is asked.
 
 | Where the number came from | Where the question stands | How you answer |
 | --- | --- | --- |
-| A reply by email | At the end of the "Recorded" email | Reply with a few words. Ziffr sends nothing back unless it has something to tell you. Where Ziffr cannot receive replies, it does not ask |
+| A reply by email | At the end of the "Recorded" email | Reply with a few words. Ziffr confirms with a short email that quotes your note. Where Ziffr cannot receive replies, it does not ask |
 | A reply that has to be confirmed first | On the confirmation page, with a field above **Confirm** | Type into the field, then **Confirm** |
 | Slack | At the end of the answer in the thread, with **Add a note** and **No note** | Reply in the thread, or use the window **Add a note** opens |
 | Telegram | At the end of the confirmation, which opens your reply box | Reply to it, or to the request |
@@ -566,6 +568,14 @@ A message with several numbers asks one question for all of them: reply "1: your
 3. The Metrics calculated from it, up to four steps on.
 4. Where it is shown: Dashboards with the widgets that draw it, analyses (pinned ones, and your own saved ones in My Widgets; other people's are not there), your Alerts and your Analysis Canvas, Heads-ups. Of the Alerts, only your own in this Workspace are there: not other people's, and not yours in another Workspace.
 5. Decks that draw it, and Offers to other Workspaces.
+
+**A Metric in a Hierarchy.** For a figure of a [Hierarchy](24-hierarchies.md) the chart also shows, for the number's last ended period:
+
+- the **Hierarchy**, with the item and number this figure belongs to, and what the items below add up to;
+- after the Metric, each **added-up figure** above that it goes into, level by level up to the top;
+- before the Metric, the **items directly below** that add up into it.
+
+Each box opens the item's page in the Hierarchy. An item you may not see is not named and not counted, and the way up stops at the first one. An added-up figure is shown only when you may see every part of it. Where the number counts own figures for the level above (see the Hierarchy's numbers), the box says so, and the line stops where a level above takes an own figure instead. A number that is not added up shows only the Hierarchy.
 
 Click a box to open it. On a phone the same chart is a list from top to bottom, indented step by step; a box further on says what it is fed by.
 
@@ -1074,10 +1084,10 @@ Reply to the email, in the thread of the Slack message, or to the Telegram messa
 | --- | --- |
 | A number alone ("47", "47 €", "October: 47", "1: 47", "Correction: 47"), or a Breakdown | Records it as a new value, by the Metric's **In-period Aggregation**. Lines under it are its note |
 | "thanks", "no" or "-" alone | Saves nothing |
-| Anything else, also words with numbers in them ("actually 47") | Saves it as your note; your value stays. A second note takes the place of the first. By email, Ziffr answers only when it has something to tell you |
+| Anything else, also words with numbers in them ("actually 47") | Saves it as your note; your value stays. A second note takes the place of the first. Ziffr confirms it and quotes your note: "Saved as your note: “…”." By email the answer also names the Metric and period |
 | Words that could mean several of the numbers | Saves nothing and asks which: put its number in front, such as "2: late order" |
 
-**The offer.** When such a note holds exactly one other number, Ziffr cannot know whether it corrects the value or explains it, so it asks: "Saved as your note. Your value is still 45. To change it to 47, reply yes." Reply **yes** (or "ja", and the like in your Workspace's Answer Languages) in the same place as your next reply, and 47 is recorded with your words as its note. Where the Metric adds values up or keeps both, the words say "to add 47" or "to record 47 as well"; in a locked period, "to propose 47 as a correction". Where a second value is refused there is no offer, and with several numbers Ziffr says "To change the value, send the number alone." The offer ends with any other reply, when the value is changed some other way, or when the note is removed. "ok" and "thanks" are not a yes, and a yes never approves anything.
+**The offer.** When such a note holds exactly one other number, Ziffr cannot know whether it corrects the value or explains it, so it asks: "Saved as your note: “actually 47, one order came in late.” Your value is still 45. To change it to 47, reply yes." Reply **yes** (or "ja", and the like in your Workspace's Answer Languages) in the same place as your next reply, and 47 is recorded with your words as its note. Where the Metric adds values up or keeps both, the words say "to add 47" or "to record 47 as well"; in a locked period, "to propose 47 as a correction". Where a second value is refused there is no offer, and with several numbers Ziffr says "To change the value, send the number alone." The offer ends with any other reply, when the value is changed some other way, or when the note is removed. "ok" and "thanks" are not a yes, and a yes never approves anything.
 
 **A reply from another address.** If an email reply to a question or task comes from an address other than the one Ziffr wrote to, nothing is recorded. The question or task then says, to the person asked and to whoever asked, "A reply came by email from another address and was not recorded" (the person asked sees their own address there; nobody else's address is shown). Ziffr also emails the address it wrote to, once a day at most for each message, with the subject "Your reply was not recorded" and a link to answer in Ziffr. It never writes to the address the reply came from, and never repeats what the reply said.
 

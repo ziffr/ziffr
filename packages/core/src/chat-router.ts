@@ -17,7 +17,7 @@ export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
 export const CHAT_QUESTION_CHARS = 300;
 
 /** What a message is about, from the first fixed word. */
-export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget" | "ask_person" | "waiting" | "act";
+export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget" | "ask_person" | "waiting" | "act" | "create_metric";
 
 /** The shapes step 4 knows (spec 0119): each is answered by a rule, no model. */
 export type ChatShape = "home" | "round_up" | "one_metric" | "my_week" | "who_not_answered" | "why";
@@ -75,11 +75,14 @@ const PERIOD_WORDS = new Set([
 const GREETING = /^\/?(?:(?:hi|hello|hey|hallo|moin|good (?:morning|afternoon|evening)|guten (?:morgen|tag|abend))(?:[\s,]+(?:there|ziffr))?[\s,!.]*)?(?:(?:help(?: me)?|hilfe|start|\?|(?:how can you|can you) help(?: me)?|what can you do|what do you do|who are you|how does (?:this|it) work)[\s!.?]*)?$/i;
 const THANKS = /^(?:thanks|thank you|thx|ty|danke|danke schön|danke sehr|vielen dank|dankeschön)(?:[\s,]+(?:ziffr|so much|a lot))?[\s!.]*$/i;
 // Calls for help in either language: the fixed help text answers them, with or without a model key (a model would only say less).
-const HELP_WORDS = "help(?: me)?|hilfe|\\?|(?:how can you|can you|could you) help(?: me)?|what can you do(?: for me)?|what do you do|who are you|how does (?:this|it) work|was kannst du(?: (?:alles|f(?:ü|ue)r mich tun))?|wie kannst du mir helfen|kannst du mir helfen|wer bist du|wie funktioniert (?:das|es)";
+const HELP_WORDS = "help(?: me)?|hilfe|\\?|(?:how can you|can you|could you) help(?: me)?|what can you do(?: for me)?|what do you do|who are you|how does (?:this|it) work|how you can help(?: me)?|what you can do(?: for me)?(?: here)?|what can you do(?: for me)? here|was du kannst|was du (?:f(?:ü|ue)r mich )?(?:tun|machen) kannst|was kannst du(?: (?:alles|f(?:ü|ue)r mich tun))?|wie kannst du mir helfen|kannst du mir helfen|wer bist du|wie funktioniert (?:das|es)";
 const HELP = new RegExp(`^\\/?(?:${HELP_WORDS})[\\s!.?]*$`, "i");
-// "My Metrics" in either language: answered from the Metrics the person may see, no model.
-const MY_METRICS = /^(?:(?:which|what) metrics (?:do i have|can i see|are there)|(?:list|show)(?: me)?(?: all)?(?: of)?(?: my)? metrics|my metrics|welche (?:metriken|kennzahlen) (?:habe ich|gibt es|kann ich sehen)|meine (?:metriken|kennzahlen)|(?:zeig|zeige)(?: mir)?(?: meine| alle)? (?:metriken|kennzahlen)|liste (?:meine|alle) (?:metriken|kennzahlen))[\s!.?]*$/i;
-const UNDO = /^\/?(?:undo|rückgängig|rueckgaengig)[\s!.]*$/i;
+// "My Metrics" (or "my numbers") in either language, also in the word order of a non-native speaker ("which numbers I have"): answered from the Metrics the person may see, no model.
+const OWN = "(?:metrics|numbers|kpis)";
+const EIGENE = "(?:metriken|kennzahlen|zahlen)";
+const MY_METRICS = new RegExp(`^(?:(?:which|what) ${OWN} (?:(?:do i|i) (?:have|see)|can i see|i can see|are there|there are)(?: here| in ziffr)?|(?:list|show)(?: me)?(?: all)?(?: of)?(?: my)? ${OWN}|my ${OWN}|welche ${EIGENE} (?:habe ich|ich habe|gibt es|es gibt|kann ich sehen|ich sehen kann)(?: hier)?|meine ${EIGENE}|(?:zeig|zeige)(?: mir)?(?: meine| alle)? ${EIGENE}|liste (?:meine|alle) ${EIGENE})[\\s!.?]*$`, "i");
+// Politeness around the word changes nothing; any further word does (chat-say.ts then says to send "undo").
+const UNDO = /^\/?(?:(?:please|pls|bitte)[\s,]+)?(?:undo|rückgängig|rueckgaengig)(?:[\s,]+(?:that|it|this|das))?(?:[\s,]+(?:please|pls|bitte))?[\s!.]*$/i;
 const ROUND_UP = /^(?:round-?up|round up)[\s!.]*$/i;
 // "What is waiting for me" and "my tasks", in either language: the numbered list of what only the person can do now, no model.
 const WAITING = /^\/?(?:waiting|what(?:'s| is| are) waiting(?: for me)?|what do i have to do|my (?:tasks|to-?dos?|questions|approvals|open items)|what(?:'s| is) on my plate|was wartet(?: auf mich)?|was liegt (?:bei mir )?an|meine (?:aufgaben|fragen|freigaben)|offene aufgaben)[\s!.?]*$/i;
@@ -90,12 +93,40 @@ const WORKSPACE = /^\/?workspace(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i;
 const STOP = /^\/?stop(?:@\w{1,64})?(?:\s+all)?[\s!.]*$/i;
 
 const SHAPES: [ChatShape, RegExp][] = [
-  ["home", /\b(?:how are we doing|how(?:'s| is) it going|how are things|how are we|wie l(?:ä|ae)uft(?:'s| es)?|wie geht(?:'s| es)|wie stehen wir|wie sieht es aus)\b/i],
+  ["home", /\b(?:how are we doing|how(?:'s| is) it going|how are things|how are we|how we (?:are )?doing|how we doing|wie wir stehen|wie l(?:ä|ae)uft(?:'s| es)?|wie geht(?:'s| es)|wie stehen wir|wie sieht es aus)\b/i],
   ["my_week", /\b(?:what(?:'s| is) due|what do i (?:owe|have to)|what is open for me|was ist f(?:ä|ae)llig|was muss ich|was ist offen)\b/i],
   ["who_not_answered", /\bwho (?:has|have|hasn't|haven't)(?: not|n't)? (?:answered|replied|submitted|sent|responded)\b|\bwer hat (?:noch )?(?:nicht )?(?:geantwortet|geliefert|abgegeben|eingetragen)\b/i],
 ];
 const WHY = /^(?:why|warum|wieso|weshalb)\b/i;
 const ONE = /^(?:how(?:'s| is| are)|what(?:'s| is| are)|wie (?:ist|steht|sind)|wie l(?:ä|ae)uft|was ist)\b/i;
+
+// A greeting in front of a request, to be taken off; and the whole request "how are we doing" in the word orders people use.
+const GREETING_FIRST = /^(?:hi|hello|hey|hallo|moin|good (?:morning|afternoon|evening)|guten (?:morgen|tag|abend))(?![\p{L}\p{Nd}])(?:[\s,]+(?:there|ziffr)(?![\p{L}\p{Nd}]))?[\s,!.:–-]*/iu;
+const HOME_WHOLE = /^(?:how (?:are we(?: doing)?|we are doing|we doing|are things|(?:is|'s) it going)|how's it going|wie (?:l(?:ä|ae)uft(?:'s| es)|stehen wir|wir stehen|sieht es aus))$/i;
+
+/** A request that only reads (what works, my Metrics, how are we doing) with a greeting in front, punctuation, or two of
+ * them in one message ("which numbers I have? And what you can do?"). Every part must be such a request, and a message
+ * with a digit is never one, so nothing that records or changes anything is read here (no undo, stop, yes or forget). */
+function readRequest(text: string, figures: readonly CaptureFigure[]): Routed | null {
+  if (text.length > CHAT_QUESTION_CHARS || DIGIT.test(text)) return null;
+  const rest = text.replace(GREETING_FIRST, "");
+  if (startsWithName(rest, figures)) return null;
+  const parts = rest.split(/[?？!.;,]+|\s(?:and|und)\s(?=(?:what|which|how|was|welche|wie)\s)/i)
+    .map((p) => p.trim().replace(/^(?:(?:and|und|also|so)\s+)+/i, "").replace(/(?:^|\s+)(?:please|bitte)$/i, ""))
+    .filter(Boolean);
+  const found = new Set<"help" | "my_metrics" | "home">();
+  for (const p of parts) {
+    if (HELP.test(p)) found.add("help");
+    else if (MY_METRICS.test(p)) found.add("my_metrics");
+    else if (HOME_WHOLE.test(p)) found.add("home");
+    else return null;
+  }
+  if (found.has("home")) return found.size === 1 ? { step: 4, shape: "home", metricId: null, periodWords: "", hasNumber: false } : null;
+  if (!found.size) return null;
+  const command = found.has("my_metrics") ? "my_metrics" : "help";
+  // `argument` "help" on my_metrics: both were asked, so both are answered.
+  return { step: 2, command, argument: command === "my_metrics" && found.has("help") ? "help" : "", period: null };
+}
 
 /** The words of a message that are not a Metric's name, with the Metric names (given longest first) taken out. */
 function without(text: string, names: string[]): string {
@@ -169,6 +200,44 @@ export function readActCommand(text: string): ActCommand | null {
   return null;
 }
 
+// A request to create a new Metric ("please make for me new number: ...", "erstelle eine neue Kennzahl"), in English or German and in the
+// word order of a non-native speaker. Chat cannot create one, so it is answered with how to and nothing is recorded: it must be read
+// before step 3, or a number further on in the message would reach Quick add.
+const NOUN = "(?:number|metric|kpi|figure)";
+const LEAD_EN = "(?:(?:ok(?:ay)?|hi|hello|hey|please|pls|plz|so|and|yes|now|ziffr)[\\s,.!:]+)*";
+const ASKING_EN = "(?:(?:can|could|would|will) (?:you|i|we) (?:please )?|how (?:do|can) (?:i|we) |(?:i|we) (?:want|need|would like|wish)(?: to)? |i'd like(?: to)? |let'?s )";
+const VERB_EN = "(?:make|create|add|set ?up|start|build|define|register|open|track|have)";
+const ME = "(?:(?:for )?(?:me|us) )?(?:please )?";
+const A = "(?:(?:a|an|one|another) )?";
+const LEAD_DE = "(?:(?:ok(?:ay)?|hallo|hi|hey|bitte|so|und|ja|ziffr)[\\s,.!:]+)*";
+const ASKING_DE = "(?:(?:kannst|könntest|koenntest) du |(?:ich|wir) (?:will|möchte|moechte|brauche|wollen|möchten|brauchen) |wie (?:lege|erstelle|mache) ich )";
+const VERB_DE = "(?:erstell(?:e|en)?|leg(?:e|en)?|mach(?:e|en)?|erzeug(?:e|en)?|füg(?:e|en)?)";
+const FILL_DE = "(?:(?:du|mir|uns|bitte|mal|für mich|fuer mich|eine|einen|ein|noch) )*";
+const NOUN_DE = "(?:zahl|metrik|kennzahl)";
+const CREATE: RegExp[] = [
+  // "make for me new number", "I want a new metric", "create a KPI".
+  `^${LEAD_EN}(?:${ASKING_EN}(?:${VERB_EN} )?|${VERB_EN} )${ME}${A}(?:new ${NOUN}|metric|kpi)(?![\\p{L}\\p{N}])`,
+  // "new number: bread" and "new metric", with no verb: only where a colon follows or nothing does, so "new number 42" stays a value.
+  `^${LEAD_EN}${A}new ${NOUN}(?:\\s*:|[\\s.!?]*$)`,
+  `^${LEAD_DE}(?:${ASKING_DE}${FILL_DE}(?:${VERB_DE} )?|${VERB_DE} )${FILL_DE}(?:neue[ns]? ${NOUN_DE}|metrik|kennzahl)(?![\\p{L}\\p{N}])`,
+  `^${LEAD_DE}${FILL_DE}(?:neue ${NOUN_DE}(?:\\s*:|[\\s.!?]*$)|(?:neue )?(?:metrik|kennzahl|neue zahl) (?:anlegen|erstellen))`,
+].map((p) => new RegExp(p, "iu"));
+
+/** Whether a message asks for a new Metric to be made. "Add a new number for Revenue: 42", naming a Metric the person has, is a value. */
+export function asksForNewMetric(text: string, figures: readonly CaptureFigure[] = []): boolean {
+  const t = clean(text).replace(/\s+/g, " ");
+  const found = CREATE.map((re) => re.exec(t)).find(Boolean);
+  if (!found || startsWithName(t, figures)) return false;
+  const after = /^\s*(?:for|of|für|fuer|von)\s+(.*)$/iu.exec(t.slice(found[0].length))?.[1];
+  return after === undefined || !startsWithName(after, figures);
+}
+
+/** What chat says to a request for a new Metric: it cannot create one, nothing was recorded, and where to do it. */
+export const createMetricReply = (language: "en" | "de", site: string): string =>
+  language === "de"
+    ? `Im Chat kann ich keine neue Metrik anlegen, und ich habe nichts erfasst. Öffne dafür Ziffr und wähle „New metric“: ${site}/metrics/new Oder bitte deinen eigenen Assistenten über MCP, sie anzulegen: https://docs.ziffr.net/guides/mcp/`
+    : `I cannot create a new Metric from chat, and nothing was recorded. To add one, open Ziffr and choose New metric: ${site}/metrics/new Or ask your own assistant over MCP to create it: https://docs.ziffr.net/guides/mcp/`;
+
 /** Looks for a fixed word or command. */
 function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Routed, { step: 2 }> | null {
   const t = clean(text);
@@ -176,6 +245,7 @@ function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Rou
   const ws = WORKSPACE.exec(t.slice(0, 600));
   if (ws) return at("workspace", (ws[1] ?? "").trim().slice(0, 250));
   if (STOP.test(t)) return at("stop");
+  if (asksForNewMetric(t, figures)) return at("create_metric");
   if (UNDO.test(t)) return at("undo");
   if (HELP.test(t)) return at("help");
   // A Metric literally named like the phrase is looked up by its name, as for "my metrics".
@@ -248,6 +318,8 @@ export function routeMessage(input: RouteInput): Routed {
   const hasNumber = DIGIT.test(t);
   const word = fixedWord(t, figures);
   if (word) return word;
+  const request = readRequest(t, figures);
+  if (request) return request;
   const question = readsAsQuestion(t, figures);
   if (!question) {
     // A value attempt, even a muddled one, is Quick add's: its own answers stay. A message too long for Quick add is

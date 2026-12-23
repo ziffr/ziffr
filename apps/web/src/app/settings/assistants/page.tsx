@@ -27,7 +27,7 @@ export default async function AssistantsPage() {
   return (
     <>
       <PageHeader title="Connected assistants" />
-      <Connections cards={cards} workspaces={open.map((w) => ({ id: w.id, name: w.name, canCreate: true }))} address={remoteMcpEnabled() ? mcpUrl() : null} guestOnly={!open.length} />
+      <Connections cards={cards} workspaces={open.map((w) => ({ id: w.id, name: w.name, canCreate: true, canInvite: w.role === "owner" || w.role === "admin" }))} address={remoteMcpEnabled() ? mcpUrl() : null} guestOnly={!open.length} />
       {open.length > 0 && <McpPanel siteUrl={SITE_URL} remote={remoteMcpEnabled() ? mcpUrl() : null} />}
       <ApprovedAddresses />
     </>

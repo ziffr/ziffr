@@ -197,7 +197,7 @@ The words say who will read it: "Anything behind it? Reply with a few words, or 
 
 | Way | Where the question goes | How it is answered |
 | --- | --- | --- |
-| Email, vouched | In the "Recorded" email, which now carries the reply address | Reply with words. A saved note sends **no** email back, except when it holds a number ("Saved as your note. To change the value, send the number alone"), could not be saved, or must ask which figure |
+| Email, vouched | In the "Recorded" email, which now carries the reply address | Reply with words. A saved note is confirmed by a short email that quotes it ("Saved as your note: “…”.") and names the Metric and period; it carries no reply address unless it asks for a further reply |
 | Email, Held Reply | No email. The confirmation page shows the value and any note, with an optional note field above **Confirm** | In that field. A later reply is held like any reply |
 | Slack | In the thread confirmation, with **Add a note** and **No note** | Reply in the thread, or the window the button opens (a field for each figure) |
 | Telegram | In the confirmation, which opens the reply box ("What is behind it?"). Ziffr keeps its message id | Reply to it, or to the request |

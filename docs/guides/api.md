@@ -38,6 +38,12 @@ A program that keeps a CRM's or a warehouse's numbers in step with Ziffr should 
 
 Every endpoint, its parameters, answers and errors are in the [API reference](../reference/api.md), generated from the server's own validation. Programs can read the same description as OpenAPI 3.1 at `/api/v1/openapi.json` (no key needed) and generate a client from it in any language.
 
+## Hierarchies
+
+(Business) `GET /api/v1/hierarchies` lists the Hierarchies and items the key's creator may open. `GET /api/v1/hierarchies/items/{itemId}` answers with that item and the items directly below it for one `number` and `period`: the added-up figure, the item's own figure, the target and how many figures are in. Both need `metrics:read` and show exactly what the creator sees in the app; an item they may not see is answered 404.
+
+Each row names the slug of its cell in `metric`. Send a value to it with `POST /api/v1/observations` as for any Metric (the key's creator has to be named under **Who submits** on the cell), or let a [Feed](feeds.md#into-a-hierarchy) do it.
+
 ## Submitting values
 
 ```sh run
@@ -191,11 +197,11 @@ A key with **Build workflows** (`workflows:write`) makes, changes and deletes th
 | --- | --- | --- |
 | `GET /api/v1/workflows` | `metrics:read` | The workspace's Workflows, id and name. |
 | `GET /api/v1/workflows/{id}` | `metrics:read` | One of the creator's own Workflows: `due_working_days`, `lock_summary`, the `steps` in order and how many Metrics use it. |
-| `POST /api/v1/workflows` | `workflows:write` | Makes one: `name`, optional `due_working_days` and `steps` (`remind`, `escalate`, `check`, `approve`, `publish`, `tell`). |
+| `POST /api/v1/workflows` | `workflows:write` | Makes one: `name`, optional `due_working_days` and `steps` (`remind`, `escalate`, `check`, `approve`, `publish`, `tell`). Without `due_working_days` the Due Date is put just after the first ask that follows a period; `for_period` (the period of its Metrics) makes that exact. |
 | `GET /api/v1/workflow-templates` | `metrics:read` | The team's Workflow Templates: `id`, `name`, `description`, how many `approvers` each asks to be named. They name no person. |
 | `POST /api/v1/workflows/from-template` | `workflows:write` | Makes one from a template: `template`, optional `name`, and `approvers` (member ids, in order) for a template that asks for them, which also needs `workflows:people` (a program's key). |
 | `POST /api/v1/workflows/{id}/run` | `workflows:run` | Runs one of the creator's own Workflows now: it **sends** Prompts, reminders and escalations to the people it asks. A program's own Access Key of an Owner or Admin only, never an assistant. At most once a day (the schedule's run is the same one): `ran: false` and nothing sent when it ran already. The Workflow needs its own Asking Schedule. The Audit Log names the key. |
-| `PATCH /api/v1/workflows/{id}` | `workflows:write` | Changes the `name`, `due_working_days`, `lock_summary` or `steps`; what is left out stays, `steps` replaces all of them. |
+| `PATCH /api/v1/workflows/{id}` | `workflows:write` | Changes the `name`, `due_working_days`, `lock_summary` or `steps`; what is left out stays, `steps` replaces all of them. A new `asking` moves a default Due Date so that it stays after the first ask; one you chose is kept. `due_note` in the answer says which. |
 | `DELETE /api/v1/workflows/{id}` | `workflows:write` | Deletes it; the Metrics that used it have none then. |
 
 **Who approves is a person's decision.** The Approve step (its Approvers, which values wait, what happens when nobody else could approve: a Self-check or counting the value) and who a Tell step tells are set only with the scope "Name who approves and who is told" (`workflows:people`) on top of `workflows:write`. Like `values:approve` it is never ticked by default and only a program's Access Key can hold it, not an assistant. Without it, an edit must send the Approve and Tell steps back exactly as `GET /workflows/{id}` gave them (or leave them out when making a Workflow), and a Workflow that has one is not deleted. Approvers and people told must be members, ids from `GET /people`. `asking` is the Asking Schedule, when the Workflow runs on its own (`hour`, 0 to 23 in the Workspace's time zone or `null`, and `days`: `every_day`, `weekdays`, `chosen_weekdays`, `every_n_days` from a day, or `month_day`); `null` goes back to the Workspace's daily run. It names nobody, so `workflows:write` is enough.
@@ -281,6 +287,11 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `feeds:write` | Create, rename and delete Feeds | programs' Access Keys only | no |
 | `workflows:run` | Run Workflows now | programs' Access Keys only | no |
 | `exports:read` | Fetch a Scheduled Export | programs' Access Keys only | no |
+| `workspaces:create` | Create Workspaces | assistants only | no |
+| `people:invite` | Invite people | assistants only | no |
+| `shares:confirm` | Share after my yes | assistants only | no |
+| `figures:send` | Send figures after my yes | assistants only | no |
+| `addresses:new` | Send to new addresses after my yes | assistants only | no |
 <!-- /generated:scopes -->
 
 ## Refusal codes

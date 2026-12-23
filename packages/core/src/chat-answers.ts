@@ -99,7 +99,7 @@ export const MY_METRICS_SHOWN = 15;
 /** The answer to "my Metrics": the Metrics the person may see (in use, not hidden from lists), each with its period and latest value, cut at 15, with a link. Read as the asker only. */
 export async function myMetricsAnswer(actor: Actor, language: Language): Promise<CaptureReply[]> {
   const [{ metrics }, site, context, yearStart] = await Promise.all([visibleFigures(actor), siteOf(), contextOf(actor.workspaceId), yearStartOf(actor.workspaceId)]);
-  if (!metrics.length) return plain(say(language, "You do not see any Metric yet.", "Du siehst noch keine Metrik."));
+  if (!metrics.length) return plain(say(language, "You do not see any Metric yet. To add one, open Ziffr and choose New metric, or ask your Workspace’s Owner or Admin to share one with you.", "Du siehst noch keine Metrik. Um eine anzulegen, öffne Ziffr und wähle „New metric“, oder bitte Owner oder Admin deines Workspace, eine mit dir zu teilen."));
   const shown = [...metrics].sort((a, b) => a.name.localeCompare(b.name)).slice(0, MY_METRICS_SHOWN);
   // Latest values of the listed Metrics only, read as the asker (a value they may not see is not returned by the loader).
   const { series } = await allSeriesFor(actor, { points: 3, slugs: shown.map((m) => m.slug) });

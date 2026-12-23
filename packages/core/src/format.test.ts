@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { axisLabels, changesInPoints, compactValue, formatChange, formatPoints, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatNumber, formatPercent, formatValue, longUnit, tickUnit, targetAxis, targetStatus, targetText, type ValueUnit } from "./format";
+import { axisLabels, changesInPoints, compactValue, formatChange, formatPoints, MAX_AXIS_TICKS, MINUS, niceAxis, formatDate, formatExact, formatNumber, formatPercent, formatValue, longUnit, tickUnit, targetAxis, targetStatus, targetText, type ValueUnit } from "./format";
 import { NUMBER_STYLES, type NumberStyle } from "./number-style";
 import { readNumber } from "./numbers";
 import { metric } from "./test/fixtures";
@@ -38,6 +38,18 @@ const WRITTEN: [ValueUnit, number, NumberStyle, string][] = [
   [{ ...plain, decimals: 6 }, 0.000001, "1,234.5", "0.000001"],
   [{ ...plain, decimals: 2 }, 0.000001, "1,234.5", "0.00"],
 ];
+
+describe("formatExact", () => {
+  it("never rounds what was recorded to the Metric's decimals", () => {
+    const money: ValueUnit = { unit: "€", decimals: 0, unit_position: "after" };
+    const style = NUMBER_STYLES[0]!;
+    expect(formatExact(money, 12500.5, style)).toBe(formatValue({ ...money, decimals: 1 }, 12500.5, style));
+    expect(formatExact(money, 12500, style)).toBe(formatValue(money, 12500, style));
+    expect(formatExact(money, 0.1 + 0.2, style)).toBe(formatValue({ ...money, decimals: 1 }, 0.3, style));
+    // Not a number is written as formatValue writes it.
+    expect(formatExact(money, Number.NaN, style)).toBe(formatValue(money, Number.NaN, style));
+  });
+});
 
 describe("formatValue", () => {
   it.each(WRITTEN)("writes %j, %d in %s as %s", (m, v, style, text) => {
@@ -89,7 +101,7 @@ describe("a change of a share", () => {
   it("is said in points only for a Metric whose values are percentages", () => {
     expect(changesInPoints({ format: "percent" })).toBe(true);
     expect(changesInPoints({ unit: "%" })).toBe(true);
-    expect(changesInPoints({ format: "number", unit: "€" })).toBe(false);
+    expect(changesInPoints({ unit: "€" })).toBe(false);
     expect(changesInPoints({})).toBe(false);
   });
   it("writes signed points in the Number Style", () => {
@@ -351,5 +363,38 @@ describe("viaWords", () => {
     const { viaWords } = await import("./format");
     expect(viaWords(["slack", "mail"])).toBe(", via Slack or Mail");
     expect(viaWords([])).toBe("");
+  });
+});
+
+describe("the edges of an axis and its labels", () => {
+  it("pads the domain by 8 % of the span where it cannot count ticks", () => {
+    expect(niceAxis(10, 110, 1e9)).toEqual({ domain: [2, 118], ticks: [], step: 0 });
+  });
+  it("still draws the most ticks it may", () => {
+    expect(niceAxis(0, 100, 51).ticks).toHaveLength(MAX_AXIS_TICKS + 1);
+  });
+  it("counts an axis of one step", () => {
+    expect(niceAxis(0, 10, 2).ticks).toEqual([0, 10]);
+  });
+  it("writes no change as a dash, also without a sign", () => {
+    expect(formatChange(null, "1,234.5", { signed: false })).toBe("–");
+  });
+  it("shortens from exactly 10,000 and writes millions from exactly a million", () => {
+    const m: ValueUnit = { unit: "", unit_position: "after", decimals: 0 };
+    expect(axisLabels(m, [0, 10_000], 10_000, "1,234.5")).toEqual(["0", "10k"]);
+    expect(axisLabels(m, [0, 1_000_000], 1_000_000, "1,234.5")).toEqual(["0", "1M"]);
+    expect(compactValue(m, Number.POSITIVE_INFINITY, "1,234.5")).toBe("–");
+  });
+});
+
+describe("how a Polarity and Sources are named", () => {
+  it("says them in words", async () => {
+    // Loaded afresh, as the SOURCE_LABEL test above, so that the constants count as covered by this test.
+    vi.resetModules();
+    const fresh = await import("./format");
+    expect(fresh.MINUS).toBe("\u2212");
+    expect(fresh.POLARITY_LABEL).toEqual({ higher: "Higher is better", lower: "Lower is better", target: "Closer to target is better" });
+    expect(fresh.viaWords([])).toBe("");
+    expect(fresh.viaWords(["slack", "mail"])).toBe(", via Slack or Mail");
   });
 });

@@ -458,7 +458,7 @@ export type WorkflowStep =
 export type AskingSchedule = { hour: number | null; days: { kind: "every_day" } | { kind: "weekdays" } | { kind: "chosen_weekdays"; days: number[] } | { kind: "every_n_days"; n: number; from: string } | { kind: "month_day"; day: number | "last" } };
 
 /** A Workflow of the key's creator with its steps. */
-export type WorkflowDetail = { id: number; name: string; due_working_days: number; lock_summary: boolean; steps: WorkflowStep[]; asking: AskingSchedule | null; metrics: number; /** The Metrics that use it which the key's creator sees (at most 50). */ used_by: { slug: string; name: string }[]; updated_at: string };
+export type WorkflowDetail = { id: number; name: string; due_working_days: number; lock_summary: boolean; steps: WorkflowStep[]; asking: AskingSchedule | null; metrics: number; /** The Metrics that use it which the key's creator sees (at most 50). */ used_by: { slug: string; name: string }[]; updated_at: string; /** Only in the answer to a change: the Due Date moved to stay after the ask, or falls before it. */ due_note?: string };
 /** A Workflow Template: how many Approvers it asks to be named, in order, and how many steps it has. It names no person. */
 export type WorkflowTemplate = { id: number; name: string; description: string; approvers: number; steps: number };
 /** What running a Workflow now sent; `ran` is false when today's run was done already (nothing was sent). */
@@ -466,7 +466,7 @@ export type WorkflowRun = { ran: boolean; prompts: number; reminders: number; es
 /** What to say to make a Workflow from a template: `name` defaults to the template's; `approvers` (member ids, in order) are for a template that asks for them. */
 export type NewWorkflowFromTemplate = { template: number; name?: string; approvers?: string[] };
 /** What to say to make a Workflow. */
-export type NewWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: WorkflowStep[]; asking?: AskingSchedule | null };
+export type NewWorkflow = { name: string; due_working_days?: number; lock_summary?: boolean; steps?: WorkflowStep[]; asking?: AskingSchedule | null; /** The period of the Metrics it is for; only chooses the default of `due_working_days`. */ for_period?: "day" | "week" | "month" | "quarter" | "year" };
 /** What to change in one; each part left out stays, `steps` replaces all of them. */
 export type WorkflowPatch = Partial<NewWorkflow>;
 
@@ -766,6 +766,38 @@ export type ZiffrOptions = {
 export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "raw_allowance" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
 
 /** An error answer of the API, or a failure to reach it (status 0). `code` is stable; handle errors by it. */
+/** A Hierarchy you may open (GLOSSARY: Hierarchy), with the items where your view starts. */
+export type Hierarchy = { id: string; name: string; items: { id: string; name: string }[] };
+
+/** One item's figures for the chosen number and period. */
+export type HierarchyRow = {
+  id: string;
+  name: string;
+  has_below: boolean;
+  /** `count_in` is null while the figure is being worked out (`updating`). */
+  added_up: { value: number | null; count_in: number | null; count_of: number; updating: boolean } | null;
+  own: number | null;
+  /** The slug of the Metric that holds this item's own figure; null where you may not see it or it takes none. */
+  metric: string | null;
+  own_counts_above: boolean;
+  not_applicable: boolean;
+  target: { min: number | null; max: number | null } | null;
+  gap: number | null;
+};
+
+/** One Hierarchy Item and the items directly below it. */
+export type HierarchyItemView = {
+  hierarchy: { id: string; name: string };
+  path: { id: string; name: string }[];
+  numbers: { id: string; name: string }[];
+  number: { id: string; name: string; added_up: boolean; period: string; unit: string; decimals: number } | null;
+  period_start: string | null;
+  previous_period: string | null;
+  next_period: string | null;
+  item: HierarchyRow;
+  below: HierarchyRow[];
+};
+
 export class ZiffrError extends Error {
   /** The HTTP status; 0 when Ziffr could not be reached. */
   readonly status: number;
@@ -794,7 +826,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
 /** One box of Where used. `unseen`: something the key may not read, with a kind and a count only. */
-export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[] };
+export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[]; note?: string };
 
 /** Where a Metric's numbers come from and everything that uses it: boxes, lines, and the boxes left out of the chart. */
 export type MetricFlow = { nodes: MetricFlowNode[]; edges: { from: string; to: string }[]; more: number; left: MetricFlowNode[]; truncated?: true };
@@ -806,6 +838,11 @@ export class Ziffr {
   private readonly maxRetries: number;
   private readonly maxRetryWait: number;
   private readonly fetcher: typeof fetch;
+
+  /** Where this Ziffr runs, without the trailing slash: the start of the address of its pages. */
+  get url(): string {
+    return this.base.slice(0, -"/api/v1".length);
+  }
 
   constructor(options: ZiffrOptions) {
     if (!options?.url) throw new Error("Ziffr needs the url where it runs.");
@@ -1040,6 +1077,14 @@ export class Ziffr {
 
   /** Deletes a Feed (scope feeds:write, same rule): its keys stop at once, it is no longer a Submitter, the values it sent stay. Cannot be undone through the API. */
   deleteFeed = async (id: string): Promise<{ removed: string }> => (await this.request<{ removed: string }>("DELETE", `/feeds/${encodeURIComponent(id)}`)).body;
+
+  /** The Hierarchies the key's creator may open, each with the items where their view starts (scope metrics:read). */
+  hierarchies = async (): Promise<Hierarchy[]> => (await this.get<{ items: Hierarchy[] }>("/hierarchies")).items;
+
+  /** One Hierarchy Item and the items directly below it, for one number and period, as the key's creator sees them
+   * (scope metrics:read). Each row's `metric` is the slug to send that item's own figure to. */
+  hierarchyItem = async (itemId: string, ask: { number?: string; period?: string } = {}): Promise<HierarchyItemView> =>
+    this.get<HierarchyItemView>(`/hierarchies/items/${encodeURIComponent(itemId)}`, ask);
 
   /** The Tags the key's creator sees, by name, each with how many Metrics they see it on (scope metrics:read). Deleting
    * a Tag is done in Ziffr by an Owner or Admin, not through the API. */
@@ -1319,5 +1364,5 @@ export class Ziffr {
     }
   }
 }
-export * from "./read-tools";
-export * from "./write-tools";
+export * from "./read-tools.js";
+export * from "./write-tools.js";

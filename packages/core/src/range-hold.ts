@@ -11,7 +11,7 @@ import { hasRange, judgeAgainstRange, OUTSIDE_RANGE_REASON, rangeOf, rangeWords,
 import { changeActionState } from "./action-state";
 import { deliver, deliverNotice } from "./deliveries";
 import { recordAudit } from "./audit-log";
-import { formatValue } from "./format";
+import { formatExact } from "./format";
 import { periodLabel } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
@@ -125,7 +125,7 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
     return null;
   }
   const [yearStart, style] = await Promise.all([yearStartFor(ws, metric.period), numberStyleOf(ws)]);
-  const question = `Approve ${metric.name} for ${periodLabel(period, metric.period, yearStart)}: ${formatValue(metric, value, style)}, outside the allowed range (${rangeWords(range)}). Reply “approve”, or “send back:” with what to check.`;
+  const question = `Approve ${metric.name} for ${periodLabel(period, metric.period, yearStart)}: ${formatExact(metric, value, style)}, outside the allowed range (${rangeWords(range)}). Reply “approve”, or “send back:” with what to check.`;
   const asker = metric.owner_id !== sender && metric.owner_id ? metric.owner_id : assignee;
   // A Correction changes the value under the same recording: the task that showed the old number is closed and a new one
   // asked, so an approval given for the old number can never approve the new one.

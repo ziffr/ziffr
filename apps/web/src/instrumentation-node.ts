@@ -21,6 +21,13 @@ export async function registerAskZiffrAtStart(): Promise<void> {
   registerChatLater((work) => after(work));
 }
 
+/** Gives the open core what a Hierarchy says below a lead's question (spec 0131); without `ee/hierarchies` it is asked as usual. */
+export async function registerHierarchyLeadAtStart(): Promise<void> {
+  const { registerHierarchyLeadQuestion, registerHierarchyWhereUsed } = await import("@ziffr/ee-hierarchies");
+  registerHierarchyLeadQuestion();
+  registerHierarchyWhereUsed();
+}
+
 /** Prints a new setup code while the Installation has no Installation Admin; never stops the server from starting. */
 export async function announceSetupCode(): Promise<void> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;

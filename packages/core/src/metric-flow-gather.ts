@@ -23,7 +23,7 @@ export const FLOW_WALK = FLOW_STEPS + 4;
 export const FLOW_GATHERED = 1000;
 
 /** What kind of thing a box stands for. */
-export type FlowKind = "metric" | "asked" | "connection" | "feed" | "import" | "access-key" | "workflow" | "dashboard" | "analysis" | "analysis-canvas" | "alert" | "heads-up" | "deck" | "offer";
+export type FlowKind = "metric" | "asked" | "connection" | "feed" | "import" | "access-key" | "workflow" | "dashboard" | "analysis" | "analysis-canvas" | "alert" | "heads-up" | "deck" | "offer" | "hierarchy" | "added-up" | "item-below";
 
 /** A box before the cut: real ids, for the core alone. */
 export type GatheredNode = {
