@@ -102,7 +102,7 @@ Owners and Admins also find **Plan and billing** in their own menu at the bottom
 
 ### What your assistants did
 
-Where an assistant may act after your yes, Connected assistants lists what it did in the last 30 days. Something that goes to an outside address waits 5 minutes: **Stop** keeps it from leaving. **Undo** takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted. **This was not me** stops and undoes what that assistant did and takes away its permission to act after a yes.
+Where an assistant may act after your yes, Connected assistants lists what it did in the last 30 days. Something that goes to an outside address waits 5 minutes: **Stop** keeps it from leaving. **Undo** takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted. **This was not me** stops and undoes what that assistant did and takes away its permission to act after a yes. Someone who has already joined stays in; Ziffr says who, with a link to Members and Groups, where you remove them. Something that could not leave within an hour of its time is not sent, and Ziffr tells you.
 
 ## Your settings
 

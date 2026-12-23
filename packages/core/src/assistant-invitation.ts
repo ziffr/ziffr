@@ -61,6 +61,7 @@ export const invitationHandler: AssistantProposalHandler<InvitationArgs, { invit
       if (member?.length) throw refuse("member", "That address belongs to someone who is in this Workspace already. Share with them instead.");
     }
     const shares: Facts["shares"] = [];
+    const within: [number, number[]][] = [];
     const seen = new Set<string>();
     for (const s of args.shares) {
       if (seen.has(`${s.type}:${s.id}`)) continue;
@@ -74,13 +75,16 @@ export const invitationHandler: AssistantProposalHandler<InvitationArgs, { invit
       const data = await openOne(table, person.workspaceId, row).catch(() => null);
       const name = data?.name as string | null | undefined;
       if (!name || isSealed(name) || name === UNREADABLE_METRIC) throw refuse("failed", "The name of one of these could not be read, so it cannot be read back to you. Share it in Ziffr.");
-      const metrics = s.type === "dashboard" ? new Set(await dashboardMetricIds(person.workspaceId, s.id)).size : null;
+      const ids = s.type === "dashboard" ? [...new Set(await dashboardMetricIds(person.workspaceId, s.id))].sort((a, b) => a - b) : null;
+      // The count is read out; which Metrics they are must still hold too, and is not sent.
+      if (ids) within.push([s.id, ids]);
+      const metrics = ids?.length ?? null;
       shares.push({ type: s.type, id: s.id, name, metrics });
     }
     const see = shares.length ? ` They will see ${list(shares.map(named))}.` : "";
     const everyone = args.role === "member" ? " As a Member they also see everything shared with Everyone." : "";
     const readBack = `Invite ${email} as ${as(args.role)}.${see}${everyone} The email leaves 5 minutes after your yes; until then you can stop it.`;
-    return { readBack, facts: { email, role: args.role, shares } satisfies Facts };
+    return { readBack, facts: { email, role: args.role, shares } satisfies Facts, unsaid: within };
   },
   // What is stored is what the Connection sent, held to its shape again here: a role left out is Guest, shares left out are none.
   /** Makes the invitation and its Shares. */
@@ -100,7 +104,7 @@ export const invitationHandler: AssistantProposalHandler<InvitationArgs, { invit
   },
   /** Revokes the invitation while nobody accepted it. */
   async undo(by, _args, result) {
-    if (!by.workspaceId || !result?.invitationId) return "The invitation no longer stands.";
+    if (!by.workspaceId || !result?.invitationId) return { words: "The invitation no longer stands." };
     return withdrawOwnInvitation({ personId: by.personId, workspaceId: by.workspaceId }, result.invitationId);
   },
 };

@@ -53,15 +53,17 @@ language sql security definer set search_path = public as $$
     returning *
 $$;
 
--- Stops a held proposal: true only if it had not been claimed for release.
-create function assistant_proposal_stop(p_id uuid) returns boolean
-language plpgsql security definer set search_path = public as $$
-declare n integer;
-begin
-  update assistant_proposals set state = 'stopped', decided_at = now() where id = p_id and state = 'held';
-  get diagnostics n = row_count;
-  return n = 1;
-end $$;
+-- Stops a held proposal, or asks the run of a confirmed one to take it back, in one statement, so that a press at the moment a
+-- proposal is being held is not lost. Answers 'stopped', 'confirmed' (asked) or null (neither).
+create function assistant_proposal_stop(p_id uuid) returns text
+language sql security definer set search_path = public as $$
+  update assistant_proposals set
+      state = case when state = 'held' then 'stopped' else state end,
+      cancel_requested_at = case when state = 'confirmed' then now() else cancel_requested_at end,
+      decided_at = case when state = 'held' then now() else decided_at end
+    where id = p_id and state in ('held', 'confirmed')
+    returning state
+$$;
 
 -- invite_and_share (20270725300000) for several things at once, each as a view: the invitation and all its pending shares in one
 -- transaction. The same checks: the sharer is a member who may share and owns each thing.

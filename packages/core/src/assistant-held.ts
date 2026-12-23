@@ -20,6 +20,8 @@ type Row = {
   notified_at: string | null; cancel_requested_at: string | null; made: unknown;
 };
 const UNDO_FOR = 86_400_000;
+/** How long past its hold a change may still leave: later than this the yes is too old (a release job that stood still). */
+const LATE = 3_600_000;
 const at = (r: Row) => ({ id: r.id, workspaceId: r.workspace_id });
 const envelope = async (r: Row) => ((await unseal(at(r), "result", r.result).catch(() => null)) as (Envelope & { refusal?: string }) | null);
 const handlerOf = (handlers: Handlers, kind: AssistantProposalKind) => handlers[kind] as AssistantProposalHandler<unknown, unknown> | undefined;
@@ -38,6 +40,7 @@ export async function releaseHeldProposals(handlers: Handlers = ASSISTANT_PROPOS
     let cancelled = false;
     try {
       if (!row.notified_at) throw new Refused("Ziffr could not email you the notice first, so it was not sent.");
+      if (!row.hold_until || Date.now() - Date.parse(row.hold_until) > LATE) throw new Refused("It waited more than an hour past its time to leave, so it was not sent. Propose it again.");
       const { data: key } = await db().from("access_keys").select(KEY_ROW).eq("id", row.access_key_id).maybeSingle();
       const actor = key && key.created_by === row.person_id && key.workspace_id === row.workspace_id ? await actorOfKey(key, { touch: false }) : null;
       if (!actor || "feed" in actor) throw new Forbidden("The connection that prepared it no longer works.");
@@ -45,7 +48,7 @@ export async function releaseHeldProposals(handlers: Handlers = ASSISTANT_PROPOS
       if (!handler) throw refuse("failed");
       const args = await unseal(at(row), "args", row.args);
       const checked = await handler.check(actor, args);
-      if (fingerprintOf(row.id, checked.facts) !== row.fingerprint) throw refuse("changed", "Something about it changed after your yes. Propose it again.");
+      if (!kept?.k || fingerprintOf(kept.k, checked) !== row.fingerprint) throw refuse("changed", "Something about it changed after your yes. Propose it again.");
       cancelled = await cancelRequested(row.id);
       if (!cancelled) {
         ran = true;
@@ -72,17 +75,10 @@ export async function releaseHeldProposals(handlers: Handlers = ASSISTANT_PROPOS
   return counts;
 }
 
-/** What became of one action that was stopped or undone. */
-export type Undone = { outcome: "stopped" | "undone" | "pending" | "nothing"; words: string };
+/** What became of one action that was stopped or undone. "stays": someone came in through it and is still in (`who`). */
+export type Undone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string; who?: string };
 
 const PENDING = "It is being done right now, so it is not undone yet. Ziffr takes it back as soon as it has run; check again in a moment.";
-
-/** Asks the run in progress to stop or take back; true when there was one. */
-async function askCancel(rowId: string): Promise<boolean> {
-  const { data, error } = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("id", rowId).eq("state", "confirmed").select("id");
-  if (error) throw new Error("It could not be stopped. Try again.");
-  return Boolean(data?.length);
-}
 
 /** Takes back one that was stopped while it was being run, now that the run is over. */
 export async function undoCancelled(rowId: string, handlers: Handlers = ASSISTANT_PROPOSAL_HANDLERS): Promise<void> {
@@ -100,11 +96,12 @@ async function undoRow(row: Row, handlers: Handlers, accessKeyId: number): Promi
   if (row.state === "held" || row.state === "confirmed") {
     const stop = await db().rpc("assistant_proposal_stop", { p_id: row.id });
     if (stop.error) throw new Error("It could not be stopped. Try again.");
-    if (stop.data === true) {
+    if (stop.data === "stopped") {
       await log("assistant_proposal.stopped");
       return { outcome: "stopped", words: "Stopped. Nothing was sent." };
     }
-    if (await askCancel(row.id)) return { outcome: "pending", words: PENDING };
+    // Being run right now: the same statement asked the run to take it back.
+    if (stop.data === "confirmed") return { outcome: "pending", words: PENDING };
   }
   const { data: fresh, error } = await db().from("assistant_proposals").select("*").eq("id", row.id).maybeSingle();
   if (error) throw new Error("It could not be read. Try again.");
@@ -116,9 +113,15 @@ async function undoRow(row: Row, handlers: Handlers, accessKeyId: number): Promi
   if (claimError) throw new Error("It could not be undone. Try again.");
   if (!claimed?.length) return nothing;
   try {
-    const stays = await handler.undo({ personId: r.person_id, workspaceId: r.workspace_id }, await unseal(at(r), "args", r.args), (await envelope(r))?.a ?? r.made);
+    const back = await handler.undo({ personId: r.person_id, workspaceId: r.workspace_id }, await unseal(at(r), "args", r.args), (await envelope(r))?.a ?? r.made);
+    if (back.stays) {
+      // Not undone, so it does not read as undone.
+      const { error: e } = await db().from("assistant_proposals").update({ undone_at: null }).eq("id", r.id);
+      if (e) console.error("Assistant Proposals: an undo that did not happen is still marked.");
+      return { outcome: "stays", words: back.words, who: back.stays };
+    }
     await log("assistant_proposal.undone");
-    return { outcome: "undone", words: stays };
+    return { outcome: "undone", words: back.words };
   } catch (e) {
     await db().from("assistant_proposals").update({ undone_at: null }).eq("id", r.id);
     throw e;
@@ -170,14 +173,19 @@ export async function undoAssistantAction(actor: Actor, rowId: unknown, handlers
   return undoRow(row, handlers, row.access_key_id);
 }
 
+/** What "This was not me" did: `stillIn` names who came in through it and stays, `failed` what could not be taken back. */
+export type NotMe = { stopped: number; undone: number; pending: number; stays: number; failed: number; stillIn: string[] };
+
 /** "This was not me": stops everything held from that connection, undoes what can be undone of its last 24 hours, ends its open
  * proposal and takes the permissions for acting after a yes from it. */
-export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handlers = ASSISTANT_PROPOSAL_HANDLERS): Promise<{ stopped: number; undone: number; pending: number }> {
+export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handlers = ASSISTANT_PROPOSAL_HANDLERS): Promise<NotMe> {
   const row = await own(actor, rowId);
-  const column = row.connection_id ? "connection_id" : "access_key_id";
-  const value = row.connection_id ?? row.access_key_id;
+  // A single key upgraded to a connection since: its older rows name no connection, so the key's connection of today counts too.
+  const { data: key, error: keyError } = await db().from("access_keys").select("connection_id").eq("id", row.access_key_id).eq("created_by", actor.personId).maybeSingle();
+  if (keyError) throw new Error("The connection could not be read. Try again.");
+  const connection = row.connection_id ?? (key?.connection_id as string | null | undefined) ?? null;
   // The permissions go first, so nothing new can be confirmed while the rest is taken back.
-  const { data: keys, error } = await db().from("access_keys").select("id, workspace_id, scopes").eq(row.connection_id ? "connection_id" : "id", value).eq("created_by", actor.personId);
+  const { data: keys, error } = await db().from("access_keys").select("id, workspace_id, scopes").eq(connection ? "connection_id" : "id", connection ?? row.access_key_id).eq("created_by", actor.personId);
   if (error) throw new Error("The connection could not be read. Try again.");
   for (const k of keys ?? []) {
     const scopes = (k.scopes as string[]).filter((s) => !(AFTER_YES_SCOPES as string[]).includes(s));
@@ -186,18 +194,26 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
     const { error: e } = await db().from("access_keys").update(scopes.length ? { scopes } : { revoked_at: new Date().toISOString() }).eq("id", k.id);
     if (e) throw new Error("The permissions could not be taken away. Try again.");
   }
-  const expired = await db().from("assistant_proposals").update({ state: "expired" }).eq("person_id", actor.personId).eq(column, value).eq("state", "open");
+  const ids = [...new Set([row.access_key_id, ...(keys ?? []).map((k) => k.id as number)])];
+  const expired = await db().from("assistant_proposals").update({ state: "expired" }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "open");
   // Those being run right now, also before they were counted as confirmed.
-  const running = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", actor.personId).eq(column, value).eq("state", "confirmed").select("id");
-  const { data: rows, error: readError } = await db().from("assistant_proposals").select("*").eq("person_id", actor.personId).eq(column, value)
+  const running = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "confirmed").select("id");
+  const { data: rows, error: readError } = await db().from("assistant_proposals").select("*").eq("person_id", actor.personId).in("access_key_id", ids)
     .gt("confirmed_at", new Date(Date.now() - UNDO_FOR).toISOString()).in("state", ["held", "confirmed", "done", "failed"]);
   if (expired.error || running.error || readError) throw new Error("Not everything could be taken back. Try again.");
   const waiting = new Set((running.data ?? []).map((r) => r.id as string));
-  const counts = { stopped: 0, undone: 0, pending: waiting.size };
+  const counts: NotMe = { stopped: 0, undone: 0, pending: waiting.size, stays: 0, failed: 0, stillIn: [] };
   for (const r of (rows ?? []) as Row[]) {
     if (waiting.has(r.id)) continue;
-    const out = await undoRow(r, handlers, r.access_key_id);
-    if (out.outcome !== "nothing") counts[out.outcome]++;
+    // One that cannot be taken back does not keep the others from being taken back.
+    try {
+      const out = await undoRow(r, handlers, r.access_key_id);
+      if (out.outcome !== "nothing") counts[out.outcome]++;
+      if (out.who) counts.stillIn.push(out.who);
+    } catch {
+      counts.failed++;
+      console.error("Assistant Proposals: one could not be taken back.");
+    }
   }
   return counts;
 }

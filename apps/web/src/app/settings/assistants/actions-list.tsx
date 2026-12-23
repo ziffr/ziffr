@@ -1,7 +1,8 @@
 "use client";
 // What the person's assistants did after a spoken yes (spec 0134, section 8; GLOSSARY: Assistant Proposal): the list no assistant can
 // read or remove, with Stop or Undo and "This was not me". Each only happens on a press, never by opening a link.
-import { useTransition } from "react";
+import Link from "next/link";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -16,16 +17,25 @@ const STATE = { held: "Not sent yet", done: "Done", stopped: "Stopped", failed: 
 export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
   const [pending, start] = useTransition();
   const { confirm, dialog } = useConfirm();
+  // Who came in before it could be taken back: said on the page until it is left, with the way to remove them.
+  const [stillIn, setStillIn] = useState<string | null>(null);
   if (!actions.length) return null;
   const undo = (a: AssistantAction) => start(async () => {
-    try { toast.success(unwrap(await undoAssistantChange(a.id))); } catch (e) { toast.error("Not done", { description: shown(e) }); }
+    try {
+      const done = unwrap(await undoAssistantChange(a.id));
+      if (done.outcome === "stays") setStillIn(done.words);
+      else toast.success(done.words);
+    } catch (e) { toast.error("Not done", { description: shown(e) }); }
   });
   const notMe = async (a: AssistantAction) => {
     if (!(await confirm({ title: "This was not you?", description: `Ziffr stops everything from ${a.assistant} that has not left, undoes what it can of the last 24 hours, and takes away its permission to act after a yes.`, confirmLabel: "This was not me" }))) return;
     start(async () => {
       try {
         const n = unwrap(await assistantWasNotMe(a.id));
-        toast.success(`${n.stopped} stopped, ${n.undone} undone${n.pending ? `, ${n.pending} being done right now and not undone yet` : ""}. Disconnect the assistant if you did not connect it.`);
+        const said = `${n.stopped} stopped, ${n.undone} undone${n.stays ? `, ${n.stays} not undone because someone has joined` : ""}${n.pending ? `, ${n.pending} being done right now and not undone yet` : ""}${n.failed ? `, ${n.failed} could not be taken back (try again)` : ""}. Disconnect the assistant if you did not connect it.`;
+        if (n.stays || n.failed) toast.warning(said);
+        else toast.success(said);
+        if (n.stays) setStillIn(`${n.stillIn.join(", ")} already joined and ${n.stillIn.length === 1 ? "is" : "are"} still in, with what was shared. Remove them under Members and Groups.`);
       } catch (e) { toast.error("Not done", { description: shown(e) }); }
     });
   };
@@ -33,6 +43,12 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
     <section className="space-y-3">
       <h2 className="text-[length:var(--text-base)] font-medium">What your assistants did</h2>
       <p className="text-sm text-muted-foreground">Changes made after your spoken yes, in the last 30 days.</p>
+      {stillIn && (
+        <div role="status" className="rounded-[var(--radius-card)] border border-border p-3 text-sm">
+          <p className="break-words">{stillIn}</p>
+          <Link href="/team" className="inline-flex items-center underline max-md:min-h-11">Members and Groups</Link>
+        </div>
+      )}
       <ul className="space-y-3">
         {actions.map((a) => (
           <li key={a.id} className="min-w-0 rounded-[var(--radius-card)] border border-border p-3 text-sm">

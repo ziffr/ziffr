@@ -278,15 +278,19 @@ export async function myInvitations(actor: Actor): Promise<MyInvitation[]> {
 }
 
 /** Takes back an invitation the person made through an assistant, when it was not accepted: it only narrows, so it needs no role. */
-export async function withdrawOwnInvitation(by: { personId: string; workspaceId: string }, id: number): Promise<string> {
+export async function withdrawOwnInvitation(by: { personId: string; workspaceId: string }, id: number): Promise<{ words: string; stays?: string }> {
   const { data, error } = await db().from("invitations").update({ revoked_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", by.workspaceId).eq("created_by", by.personId).is("accepted_at", null).is("revoked_at", null).select("id, role, email");
   if (error) throw new Error("The invitation could not be revoked. Try again.");
   if (data?.length) {
     await recordAudit(by.workspaceId, by.personId, { kind: "invitation.revoked", object: { type: "invitation", id, name: data[0].email }, details: { role: data[0].role } });
-    return "The invitation is revoked. An email that already left stays in that mailbox, but its link no longer works.";
+    return { words: "The invitation is revoked. An email that already left stays in that mailbox, but its link no longer works." };
   }
-  const { data: now } = await db().from("invitations").select("accepted_at").eq("id", id).eq("workspace_id", by.workspaceId).maybeSingle();
-  return now?.accepted_at ? "They have already joined: that stays, with what was shared. Remove them on the People page." : "The invitation no longer stands.";
+  // Their own invitation, so the address is theirs to read.
+  const { data: now, error: e } = await db().from("invitations").select("accepted_at, email").eq("id", id).eq("workspace_id", by.workspaceId).eq("created_by", by.personId).maybeSingle();
+  if (e) throw new Error("The invitation could not be read. Try again.");
+  if (!now?.accepted_at) return { words: "The invitation no longer stands." };
+  const who = (now.email as string | null) ?? "The person invited";
+  return { words: `${who} has already joined and is still in, with what was shared. Remove them under Members and Groups.`, stays: who };
 }
 
 /** Emails an open invitation again, for Owners and Admins: at most three sends in all, a minute apart. */

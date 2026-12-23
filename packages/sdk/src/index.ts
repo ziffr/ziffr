@@ -620,7 +620,7 @@ export type HeadsUp = { key: string; kind: "moving-together" | "stopped-moving-t
 export type NewInvitationProposal = { email: string; role?: "guest" | "member"; shares?: { type: "metric" | "dashboard"; id: number }[] };
 export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
 export type AssistantConfirmed = { kind: string; state: "done" | "held" | "stopped"; result: unknown; repeated: boolean };
-export type AssistantUndone = { outcome: "stopped" | "undone" | "pending" | "nothing"; words: string };
+export type AssistantUndone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string };
 export type AssistantInvitation = { id: number; email: string; role: string; state: "waiting" | "joined" | "expired" | "revoked"; madeAt: string; expiresAt: string };
 export type NewShareProposal = { dashboard: number; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
 /** A Share Proposal as made: open, with the page where the person confirms it. */

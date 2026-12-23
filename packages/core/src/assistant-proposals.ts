@@ -33,6 +33,8 @@ export type CheckedChange = {
   /** Everything read back that must still hold at the confirm (recipient name and address, Metrics, Group members, end date): it is
    * fingerprinted, so list members in a stable order. Sent to the assistant, so only what the person may see. */
   facts: unknown;
+  /** What must also still hold but is never sent to the assistant (which Metrics a dashboard holds): fingerprinted only. */
+  unsaid?: unknown;
 };
 
 /** What one kind of change does. Both functions get the person as they are NOW, with the key's scopes. */
@@ -52,8 +54,11 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
    * Owners as well, when they are to be told. */
   notice?(args: A, facts: unknown): { what: string; owners?: string };
   /** Takes back what `run` made, only narrowing access. Answers what stays. */
-  undo?(by: { personId: string; workspaceId: string | null }, args: A, result: R): Promise<string>;
+  undo?(by: { personId: string; workspaceId: string | null }, args: A, result: R): Promise<TakenBack>;
 };
+
+/** What `undo` answers: the words for the person, and `stays` (who it is) when someone who came in through it is still in. */
+export type TakenBack = { words: string; stays?: string };
 
 /** The most one person's confirms may do in 24 hours, over all connections (spec 0134, section 9). */
 export const ASSISTANT_LIMITS = { invitations: 5, shares: 20, figures: 20, outside_figures: 5, new_addresses: 5, workspaces: 1 } as const;
@@ -66,8 +71,8 @@ export async function assistantLimits(): Promise<Record<AssistantLimit, number>>
   return { ...ASSISTANT_LIMITS, invitations, shares, new_addresses };
 }
 
-/** What a row's `result` holds once confirmed: the answer and the words of the notice. */
-export type Envelope = { a: unknown; w?: string };
+/** What a row's `result` holds once confirmed: the answer, the words of the notice, and while held the key of its fingerprint. */
+export type Envelope = { a: unknown; w?: string; k?: string };
 
 /** Why a proposal or a confirm was refused, for the assistant to act on. */
 export type AssistantProposalRefusal = "unknown" | "expired" | "too_soon" | "limit" | "changed" | "busy" | "too_large" | "failed" | "unsure" | "invalid" | "address" | "member";
@@ -107,7 +112,8 @@ function stable(value: unknown): string {
 }
 
 /** Keyed with the confirm id, which is not stored: the fingerprint in the database cannot be used to guess a name or address. */
-export const fingerprintOf = (id: string, facts: unknown) => createHmac("sha256", id).update(stable(facts)).digest("hex");
+export const fingerprintOf = (key: string, checked: Pick<CheckedChange, "facts" | "unsaid">) =>
+  createHmac("sha256", key).update(stable(checked.unsaid === undefined ? checked.facts : [checked.facts, checked.unsaid])).digest("hex");
 
 /** Where a sealed value belongs: its row and Workspace. */
 export type Place = { id: string; workspaceId: string | null };
@@ -164,7 +170,7 @@ export async function proposeChange<A>(actor: KeyActor, handler: AssistantPropos
   if (data === "limit") throw refuse("limit");
   // What is stored is what is checked: a handler never sees anything that would not survive being written down.
   const checked = await handler.check(now.actor, JSON.parse(text) as A);
-  const opened = await db().rpc("assistant_proposal_open", { p_id: at.id, p_fingerprint: fingerprintOf(id, checked.facts) });
+  const opened = await db().rpc("assistant_proposal_open", { p_id: at.id, p_fingerprint: fingerprintOf(id, checked) });
   if (opened.error || opened.data !== true) throw new Error("The change could not be prepared.");
   await audit(creatorOf(now.actor), { kind: "assistant_proposal.proposed", details: { change: handler.kind }, accessKeyId: now.keyId });
   return { id, readBack: checked.readBack, facts: checked.facts, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() };
@@ -247,15 +253,17 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     if (!handler || handler.kind !== row.kind) throw refuse("failed");
     const args = await unseal(at, "args", row.args);
     const checked = await handler.check(now.actor, args);
-    if (fingerprintOf(id, checked.facts) !== row.fingerprint) throw refuse("changed");
+    if (fingerprintOf(id, checked) !== row.fingerprint) throw refuse("changed");
     const taken = await db().rpc("assistant_limit_take", { p_id: row.id, p_uses: handler.uses?.(args) ?? {}, p_max: await assistantLimits() });
     if (taken.error) throw new Error("The day's limits could not be read.");
     if (taken.data !== "ok") throw refuse("limit", "That is as many of these as a day allows. Try again tomorrow, or do it in Ziffr.");
     note = handler.notice?.(args, checked.facts);
     if (handler.holdMinutes) {
       // Nothing is made yet: the release job checks and runs it when the hold is over.
+      // The confirm id is not kept, so the release job gets a key of its own, held only inside the sealed result.
+      const k = randomBytes(32).toString("base64url");
       const { data: until, error: e } = await db().rpc("assistant_proposal_hold", {
-        p_id: row.id, p_result: await seal(at, "result", JSON.stringify({ a: null, w: note?.what } satisfies Envelope)), p_fingerprint: fingerprintOf(row.id, checked.facts), p_minutes: handler.holdMinutes,
+        p_id: row.id, p_result: await seal(at, "result", JSON.stringify({ a: null, w: note?.what, k } satisfies Envelope)), p_fingerprint: fingerprintOf(k, checked), p_minutes: handler.holdMinutes,
       });
       if (e || !until) throw new Error("The change could not be held.");
       held = new Date(until as string);

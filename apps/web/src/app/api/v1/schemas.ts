@@ -1040,7 +1040,7 @@ export const ConfirmProposal = z.object({ id: z.string().min(1).max(64).describe
 export const AssistantConfirmed = z.object({ kind: z.string(), state: z.enum(["done", "held", "stopped"]), result: z.unknown(), repeated: z.boolean() });
 
 /** POST /assistant/undo answers this. */
-export const AssistantUndone = z.object({ outcome: z.enum(["stopped", "undone", "pending", "nothing"]), words: z.string() });
+export const AssistantUndone = z.object({ outcome: z.enum(["stopped", "undone", "stays", "pending", "nothing"]), words: z.string() });
 
 /** GET /assistant/invitations answers this. */
 export const AssistantInvitationList = z.object({

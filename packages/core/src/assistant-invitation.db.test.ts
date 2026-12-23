@@ -15,7 +15,7 @@ import { actorOfKey, createAccessKey, KEY_ROW } from "./access-keys";
 import { releaseHeldProposals, assistantActions, thisWasNotMe, undoConfirmed, undoAssistantAction } from "./assistant-held";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { assistantInvitations, invitationHandler, proposeInvitation } from "./assistant-invitation";
-import { confirmAssistantProposal } from "./assistant-proposals";
+import { confirmAssistantProposal, fingerprintOf } from "./assistant-proposals";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
 
@@ -186,5 +186,100 @@ describe("an invitation by spoken yes", () => {
     expect(row).toMatchObject({ state: "failed", canUndo: true });
     expect((await undoConfirmed(key, p.id)).outcome).toBe("undone");
     expect((await invitations(w.id))[0].revoked_at).not.toBeNull();
+  });
+
+  it("says who is still in when they joined before it was taken back", async () => {
+    const { w, me, key } = await setup();
+    const email = address(40);
+    const { p } = await confirmed(key, me, email);
+    await due(me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    await db().from("invitations").update({ accepted_at: new Date().toISOString() }).eq("workspace_id", w.id);
+    expect(await undoConfirmed(key, p.id)).toMatchObject({ outcome: "stays", who: email });
+    const [row] = await assistantActions(w.actor(me, "owner"));
+    expect(row).toMatchObject({ state: "done", canUndo: true });
+    expect(await thisWasNotMe(w.actor(me, "owner"), row.id)).toMatchObject({ undone: 0, stays: 1, stillIn: [email] });
+  });
+
+  it("does not go on when a dashboard holds other Metrics than at the yes, and never sends their ids", async () => {
+    const { w, me, key } = await setup();
+    const [a, b] = [await w.metric(me), await w.metric(me)];
+    const { data: d, error } = await db().from("dashboards").insert({ workspace_id: w.id, owner_id: me, name: "Board" }).select("id").single();
+    expect(error).toBeNull();
+    const { data: widget } = await db().from("widgets").insert({ workspace_id: w.id, owner_id: me, dashboard_id: d!.id, template: "number", metric_ids: [a.id], settings: {}, x: 0, y: 0, w: 4, h: 3 }).select("id").single();
+    const p = await proposeInvitation(key, { email: address(41), shares: [{ type: "dashboard", id: d!.id }] });
+    expect(JSON.stringify(p)).not.toContain("unsaid");
+    await age(me);
+    expect((await confirmAssistantProposal(key, p.id)).state).toBe("held");
+    await db().from("widgets").update({ metric_ids: [b.id] }).eq("id", widget!.id);
+    await due(me);
+    expect(await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS)).toMatchObject({ sent: 0, refused: 1 });
+    expect(await invitations(w.id)).toHaveLength(0);
+  });
+
+  it("fingerprints what is held with a key that is not in the row", async () => {
+    const { w, me, key } = await setup();
+    await confirmed(key, me, address(42));
+    const { data } = await db().from("assistant_proposals").select("id, fingerprint").eq("person_id", me).eq("state", "held").single();
+    const { facts, unsaid } = await invitationHandler.check(key, { email: (mails.sent[0].text.match(/invitee-\S+@example\.test/) ?? [""])[0], role: "guest", shares: [] });
+    expect(data!.fingerprint).not.toBe(fingerprintOf(data!.id, { facts, unsaid }));
+    await due(me);
+    expect(await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS)).toMatchObject({ sent: 1, refused: 0 });
+    expect(await invitations(w.id)).toHaveLength(1);
+  });
+
+  it("goes on with 'This was not me' past one that cannot be taken back", async () => {
+    const { w, me, key } = await setup();
+    await confirmed(key, me, address(43));
+    await confirmed(key, me, address(44));
+    await due(me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    const [row] = await assistantActions(w.actor(me, "owner"));
+    let calls = 0;
+    const flaky = { invitation: { ...invitationHandler, undo: async (...a: Parameters<NonNullable<typeof invitationHandler.undo>>) => {
+      if (!calls++) throw new Error("down");
+      return invitationHandler.undo!(...a);
+    } } };
+    expect(await thisWasNotMe(w.actor(me, "owner"), row.id, flaky)).toMatchObject({ undone: 1, failed: 1 });
+  });
+
+  it("reaches what a key did before it was upgraded to a connection", async () => {
+    const { w, me, key, keyFor } = await setup();
+    await confirmed(key, me, address(45));
+    const [row] = await assistantActions(w.actor(me, "owner"));
+    const { data: old } = await db().from("assistant_proposals").select("access_key_id").eq("id", row.id).single();
+    const { data: had } = await db().from("access_keys").select("oauth_client_id, expires_on").eq("id", old!.access_key_id).single();
+    const { data: conn, error } = await db().from("assistant_connections").insert({ person_id: me, oauth_client_id: had!.oauth_client_id, expires_on: had!.expires_on }).select("id").single();
+    expect(error).toBeNull();
+    cleanups.push(async () => { await db().from("access_keys").delete().eq("connection_id", conn!.id); await db().from("assistant_connections").delete().eq("id", conn!.id); });
+    await keyFor();
+    const { data: mine } = await db().from("access_keys").select("id").eq("workspace_id", w.id);
+    for (const k of mine!) expect((await db().from("access_keys").update({ connection_id: conn!.id }).eq("id", k.id)).error).toBeNull();
+    // The press is on the old row, which names no connection.
+    expect(await thisWasNotMe(w.actor(me, "owner"), row.id)).toMatchObject({ stopped: 1 });
+    const { data: after } = await db().from("access_keys").select("scopes").eq("connection_id", conn!.id);
+    expect(after!.flatMap((k) => k.scopes)).not.toContain("people:invite");
+  });
+
+  it("stops, or asks the run to take back, in one step", async () => {
+    const { me, key } = await setup();
+    await confirmed(key, me, address(46));
+    const { data } = await db().from("assistant_proposals").select("id").eq("person_id", me).eq("state", "held").single();
+    await db().from("assistant_proposals").update({ state: "confirmed" }).eq("id", data!.id);
+    expect((await db().rpc("assistant_proposal_stop", { p_id: data!.id })).data).toBe("confirmed");
+    const { data: asked } = await db().from("assistant_proposals").select("cancel_requested_at").eq("id", data!.id).single();
+    expect(asked!.cancel_requested_at).not.toBeNull();
+    await db().from("assistant_proposals").update({ state: "held" }).eq("id", data!.id);
+    expect((await db().rpc("assistant_proposal_stop", { p_id: data!.id })).data).toBe("stopped");
+  });
+
+  it("is not sent more than an hour past its time, and says so", async () => {
+    const { w, me, key } = await setup();
+    await confirmed(key, me, address(47));
+    await db().from("assistant_proposals").update({ hold_until: new Date(Date.now() - 3_700_000).toISOString() }).eq("person_id", me).eq("state", "held");
+    mails.sent.length = 0;
+    expect(await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS)).toMatchObject({ sent: 0, refused: 1 });
+    expect(await invitations(w.id)).toHaveLength(0);
+    expect(mails.sent.some((m) => m.text.includes("more than an hour"))).toBe(true);
   });
 });
