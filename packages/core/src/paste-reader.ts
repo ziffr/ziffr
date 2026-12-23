@@ -329,12 +329,13 @@ function whole(text: string, ctx: PeriodReading): { span: Span; start: string | 
  * one still to come. */
 function periodFor(cell: string, at: string, m: PasteMetric, ctx: PasteContext): { period: string } | { problem: PasteProblem } {
   const read = readPeriodCell(cell, ctx);
-  if (!read || read.start === null) return { problem: { reason: "not_a_period", text: cell, at } };
+  const shown = cell.slice(0, 200); // repeated per value: read whole, sent back cut
+  if (!read || read.start === null) return { problem: { reason: "not_a_period", text: shown, at } };
   // Never guessed: for a Metric counted in days or weeks, "Jan 25" may well be 25 January.
-  if (read.orDay && (m.period === "day" || m.period === "week")) return { problem: { reason: "day_or_month", text: cell, month: read.start, at } };
-  if (read.span !== m.period && read.span !== "day") return { problem: { reason: "other_length", text: cell, span: read.span } };
+  if (read.orDay && (m.period === "day" || m.period === "week")) return { problem: { reason: "day_or_month", text: shown, month: read.start, at } };
+  if (read.span !== m.period && read.span !== "day") return { problem: { reason: "other_length", text: shown, span: read.span } };
   const period = periodStart(parseISO(read.start), m.period, ctx.yearStart);
-  if (period > latestPeriodTaken(m, periodStart(parseISO(ctx.today), m.period, ctx.yearStart))) return { problem: { reason: "future_period", text: cell } };
+  if (period > latestPeriodTaken(m, periodStart(parseISO(ctx.today), m.period, ctx.yearStart))) return { problem: { reason: "future_period", text: shown } };
   return { period };
 }
 
@@ -350,8 +351,8 @@ export function findMetric(text: string, metrics: readonly PasteMetric[]): { met
   if (bySlug) return { metric: bySlug };
   const byName = metrics.filter((m) => key(m.name) === k);
   if (byName.length === 1) return { metric: byName[0] };
-  if (byName.length > 1) return { problem: { reason: "ambiguous", text: text.trim(), slugs: byName.map((m) => m.slug).sort() } };
-  return { problem: { reason: "not_visible", text: text.trim() } };
+  if (byName.length > 1) return { problem: { reason: "ambiguous", text: text.trim().slice(0, 200), slugs: byName.map((m) => m.slug).sort() } };
+  return { problem: { reason: "not_visible", text: text.trim().slice(0, 200) } };
 }
 
 /** One value cell before it is read: where it is and the cells that name its Metric and period. */
@@ -470,11 +471,11 @@ export function readPaste(text: string, ctx: PasteContext): PasteReading {
 
   const values: PasteValue[] = slots.map((s) => {
     const place = cellName(s.row + top, s.col + left);
-    const base = { place, text: s.text, metricText: s.metricText, periodText: s.periodText, metricId: null, period: null, value: null };
+    const base = { place, text: s.text, metricText: s.metricText.slice(0, 200), periodText: s.periodText.slice(0, 200), metricId: null, period: null, value: null };
     const found = chosen && pick.layout === "one_metric" ? { metric: chosen } : findMetric(s.metricText, ctx.metrics);
     const at = "row" in s.periodIn ? `Row ${s.periodIn.row + top + 1}` : `Column ${cellName(0, s.periodIn.col + left).slice(0, -1)}`;
     // A total is skipped, unless the word is the name of a Metric the person sees.
-    const total = isTotal(s.periodText) ? s.periodText : "problem" in found && isTotal(s.metricText) ? s.metricText : null;
+    const total = isTotal(s.periodText) ? s.periodText : "problem" in found && found.problem.reason === "not_visible" && isTotal(s.metricText) ? s.metricText : null;
     if (total !== null) return { ...base, problem: { reason: "total", text: total.trim(), at: isTotal(s.periodText) ? at : `Row ${s.row + top + 1}` } };
     if ("problem" in found) return { ...base, problem: found.problem };
     const m = found.metric;
@@ -509,7 +510,9 @@ function unreadRow(cells: string[][], top: number, ctx: PasteContext): { row?: {
 
 /** Why a value records nothing, in words for the person who pasted it. A Metric they cannot see is named in the
  * same words whether it exists or not. */
-export function pasteProblemText(p: PasteProblem, metricPeriod?: Period): string {
+export function pasteProblemText(problem: PasteProblem, metricPeriod?: Period): string {
+  // A cell repeated in every row's message is cut: a huge junk header must not be copied thousands of times.
+  const p = "text" in problem && problem.text.length > 100 ? { ...problem, text: `${problem.text.slice(0, 100)}…` } : problem;
   switch (p.reason) {
     case "no_metric": return "No Metric is named for this value.";
     case "not_visible": return `“${p.text}” is not a Metric you can see here.`;

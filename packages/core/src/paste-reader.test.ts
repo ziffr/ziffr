@@ -493,3 +493,10 @@ describe("rows that cannot be read, totals and two-digit years", () => {
     }
   });
 });
+
+describe("a huge cell is not copied into every row's error", () => {
+  it("cuts the words of a problem", () => {
+    const said = pasteProblemText({ reason: "not_visible", text: "x".repeat(200_000) });
+    expect(said.length).toBeLessThan(200);
+  });
+});
