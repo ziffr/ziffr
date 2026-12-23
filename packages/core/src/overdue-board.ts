@@ -7,7 +7,6 @@ import { Forbidden, type Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { yearStartOf } from "./fiscal-year";
-import { givesBackClaim } from "./home-stuck";
 import { listable } from "./hidden-filter";
 import { arrange, BOARD_PICK_MAX, daysBetween, groupOf, isDay, type BoardFacts, type BoardRow } from "./overdue-board-rules";
 import { periodLabel, type Span } from "./periods";
@@ -79,37 +78,6 @@ export async function askAgain(actor: Actor, input: { metricId: unknown; start: 
   const { asked, today } = await askedOnMetrics(actor.workspaceId, metrics, 8, at);
   const due = asked.filter((a) => a.m.id === m.id && a.start === input.start && (groupOf(a.due, today) === "overdue" || groupOf(a.due, today) === "today"));
   // Only a value already due is asked again (as Home does): a period still running never gets a reminder.
-  // Only people this actor may see by name are asked, at most 25 a press.
-  const { peopleFor } = await import("./access");
-  const seen = new Set((await peopleFor(actor)).map((p) => p.id));
-  const who = [...new Set(due.map((a) => a.t.submitter_id))].filter((id) => seen.has(id)).slice(0, 25);
-  const dueDay = due[0]?.due ?? today;
-  const { deliverPrompt } = await import("./deliveries");
-  let count = 0;
-  for (const submitterId of who) {
-    // Claimed in the database, the same rest as Home's Ask again (claim_ask_again): two presses at once send one message. A failed claim stops everything (fail closed).
-    const { data: claimed, error } = await db().rpc("claim_ask_again", { p_workspace: actor.workspaceId, p_metric: m.id, p_submitter: submitterId });
-    if (error) throw new Error("Asking did not work. Try again.");
-    if (!claimed) continue;
-    // One rest per person across Metrics too: nobody gets a second message from a press within ten minutes of another.
-    const { data: recent, error: recentError } = await db().from("prompts").select("id, metrics!inner(workspace_id)").eq("metrics.workspace_id", actor.workspaceId).eq("submitter_id", submitterId).gte("sent_at", new Date(at.getTime() - 10 * 60_000).toISOString()).limit(1);
-    if (recentError) {
-      await db().from("ask_again_claims").delete().eq("metric_id", m.id).eq("submitter_id", submitterId);
-      throw new Error("Asking did not work. Try again.");
-    }
-    if (recent?.length) {
-      await db().from("ask_again_claims").delete().eq("metric_id", m.id).eq("submitter_id", submitterId);
-      continue;
-    }
-    let outcome: Awaited<ReturnType<typeof deliverPrompt>> = false;
-    try {
-      outcome = await deliverPrompt({ metricId: m.id, submitterId, senderId: actor.personId, period: input.start as string, note: `Reminder, due ${dueDay}.`, reminder: true });
-    } catch (e) {
-      console.error("Overdue board could not make a Prompt:", (e as Error).message);
-    }
-    // The rest is given back only when nothing was sent (once a Prompt exists the claim stays, or each press would message the person again).
-    if (givesBackClaim(outcome)) await db().from("ask_again_claims").delete().eq("metric_id", m.id).eq("submitter_id", submitterId);
-    else count += 1;
-  }
-  return { asked: count };
+  const { remindSubmitters } = await import("./remind-again");
+  return { asked: await remindSubmitters(actor, { metricId: m.id, start: input.start as string, submitterIds: due.map((x) => x.t.submitter_id), dueDay: due[0]?.due ?? today, at }) };
 }

@@ -80,7 +80,7 @@ export function toWorkOut(parent: ReadonlyMap<string, string>, marks: readonly {
 }
 
 /** The items at the bottom below this one, or itself when nothing is below it. */
-function bottomItems(tree: Tree, id: string): string[] {
+export function bottomItems(tree: Tree, id: string): string[] {
   const out: string[] = [];
   const walk = new Set([id]);
   for (const x of walk) {
