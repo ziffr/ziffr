@@ -17,6 +17,8 @@ import { mayPeekWaitingValue, personalWebhookMayHear } from "./personal-webhook-
 import { createPersonalWebhook, forgetHiddenPersonalMetrics, listOwnPersonalWebhooks, ownPersonalWebhookLog, setPersonalWebhooksAllowed, updatePersonalWebhook } from "./personal-webhooks";
 import { Forbidden } from "./actor";
 import { queueWebhookEvent } from "./webhook-events";
+import { insertSealed } from "./sealed-columns";
+import { makeCell } from "./test/db-cells";
 import { workspace } from "./test/db-fixtures";
 import { sendWaitingWebhooks } from "./webhook-send";
 
@@ -189,6 +191,25 @@ describe.skipIf(!openssl)("what a Personal Webhook is sent", () => {
     expect(data.redacted).toBeUndefined();
     expect(seen[0].body).not.toContain(ownerMail);
     expect(await log(id)).toEqual([{ type: "action.created", state: "delivered" }]);
+  });
+
+  it("carries no figure of a Hierarchy cell its person does not see: not Ziffr's question, not another's Correction (spec 0131)", async () => {
+    const { w, owner, ana, A, metric } = await setup();
+    const grant = await makeCell(w.id, metric.id);
+    await hook(A, ["action.answered"]);
+    const task = await w.action({ metric_id: metric.id, period_start: PERIOD, asker_id: owner, assignee_id: ana, kind: "task", purpose: "approval", question: "Approve Churn: 4321." });
+    const [reply] = await insertSealed("thread_messages", w.id, [{ action_id: task, author_id: owner, body: "It is 8765, not 4321.", correction_value: 8765, correction_status: "proposed" }], "id") as { id: number }[];
+    const send = () => queueWebhookEvent(w.id, "action.answered", { type: "app" }, { actionId: task, metricId: metric.id, period: PERIOD, threadMessageId: reply.id });
+    expect(await send()).toBe(1);
+    await run(w);
+    expect(JSON.parse(seen[0].body).data).toMatchObject({ title: "A value to approve.", text: "A value to approve.", reply: { text: "A correction was proposed." } });
+    expect(seen[0].body).not.toMatch(/4321|8765/);
+    // With sight of the cell, judged at the send, the words go as they are.
+    seen.length = 0;
+    await grant(ana);
+    await send();
+    await run(w);
+    expect(JSON.parse(seen[0].body).data).toMatchObject({ text: "Approve Churn: 4321.", reply: { text: "It is 8765, not 4321." } });
   });
 
   it("queues nothing for an Action given to a teammate, and nothing for a Metric it did not pick", async () => {

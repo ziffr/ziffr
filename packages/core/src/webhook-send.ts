@@ -12,6 +12,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { webhookRules } from "./webhook-trial";
 import { heldBack } from "./practice";
+import { HIDDEN_CORRECTION, questionWithoutFigure } from "./access";
+import { cellValueHidden } from "./cell-sight";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { deliverNotice, linkTo, refFor } from "./deliveries";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
 import { openNames, openOne, openRows } from "./sealed-columns";
@@ -226,7 +229,7 @@ async function buildMessage(send: Send, webhookName: string, personal?: Personal
   const [{ data: profiles }, { data: contacts }, reply] = await Promise.all([
     db().from("profiles").select("id, name, email").in("id", ids),
     db().from("contacts").select("person_id, email").eq("workspace_id", ws).in("person_id", ids),
-    send.thread_message_id !== null ? db().from("thread_messages").select("id, body").eq("id", send.thread_message_id).eq("action_id", send.action_id as number).maybeSingle() : Promise.resolve({ data: null }),
+    send.thread_message_id !== null ? db().from("thread_messages").select("id, author_id, body, correction_value, correction_value_sealed").eq("id", send.thread_message_id).eq("action_id", send.action_id as number).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   const people = await openNames(ws, profiles ?? []);
   const [contactRows] = [await openRows("contacts", ws, (contacts ?? []) as Record<string, unknown>[])];
@@ -238,12 +241,23 @@ async function buildMessage(send: Send, webhookName: string, personal?: Personal
     return { id, name: String(p?.name ?? ""), email };
   };
   const [openedReply] = reply.data ? await openRows("thread_messages", ws, [reply.data as Record<string, unknown>]) : [];
+  // Security (spec 0131): a Personal Webhook leaves Ziffr as a Delivery does. For a Hierarchy cell its person does not see,
+  // judged now, it carries no figure of Ziffr's question or of another's Correction.
+  let question = String(action.question ?? "");
+  let replyText = typeof openedReply?.body === "string" ? openedReply.body : null;
+  if (personal) {
+    const [cell] = await getOrdinaryMetrics(ws, { ids: [metricFacts.id] });
+    if (!cell || (await cellValueHidden(ws, cell, personal.personId))) {
+      question = questionWithoutFigure(action.purpose, question);
+      if (openedReply && openedReply.author_id !== personal.personId && openedReply.correction_value !== null) replyText = HIDDEN_CORRECTION;
+    }
+  }
   const facts: ActionFacts = {
-    ref: refFor(action.id as number), kind: action.kind as ActionFacts["kind"], status: action.status as ActionFacts["status"], title: (personal && action.assignee_id === personal.personId ? null : systemTitle(action.purpose)) ?? String(action.question ?? ""), due: (action.due_date as string | null) ?? null,
+    ref: refFor(action.id as number), kind: action.kind as ActionFacts["kind"], status: action.status as ActionFacts["status"], title: (personal && action.assignee_id === personal.personId ? null : systemTitle(action.purpose)) ?? question, due: (action.due_date as string | null) ?? null,
     metric: metricFacts, period, assignee: who(String(action.assignee_id)), askerName: who(String(action.asker_id)).name, link: linkTo(`/actions/${action.id}`), updatedAt: new Date(String(action.updated_at)).toISOString(),
   };
   if (hearing === "full") facts.facts = await taskFacts(ws, { actionId: send.action_id as number, metricId: metricFacts.id, period, due: facts.due, purpose: action.purpose }, personal?.personId);
-  const withReply = { ...env, replyText: typeof openedReply?.body === "string" ? openedReply.body : null };
+  const withReply = { ...env, replyText };
   const type = send.type as "action.created" | "action.updated" | "action.answered" | "action.done";
   return { full: buildActionMessage(type, hearing, facts, withReply), redacted: personal ? null : buildActionMessage(type, "redacted", facts, withReply) };
 }
