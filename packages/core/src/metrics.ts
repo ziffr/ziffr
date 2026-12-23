@@ -568,14 +568,13 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
   // Who gets to see a Metric is its owner's to say.
   if (m.owner_id !== actor.personId && (await peopleSeeing(actor.workspaceId, m.id as number, added)).size < added.length) throw new Forbidden(ONLY_OWNER_ADDS_UNSEEN);
   const failed = "The Submitters could not be added.";
-  // What was really made theirs or inserted goes in the Audit Log, also when a later step fails.
+  // What was really inserted goes in the Audit Log, also when a later step fails. A Stand-in Token they may hold on it
+  // stays as it is: nothing temporary becomes permanent.
   const done: string[] = [];
   const asked = new Set<string>();
   try {
-    await takeOverStandIns(actor.workspaceId, [m.id as number], added, failed, (t) => done.push(t.submitter_id));
-    const missing = added.filter((id) => !done.includes(id));
-    if (missing.length && (await db().from("tokens").insert(missing.map((id) => newSubmitterToken(m.id as number, id)))).error) throw new Error(failed);
-    done.push(...missing);
+    if ((await db().from("tokens").insert(added.map((id) => newSubmitterToken(m.id as number, id)))).error) throw new Error(failed);
+    done.push(...added);
     for (const s of added) if (await effects.promptSubmitter(m.id, s, actor.personId)) asked.add(s);
   } finally {
     await auditSubmitters(actor, "metric.submitter_added", added.filter((id) => done.includes(id)).map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id, askNow: asked.has(id) })));
@@ -587,24 +586,6 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
 /** The row that makes a person a Submitter of a Metric. A Token code opens the submission form without signing in:
  * random, never derived from names. */
 export const newSubmitterToken = (metricId: number, submitterId: string) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metricId, submitter_id: submitterId });
-
-/** Turns the Stand-in Tokens these people hold on these Metrics into their own, as someone who may has now named them as
- * Submitters: a person holds one Token a Metric, so no second one could be made. Their open Prompts become their own too,
- * or the link already sent would find no Token. Each one is told to `onTaken` as soon as it is done, so the caller can
- * record what did change when a later one fails. */
-export async function takeOverStandIns(ws: string, metricIds: number[], ids: string[], failed: string, onTaken: (token: { metric_id: number; submitter_id: string }) => void): Promise<void> {
-  // The Prompts first: should the Tokens then fail, running it again still finds them.
-  const { data: held, error: unread } = await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", metricIds).in("submitter_id", ids).not("stands_in_for", "is", null);
-  if (unread) throw new Error(failed);
-  for (const t of (held ?? []) as { metric_id: number; submitter_id: string }[]) {
-    const { error } = await db().from("prompts").update({ stands_in_for: null }).eq("workspace_id", ws).eq("metric_id", t.metric_id).eq("submitter_id", t.submitter_id).is("answered_at", null);
-    if (error) throw new Error(failed);
-    // Asked from today, not from the day they first stood in.
-    const { error: kept } = await db().from("tokens").update({ stands_in_for: null, expires_at: null, created_at: new Date().toISOString() }).eq("workspace_id", ws).eq("metric_id", t.metric_id).eq("submitter_id", t.submitter_id);
-    if (kept) throw new Error(failed);
-    onTaken(t);
-  }
-}
 
 /** Marks Prompt Deliveries of a Metric that wait to go out, or are kept in the Outbox, as not sent. */
 async function holdPrompts(ws: string, by: "form_token_id" | "prompt_id", ids: number[]): Promise<void> {

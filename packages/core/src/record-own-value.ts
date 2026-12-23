@@ -21,7 +21,7 @@ import type { NumberStyle } from "./number-style";
 import { parseBreakdown } from "./parse";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { submissionEffects, submitValue, type SubmissionEffects, type SubmissionResult } from "./submissions";
-import { tokenValid, type TokenRow } from "./tokens";
+import { usableToken, type TokenRow } from "./tokens";
 import type { Metric } from "./types";
 import { getLatestObservations, getMetrics } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
@@ -61,10 +61,9 @@ export type RecordingOffer = {
 type Own = { metric: Metric; code: string; yearStart: YearStart };
 
 /** The Token a person records a Metric's value with, among the Metric's Tokens: their own first, a Stand-in's only when
- * they hold no valid Token of their own. */
+ * they hold no valid Token of their own and stand in for one person (tokens.ts). */
 export function recordingToken<T extends TokenRow>(all: T[], person: string): T | undefined {
-  const mine = all.filter((t) => t.submitter_id === person).sort((a, b) => Number(Boolean(a.stands_in_for)) - Number(Boolean(b.stands_in_for)));
-  return mine.find((t) => tokenValid(t, all));
+  return usableToken(all, person);
 }
 
 /** The Metric and the Token code the actor records with, or null: a signed-in person, a Metric they see that takes

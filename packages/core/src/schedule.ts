@@ -18,7 +18,7 @@ import { isPeriodStart, periodEnd, periodLabel, periodStart, shiftPeriod, type Y
 import { addWorkingDays, dueDate, workingPeriod } from "./workflow-rules";
 import { allRows, getOrdinaryMetrics, mustRead } from "./workspace-data";
 import { localTime, workspaceClock } from "./workspace-clock";
-import { tokenValid } from "./tokens";
+import { usableToken } from "./tokens";
 import { fillInOffer } from "./fill-in-offer";
 import { isArchived } from "./metric-row";
 import { checklistAbout } from "./checklist-about";
@@ -564,9 +564,8 @@ export async function ownFormCode(actor: Actor, slug: unknown): Promise<string |
   if (!m || m.formula) return null;
   const { data: tokens } = await db().from("tokens").select("code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", actor.workspaceId).eq("metric_id", m.id);
   const all = tokens ?? [];
-  const mine = all.filter((t) => t.submitter_id === actor.personId);
   const today = localTime(new Date(), (await workspaceClock(actor)).timeZone).day;
-  const usable = mine.find((t) => !t.stands_in_for) ?? mine.find((t) => tokenValid(t, all, today));
+  const usable = usableToken(all, actor.personId, today);
   return (usable?.code as string | undefined) ?? null;
 }
 
@@ -583,8 +582,7 @@ export async function ownFormCodes(actor: Actor, slugs: string[]): Promise<Map<s
   const today = localTime(new Date(), (await workspaceClock(actor)).timeZone).day;
   for (const m of metrics) {
     const all = (tokens ?? []).filter((t) => t.metric_id === m.id);
-    const mine = all.filter((t) => t.submitter_id === actor.personId);
-    const usable = mine.find((t) => !t.stands_in_for) ?? mine.find((t) => tokenValid(t, all, today));
+    const usable = usableToken(all, actor.personId, today);
     if (usable?.code) out.set(m.slug as string, usable.code as string);
   }
   return out;

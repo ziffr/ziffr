@@ -7,7 +7,7 @@
 import { Forbidden, assertCan, type Actor } from "./actor";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
-import { assertSubmittersIn, auditSubmitters, newSubmitterToken, submitterBatch, submitterIds, takeOverStandIns, withdrawSubmitters, type SubmitterChange } from "./metrics";
+import { assertSubmittersIn, auditSubmitters, newSubmitterToken, submitterBatch, submitterIds, withdrawSubmitters, type SubmitterChange } from "./metrics";
 import { openRows } from "./sealed-columns";
 import { personBlockedIn } from "./user-block";
 
@@ -64,11 +64,7 @@ export async function changeCellSubmitters(actor: Actor, metricIds: readonly num
         else if (options.remove) await withdrawSubmitters(ws, batch, ids, (gone) => { done = only(gone); });
         else if (pairs.length) {
           const failed = "Not every item's Submitters could be added. Run it again: what is there already is left as it is.";
-          // Someone standing in on a cell holds its one Token already: it becomes their own.
-          await takeOverStandIns(ws, batch, ids, failed, (t) => done.push(...only([t])));
-          const taken = new Set(done);
-          const missing = pairs.filter((p) => !taken.has(p));
-          if (missing.length && (await db().from("tokens").insert(missing.map((p) => newSubmitterToken(p.cell.id, p.person)))).error) throw new Error(failed);
+          if ((await db().from("tokens").insert(pairs.map((p) => newSubmitterToken(p.cell.id, p.person)))).error) throw new Error(failed);
           done = pairs;
         }
       } finally {

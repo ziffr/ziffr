@@ -31,7 +31,7 @@ import { addUp } from "./adding-up";
 import { keptRows, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, readKeptRows, type LateApply } from "./late-values";
 import { parseBreakdown } from "./parse";
 import { peopleOf, recogniseSender, type ContactRow } from "./people";
-import { tokenValid } from "./tokens";
+import { oneToken, tokenValid } from "./tokens";
 import { Forbidden, type Actor } from "./actor";
 import { deliver } from "./deliveries";
 import { markLeftOut, onValue, waitsForWorkflow } from "./workflow-engine";
@@ -477,11 +477,17 @@ async function chooseToken(input: SubmissionInput, ws: string, sender: Profile, 
   }
   // Only among the sender's own Tokens: a Metric counts when the message holds its name or one of its Other Names, as a
   // value sent unasked is matched (capture-reading.ts). Part of a name is no match: with several Tokens it is asked about.
-  const mine = candidates.map((token) => ({ token, name: metricById[token.metric_id]?.name ?? "", otherNames: otherNames.get(token.metric_id) ?? [] }));
-  const named = figuresMentioned(input.text, mine).map((f) => f.token);
-  if (named.length === 1) return { token: named[0], prompt: null, how: "metric named in the message" };
-  if (candidates.length === 1) return { token: candidates[0], prompt: null, how: viaWords(input.source, pasted, isFeed) };
-  const names = candidates.map((t) => metricById[t.metric_id]?.name).join(", ");
+  // One entry a Metric: their own Token before one that stands in for someone, so their own value stays their own.
+  const byMetric = [...new Set(candidates.map((t) => t.metric_id))].map((id) => { const held = candidates.filter((t) => t.metric_id === id); return { id, token: oneToken(held) }; });
+  const mine = byMetric.map(({ id, token }) => ({ token, id, name: metricById[id]?.name ?? "", otherNames: otherNames.get(id) ?? [] }));
+  const named = figuresMentioned(input.text, mine);
+  const one = named.length === 1 ? named[0] : byMetric.length === 1 ? mine[0] : undefined;
+  if (one) {
+    // Standing in for several people on it, with nothing saying which: never guessed.
+    if (!one.token) return { refused: { metricId: one.id, outcome: "rejected_ambiguous", detail: `${sender.name} stands in for more than one person on ${one.name}. Reply to the request for the one you mean, or use its link.` } };
+    return { token: one.token, prompt: null, how: named.length === 1 ? "metric named in the message" : viaWords(input.source, pasted, isFeed) };
+  }
+  const names = byMetric.map(({ id }) => metricById[id]?.name).join(", ");
   return { refused: { outcome: "rejected_ambiguous", detail: `${sender.name} has Tokens for ${names}. Reply to a Prompt or name the metric.` } };
 }
 
@@ -492,7 +498,7 @@ async function tokenFor(captured: Captured | undefined, ...rest: Parameters<type
   if (!captured) return chooseToken(...rest);
   const [, , sender, candidates] = rest;
   const mine = candidates.filter((t) => t.metric_id === captured.metricId);
-  const token = mine.find((t) => !t.stands_in_for) ?? mine[0];
+  const token = oneToken(mine);
   if (!token) return { refused: { outcome: "rejected_no_token", detail: `${sender.name} has no Token for that metric.` } };
   captured.standIn = Boolean(token.stands_in_for);
   return { token, prompt: null, how: "metric named in the message" };

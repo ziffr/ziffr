@@ -653,14 +653,16 @@ export async function takePromptReply(d: PromptDelivery, text: string, from: Rep
 // takePromptReply before the answer is named.
 async function readAndTake(d: PromptDelivery, text: string, from: ReplyFrom, mode: ReplyMode): Promise<PromptReplyReport> {
   if (!d.combined) {
-    const { data: prompt } = await db().from("prompts").select("id, source, metric_id, submitter_id").eq("id", d.prompt_id!).eq("workspace_id", d.workspace_id).maybeSingle();
+    const { data: prompt } = await db().from("prompts").select("id, source, metric_id, submitter_id, stands_in_for").eq("id", d.prompt_id!).eq("workspace_id", d.workspace_id).maybeSingle();
     if (!prompt || prompt.submitter_id !== d.recipient_id) return nothing("unknown_token");
     if (!text) return noWords(d, from, mode.dry);
     // What this Delivery offered: the Source its own message asked to be answered on. With several ways a Prompt has one
     // Delivery per way, and each takes the reply of its own way only (prompt-ways.ts).
     if ((await answerSourceOf(d, prompt.source)) !== from.source) {
       // The Metric does not take values from here: the answer is not recorded, and the person gets their form link.
-      const { data: token } = await db().from("tokens").select("code").eq("workspace_id", d.workspace_id).eq("metric_id", prompt.metric_id).eq("submitter_id", d.recipient_id).is("stands_in_for", null).limit(1).maybeSingle();
+      // The link for whom the Prompt asks: their own, or the Stand-in Token for that person while it counts.
+      const { data: tokens } = await db().from("tokens").select("code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", d.workspace_id).eq("metric_id", prompt.metric_id);
+      const token = (tokens ?? []).find((t) => t.submitter_id === d.recipient_id && (t.stands_in_for ?? null) === (prompt.stands_in_for ?? null) && tokenValid(t, tokens ?? []));
       const form = token ? linkTo(`/submit/${token.code}`) : undefined;
       const why = form ? `This Metric takes values only through your form:\n${form}` : `This Metric does not take values ${from.source === "mail" ? "by email" : from.source === "telegram" ? "by Telegram" : from.source === "teams" ? "in Teams" : "on Slack"}.`;
       return { outcome: "form_link", subject: "Your value was not recorded", text: why, link: form, changes: false };

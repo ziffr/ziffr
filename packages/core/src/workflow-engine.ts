@@ -257,22 +257,45 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
       const now = run ? await getState(m.id, period) : null;
       if (!now || now.state === "asked") await setState(m.id, period, { state: "asked", done_steps });
     });
+    // Only who was really asked is logged as asked: not someone nothing could be sent to (ticket #3652).
+    // A send that fails with an error is said, holds up no other Metric, and its step is tried again on the next run.
+    let broke = false;
+    const send = async (input: Parameters<typeof deliverPrompt>[0]) => {
+      try {
+        const r = await deliverPrompt(input);
+        return r !== false && r.state !== "failed" && !r.notSent;
+      } catch (e) {
+        console.error(`${label}: a request could not be sent:`, e instanceof Error ? e.message : e);
+        log.push(`${label}: could not ask ${input.submitterId}`);
+        broke = true;
+        return false;
+      }
+    };
     if (!state) {
-      for (const p of people) await deliverPrompt({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor: p.ask !== p.submitter ? p.submitter : undefined });
+      const asked: string[] = [];
+      for (const p of people) if (await send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor: p.ask !== p.submitter ? p.submitter : undefined })) asked.push(p.ask);
+      // Nobody reached because of an error: the period does not count as asked.
+      if (broke && !asked.length) continue;
       await record([...done]);
-      log.push(`${label}: asked ${people.map((p) => p.ask).join(", ")}, due ${due}`);
+      log.push(asked.length ? `${label}: asked ${[...new Set(asked)].join(", ")}, due ${due}` : `${label}: nobody could be asked, due ${due}`);
     }
     for (const [i, s] of ctx.wf.config.steps.entries()) {
       if (done.has(i)) continue;
       if (s.type === "remind" && asOf >= shiftPeriod(due, "day", -s.daysBefore)) {
-        for (const p of people) await deliverPrompt({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: `Reminder, due ${due}.`, reminder: true, standingInFor: p.ask !== p.submitter ? p.submitter : undefined });
-        done.add(i);
-        log.push(`${label}: reminded`);
+        let reminded = false;
+        broke = false;
+        for (const p of people) if (await send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: `Reminder, due ${due}.`, reminder: true, standingInFor: p.ask !== p.submitter ? p.submitter : undefined })) reminded = true;
+        if (reminded || !broke) done.add(i);
+        if (reminded) log.push(`${label}: reminded`);
       }
       if (s.type === "escalate" && asOf > shiftPeriod(due, "day", s.daysAfter) ) {
         if (s.to === "stand-in") {
-          for (const p of people) if (p.standIn && p.standIn !== p.ask) await deliverPrompt({ into: step.into, metricId: m.id, submitterId: p.standIn, senderId: ctx.wf.owner_id, period, queue, note: `The value was due ${due} and is still missing; you are the stand-in.`, standingInFor: p.submitter });
-          log.push(`${label}: asked the stand-in`);
+          let asked = false;
+          broke = false;
+          for (const p of people) if (p.standIn && p.standIn !== p.ask && await send({ into: step.into, metricId: m.id, submitterId: p.standIn, senderId: ctx.wf.owner_id, period, queue, note: `The value was due ${due} and is still missing; you are the stand-in.`, standingInFor: p.submitter })) asked = true;
+          // Tried again on the next run.
+          if (broke && !asked) continue;
+          if (asked) log.push(`${label}: asked the stand-in`);
           // A Feed has no Stand-in: when it is what is missing, the owner hears of it instead (spec 0012).
           if (feeds.length) {
             await step.done(() => escalateToOwner(ctx, due, actorId, queue, feeds));

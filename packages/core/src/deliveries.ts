@@ -232,13 +232,30 @@ export async function currentNumberIsIn(metricId: number): Promise<boolean> {
   return numberIsIn(m.workspace_id, metricId, periodStart(await workspaceToday(m.workspace_id), m.period as Period, ys));
 }
 
+const TOKEN_COLUMNS = "id, code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at";
+
+/** The Stand-in Token of `person` for `standsInFor` on a Metric, made or given two more weeks. Throws when it cannot be. */
+async function standInToken(metricId: number, person: string, standsInFor: string, expires: string) {
+  const extend = () => db().from("tokens").update({ expires_at: expires }).eq("metric_id", metricId).eq("submitter_id", person).eq("stands_in_for", standsInFor).select(TOKEN_COLUMNS).maybeSingle();
+  const failed = "The request to the Stand-in could not be sent.";
+  const held = await extend();
+  if (held.error) throw new Error(failed);
+  if (held.data) return held.data;
+  const made = await db().from("tokens").insert({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: metricId, submitter_id: person, stands_in_for: standsInFor, expires_at: expires }).select(TOKEN_COLUMNS).single();
+  if (!made.error) return made.data;
+  // Made by another run in the meantime (unique violation): that one is taken.
+  const theirs = made.error.code === "23505" ? await extend() : null;
+  if (!theirs?.data) throw new Error(failed);
+  return theirs.data;
+}
+
 /** Asks a submitter for a value through their reminder Connection (GLOSSARY: Prompt). Returns false if nobody was asked
  * (no Token, a Feed, a Derived or Archived Metric), else what became of the Prompt, read back after sending.
  * With `queue`, an email is only queued, for the deliveries job to send. */
 export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean }): Promise<false | PromptOutcome> {
   // A Feed is a program (spec 0012): it is never asked, and its form link must never go out in a message.
   if ((await feedIdsAmong([input.submitterId])).size) return false;
-  const [{ data: metricRow }, { data: person }, { data: tokens }] = await Promise.all([
+  const [{ data: metricRow }, { data: person }, { data: tokens, error: unread }] = await Promise.all([
     db().from("metrics").select("id, name, slug, owner_id, period, sources, formula, workspace_id, archived_at, kind, scale").eq("id", input.metricId).single(),
     // A Contact is reached by the details this workspace keeps for them; a member by their own.
     db().from("profiles").select("*").eq("id", input.submitterId).single().then(async (r) => {
@@ -254,6 +271,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   ]);
   // The person's own Token. A Stand-in gets one of their own, marked as standing in: never the submitter's.
   // Asking a stand-in (re)opens their own Token for 14 days; it lapses as soon as they stop being the stand-in.
+  if (unread) throw new Error("The request could not be sent.");
   const expires = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
   // Asked in someone's place: only while they are that person's Stand-in, and by the Stand-in's Token, even when they
   // hold one of their own for the Metric (the answer then records under the right name, spec 0046).
@@ -265,14 +283,9 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
     const standsInFor = input.standingInFor ?? tokens?.find((t) => t.stand_in_id === input.submitterId && !t.stands_in_for)?.submitter_id;
     if (!standsInFor) return false;
     promptStandsInFor = standsInFor;
-    const mine = tokens?.find((t) => t.submitter_id === input.submitterId && t.stands_in_for === standsInFor);
-    if (mine) {
-      await db().from("tokens").update({ expires_at: expires }).eq("id", mine.id);
-      token = mine;
-    } else {
-      const { data: created } = await db().from("tokens").insert({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: input.metricId, submitter_id: input.submitterId, stands_in_for: standsInFor, expires_at: expires }).select("id, code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").single();
-      token = created ?? undefined;
-    }
+    // One Token a Metric, person and whom they stand in for: their own stays their own, and one for each absent person
+    // ends on its own (ticket #3652). A failed write is never passed over: it would read as asked, or as nobody to ask.
+    token = await standInToken(input.metricId, input.submitterId, standsInFor, expires);
   }
   if (!token) return false;
   // The Metric's name is sealed (ticket #248).

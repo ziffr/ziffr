@@ -205,7 +205,9 @@ async function stillMissing(ws: string, asOf: string, like: Asking, have: Set<st
     if (!c.standsInFor && (!own || (away?.length && own.stand_in_id))) continue;
     // Not a figure that has its value by now, nor one whose period is locked or waiting without it (period-still-asked.ts).
     if (!(await periodStillAsked(ws, c.metricId, c.period))) continue;
-    await deliverPrompt({ metricId: c.metricId, submitterId: person, senderId: flow.ownerId, period: c.period, queue: like.queue, note: `Reminder, due ${due}.`, reminder: true, quietly: true, standingInFor: c.standsInFor ?? undefined, into: (a) => out.push(a) });
+    await deliverPrompt({ metricId: c.metricId, submitterId: person, senderId: flow.ownerId, period: c.period, queue: like.queue, note: `Reminder, due ${due}.`, reminder: true, quietly: true, standingInFor: c.standsInFor ?? undefined, into: (a) => out.push(a) })
+      // A figure that cannot be added never loses the message it was to be added to; it is said, not passed over.
+      .catch((e: unknown) => console.error("A figure could not be added to a reminder:", e instanceof Error ? e.message : e));
   }
   return out;
 }

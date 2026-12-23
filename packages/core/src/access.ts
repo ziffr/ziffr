@@ -497,7 +497,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     plan: await (await import("./analyses-plan")).analysesPlanOf(ws),
     ...(goals ? { goals: opts.keepNoteId ? goals : Object.fromEntries(Object.entries(goals).map(([id, g]) => { const rest = { ...g }; delete rest.noteId; return [id, rest]; })) } : {}), // the note id only for what makes a copy (Snapshot, frozen View Link): a page never gets it. lazy: Feature Access reaches the Prompt code, and a static import would load that too early
     // Who submits, only for the Metrics the viewer sees: another Metric's id and its people are not theirs to know, and a Guest sees only themselves.
-    submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => ((acc[t.metric_id] ??= []).push(t.submitter_id), acc), {}),
+    submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => (((acc[t.metric_id] ??= []).includes(t.submitter_id) || acc[t.metric_id].push(t.submitter_id)), acc), {}),
   };
 }
 
