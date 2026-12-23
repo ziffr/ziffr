@@ -179,8 +179,16 @@ describe("stored sums", () => {
     await move("Sweden", "DACH", "2026-04");
     // The move makes what it touches stale at once, and a sum for the earlier tree can no longer be written.
     expect((await april("Nordics"))?.stale).toBe(true);
-    const late = await db().rpc("write_hierarchy_sums", { p_hierarchy: hierarchy, p_version: before, p_number: sales, p_period: APRIL, p_rows: [], p_gone: [items.get("Nordics")], p_keep: [] }).throwOnError();
+    const gone = { p_hierarchy: hierarchy, p_number: sales, p_period: APRIL, p_rows: [], p_gone: [items.get("Nordics")], p_keep: [] };
+    const token = (await db().rpc("claim_hierarchy_sums", { p_workspace: ws.id, p_seconds: 60 }).throwOnError()).data as string;
+    const late = await db().rpc("write_hierarchy_sums", { ...gone, p_version: before, p_token: token }).throwOnError();
     expect(late.data).toBe(false);
+    // No one claims twice, and a run whose claim is not the one held writes nothing.
+    expect((await db().rpc("claim_hierarchy_sums", { p_workspace: ws.id, p_seconds: 60 }).throwOnError()).data).toBeNull();
+    const stale = await db().rpc("write_hierarchy_sums", { ...gone, p_version: await treeVersion(), p_token: crypto.randomUUID() }).throwOnError();
+    expect(stale.data).toBeNull();
+    expect(await april("Nordics")).not.toBeNull();
+    await db().from("hierarchy_sum_runs").delete().eq("workspace_id", ws.id).throwOnError();
     // As the job would have left it, had it written DACH while Sweden was there.
     await db().from("hierarchy_sums").update({ tree_version: await treeVersion() }).eq("number_id", sales).eq("item_id", items.get("DACH")!).eq("period_start", APRIL).throwOnError();
     await move("Sweden", "Nordics", "2026-04");

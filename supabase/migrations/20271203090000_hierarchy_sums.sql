@@ -60,19 +60,22 @@ create index hierarchy_sum_moves_workspace on hierarchy_sum_moves (workspace_id)
 -- Raised by every change of a place, so that a sum is never written for a tree that is gone.
 alter table hierarchies add column if not exists tree_version bigint not null default 0;
 
+-- `token` names the run that holds the claim: a run whose time ran out and was taken over can neither write nor release.
 create table hierarchy_sum_runs (
   workspace_id uuid primary key references workspaces (id) on delete cascade,
+  token uuid not null,
   until timestamptz not null
 );
 
-create function claim_hierarchy_sums(p_workspace uuid, p_seconds integer) returns boolean
+-- The new claim's token, or null when another run holds the Workspace.
+create function claim_hierarchy_sums(p_workspace uuid, p_seconds integer) returns uuid
 language plpgsql security definer set search_path = public as $$
-declare n integer;
+declare t uuid;
 begin
-  insert into hierarchy_sum_runs (workspace_id, until) values (p_workspace, now() + make_interval(secs => p_seconds))
-  on conflict (workspace_id) do update set until = excluded.until where hierarchy_sum_runs.until < now();
-  get diagnostics n = row_count;
-  return n > 0;
+  insert into hierarchy_sum_runs (workspace_id, token, until) values (p_workspace, gen_random_uuid(), now() + make_interval(secs => p_seconds))
+  on conflict (workspace_id) do update set token = excluded.token, until = excluded.until where hierarchy_sum_runs.until < now()
+  returning token into t;
+  return t;
 end;
 $$;
 revoke all on function claim_hierarchy_sums(uuid, integer) from public, anon, authenticated;
@@ -227,16 +230,21 @@ $$;
 create constraint trigger hierarchy_memberships_sum_stale after insert or update or delete on hierarchy_memberships
   deferrable initially deferred for each row execute function stale_sum_places();
 
--- Writes what the job worked out for one number and period, only if the tree is still the one it was worked out in.
+-- Writes what the job worked out for one number and period, only if the tree is still the one it was worked out in
+-- (false otherwise) and the run still holds its claim (null otherwise: a newer run may have written since).
 -- `p_keep` are sums of condensed values whose parts are what they were: they cannot be added up again. They keep
 -- their version, which says when they were last written.
-create function write_hierarchy_sums(p_hierarchy uuid, p_version bigint, p_number uuid, p_period date, p_rows jsonb, p_gone uuid[], p_keep uuid[])
+create function write_hierarchy_sums(p_hierarchy uuid, p_version bigint, p_number uuid, p_period date, p_rows jsonb, p_gone uuid[], p_keep uuid[], p_token uuid)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare
   now_at bigint;
+  ws uuid;
 begin
-  select tree_version into now_at from hierarchies where id = p_hierarchy for share;
+  select tree_version, workspace_id into now_at, ws from hierarchies where id = p_hierarchy for share;
   if now_at is distinct from p_version then return false; end if;
+  -- Held until the writing is committed, so no other run can take the claim over meanwhile.
+  perform 1 from hierarchy_sum_runs where workspace_id = ws and token = p_token for share;
+  if not found then return null; end if;
   insert into hierarchy_sums (workspace_id, item_id, number_id, period_start, value, value_sealed, count_in, count_of, tree_version, stale)
   select x.workspace_id, x.item_id, x.number_id, x.period_start, x.value, x.value_sealed, x.count_in, x.count_of, p_version, false
   from jsonb_to_recordset(p_rows) as x(workspace_id uuid, item_id uuid, number_id uuid, period_start date, value numeric, value_sealed text, count_in int, count_of int)
@@ -247,8 +255,8 @@ begin
   return true;
 end;
 $$;
-revoke all on function write_hierarchy_sums(uuid, bigint, uuid, date, jsonb, uuid[], uuid[]) from public, anon, authenticated;
-grant execute on function write_hierarchy_sums(uuid, bigint, uuid, date, jsonb, uuid[], uuid[]) to service_role;
+revoke all on function write_hierarchy_sums(uuid, bigint, uuid, date, jsonb, uuid[], uuid[], uuid) from public, anon, authenticated;
+grant execute on function write_hierarchy_sums(uuid, bigint, uuid, date, jsonb, uuid[], uuid[], uuid) to service_role;
 
 -- A number that stops being added up, or is removed, loses its sums; one that starts again is worked out from its values.
 create function mark_sum_number() returns trigger

@@ -115,10 +115,11 @@ async function load(ws: string): Promise<Ws> {
   return { id: ws, versions: new Map(versions.map((h) => [h.id, Number(h.tree_version)])), places: byHierarchy, numbers: new Map(numbers.map((n) => [n.id, n])), cells: new Map(cells.map((c) => [cellKey(c.hierarchy_item_id, c.hierarchy_number_id), c.id])) };
 }
 
-/** Changes of the tree become marks: each parent whose places changed, for every period the change covers. */
-async function markMoves(ws: string): Promise<void> {
+/** Changes of the tree become marks: each parent whose places changed, for every period the change covers. Stops at the
+ * deadline and answers false: what is marked is taken off the list, the rest waits for the next run. */
+async function markMoves(ws: string, deadline: number): Promise<boolean> {
   const moves = await all<Move>((a, b) => db().from("hierarchy_sum_moves").select("*").eq("workspace_id", ws).order("stamp").range(a, b));
-  if (!moves.length) return;
+  if (!moves.length) return true;
   // Read after the moves, so every item and number they speak of is in it. No tree is needed here.
   const w = await load(ws);
   const pairs = new Map<string, Move[]>();
@@ -129,6 +130,17 @@ async function markMoves(ws: string): Promise<void> {
   type NewMark = { workspace_id: string; number_id: string; item_id: string; period_start: string; moved: boolean; parts?: boolean };
   const real = new Map<string, NewMark>();
   const same = new Map<string, NewMark>();
+  const done: number[] = [];
+  const flush = async () => {
+    for (const rows of slices([...real.values()])) await db().from("hierarchy_sum_marks").upsert(rows, { onConflict: "number_id,item_id,period_start" }).throwOnError();
+    for (const rows of slices([...same].filter(([key]) => !real.has(key)).map(([, mark]) => mark))) await db().from("hierarchy_sum_marks").upsert(rows, { onConflict: "number_id,item_id,period_start" }).throwOnError();
+    // Only what is still as it was read: a change made meanwhile has a new stamp and stays.
+    for (const stamps of slices(done)) await db().from("hierarchy_sum_moves").delete().eq("workspace_id", w.id).in("stamp", stamps).throwOnError();
+    real.clear();
+    same.clear();
+    done.length = 0;
+  };
+  let left = pairs.size;
   for (const list of pairs.values()) {
     const { hierarchy_id, parent_id, item_id } = list[0];
     const before = list.filter((m) => m.delta < 0);
@@ -150,16 +162,19 @@ async function markMoves(ws: string): Promise<void> {
         else if (list.some((m) => monthChanged([m], [], monthOf(period)))) same.set(key, mark);
       }
     }
+    done.push(...list.map((m) => m.stamp));
+    left -= 1;
+    // At least one is finished in every run, however long it takes.
+    if (left && Date.now() >= deadline) break;
+    if (done.length >= AT_A_TIME) await flush();
   }
-  for (const rows of slices([...real.values()])) await db().from("hierarchy_sum_marks").upsert(rows, { onConflict: "number_id,item_id,period_start" }).throwOnError();
-  for (const rows of slices([...same].filter(([key]) => !real.has(key)).map(([, mark]) => mark))) await db().from("hierarchy_sum_marks").upsert(rows, { onConflict: "number_id,item_id,period_start" }).throwOnError();
-  // Only what is still as it was read: a change made meanwhile has a new stamp and stays.
-  for (const stamps of slices(moves.map((m) => m.stamp))) await db().from("hierarchy_sum_moves").delete().eq("workspace_id", w.id).in("stamp", stamps).throwOnError();
+  await flush();
+  return !left;
 }
 
 /** Works out one number for one period, bottom up. Answers how many sums were written or taken away, or null when the
- * tree changed meanwhile: then nothing is written and the marks stay. */
-async function workOut(w: Ws, numberId: string, period: string, marks: readonly Mark[]): Promise<number | null> {
+ * tree changed meanwhile (then nothing is written and the marks stay), or "lost" when the claim is another run's. */
+async function workOut(w: Ws, numberId: string, period: string, marks: readonly Mark[], claim: string): Promise<number | null | "lost"> {
   const n = w.numbers.get(numberId);
   if (!n || n.rule !== "added_up" || n.removed_at) return 0;
   const tree = treeOf(w.places.get(n.hierarchy_id) ?? [], monthOf(period));
@@ -220,19 +235,20 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
   for (const m of marks) if (m.moved && !tree.children.has(m.item_id) && !gone.includes(m.item_id)) gone.push(m.item_id);
   const { data: written } = await db().rpc("write_hierarchy_sums", {
     p_hierarchy: n.hierarchy_id, p_version: w.versions.get(n.hierarchy_id) ?? 0, p_number: numberId, p_period: period,
-    p_rows: write, p_gone: gone, p_keep: [...skipped].filter((u) => !drop.has(u)),
+    p_rows: write, p_gone: gone, p_keep: [...skipped].filter((u) => !drop.has(u)), p_token: claim,
   }).throwOnError();
+  if (written === null) return "lost";
   return written === true ? write.length + gone.length : null;
 }
 
 /** Works through one Workspace's marks until none are left or the time is up. */
-async function workOff(ws: string, deadline: number): Promise<{ sums: number; left: boolean }> {
+async function workOff(ws: string, claim: string, deadline: number): Promise<{ sums: number; left: boolean }> {
   let sums = 0;
   for (;;) {
     // The order matters. Changes of the tree are turned into marks first, and the tree is read only afterwards: a move
     // made later stays waiting for the next round instead of being taken off the list by a run that never saw it. The
     // marks are read before the cells and numbers, so none of them is newer than what it is worked out from.
-    await markMoves(ws);
+    if (!(await markMoves(ws, deadline))) return { sums, left: true };
     const marks = await all<Mark>((a, b) => db().from("hierarchy_sum_marks").select("number_id, item_id, period_start, moved, parts, stamp").eq("workspace_id", ws).order("stamp").range(a, b));
     if (!marks.length) return { sums, left: false };
     const w = await load(ws);
@@ -244,7 +260,9 @@ async function workOff(ws: string, deadline: number): Promise<{ sums: number; le
       else groups.set(key, [m]);
     }
     for (const list of groups.values()) {
-      const done = await workOut(w, list[0].number_id, list[0].period_start, list);
+      const done = await workOut(w, list[0].number_id, list[0].period_start, list, claim);
+      // Another run has the Workspace now: it works off what is left.
+      if (done === "lost") return { sums, left: true };
       // The tree moved on: read it again.
       if (done === null) break;
       sums += done;
@@ -264,16 +282,18 @@ export async function runHierarchySums(budgetMs = 40_000): Promise<{ ran: boolea
   for (const ws of waiting) {
     if (Date.now() >= deadline) break;
     const claim = await db().rpc("claim_hierarchy_sums", { p_workspace: ws, p_seconds: Math.ceil(budgetMs / 1000) + 120 });
-    if (claim.error || claim.data !== true) continue;
+    const token = claim.data as string | null;
+    if (claim.error || !token) continue;
     try {
-      out.sums += (await workOff(ws, deadline)).sums;
+      out.sums += (await workOff(ws, token, deadline)).sums;
       out.workspaces += 1;
     } catch (e) {
       // The marks stay, so the next run tries again; one Workspace's trouble does not stop the others.
       console.error("Hierarchy sums could not be worked out", e instanceof Error ? e.message : "unknown");
       out.failed += 1;
     } finally {
-      await db().from("hierarchy_sum_runs").delete().eq("workspace_id", ws);
+      // Only its own claim: one taken over meanwhile is another run's to release.
+      await db().from("hierarchy_sum_runs").delete().eq("workspace_id", ws).eq("token", token);
     }
   }
   // False: there was nothing to do, so the clock says nothing.
