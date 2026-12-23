@@ -17,7 +17,7 @@ create table hierarchy_sums (
 create index hierarchy_sums_item on hierarchy_sums (item_id);
 create index hierarchy_sums_workspace on hierarchy_sums (workspace_id);
 
-create sequence hierarchy_sum_stamp;
+create sequence if not exists hierarchy_sum_stamp;
 
 -- "This item's figure for this period changed": work out what stands above it. `moved` is set when the tree itself
 -- changed: the item is then worked out too, and no stored figure of the number is shown meanwhile, because it may hold
@@ -132,8 +132,7 @@ begin
   values (p.workspace_id, p.hierarchy_id, p.item_id, p.parent_id, p.from_month, p.last_month, p_delta)
   on conflict (item_id, parent_id, from_month, last_month)
     do update set delta = hierarchy_sum_moves.delta + p_delta, stamp = nextval('hierarchy_sum_stamp');
-  delete from hierarchy_sum_moves where item_id = p.item_id and parent_id = p.parent_id and from_month = p.from_month
-    and last_month is not distinct from p.last_month and delta = 0;
+  -- A row that nets to zero (moved and moved back) stays: the job may have added up in the tree in between.
 end;
 $$;
 revoke all on function note_sum_move(hierarchy_memberships, integer) from public, anon, authenticated;

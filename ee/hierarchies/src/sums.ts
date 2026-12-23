@@ -25,9 +25,10 @@ export const SUM_PERIODS_MOST = 200;
 export type ItemSum = {
   itemId: string;
   periodStart: string;
-  /** Null while nothing is in, or while it cannot be shown because the tree is being worked out again. */
+  /** Null while nothing is in, and while it is not certain to be up to date (`updating`). */
   value: number | null;
-  countIn: number;
+  /** Null while `updating`. */
+  countIn: number | null;
   countOf: number;
   /** Something below changed and is not worked out yet. */
   updating: boolean;
@@ -113,9 +114,11 @@ async function load(ws: string): Promise<Ws> {
 }
 
 /** Changes of the tree become marks: each parent whose places changed, for every period the change covers. */
-async function markMoves(w: Ws): Promise<void> {
-  const moves = await all<Move>((a, b) => db().from("hierarchy_sum_moves").select("*").eq("workspace_id", w.id).order("stamp").range(a, b));
+async function markMoves(ws: string): Promise<void> {
+  const moves = await all<Move>((a, b) => db().from("hierarchy_sum_moves").select("*").eq("workspace_id", ws).order("stamp").range(a, b));
   if (!moves.length) return;
+  // Read after the moves, so every item and number they speak of is in it. No tree is needed here.
+  const w = await load(ws);
   const pairs = new Map<string, Move[]>();
   for (const m of moves) pairs.set(`${m.parent_id} ${m.item_id}`, [...(pairs.get(`${m.parent_id} ${m.item_id}`) ?? []), m]);
   const periodsOf = new Map<string, string[]>();
@@ -133,8 +136,10 @@ async function markMoves(w: Ws): Promise<void> {
       }
       const cell = w.cells.get(cellKey(item_id, n.id));
       const own = cell === undefined ? [] : (await all<{ period_start: string }>((a, b) => db().from("observations").select("period_start").eq("workspace_id", w.id).eq("metric_id", cell).order("id").range(a, b))).map((r) => r.period_start);
+      // Moved and back again: the job may have added up in between, so its months are worked out all the same.
+      const undone = list.filter((m) => m.delta === 0);
       for (const period of new Set([...stored, ...own])) {
-        if (monthChanged(before, after, monthOf(period))) marks.set(`${n.id} ${parent_id} ${period}`, { workspace_id: w.id, number_id: n.id, item_id: parent_id, period_start: period, moved: true });
+        if (monthChanged(before, after, monthOf(period)) || monthChanged(undone, [], monthOf(period))) marks.set(`${n.id} ${parent_id} ${period}`, { workspace_id: w.id, number_id: n.id, item_id: parent_id, period_start: period, moved: true });
       }
     }
   }
@@ -210,10 +215,13 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
 async function workOff(ws: string, deadline: number): Promise<{ sums: number; left: boolean }> {
   let sums = 0;
   for (;;) {
-    const w = await load(ws);
-    await markMoves(w);
+    // The order matters. Changes of the tree are turned into marks first, and the tree is read only afterwards: a move
+    // made later stays waiting for the next round instead of being taken off the list by a run that never saw it. The
+    // marks are read before the cells and numbers, so none of them is newer than what it is worked out from.
+    await markMoves(ws);
     const marks = await all<Mark>((a, b) => db().from("hierarchy_sum_marks").select("number_id, item_id, period_start, moved, stamp").eq("workspace_id", ws).order("stamp").range(a, b));
     if (!marks.length) return { sums, left: false };
+    const w = await load(ws);
     const groups = new Map<string, Mark[]>();
     for (const m of marks) {
       const key = `${m.number_id} ${m.period_start}`;
@@ -257,13 +265,13 @@ export async function runHierarchySums(budgetMs = 40_000): Promise<{ ran: boolea
 
 // ---- reading ----
 
-/** What is still to do for a number: whether its tree changed, and which items changed in which period. */
+/** What is still to do for a number: whether its tree changed, and which items changed in which period. The moves are
+ * read BEFORE the marks, never beside them: the job writes the marks of a move before it takes the move off the list, so
+ * read in this order one of the two is always seen. */
 async function pending(ws: string, hierarchyId: string, numberId: string, periods: readonly string[]) {
-  const [moves, moved, marks] = await Promise.all([
-    db().from("hierarchy_sum_moves").select("stamp").eq("workspace_id", ws).eq("hierarchy_id", hierarchyId).limit(1).throwOnError(),
-    db().from("hierarchy_sum_marks").select("stamp").eq("workspace_id", ws).eq("number_id", numberId).eq("moved", true).limit(1).throwOnError(),
-    all<Mark>((a, b) => db().from("hierarchy_sum_marks").select("number_id, item_id, period_start, moved, stamp").eq("workspace_id", ws).eq("number_id", numberId).in("period_start", [...periods]).order("stamp").range(a, b)),
-  ]);
+  const moves = await db().from("hierarchy_sum_moves").select("stamp").eq("workspace_id", ws).eq("hierarchy_id", hierarchyId).limit(1).throwOnError();
+  const moved = await db().from("hierarchy_sum_marks").select("stamp").eq("workspace_id", ws).eq("number_id", numberId).eq("moved", true).limit(1).throwOnError();
+  const marks = await all<Mark>((a, b) => db().from("hierarchy_sum_marks").select("number_id, item_id, period_start, moved, stamp").eq("workspace_id", ws).eq("number_id", numberId).in("period_start", [...periods]).order("stamp").range(a, b));
   return { treeChanged: Boolean(moves.data?.length || moved.data?.length), marks };
 }
 
@@ -316,14 +324,16 @@ export async function getSums(actor: Actor, ask: { numberId: string; itemIds: re
   const allowed = wanted.filter((x) => x.parts.every((p) => visible.has(cellOf.get(p) ?? -1)));
   if (!allowed.length) return [];
 
+  // A stored figure is shown only when it is certain: nothing it is added from is waiting to be worked out.
   const sums = new Map<string, Stored>();
   if (!treeChanged) for (const r of (await openRows("hierarchy_sums", ws, rows)) as Stored[]) sums.set(`${r.item_id} ${r.period_start}`, r);
   const stale = new Map<string, Set<string>>();
   return allowed.map(({ itemId, periodStart, parts: below, tree }) => {
     let changed = stale.get(periodStart);
     if (!changed) stale.set(periodStart, (changed = new Set(toWorkOut(tree.parent, before.marks.filter((m) => m.period_start === periodStart)))));
-    const sum = sums.get(`${itemId} ${periodStart}`);
+    const updating = treeChanged || changed.has(itemId);
+    const sum = updating ? undefined : sums.get(`${itemId} ${periodStart}`);
     const shown = typeof sum?.value === "number" ? sum : undefined;
-    return { itemId, periodStart, value: shown?.value ?? null, countIn: shown?.count_in ?? 0, countOf: below.length, updating: treeChanged || changed.has(itemId) };
+    return { itemId, periodStart, value: shown?.value ?? null, countIn: updating ? null : shown?.count_in ?? 0, countOf: below.length, updating };
   });
 }
