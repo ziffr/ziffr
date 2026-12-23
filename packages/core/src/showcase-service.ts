@@ -311,6 +311,12 @@ export async function myPartner(actor: ShowcaseServiceActor): Promise<ShowcasePa
   return asPartner((await gate(actor, "builder", "showcase:read")).partner);
 }
 
+/** Whether the actor is a Showcase Admin of their Partner, for a screen that names their role. It grants nothing: a sign-in link
+ * or a key still does no Admin work (`gate`). Refused as `myPartner` is. */
+export async function holdsPartnerAdminRole(actor: ShowcaseServiceActor): Promise<boolean> {
+  return (await gate(actor, "builder", "showcase:read")).roles.has("admin");
+}
+
 /** Makes the record of a Showcase for the actor's Partner, within its quota. The name is the Partner's own; the id the database
  * sees is made from it by the database. A name the Partner already uses is refused. Builders and Admins. */
 export async function createShowcase(actor: ShowcaseServiceActor, name: string): Promise<ShowcaseRecord> {

@@ -142,8 +142,8 @@ export default async function PartnerScreen({ searchParams }: { searchParams: Pr
           </ul>
         )}
       </Block>
-      <Block title="Showcase Keys" note={page.isAdmin ? "Every Key of this Partner, by its first characters. The secret is shown once, when a Key is made, and nowhere else." : "Your own Keys, by their first characters. The secret is shown once, when a Key is made."}>
-        {page.keys.length === 0 ? <p className="text-sm text-muted-foreground">No Keys yet.</p> : (
+      <Block title="Showcase Keys" note={actor.viaSession ? "Keys are not listed when you came by a sign-in link." : page.isAdmin ? "Every Key of this Partner, by its first characters. The secret is shown once, when a Key is made, and nowhere else." : "Your own Keys, by their first characters. The secret is shown once, when a Key is made."}>
+        {page.keys.length === 0 ? (!actor.viaSession && <p className="text-sm text-muted-foreground">No Keys yet.</p>) : (
           <ul className="space-y-3">
             {page.keys.map((k) => (
               <Item key={k.id} title={`${k.name} (zsk_${k.prefix}…)`} facts={`${k.person}${k.mine ? " (you)" : ""} · ${k.scopes.join(", ")}${k.limited ? " · one Showcase" : ""} · ${k.revoked ? "revoked" : `ends ${day(k.expiresAt)}`} · last used ${day(k.lastUsedAt)}`}>

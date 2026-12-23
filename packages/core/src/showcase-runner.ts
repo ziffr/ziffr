@@ -578,6 +578,10 @@ export async function finishApply(actor: InstallationActor, showcase: string, fi
   // Dashboards of offered widgets last: every Offer to every Workspace exists by now (spec 0100 decision 18).
   for (const { c } of compiled) await placeOfferedWidgets(asOwner(c.slug), c, metricName, ids);
   report.organisationId = organisationId;
+  // Every Workspace stands, so a word the rebuild did not give its person back (the database matches the made-up address) has no
+  // person any more: it dies now, and does not come back if a later file names that address again.
+  const { error: orphaned } = await db().from("showcase_access_words").update({ revoked_at: new Date().toISOString() }).eq("showcase_id", showcase).is("person_id", null).is("revoked_at", null);
+  if (orphaned) throw new Error("The Access Words of the Showcase could not be checked.");
   await recordInstallationEvent(actor.personId, "showcase.applied", showcase);
   // The end of every run: what was built is read back and must equal the file; a difference fails the run.
   report.verified = await verifyLive(showcase, file, ctx);
@@ -632,12 +636,15 @@ export async function teardownSome(actor: InstallationActor, showcase: string, l
  * Showcase's id. Answers how many Workspaces went. Installation Admins only. */
 export async function teardownShowcase(actor: InstallationActor, showcase: string): Promise<{ workspaces: number; organisation: boolean }> {
   const { workspaces, organisation } = await teardownSome(actor, showcase, Number.POSITIVE_INFINITY);
+  // A Showcase taken down for good takes its Access Words with it. A rebuild or reset (`teardownSome`) keeps them.
+  const { error } = await db().from("showcase_access_words").delete().eq("showcase_id", showcase);
+  if (error) throw new Error("The Showcase's Access Words could not be removed.");
   return { workspaces, organisation };
 }
 
 /** Teardown, then apply: ends in the state a first `apply` makes. Installation Admins only. */
 export async function resetShowcase(actor: InstallationActor, showcase: string, file: ExpandedShowcase, ctx: CompileContext): Promise<ApplyReport> {
-  await teardownShowcase(actor, showcase);
+  await teardownSome(actor, showcase, Number.POSITIVE_INFINITY);
   return applyShowcase(actor, showcase, file, ctx);
 }
 
