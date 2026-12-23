@@ -21,6 +21,7 @@ const WORDS: Record<ValueFileRow["outcome"], [string, string]> = {
   kept_beside: ["Kept beside the value there", "Kept beside"],
   locked: ["Locked: sends a Correction", "Correction sent"],
   duplicate: ["Twice in the file", "Twice in the file"],
+  skipped: ["Skipped, it is a total", "Skipped, it was a total"],
   refused: ["Not recorded", "Not recorded"],
 };
 const GOES: ValueFileRow["outcome"][] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked"];
