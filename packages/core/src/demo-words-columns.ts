@@ -59,7 +59,7 @@ export const DEMO_WORDS_COLUMNS: Readonly<Record<string, DemoTableWords>> = {
     other: ["connector", "recipient_id", "sender_id", "kind", "external_ref", "status", "mail_state", "provider_id", "last_error", "reply_token", "unsubscribe_token", "slack_channel", "slack_ts", "whatsapp_message_id", "answer_source", "heads_up_key", "total_rests", "tell_arrivals", "tell_named"],
   },
   versions: { words: ["name", "message", "snapshot"], other: ["object_type", "author_id", "handover_from_person_id", "handover_to_person_id"] },
-  observations: { words: [], other: ["submitter_id", "source", "value_sealed", "original_value_sealed", "submitted_by_name", "entered_by", "entered_by_name"] },
+  observations: { words: [], other: ["submitter_id", "source", "value_sealed", "made_up_mark", "original_value_sealed", "submitted_by_name", "entered_by", "entered_by_name"] },
   observation_history: { words: [], other: ["submitter_id", "source", "change", "value_sealed", "entered_by"] },
   shares: { words: [], other: ["object_type", "user_id", "role"] },
   group_members: { words: [], other: ["user_id"] },

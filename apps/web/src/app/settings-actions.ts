@@ -19,6 +19,8 @@ import * as workspace from "@ziffr/core/workspace-settings";
 import * as organisations from "@ziffr/core/organisations";
 import { offersAreOn, setAcceptsOffers as setAccepts } from "@ziffr/core/accepts-offers";
 import { refuseInDemo } from "@ziffr/core/demo";
+import * as held from "@ziffr/core/held-sending-settings";
+import * as madeUp from "@ziffr/ee-promotion";
 import * as fiscalYear from "@ziffr/core/fiscal-year";
 import * as quiet from "@ziffr/core/quiet-hours";
 import * as limits from "@ziffr/core/limits";
@@ -160,6 +162,57 @@ export async function setAssistantsActAfterYes(on: boolean) {
 /** Sets or clears the current Workspace's Stage (an Owner; the core checks). */
 export async function setWorkspaceStage(stage: string | null) {
   return attempt(async () => { await workspace.setWorkspaceStage(await currentActor(), stage); revalidatePath("/", "layout"); });
+}
+
+/** Turns Hold what goes out on or off (an Owner; turning off needs the confirmation; the core checks). */
+export async function setHoldWhatGoesOut(on: boolean, confirmed = false) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:setHoldWhatGoesOut");
+    await held.setHoldWhatGoesOut(actor, on, { confirmed });
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** What turning the hold off would send again, to show before confirming. */
+export async function whatWouldBeSent() {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:whatWouldBeSent");
+    return held.wouldBeSent(actor);
+  });
+}
+
+/** Picks the testers of a Workspace that holds what goes out. */
+export async function setTesters(testers: string[]) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:setTesters");
+    await held.setTesters(actor, testers);
+    revalidatePath("/settings/workspace");
+  });
+}
+
+/** Fills the chosen Metrics with made-up values. */
+export async function fillMadeUpValues(metricIds: number[]) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:fillMadeUpValues");
+    const made = await madeUp.fillMadeUpValues(actor, metricIds);
+    revalidatePath("/", "layout");
+    return made;
+  });
+}
+
+/** Removes the made-up values of the chosen Metrics. */
+export async function removeMadeUpValues(metricIds?: number[]) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "settings-actions:removeMadeUpValues");
+    const removed = await held.removeMadeUpValues(actor, metricIds);
+    revalidatePath("/", "layout");
+    return removed;
+  });
 }
 
 /** Switches Accepts Offers (spec 0088) on or off for the Workspace; the core allows its Owner only. Switching on is refused while Offers

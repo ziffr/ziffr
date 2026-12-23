@@ -14,6 +14,7 @@
 // Reading (ticket 8): `loadView` and `readViewValues` hand the peers' values, unnamed and unordered, to ee/peer-standing, which works out the
 // reduced result; nothing outside it imports them. At EVERY read the peers are counted afresh from the live Offers (a stored list is only
 // what was asked for at publish time), one per company, and compared with the view's own minimum.
+import { HELD_REFUSED, holdOf } from "./held-sending";
 import { Forbidden, type Actor } from "./actor";
 import { offersAreOn } from "./accepts-offers";
 import { sealedAuditRowIn } from "./audit-log";
@@ -117,6 +118,7 @@ export async function listViews(actor: Actor): Promise<PublishedView[]> {
  * switch on, two Metrics of one company, a Metric the Owner may not read, or fewer companies than the minimum (TOO_FEW_WORDS). */
 export async function publishView(actor: Actor, raw: unknown): Promise<{ id: string }> {
   const fund = await fundOwner(actor);
+  if ((await holdOf(fund.id as string)).on) throw new Forbidden(HELD_REFUSED);
   const input = readViewInput(raw);
   const on = await switchedOn(fund.id as string, input.peers);
   const company = on.find((o) => o.metric_id === input.companyMetricId);
@@ -205,6 +207,9 @@ export async function loadView(actor: Actor, viewId: unknown): Promise<LoadedVie
   const rows = await workspaceRows([v.fund_workspace_id as string, v.company_workspace_id as string]);
   const fund = rows.get(v.fund_workspace_id as string), company = rows.get(v.company_workspace_id as string);
   if (!fund || !company || fund.accepts_offers !== true || !isOrdinaryWorkspace(fund) || !isOrdinaryWorkspace(company) || company.organisation_id === null || company.organisation_id !== fund.organisation_id) return null;
+  // What a fund shows a company goes out of the fund: not while the fund holds what goes out (spec 0136). A held company's
+  // own numbers are kept back by `readOfferedMetrics`.
+  if (audience === "company" && (await holdOf(fund.id as string)).on) return null;
   if (audience === "company") {
     const metrics = await getMetrics(company.id as string);
     if (!(await visibleMetricIds(company.id as string, actor.personId, metrics)).has(v.company_metric_id as number)) return null;
