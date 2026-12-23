@@ -6,16 +6,16 @@ import { useState } from "react";
 import type { FlowNode, MetricFlow } from "@ziffr/core/metric-flow";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { boxText, deeperInputs, drawing, hrefFor, leftWords, listSections, SIZE } from "./where-used-layout";
+import { boxHeight, boxText, deeperInputs, drawing, hrefFor, leftWords, listSections, showsWhole, SIZE } from "./where-used-layout";
 
-function Box({ node, slug, from, className }: { node: FlowNode; slug: string; /** What feeds it, said in the list where no line shows it. */ from?: string[]; className?: string }) {
+function Box({ node, slug, from, className, style }: { style?: React.CSSProperties; node: FlowNode; slug: string; /** What feeds it, said in the list where no line shows it. */ from?: string[]; className?: string }) {
   const { title, detail } = boxText(node);
   const href = node.column === 2 ? null : hrefFor(node, slug);
   const fed = from?.length ? `From: ${from.join(", ")}` : null;
   const body = (
     <>
       <span className={cn("block text-sm font-medium [overflow-wrap:anywhere]", !fed && "line-clamp-2")}>{title}</span>
-      <span className="line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{detail}</span>
+      <span className={cn("text-xs text-muted-foreground [overflow-wrap:anywhere]", showsWhole(node) ? "block" : "line-clamp-1")}>{detail}</span>
       {fed && <span className="block text-xs text-muted-foreground [overflow-wrap:anywhere]">{fed}</span>}
     </>
   );
@@ -26,9 +26,9 @@ function Box({ node, slug, from, className }: { node: FlowNode; slug: string; /*
     className,
   );
   return href ? (
-    <Link href={href} className={cn(box, "hover:border-primary focus-visible:outline-2 focus-visible:outline-ring")} title={`${title}: ${detail}`}>{body}</Link>
+    <Link href={href} style={style} className={cn(box, "hover:border-primary focus-visible:outline-2 focus-visible:outline-ring")} title={`${title}: ${detail}`}>{body}</Link>
   ) : (
-    <div className={box} title={`${title}: ${detail}`}>{body}</div>
+    <div style={style} className={box} title={`${title}: ${detail}`}>{body}</div>
   );
 }
 
@@ -56,7 +56,7 @@ export function WhereUsedChart({ flow, slug }: { flow: MetricFlow; slug: string 
           </g>
           {boxes.map(({ node, x, y, height: h }) => (
             <foreignObject key={node.id} x={x} y={y} width={SIZE.width} height={h}>
-              <Box node={node} slug={slug} className="box-border h-[76px]" />
+              <Box node={node} slug={slug} className="box-border" style={{ height: boxHeight(node) }} />
               {deeper.has(node.id) && <Toggle node={node} opened={open.has(node.id)} onToggle={() => toggle(node.id)} className="px-3" />}
             </foreignObject>
           ))}

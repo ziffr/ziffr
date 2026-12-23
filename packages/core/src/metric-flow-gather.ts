@@ -36,7 +36,7 @@ export type GatheredNode = {
   ref?: number | string;
   /** Calculated steps from the Metric, for Metric boxes. */
   step?: number;
-  /** Who it belongs to, for the things only that person has a box for (Alerts, the Analysis Canvas). */
+  /** Who it belongs to, for the things only that person has a box for (Alerts, the Analysis Canvas, saved analyses). */
   personId?: string;
   /** The widgets of a Dashboard that draw it. */
   widgets?: number[];
@@ -74,6 +74,8 @@ export type WalkLine = { from: string; to: string; offer?: string; home?: true }
 
 type Row = Record<string, unknown>;
 type Read = PromiseLike<{ data: unknown; error: { message: string } | null }>;
+/** The kinds of saved widget that are a saved analysis (what "Keep as widget" and a pinned result save, and the statistical views). */
+const ANALYSIS_TEMPLATES = ["analysis", "forecast", "correlation", "drivers", "matrix"];
 const FAILED = "Where this Metric is used could not be read. Try again in a moment.";
 const ASKING: readonly SourceId[] = ["slack", "mail", "telegram", "teams", "whatsapp"];
 
@@ -95,9 +97,9 @@ async function lineageReader(metricId: number): Promise<LineageReader | null> {
   return { metricId, workspaceId, workspaces: new Set([workspaceId, ...others.map((w) => w.id as string)]) } as unknown as LineageReader;
 }
 
-/** Everything that feeds the Metric and everything that uses it, in its Organisation. Of the Alerts only `personId`'s in the Metric's
- * own Workspace are read: another person's are no part of anyone's chart, not even as a count, and one's own elsewhere would show as a
- * nameless box that says an Offer went there. Null when there is no such Metric. */
+/** Everything that feeds the Metric and everything that uses it, in its Organisation. Of the Alerts and the saved analyses in My Widgets
+ * only `personId`'s in the Metric's own Workspace are read: another person's are no part of anyone's chart, not even as a count, and one's
+ * own elsewhere would show as a nameless box that says an Offer went there. Null when there is no such Metric. */
 export async function gatherFlow(metricId: number, personId?: string): Promise<Gathered | null> {
   const who = await lineageReader(metricId);
   if (!who) return null;
@@ -319,6 +321,16 @@ async function uses(who: LineageReader, personId: string | undefined, chain: { w
       const key = `alert:${a.id}`;
       add({ key, kind: "alert", column: 4, workspaceId: ws, ref: a.id as number, personId: a.person_id as string });
       join(`metric:${a.metric_id}`, key);
+    }
+
+    // A saved analysis in My Widgets (no Dashboard) is one person's own, like an Alert: only theirs, only in this Workspace.
+    const saved = personId && ws === who.workspaceId ? await paged((from, to) => db().from("widgets").select("id, metric_ids, settings").eq("workspace_id", ws).eq("owner_id", personId).eq("saved", true).is("dashboard_id", null).in("template", ANALYSIS_TEMPLATES).order("id").range(from, to)) : [];
+    for (const w of saved) {
+      const hit = widgetMetricIds((w.metric_ids ?? []) as number[], (w.settings ?? {}) as WidgetSettings).filter((id) => wanted.has(id));
+      if (!hit.length) continue;
+      const key = `analysis:${w.id}`;
+      if (!add({ key, kind: "analysis", column: 4, workspaceId: ws, ref: w.id as number, personId })) continue;
+      for (const id of hit) join(`metric:${id}`, key);
     }
 
     const decks = await paged((from, to) => db().from("decks").select("id, document, made").eq("workspace_id", ws).order("id").range(from, to));

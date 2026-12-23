@@ -564,7 +564,7 @@ A message with several numbers asks one question for all of them: reply "1: your
 1. **Where its numbers come from:** how values arrive (people are asked, a Feed, a Connection, an Import, an Access Key, a Workflow) and, for a calculated Metric, the Metrics it is calculated from. **Show its inputs** under one of them goes a step further back.
 2. The Metric itself.
 3. The Metrics calculated from it, up to four steps on.
-4. Where it is shown: Dashboards with the widgets that draw it, analyses, your Alerts and your Analysis Canvas, Heads-ups. Of the Alerts, only your own in this Workspace are there: not other people's, and not yours in another Workspace.
+4. Where it is shown: Dashboards with the widgets that draw it, analyses (pinned ones, and your own saved ones in My Widgets; other people's are not there), your Alerts and your Analysis Canvas, Heads-ups. Of the Alerts, only your own in this Workspace are there: not other people's, and not yours in another Workspace.
 5. Decks that draw it, and Offers to other Workspaces.
 
 Click a box to open it. On a phone the same chart is a list from top to bottom, indented step by step; a box further on says what it is fed by.

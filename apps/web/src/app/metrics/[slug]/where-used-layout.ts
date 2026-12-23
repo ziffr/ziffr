@@ -46,6 +46,28 @@ export function boxText(node: FlowNode): { title: string; detail: string } {
   return { title, detail: [node.hidden ? "Hidden" : "", noun, where, widgets].filter(Boolean).join(" · ") };
 }
 
+/** The lines a text takes at about `wide` characters a line, broken at words as the browser does. */
+function wrapped(text: string, wide: number): number {
+  let lines = 1, used = 0;
+  for (const word of text.split(" ")) {
+    if (used && used + 1 + word.length > wide) { lines++; used = 0; }
+    used += (used ? 1 : 0) + word.length;
+    while (used > wide) { lines++; used -= wide; }
+  }
+  return lines;
+}
+
+/** Whether a box's second line is shown whole, over as many lines as it takes: a grey box, or one of another Workspace. A phone has
+ * no hover to read what is cut off. */
+export const showsWhole = (node: FlowNode) => Boolean(node.unseen || node.elsewhere);
+
+/** A drawn box's height: the usual one, or more where its whole text needs it (20 px a title line, 16 px a detail line, 14 px around). */
+export function boxHeight(node: FlowNode): number {
+  if (!showsWhole(node)) return SIZE.box;
+  const { title, detail } = boxText(node);
+  return Math.max(SIZE.box, Math.min(2, wrapped(title, 20)) * 20 + wrapped(detail, 23) * 16 + 14);
+}
+
 /** What a click opens, or null for a box that opens nothing (every unseen one, and another Workspace's). `slug` is the Metric in the middle. */
 export function hrefFor(node: FlowNode, slug: string): string | null {
   if (node.unseen) return null;
@@ -119,7 +141,8 @@ export function drawing(flow: MetricFlow, open: ReadonlySet<string>): Drawing {
     chain.push(to);
     return chain;
   });
-  const height = (id: string) => (byId.has(id) ? SIZE.box + (deeper.has(id) ? SIZE.toggle : 0) : SIZE.slot);
+  const box = (id: string) => boxHeight(byId.get(id)!);
+  const height = (id: string) => (byId.has(id) ? box(id) + (deeper.has(id) ? SIZE.toggle : 0) : SIZE.slot);
   const at = new Map<string, { x: number; y: number }>();
   let bottom = 0;
   columns.forEach((ids, c) => {
@@ -136,7 +159,7 @@ export function drawing(flow: MetricFlow, open: ReadonlySet<string>): Drawing {
     }
     bottom = Math.max(bottom, y);
   });
-  const middle = (id: string) => at.get(id)!.y + (byId.has(id) ? SIZE.box / 2 : SIZE.slot / 2);
+  const middle = (id: string) => at.get(id)!.y + (byId.has(id) ? box(id) / 2 : SIZE.slot / 2);
   const lines = chains.map((chain, i) => {
     const { from, to } = edges[i];
     let path = `M ${at.get(from)!.x + SIZE.width} ${middle(from)}`;
