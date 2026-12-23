@@ -1,15 +1,16 @@
 // What the screens of Scheduled Exports need before one is saved (GLOSSARY: Scheduled Export; spec 0132, ticket #3520): what can
 // be chosen, about how large a run would be, and whether files may be sent to storage on this Installation.
 // SECURITY: Owners and Admins only, checked first. Only Metrics every Member sees and Offered Metrics whose Offer reaches beyond
-// members are named or counted, the same rule an Export Run applies; anything else is a number without a name. No value is read.
+// members are named or counted, the rule an Export Run applies (givable); anything else is a number without a name. No value is read.
 import { offersAreOn } from "./accepts-offers";
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { count } from "./export-bounds";
+import { givable } from "./export-runs";
 import { EXPORT_VALUE_ROWS } from "./metric-values-export";
 import { MAX_OFFERED_METRICS, readOfferedMetrics } from "./offered-metrics";
 import { assertMayLeave } from "./practice";
-import { assertManagesExports, METRICS_PER_EXPORT, seenByEveryMember } from "./scheduled-exports";
+import { assertManagesExports, METRICS_PER_EXPORT } from "./scheduled-exports";
 import { EXPORT_MAX_MB, exportNumber, exportPushAllowed } from "./scheduled-export-settings";
 import { settingsInEffect } from "./settings-in-effect";
 import { readLinks } from "./tag-rows";
@@ -47,13 +48,13 @@ async function offeredChoices(actor: Actor, only?: number[]): Promise<Map<number
 export async function exportChoices(actor: Actor): Promise<ExportChoices> {
   assertManagesExports(actor);
   const own = await getMetrics(actor.workspaceId);
-  const seen = await seenByEveryMember(actor.workspaceId, own);
+  const { ok } = await givable(actor.workspaceId, own, own.map((m) => m.id));
   const offered = await offeredChoices(actor);
   // Only Tags the person sees through a Metric, so a name never tells that a private Metric exists.
   const tags = await visibleTags(actor);
   return {
     metrics: [
-      ...own.filter((m) => seen.has(m.id)).map((m) => ({ id: m.id, name: m.name, from: null })),
+      ...own.filter((m) => ok.has(m.id)).map((m) => ({ id: m.id, name: m.name, from: null })),
       ...[...offered].map(([id, o]) => ({ id, name: o.name, from: o.from })),
     ].sort((a, b) => (a.from ?? "").localeCompare(b.from ?? "") || a.name.localeCompare(b.name)),
     tags: tags.map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name)),
@@ -71,15 +72,16 @@ export async function estimateExport(actor: Actor, input: { metricIds?: unknown;
   if (tags.size) for (const link of await readLinks(ws)) if (tags.has(link.tag_id)) ids.add(link.metric_id);
   const all: Metric[] = await getMetrics(ws);
   const own = all.filter((m) => ids.has(m.id));
-  const seen = await seenByEveryMember(ws, own);
-  const shown = own.filter((m) => seen.has(m.id));
+  // The rule of an Export Run (givable): a withheld Metric is only counted in leftOut.
+  const { ok, seen } = await givable(ws, all, own.map((m) => m.id));
+  const shown = own.filter((m) => ok.has(m.id));
   const foreign = [...ids].filter((id) => !all.some((m) => m.id === id));
   const offered = foreign.length ? [...(await offeredChoices(actor, foreign)).keys()] : [];
   const recorded = [...shown.filter((m) => !m.formula).map((m) => m.id), ...offered];
   let rows = recorded.length ? (await count("observations", recorded)) + (await count("breakdown_rows", recorded)) : 0;
-  // A calculated Metric has no recorded values: about as many as one of its inputs.
+  // A calculated Metric has no recorded values: about as many as one of its inputs, counting only inputs every Member sees.
   for (const m of shown.filter((m) => m.formula)) {
-    const inputs = withInputs(all, [m.id]).filter((id) => id !== m.id);
+    const inputs = withInputs(all, [m.id]).filter((id) => id !== m.id && seen.has(id));
     if (inputs.length) rows += Math.round((await count("observations", inputs)) / inputs.length);
   }
   const metrics = shown.length + offered.length;

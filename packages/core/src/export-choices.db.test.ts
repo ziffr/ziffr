@@ -2,6 +2,7 @@
 // counted, only for Owners and Admins.
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
+import { createDerivedMetric } from "./derived-metrics";
 import { db } from "./db";
 import { estimateExport, exportChoices, exportScreenRules } from "./export-choices";
 import { workspace } from "./test/db-fixtures";
@@ -12,14 +13,18 @@ afterEach(async () => {
   for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
 }, 120_000);
 
+async function forEveryone(workspaceId: string, metricId: number) {
+  const group = (await must(db().from("groups").select("id").eq("workspace_id", workspaceId).eq("everyone", true).single()))!;
+  await must(db().from("shares").insert({ workspace_id: workspaceId, object_type: "metric", object_id: metricId, group_id: group.id, role: "viewer" }));
+}
+
 async function setup() {
   const w = await workspace(); cleanups.push(w.cleanup);
   const owner = await w.person("owner");
   const shared = await w.metric(owner);
   const hidden = await w.metric(owner);
-  const group = (await must(db().from("groups").select("id").eq("workspace_id", w.id).eq("everyone", true).single()))!;
-  await must(db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: shared.id, group_id: group.id, role: "viewer" }));
-  return { w, a: w.actor(owner), shared, hidden };
+  await forEveryone(w.id, shared.id);
+  return { w, owner, a: w.actor(owner), shared, hidden };
 }
 
 describe("choosing what a Scheduled Export writes", () => {
@@ -30,6 +35,30 @@ describe("choosing what a Scheduled Export writes", () => {
     expect(e).toMatchObject({ metrics: 1, leftOut: 1, rows: 0, tooMuch: false });
     expect(e.bytes).toBeGreaterThan(0);
     expect(await exportScreenRules(a)).toEqual({ push: true, why: null });
+  });
+
+  it("counts no value of a hidden Metric or of a calculated Metric's hidden input", async () => {
+    const { w, a, shared, hidden } = await setup();
+    await w.value(shared.id, "2026-10-01", 1);
+    for (const period of ["2026-09-01", "2026-10-01", "2026-11-01"]) await w.value(hidden.id, period, 2);
+    const derived = await createDerivedMetric(a, { name: "Twice", formula: `{${hidden.slug}} * 2` });
+    await forEveryone(w.id, derived.id);
+    // As a run: the calculated Metric is shared, so it is given out; its hidden input's values are not counted.
+    expect(await estimateExport(a, { metricIds: [shared.id, hidden.id], format: "csv" })).toMatchObject({ metrics: 1, leftOut: 1, rows: 1 });
+    expect(await estimateExport(a, { metricIds: [derived.id], format: "csv" })).toMatchObject({ metrics: 1, leftOut: 0, rows: 0 });
+  });
+
+  it("only counts a withheld calculated Metric as left out", async () => {
+    const { w, owner, a, shared } = await setup();
+    const other = await w.person("member");
+    const source = await w.metric(other, { name: "Source" });
+    await w.value(source.id, "2026-10-01", 4);
+    await w.share(source.id, owner);
+    const derived = await createDerivedMetric(a, { name: "Twice", formula: `{${source.slug}} * 2` });
+    await forEveryone(w.id, derived.id);
+    await w.unshare(source.id, owner);
+    expect((await exportChoices(a)).metrics.map((m) => m.id)).toEqual([shared.id]);
+    expect(await estimateExport(a, { metricIds: [derived.id], format: "csv" })).toMatchObject({ metrics: 0, leftOut: 1, rows: 0 });
   });
 
   it("refuses Members", async () => {
