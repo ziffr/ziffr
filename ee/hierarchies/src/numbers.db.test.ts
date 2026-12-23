@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Actor } from "@ziffr/core/actor";
 import { getShares, visibleMetricIds } from "@ziffr/core/access";
+import { captureValue } from "@ziffr/core/capture";
 import { cellValueHidden } from "@ziffr/core/cell-sight";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { submissionForm } from "@ziffr/core/page-data";
@@ -237,6 +238,32 @@ describe("what a cell gives away", () => {
     expect(said).not.toContain("from ");
     expect((await task()).asker_id).not.toBe(submitter);
     await setMetricWorkflow(owner, cell, null);
+  });
+});
+
+describe("a number others have a part in", () => {
+  const quiet = { notifyCorrection: async () => {}, afterValue: async () => [] };
+
+  it("is not said to a sender without access, by chat or after their own value", async () => {
+    const cell = await cellOf("Nordics");
+    const sender = await ws.person("member");
+    await db().from("metrics").update({ submission_rule: "add", sources: ["slack", "web_form"] }).eq("id", cell).throwOnError();
+    const [code, ownerCode] = [await ws.token(cell, sender), await ws.token(cell, await ws.person("member"))];
+    await submitValue({ source: "web_form", sender: ownerCode, text: "4711" }, quiet);
+    const slug = (await getMetrics(ws.id)).find((m) => m.id === cell)!.slug;
+    const said = await captureValue(ws.actor(sender, "member"), { message: "2", source: "slack", sender: "U9", pick: { metric: slug } }, quiet);
+    expect(said.parts).toMatchObject([{ kind: "recorded", status: "recorded", total: null, detail: "Recorded." }]);
+    expect(JSON.stringify(said)).not.toMatch(/4[,. ']?71[13]/);
+    // The stored sender of the added total is now the blind one: that says nothing about whose number it is.
+    const form = await submissionForm(code);
+    const period = form && "period" in form ? String(form.period) : "";
+    const row = (await getMetrics(ws.id)).find((m) => m.id === cell)!;
+    expect(await cellValueHidden(ws.id, row, sender, period)).toBe(true);
+    // A Correction keeps the original, which may be another's, whatever the rule.
+    await db().from("observations").update({ original_value: 1 }).eq("metric_id", cell).eq("period_start", period).throwOnError();
+    expect(await cellValueHidden(ws.id, { ...row, submission_rule: "overwrite" }, sender, period)).toBe(true);
+    await db().from("observations").update({ original_value: null }).eq("metric_id", cell).eq("period_start", period).throwOnError();
+    await db().from("metrics").update({ submission_rule: "overwrite" }).eq("id", cell).throwOnError();
   });
 });
 
