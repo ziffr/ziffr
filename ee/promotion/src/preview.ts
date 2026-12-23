@@ -144,10 +144,15 @@ const baseKey = (ref: string) => ref.slice(REF.length);
 
 /** Compares the actor's Workspace with the target. `parts`, when given, are the ticked ones, by their ids in the source. */
 export async function previewPromotion(actor: Actor, input: { targetWorkspaceId: string; parts?: PartRef[] }): Promise<PromotionPreview> {
-  return paced(actor, () => preview(actor, input));
+  return paced(actor, async () => (await comparison(actor, input)).view);
 }
 
-async function preview(actor: Actor, input: { targetWorkspaceId: string; parts?: PartRef[] }): Promise<PromotionPreview> {
+/** A preview, the two Workspaces it read, and per source reference the definition's fields that differ. */
+export type Comparison = { view: PromotionPreview; ends: Ends; source: Side; target: Side; differs: Map<string, { key: string; defaultTake: boolean }[]> };
+
+/** The preview with what it was made from, for applying (not exported from the package): the same reading gives the
+ * token and the definitions that are written. */
+export async function comparison(actor: Actor, input: { targetWorkspaceId: string; parts?: PartRef[] }): Promise<Comparison> {
   const ends = await promotionEnds(actor, input.targetWorkspaceId);
   const [source, target, bases, settings] = await Promise.all([readSide(ends.source), readSide(ends.target), readBases(ends.source.workspaceId, ends.target.workspaceId), settingsOf(ends)]);
   const { selected, requiredBy } = closure(source, chosen(source, input.parts));
@@ -160,6 +165,7 @@ async function preview(actor: Actor, input: { targetWorkspaceId: string; parts?:
     return t?.seen && t.metric ? [t.metric] : [];
   }));
   const parts: PreviewPart[] = [];
+  const differs: Comparison["differs"] = new Map();
   for (const [ref, part] of source.parts) {
     if (!part.seen || part.archived) continue;
     const existing = target.parts.get(ref);
@@ -178,6 +184,7 @@ async function preview(actor: Actor, input: { targetWorkspaceId: string; parts?:
       const result = compare(part, existing, bases.last.get(baseKey(ref)), bases.hash, names);
       shown.status = result.status;
       shown.changes = result.changes;
+      differs.set(ref, result.keys.map((key, i) => ({ key, defaultTake: result.changes[i].defaultTake })));
       if (result.changes.length && existing.locked) shown.refusals = [existing.locked];
       if (part.kind === "metric") {
         const risks = await metricRisks(ends.target, part, existing, result.changes.filter((c) => c.changedSide !== "target"), held);
@@ -201,13 +208,14 @@ async function preview(actor: Actor, input: { targetWorkspaceId: string; parts?:
   });
 
   const hidden = (side: Side) => [...side.parts.values()].filter((p) => !p.seen).length;
-  return {
+  const view: PromotionPreview = {
     source: { id: ends.source.workspaceId, name: ends.names.source },
     target: { id: ends.target.workspaceId, name: ends.names.target },
     parts, proposedPairs, noLongerInSource, settings,
     hidden: { source: hidden(source), target: hidden(target) },
     token: fingerprint(source, target, bases, [settings, parts.map((p) => [p.breaking, p.refusals, p.warnings])]),
   };
+  return { view, ends, source, target, differs };
 }
 
 /** Records the named source parts as now promoted into the target; applying calls it once they are written. It is not
