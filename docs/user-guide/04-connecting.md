@@ -98,6 +98,8 @@ A Feed is never sent Prompts. If a Feed's value is missing after the Due Date, t
 
 The **MCP Server** lets an AI assistant read the Metrics you may see, send in values and build dashboards. An assistant on the internet, such as Claude.ai, connects by your Ziffr's address and you approve it ([Connecting an assistant](17-your-settings.md#connecting-an-assistant)); one on your own computer uses an Access Key you create. The assistant sees no more than you allow. What to ask it, and the ready-made requests it offers, are in [Working with an assistant](17-your-settings.md#working-with-an-assistant).
 
+It cannot add people, and says where you do that.
+
 ## How Ziffr reaches people
 
 A **Connection** links Ziffr to an outside service people already use. Through it, Ziffr sends Prompts, reminders, questions, tasks and replies, and brings the answers back.

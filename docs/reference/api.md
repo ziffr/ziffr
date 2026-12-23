@@ -2186,10 +2186,11 @@ Makes a Workflow owned by the key's creator, through the same function as the Wo
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
 | `name` | string, at most 80 characters | yes |  |
-| `due_working_days` | integer, 0 to 30 | no | Default 0: due the day the period ends. |
+| `due_working_days` | integer, 0 to 30 | no | Working days after a period ends. Default: just enough that the Due Date is after the first ask that follows the end. |
 | `lock_summary` | boolean | no |  |
 | `steps` | array of any (at most 32) | no | Default: only the publish step. A publish step is added last if missing. At most 12 steps besides up to 20 checklist items. |
 | `asking` | object or null | no | When it runs on its own. Default: with the Workspace's daily run. |
+| `for_period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | no | The period of the Metrics it is for; only used to choose the default of due_working_days. |
 
 **Answer** (201)
 
