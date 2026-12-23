@@ -24,8 +24,9 @@ export const VALUE_FILE_COLUMNS = ["Item", "Number", "Period", "Value"] as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HIERARCHY_NOT_FOUND = "That Hierarchy was not found.";
 
-/** One row of the file with what it does: `line` as a spreadsheet counts it, the file's own words, and either the
- * outcome of the value or why it is refused. */
+/** One row of the file with what it does: `line` as a spreadsheet counts it, and either the outcome of the value or why
+ * it is refused. The period and value are written as Ziffr writes them, or in the file's own words where the row could
+ * not be read. */
 export type ValueFileRow = {
   line: number;
   item: string;
@@ -136,7 +137,7 @@ const whereToBeNamed = (actor: Actor, detail: string) => {
 };
 
 function report(actor: Actor, resolved: Awaited<ReturnType<typeof resolve>>, pasted: PasteRow[]): ValueFileReport {
-  const done = pasted.map((p): ValueFileRow => ({ ...rowAt(resolved.found, p.place).row, outcome: p.outcome, detail: whereToBeNamed(actor, p.detail), approval: p.approval !== null }));
+  const done = pasted.map((p): ValueFileRow => ({ ...rowAt(resolved.found, p.place).row, period: p.periodLabel ?? rowAt(resolved.found, p.place).row.period, value: p.valueText ?? rowAt(resolved.found, p.place).row.value, outcome: p.outcome, detail: whereToBeNamed(actor, p.detail), approval: p.approval !== null }));
   return {
     rows: [...resolved.refused, ...done].sort((a, b) => a.line - b.line),
     empty: resolved.empty,
