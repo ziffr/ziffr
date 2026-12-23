@@ -1,14 +1,14 @@
 // The drill-down table against the database (GLOSSARY: Hierarchy, Hierarchy Item; spec 0131): one item and the items
 // directly below it, only what the person may see (names, path, children, figures), and no gap on an incomplete sum.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Forbidden, type Actor } from "@ziffr/core/actor";
+import { Forbidden, type Actor, type KeyActor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { submitValue } from "@ziffr/core/submissions";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { createHierarchy, getHierarchy, previewHierarchy } from "./hierarchies";
 import { attachNumber, giveItemAccess } from "./numbers";
 import { runHierarchySums } from "./sums";
-import { getItemTable, hasItemsToOpen, ITEM_NOT_FOUND, itemsToOpen } from "./table";
+import { getItemTable, hasItemsToOpen, ITEM_NOT_FOUND, itemsToOpen, readHierarchiesWithKey, readItemWithKey } from "./table";
 
 type Ws = Awaited<ReturnType<typeof workspace>>;
 let ws: Ws, owner: Actor, lead: Actor, other: Actor, sales: string, hierarchy: string;
@@ -67,6 +67,20 @@ describe("the drill-down table", () => {
     await expect(table(other, "DACH")).rejects.toThrow(ITEM_NOT_FOUND);
     await expect(getItemTable(lead, { itemId: "not-an-id" })).rejects.toThrow(ITEM_NOT_FOUND);
     await expect(table({ ...lead, key: { id: 1 } } as unknown as Actor, "DACH")).rejects.toThrow(Forbidden);
+  });
+
+  it("gives a key what its creator sees, and only with metrics:read", async () => {
+    const key = (who: Actor, scopes: string[]) => ({ ...who, viaKey: true, key: { id: "k", scopes } }) as unknown as KeyActor;
+    const ask = { itemId: items.get("DACH")!, period: MARCH };
+    const t = await readItemWithKey(key(lead, ["metrics:read"]), ask);
+    expect(t).toEqual(await table(lead, "DACH"));
+    expect(t.below.map((r) => r.slug)).toEqual([expect.any(String), expect.any(String)]);
+    expect((await readHierarchiesWithKey(key(lead, ["metrics:read"])))[0].items.map((i) => i.name)).toEqual(["DACH"]);
+    expect(await readHierarchiesWithKey(key(other, ["metrics:read"]))).toEqual([]);
+    await expect(readItemWithKey(key(lead, ["metrics:read"]), { itemId: items.get("Group")! })).rejects.toThrow("That was not found.");
+    await expect(readItemWithKey(key(other, ["metrics:read"]), ask)).rejects.toThrow("That was not found.");
+    await expect(readItemWithKey(key(lead, ["values:submit"]), ask)).rejects.toThrow(Forbidden);
+    await expect(readHierarchiesWithKey(key(lead, []))).rejects.toThrow(Forbidden);
   });
 
   it("starts each person at the highest items they see", async () => {

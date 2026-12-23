@@ -8,4 +8,5 @@ export * from "./tree";
 export * from "./tree-file";
 export * from "./table";
 export * from "./missing";
+export * from "./value-file";
 export * from "./lead";

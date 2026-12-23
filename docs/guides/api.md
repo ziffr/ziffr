@@ -38,6 +38,12 @@ A program that keeps a CRM's or a warehouse's numbers in step with Ziffr should 
 
 Every endpoint, its parameters, answers and errors are in the [API reference](../reference/api.md), generated from the server's own validation. Programs can read the same description as OpenAPI 3.1 at `/api/v1/openapi.json` (no key needed) and generate a client from it in any language.
 
+## Hierarchies
+
+(Business) `GET /api/v1/hierarchies` lists the Hierarchies and items the key's creator may open. `GET /api/v1/hierarchies/items/{itemId}` answers with that item and the items directly below it for one `number` and `period`: the added-up figure, the item's own figure, the target and how many figures are in. Both need `metrics:read` and show exactly what the creator sees in the app; an item they may not see is answered 404.
+
+Each row names the slug of its cell in `metric`. Send a value to it with `POST /api/v1/observations` as for any Metric (the key's creator has to be named under **Who submits** on the cell), or let a [Feed](feeds.md#into-a-hierarchy) do it.
+
 ## Submitting values
 
 ```sh run

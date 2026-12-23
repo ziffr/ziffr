@@ -346,6 +346,12 @@ export async function getSums(actor: Actor, ask: { numberId: string; itemIds: re
   if (!ws || !person || actor.key || actor.viaKey) throw new Forbidden("Sign in to see a Hierarchy.");
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle().throwOnError();
   if (!member || (await personBlockedIn(person, ws))) throw new Forbidden("You are not in this Workspace.");
+  return sumsSeenBy(ws, person, ask);
+}
+
+/** `getSums` for a person already checked to be in the Workspace (by this file or `who`): not for callers outside this
+ * package, which would skip that check. */
+export async function sumsSeenBy(ws: string, person: string, ask: { numberId: string; itemIds: readonly string[]; periodStarts: readonly string[] }): Promise<ItemSum[]> {
   const itemIds = [...new Set(ask.itemIds)].filter((id) => UUID.test(id)).slice(0, 1000);
   const periods = [...new Set(ask.periodStarts)].filter((d) => DAY.test(d) && !Number.isNaN(Date.parse(d))).slice(0, SUM_PERIODS_MOST);
   if (!UUID.test(ask.numberId) || !itemIds.length || !periods.length) return [];
