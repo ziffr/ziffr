@@ -111,7 +111,7 @@ export async function currentForecasts(ws: string, metricIds: number[], window: 
 
 /** A forecast in the shape the series builder reads, marked. Only for series kept apart from the actual ones. */
 export function forecastObservation(f: Forecast): Observation {
-  return { metric_id: f.metricId, period_start: f.period, value: f.value, submitter_id: f.submitterId, source: f.source, created_at: f.createdAt, forecast: true } as Observation;
+  return { metric_id: f.metricId, period_start: f.period, value: f.value, submitter_id: f.submitterId, source: f.source, created_at: f.createdAt, original_value: null, forecast: true } as Observation;
 }
 
 /** A Breakdown as it is kept: only label, value and parent, and no more of them than a forecast holds. */

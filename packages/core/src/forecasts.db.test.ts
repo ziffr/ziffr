@@ -9,7 +9,7 @@ import { heldPeriods } from "./workspace-data";
 import { deleteForecasts, withdrawForecasts } from "./forecast-values";
 import { updateMetricDetails } from "./metrics";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
-import { recordOwnValue } from "./record-own-value";
+import { recordingOffer, recordOwnValue } from "./record-own-value";
 import { decideCorrection, type SubmissionEffects } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
 import { UNDO_REFUSALS, undoValue } from "./undo-value";
@@ -35,6 +35,14 @@ async function setUp() {
 }
 
 describe("forecasts", () => {
+  it("leaves the form on the running period, not on the furthest one ahead", async () => {
+    const { w, ann, m } = await setUp();
+    const offer = (await recordingOffer(w.actor(ann), m.id))!;
+    const ahead = offer.periods.filter((p) => p.label.endsWith("(forecast)"));
+    expect(ahead).toHaveLength(8);
+    expect(offer.current).toBe(offer.periods[ahead.length]!.start);
+  });
+
   it("are no actual value", async () => {
     const { ann, m, record, stored } = await setUp();
     expect(await record(ann, "5")).toMatchObject({ ok: true });

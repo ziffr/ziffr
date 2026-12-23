@@ -50,6 +50,8 @@ export type RecordingOffer = {
   numberStyle: NumberStyle;
   /** The newest period first; `has` is the value it holds now, written the way the Workspace writes values. */
   periods: { start: string; label: string; has: string | null }[];
+  /** The running period: not the first offered where the Metric accepts future periods. */
+  current: string;
   /** The oldest of these periods they were asked for and still owe, where the form starts; null: the current one. */
   asked: string | null;
   /** Whether the form offers a note field (GLOSSARY: Value Note). */
@@ -124,6 +126,7 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
       rule: RULE_LABEL[metric.submission_rule],
       placeholder: metric.unit || (metric.format === "currency" ? "€" : metric.format === "percent" ? "%" : "Value"),
       numberStyle: style,
+      current: periodStart(today, metric.period, ys),
       periods: starts.map((start) => ({ start, label: periodLabel(start, metric.period, ys) + (start > periodStart(today, metric.period, ys) ? " (forecast)" : ""), has: have.has(start) ? formatValue(metric, have.get(start)!, style) : null })),
       asked: asked.get(metric.id) ?? null,
       ...(noteFieldsOn(ws) ? { notes: true } : {}),

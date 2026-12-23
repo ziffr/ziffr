@@ -53,7 +53,7 @@ function PeriodPick({ offer, period, onPick, has }: { offer: RecordingOffer; per
     <label className="block text-sm">
       <span className="mb-1 block font-medium">Period</span>
       <NativeSelect value={period} onChange={(e) => onPick(e.target.value)} className="w-full">
-        {offer.periods.map((p, i) => <option key={p.start} value={p.start}>{p.label}{i === 0 ? ", now" : ""}{p.start === offer.asked ? ", asked for" : ""}</option>)}
+        {offer.periods.map((p) => <option key={p.start} value={p.start}>{p.label}{p.start === offer.current ? ", now" : ""}{p.start === offer.asked ? ", asked for" : ""}</option>)}
       </NativeSelect>
       {has !== null && <span className="mt-1 block text-xs text-muted-foreground">Already has <span className="fig">{has}</span>.</span>}
     </label>
@@ -83,7 +83,7 @@ function CheckInForm({ offer, checkIn }: { offer: RecordingOffer; checkIn: Check
 
 /** What both forms share: the period (the oldest they were asked for and still owe, else the current one), the note, the answer to the last try and the send. */
 function useRecordingForm(offer: RecordingOffer) {
-  const [period, setPeriod] = useState(offer.asked ?? offer.periods[0].start);
+  const [period, setPeriod] = useState(offer.asked ?? offer.current);
   const [note, setNote] = useState("");
   const [answer, setAnswer] = useState<Answer>(null);
   const [pending, start] = useTransition();
