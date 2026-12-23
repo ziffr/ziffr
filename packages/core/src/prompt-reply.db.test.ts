@@ -529,3 +529,17 @@ describe("replies that are not a firm number", () => {
     expect(await s.values()).toEqual([50]);
   });
 });
+
+describe("a reply after the Token is revoked", () => {
+  it("is told nothing of the Metric, in subject or body", async () => {
+    const s = await setup();
+    await db().from("tokens").delete().eq("metric_id", s.m.id);
+    for (const text of ["45", "What was it last month?", "it's 47, not 45"]) {
+      const r = await s.reply(text);
+      expect(r.answers.length).toBeGreaterThan(0);
+      expect(JSON.stringify([r.answers, r.named])).not.toContain("Revenue");
+    }
+    expect((await s.reply("What was it last month?")).answers).toEqual([{ subject: "Your question", text: "Nothing was saved or changed. This request is no longer yours.", invites: false }]);
+    expect(await s.values()).toEqual([]);
+  });
+});

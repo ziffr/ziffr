@@ -358,6 +358,8 @@ const NO_ANSWERS = "I can’t answer questions here";
 
 async function questionReport(r: Run, i: number): Promise<PromptReplyReport> {
   const f = r.figures[i];
+  // Someone no longer asked is told nothing about the Metric, not even its name.
+  if (f.closedWhy === NOT_ASKED) return { outcome: "refused", subject: "Your question", text: "Nothing was saved or changed. This request is no longer yours.", changes: false };
   const name = f.metric ? f.metric.name : "the Metric";
   return { outcome: "refused", subject: "Your question", text: `Nothing was saved or changed: ${NO_ANSWERS}. Open ${name} in Ziffr to see its values and what it counts, or ask a colleague. To give a value, send the number alone.`, invites: true, changes: false };
 }
@@ -604,9 +606,10 @@ export async function takeEntries(d: PromptDelivery, entries: readonly ReplyEntr
   return { outcome: recorded ? "recorded" : noted ? "noted" : "refused", subject: "Your values", bare: true, changes: recorded || noted, text: [lines.join("\n"), ...(ask ? [ask.text] : [])].join("\n\n"), ...(ask ? { asked: ask.asked } : {}) };
 }
 
-/** The Metric and Period each figure of a message asks for, numbered where there are several. */
+/** The Metric and Period each figure of a message still asks this person for, numbered where there are several.
+ * A figure no longer asked of them is left out, so no mail names it. */
 async function askedFor(d: PromptDelivery, source: ReplyFrom["source"]): Promise<string[]> {
-  const figures = (await figuresFor(d, source))?.filter((f) => f.metric && f.prompt) ?? [];
+  const figures = (await figuresFor(d, source))?.filter((f) => f.metric && f.prompt && f.closedWhy !== NOT_ASKED) ?? [];
   return Promise.all(figures.map(async (f) => `${d.combined ? `${f.position}. ` : ""}${await labelOf({ d }, f)}`));
 }
 
