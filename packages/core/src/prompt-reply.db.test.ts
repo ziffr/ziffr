@@ -118,11 +118,13 @@ describe("a later reply", () => {
     expect(await s.notes()).toEqual([]);
   });
 
-  it("is the note for any other words, with no email back; a second one takes its place and says so", async () => {
+  it("is the note for any other words and quotes it back; a second one takes its place and says so", async () => {
     const s = await sent();
-    expect(await s.reply("The big deal moved to next month.")).toMatchObject({ outcome: "noted", answers: [] });
+    const first = await s.reply("The big deal moved to next month.");
+    expect(first).toMatchObject({ outcome: "noted", answers: [{ subject: "Your note", text: "Saved as your note: “The big deal moved to next month.”", invites: false }] });
+    expect(first.named).toEqual([{ subject: expect.stringMatching(/^Your note: Revenue, \w+ \d{4}$/), about: expect.stringMatching(/^Revenue, /) }]);
     expect(await s.notes()).toEqual(["The big deal moved to next month."]);
-    expect((await s.reply("It moved to January.")).outcome).toBe("noted");
+    expect((await s.reply("It moved to January.")).said).toBe("Saved as your note, in place of your earlier one: “It moved to January.”");
     expect(await s.notes()).toEqual(["It moved to January."]);
     expect((await s.history()).map((e) => [e.kind, e.words])).toEqual([["written", "The big deal moved to next month."], ["corrected", "It moved to January."]]);
     expect(await s.values()).toEqual([45]);
@@ -267,7 +269,7 @@ describe("the offer", () => {
   it("takes the place of a note written in the app, which the history keeps", async () => {
     const s = await sent();
     await writeValueNote(s.w.actor(s.ann, "member"), { metricId: s.m.id, period: NOW, words: "From the app" });
-    expect((await s.reply("From the email")).said).toBe("");
+    expect((await s.reply("From the email")).said).toBe("Saved as your note, in place of your earlier one: “From the email”.");
     expect(await s.notes()).toEqual(["From the email"]);
   });
 });

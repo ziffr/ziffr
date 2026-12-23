@@ -104,7 +104,7 @@ describe("the question in a reply's confirmation", () => {
     const first = await s.reply("45");
     expect(first.said).toEqual([{ text: expect.stringContaining(`${QUESTION} Reply with a few words, or leave it. Everyone who sees this Metric can read them.`), invites: true, ask: true }]);
     expect(await deliveriesOf(s.w.id)).toBe(before);
-    expect(await s.reply("Two orders slipped.")).toMatchObject({ outcome: "noted", said: [] });
+    expect(await s.reply("Two orders slipped.")).toMatchObject({ outcome: "noted", said: [{ text: expect.stringContaining("Saved as your note: “Two orders slipped.”"), invites: false }] });
     expect(await s.notes()).toEqual(["Two orders slipped."]);
     const again = await s.reply("47");
     expect(again.said).toEqual([expect.objectContaining({ ask: false, invites: false })]);
@@ -174,7 +174,7 @@ describe("the question in a reply's confirmation", () => {
     const r = await s.reply("45");
     expect(r.words).toContain("proposed correction");
     expect(r.words).toContain(QUESTION);
-    expect((await s.reply("Late invoice.")).words).toBe("");
+    expect((await s.reply("Late invoice.")).words).toContain("Saved as your note: “Late invoice.”");
     expect(await s.reply("A very late invoice.")).toMatchObject({ outcome: "noted" });
     expect(await s.notes()).toEqual([]);
     const [message] = await rowsOf("thread_messages", { workspace_id: s.w.id, correction_status: "proposed" });

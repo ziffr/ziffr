@@ -82,8 +82,6 @@ type PromptReplyReport = {
   bare?: boolean;
   /** The words ask for a further reply, so an email carrying them needs a reply address. */
   invites?: boolean;
-  /** A saved note with nothing else to say: no email goes back. */
-  noEmail?: boolean;
   /** Whether acting on the reply changes anything. */
   changes: boolean;
   /** The change a note offers, for a Held Reply's button: what to send back, and its words. */
@@ -333,14 +331,14 @@ async function noteReport(r: Run, i: number, reading: Extract<ReplyReading, { ki
   const saved = await saveNote(r, f, note);
   const lines = [noteWords(r, f, note, saved)];
   const report: Omit<PromptReplyReport, "text"> = { outcome: saved.saved ? "noted" : "refused", subject: saved.saved ? "Your note" : "Not recorded", bare: saved.saved, changes: saved.saved };
-  const quiet = saved.saved && !reading.holdsNumber && !note.cut && !f.held!.replaced;
   // No offer from words that were cut (the number may be cut too), filed under a value that is no longer there, or
   // travelling with a proposal.
   const offer = saved.saved && !note.cut && !f.held!.replaced && !f.held!.proposal ? reading.offer : null;
   const choice = r.mode.dry ? null : r.mode.offers;
   const prefix = await figurePrefix(r, f);
+  // An email is headed with the Metric and period the note is about.
+  if (saved.saved) report.focus = f.position;
   if (offer && saved.saved) {
-    report.focus = f.position;
     const words = offerWords(r, f, offer);
     // What a Held Reply's button sends back: it takes only the very change its page showed, how it is made included.
     const take = `${f.position}:${offer.how}:${offer.value}`;
@@ -361,7 +359,7 @@ async function noteReport(r: Run, i: number, reading: Extract<ReplyReading, { ki
     report.invites = true;
   }
   if (saved.saved && !r.mode.dry) await closeQuestions(r.d.workspace_id, r.d.id, [f.prompt!.id]);
-  return { ...report, text: `${prefix}${lines.join(" ")}`, noEmail: quiet };
+  return { ...report, text: `${prefix}${lines.join(" ")}` };
 }
 
 /** What a reply that asked something is told: Ziffr answers no questions, and nothing is taken from one. */
@@ -413,7 +411,6 @@ async function valuesReport(r: Run, reading: Extract<ReplyReading, { kind: "valu
   let recorded = false;
   let proposed = false;
   let noted = false;
-  let quiet = reading.values.length === 0 && reading.unread.length === 0 && reading.closed.length === 0 && !reading.skipped?.length && reading.notes.length > 0;
   let invites = false;
   const without: WithoutNote[] = [];
   const noteFields: NoteField[] = [];
@@ -442,7 +439,6 @@ async function valuesReport(r: Run, reading: Extract<ReplyReading, { kind: "valu
     const f = r.figures[n.figure];
     const saved = await saveNote(r, f, n.note);
     noted ||= saved.saved;
-    quiet &&= saved.saved && !n.holdsNumber && !n.note.cut && !f.held!.replaced;
     const alone = n.holdsNumber && saved.saved && !r.mode.dry;
     invites ||= alone;
     if (saved.saved && !r.mode.dry) await closeQuestions(r.d.workspace_id, r.d.id, [f.prompt!.id]);
@@ -470,13 +466,12 @@ async function valuesReport(r: Run, reading: Extract<ReplyReading, { kind: "valu
   }
   if (reading.values.some((v) => v.asked)) {
     text.push(`${NO_ANSWERS}, so your question was not saved.`);
-    quiet = false;
   }
   const outcome = recorded ? "recorded" : noted ? "noted" : "refused";
   const ask = await question(r, without);
   return {
     outcome, subject: recorded ? "Recorded" : noted && !reading.unread.length ? "Your note" : "Not recorded", bare: outcome === "noted",
-    text: [text.join(r.combined ? "\n" : " "), ...(ask ? [ask.text] : [])].join("\n\n"), invites: invites || Boolean(ask) || reading.unread.length > 0, noEmail: quiet, changes: recorded || proposed || noted,
+    text: [text.join(r.combined ? "\n" : " "), ...(ask ? [ask.text] : [])].join("\n\n"), invites: invites || Boolean(ask) || reading.unread.length > 0, changes: recorded || proposed || noted,
     ...(ask ? { asked: ask.asked } : {}), ...(noteFields.length ? { noteFields } : {}),
   };
 }

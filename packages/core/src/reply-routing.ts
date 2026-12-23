@@ -85,8 +85,8 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
     const done = await takePromptReply(d, text, via, { submission, offers, ask: !via.onPage && via.source !== "teams", typed: via.notes });
     // A message with several figures counts as answered once each is in, which closing its Prompts sees to.
     if (done.outcome === "recorded" && !d.combined) await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
-    // The person learns what became of their reply. A saved note with nothing else to say sends no email back.
-    if (done.text && !(via.source === "mail" && done.noEmail && !via.onPage)) {
+    // The person learns what became of their reply. A saved note is confirmed too, by email as in a chat.
+    if (done.text) {
       const sent = await via.answer(done.subject, done.text, done.link, { bare: done.bare, invites: done.invites, ask: Boolean(done.asked), offerTag: done.offerTag });
       if (done.offered && typeof sent === "number") await offerAnsweredAs(d.workspace_id, d.id, sent);
       if (done.asked && sent !== undefined && sent !== null) await questionsSentAs(d.workspace_id, d.id, done.asked, String(sent));
