@@ -14,7 +14,9 @@ export async function assertPeriodTaken(ws: string, metricId: number, period: st
   if (error) throw new Error("The period could not be checked. Try again in a moment.");
   if (!m) return;
   const span = m.period as Span;
-  const current = periodStart(await workspaceToday(ws), span, await yearStartFor(ws, span));
-  if (period <= latestPeriodTaken({ period: span, accepts_future: m.accepts_future === true }, current)) return;
+  const yearStart = await yearStartFor(ws, span);
+  const current = periodStart(await workspaceToday(ws), span, yearStart);
+  // A caller may name any day of a period: today belongs to the running one, though it is later than its first day.
+  if (periodStart(period, span, yearStart) <= latestPeriodTaken({ period: span, accepts_future: m.accepts_future === true }, current)) return;
   throw new Error(m.accepts_future ? `A value can be given at most ${FORECAST_PERIODS} ${span}s ahead.` : "This period has not begun yet.");
 }
