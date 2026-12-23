@@ -120,14 +120,28 @@ For salespeople with Metrics of their own, fill in the node **Owners**: one line
 
 ## Set up
 
-1. In Attio, make an **API key** (Workspace settings, Developers) with the scopes **Read** for records (`record_permission:read`) and the object configuration (`object_configuration:read`), and nothing else.
-2. The part in Ziffr: make a [Feed](../guides/feeds.md) (Settings, Feeds) and keep its way of updating on **State** (the default for a new Feed), make a Feed Key, and add the Feed under **Who submits** on each Metric. The Metrics must be **quarterly**, the two **this year** ones **yearly**, with the **unit** of your home currency, and the Metric's in-period aggregation **Last**, so that a newer figure replaces an older one. Salespeople's Metrics the same.
-3. In n8n, import `attio-forecast-feed.json` (**Workflows → Import from file**), or get it from Ziffr with your address, the Feed's schedule and the credential slot in it (**Fill from n8n**).
-4. **Settings** node: your Ziffr address, `homeCurrency`, your time zone, `closeDateAttribute` if you have one, the attributes of your deals (`commitAttribute`, `worstAttribute`, `bestAttribute`, and `valueAttribute` if it is not `value`) and the slugs of the Metrics you want to fill. Check each Metric's address in Ziffr. Leave a figure's slug as it came to skip it, or give the Metric its figure in Ziffr instead (see [Which Metric is which figure](#which-metric-is-which-figure)).
-5. **Stages** node: your won, lost and open stage titles, as above.
-   If you want the low case, high case and commit view, make the Derived Metrics in Ziffr (see [The figures](#the-figures)).
-6. In n8n add a **Header Auth** credential named `Attio API Key` (name `Authorization`, value `Bearer ` and your key) and choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**, and add the one named `Ziffr Feed Key` on **Send to Ziffr**.
-7. Press **Execute workflow** once to try it, then activate it. To run at another hour than 6 (UTC), change it in the node **Every day at 6**.
+<!-- steps:start n8n/attio-forecast (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
+
+1. In Attio make an **API key** (Workspace settings, Developers) with the scopes **Read** for records (`record_permission:read`) and the object configuration (`object_configuration:read`), and nothing else.
+2. In Ziffr the Feed must stay on **State** (the default for a new Feed): Ziffr then keeps the newest figures.
+3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once, and it is never in the file.
+4. Make sure the Metrics are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**. your Feed is already a Submitter of them if you got this file from Ziffr; if you took it from the docs, add the Feed under **Who submits** on each Metric.
+5. In n8n choose **Workflows, Import from file** and pick `attio-forecast-feed.json`.
+6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), `homeCurrency`, your time zone, `closeDateAttribute` if you have one, and the attributes of your deals that hold the commit flag and the worst and best case.
+7. Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.
+8. In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.
+9. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only.
+10. In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.
+11. Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.
+
+On the first run, watch for:
+
+- The run ends green and **Send to Ziffr** shows one result for each figure.
+- Compare the pipeline and closed figures in Ziffr with Attio's own report. A difference usually means a different time zone, currency or the stages you named.
+- If the run stops with a list of stages, a stage title in **Stages** is not one Attio has: copy the titles from that list.
+- A deal with a value but no currency code stops the run, and so does a currency the exchange rate service has no rate for. Nothing is sent then.
+
+<!-- steps:end -->
 
 ## Near-time updates
 

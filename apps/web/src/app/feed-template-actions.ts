@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { SITE_URL } from "@/lib/sign-in";
+import { mailTemplateSteps } from "@ziffr/core/template-steps-mail";
 import { automationTemplateFor, zapierBlocksFor, type TemplateTool } from "@ziffr/core/feed-template-download";
 
 type Choice = { metrics: number[]; feedId: string | null; newFeedName: string; makeKey: boolean };
@@ -44,5 +45,19 @@ export async function makeZapierBlocks(input: Choice) {
     const r = await zapierBlocksFor(await currentActor(), SITE_URL, chosen);
     revalidate();
     return r;
+  });
+}
+
+/** Emails the steps of a template to the signed-in person's own address (never one from the browser); no key is in it. The core limits it to a few an hour. */
+export async function emailTemplateSteps(input: { tool: string; template: string; metrics: number[]; feedId: string }) {
+  return attempt(async () => {
+    const tool = String(input?.tool);
+    await mailTemplateSteps(await currentActor(), SITE_URL, {
+      tool: tool as "n8n" | "make" | "zapier",
+      template: String(input?.template ?? ""),
+      metrics: Array.isArray(input?.metrics) ? input.metrics.map(Number) : [],
+      feedId: String(input?.feedId ?? ""),
+    });
+    return { sent: true as const };
   });
 }

@@ -316,6 +316,7 @@ const CASES: Record<string, Case> = {
   "feed-actions:revokeFeedKey": { blocked: () => [1] },
   "feed-actions:addFeedToMetric": { nothing: "the demo has no Feeds", blocked: (i) => [i.metric, "feed-x"] },
   "feed-template-actions:makeZapierBlocks": { nothing: "the demo has no Feeds", blocked: (i) => [{ metrics: [i.metric], feedId: null, newFeedName: "x", makeKey: false }] },
+  "feed-template-actions:emailTemplateSteps": { nothing: "the demo has no Feeds", blocked: (i) => [{ tool: "n8n", template: "google-sheets", metrics: [i.metric], feedId: "feed-x" }] },
   "feed-template-actions:downloadFeedTemplate": { nothing: "the demo has no Feeds", blocked: (i) => [{ template: "google-sheets", metrics: [i.metric], feedId: null, newFeedName: "x", makeKey: false }] },
   "feed-actions:removeFeedFromMetric": { nothing: "the demo has no Feeds", blocked: (i) => [i.metric, "feed-x"] },
   "feed-actions:setFeedFigure": { nothing: "the demo has no Feeds", blocked: (i) => [i.metric, "feed-x", "stage=won"] },

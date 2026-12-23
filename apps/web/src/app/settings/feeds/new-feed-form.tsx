@@ -21,6 +21,8 @@ import { createFeedWithSetup } from "@/app/feed-actions";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 import type { FeedSchedule } from "@ziffr/core/feed-schedule-rules";
 import type { FeedSetupResult } from "@ziffr/core/feed-setup";
+import type { TemplateSteps } from "@ziffr/core/template-steps";
+import { TemplateNextSteps, type StepsFor } from "@/components/template-next-steps";
 
 /** What sends the numbers: an automation tool has a schedule and files to download; a program of one's own or another Feed kit has neither. */
 export type FeedKind = "tool" | "program";
@@ -105,6 +107,8 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [expires, setExpires] = useState(inDays(90));
   const [result, setResult] = useState<{ made: FeedSetupResult; kind: FeedKind } | null>(null);
   const [downloaded, setDownloaded] = useState<string | null>(null);
+  // What to do next with the file just downloaded, and what the "Email me these steps" button needs; they hold no key.
+  const [steps, setSteps] = useState<{ next: TemplateSteps; mail: StepsFor } | null>(null);
   const ids = Object.keys(ticked).map(Number);
   const schedule = scheduleOf(sched);
   const blocker = !name.trim() ? "Name the Feed." : kind === "tool" && !schedule ? "Finish how often it runs." : makeKey && !keyName.trim() ? "Name the key." : null;
@@ -126,9 +130,10 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const download = (template: string, tool: "n8n" | "make") => start(async () => {
     if (!result) return;
     try {
-      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false })) as { fileName: string; workflow: string };
+      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false })) as { fileName: string; workflow: string; next: TemplateSteps };
       save(r.fileName, r.workflow, "application/json");
       setDownloaded(r.fileName);
+      setSteps({ next: r.next, mail: { tool, template, metrics: result.made.metricIds, feedId: result.made.feedId } });
     } catch (err) { toast.error("Nothing was made", { description: shown(err) }); }
   });
 
@@ -162,7 +167,8 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
                 ))}
               </ul>
             )}
-            {downloaded && <p role="status" className="text-muted-foreground">Downloaded <code>{downloaded}</code>. Import it in your tool, then follow the steps in its Start here note.</p>}
+            {downloaded && <p role="status" className="text-muted-foreground">Downloaded <code>{downloaded}</code>. Import it in your tool, then follow the steps in its Start here note, or these.</p>}
+            {steps && <TemplateNextSteps next={steps.next} mail={steps.mail} />}
             <p className="text-muted-foreground">Zapier takes text to copy instead of a file: <Link className="underline underline-offset-4" href={`/connectors/coming-in/send?feed=${encodeURIComponent(made.feedId)}`}>open Templates for this Feed</Link>.</p>
           </div>
         ) : (

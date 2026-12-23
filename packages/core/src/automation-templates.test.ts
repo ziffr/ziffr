@@ -17,7 +17,9 @@ const load = (file: string) => JSON.parse(readFileSync(new URL(file, dir), "utf8
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, dir), "utf8"));
 /** A fixture whose linked external tasks belong to `system` (the fixtures link microsoft-todo). */
 const linkedTo = (name: string, system: string, id?: string) => { const f = fixture(name); f.data.external_ids = f.data.external_ids.map((e: Param) => ({ ...e, system, ...(id !== undefined ? { external_id: id } : {}) })); return f; };
-const files = readdirSync(dir).filter((f) => f.endsWith(".json"));
+/** The steps file (spec 0043) is written by hand and is no template: the generator does not make it. */
+const STEPS_FILE = "template-steps.json";
+const files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== STEPS_FILE);
 /** The bridges between a Webhook and a task system (spec 0034); the Feed templates (spec 0043) have their own checks below. */
 const bridges = files.filter((f) => /-(from|to)-ziffr\.json$/.test(f));
 const feedFiles = files.filter((f) => f.endsWith("-feed.json"));
