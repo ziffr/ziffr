@@ -1526,10 +1526,11 @@ export const HeadsUpList = z.object({
 
 /** A box of Where used (spec 0120). One the key may not read is `unseen`: a kind and a count, no name, id or link. */
 const MetricFlowNode = z.object({
-  id: z.string(), kind: z.enum(["metric", "asked", "connection", "feed", "import", "access-key", "workflow", "dashboard", "analysis", "analysis-canvas", "alert", "heads-up", "deck", "offer"]),
+  id: z.string(), kind: z.enum(["metric", "asked", "connection", "feed", "import", "access-key", "workflow", "dashboard", "analysis", "analysis-canvas", "alert", "heads-up", "deck", "offer", "hierarchy", "added-up", "item-below"]),
   column: z.number().int().min(1).max(5), step: z.number().int().optional(), count: z.number().int(), unseen: z.literal(true).optional(), elsewhere: z.literal(true).optional(),
   workspaceName: z.string().optional(), name: z.string().optional(), link: z.object({ id: z.union([z.number(), z.string()]), slug: z.string().optional() }).optional(),
   hidden: z.literal(true).optional(), widgets: z.array(z.string()).optional(),
+  note: z.string().describe("Where it stands in a Hierarchy. For the Hierarchy kinds, link.id is the Hierarchy Item and link.slug the Hierarchy Number.").optional(),
 });
 
 /** Where a Metric's numbers come from and everything that uses it. */
