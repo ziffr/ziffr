@@ -36,13 +36,17 @@ Format `ziffr.setup/1`, JSON, at most 1 MiB. A JSON Schema is published under `d
   },
   "groups": [{ "name": "Site managers", "people": ["maria", "ben"] }],
   "history": [{ "metric": "visits", "line": "Berlin", "period": "2026-11-30", "value": 412 }],
-  "shares": [{ "metric": "visits", "with": "Site managers", "as": "viewer" }]
+  "shares": [{ "metric": "visits", "with": "Site managers", "as": "viewer" }],
+  "workflows": [{ "workflow": "approved", "metrics": ["revenue"] }],
+  "dashboards": [{ "template": "Site overview", "fills": [["visits"]], "theme": "Company" }]
 }
 ```
 
 - **Keys.** People have a `key` of their own. Metrics, dashboards and Workflows are named by their key in the Kit, or by slug or id when they exist already.
 - **Kit.** Either `{ "file": ... }`, a Starter Kit of the person's own, or `{ "ref": ... }`, one that Ziffr includes, the Marketplace offers or the Workspace has installed (`PackStartRef`). One Kit per file.
 - **Choices** follow spec 0068's `StartChoices`: who holds each Position (`who`), the lines of each Repeat, who provides numbers (`providers`), numbers asked at set-up, typed or from a system. Where `StartChoices` takes a person, the file takes a key from `people`, or `"me"`.
+- **Which Workflow takes which Metric.** `workflows` names, for a Workflow of the Kit, the Kit's Metrics it takes; a Metric of a Repeat means all its lines. A Metric is named at most once, and only for a Workflow of its own Repeat. A Metric named nowhere goes to the first Workflow of its scope that has no entry here; if there is none, `check_setup` reports it. The run makes every Workflow that takes a Metric, not only the first one. The Kit format does not change.
+- **Dashboards from a template.** `dashboards` makes a dashboard from a Dashboard Template the person may use (`template`, by id or name), one entry of `fills` per Slot in order, with an optional `name` and `theme` (a Theme of the Workspace or one the Kit brings). A template or Theme the person may not see answers like a missing one. Changing the Theme of an existing dashboard is not part of the file.
 - **Existing things.** A Metric with the same name as one in the Kit is reported by `check_setup`. The file then says `"use": "<slug>"` or `"make": true`. Ziffr never guesses.
 - **Numbers.** Only values the person gave. An empty period is left out, never filled.
 - **Requirements** may travel along as `brief`: numbered sentences and open questions. Ziffr stores them with the set-up and does nothing with them, so a later session knows what was meant.
@@ -78,7 +82,9 @@ This table covers every part of a set-up. A part that is not in the file says wh
 | Targets per period | `targets` | yes | `saveSeriesRows` |
 | Forecasts | `projections` | yes | `saveSeriesRows` |
 | Past values, first value, Breakdowns | `history` | yes | the table submission |
+| Which Workflow takes which Metric | `workflows` | yes, approvals as below | Starter Kit set-up, made to use every Workflow named |
 | Dashboards, decks, widgets, View Designs, Analysis Recipes | `kit` | yes | Starter Kit set-up and installing |
+| A dashboard from an existing Dashboard Template, with its Theme | `dashboards` | yes | `createDashboardFromTemplate`, `setDashboardTheme` |
 | Theme and logo | `kit` | no | installing; Owners only |
 | Home dashboard and pinned Metrics of the person setting up | `home` | yes | their own settings |
 | Alerts for the person setting up | `alerts` | yes | `createAlert` |
@@ -179,7 +185,7 @@ The work on `create_metric` and `set_submitters` starts after pull request #3593
 
 ## Running it
 
-Order: check everything; settings; install the Kit; add Contacts; set up in steps of 20 Metrics; extra Metrics; Groups and Stand-ins; schedules; targets and past values; decks; shares; invitations; first requests. Past values come before anything asks, so nobody is asked for a period that is filled.
+Order: check everything; settings; install the Kit; add Contacts; set up in steps of 20 Metrics; extra Metrics; dashboards from templates; Groups and Stand-ins; schedules; targets and past values; decks; shares; invitations; first requests. Past values come before anything asks, so nobody is asked for a period that is filled.
 
 - The run happens in Ziffr, not in the assistant's calls: confirming starts it and `get_setup` reports it.
 - A failure stops the run and says what was made. A confirm id works once, so resuming is a new proposal for the set-up, `propose_setup({ setup })`, that holds only what is missing, as spec 0068 makes only what is missing.
@@ -201,9 +207,9 @@ Core functions take the Actor first and each gets a database test. `POST /api/v1
 
 Each is one pull request. "Review" means a security review of the diff.
 
-1. **The format and its check** #3609 (M, review). Schema, parser, pure rules, `POST /api/v1/setups/check`, `check_setup`. Writes nothing, so it needs no part of 0134.
-2. **Stored set-ups and the runner for Starter Kits** #3610 (L, review). Tables, the run over spec 0068's steps, resume. Needs 1.
-3. **The parts a Kit cannot hold, data** #3611 (M, review). Settings, extra Metrics, Ratings, past values, targets, forecasts, alerts, home. Needs 2.
+1. **The format and its check** #3609 (M, review). Schema (with `workflows` and `dashboards`), parser, pure rules, `POST /api/v1/setups/check`, `check_setup`. Writes nothing, so it needs no part of 0134.
+2. **Stored set-ups and the runner for Starter Kits** #3610 (L, review). Tables, the run over spec 0068's steps, every Workflow the file names (#3632), resume. Needs 1.
+3. **The parts a Kit cannot hold, data** #3611 (M, review). Settings, extra Metrics, dashboards from templates, Ratings, past values, targets, forecasts, alerts, home. Needs 2.
 4. **The parts a Kit cannot hold, people** #3612 (L, review). Contacts, invitations, Groups, Stand-ins, schedules, Shares. Needs 2.
 5. **Feeds and Hierarchies** #3613 (M, review). Needs 2.
 6. **Confirm on a screen** #3614 (L, review). The page, `propose_setup`, `get_setup`. Needs 3, 4 and 0134 tickets 1 to 3.
@@ -238,11 +244,11 @@ The skill that interviews the customer is a piece of work of its own, on top of 
 6. `propose_workspace` takes time zone, week start, year start and currency, and asks for a missing time zone.
 7. Release Lists and Offers are not part of the file.
 8. A key learns whether an address is in the Workspace only with `setup:apply`.
+9. The file says which Workflow takes which Metric, and can make a dashboard from an existing Dashboard Template with a Theme.
 
 ## Open points from trying the interview skill (2026-12-23)
 
-Three wishes of test customers that a Set-up File cannot express. Not decided.
+Two wishes of test customers that a Set-up File cannot express. Not decided. A third, approval for some Metrics only, is answered by `workflows` (decided by the owner, 2026-12-23).
 
-1. **Approval or another rhythm for some Metrics only.** A set-up uses one Workflow of a Kit for the Metrics outside Repeats and one per Repeat (spec 0068). Further Workflows are left out without a word. At the least, `check_setup` should report them.
-2. **A day of the month.** No schedule can say "ask on the first working day of the month".
-3. **A fall only.** No Alert fires when a value falls and stays quiet when it rises.
+1. **A day of the month.** No schedule can say "ask on the first working day of the month".
+2. **A fall only.** No Alert fires when a value falls and stays quiet when it rises.
