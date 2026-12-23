@@ -47,8 +47,8 @@ describe("making and reading", () => {
     expect(await lines(secret)).toEqual([
       SPREADSHEET_HEADER,
       '"Visits","",month,2026-01-01,7,final',
-      '"Revenue","EUR",month,2026-01-01,1000.00,final',
-      '"Revenue","EUR",month,2026-02-01,1234.50,final',
+      '"Revenue","EUR",month,2026-01-01,1000,final',
+      '"Revenue","EUR",month,2026-02-01,1234.5,final',
     ]);
     expect(await readSpreadsheetLink("A".repeat(43))).toEqual(NOT_FOUND);
     expect(await readSpreadsheetLink("../../etc/passwd")).toEqual(NOT_FOUND);
@@ -63,6 +63,14 @@ describe("making and reading", () => {
     await w.value(m.id, "2026-01-01", 1);
     const { secret } = await makeSpreadsheetLink(w.actor(sara), "s", [m.id]);
     expect((await lines(secret))[1]).toBe(`"'=HYPERLINK(""x"");'=1","'@a",month,2026-01-01,1,final`);
+  });
+
+  it("gives the stored value, not rounded to the Metric's decimals", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara, { name: "Balance", decimals: 0 });
+    await w.value(m.id, "2026-01-01", -12.5);
+    const { secret } = await makeSpreadsheetLink(w.actor(sara), "s", [m.id]);
+    expect((await lines(secret))[1]).toBe('"Balance","",month,2026-01-01,-12.5,final');
   });
 
   it("gives only the newest periods", async () => {

@@ -46,7 +46,7 @@ describe("routeMessage", () => {
   ])("%s -> %s", (text, expected) => expect(at(text)).toBe(expected));
 
   it.each([
-    ["how we are doing?", "4:home"], ["how we are doing", "4:home"], ["how we doing", "4:home"], ["how are we doing", "4:home"],
+    ["how we are going this month?", "4:home"], ["how are we going?", "4:home"], ["how we are doing?", "4:home"], ["how we are doing", "4:home"], ["how we doing", "4:home"], ["how are we doing", "4:home"],
     ["Hello, how we are doing?", "4:home"], ["hi how we are doing", "4:home"], ["Hallo, wie wir stehen", "4:home"],
     ["what you can do", "2:help"], ["And what you can do for me?", "2:help"], ["Hello, what you can do for me?", "2:help"], ["Hallo, was du kannst?", "2:help"],
     ["which numbers I have", "2:my_metrics"], ["Which numbers I have here?", "2:my_metrics"], ["Hi Ziffr, which metrics do I have?", "2:my_metrics"], ["welche Zahlen ich habe", "2:my_metrics"],

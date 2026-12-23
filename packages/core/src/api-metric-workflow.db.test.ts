@@ -101,6 +101,8 @@ describe("a Metric's Workflow with a key", () => {
     const none = await updateMetricWithKey(key, made.slug, { workflow: null });
     expect(none).toMatchObject({ workflow: null, next_due: null });
     expect((await updateMetricWithKey(key, made.slug, { workflow: daily })).workflow?.id).toBe(daily);
+    // Sent as text too (ticket #3637).
+    expect((await updateMetricWithKey(key, made.slug, { workflow: String(daily) })).workflow?.id).toBe(daily);
     const { data: audit } = await db().from("audit_events").select("kind, access_key_id").eq("workspace_id", w.id).eq("kind", "metric.workflow_set");
     expect(audit?.length).toBe(3);
     // The Audit Log names the key, so a person's change is told from their key's.

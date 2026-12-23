@@ -64,6 +64,7 @@ import { checkChosenOrganisation } from "./new-workspace-placement";
 import { organisationOfNewWorkspace, withWorkspaceRoom } from "./workspace-allowance";
 import { assertPeopleRoom, PEOPLE_ALLOWANCE_CODE } from "./people-allowance";
 import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
+import { withoutLineage } from "./lineage-strip";
 
 const inDemo = (actor: Actor) => actor.workspaceId === DEMO_WORKSPACE_ID;
 const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role === "admin";
@@ -261,7 +262,7 @@ export async function workflowsView(actor: Actor) {
   const feeds = (feedRows ?? []).map((f) => ({ id: f.person_id as string, name: f.name as string }));
   // Webhook ids in a Tell step are for those who manage Webhooks; the rest of the Workspace gets the step without them (rule 3).
   const shown = await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, workflows ?? [])));
-  return { workflows: shown, states: states ?? [], tokens: tokens ?? [], feeds, metrics, assigned: metrics.map((m) => ({ id: m.id, workflow_id: (m as Metric & { workflow_id?: number | null }).workflow_id ?? null })) };
+  return { workflows: shown.map(withoutLineage), states: states ?? [], tokens: tokens ?? [], feeds, metrics, assigned: metrics.map((m) => ({ id: m.id, workflow_id: (m as Metric & { workflow_id?: number | null }).workflow_id ?? null })) };
 }
 
 /** The Metric Catalog as this Workspace has it: the entries every Workspace has, and its own part, from the Packs it
@@ -304,13 +305,13 @@ export async function metricExtras(actor: Actor, metricId: number, period: Perio
   const pending = [...(waiting ?? []).filter((p) => p.state === "approval").map((p) => p.period_start as string), ...soFar];
   // A Guest is shown only the Workflows of Metrics shared with them, not every Workflow's steps and people (rule 3).
   const guestSees = await guestWorkflowIds(actor);
-  return { tokens: shown, workflows: await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number))))), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending, soFar };
+  return { tokens: shown, workflows: (await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number)))))).map(withoutLineage), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending, soFar };
 }
 
 /** The actor's saved widgets (their Pool). */
 export async function savedWidgets(actor: Actor): Promise<Widget[]> {
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("saved", true).order("id");
-  return resolveTagWidgets(actor, await withoutOutsideFor(actor, (await openRows("widgets", actor.workspaceId, data)) as Widget[]), true);
+  return resolveTagWidgets(actor, await withoutOutsideFor(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(withoutLineage)), true);
 }
 
 /** The widgets as they may be shown to `actor`: nothing from other sites, and a pinned analysis's saved result only to the person who saved it,
@@ -351,7 +352,7 @@ export async function deckView(actor: Actor, id: number) {
     return { role: null, ownerFirstName: (owner?.name as string | undefined)?.split(" ")[0] ?? "the owner", deck: null };
   }
   // Saved before content from other sites was refused, a deck still loads nothing from them (spec 0009).
-  return { role, ownerFirstName: null, deck: { ...deck, document: editorDocument(deck.document) } };
+  return { role, ownerFirstName: null, deck: { ...withoutLineage(deck), document: editorDocument(deck.document) } };
 }
 
 /** The documents of the decks the actor sees, for the decks list, each with whether Ziffr makes its slides. */
@@ -369,7 +370,7 @@ export async function dashboardWidgets(actor: Actor, dashboardId: number, known?
   if (!dash) throw new Forbidden();
   const { data } = await db().from("widgets").select("*").eq("workspace_id", actor.workspaceId).eq("dashboard_id", dashboardId).order("y").order("x");
   // A widget of "all Metrics tagged X" draws what this viewer sees on their own, not what the dashboard's Share opens (spec 0038).
-  return resolveTagWidgets(actor, await withoutOutsideFor(actor, (await openRows("widgets", actor.workspaceId, data)) as Widget[]), dash.role === "owner" || dash.role === "editor");
+  return resolveTagWidgets(actor, await withoutOutsideFor(actor, ((await openRows("widgets", actor.workspaceId, data)) as Widget[]).map(withoutLineage)), dash.role === "owner" || dash.role === "editor");
 }
 
 /** For a dashboard of the workspace that is not shared with the actor: whom to ask. Null when there is none here. */

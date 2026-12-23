@@ -557,6 +557,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:setNumberStyle": { blocked: () => ["1.234,5"] },
   "settings-actions:setAnswerLanguages": { blocked: () => [["en", "de"]] },
   "settings-actions:setAttainmentMethod": { blocked: () => ["distance"] },
+  "settings-actions:setWorkspaceStage": { blocked: () => ["test"] },
   "settings-actions:setQuickAdd": { blocked: () => [false] },
   "settings-actions:setAssistantsActAfterYes": { blocked: () => [false] },
   "settings-actions:setAcceptsOffers": { blocked: () => [true] },
