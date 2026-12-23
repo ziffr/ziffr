@@ -149,8 +149,9 @@ export async function restoreNumber(actor: Actor, input: { hierarchyId: unknown;
   try {
     await restoreCells(actor, number.id);
   } catch (e) {
-    // Back on the list of removed numbers, so that it can be tried again.
-    await mark(new Date().toISOString()).throwOnError();
+    // Back on the list of removed numbers, so that it can be tried again; its cells that came back go with it first. Were
+    // they not archived again, the number stays attached instead: no live cell stands under a removed number.
+    await archiveCells(actor, number.id).then(() => mark(new Date().toISOString()).throwOnError(), () => {});
     throw e;
   }
   await record(actor, "hierarchy.number_restored", { hierarchy: hierarchyId, number: number.id });
