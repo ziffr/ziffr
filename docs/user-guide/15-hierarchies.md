@@ -54,7 +54,7 @@ Only Submitters send values, so a new Hierarchy has nobody who can. Owners and A
 
 ## Fill in the figures
 
-A cell takes values the way any Metric does: name someone under **Who submits** and Ziffr asks them, or let a [Feed](../guides/feeds.md#into-a-hierarchy) send them. An item with items below it takes its own figure the same ways. A person who is asked for several cells in the same run gets one message with one form for all of them. A person who is asked for several cells in the same run gets one message with one form for all of them. To set when cells are asked for, put them on a Workflow: on the Workflows page, **Add Metrics…** offers the cells you own.
+A cell takes values the way any Metric does: name someone under **Who submits** and Ziffr asks them, or let a [Feed](../guides/feeds.md#into-a-hierarchy) send them. An item with items below it takes its own figure the same ways. A person who is asked for several cells in the same run gets one message with one form for all of them. To set when cells are asked for, put them on a Workflow: on the Workflows page, **Add Metrics…** offers the cells you own.
 
 ### Send values from a file
 
