@@ -29,6 +29,7 @@ const PINNED: string[] = [
   "list_decks",
   "list_feeds",
   "list_heads_ups",
+  "list_invitations",
   "list_metrics",
   "list_people",
   "list_projections",
