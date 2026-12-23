@@ -22,6 +22,7 @@ import { localTime } from "./workspace-clock";
 import { visibleMetricIds, visibleMetricIdsStrict } from "./access";
 import { cellValueHidden } from "./cell-sight";
 import { cellsAmong } from "./hierarchy-access";
+import { belowOfCell } from "./hierarchy-lead-hook";
 import { getMetrics } from "./workspace-data";
 import type { Metric, Period, PeriodState, Workflow, WorkflowStep } from "./types";
 import { recordAudit } from "./audit-log";
@@ -233,6 +234,13 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     // The day after the Due Date, with still no value: the Alerts that wait for that fire, once per period.
     await checkMissingAlerts(workspaceId, m.id, period, due, asOf);
     const done = new Set(state?.done_steps ?? []);
+    // The lead of an upper Hierarchy item is asked when everything below is in, on the Due Date at the latest (spec 0131).
+    if (!state) {
+      const below = await belowOfCell({ workspaceId, metricId: m.id, period });
+      if (below && !below.complete && asOf < due) continue;
+      // Reminders that fell due while the question waited are not sent on top of it.
+      if (below) for (const [i, s] of wf.config.steps.entries()) if (s.type === "remind" && asOf >= shiftPeriod(due, "day", -s.daysBefore)) done.add(i);
+    }
     const people = await whoToAsk(m.id, asOf);
     const { data: feedTokens } = await db().from("tokens").select("submitter_id").eq("metric_id", m.id).is("stands_in_for", null);
     const feeds = [...(await feedsAmong((feedTokens ?? []).map((t) => t.submitter_id as string))).values()];
@@ -245,7 +253,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     });
     if (!state) {
       for (const p of people) await deliverPrompt({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor: p.ask !== p.submitter ? p.submitter : undefined });
-      await record([]);
+      await record([...done]);
       log.push(`${label}: asked ${people.map((p) => p.ask).join(", ")}, due ${due}`);
     }
     for (const [i, s] of ctx.wf.config.steps.entries()) {

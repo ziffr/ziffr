@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
-import { addItem, attachNumber, createHierarchy, editNumber, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, setRollUp, type TreeInput } from "@ziffr/ee-hierarchies";
+import { addItem, attachNumber, createHierarchy, editNumber, setTellLeads, endItem, giveItemAccess, moveItem, previewHierarchy, removeItemAccess, removeNumber, restoreNumber, setRollUp, type TreeInput } from "@ziffr/ee-hierarchies";
 
 /** What the file would make, without making anything. */
 export async function previewTree(input: TreeInput) {
@@ -46,6 +46,15 @@ export async function addNumber(input: { hierarchyId: string; name: string; rule
 export async function changeNumber(input: { hierarchyId: string; numberId: string; name: string; rule: string; period: string; unit: string }) {
   return attempt(async () => {
     await editNumber(await currentActor(), input);
+    revalidatePath(`/hierarchies/${input.hierarchyId}`);
+    return { done: true };
+  });
+}
+
+/** Turns the message to each upper item's lead, that everything below is in, on or off. */
+export async function changeTellLeads(input: { hierarchyId: string; numberId: string; on: boolean }) {
+  return attempt(async () => {
+    await setTellLeads(await currentActor(), input);
     revalidatePath(`/hierarchies/${input.hierarchyId}`);
     return { done: true };
   });

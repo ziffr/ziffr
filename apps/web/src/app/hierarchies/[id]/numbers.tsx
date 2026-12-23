@@ -8,13 +8,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { addNumber, bringBackNumber, changeItemAccess, changeNumber, dropNumber } from "@/app/hierarchy-actions";
+import { addNumber, bringBackNumber, changeItemAccess, changeNumber, changeTellLeads, dropNumber } from "@/app/hierarchy-actions";
 import { PHONE_BUTTON, PHONE_BUTTON_SM } from "@/app/setup/phone";
 import { isActionError } from "@/lib/action-error";
 import type { YearStart } from "@ziffr/core/periods";
 import { RollUpSetting } from "./rollup";
 
-type Num = { id: string; name: string; rule: "added_up" | "own"; kind: "number" | "rating"; period: string; unit: string };
+type Num = { id: string; name: string; rule: "added_up" | "own"; kind: "number" | "rating"; period: string; unit: string; tellLeads: boolean };
 type Rolls = { changes: Record<string, { fromPeriod: string; ownCounts: boolean }[]>; today: string; yearStart: YearStart };
 type Grant = { itemId: string; personId: string | null; groupId: number | null };
 
@@ -68,6 +68,13 @@ function NumberRow({ hierarchyId, number: n, canChange, rolls }: { hierarchyId: 
         </span>
       </div>
       {n.rule === "added_up" && <RollUpSetting hierarchyId={hierarchyId} number={n} changes={rolls.changes[n.id] ?? []} today={rolls.today} yearStart={rolls.yearStart} canChange={canChange} />}
+      {n.rule === "added_up" && (
+        <label className="flex min-h-11 items-start gap-3 py-1">
+          <input type="checkbox" className="mt-1 size-5 shrink-0" checked={n.tellLeads} disabled={pending || (!canChange && !n.tellLeads)} onChange={(e) => run(e.target.checked ? "Leads will be told." : "Leads will not be told.", () => changeTellLeads({ hierarchyId, numberId: n.id, on: e.target.checked }))} />
+          <span>Tell each lead when everything below their item is in</span>
+        </label>
+      )}
+      {!open && error && <p role="alert" className="text-destructive">{error}</p>}
       {open === "change" && (
         <div className="space-y-3">
           <div className="space-y-1">
