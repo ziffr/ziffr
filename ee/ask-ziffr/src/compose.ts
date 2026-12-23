@@ -133,14 +133,14 @@ const READING_MAX_CHARS = 300;
 const BULLET = /^(?:[-*•‣◦·–]|\d{1,2}[.)](?!\s+(?:jan|feb|mär|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)))\s+(?=\p{L}|\{\{)/iu;
 
 /** The sentences of the model's text, each with what stands before it in the reply, so lines and list items survive the checks. A list
- * marker (also a numbered one: no number typed by the model is kept unchecked) becomes "- ". Only spaces, line breaks and "- " are ever added. */
+ * marker (also a numbered one: no number typed by the model is kept unchecked) becomes "• " (never a dash, which before a figure would read as a minus). Only spaces, line breaks and "• " are ever added. */
 export function lineSentences(text: string): { sentence: string; line: number; gap: string; bullet: string }[] {
   let blank = false;
   return text.split(/\r\n|[\n\r\u2028\u2029]/).flatMap((raw, line) => {
     const t = raw.trim();
     if (!t) { blank = true; return []; }
     const rest = t.replace(BULLET, "");
-    const gap = blank ? "\n\n" : "\n", bullet = rest === t ? "" : "- ";
+    const gap = blank ? "\n\n" : "\n", bullet = rest === t ? "" : "• ";
     blank = false;
     return rest.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean).map((sentence) => ({ sentence, line, gap, bullet }));
   });

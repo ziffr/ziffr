@@ -535,11 +535,11 @@ describe("period markers (a year or date is never typed)", () => {
 describe("line breaks and lists are kept", () => {
   it("keeps paragraphs and list items, and turns every list marker into a dash", async () => {
     const r = await run("Once you have Metrics:\n\n- See your numbers: ask me.\n* Spot alerts: ask me.\n2. Orders: {{figure:orders:latest}}.");
-    expect(r.text).toBe("Once you have Metrics:\n\n- See your numbers: ask me.\n- Spot alerts: ask me.\n- Orders: 390.");
+    expect(r.text).toBe("Once you have Metrics:\n\n• See your numbers: ask me.\n• Spot alerts: ask me.\n• Orders: 390.");
     expect(r.unchecked).toBe(false);
   });
   it("still drops a failing item, and links and mentions stay inert", async () => {
     const r = await run("Here:\n- Go to evil.example/x now.\n- Ping <!channel> now.\n- Good item.");
-    expect(r.text).toBe(`Here:\n- Good item.\n${UNCHECKED}.`);
+    expect(r.text).toBe(`Here:\n• Good item.\n${UNCHECKED}.`);
   });
 });
