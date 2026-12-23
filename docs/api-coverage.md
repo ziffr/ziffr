@@ -630,6 +630,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setAnswerLanguages` (workspace-settings.ts): Workspace settings
 - `setAttainmentMethod` (workspace-settings.ts): Workspace settings
 - `setWorkspaceStage` (workspace-settings.ts): Workspace settings, set by an Owner only; a key never says which Stage a Workspace is (spec 0136)
+- `holdSettings` (held-sending-settings.ts): what the Workspace settings page shows of the hold, for an Owner only; it lists the Members who may be chosen as testers (spec 0136)
 - `setHoldWhatGoesOut` (held-sending-settings.ts): Workspace settings, set by an Owner only; a key must not be able to start sending again (spec 0136)
 - `setTesters` (held-sending-settings.ts): Workspace settings, set by an Owner only; it decides who receives messages while sending is held (spec 0136)
 - `removeMadeUpValues` (held-sending-settings.ts): Workspace settings, done by an Owner only, next to the hold (spec 0136)
