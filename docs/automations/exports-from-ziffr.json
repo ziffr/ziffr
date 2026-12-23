@@ -1,0 +1,404 @@
+{
+  "name": "Fetch a Ziffr Scheduled Export",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Fetch a Ziffr Scheduled Export\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's signing secret and the id of the Scheduled Export.\n2. Make an Access Key that may only fetch this Scheduled Export and add it to the two HTTP Request nodes as a Header Auth credential (name Authorization, value Bearer and the key).\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr (events: export.ready, export.failed). Choose that Webhook on the Scheduled Export.\n4. Put your own step after Your step.\n\nSelf-hosted n8n: set NODE_FUNCTION_ALLOW_BUILTIN=crypto. Details: docs/automations/exports.md",
+        "width": 460,
+        "height": 340
+      },
+      "id": "d5c5a976-156e-50d1-96c4-043039cdae69",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ziffr-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "283b5738-1ea4-53ca-afee-6eb47ccc4995",
+      "name": "Ziffr event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        360
+      ],
+      "webhookId": "d5c3df53-da5b-23a1-f8ee-2d27eb5d0506"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4e44f8af-9710-59bb-adac-ca9ee46700f4",
+              "name": "ziffrUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "d449a17e-36ea-57bf-9b45-a3af859c7239",
+              "name": "secret",
+              "value": "REPLACE-WITH-THE-WEBHOOK-SECRET",
+              "type": "string"
+            },
+            {
+              "id": "64657131-cab6-5b91-903d-626fb932f704",
+              "name": "exportId",
+              "value": "REPLACE-WITH-THE-SCHEDULED-EXPORT-ID",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "includeBinary": true
+        }
+      },
+      "id": "74f70763-c3a0-5023-925a-2a8da4ad412f",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ziffr -> this workflow: checks the signature, drops repeats and says which runs to fetch.\n// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto on a self-hosted n8n.\nconst crypto = require('crypto');\nconst input = $input.first().json;\nconst headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst out = (httpStatus, rest = {}) => [{ json: { httpStatus, action: 'none', ...rest } }];\n\n// 1. The signature, over the raw body, within five minutes; a secret replaced in the last 24 hours may sign too (oldSecret).\nconst secrets = [input.secret, input.oldSecret].filter((s) => s && !String(s).startsWith('REPLACE'));\nconst timestamp = headers['x-ziffr-timestamp'] || '';\nconst given = (headers['x-ziffr-signature'] || '').split(',').map((h) => h.trim()).filter((h) => /^sha256=[0-9a-f]{64}$/.test(h));\nlet match = false;\nfor (const secret of secrets) {\n  const expected = Buffer.from('sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + raw).digest('hex'));\n  for (const g of given) if (g.length === expected.length && crypto.timingSafeEqual(Buffer.from(g), expected)) match = true;\n}\nif (!match || !/^\\d{1,12}$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return out(401);\n\nlet event;\ntry { event = JSON.parse(raw); } catch (e) { return out(400); }\nconst d = event && event.data;\nif (!d || !d.export || (event.type !== 'export.ready' && event.type !== 'export.failed')) return out(200, { why: 'not an export' });\n// The id and number go into an address: only the shapes Ziffr writes.\nconst id = String(d.export.id);\nif (id !== String(input.exportId).trim() || !/^[0-9a-f-]{36}$/.test(id)) return out(200, { why: 'another export' });\nif (!Number.isSafeInteger(d.run) || d.run < 1) return out(200, { why: 'no run' });\nif (event.type === 'export.failed') return out(200, { action: 'failed', exportId: id, run: d.run });\n\n// 2. From the last run fetched, so a message that never arrived is caught up with the next one. Static data only lasts while\n// the workflow is active.\nconst last = $getWorkflowStaticData('global').last || 0;\nif (d.run <= last) return out(200, { why: 'repeat' });\nreturn out(200, { action: 'fetch', exportId: id, run: d.run, after: last || d.run - 1 });\n"
+      },
+      "id": "1a31a868-e6b9-5dde-aac1-1c2137d032e1",
+      "name": "Verify and filter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": "={{ $json.httpStatus }}"
+        }
+      },
+      "id": "75b6d807-6cc9-59b4-9bde-11984a8b1ebc",
+      "name": "Answer Ziffr",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1877f34-5138-5e88-b829-53abdeeeba97",
+              "leftValue": "={{ $('Verify and filter').first().json.action }}",
+              "rightValue": "fetch",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a2ff365c-4bbc-5400-bf6e-2b34b1dc5a6e",
+      "name": "A run is ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ String($('Settings').first().json.ziffrUrl).replace(/\\/+$/, '') }}/api/v1/exports/{{ encodeURIComponent($json.exportId) }}/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "after",
+              "value": "={{ $json.after }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5f122ddb-4688-50ff-be60-5c029e214903",
+      "name": "List runs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        260
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr export key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item for each file of each run the API lists. The address is built from your Settings, never taken from the message.\nconst { exportId } = $('Verify and filter').first().json;\nconst base = String($('Settings').first().json.ziffrUrl).replace(/\\/+$/, '');\nconst items = [];\nfor (const run of $input.first().json.items || []) {\n  for (const f of run.files || []) {\n    if (!/^[a-z]+\\.(csv|json)$/.test(f.name) || !Number.isSafeInteger(run.number)) throw new Error('Unexpected file in the run list');\n    items.push({ json: { run: run.number, name: f.name, sha256: f.sha256, url: base + '/api/v1/exports/' + encodeURIComponent(exportId) + '/runs/' + run.number + '/files/' + f.name } });\n  }\n}\nreturn items;\n"
+      },
+      "id": "4739d649-07aa-5018-ba4d-102166d50c6e",
+      "name": "Files to fetch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "22da2f95-9637-5290-8efd-c1b461c08270",
+      "name": "Fetch file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        260
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr export key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Checks every file against the SHA-256 the run lists, names it after its run, and remembers the newest run fetched.\nconst crypto = require('crypto');\nconst wanted = $('Files to fetch').all();\nconst out = [];\nlet newest = 0;\nfor (let i = 0; i < $input.all().length; i++) {\n  const bytes = await this.helpers.getBinaryDataBuffer(i, 'data');\n  const { run, name, sha256 } = wanted[i].json;\n  if (crypto.createHash('sha256').update(bytes).digest('hex') !== sha256) throw new Error('Run ' + run + ': ' + name + ' does not match its checksum');\n  const binary = $input.all()[i].binary;\n  out.push({ json: { run, name }, binary: { data: { ...binary.data, fileName: 'run-' + run + '-' + name } }, pairedItem: { item: i } });\n  newest = Math.max(newest, run);\n}\nconst state = $getWorkflowStaticData('global');\nstate.last = Math.max(state.last || 0, newest);\nreturn out;\n"
+      },
+      "id": "93de14ff-9de4-5ac7-918d-20e9d94514ed",
+      "name": "Check files",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        260
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "da87f035-2719-56ac-9c8d-b41af611bf33",
+      "name": "Your step: load the files",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1980,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c16b09b3-11e9-5fda-9711-b6e3d384328d",
+              "leftValue": "={{ $('Verify and filter').first().json.action }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "155f8057-6e69-5e1f-9c6b-8c6a432d2754",
+      "name": "A run failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        480
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c037b0e1-2c73-5e57-b2a9-b1734405a118",
+      "name": "Your step: a run failed",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        480
+      ]
+    }
+  ],
+  "connections": {
+    "Ziffr event": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Verify and filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify and filter": {
+      "main": [
+        [
+          {
+            "node": "Answer Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer Ziffr": {
+      "main": [
+        [
+          {
+            "node": "A run is ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A run is ready?": {
+      "main": [
+        [
+          {
+            "node": "List runs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "A run failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List runs": {
+      "main": [
+        [
+          {
+            "node": "Files to fetch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Files to fetch": {
+      "main": [
+        [
+          {
+            "node": "Fetch file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch file": {
+      "main": [
+        [
+          {
+            "node": "Check files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check files": {
+      "main": [
+        [
+          {
+            "node": "Your step: load the files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "A run failed?": {
+      "main": [
+        [
+          {
+            "node": "Your step: a run failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
