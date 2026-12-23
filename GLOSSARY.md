@@ -16,7 +16,7 @@ _Avoid_: tree (as the name of the object), org chart, taxonomy, dimension
 **Hierarchy Item**: One entry of a Hierarchy, with a name, one Owner and, in any month, at most one parent item. It is added, moved or ended from a month on.
 _Avoid_: node, level, branch, child
 
-**Hierarchy Number**: A number attached to a Hierarchy (at most 10), with its unit, period and rule: added up from the items below, or each item's own value only.
+**Hierarchy Number**: A number attached to a Hierarchy (at most 10), with its unit, period and rule: added up from the items below, or each item's own value only. An added-up number also says, from a period on, which figure the level above adds up: what is below (default), or each item's own figure where given (stored beside the added-up one, never in its place).
  The added-up figure is stored per upper item and period with how many of the items at the bottom are in it, is shown only to someone who may see all of them, and reads as updating until a change has been worked in.
 **Item Access**: Access given to a person or Group on a Hierarchy Item. It shows every number at that item and below, nothing above or beside it, and follows the tree as it stands this month.
 
@@ -1166,6 +1166,10 @@ _Avoid_: Wipe, purge, close account
 A secret a person creates so a program can use the API on their behalf, limited to some actions (reading metrics, submitting values, creating metrics owned by that person, changing the Target Range, Target Series, Projections, Sources and Submitters of the metrics that person owns or edits and the Unusual Value check of the Workflows they own, asking a person a Question or Task about a Metric they can see (only when ticked on purpose), reading dashboards, building dashboards and taking Snapshots as that person, and, only for a program's key and never an assistant's, approving values making View Links to that person's dashboards, sharing what that person owns, managing Groups, inviting or removing people as that person's role allows and deleting a Metric that person owns), bound to one Workspace and ending on a set date. A Guest has none, and no connected assistant: becoming a Guest revokes them. Owners can see and revoke every access key in their workspace; Admins can see every key and its Access Log. An assistant that connects by address, such as Claude.ai, holds an access key of the kind assistant: made when a person approves it on Ziffr's consent screen, and used through short-lived OAuth tokens instead of a secret anyone sees; disconnecting it revokes the key, or, for an Assistant Connection, one key per Workspace. An assistant may also hold the scope to propose sharing, which only prepares a Share Proposal, and the scope to send decks, which prepares a Deck Mail and, for an Approved Address only, sends it. Not to be confused with a Token, which lets a submitter record values for one metric.
 _Avoid_: API token, personal access token, credential
 
+**Assistants act after a yes**:
+The Workspace setting that lets connected assistants do the few things their person has allowed them to do after that person says yes: create a Workspace, invite a Member or Guest, share, send figures, or send to a new address. Each needs a permission the person ticks themselves, never set by "Select all". An Owner or Admin switches the setting; it is off in every Workspace until this is offered.
+_Avoid_: Auto-approve, voice mode, headless setting
+
 **Assistant Connection**:
 One assistant, such as Claude.ai, that a person connected once and that works in several of their Workspaces: a parent record with one Access Key of the kind assistant per Workspace they ticked on the consent screen (at most ten), each with the scopes that person's Workspace Role allows there, and one end date. Everything is checked per key as for any Access Key (membership, role, trial, revocation, end date). Only the person can add a Workspace, widen what it may do or change the Default Workspace, signed in, never an assistant. Disconnecting ends all of its keys at once; an Owner ending the key in their Workspace ends only that Workspace. An Owner sees only the key in their own Workspace, never the other Workspaces. A connection made before this stays a connection with one key. Not a Connection, which is how Ziffr reaches people.
 _Avoid_: Multi-workspace key, account link
@@ -1278,6 +1282,10 @@ _Avoid_: Public link, guest access, embed
 A sharing an assistant or program only prepares, which waits in the person's Actions for 7 days until they confirm it in Ziffr with their own sign-in. It names a dashboard the person owns (or one of its shown Snapshots) and either a View Link to an email address with an end date and an optional message, or a Share to a Member or a Group. It shows what the recipient would see, with the address and message in plain words. Only on confirming does Ziffr make the View Link or give the Share, and email the link and message to the address; declining or letting it run out shares and sends nothing. Never confirmed through an assistant's token, and never for people or Approvals. Not a Share, which already gives access, nor a Correction, which proposes a value.
 _Avoid_: Draft share, pending share
 
+**Assistant Proposal**:
+One exact change an assistant has prepared, which runs when the person says yes and the assistant confirms it (ADR 0024). It holds the arguments and a fingerprint of what was read back. Its confirm id works once, for ten minutes, for the same Access Key, person and Workspace; one is open per connection, and a confirm in the first five seconds is refused. Confirming checks everything again as the person is then and runs it at most once; a repeated confirm gives the first answer. A person makes at most 60 a day. Not a Share Proposal and not a prepared Deck Mail, which the person confirms in Ziffr, and not a Chat Proposal, which is confirmed with a button.
+_Avoid_: Pending action, draft, intent, voice command
+
 **Deck Mail**:
 One Deck Ziffr made, mailed by Ziffr as a file (PowerPoint or PDF, chosen when it is prepared) to one address, with fixed words, the sending person's name and their address for replies. An assistant or program only prepares it, with the permission "Send decks" (never for a Guest); nothing is sent until the person presses Send in Ziffr with their own sign-in, or, for an Approved Address, the assistant sends it after their spoken yes. Bound to its deck, format, address and person, it is sent at most once and only within 24 hours, holds what that person may see at the moment of sending, and afterwards Ziffr tells them what went to whom. Not a Delivery, which Ziffr sends to a person about a Metric, and not a Share, which gives access.
 _Avoid_: Deck email, emailed share, send-out
@@ -1285,6 +1293,14 @@ _Avoid_: Deck email, emailed share, send-out
 **Approved Address**:
 An address one person said a spoken yes is enough for, for Deck Mails in one Workspace. Added only by the tick "Next time, a spoken yes is enough for this address" on that person's own Send screen, never by an assistant or key; the person sees and removes them in Ziffr. Exactly that address, and no other spelling of it. Not a Contact and not a Submitter.
 _Avoid_: Whitelist, allowlist, trusted recipient, saved contact
+
+**Assistant Proposal** (proposed, spec 0134):
+One exact change an assistant has prepared through the MCP Server and Ziffr has written out for reading aloud: creating a Workspace, inviting someone or sending a Figures Message. It does nothing until the same connection confirms it with its one-time id, within 10 minutes, after the person's spoken yes. Ziffr cannot check that yes, so the connection needs a permission the person ticked, and limits, a notice and undo apply. One is open per connection and it runs at most once. Not a Share Proposal, which can also be confirmed in Ziffr, nor a Chat Proposal, which Ask Ziffr makes in a chat app.
+_Avoid_: Command, voice command, pending action
+
+**Figures Message** (proposed, spec 0134):
+The figures of up to 10 Metrics, one period each, that a person has Ziffr send to one other person, in Ziffr's fixed words. Someone in the Workspace gets only Metrics they may see, by their Delivery Preference; an address outside gets only Metrics the sender owns, by email. The values are read when it leaves. Not a Deck Mail, which carries a file, and not a Share, which gives access.
+_Avoid_: Report, digest, figures mail
 
 **Print Pass**:
 What lets the optional PDF service open the printed slides of one Deck as one person, once, for under a minute. It is bound to the person, the Workspace and the deck, and gives no sign-in and nothing else: what the slides show is checked again when they are opened. Nobody sees or keeps one. Not an Access Key and not a View Link.

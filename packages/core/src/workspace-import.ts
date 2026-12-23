@@ -666,7 +666,8 @@ export type ShowcaseMark = { id: string; slug: string; organisationId: string };
 
 /** Makes the Workspace, marked importing, with its Owner, its key and the starting Theme: what createWorkspace makes,
  * and not shown to anyone until what fills it ends. The key is made before anything is written to it. `practiceFor`
- * marks it as that person's Practice Workspace, which only the insert can (spec 0063). */
+ * marks it as that person's Practice Workspace, which only the insert can (spec 0063). "Assistants act after a yes" (spec 0134)
+ * is off: a file never switches it on. */
 export async function createPlace(personId: string, header: HeaderRecord, practiceFor?: string, showcase?: ShowcaseMark, intoOrganisation?: string): Promise<string> {
   // Where only Showcases live, the Runner's Workspaces (marked) are the only ones that may be made, whoever asks.
   refuseNewWorkspaceInShowcaseOnly(showcase !== undefined);
@@ -677,7 +678,7 @@ export async function createPlace(personId: string, header: HeaderRecord, practi
   // `intoOrganisation` is for the Organisation import, which made the Organisation for this person a moment ago: checked again here.
   if (intoOrganisation) await organisationActor({ personId }, intoOrganisation);
   const org = practiceFor || showcase ? null : intoOrganisation ?? (await organisationOfNewWorkspace(personId));
-  const insert = () => db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), ...(org ? { organisation_id: org } : {}), ...(practiceFor ? { practice_for: practiceFor } : {}), ...(showcase ? { organisation_id: showcase.organisationId, showcase_id: showcase.id, showcase_slug: showcase.slug } : {}) }).select("id").single();
+  const insert = () => db().from("workspaces").insert({ name: header.workspace.name, importing_at: new Date().toISOString(), assistants_act_after_yes: false, ...(org ? { organisation_id: org } : {}), ...(practiceFor ? { practice_for: practiceFor } : {}), ...(showcase ? { organisation_id: showcase.organisationId, showcase_id: showcase.id, showcase_slug: showcase.slug } : {}) }).select("id").single();
   // As when starting one: a running trial's place counts where trials are kept (nothing on a self-hosted Installation).
   if (org) await assertMayStart(org);
   // The People Allowance (spec 0087 D9): the importing Owner is counted only if new to the Organisation.

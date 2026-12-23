@@ -14,6 +14,7 @@ import { askedOnMetrics, dueDays } from "@ziffr/core/schedule";
 import { openNames } from "@ziffr/core/sealed-columns";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
 import { getLatestObservations } from "@ziffr/core/workspace-data";
+import { ownCountsAt, rollUpChanges } from "./rollup";
 import { bottomItems } from "./sums";
 import { cellsOfItems, ITEM_NOT_FOUND, namesOf, placesOf, who } from "./table";
 
@@ -77,11 +78,14 @@ export async function getMissing(actor: Actor, ask: Ask, now = new Date()): Prom
   if (!me.admin && !all.some((c) => direct.has(c.hierarchy_item_id) && visible.has(c.id))) return null;
   const cells = all.filter((c) => c.hierarchy_number_id === ask.numberId);
   const cellOf = new Map(cells.map((c) => [c.hierarchy_item_id, c]));
-  // The same rule as the sum's own: every part, or nothing at all.
-  if (!leaves.every((leaf) => visible.has(cellOf.get(leaf)?.id ?? -1))) return null;
+  // The same rule as the sum's own: every part, or nothing at all. Where own figures count above, those of the items
+  // between are parts too.
+  const ownCounts = ownCountsAt((await rollUpChanges(me.ws, [ask.numberId])).get(ask.numberId) ?? [], ask.period);
+  const needed = ownCounts ? [...leaves, ...between] : leaves;
+  if (!needed.every((id) => visible.has(cellOf.get(id)?.id ?? -1))) return null;
   const parts = leaves.map((leaf) => cellOf.get(leaf)!);
 
-  const ids = parts.map((c) => c.id);
+  const ids = needed.map((id) => cellOf.get(id)!.id);
   const [values, condensed] = await Promise.all([
     Promise.all(chunks(ids).map((some) => getLatestObservations(me.ws, { metricIds: some, from: ask.period, to: ask.period }))),
     condensedSpans(me.ws, ids),
@@ -89,7 +93,12 @@ export async function getMissing(actor: Actor, ask: Ask, now = new Date()): Prom
   const done = new Set(values.flat().filter((o) => o.period_start === ask.period).map((o) => o.metric_id));
   // Condensed values are no longer there to read: their periods are long closed and not listed.
   for (const s of condensed) if (s.period_start <= ask.period && s.period_end >= ask.period) done.add(s.metric_id);
-  const missing = parts.filter((c) => !done.has(c.id));
+  // An own figure that counts above stands for everything below its item: nothing there is missing from this count.
+  const covered = (leaf: string) => {
+    for (let x = tree.parent.get(leaf); ownCounts && x && x !== ask.itemId; x = tree.parent.get(x)) if (done.has(cellOf.get(x)!.id)) return true;
+    return false;
+  };
+  const missing = parts.filter((c) => !done.has(c.id) && !covered(c.hierarchy_item_id));
   if (!missing.length) return { countOf: leaves.length, cells: [] };
 
   const missingIds = missing.map((c) => c.id);
