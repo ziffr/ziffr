@@ -19,7 +19,7 @@ import { ratingRowOf, ratingValueRefusal } from "./rating-values";
 import { scaleOf, takesValue } from "./rating-scale";
 
 /** What recording a value did: the value's id, the outcome, what was there before and what is there now. */
-export type Recorded = { /** The value lies outside the Metric's Allowed range and its period waits for Approval (range-hold.ts). */ heldOutsideRange?: boolean; /** The Metric has a range and the value fits it: a hold of the range on the period ended with the write. */ fitsRange?: boolean; observation_id: number; outcome: string; before: number | string | null; after: number | string; earlier: number; /** Who entered the value this one replaced, when that was a Filled-in Value (spec 0046). */ replacedFilledIn?: string | null };
+export type Recorded = { /** The value lies outside the Metric's Allowed range and its period waits for Approval (range-hold.ts). */ heldOutsideRange?: boolean; /** The Metric has a range and the value fits it: a hold of the range on the period ended with the write. */ fitsRange?: boolean; observation_id: number; outcome: string; before: number | string | null; after: number | string; earlier: number; /** Who entered the value this one replaced, when that was a Filled-in Value (spec 0046). */ replacedFilledIn?: string | null; /** The same person sent the number that is there again and nothing was written (standsAsSent). */ unchanged?: boolean };
 
 /** A row of a Breakdown as a submission gives it: its label and value, and the label of the row it is a part of when it is (spec 0041, ticket 12). */
 export type BreakdownInput = { label: string; value: number; parent?: string | null };
@@ -35,7 +35,7 @@ export const BREAKDOWN_REFUSED = "ZF463";
 export const BREAKDOWN_REFUSED_EXISTING = "ZF464";
 
 /** A recording as takeValue asks for it: the answer, or the database's refusal (its words stay in the server log). */
-export type Recording = (workspaceId: string, metric: Metric, period: string, value: number, row: { submitter_id: string | null; source: string; access_key_id: number | null; /** Who entered it, when it is a Filled-in Value for the submitter (spec 0046). */ entered_by?: string | null }, imported: boolean, rows: BreakdownInput[]) => Promise<{ data: Recorded | null; error: { message: string; code?: string } | null }>;
+export type Recording = (workspaceId: string, metric: Metric, period: string, value: number, row: { submitter_id: string | null; source: string; access_key_id: number | null; /** Who entered it, when it is a Filled-in Value for the submitter (spec 0046). */ entered_by?: string | null; /** A person's own submission: the same number sent again writes nothing, so the first one keeps its Undo. */ sameIsNothing?: boolean }, imported: boolean, rows: BreakdownInput[]) => Promise<{ data: Recorded | null; error: { message: string; code?: string } | null }>;
 
 /** How often the core reads the period again when it changed between reading and writing, and for how long: with many
  * writers at the same moment each round lets one through, so a dozen attempts, a little apart, serve a burst of them, and
@@ -75,6 +75,19 @@ export async function sealedFold(cipher: WorkspaceCipher, deleteIds: number[], o
 export async function aggregationOf(metricId: number) {
   const { data } = await db().from("metrics").select("in_period_aggregation").eq("id", metricId).maybeSingle();
   return isInPeriodAggregation(data?.in_period_aggregation) ? data.in_period_aggregation : null;
+}
+
+/** Whether sending the period's number again would leave nothing to do: the value was not sent back (one waiting for Approval
+ * is not sent back), its Workflow is not stuck at "submitted" (a new value tries it again), no hold of the Allowed range
+ * ends with it, and it has no Breakdown rows a value without rows would take away. A read that fails says no: the value is written. */
+async function standsAsSent(workspaceId: string, metricId: number, period: string, observationId: number): Promise<boolean> {
+  const [state, rows] = await Promise.all([
+    db().from("period_states").select("state, rejected, unapproved, held_for_range").eq("metric_id", metricId).eq("period_start", period).maybeSingle(),
+    db().from("breakdown_rows").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("observation_id", observationId),
+  ]);
+  if (state.error || rows.error || rows.count) return false;
+  const s = state.data;
+  return !s || (s.state !== "submitted" && !s.held_for_range && !(s.rejected && !s.unapproved));
 }
 
 /** Records a value under its Metric's In-period Aggregation and as a live Raw Record of its period; the figure is made from the
@@ -172,6 +185,11 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
       throw e;
     }
     const check = await checkAgainstRange(workspaceId, { metricId: metric.id, period }, range, Number(after), row.submitter_id);
+    // The same person's same number again, where it would only replace itself: nothing is written, so the Undo of the first
+    // stands. The caller still does what an answer does (an open Prompt is closed, a new note is kept). Not under Average,
+    // where one more value of the same size still counts.
+    if (row.sameIsNothing && op === "overwrite" && !replacesFilledIn && !imported && !rows.length && aggregation !== "average" && before === value && Number(after) === value && latest!.submitter_id === row.submitter_id && !latest!.entered_by && !check.hold && (await standsAsSent(workspaceId, metric.id, period, latest!.id)))
+      return { data: { observation_id: latest!.id, outcome: "overwritten", before, after, earlier, unchanged: true }, error: null };
     const { data: id, error } = await db().rpc("record_value_checked", {
       p_metric: metric.id, p_period: period, p_op: op, p_new_id: newId, p_value: obs.value, p_value_sealed: obs.value_sealed, p_submitter: row.submitter_id, p_source: row.source,
       p_access_key: row.access_key_id, p_imported: imported, p_expect_id: latest?.id ?? null, p_expect_count: earlier, p_expect_value: latest ? asStored(latest) : null,

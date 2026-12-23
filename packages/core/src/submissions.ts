@@ -363,7 +363,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // two values arriving together wait for each other there, so both count under "add", the second is rejected under
   // "reject" and replaces the first under "overwrite", and no Breakdown row is lost or mixed with another value's.
   const submitterId = filled ? filled.forId : senderId;
-  const row = { submitter_id: submitterId, entered_by: filled?.by ?? null, source: input.source, access_key_id: input.source === "api" ? (input.accessKeyId ?? null) : null };
+  const row = { submitter_id: submitterId, entered_by: filled?.by ?? null, source: input.source, access_key_id: input.source === "api" ? (input.accessKeyId ?? null) : null, sameIsNothing: !feed && !filled };
   // An Import: a Feed's value, or a paste recorded as history, for a past period with no value yet. Only those, only
   // the past, only an empty period (the database checks that one): the current period and anything that replaces a
   // value are checked as anyone's. Who may record a paste as history is checked before (paste-values.ts).
@@ -404,7 +404,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
-  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.`, second: secondWords(result.outcome, { value, before, after: Number(data.after), fv, hideEarlier }) });
+  if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.`, second: secondWords(data.unchanged ? "unchanged" : result.outcome, { value, before, after: Number(data.after), fv, hideEarlier }) });
   const closeFilled = async () => {
   // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
   // is recorded in the Audit Log, and tells the submitter. None of it can fail the value.
@@ -425,7 +425,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   await endForecasts(workspaceId, metric, period, result.ok && !preview && !forecast);
   // The metric's Workflow takes it from here: check, approval, publish. Never for a forecast.
   const passOn = async () => {
-    if (!result.ok || !submitterId || forecast) return;
+    if (!result.ok || !submitterId || forecast || data.unchanged) return;
     const next = await effects.afterValue(metric.id, period, submitterId, afterOptions(byLink, imported));
     if (next.length) result.detail += ` Workflow: ${next.join("; ")}.`;
   };
@@ -536,7 +536,7 @@ function secondWords(outcome: string, c: { value: number; before: number | null;
 }
 
 /** What a recording answers the sender, in words (the intake's reply). */
-function outcomeWords(data: { outcome: string; after: number | string; earlier: number }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean; hideEarlier?: boolean }): SubmissionResult {
+function outcomeWords(data: { outcome: string; after: number | string; earlier: number; unchanged?: boolean }, c: { metric: Metric; when: string; value: number; before: number | null; imported: boolean; how: string; replacedBy: string | null; fv: (v: number) => string; earlierByLink: boolean; hideEarlier?: boolean }): SubmissionResult {
   const { metric, when, value, before, fv } = c;
   // An earlier period taken from a form link has its own words, should it be answered in the meantime (form-link-rules.ts).
   if (c.earlierByLink && before !== null) return answeredMeanwhile(data.outcome, `${fv(value)} recorded for ${metric.name}, ${when}.`);
@@ -549,6 +549,8 @@ function outcomeWords(data: { outcome: string; after: number | string; earlier: 
       default: return { ok: false, outcome: "rejected_duplicate", detail: `${metric.name} already has a value for ${when}, and its rule rejects a second value.` };
     }
   }
+  // Sent again: nothing was replaced, so the words do not say so.
+  if (data.unchanged) return { ok: true, outcome: "overwritten", detail: `${fv(value)} recorded for ${metric.name}, ${when}. It is the value that was there.` };
   switch (data.outcome) {
     case "recorded": return { ok: true, outcome: "recorded", detail: `${fv(value)} ${c.imported ? "imported" : "recorded"} for ${metric.name}, ${when} (via ${c.how}).`, imported: c.imported };
     case "added": return { ok: true, outcome: "added", detail: `${fv(before!)} + ${fv(value)} = ${fv(Number(data.after))} for ${metric.name}, ${when}.`, imported: false };
@@ -645,9 +647,10 @@ function noteOf(input: SubmissionInput, authorId: string | null | undefined): No
 
 // What a recorded value does to its period's notes; nothing for a preview, a value that was not taken, or one that
 // brings no note and replaces nothing. The author is who entered the value, also for someone else.
-async function notesOfRecorded(ws: string, input: SubmissionInput, v: { result: { ok: boolean }; preview: boolean; filled?: { by: string } | null; submitterId: string | null | undefined; metricId: number; period: string; before: number | null; data: { observation_id: unknown; outcome: string; after: unknown; replacedFilledIn?: unknown } }): Promise<NoteSaved | undefined> {
+async function notesOfRecorded(ws: string, input: SubmissionInput, v: { result: { ok: boolean }; preview: boolean; filled?: { by: string } | null; submitterId: string | null | undefined; metricId: number; period: string; before: number | null; data: { observation_id: unknown; outcome: string; after: unknown; replacedFilledIn?: unknown; unchanged?: boolean } }): Promise<NoteSaved | undefined> {
   const note = noteOf(input, v.filled?.by ?? v.submitterId);
-  const replaces = v.data.outcome === "overwritten";
+  // The same number again retires nothing by itself; other words with it still replace the value's note.
+  const replaces = v.data.outcome === "overwritten" && (!v.data.unchanged || Boolean(note));
   if (!v.result.ok || v.preview || !(note || replaces)) return undefined;
   return notesAfterValue(ws, { metricId: v.metricId, period: v.period, observationId: Number(v.data.observation_id), before: v.before, after: Number(v.data.after), replaces, replacedFilledIn: Boolean(v.data.replacedFilledIn) }, note);
 }
