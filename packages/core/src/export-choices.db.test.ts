@@ -53,7 +53,7 @@ describe("choosing what a Scheduled Export writes", () => {
     const other = await w.person("member");
     const source = await w.metric(other, { name: "Source" });
     await w.value(source.id, "2026-10-01", 4);
-    await w.share(source.id, owner);
+    await must(db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: source.id, user_id: owner, role: "editor" }));
     const derived = await createDerivedMetric(a, { name: "Twice", formula: `{${source.slug}} * 2` });
     await forEveryone(w.id, derived.id);
     await w.unshare(source.id, owner);
