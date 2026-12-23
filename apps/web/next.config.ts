@@ -81,6 +81,8 @@ const nextConfig: NextConfig = {
     config.module.rules.push({ include: /packages[\\/]pack[\\/]src[\\/]/, resolve: { extensionAlias: { ".js": [".ts", ".js"] } } });
     // The MCP Server imports its own modules the way its published build needs (".js"), which webpack maps to the source.
     config.module.rules.push({ include: /packages[\\/]mcp[\\/]src[\\/]/, resolve: { extensionAlias: { ".js": [".ts", ".js"] } } });
+    // The API client the same, which the MCP Server imports.
+    config.module.rules.push({ include: /packages[\\/]sdk[\\/]src[\\/]/, resolve: { extensionAlias: { ".js": [".ts", ".js"] } } });
     // The Showcase kit too: the Showcase read routes reach it through the core, and it names its own modules with ".js".
     config.module.rules.push({ include: /packages[\\/]showcase[\\/]src[\\/]/, resolve: { extensionAlias: { ".js": [".ts", ".js"] } } });
     if (!isServer) {
