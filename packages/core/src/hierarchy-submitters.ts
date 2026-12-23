@@ -79,8 +79,8 @@ export async function changeCellSubmitters(actor: Actor, metricIds: readonly num
       }
     }
   } catch (e) {
-    if (logged || !(e instanceof Error)) throw e;
-    throw new Error(`${e.message} What was changed is not fully logged in the Audit Log.`);
+    if (logged) throw e;
+    throw new Error("Not every item's Submitters could be changed, and the Audit Log is missing lines of what was. Run it again: what is done already is left as it is.", { cause: e });
   }
   return { cells: new Set(changed.map((c) => c.metric.id)).size, submitters: changed.length, ...(logged ? {} : { unlogged: true as const }) };
 }
