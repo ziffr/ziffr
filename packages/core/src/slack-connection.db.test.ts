@@ -250,6 +250,19 @@ describe("reconnecting Slack", () => {
 });
 
 describe("finding people on Slack", () => {
+  it("forgets the account links of a self-hosted Workspace that disconnects Slack", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    await connect(w.actor(sara));
+    const bot = (await slackBot(w.id))!;
+    const org = await organisationIdOf(w.id);
+    const links = async () => (await db().from("slack_account_links").select("person_id").eq("organisation_id", org).eq("team_id", bot.teamId)).data ?? [];
+    await linkSlackByCode(bot, slack.user(mail("sara")), (await startSlackLink(w.actor(sara))).code);
+    expect(await links()).toEqual([{ person_id: sara }]);
+    await disconnectSlack(w.actor(sara));
+    expect(await links()).toEqual([]);
+  });
+
   it("finds a member by their proven address and a Contact by the address kept for them, never by handle", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner");

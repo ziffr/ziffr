@@ -7,6 +7,8 @@ import { currentChatWorkspace } from "./chat-current-workspace";
 import { receiveSlackCommand, slackCommandReply } from "./slack-command";
 import { fakeSlack } from "./test/fake-slack";
 import { hostedInstallation } from "./test/db-fixtures";
+import { slackBotOfTeam } from "./slack-connection";
+import { linkSlackByCode, slackUserFor, startSlackLink, unlinkSlack } from "./slack-people";
 import { slackCommandFixture } from "./test/slack-command-fixture";
 
 let unhost: () => Promise<void>;
@@ -150,5 +152,64 @@ describe("/ziffr", () => {
     const a = await receiveSlackCommand(form(s, "tell me a joke"), { later: () => { throw new Error("must not run"); } });
     expect(a.outcome).toBe("refused");
     expect(a.text).toContain("/ziffr week");
+  });
+});
+
+// The ways the app really links (slack-people.ts), not the fixture's direct call.
+describe("/workspace after linking as the app links", () => {
+  async function unlinked() {
+    const s = await slackCommandFixture(["Club", "Shop"], [0, 1], cleanups, false);
+    // The fixture's stored token is made up; the fake answers only to one it handed out itself.
+    await fetch(`${process.env.ZIFFR_SLACK_API_URL}/oauth.v2.access`, { method: "POST" });
+    return { s, bot: { ...(await slackBotOfTeam(s.team))!, token: slack.install.access_token } };
+  }
+
+  it("knows a person who linked with a code", async () => {
+    const { s, bot } = await unlinked();
+    const { code } = await startSlackLink({ personId: s.ann, workspaceId: s.ids[0], role: "member" });
+    expect(await linkSlackByCode(bot, s.user, `link ${code}`)).toBe("Club");
+    expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "listed" });
+  });
+
+  it("knows a person found by their email address", async () => {
+    const { s, bot } = await unlinked();
+    const email = `ann-${randomUUID()}@example.test`;
+    await db().from("profiles").update({ email }).eq("id", s.ann).throwOnError();
+    const user = slack.user(email, { team_id: s.team });
+    expect(await slackUserFor(bot, s.ann)).toEqual({ userId: user, by: "email" });
+    expect(await receiveSlackCommand(s.form("", { user_id: user }))).toMatchObject({ outcome: "listed" });
+  });
+
+  const owner = async (team: string, user: string) => (await db().from("slack_account_links").select("person_id").eq("team_id", team).eq("slack_user_id", user)).data?.map((r) => r.person_id);
+
+  it("gives the Slack user to whoever proves it by code, and to nobody after they disconnect", async () => {
+    const { s, bot } = await unlinked();
+    const actor = (personId: string) => ({ personId, workspaceId: s.ids[1], role: "member" as const });
+    const ben = await s.first.person("member");
+    await db().from("memberships").insert({ workspace_id: s.ids[1], user_id: ben, role: "member" }).throwOnError();
+    const code = async (personId: string, workspaceId: string) => (await startSlackLink({ personId, workspaceId, role: "member" })).code;
+    await linkSlackByCode(bot, s.user, await code(s.ann, s.ids[0]));
+    // Proven in another Workspace of the Organisation: the account link moves, one per Slack user.
+    await linkSlackByCode(bot, s.user, await code(ben, s.ids[1]));
+    expect(await owner(s.team, s.user)).toEqual([ben]);
+    await unlinkSlack(actor(ben));
+    expect(await receiveSlackCommand(s.form(""))).toMatchObject({ outcome: "not_linked" });
+  });
+
+  it("forgets an address match Slack no longer knows, and keeps a code link over a match", async () => {
+    const { s, bot } = await unlinked();
+    const email = `ann-${randomUUID()}@example.test`;
+    await db().from("profiles").update({ email }).eq("id", s.ann).throwOnError();
+    const found = slack.user(email, { team_id: s.team });
+    await slackUserFor(bot, s.ann);
+    // The address changes to one nobody on Slack has: the match and its account link go.
+    await db().from("profiles").update({ email: `gone-${randomUUID()}@example.test` }).eq("id", s.ann).throwOnError();
+    await slackUserFor(bot, s.ann);
+    expect(await owner(s.team, found)).toEqual([]);
+    await linkSlackByCode(bot, s.user, (await startSlackLink({ personId: s.ann, workspaceId: s.ids[0], role: "member" })).code);
+    await db().from("profiles").update({ email }).eq("id", s.ann).throwOnError();
+    await slackUserFor({ ...bot, workspaceId: s.ids[1] }, s.ann);
+    expect(await owner(s.team, s.user)).toEqual([s.ann]);
+    expect(await owner(s.team, found)).toEqual([]);
   });
 });

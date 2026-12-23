@@ -7,6 +7,7 @@ import { assertCan, Forbidden, type Actor } from "./actor";
 import { audit, recordAudit } from "./audit-log";
 import { organisationActor } from "./organisations";
 import { db } from "./db";
+import { forgetSlackAccountLinks } from "./slack-account-links";
 import { track } from "./analytics";
 import { openSecretRotating, sealSecret, slackBotContext, slackOrganisationContext } from "./secrets";
 import { isSealed, workspaceCipher } from "./workspace-keys";
@@ -216,6 +217,7 @@ export async function finishSlackInstallNamed(actor: Actor, input: { code: strin
   }
   // People found on another Slack workspace before are not people on this one.
   await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId).neq("team_id", teamId);
+  if (before && before.teamId !== teamId) await forgetSlackAccountLinksOfWorkspace(actor.workspaceId, before.teamId);
   await db().from("workspaces").update({ slack_used_at: new Date().toISOString() }).eq("id", actor.workspaceId).is("slack_used_at", null);
   await audit(actor, { kind: "slack.connected", object: { type: "workspace", id: actor.workspaceId }, details: { slack_team: row.team_name } });
   track(actor, "connector_connected", { kind: "slack" });
@@ -286,6 +288,12 @@ async function revokeAtSlack(token: string): Promise<void> {
   try { await callSlack("auth.revoke", {}, token); } catch (e) { if (!(e instanceof SlackError)) throw e; }
 }
 
+/** The account links of a team a self-hosted Workspace has left. */
+async function forgetSlackAccountLinksOfWorkspace(workspaceId: string, teamId: string): Promise<void> {
+  const org = await organisationOfSlackWorkspace(workspaceId);
+  if (org) await forgetSlackAccountLinks(org.id, teamId);
+}
+
 /** Disconnects Slack. Self-hosted: an Owner or Admin disconnects their Workspace's own. Hosted: only an Organisation Admin,
  * and it ends Slack for every Workspace of the Organisation (the install is theirs together): the token is revoked at
  * Slack where it still works, nothing is sent or taken any more, every Workspace's switch goes off and who was found on
@@ -297,8 +305,9 @@ export async function disconnectSlack(actor: Actor): Promise<void> {
   const bot = org ? await slackInstallBot(org.id).catch(() => null) : await slackBot(actor.workspaceId).catch(() => null);
   if (bot) await revokeAtSlack(bot.token);
   if (!org) {
-    await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).is("revoked_at", null);
+    const { data: ended } = await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("team_id, organisation_id");
     await db().from("slack_links").delete().eq("workspace_id", actor.workspaceId);
+    for (const e of ended ?? []) await forgetSlackAccountLinks(e.organisation_id as string, e.team_id as string);
     await db().from("workspaces").update({ slack_used_at: null }).eq("id", actor.workspaceId);
     if (bot) await audit(actor, { kind: "slack.disconnected", object: { type: "workspace", id: actor.workspaceId } });
     return;
@@ -520,7 +529,9 @@ export async function slackWorkspacesOfBot(bot: SlackBot): Promise<string[]> {
 export async function slackConnectionEnded(teamId: string): Promise<void> {
   const { data } = await db().from("slack_installations").update({ revoked_at: new Date().toISOString() }).eq("team_id", String(teamId)).is("revoked_at", null).select("workspace_id, organisation_id, organisations!inner(implicit)");
   for (const row of data ?? []) {
-    if ((row.organisations as unknown as { implicit: boolean } | null)?.implicit) await db().from("slack_links").delete().eq("workspace_id", row.workspace_id);
-    else await endOrganisationSlack(row.organisation_id as string);
+    if ((row.organisations as unknown as { implicit: boolean } | null)?.implicit) {
+      await db().from("slack_links").delete().eq("workspace_id", row.workspace_id);
+      await forgetSlackAccountLinks(row.organisation_id as string, String(teamId));
+    } else await endOrganisationSlack(row.organisation_id as string);
   }
 }
