@@ -335,18 +335,19 @@ describe("what a request says, what waits, and what is retried (ticket #3652)", 
     await w.token(m.id, uma);
     const wf = await saveWorkflow(w.actor(mia, "member"), null, "Remind", { dueWorkingDays: 10, steps: [{ type: "remind", daysBefore: 2 }, { type: "publish", lock: false }] });
     await w.patchMetric(m.id, { workflow_id: wf });
-    const asked = async () => (await promptsOf(m.id)).map((p) => p.submitter_id);
+    // Who is asked first of the two follows their ids, which differ from run to run: compared as sorted lists.
+    const asked = async () => (await promptsOf(m.id)).map((p) => p.submitter_id).sort();
     await runWorkflows(w.id, thisMonth(), mia, { queue: true });
-    expect(await asked()).toEqual([sara, uma]);
+    expect(await asked()).toEqual([sara, uma].sort());
     const late = shiftPeriod(thisMonth(), "day", 25);
     const real = deliveries.deliverPrompt;
     const failing = vi.spyOn(deliveries, "deliverPrompt").mockImplementation(async (input) => { if (input.submitterId === uma) throw new Error("boom"); return real(input); });
     await runWorkflows(w.id, late, mia, { queue: true });
     failing.mockRestore();
-    expect(await asked()).toEqual([sara, uma, sara]);
+    expect(await asked()).toEqual([sara, uma, sara].sort());
     await runWorkflows(w.id, late, mia, { queue: true });
     await runWorkflows(w.id, late, mia, { queue: true });
-    expect(await asked()).toEqual([sara, uma, sara, uma]);
+    expect(await asked()).toEqual([sara, uma, sara, uma].sort());
   });
 
   it("shows a Stand-in what they were asked for from before the Away days, while the person is Away", async () => {
