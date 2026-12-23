@@ -9,7 +9,7 @@ import { personBlockedIn } from "@ziffr/core/user-block";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** How often one person may compare or pair in a minute, in one process: each ask reads two whole Workspaces. */
-export const PROMOTION_PER_MINUTE = 30;
+const PROMOTION_PER_MINUTE = 30;
 const paces = new Map<string, Pace>();
 
 /** Runs one ask of a person within their pace, or says how long to wait. */

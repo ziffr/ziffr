@@ -9,6 +9,7 @@ import { describedDeck } from "@ziffr/core/deck-form";
 import { readKeptSlides } from "@ziffr/core/deck-kept-slides";
 import { offeredInputIds, formulaInputs } from "@ziffr/core/formula";
 import { readOfferedNames } from "@ziffr/core/offered-metrics";
+import { offeredIdsOf } from "@ziffr/core/template-offered";
 import { seenMetrics } from "@ziffr/core/pack-export";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { textMetricIds } from "@ziffr/core/slide-text";
@@ -220,15 +221,19 @@ function withoutPeople(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).filter(([k]) => !PEOPLE_KEYS.has(k)).map(([k, v]) => [k, withoutPeople(v)]));
 }
 
-/** A template's own words, without what is this Workspace's alone: the example Metrics of its slots and the mark of
- * the Metrics it was offered for are row ids of this side. Only its creator changes it, as for a Workflow. */
+/** A template's own words, without the example Metrics of its slots, which are row ids of this side. The mark of the
+ * Offered Metrics it was made from says who may see it, so it stays, as references: each is checked like any Offered
+ * Metric a part reads (coverUnserved, offerWarnings), and apply writes the mark back or refuses the template. Only its
+ * creator changes it, as for a Workflow. */
 function addTemplates(c: Context, list: Row[]): void {
   for (const row of list) {
     const part = blank("template", row, String(row.name));
     if (row.owner_id !== c.actor.personId) part.locked = "Only the template's creator changes it.";
-    const { offered: _offered, ...body } = (row.body ?? {}) as Row;
+    const ids = offeredIdsOf(row.body);
+    for (const id of ids ?? []) part.offered.set(id, part.offered.get(id) ?? false);
+    const body = ids ? { ...(row.body as Row), offered: ids.map((id) => `${REF}offered:${id}`).sort() } : row.body;
     const slots = ((row.slots ?? []) as Row[]).map(({ exampleIds: _ids, ...slot }) => slot);
-    part.fields = withRefs(taken({ ...row, slots, body: row.body ? body : row.body }, ["name", "description", "kind", "view", "slots", "body", "w", "h"]), lookup(c, part)) as Record<string, unknown>;
+    part.fields = withRefs(taken({ ...row, slots, body }, ["name", "description", "kind", "view", "slots", "body", "w", "h"]), lookup(c, part)) as Record<string, unknown>;
     add(c, part);
   }
 }

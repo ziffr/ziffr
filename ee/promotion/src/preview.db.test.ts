@@ -5,6 +5,7 @@ import { createDashboard } from "@ziffr/core/dashboards";
 import { db } from "@ziffr/core/db";
 import { createMetric } from "@ziffr/core/metrics";
 import { readBases } from "./bases";
+import { readSide } from "./definitions";
 import { recordPromoted } from "./preview";
 import { confirmPair, previewPromotion, undoPair, type PreviewPart, type PromotionPreview } from "./index";
 
@@ -259,12 +260,21 @@ describe("previewPromotion", () => {
     const other = await person("Template creator");
     const lineage_id = crypto.randomUUID();
     for (const [workspace_id, ids] of [[test.workspaceId, [11]], [live.workspaceId, [22]]] as const) {
-      await insert("team_templates", { workspace_id, lineage_id, owner_id: other, name: "Layout", description: "", kind: "widget", view: "number", slots: [{ label: "Value", exampleIds: ids }], body: { offered: ids }, w: 3, h: 2 });
+      await insert("team_templates", { workspace_id, lineage_id, owner_id: other, name: "Layout", description: "", kind: "widget", view: "number", slots: [{ label: "Value", exampleIds: ids }], body: {}, w: 3, h: 2 });
     }
     expect(part(await previewPromotion(test, { targetWorkspaceId: live.workspaceId }), "Layout")).toMatchObject({ status: "same", changes: [] });
     const { error } = await db().from("team_templates").update({ w: 4 }).eq("workspace_id", test.workspaceId);
     expect(error).toBeNull();
     expect(part(await previewPromotion(test, { targetWorkspaceId: live.workspaceId }), "Layout")).toMatchObject({ status: "changed", refusals: ["Only the template's creator changes it."] });
+  });
+
+  it("covers a template made from an Offered Metric the person is not served, and never loses its mark", async () => {
+    const { test, live } = await setup();
+    await insert("team_templates", { workspace_id: test.workspaceId, owner_id: test.personId, name: "Marked", description: "", kind: "widget", view: "number", slots: [], body: { offered: [999999902, 999999901] }, w: 3, h: 2 });
+    expect(part(await previewPromotion(test, { targetWorkspaceId: live.workspaceId }), "Marked")).toMatchObject({ status: "refused", changes: [] });
+    const marked = [...(await readSide(test)).parts.values()].find((p) => p.name === "Marked")!;
+    expect(marked).toMatchObject({ covers: true, fields: { body: { offered: ["§offered:999999901", "§offered:999999902"] } } });
+    expect([...marked.offered.keys()].sort()).toEqual([999999901, 999999902]);
   });
 
   it("records only what the target holds", async () => {
