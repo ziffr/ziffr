@@ -630,8 +630,8 @@ export type AssistantInvitation = { id: number; email: string; role: string; sta
 export type NewShareProposal = { dashboard?: number; metrics?: number[]; role?: "viewer" | "editor"; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
 /** A Share Proposal as made: open, with the page where the person confirms it. */
 export type ShareProposal = {
-  id: number; status: "open"; how: "view_link" | "share"; dashboard: { id: number; name: string } | null; metrics: { id: number; name: string }[]; role: "viewer" | "editor"; recipient: string; ends: string | null; message: string | null;
-  live: boolean; expires: string; url: string; preview: Dashboard | null; confirm: { id: string; readBack: string; facts: unknown; expiresAt: string } | null;
+  id: number; status: "open"; how: "view_link" | "share"; dashboard?: { id: number; name: string }; metrics: { id: number; name: string }[]; role: "viewer" | "editor"; recipient: string; ends: string | null; message: string | null;
+  live: boolean; expires: string; url: string; preview?: Dashboard; confirm: { id: string; readBack: string; facts: unknown; expiresAt: string } | null;
 };
 /** What to say to make an Alert. */
 export type NewAlert = { metric: string; condition: AlertCondition; delivery?: AlertDelivery; include_unapproved?: boolean };

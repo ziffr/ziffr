@@ -1084,7 +1084,7 @@ export const ApiShareProposal = z.object({
   id: z.number().int(),
   status: z.literal("open"),
   how: z.enum(["view_link", "share"]),
-  dashboard: z.object({ id: z.number().int(), name: z.string() }).nullable().describe("Null when Metrics are shared."),
+  dashboard: z.object({ id: z.number().int(), name: z.string() }).optional().describe("Left out when Metrics are shared."),
   metrics: z.array(z.object({ id: z.number().int(), name: z.string() })),
   role: z.enum(["viewer", "editor"]),
   recipient: z.string().describe("The address, or the name of the person or Group."),
@@ -1093,7 +1093,7 @@ export const ApiShareProposal = z.object({
   live: z.boolean().describe("Whether a View Link shows the numbers live."),
   expires: z.string().describe("When it can no longer be confirmed: seven days after it was made."),
   url: z.string().describe("The page in Ziffr where the person looks at what would be shared and confirms or declines. Give it to them."),
-  preview: ApiDashboard.nullable().describe("The dashboard as GET /dashboards/{id} shows it; null when Metrics are shared."),
+  preview: ApiDashboard.optional().describe("The dashboard as GET /dashboards/{id} shows it; left out when Metrics are shared."),
   confirm: z.object({ id: z.string(), readBack: z.string(), facts: z.unknown(), expiresAt: z.string() }).nullable().describe("When this Assistant Connection may confirm on the person's yes: read `readBack` to them and send `id` to POST /assistant/confirm. Null when only Ziffr can."),
 });
 

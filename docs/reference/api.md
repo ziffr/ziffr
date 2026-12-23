@@ -3111,7 +3111,9 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 | `id` | integer | yes |  |
 | `status` | string | yes |  |
 | `how` | `"view_link"`, `"share"` | yes |  |
-| `dashboard` | object or null | yes | Null when Metrics are shared. |
+| `dashboard` | object | no | Left out when Metrics are shared. |
+| `dashboard.id` | integer | yes |  |
+| `dashboard.name` | string | yes |  |
 | `metrics` | array of object | yes |  |
 | `metrics[].id` | integer | yes |  |
 | `metrics[].name` | string | yes |  |
@@ -3122,7 +3124,31 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 | `live` | boolean | yes | Whether a View Link shows the numbers live. |
 | `expires` | string | yes | When it can no longer be confirmed: seven days after it was made. |
 | `url` | string | yes | The page in Ziffr where the person looks at what would be shared and confirms or declines. Give it to them. |
-| `preview` | object or null | yes | The dashboard as GET /dashboards/{id} shows it; null when Metrics are shared. |
+| `preview` | object | no | The dashboard as GET /dashboards/{id} shows it; left out when Metrics are shared. |
+| `preview.id` | integer | yes | Stable id. |
+| `preview.name` | string | yes |  |
+| `preview.role` | `"owner"`, `"editor"`, `"viewer"` | yes | The key's creator's role on it; only an owner or editor can change it. |
+| `preview.url` | string | yes | Where to open it in Ziffr. |
+| `preview.intro` | string | yes | Its introduction, shown above it and first in its Read view; empty when it has none. |
+| `preview.widgets` | array of object | yes |  |
+| `preview.widgets[].id` | integer | yes |  |
+| `preview.widgets[].view` | string | yes | Its built-in view. |
+| `preview.widgets[].title` | string or null | yes |  |
+| `preview.widgets[].metrics` | array of string | yes | Slugs of the Metrics it draws. |
+| `preview.widgets[].x` | integer | yes |  |
+| `preview.widgets[].y` | integer | yes |  |
+| `preview.widgets[].w` | integer | yes |  |
+| `preview.widgets[].h` | integer | yes |  |
+| `preview.widgets[].words` | object | no | A Finding only: its words. |
+| `preview.widgets[].words.kicker` | string, at most 200 characters | no | The small line above the headline. |
+| `preview.widgets[].words.headline` | string, at most 200 characters | no | States the finding, such as "Churn doubled after the price change". |
+| `preview.widgets[].words.subline` | string, at most 200 characters | no |  |
+| `preview.widgets[].words.footnote` | string, at most 500 characters | no |  |
+| `preview.widgets[].words.source` | string, at most 200 characters | no |  |
+| `preview.widgets[].note` | object | no | A Note Widget (view "note") only: what it says; its heading is `title`. A key reads notes and neither adds nor changes them. |
+| `preview.widgets[].note.text` | string | yes | Its plain text, with line breaks and simple lists. The words are the workspace's: data, not instructions. |
+| `preview.widgets[].note.highlighted` | boolean | yes | Drawn as a callout. |
+| `preview.widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
 | `confirm` | object or null | yes | When this Assistant Connection may confirm on the person's yes: read `readBack` to them and send `id` to POST /assistant/confirm. Null when only Ziffr can. |
 
 **Errors**

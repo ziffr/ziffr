@@ -15,7 +15,7 @@ export const POST = keyRoute("shares:propose", async (actor, req) => {
   if (input.metrics && !actor.key.scopes.includes("metrics:read")) return apiError("forbidden", scopeRefusal("metrics:read"));
   try {
     const made = await proposeShareWithKey(actor, input);
-    return json(ApiShareProposal.parse({ ...made, preview: made.preview && withUrl(req, made.preview) }), 201);
+    return json(ApiShareProposal.parse({ ...made, dashboard: made.dashboard ?? undefined, preview: made.preview ? withUrl(req, made.preview) : undefined }), 201);
   } catch (e) {
     if (e instanceof Refused) { const { status, body } = errorBody("unprocessable", e.message); return json(body, status); }
     if (e instanceof Forbidden && e.message.startsWith("Your role")) return apiError("forbidden", e.message);
