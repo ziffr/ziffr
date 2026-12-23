@@ -4,6 +4,8 @@
 import { assertMayActAfterYes } from "./after-a-yes";
 import { can, creatorOf, Forbidden, type KeyActor } from "./actor";
 import { db } from "./db";
+import { isSealed } from "./workspace-keys";
+import { openOne, UNREADABLE_METRIC } from "./sealed-columns";
 import { assertMayInvite, inviteWithShares, myInvitations, withdrawOwnInvitation, type MyInvitation } from "./invitations";
 import { unlinked } from "./mail-links";
 import { assertMayShareWithInvitee, dashboardMetricIds } from "./sharing";
@@ -65,10 +67,15 @@ export const invitationHandler: AssistantProposalHandler<InvitationArgs, { invit
       seen.add(`${s.type}:${s.id}`);
       if (!can(person, "share")) throw new Forbidden();
       await assertMayShareWithInvitee(person, s.type, s.id, "viewer", args.role === "guest");
-      const { data } = await db().from(s.type === "metric" ? "metrics" : "dashboards").select("name").eq("id", s.id).eq("workspace_id", person.workspaceId).maybeSingle();
-      if (!data) throw new Forbidden();
+      const table = s.type === "metric" ? "metrics" : "dashboards";
+      const { data: row } = await db().from(table).select("id, name").eq("id", s.id).eq("workspace_id", person.workspaceId).maybeSingle();
+      if (!row) throw new Forbidden();
+      // The name is read back and emailed: never ciphertext or a placeholder in its place.
+      const data = await openOne(table, person.workspaceId, row).catch(() => null);
+      const name = data?.name as string | null | undefined;
+      if (!name || isSealed(name) || name === UNREADABLE_METRIC) throw refuse("failed", "The name of one of these could not be read, so it cannot be read back to you. Share it in Ziffr.");
       const metrics = s.type === "dashboard" ? new Set(await dashboardMetricIds(person.workspaceId, s.id)).size : null;
-      shares.push({ type: s.type, id: s.id, name: data.name as string, metrics });
+      shares.push({ type: s.type, id: s.id, name, metrics });
     }
     const see = shares.length ? ` They will see ${list(shares.map(named))}.` : "";
     const everyone = args.role === "member" ? " As a Member they also see everything shared with Everyone." : "";
@@ -77,10 +84,10 @@ export const invitationHandler: AssistantProposalHandler<InvitationArgs, { invit
   },
   // What is stored is what the Connection sent, held to its shape again here: a role left out is Guest, shares left out are none.
   /** Makes the invitation and its Shares. */
-  async run(actor, stored) {
+  async run(actor, stored, made) {
     const args = parseArgs(stored)!;
     const shares = [...new Map(args.shares.map((s) => [`${s.type}:${s.id}`, s])).values()];
-    return inviteWithShares(creatorOf(actor), { email: args.email, role: args.role, shares });
+    return inviteWithShares(creatorOf(actor), { email: args.email, role: args.role, shares }, undefined, made && ((invitationId) => made({ invitationId, emailed: false })));
   },
   /** What it counts against the day's limits. */
   uses: (stored) => ({ invitations: 1, new_addresses: 1, shares: new Set(parseArgs(stored)!.shares.map((s) => `${s.type}:${s.id}`)).size }),

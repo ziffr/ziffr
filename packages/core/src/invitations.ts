@@ -233,7 +233,7 @@ export async function inviteAndShare(actor: Actor, input: { email: string; role:
 
 /** `inviteAndShare` for several things at once, each as a view, or for none (spec 0134, section 4). The same checks. Answers the
  * invitation's id and whether the email went out; never the link, which an assistant must not see. */
-export async function inviteWithShares(actor: Actor, input: { email: string; role: "member" | "guest"; shares: { type: ObjectType; id: number }[] }, transport?: MailTransport): Promise<{ invitationId: number; emailed: boolean }> {
+export async function inviteWithShares(actor: Actor, input: { email: string; role: "member" | "guest"; shares: { type: ObjectType; id: number }[] }, transport?: MailTransport, onMade?: (invitationId: number) => Promise<void>): Promise<{ invitationId: number; emailed: boolean }> {
   if (input.role !== "member" && input.role !== "guest") throw new Forbidden();
   const email = await assertMayInvite(actor, { email: input.email, role: input.role });
   for (const s of input.shares) await assertMayShareWithInvitee(actor, s.type, s.id, "viewer", input.role === "guest");
@@ -252,6 +252,11 @@ export async function inviteWithShares(actor: Actor, input: { email: string; rol
   if (error?.code === "ZF435" || error?.code === "ZF439") throw new Refused(trialLimitMessage(error.code)!);
   if (error?.code === "ZF4S1") throw new Forbidden();
   if (error || typeof made !== "number") throw new Refused("The invitation could not be made.");
+  // Noted before anything else can fail; an invitation that cannot be noted is taken back, since it could not be undone.
+  await onMade?.(made).catch(async (e) => {
+    await withdrawOwnInvitation({ personId: actor.personId, workspaceId: actor.workspaceId }, made);
+    throw e;
+  });
   await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made, name: email }, details: { role: input.role, by: "email", contact: false, shares: input.shares.length } });
   track(actor, "invitation_sent", { role: input.role, by: "email" });
   return { invitationId: made, emailed: (await mailOn()) ? await emailInvitation(made, actor.personId, transport, t) : false };

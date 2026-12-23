@@ -6,7 +6,13 @@ alter table assistant_proposals
   add column hold_until timestamptz,
   add column undone_at timestamptz,
   -- What this confirm counts towards the day's limits, such as {"invitations":1,"shares":2}. Numbers only.
-  add column uses jsonb;
+  add column uses jsonb,
+  -- When the person was emailed the notice: without it nothing held is released.
+  add column notified_at timestamptz,
+  -- Stop or "This was not me" while it was being run: the run checks it before and after.
+  add column cancel_requested_at timestamptz,
+  -- What a run has made so far, ids only, so that a run that fails afterwards can still be undone.
+  add column made jsonb;
 create index assistant_proposals_held on assistant_proposals (hold_until) where state = 'held';
 
 -- Takes a confirmed change's share of the day's limits, under a lock per person so two connections cannot both take the last one.

@@ -25,7 +25,7 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
     start(async () => {
       try {
         const n = unwrap(await assistantWasNotMe(a.id));
-        toast.success(`${n.stopped} stopped, ${n.undone} undone. Disconnect the assistant if you did not connect it.`);
+        toast.success(`${n.stopped} stopped, ${n.undone} undone${n.pending ? `, ${n.pending} being done right now and not undone yet` : ""}. Disconnect the assistant if you did not connect it.`);
       } catch (e) { toast.error("Not done", { description: shown(e) }); }
     });
   };
@@ -38,7 +38,7 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
           <li key={a.id} className="min-w-0 rounded-[var(--radius-card)] border border-border p-3 text-sm">
             <p className="break-words">{a.what}</p>
             <p className="text-muted-foreground break-words">
-              {STATE[a.state]}
+              {a.state === "failed" && a.canUndo ? "Not certain" : STATE[a.state]}
               {a.heldUntil ? `, leaves ${when(a.heldUntil)}` : ""} · {a.assistant} · {when(a.at)}
             </p>
             {a.why && <p className="break-words">{a.why}</p>}

@@ -7,6 +7,7 @@ import { creatorOf, Forbidden, Refused, type KeyActor } from "./actor";
 import { actorOfKey, KEY_ROW } from "./access-keys";
 import { audit, auditedAsActor } from "./audit-log";
 import { db } from "./db";
+import { undoCancelled } from "./assistant-held";
 import { sendActionNotice } from "./assistant-notices";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { sendingLimit } from "./sending-limit";
@@ -42,7 +43,7 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
   /** Runs every check the action makes (scope, role, limits, sight) and changes nothing; throws Refused or Forbidden. */
   check(actor: KeyActor, args: A): Promise<CheckedChange>;
   /** Makes the change. Called at most once for a proposal. Its answer is small: ids and words, kept for a repeated confirm. */
-  run(actor: KeyActor, args: A): Promise<R>;
+  run(actor: KeyActor, args: A, made?: (soFar: R) => Promise<void>): Promise<R>;
   /** What the confirm counts towards the day's limits (ASSISTANT_LIMITS). */
   uses?(args: A): Partial<Record<AssistantLimit, number>>;
   /** Minutes the change waits after the yes before it runs, so it can be stopped: what goes to an outside address waits. */
@@ -169,13 +170,26 @@ export async function proposeChange<A>(actor: KeyActor, handler: AssistantPropos
   return { id, readBack: checked.readBack, facts: checked.facts, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() };
 }
 
+/** Writes down what a run has made as soon as it exists (ids only), so it can be undone even if the run then fails. */
+export const noteMade = (rowId: string) => async (soFar: unknown): Promise<void> => {
+  const { error } = await db().from("assistant_proposals").update({ made: soFar }).eq("id", rowId);
+  if (error) throw new Error("What was made could not be written down.");
+};
+
+/** Whether the person asked to stop it while it was being run. Throws when that cannot be read. */
+export async function cancelRequested(rowId: string): Promise<boolean> {
+  const { data, error } = await db().from("assistant_proposals").select("cancel_requested_at").eq("id", rowId).single();
+  if (error) throw new Error("It could not be checked whether this was stopped.");
+  return Boolean(data.cancel_requested_at);
+}
+
 type Claimed = { id: string; workspace_id: string | null; kind: AssistantProposalKind; args: string; fingerprint: string; result: string | null };
 
 /** How a confirm ended: the state, the handler's answer, and whether this is a repeated confirm. "held" and "stopped" are not "done". */
 export type ConfirmedChange = { kind: AssistantProposalKind; state: "done" | "held" | "stopped"; result: unknown; repeated: boolean };
 
 /** What is kept of a confirm that did not end well: the words for the person, and whether `run` had been entered. */
-type Kept = { refusal?: string; ran?: boolean };
+type Kept = { refusal?: string; ran?: boolean; w?: string };
 
 /** Confirms a proposal with nothing but its id: claims it in one transaction, checks everything again as the person is now and
  * runs it at most once. A repeated confirm answers the first result. Refused (and not to be tried again with this id) when a
@@ -247,13 +261,13 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
       held = new Date(until as string);
     } else {
       ran = true;
-      result = await auditedAsActor(now.actor, () => handler.run(now.actor, args));
+      result = await auditedAsActor(now.actor, () => handler.run(now.actor, args, noteMade(row.id)));
     }
   } catch (e) {
     // Only words written for the person are kept; an unexpected fault reads as a plain failure, or as not certain once started.
     const words = e instanceof Refused || e instanceof Forbidden ? e.message : null;
     const refusal = ran ? (words ? `${words} ${WORDS.unsure}` : WORDS.unsure) : (words ?? WORDS.failed);
-    await finish("failed", { refusal, ran } satisfies Kept);
+    await finish("failed", { refusal, ran, w: note?.what } satisfies Kept);
     await record("assistant_proposal.failed", { outcome: ran ? "unknown" : "refused" });
     if (!ran) throw e;
     const unsure = refuse("unsure", refusal);
@@ -261,10 +275,23 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     throw unsure;
   }
   if (!held) await finish("done", { a: result, w: note?.what } satisfies Envelope);
+  // Run without a hold: a stop asked for meanwhile is carried out now that there is something to take back.
+  if (!held && (await cancelRequested(row.id).catch(() => false))) await undoCancelled(row.id, handlers).catch(() => console.error("Assistant Proposals: one could not be taken back after its run."));
   if (note) {
-    const told = await sendActionNotice({ rowId: row.id, personId: now.actor.personId, workspaceId: now.actor.workspaceId, keyId: now.keyId, what: note.what, owners: note.owners, until: held }, transport);
-    // What waits to leave does not leave unless its person could be told.
-    if (held && !told && (await db().rpc("assistant_proposal_stop", { p_id: row.id })).data === true) return { kind: row.kind, state: "stopped", result: null, repeated: false };
+    let told = false;
+    try {
+      told = await sendActionNotice({ rowId: row.id, personId: now.actor.personId, workspaceId: now.actor.workspaceId, keyId: now.keyId, what: note.what, owners: note.owners, until: held }, transport);
+      // The release job sends nothing whose notice is not written down here.
+      if (held && told) told = !(await db().from("assistant_proposals").update({ notified_at: new Date().toISOString() }).eq("id", row.id)).error;
+    } catch {
+      told = false;
+      console.error("Assistant Proposals: a notice could not be sent.");
+    }
+    // What waits to leave does not leave unless its person could be told (or if they stopped it before it was held).
+    if (held && (!told || (await cancelRequested(row.id).catch(() => true)))) {
+      await db().rpc("assistant_proposal_stop", { p_id: row.id });
+      return { kind: row.kind, state: "stopped", result: null, repeated: false };
+    }
   }
   return held ? { kind: row.kind, state: "held", result: { heldUntil: held.toISOString() }, repeated: false } : { kind: row.kind, state: "done", result: result ?? null, repeated: false };
 }

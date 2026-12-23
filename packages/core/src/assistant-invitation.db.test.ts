@@ -3,10 +3,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./after-a-yes-switch", () => ({ AFTER_A_YES_OFFERED: true }));
-const mails = vi.hoisted(() => ({ sent: [] as { to: string; text: string }[] }));
+const mails = vi.hoisted(() => ({ sent: [] as { to: string; text: string }[], broken: false }));
 vi.mock("./mail", async (original) => ({
   ...(await original<typeof import("./mail")>()),
-  mailOn: async () => true,
+  mailOn: async () => { if (mails.broken) throw new Error("no mail"); return true; },
   sendMail: vi.fn(async (m: { to: string; text?: string }) => { mails.sent.push({ to: m.to, text: String(m.text ?? "") }); }),
 }));
 
@@ -14,7 +14,7 @@ import type { Actor, KeyActor, Scope } from "./actor";
 import { actorOfKey, createAccessKey, KEY_ROW } from "./access-keys";
 import { releaseHeldProposals, assistantActions, thisWasNotMe, undoConfirmed, undoAssistantAction } from "./assistant-held";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
-import { assistantInvitations, proposeInvitation } from "./assistant-invitation";
+import { assistantInvitations, invitationHandler, proposeInvitation } from "./assistant-invitation";
 import { confirmAssistantProposal } from "./assistant-proposals";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
@@ -22,6 +22,7 @@ import { workspace } from "./test/db-fixtures";
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   mails.sent.length = 0;
+  mails.broken = false;
   for (const c of cleanups.splice(0).reverse()) await c();
 });
 
@@ -135,5 +136,55 @@ describe("an invitation by spoken yes", () => {
   it("needs the permission", async () => {
     const { key } = await setup(["metrics:read"]);
     await expect(proposeInvitation(key, { email: address() })).rejects.toThrow();
+  });
+
+  it("refuses to read back a name that cannot be opened", async () => {
+    const { w, me, key } = await setup();
+    const { id: metric } = await w.metric(me);
+    await db().from("metrics").update({ name: "w1.1.AAAAAAAAAAAAAAAA.AAAA.AAAAAAAAAAAAAAAAAAAAAA" }).eq("id", metric);
+    await expect(proposeInvitation(key, { email: address(), shares: [{ type: "metric", id: metric }] })).rejects.toThrow("could not be read");
+  });
+
+  it("sends nothing whose notice failed or was never written down", async () => {
+    const { w, me, key } = await setup();
+    const p = await proposeInvitation(key, { email: address(30) });
+    await age(me);
+    mails.broken = true;
+    expect((await confirmAssistantProposal(key, p.id)).state).toBe("stopped");
+    mails.broken = false;
+    await confirmed(key, me, address(31));
+    await db().from("assistant_proposals").update({ notified_at: null }).eq("person_id", me).eq("state", "held");
+    await due(me);
+    expect(await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS)).toMatchObject({ sent: 0, refused: 1 });
+    expect(await invitations(w.id)).toHaveLength(0);
+  });
+
+  it("takes back after the run what was stopped while it ran", async () => {
+    const { w, me, key } = await setup();
+    const { p } = await confirmed(key, me, address(32));
+    await due(me);
+    let answer = "";
+    await releaseHeldProposals({ invitation: { ...invitationHandler, run: async (a, args: never, made) => {
+      const result = await invitationHandler.run(a, args, made);
+      answer = (await undoConfirmed(key, p.id)).outcome;
+      return result;
+    } } });
+    expect(answer).toBe("pending");
+    expect((await invitations(w.id))[0].revoked_at).not.toBeNull();
+  });
+
+  it("can undo a run that made the invitation and then failed", async () => {
+    const { w, me, key } = await setup();
+    const { p } = await confirmed(key, me, address(33));
+    await due(me);
+    await releaseHeldProposals({ invitation: { ...invitationHandler, run: async (a, args: never, made) => {
+      await invitationHandler.run(a, args, made);
+      throw new Error("broke afterwards");
+    } } });
+    expect((await invitations(w.id))[0].revoked_at).toBeNull();
+    const [row] = await assistantActions(w.actor(me, "owner"));
+    expect(row).toMatchObject({ state: "failed", canUndo: true });
+    expect((await undoConfirmed(key, p.id)).outcome).toBe("undone");
+    expect((await invitations(w.id))[0].revoked_at).not.toBeNull();
   });
 });
