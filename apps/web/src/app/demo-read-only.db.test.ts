@@ -495,6 +495,7 @@ const CASES: Record<string, Case> = {
   "hierarchy-actions:dropNumber": { blocked: () => [{ hierarchyId: "x", numberId: "x" }] },
   "hierarchy-actions:bringBackNumber": { blocked: () => [{ hierarchyId: "x", numberId: "x" }] },
   "hierarchy-actions:changeRollUp": { blocked: () => [{ hierarchyId: "x", numberId: "x", ownCounts: true, from: "2026-01-01" }] },
+  "hierarchy-actions:changeTellLeads": { blocked: () => [{ hierarchyId: "x", numberId: "x", on: true }] },
   "hierarchy-actions:changeItemAccess": { blocked: () => [{ hierarchyId: "x", itemId: "x", personId: "x" }] },
   "hierarchy-remind-actions:remindCell": { blocked: () => [{ itemId: "x", numberId: "x", period: "2026-01-01" }] },
   "series-actions:handOverMetricTo": { blocked: (i) => [i.ownMetric, "t-nobody"] },

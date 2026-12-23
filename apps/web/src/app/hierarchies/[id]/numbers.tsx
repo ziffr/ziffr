@@ -3,6 +3,7 @@
 // may add a number or give access; this only offers the forms.
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -70,7 +71,7 @@ function NumberRow({ hierarchyId, number: n, canChange, rolls }: { hierarchyId: 
       {n.rule === "added_up" && <RollUpSetting hierarchyId={hierarchyId} number={n} changes={rolls.changes[n.id] ?? []} today={rolls.today} yearStart={rolls.yearStart} canChange={canChange} />}
       {n.rule === "added_up" && (
         <label className="flex min-h-11 items-start gap-3 py-1">
-          <input type="checkbox" className="mt-1 size-5 shrink-0" checked={n.tellLeads} disabled={pending || (!canChange && !n.tellLeads)} onChange={(e) => run(e.target.checked ? "Leads will be told." : "Leads will not be told.", () => changeTellLeads({ hierarchyId, numberId: n.id, on: e.target.checked }))} />
+          <Checkbox className="mt-0.5" checked={n.tellLeads} disabled={pending || (!canChange && !n.tellLeads)} onCheckedChange={(v) => run(v === true ? "Leads will be told." : "Leads will not be told.", () => changeTellLeads({ hierarchyId, numberId: n.id, on: v === true }))} />
           <span>Tell each lead when everything below their item is in</span>
         </label>
       )}
