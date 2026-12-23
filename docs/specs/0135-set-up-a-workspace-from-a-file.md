@@ -156,7 +156,7 @@ The same holds for a Contact who comes from `choices`. A Member or Guest already
 - Each part needs its own permission too: invitations `people:invite`, shares `shares:confirm`, Contacts `addresses:new`, Metrics and Workflows the existing ones. A missing one leaves that part for the screen.
 - Only Owners and Admins, never in the demo. A Practice Workspace refuses new people, as today.
 - The role is checked at propose, at confirm and again before each held or later step.
-- **This loosens a rule.** Spec 0068 says setting up is never done through a key. After a yes, a run is now started by a key, as the person. ADR 0024 records the spoken yes but not this; ticket 7 adds it there.
+- **This loosens a rule.** Spec 0068 says setting up is never done through a key. After a yes, a run is now started by a key, as the person. ADR 0024 records both.
 - **The file is untrusted input**, as a Starter Kit is: size limits, the text checks, keys handled through Maps, every id looked up in this Workspace only, addresses with non-ASCII characters refused by voice.
 - **No first request is sent** unless the file says `"askNow": true` and the read-back or screen names who. Contacts and new Submitters are asked at the next run.
 - **Invitations** are held 5 minutes and give the notice of 0134.
@@ -206,7 +206,7 @@ Each is one pull request. "Review" means a security review of the diff.
 4. **The parts a Kit cannot hold, people** #3612 (L, review). Contacts, invitations, Groups, Stand-ins, schedules, Shares. Needs 2.
 5. **Feeds and Hierarchies** #3613 (M, review). Needs 2.
 6. **Confirm on a screen** #3614 (L, review). The page, `propose_setup`, `get_setup`. Needs 3, 4 and 0134 tickets 1 to 3.
-7. **Confirm by voice** #3615 (L, review). Rounds, read-back, `setup:apply`, hold, notice, undo, and the addition to ADR 0024. Needs 6 and 0134 ticket 4.
+7. **Confirm by voice** #3615 (L, review). Rounds, read-back, `setup:apply`, hold, notice, undo. Needs 6 and 0134 ticket 4.
 8. **Coverage test** #3616 (S). Fails when an MCP tool or a Starter Kit field has no row in "What goes where". Needs 1.
 9. **Words, guides and evals** #3617 (M). Server instructions, user guide, MCP guide. Needs 7.
 
