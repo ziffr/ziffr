@@ -1188,3 +1188,7 @@ Where the Workspace has Microsoft Teams connected (see [Microsoft Teams](16-work
 A Stand-in's form link works only while they stand in, and for the periods they were asked about; its page says whom they answer for. A Feed has no form link; it sends values with its Feed Key. The form only works when the Web form is one of the Metric's Sources.
 
 Where a Metric is offered to another Workspace, its **Offers** card says how many calculated Metrics there use it ("used in 2 calculated Metrics"), a count only; see [Offered Metrics](21-offered-metrics.md).
+
+## Made-up numbers
+
+A Metric whose values were partly made up, to try a Workspace out while it holds what goes out, says so above its figures. These numbers are not real, and an Owner can remove them under **Settings > Workspace** (see [Hold what goes out](16-workspace-settings.md#hold-what-goes-out)).
