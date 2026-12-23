@@ -11,6 +11,8 @@ import { sendDelivery } from "@ziffr/core/mail";
 import { openRows } from "@ziffr/core/sealed-columns";
 import { submitValue } from "@ziffr/core/submissions";
 import { workspace } from "@ziffr/core/test/db-fixtures";
+import { runWorkflows } from "@ziffr/core/workflow-engine";
+import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { archivedMetricHolds } from "@ziffr/core/internal/delivery-send";
 import { createHierarchy, getHierarchy, previewHierarchy } from "./hierarchies";
 import { belowSentence, registerHierarchyLeadQuestion, tellCompleteLeads } from "./lead";
@@ -102,6 +104,16 @@ describe("the question to the lead of an upper item", () => {
     const gathered: unknown[] = [];
     await deliverPrompt({ metricId: await cellOf("DACH"), submitterId: lead.personId!, period: MARCH, queue: true, via: "email", into: (a) => gathered.push(a) });
     expect(gathered).toHaveLength(0);
+  });
+
+  it("is not asked by its Workflow before everything below is in, but on the Due Date at the latest", async () => {
+    const id = await cellOf("DACH");
+    await setMetricWorkflow(lead, id, await saveWorkflow(lead, null, "Monthly", { dueWorkingDays: 5, steps: [{ type: "publish", lock: false }] }));
+    const state = async () => (await db().from("period_states").select("state").eq("metric_id", id).eq("period_start", MARCH).maybeSingle().throwOnError()).data?.state;
+    await runWorkflows(ws.id, "2026-04-01", owner.personId!, { queue: true });
+    expect(await state()).toBeUndefined();
+    await runWorkflows(ws.id, "2026-04-10", owner.personId!, { queue: true });
+    expect(await state()).toBe("asked");
   });
 
   it("knows when everything below is in, and tells the lead once, without a figure", async () => {
