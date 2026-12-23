@@ -79,7 +79,9 @@ export const PREFERENCE_KIND: Record<DeliveryKind, PreferenceKind> = {
 export function parseReply(text: string, style: NumberStyle): { body: string; correction: number | null; unclear?: string } {
   let unclear: string | undefined;
   for (const line of correctionLines(text)) {
-    const { said } = line;
+    const { said, quoted } = line;
+    // Someone else's words quoted back never supply a value; they still hold a decision.
+    if (quoted) { unclear ??= said.slice(0, 40); continue; }
     const written = correctionNumber(said);
     // ".5" is 0.5.
     const digits = written?.replace(/^([-+]?)([.,])/, "$10$2");
@@ -111,8 +113,8 @@ const BEFORE_WORD = /[\s\p{Cf}*_•>"'-]/u;
 
 /** Every Correction line: where its match starts (the first line start in what stands before the word), the position
  * after its word and mark, and what it says. When in doubt it is one, as a missed Correction lets "approved" stand. */
-function correctionLines(text: string): { from: number; after: number; said: string }[] {
-  const lines: { from: number; after: number; said: string }[] = [];
+function correctionLines(text: string): { from: number; after: number; said: string; quoted: boolean }[] {
+  const lines: { from: number; after: number; said: string; quoted: boolean }[] = [];
   for (const word of text.matchAll(CORRECTION_WORD)) {
     let from = word.index;
     while (from > 0 && BEFORE_WORD.test(text[from - 1])) from--;
@@ -136,7 +138,10 @@ function correctionLines(text: string): { from: number; after: number; said: str
         if (!said || (!marked && !/\p{Nd}/u.test(said))) continue;
       }
     }
-    lines.push({ from, after, said });
+    // A ">" on the word's own line, before it, marks a quoted line.
+    let quoted = false;
+    for (let i = word.index - 1; i >= 0 && !LINE_BREAK.test(text[i]) && BEFORE_WORD.test(text[i]); i--) quoted ||= text[i] === ">";
+    lines.push({ from, after, said, quoted });
   }
   return lines;
 }

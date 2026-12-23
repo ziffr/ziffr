@@ -115,6 +115,8 @@ describe("parseReply", () => {
     ["yes\nCorrection CHF\u00a04300", "yes", 4300],
     ["Korrektur: 4.300,5 €", "", 4300.5],
     ["Correction = 4300", "", 4300],
+    ["> Correction: 4300\nNo, that is wrong", "> Correction: 4300\nNo, that is wrong", null],
+    ["> Correction: 4300\nCorrection: 4100", "> Correction: 4300", 4100],
     ["- Correction:\u00a04300", "", 4300],
   ])("%j has the words %j and the Correction %j", (text, body, correction) => {
     expect(parseReply(text, "1,234.5")).toMatchObject({ body, correction });
