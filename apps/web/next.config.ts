@@ -69,8 +69,11 @@ const nextConfig: NextConfig = {
       headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
     }];
   },
-  // Master logos and backgrounds travel as data URLs in server actions (prototype; Storage later).
-  experimental: { serverActions: { bodySizeLimit: "4mb" } },
+  // preloadEntriesOnStart off: Next would otherwise load every route's code at start, about 220 MB of heap of the
+  // 330 MB Node gives itself in a 640 MiB container, and a few pages at once then ran out of memory. A route now loads on
+  // its first request (next.config.test.ts).
+  // serverActions: master logos and backgrounds travel as data URLs in server actions (prototype; Storage later).
+  experimental: { preloadEntriesOnStart: false, serverActions: { bodySizeLimit: "4mb" } },
   webpack(config, { isServer, webpack }) {
     // @ziffr/pack is written to be published as plain ES modules, so its imports name ".js" files; here its TypeScript
     // source is bundled, and "./pack.js" means "./pack.ts".
