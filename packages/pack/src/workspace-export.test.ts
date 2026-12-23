@@ -171,6 +171,8 @@ describe("what is never carried", () => {
   it("refuses any other unknown field, nested or not", () => {
     expect(messages(text(edit(at("group"), (r) => ({ ...r, color: "red" })))).join()).toContain("is not a field here");
     expect(messages(text(edit(at("value"), (r) => ({ ...r, note: "x" })))).join()).toContain("is not a field here");
+    for (const extra of [{ waitsForApproval: true }, { approvedBy: "x" }]) expect(messages(text(edit(at("value"), (r) => ({ ...r, ...extra })))).join()).toContain("is not a field here");
+    expect(problems(text(edit(at("value"), (r) => ({ ...r, forecast: true, note: "x", waitsForApproval: true, approvedBy: "x" }))))).toEqual([]);
     expect(messages(text(edit(at("metric"), (r) => ({ ...r, metric: { ...metricDoc, owner: "x" } })))).join()).toContain("metric.owner is not a field here");
     expect(messages(text(edit(0, (r) => ({ ...r, workspace: { name: "A", logo: "data:x" } })))).join()).toContain("workspace.logo is not a field here");
   });

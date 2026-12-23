@@ -770,6 +770,8 @@ export class WorkspaceExportChecker {
         const m = this.metricOf(r.metric, "metric", at);
         this.period(r.period, "period", m, at);
         if (!decimalsOk(r.value, L.decimals)) at("value", `has more than ${L.decimals} decimals.`);
+        // The schema cannot tie a field to another: what belongs to a forecast is nothing on any other value.
+        if (r.forecast !== true) for (const field of ["note", "waitsForApproval", "approvedBy"] as const) if (r[field] !== undefined) at(field, "is not a field here: only a value marked `forecast` has one.");
         if (r.recordedAt !== undefined && !realInstant(r.recordedAt)) at("recordedAt", "is not a real moment between the years 1900 and 2200.");
         r.breakdown?.forEach((b, i) => {
           if (!decimalsOk(b.value, L.decimals)) at(`breakdown[${i}].value`, `has more than ${L.decimals} decimals.`);
