@@ -121,9 +121,7 @@ describe("forecasts", () => {
     await recordOwnValue(w.actor(ann), m.id, { value: "5", period: next(), note: "the big deal slips" }, effects());
     expect(await forecastLines(w.actor(ann), m.id)).toMatchObject([{ period: next(), note: "the big deal slips", waiting: null }]);
     expect((await db().from("value_notes").select("id").eq("metric_id", m.id).throwOnError()).data).toEqual([]);
-    await deleteForecasts(w.id, m.id, periodStart(new Date(), "month", JANUARY));
-    expect(await stored()).toHaveLength(1);
-    await deleteForecasts(w.id, m.id, next());
+    await deleteForecasts(w.id, m.id);
     expect(await stored()).toEqual([]);
   });
 

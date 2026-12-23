@@ -2,6 +2,7 @@
 // Admins invite and change roles; only Owners make or remove Owners, an Owner can transfer ownership, and a workspace
 // never loses its last Owner.
 // Joining by domain is off until an Owner sets the domain, and every request is approved by an Owner or Admin.
+import { reassignOwnForecastTasks } from "./forecast-values";
 import { LAST_OWNER_MESSAGE } from "./last-owner-message";
 import { GuestAllowanceReached } from "./guest-allowance";
 import { assertRoomToInvite, assertPeopleRoomInWorkspace, PeopleAllowanceReached, withPeopleRoom } from "./people-allowance";
@@ -426,6 +427,8 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   if (inv.contact_person_id && inv.contact_person_id !== who.personId) {
     const { error } = await db().rpc("merge_contact", { ws: inv.workspace_id, contact: inv.contact_person_id, person: who.personId });
     if (error) throw new Error("Joining worked, but the contact's history could not be moved.");
+    // Nobody approves their own forecast: a task that became theirs by the merge goes to somebody else.
+    await reassignOwnForecastTasks(inv.workspace_id as string, who.personId).catch((e) => console.error("A forecast's approval could not be reassigned:", e instanceof Error ? e.message : e));
   }
   await recordAudit(inv.workspace_id, who.personId, { kind: "invitation.accepted", object: { type: "invitation", id: inv.id, name: await invitationName(inv, inv.workspace_id) }, details: { role: existing ? (existing.role as string) : (inv.role as string), already_member: Boolean(existing) } });
   if (!existing) track({ personId: who.personId, workspaceId: inv.workspace_id as string }, "invitation_accepted", { role: inv.role });
