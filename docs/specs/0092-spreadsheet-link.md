@@ -11,7 +11,7 @@ Many people work out of a spreadsheet. Today they get their values there with a 
 A **Spreadsheet Link** is a secret address, a person's own, that returns the values of the Metrics they picked as plain CSV. Free for everyone, in the open core.
 
 1. **Pick.** In the Metrics list the person ticks up to 50 Metrics they may see, presses **Use in a spreadsheet** and gives the address a name ("Board sheet").
-2. **Copy once.** The address is shown once, with the two ways to use it: `=IMPORTDATA("address")` in Google Sheets, and Data, Get Data, From Web (Power Query) in Excel.
+2. **Copy once.** The address is shown once, with the two ways to use it: `=IMPORTDATA("address"; ","; "en_US")` in Google Sheets, and Data, Get Data, From Web (Power Query) in Excel.
 3. **Read only.** The address reads those Metrics and does nothing else.
 4. **Only what they may see, at every read.** The address holds no access of its own.
 5. **Theirs to end.** The person sees their addresses (name, Metrics, made, last read) and revokes any of them. An Owner can switch Spreadsheet Links off for the Workspace.
@@ -30,7 +30,7 @@ Ziffr promises no live numbers. The spreadsheet decides when it reads: Google ra
 A header and one row for each Metric and period: `metric`, `unit`, `period` (week, month, …), `period_start`, `value`, `status`.
 
 - `period_start` is a full date, the first day of the period (`2026-11-01`), because Google Sheets turns `2026-11` into a number.
-- `value` is the period's value as the Metric's page shows it to this person: plain digits, a point for decimals, no thousands separator. Columns are separated by commas, whatever the Workspace's Number Style.
+- `value` is the period's value this person may see, as stored (not rounded to the Metric's decimals): plain digits, a point for decimals, no thousands separator. Columns are separated by commas, whatever the Workspace's Number Style.
 - `status` says whether the value is final, in the words of the Values Download.
 - The newest 120 periods of each Metric, in the order picked, oldest period first.
 - No notes, comments, targets, Projections, Breakdowns, Sources or names of people.
