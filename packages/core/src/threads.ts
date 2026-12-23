@@ -35,15 +35,18 @@ async function insertReplyWithinLimit(ws: string, row: Record<string, unknown>):
   return Number(r.id);
 }
 
+/** How confirmSelfCheck begins when it asked an Approver instead. */
+const PASSED_ON = "Someone else can approve it now";
+
 /** What a reply did: decided or ticked off its task, or was posted as words (with a proposed Correction, if any). */
-export type ReplyDid = "approved" | "sent_back" | "done" | "confirmed" | "corrected" | "posted";
+export type ReplyDid = "approved" | "sent_back" | "done" | "confirmed" | "passed_on" | "corrected" | "posted";
 
 /** Adds a reply and tells the others, through each one's Connector. On an approval task, "approve" or
  * "send back: …" from the approver decide it, from Ziffr or from Slack, email or WhatsApp. On a Self-check,
  * "confirm" or "Correction: <value>" from the submitter it is for decide it the same way. `commands` is false for words that
  * are only words (a program's reply, a Webhook's). `opts.via` names the Webhook a reply came through (shown as "via <name>");
  * `opts.keepState` adds the message without moving the Action to answered. Returns what the words did. */
-export async function postReply(ws: string, actionId: number, authorId: string, body: string, correction: number | null, source: ChangeSource = FROM_APP, commands = true, opts: { via?: string; viaWebhookId?: string; keepState?: boolean; /** A reply through an Access Key: saved only within the day's limit (REPLIES_PER_KEY_CREATOR_PER_DAY). */ limited?: boolean; /** Put before the saved words only (not the message to the other person): "Marked done: ". */ prefix?: string } = {}): Promise<{ did: ReplyDid; metricId: number | null }> {
+export async function postReply(ws: string, actionId: number, authorId: string, body: string, correction: number | null, source: ChangeSource = FROM_APP, commands = true, opts: { via?: string; viaWebhookId?: string; keepState?: boolean; /** A reply through an Access Key: saved only within the day's limit (REPLIES_PER_KEY_CREATOR_PER_DAY). */ limited?: boolean; /** Put before the saved words only (not the message to the other person): "Marked done: ". */ prefix?: string } = {}): Promise<{ did: ReplyDid; metricId: number | null; /** The engine's own words for a decision. */ said?: string }> {
   const a = await participants(ws, actionId);
   // Whom a Checklist Task was handed on from keeps answering it only while they are still in the Workspace.
   const handedFrom = a?.previous_assignee_id === authorId && (await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", authorId).maybeSingle()).data ? authorId : null;
@@ -54,7 +57,7 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
     // Refused before the message is saved: an accepted one would put a value on the period (spec 0131).
     await assertPeriodTaken(ws, a.metric_id as number, a.period_start as string);
   }
-  const did = (what: ReplyDid) => ({ did: what, metricId: (a.metric_id as number | null) ?? null });
+  const did = (what: ReplyDid, said?: string) => ({ did: what, metricId: (a.metric_id as number | null) ?? null, ...(said === undefined ? {} : { said }) });
   // `commands` is false for a program's reply (API, MCP): its words are only words. "approve", "send back", "confirm" and
   // a Correction decide a value only from the channels a person uses, never through a scope that cannot (ticket #427).
   // Words that dispute the value without a number that could be taken ("approved, correction: 4300") approve and confirm
@@ -64,9 +67,9 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
     const { approve, sendBack } = await import("./workflow-engine");
     // "approved: the new price list explains it": the words after it are the reason, kept with a held value (one line).
     const ok = body.match(/^\s*approved?\b[ \t]*[:,\-\u2013\u2014]?[ \t]*([^\n]*)/i);
-    if (ok && !disputed) { await approve(ws, actionId, authorId, source, ok[1]!.trim()); return did("approved"); }
+    if (ok && !disputed) { return did("approved", await approve(ws, actionId, authorId, source, ok[1]!.trim())); }
     const back = body.match(/^\s*send back\s*:?\s*([\s\S]*)$/i);
-    if (back) { await sendBack(ws, actionId, authorId, back[1].trim().slice(0, 1000), source); return did("sent_back"); }
+    if (back) { return did("sent_back", await sendBack(ws, actionId, authorId, back[1].trim().slice(0, 1000), source)); }
   }
   // A Checklist Task is ticked off by "done" (the rest of the words are the note), from Ziffr, email, Slack or Telegram; any other
   // reply is only words: the Task stays open until it is ticked off (spec 0045).
@@ -77,8 +80,12 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
   }
   if (commands && a.purpose === "self_check" && a.assignee_id === authorId && a.status === "open") {
     const { confirmSelfCheck, correctSelfCheck } = await import("./workflow-engine");
-    if (correction !== null) { await correctSelfCheck(ws, actionId, authorId, correction, source); return did("corrected"); }
-    if (!disputed && /^\s*(confirm(ed)?|yes)\b/i.test(body)) { await confirmSelfCheck(ws, actionId, authorId, source); return did("confirmed"); }
+    if (correction !== null) { return did("corrected", await correctSelfCheck(ws, actionId, authorId, correction, source)); }
+    if (!disputed && /^\s*(confirm(ed)?|yes)\b/i.test(body)) {
+      const said = await confirmSelfCheck(ws, actionId, authorId, source);
+      // With someone else to approve it by now, confirming decides nothing.
+      return did(said.startsWith(PASSED_ON) ? "passed_on" : "confirmed", said);
+    }
   }
   const row = {
     action_id: actionId,

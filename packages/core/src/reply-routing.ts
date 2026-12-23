@@ -101,7 +101,7 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
       if (via.source === "mail" && !via.onPage) await via.answer("Nothing was added", "Nothing was added: your reply had no text above the quoted message.", undefined, { invites: true });
       return "empty";
     }
-    const { did, metricId } = await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source },
+    const { did, metricId, said } = await postReply(d.workspace_id, d.action_id, d.recipient_id, body, correction, { type: via.source === "mail" ? "email" : via.source },
       // A Correction that could not be read decides nothing: "approved" above it must not approve the figure it disputes.
       !unclear);
     await db().from("deliveries").update({ status: "answered" }).eq("id", d.id);
@@ -110,12 +110,16 @@ export async function routeReply(d: RepliedDelivery, reply: string, via: ReplyCh
     // A Correction's answer names the number, exactly; a reply that decided the task says that, not that it was added.
     const metric = correction === null ? undefined : (await getMetrics(d.workspace_id)).find((m) => m.id === metricId);
     const number = correction === null ? "" : metric ? formatExact(metric, correction, await numberStyleOf(d.workspace_id)) : String(correction);
-    const added = { approved: "Approved", sent_back: "Sent back", done: "Marked done", confirmed: "Confirmed", corrected: `Corrected to ${number}`, posted: correction === null ? "Added to the Thread" : `Proposed ${number} as a Correction in the Thread` }[did];
+    // A decision is told in the engine's own words, so nothing reads as published or decided that was not.
+    const added = { approved: "Approval given", sent_back: "Sent back", done: "Marked done", confirmed: "Confirmed", passed_on: "Passed to an Approver", corrected: `Corrected to ${number}`, posted: correction === null ? "Added to the Thread" : `Proposed ${number} as a Correction in the Thread` }[did];
     const words = quotedSentence(body || text);
     // The words are posted either way; a number that could not be read is said, so it is not thought to be proposed.
     if (unclear) await via.answer("No correction proposed", `${added}: ${words} ${correctionHelp(unclear)}`, undefined, { bare: true, invites: via.source === "mail" && !via.onPage });
-    else await via.answer(added, `${added}: ${words}`, undefined, { bare: true });
+    else await via.answer(added, said !== undefined ? `${did === "corrected" ? `${added}. ` : ""}${sentence(said)} Your words: ${words}` : `${added}: ${words}`, undefined, { bare: true });
     return correction === null ? "replied" : "corrected";
   }
   return "unknown_token";
 }
+
+/** The engine's words as a sentence of their own; nothing for none. */
+const sentence = (said: string) => (said ? `${said.charAt(0).toUpperCase()}${said.slice(1).replace(/\.?$/, ".")}` : "");

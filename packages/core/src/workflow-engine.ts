@@ -1309,16 +1309,16 @@ export async function approve(ws: string, actionId: number, by: string, source: 
 
 /** Sends the value back to the submitter with what to check; the value stays, marked as not approved and, like one the allowed
  * range rejected, left out of every number (period_states.rejected, set in the same write as the state) until a new value comes. */
-export async function sendBack(ws: string, actionId: number, by: string, comment: string, source: ChangeSource = FROM_APP, batch?: SentBackBatch) {
+export async function sendBack(ws: string, actionId: number, by: string, comment: string, source: ChangeSource = FROM_APP, batch?: SentBackBatch): Promise<string> {
   // The one rule for every route (screen, API, MCP, Thread reply from Slack or email): a note is required, at most 1000 characters.
   comment = String(comment ?? "").trim().slice(0, 1000);
   if (!comment) throw new Error("Say what they should check.");
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "approval" || a.assignee_id !== by || a.status !== "open") throw new Error("This approval is not yours, or it is done.");
   await assertStillSeesCell(ws, a.metric_id, by);
-  if (a.held_recording_id != null) return void (await decideByRange(ws, a, by, "reject", comment, source, batch));
+  if (a.held_recording_id != null) return decideByRange(ws, a, by, "reject", comment, source, batch);
   const ahead = await forecastOfTask(ws, actionId);
-  if (ahead) return void (await decideForecastTask(ws, a, ahead, by, "reject", comment, source, batch));
+  if (ahead) return decideForecastTask(ws, a, ahead, by, "reject", comment, source, batch);
   const current = await getState(a.metric_id, a.period_start);
   if (current?.state !== "approval" || current.approval_action_id !== actionId) throw new Error("This value is not waiting for this approval.");
   const ctx = await metricCtx(a.metric_id, a.period_start);
@@ -1331,6 +1331,7 @@ export async function sendBack(ws: string, actionId: number, by: string, comment
   const m = await openOne("metrics", ws, (await db().from("metrics").select("id, name").eq("id", a.metric_id).eq("workspace_id", ws).maybeSingle()).data);
   await recordAudit(ws, by, { kind: "approval.sent_back", object: { type: "metric", id: a.metric_id, name: m?.name ?? null }, details: { period: a.period_start } });
   await deliver({ kind: "reply", actionId, senderId: by, recipientId: a.asker_id, text: `Sent back: ${comment}. Reply with “Correction: <value>” if it needs changing.` });
+  return "Sent back.";
 }
 
 /** The metric owner locks or unlocks one period by hand; unlocking needs a reason. Only a period of the Metric that has
