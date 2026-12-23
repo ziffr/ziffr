@@ -3,7 +3,7 @@
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
 import { getMetrics, heldPeriods } from "./workspace-data";
-import { assertPeriodTaken } from "./period-taken";
+import { assertPeriodTaken, periodStartOf } from "./period-taken";
 import { FORECAST_PERIODS, latestPeriodTaken } from "./forecasts";
 import { closeForecastTasks, latestForecast, previewForecast, recordForecast } from "./forecast-values";
 import { memberRows } from "./workspace-data";
@@ -951,6 +951,8 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
   // An Archived Metric takes no values, a Correction neither; it stays proposed for when the Metric is brought back.
   if (accept && msg.actions?.metrics?.archived_at) throw new Error(ARCHIVED_REFUSAL);
   const act = msg.actions as Pick<Action, "kind" | "purpose" | "asker_id" | "observation_id" | "period_start"> & { metric_id: number; metrics: { submission_rule: Metric["submission_rule"] } };
+  // An Action may carry any day of its period (spec 0131): the period is read, judged and written by its first day.
+  act.period_start = await periodStartOf(actor.workspaceId, act.metric_id, act.period_start);
   const apply = (msg.correction_apply ?? null) as LateApply | null;
   // An addition needs the rule it was proposed under; it can still be declined.
   if (accept && apply && lateApplyOf(act.metrics.submission_rule) !== apply) throw new Error(lateRuleChanged(apply));
