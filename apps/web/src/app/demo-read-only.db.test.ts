@@ -307,6 +307,7 @@ const CASES: Record<string, Case> = {
   "design-actions:removeViewDesign": { nothing: "the demo has no View Designs", blocked: () => [1] },
   "fill-in-actions:fillInForSubmitter": { open: (i) => [{ metricId: i.metric, period: "2026-03-01", for: "someone", value: "42" }] },
   "feed-actions:createFeed": { blocked: () => ["Visitor feed"] },
+  "feed-actions:createFeedWithSetup": { blocked: () => [{ name: "Visitor feed", metrics: [] }] },
   "feed-actions:renameFeed": { blocked: () => ["feed-x", "Renamed"] },
   "feed-actions:setFeedSchedule": { blocked: () => ["feed-x", { kind: "hourly" }, null] },
   "feed-actions:setFeedWinsOverPeople": { blocked: () => ["feed-x", false] },
