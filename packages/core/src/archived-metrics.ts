@@ -105,12 +105,31 @@ export class RestoreRefused extends Error {
   }
 }
 
+/** Why a single cell of a removed number is neither deleted nor brought back: the number's cells stay together. */
+export const REMOVED_NUMBER_CELL = "It belongs to a number removed from its Hierarchy. Bring the number back first.";
+
+/** Which of these Metrics are Hierarchy cells of a removed number (spec 0131). */
+export async function cellsOfRemovedNumbers(ws: string, metricIds: readonly number[]): Promise<Set<number>> {
+  const out = new Set<number>();
+  for (let from = 0; from < metricIds.length; from += 500) {
+    const { data: cells, error } = await db().from("metrics").select("id, hierarchy_number_id").eq("workspace_id", ws).in("id", metricIds.slice(from, from + 500)).not("hierarchy_number_id", "is", null);
+    if (error) throw new Error("The Hierarchy could not be read.");
+    if (!cells?.length) continue;
+    const { data: removed, error: unread } = await db().from("hierarchy_numbers").select("id").eq("workspace_id", ws).in("id", [...new Set(cells.map((c) => c.hierarchy_number_id as string))]).not("removed_at", "is", null);
+    if (unread) throw new Error("The Hierarchy could not be read.");
+    const gone = new Set((removed ?? []).map((n) => n.id as string));
+    for (const c of cells) if (gone.has(c.hierarchy_number_id as string)) out.add(c.id as number);
+  }
+  return out;
+}
+
 /** Brings an Archived Metric back: it is asked for and takes values again, and counts as a Metric in use, so the
  * Workspace Limit may refuse it (LimitReached). Bringing back one that is not archived changes nothing. */
 export async function restoreMetric(actor: Actor, metricId: number, origin: { accessKeyId?: number } = {}): Promise<{ restored: boolean }> {
   const m = await archivableMetric(actor, metricId);
   await refuseSeededOne(actor, "metrics", m.id);
   if (!m.archived_at) return { restored: false };
+  if ((await cellsOfRemovedNumbers(actor.workspaceId, [m.id])).size) throw new RestoreRefused(REMOVED_NUMBER_CELL);
   // Bringing it back counts again: the trigger checks the Workspace Limit against the default in effect.
   await syncDefaultLimit();
   // The Organisation's granted limits are resolved again first: one that ended must not refuse what is allowed now (spec 0087 D9).

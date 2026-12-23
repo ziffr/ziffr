@@ -1,5 +1,6 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
+import { REMOVED_NUMBER_CELL, cellsOfRemovedNumbers } from "./archived-metrics";
 import { personBlockedIn } from "./user-block";
 import { track } from "./analytics";
 import { closeForSystem } from "./system-closes";
@@ -346,6 +347,7 @@ export async function deleteMetric(actor: Actor, metricId: number, confirmName: 
   const m = await openOne("metrics", ws, (await db().from("metrics").select("id, slug, name, owner_id, total_opened_at").eq("id", metricId).eq("workspace_id", ws).maybeSingle()).data);
   if (!m || m.owner_id !== actor.personId) throw new Forbidden("Only the Metric's owner deletes it.");
   if (String(confirmName ?? "").trim() !== m.name) throw new MetricKept("Type the Metric's name to delete it.");
+  if ((await cellsOfRemovedNumbers(ws, [metricId])).size) throw new MetricKept(REMOVED_NUMBER_CELL);
   const today = new Date().toISOString().slice(0, 10);
   const [{ data: derived }, { data: widgets }, { data: decks }, { data: links }] = await Promise.all([
     db().from("metrics").select("id, name, formula").eq("workspace_id", ws).not("formula", "is", null),

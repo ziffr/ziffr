@@ -44,7 +44,7 @@ Every item gets its own copy of each number, called a **Hierarchy cell**: a Metr
 
 Next to each number are **Change** and **Remove**. You can change its name, unit and how it behaves up the tree, and the change reaches every item's copy. The period can only change while nothing is recorded for the number, no values, targets or projections.
 
-**Remove** asks you first. The number then leaves every item: its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. To undo it, choose **Bring back** under **Removed numbers**: every item gets its number again, with the values it had. You can't bring one back while the Hierarchy has 10 numbers or another number has its name.
+**Remove** asks you first. The number then leaves every item: its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. To undo it, choose **Bring back** under **Removed numbers**: every item gets its number again, with the values it had. You can't bring one back while the Hierarchy has 10 numbers or another number has its name. While a number is removed, no single item's copy of it can be deleted or brought back on its own.
 
 Ziffr does not yet show the sums or a table of the tree.
 

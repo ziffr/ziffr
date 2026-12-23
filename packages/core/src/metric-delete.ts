@@ -8,7 +8,7 @@
 // and ticks come from a browser and are untrusted.
 import { createHash } from "node:crypto";
 import { visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
-import { archiveEach } from "./archived-metrics";
+import { REMOVED_NUMBER_CELL, archiveEach, cellsOfRemovedNumbers } from "./archived-metrics";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { removeWidget, updateWidget } from "./dashboards";
 import { db } from "./db";
@@ -69,6 +69,7 @@ type LinkPlace = { id: number; revocable: boolean; name: string | null; what: st
 type Facts = {
   all: Metric[];
   picked: Metric[];
+  removedCells: Set<number>;
   visible: Set<number>;
   widgets: (Widget & { place: DashboardPlace; uses: number[] })[];
   decks: (DeckPlace & { uses: number[] })[];
@@ -142,7 +143,7 @@ async function facts(actor: Actor, ids: unknown): Promise<Facts> {
     const what = `${l.object_type === "deck" ? "deck" : l.snapshot_id ? "Snapshot of the dashboard" : "dashboard"}${l.label ? `, “${l.label}”` : ""}, until ${l.expires_at}`;
     return [{ id: l.id, revocable, name, what, metricIds }];
   });
-  return { all, picked, visible, widgets, decks: decksUsing, links };
+  return { all, picked, removedCells: await cellsOfRemovedNumbers(ws, picked.map((m) => m.id)), visible, widgets, decks: decksUsing, links };
 }
 
 /** "Sales, Cost and 2 you cannot see": what may be named, and a count of the rest. */
@@ -172,6 +173,7 @@ function readersOf(all: Metric[]): Map<number, number[]> {
 function standing(actor: Actor, f: Facts, m: Metric): string[] {
   if (actor.workspaceId === DEMO_WORKSPACE_ID) return [DEMO_KEEPS];
   if (m.owner_id !== actor.personId) return ["Only its Metric Owner deletes it."];
+  if (f.removedCells.has(m.id)) return [REMOVED_NUMBER_CELL];
   const out: string[] = [];
   const fixed = f.widgets.filter((w) => w.uses.includes(m.id) && !w.place.changeable);
   const boards = fixed.filter((w) => w.place.id !== null);

@@ -7,6 +7,8 @@ import { captureValue } from "@ziffr/core/capture";
 import { cellValueHidden } from "@ziffr/core/cell-sight";
 import { postReply } from "@ziffr/core/threads";
 import { readableActions } from "@ziffr/core/access";
+import { restoreMetric } from "@ziffr/core/archived-metrics";
+import { deleteMetric } from "@ziffr/core/metrics";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { actionThread, submissionForm } from "@ziffr/core/page-data";
 import { approve, onValue, sendBack, valueOutlook } from "@ziffr/core/workflow-engine";
@@ -27,10 +29,13 @@ import { attachNumber, editNumber, giveItemAccess, listItemAccess, listNumbers, 
 
 vi.mock("@ziffr/core/combined-switch", () => ({ combinedPromptsOn: () => true }));
 
-const failing = vi.hoisted(() => ({ cells: false }));
+const failing = vi.hoisted(() => ({ cells: false, restore: false }));
 vi.mock("@ziffr/core/hierarchy-cells", async (original) => {
   const real = await original<typeof import("@ziffr/core/hierarchy-cells")>();
-  return { ...real, createMissingCells: async (...args: Parameters<typeof real.createMissingCells>) => {
+  return { ...real, restoreCells: async (...args: Parameters<typeof real.restoreCells>) => {
+    await real.restoreCells(...args);
+    if (failing.restore) throw new Error("stopped halfway");
+  }, createMissingCells: async (...args: Parameters<typeof real.createMissingCells>) => {
     if (failing.cells) throw new Error("no cells today");
     return real.createMissingCells(...args);
   } };
@@ -355,6 +360,19 @@ describe("changing and removing a number", () => {
     // Brought back: the same cells with their values, and one for an item added meanwhile.
     expect((await listRemovedNumbers(owner, hierarchy)).map((n) => n.name)).toEqual(["Turnover"]);
     await expect(restoreNumber(member, input)).rejects.toThrow(Forbidden);
+    // One cell of a removed number is neither brought back nor deleted on its own.
+    const one = (await getMetrics(ws.id)).find((m) => m.id === cells.find((c) => c.owner_id === owner.personId)!.id)!;
+    await expect(restoreMetric(owner, one.id)).rejects.toThrow("number removed");
+    await expect(deleteMetric(owner, one.id, one.name)).rejects.toThrow("number removed");
+    // A bring back that fails halfway leaves no live cell under the removed number.
+    failing.restore = true;
+    try {
+      await expect(restoreNumber(owner, input)).rejects.toThrow("halfway");
+    } finally {
+      failing.restore = false;
+    }
+    expect((await listRemovedNumbers(owner, hierarchy)).map((n) => n.id)).toEqual([sales]);
+    expect((await getMetrics(ws.id)).filter((m) => m.hierarchy_item_id).every((m) => m.archived_at)).toBe(true);
     await restoreNumber(owner, input);
     expect((await listNumbers(owner, hierarchy)).map((n) => n.id)).toEqual([sales]);
     expect(await listRemovedNumbers(owner, hierarchy)).toEqual([]);
