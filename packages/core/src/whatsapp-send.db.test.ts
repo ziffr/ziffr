@@ -213,6 +213,14 @@ describe("sending by WhatsApp", () => {
     expect(await sendWhatsAppDelivery(three.id)).toBe("sent");
   });
 
+  it("sends no confirmation to a person the Workspace holds back", async () => {
+    const x = await setup();
+    await db().from("workspaces").update({ hold_sending: true }).eq("id", x.w.id).throwOnError();
+    await db().from("whatsapp_links").update({ confirmation_owed_at: new Date().toISOString() }).eq("workspace_id", x.w.id);
+    await sendWaitingWhatsApp(50);
+    expect(meta.sent.filter((m) => m.to === x.waId)).toHaveLength(0);
+  });
+
   it("sends the confirmation after linking and counts it", async () => {
     const x = await setup();
     await db().from("whatsapp_links").update({ confirmation_owed_at: new Date().toISOString() }).eq("workspace_id", x.w.id);
