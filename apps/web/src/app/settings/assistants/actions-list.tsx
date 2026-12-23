@@ -2,7 +2,7 @@
 // What the person's assistants did after a spoken yes (spec 0134, section 8; GLOSSARY: Assistant Proposal): the list no assistant can
 // read or remove, with Stop or Undo and "This was not me". Each only happens on a press, never by opening a link.
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -19,6 +19,9 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
   const { confirm, dialog } = useConfirm();
   // Who came in before it could be taken back: said on the page until it is left, with the way to remove them.
   const [stillIn, setStillIn] = useState<string | null>(null);
+  // The notice stands above the list; a press further down must still show it (no toast says it).
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => { notice.current?.scrollIntoView({ block: "center" }); }, [stillIn]);
   if (!actions.length) return null;
   const undo = (a: AssistantAction) => start(async () => {
     try {
@@ -40,11 +43,11 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
     });
   };
   return (
-    <section className="space-y-3">
+    <section className="mt-8 space-y-3">
       <h2 className="text-[length:var(--text-base)] font-medium">What your assistants did</h2>
       <p className="text-sm text-muted-foreground">Changes made after your spoken yes, in the last 30 days.</p>
       {stillIn && (
-        <div role="status" className="rounded-[var(--radius-card)] border border-border p-3 text-sm">
+        <div ref={notice} role="status" className="rounded-[var(--radius-card)] border border-border p-3 text-sm">
           <p className="break-words">{stillIn}</p>
           <Link href="/team" className="inline-flex items-center underline max-md:min-h-11">Members and Groups</Link>
         </div>
@@ -52,7 +55,7 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
       <ul className="space-y-3">
         {actions.map((a) => (
           <li key={a.id} className="min-w-0 rounded-[var(--radius-card)] border border-border p-3 text-sm">
-            <p className="break-words">{a.what}</p>
+            <p className="break-words first-letter:uppercase">{a.what}</p>
             <p className="text-muted-foreground break-words">
               {a.state === "failed" && a.canUndo ? "Not certain" : STATE[a.state]}
               {a.heldUntil ? `, leaves ${when(a.heldUntil)}` : ""} · {a.assistant} · {when(a.at)}
@@ -60,7 +63,7 @@ export function AssistantActions({ actions }: { actions: AssistantAction[] }) {
             {a.why && <p className="break-words">{a.why}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               {a.canUndo && <Button type="button" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={() => undo(a)}>{a.state === "held" ? "Stop" : "Undo"}</Button>}
-              <Button type="button" variant="ghost" className="max-md:min-h-11" disabled={pending} onClick={() => notMe(a)}>This was not me</Button>
+              <Button type="button" variant="ghost" className="max-md:min-h-11 first:-ml-4" disabled={pending} onClick={() => notMe(a)}>This was not me</Button>
             </div>
           </li>
         ))}
