@@ -198,6 +198,7 @@ export const AUDIT_KINDS = {
   "workspace.retention_default_set": "set the Workspace's default Retention",
   "workspace.attainment_method_changed": "changed how the workspace computes Attainment",
   "workspace.quick_add_changed": "switched Quick add on or off",
+  "workspace.assistants_act_after_yes_changed": "switched “Assistants act after a yes” on or off",
   // Offers (spec 0088): the source's log names the Metric and the target; the target's log names the Metric and the source,
   // which an Offered Metric shows its members anyway, and never the person who made it (another Workspace's member).
   "offer.made": "offered the Metric to another Workspace of the Organisation",

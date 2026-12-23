@@ -548,6 +548,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:setAnswerLanguages": { blocked: () => [["en", "de"]] },
   "settings-actions:setAttainmentMethod": { blocked: () => ["distance"] },
   "settings-actions:setQuickAdd": { blocked: () => [false] },
+  "settings-actions:setAssistantsActAfterYes": { blocked: () => [false] },
   "settings-actions:setAcceptsOffers": { blocked: () => [true] },
   "ask-ziffr-actions:saveAskKey": { blocked: () => [{ provider: "anthropic", key: "sk-ant-demo", privacyAcknowledged: true }] },
   "ask-ziffr-actions:replaceAskKey": { blocked: () => [{ provider: "anthropic", key: "sk-ant-demo", privacyAcknowledged: true }] },

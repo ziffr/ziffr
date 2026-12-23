@@ -4,6 +4,7 @@
 // the demo; every member reads.
 import { Forbidden, type Actor } from "./actor";
 import { DEFAULT_ATTAINMENT_METHOD, isAttainmentMethod, type AttainmentMethod } from "./attainment-method";
+import { assistantsActAfterYes } from "./after-a-yes";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
@@ -188,6 +189,24 @@ export async function quickAddOf(workspaceId: string): Promise<boolean> {
 /** Whether Quick add is on in the actor's workspace, for any member. */
 export async function workspaceQuickAdd(actor: Pick<Actor, "workspaceId">): Promise<boolean> {
   return quickAddOf(actor.workspaceId);
+}
+
+/** Whether assistants may act after a yes in the actor's Workspace (GLOSSARY: Assistants act after a yes), for any member. */
+export async function workspaceAssistantsActAfterYes(actor: Pick<Actor, "workspaceId">): Promise<boolean> {
+  return assistantsActAfterYes(actor.workspaceId);
+}
+
+/** Switches "Assistants act after a yes" (spec 0134) for everyone's connections, for Owners and Admins, never a key; audited. */
+export async function setAssistantsActAfterYes(actor: Actor, on: unknown): Promise<boolean> {
+  await assertManages(actor, "\u201cAssistants act after a yes\u201d setting");
+  if (typeof on !== "boolean") throw new Error("Switch it on or off.");
+  const before = await assistantsActAfterYes(actor.workspaceId);
+  if (before === on) return on;
+  const { error } = await db().from("workspaces").update({ assistants_act_after_yes: on }).eq("id", actor.workspaceId);
+  settingsChanged();
+  if (error) throw new Error("The setting could not be saved.");
+  await audit(actor, { kind: "workspace.assistants_act_after_yes_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before ? "on" : "off", to: on ? "on" : "off" } });
+  return on;
 }
 
 /** Switches Quick add on or off for the workspace, for Owners and Admins; audited. What the API and assistants may

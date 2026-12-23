@@ -19,13 +19,13 @@ import { ASSISTANT_SCOPES, CREATING_SCOPES, type Scope } from "@ziffr/core/actor
 import { formatDate } from "@ziffr/core/format";
 
 /** A workspace the person belongs to; a guest there cannot let an assistant create anything. */
-export type MyWorkspace = { id: string; name: string; canCreate: boolean };
+export type MyWorkspace = { id: string; name: string; canCreate: boolean; canInvite?: boolean };
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 const keyOf = (c: AssistantCard) => c.connectionId ?? `key:${c.rows[0]?.keyId}`;
 
 /** The scope boxes of one workspace, with a line saying what the choice allows. */
-function ScopeBoxes({ scopes, onChange, canCreate }: { scopes: Scope[]; onChange: (s: Scope[]) => void; canCreate: boolean }) {
-  const shownScopes = ASSISTANT_SCOPES.filter((s) => canCreate || !CREATING_SCOPES.includes(s));
+function ScopeBoxes({ scopes, onChange, canCreate, canInvite }: { scopes: Scope[]; onChange: (s: Scope[]) => void; canCreate: boolean; canInvite: boolean }) {
+  const shownScopes = ASSISTANT_SCOPES.filter((s) => (canCreate || !CREATING_SCOPES.includes(s)) && (canInvite || s !== "people:invite"));
   return (
     <div className="space-y-1.5">
       <p className="text-sm font-medium">{summary(scopes)}</p>
@@ -43,7 +43,7 @@ function ScopeBoxes({ scopes, onChange, canCreate }: { scopes: Scope[]; onChange
 }
 
 /** Change what the assistant may do in one workspace, or take that workspace away from it. */
-function RowSheet({ card, row, canCreate, onClose }: { card: AssistantCard; row: AssistantRow; canCreate: boolean; onClose: () => void }) {
+function RowSheet({ card, row, canCreate, canInvite, onClose }: { card: AssistantCard; row: AssistantRow; canCreate: boolean; canInvite: boolean; onClose: () => void }) {
   const [scopes, setScopes] = useState<Scope[]>(row.scopes as Scope[]);
   // The core refuses this too: with two or more other Workspaces the person picks the new default first.
   const mustChooseDefault = row.isDefault && card.rows.filter((r) => r.keyId !== row.keyId && !r.ended).length > 1;
@@ -59,7 +59,7 @@ function RowSheet({ card, row, canCreate, onClose }: { card: AssistantCard; row:
           <SheetDescription>What {card.name} may do here.</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 p-4 pt-0">
-          <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={canCreate} />
+          <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={canCreate} canInvite={canInvite} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={pending || !scopes.length} onClick={() => run(() => setAssistantScopes(row.keyId, scopes), "Saved")}>Save</Button>
             {card.rows.length > 1 && !mustChooseDefault && <Button type="button" variant="outline" disabled={pending} onClick={() => run(() => disconnectAssistant(row.keyId), "Removed from this assistant")}>Remove from this assistant</Button>}
@@ -91,7 +91,7 @@ function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: My
           <SheetDescription>{card.name} can then work there too, as far as you allow.</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 p-4 pt-0">
-          <RadioGroup value={id} onValueChange={(v) => { const w = choices.find((c) => c.id === String(v)); setId(String(v)); if (w && !w.canCreate) setScopes((s) => s.filter((x) => !CREATING_SCOPES.includes(x))); }} aria-label="Workspace" className="gap-1">
+          <RadioGroup value={id} onValueChange={(v) => { const w = choices.find((c) => c.id === String(v)); setId(String(v)); if (w) setScopes((s) => s.filter((x) => (w.canCreate || !CREATING_SCOPES.includes(x)) && (w.canInvite || x !== "people:invite"))); }} aria-label="Workspace" className="gap-1">
             {choices.map((w) => (
               <label key={w.id} className="flex min-h-11 items-center gap-2 text-sm">
                 <RadioGroupItem value={w.id} />
@@ -99,7 +99,7 @@ function AddSheet({ card, choices, onClose }: { card: AssistantCard; choices: My
               </label>
             ))}
           </RadioGroup>
-          <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={chosen?.canCreate ?? false} />
+          <ScopeBoxes scopes={scopes} onChange={setScopes} canCreate={chosen?.canCreate ?? false} canInvite={chosen?.canInvite ?? false} />
           <Button type="button" disabled={pending || !id || !scopes.length} onClick={add}>Add workspace</Button>
         </div>
       </SheetContent>
@@ -170,7 +170,7 @@ export function Connections({ cards, workspaces, address, guestOnly }: { cards: 
           })}
         </ul>
       )}
-      {editing && <RowSheet key={editing.row.keyId} card={editing.card} row={editing.row} canCreate={workspaces.find((w) => w.id === editing.row.workspaceId)?.canCreate ?? false} onClose={() => setEditing(null)} />}
+      {editing && <RowSheet key={editing.row.keyId} card={editing.card} row={editing.row} canCreate={workspaces.find((w) => w.id === editing.row.workspaceId)?.canCreate ?? false} canInvite={workspaces.find((w) => w.id === editing.row.workspaceId)?.canInvite ?? false} onClose={() => setEditing(null)} />}
       {adding && <AddSheet card={adding} choices={workspaces.filter((w) => !adding.rows.some((r) => r.workspaceId === w.id))} onClose={() => setAdding(null)} />}
       {dialog}
     </section>
