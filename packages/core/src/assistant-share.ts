@@ -11,6 +11,7 @@ import { getGroups } from "./access";
 import { dashboardMetricIds, share, shareWithGroup } from "./sharing";
 import { revokeViewLink } from "./view-links";
 import { assertMayPropose, assertNoShareYet, confirmShareProposal, declineShareProposal, getShareProposal, openProposalOfKey, previewFingerprint, previewShareProposal, thingsOf } from "./share-proposals";
+import type { ViewPayload } from "./view-links";
 import { quoted } from "./assistant-invitation";
 import { refuse, type AssistantProposalHandler } from "./assistant-proposals";
 import type { ShareRole } from "./types";
@@ -31,8 +32,9 @@ const list = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.
 const named = (t: Thing) => (t.type === "metric" ? `the Metric ${quoted(t.name)}` : `the dashboard ${quoted(t.name)} (${t.metrics} ${t.metrics === 1 ? "Metric" : "Metrics"})`);
 
 /** Why a View Link proposal can only be confirmed in Ziffr, or null when a yes is enough: kept numbers, no message, at most 30 days, a plain address. */
-export function needsZiffr(row: { kind: "view_link" | "share"; frozen: boolean; message: string | null; ends_on: string | null; recipient_email: string | null }, now = Date.now()): string | null {
+export function needsZiffr(row: { kind: "view_link" | "share"; frozen: boolean; message: string | null; ends_on: string | null; recipient_email: string | null; snapshot_id: number | null }, now = Date.now()): string | null {
   if (row.kind !== "view_link") return null;
+  if (row.snapshot_id !== null) return "A View Link to a Snapshot is confirmed in Ziffr, where you see which period it shows.";
   if (!row.frozen) return "A View Link with live numbers is confirmed in Ziffr.";
   if (row.message) return "A View Link with a message is confirmed in Ziffr.";
   if (!row.ends_on || Date.parse(`${row.ends_on}T00:00:00Z`) - now > SPOKEN_LINK_MAX_DAYS * 86_400_000) return `A View Link that works longer than ${SPOKEN_LINK_MAX_DAYS} days is confirmed in Ziffr.`;
@@ -114,8 +116,8 @@ export const shareHandler: AssistantProposalHandler<ShareConfirmArgs, ShareConfi
     await confirmShareProposal(creatorOf(actor), args.proposal, null);
     return { kind: "share", emailState: null, viewLinkId: null };
   },
-  /** One Share of the day's limit. */
-  uses: () => ({ shares: 1 }),
+  /** One Share of the day's limit for each thing shared, counted from the facts just checked. */
+  uses: (_args, facts) => ({ shares: (facts as { things: Thing[] }).things.length }),
   /** The words of the email to the person. */
   notice(_args, facts) {
     const f = facts as { recipient: { label: string }; things: Thing[]; role: ShareRole };
@@ -141,6 +143,22 @@ export const shareHandler: AssistantProposalHandler<ShareConfirmArgs, ShareConfi
   },
 };
 
+/** The text a View Link may show that no read-back says: an introduction, Findings, notes and free layouts. */
+const WRITTEN = ["kicker", "headline", "subline", "footnote", "source", "highlight", "panels", "callouts", "note", "canvas", "canvasSeed", "element", "analysis"] as const;
+
+/** What of a View Link's preview the person did not hear: whether it holds written text (then only Ziffr confirms, where it is
+ * seen first), and a print of everything but the numbers, so that a change while the email waits stops it. */
+function unspoken(view: ViewPayload | null): { words: boolean; print: string } {
+  if (!view) return { words: false, print: "" };
+  const { data } = view;
+  const filled = (v: unknown) => Array.isArray(v) ? v.length > 0 : Boolean(v);
+  const words = Boolean(view.intro?.trim()) || (view.widgets ?? []).some((w) => WRITTEN.some((k) => filled(w.settings?.[k])))
+    || Object.values(data.goals ?? {}).some((g) => Boolean(g.note)) || Object.keys(data.offered ?? {}).length > 0;
+  const labels = Object.fromEntries(Object.entries(data.breakdowns ?? {}).map(([id, periods]) => [id, [...new Set(Object.values(periods).flatMap((rows) => rows.map((r) => r.label)))].sort()]));
+  const print = previewFingerprint({ ...view, data: { ...data, series: {}, targets: {}, projections: {}, condensed: {}, openActions: {}, pending: {}, locked: {}, soFar: {}, today: undefined, goals: {}, breakdowns: labels as never } });
+  return { words, print };
+}
+
 /** A View Link Proposal confirmed by a yes: it waits 5 minutes, then the link is made and emailed. */
 export const viewLinkHandler: AssistantProposalHandler<ShareConfirmArgs, ShareConfirmResult> = {
   kind: "view_link",
@@ -153,18 +171,20 @@ export const viewLinkHandler: AssistantProposalHandler<ShareConfirmArgs, ShareCo
     const row = await proposalOf(actor, args, "view_link");
     const why = needsZiffr(row);
     if (why) throw refuse("invalid", why);
+    const content = unspoken(await previewShareProposal(person, args.proposal));
+    if (content.words) throw refuse("invalid", "What this View Link would show holds written text that was not read out, such as an introduction, a Finding or a note. Confirm it in Ziffr, where you see it first.");
     const { things, within } = await thingNames(person, row);
     const email = row.recipient_email!;
     const readBack = `Send ${email} a View Link to ${list(things.map(named))}, with the numbers kept as they are when it leaves, working until ${row.ends_on}. The email leaves 5 minutes after your yes; until then you can stop it. Once sent, the email cannot be taken back; the link can be revoked.`;
-    return { readBack, facts: { email, things, ends: row.ends_on, frozen: row.frozen }, unsaid: [within, row.snapshot_id] };
+    return { readBack, facts: { email, things, ends: row.ends_on, frozen: row.frozen }, unsaid: [within, content.print] };
   },
   /** Makes the View Link and emails it. */
-  async run(actor, args) {
+  async run(actor, args, note) {
     const person = creatorOf(actor);
     const seen = previewFingerprint(await previewShareProposal(person, args.proposal));
-    const made = await confirmShareProposal(person, args.proposal, seen);
-    const { data } = await db().from("share_proposals").select("view_link_id").eq("id", args.proposal).maybeSingle();
-    return { kind: "view_link", emailState: made.emailState, viewLinkId: (data?.view_link_id as number | null) ?? null };
+    // Noted as soon as the link exists, so that it can be revoked even if something after it fails.
+    const made = await confirmShareProposal(person, args.proposal, seen, undefined, async (viewLinkId) => { await note?.({ kind: "view_link", emailState: null, viewLinkId }); });
+    return { kind: "view_link", emailState: made.emailState, viewLinkId: made.viewLinkId ?? null };
   },
   /** One new address of the day's limit. */
   uses: () => ({ new_addresses: 1 }),
@@ -175,11 +195,18 @@ export const viewLinkHandler: AssistantProposalHandler<ShareConfirmArgs, ShareCo
   },
   drop: dropProposal,
   /** Revokes the link; an email already sent stays. */
-  async undo(by, _args, result) {
+  async undo(by, args, result) {
     const person = await personActor(by);
-    if (!result?.viewLinkId) return { words: "No link was made." };
+    let id = result?.viewLinkId ?? null;
+    if (!id) {
+      const { data, error } = await db().from("share_proposals").select("view_link_id, status").eq("id", args.proposal).eq("proposer_id", by.personId).eq("workspace_id", by.workspaceId ?? "").maybeSingle();
+      // Only a proposal that is read and was never confirmed is known to have no link.
+      if (error || !data || (data.status === "confirmed" && !data.view_link_id)) return { words: "The View Link could not be found, so it was not revoked. Look in Ziffr, under the dashboard's View Links.", stays: "whoever has the View Link" };
+      id = data.view_link_id as number | null;
+    }
+    if (!id) return { words: "No link was made." };
     if (!person) return { words: "The link can no longer be revoked from here. Look in Ziffr.", stays: "whoever has the View Link" };
-    await revokeViewLink(person, result.viewLinkId);
+    await revokeViewLink(person, id);
     return { words: "The link is revoked and no longer opens. The email already sent stays with them." };
   },
 };

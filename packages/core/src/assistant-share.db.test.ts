@@ -17,9 +17,11 @@ import { proposeShareWithKey } from "./api-share-proposals";
 import { releaseHeldProposals, assistantActions, thisWasNotMe, undoConfirmed } from "./assistant-held";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { confirmAssistantProposal } from "./assistant-proposals";
-import { createDashboard, placeWidget } from "./dashboards";
+import { viewLinkHandler } from "./assistant-share";
+import { createDashboard, placeWidget, saveDashboardText } from "./dashboards";
 import { db } from "./db";
 import { getShareProposal } from "./share-proposals";
+import { takeSnapshot } from "./snapshots";
 import { workspace } from "./test/db-fixtures";
 
 const SETTINGS = { ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -86,6 +88,8 @@ describe("a Share by spoken yes", () => {
     expect(p.confirm?.readBack).toContain("as Editor");
     expect(await shares(w.id)).toHaveLength(0);
     expect((await yes(key, me, p.confirm!.id)).state).toBe("done");
+    // Two Metrics are two Shares of the day's limit.
+    expect((await db().from("assistant_proposals").select("uses").eq("person_id", me).single()).data?.uses).toEqual({ shares: 2 });
     expect((await shares(w.id)).map((x) => [x.object_id, x.role, x.user_id]).sort()).toEqual([[m.id, "editor", ben], [n.id, "editor", ben]].sort());
     expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("confirmed");
     expect((await undoConfirmed(key, p.confirm!.id)).outcome).toBe("undone");
@@ -157,6 +161,45 @@ describe("a View Link by spoken yes", () => {
     for (const over of [{ live: true }, { message: "Hello" }, { ends: inDays(45) }]) {
       expect((await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14), ...over })).confirm).toBeNull();
     }
+  });
+
+  it("is confirmed only in Ziffr when it would show text nobody read out, or a Snapshot", async () => {
+    const { w, me, dash, key } = await world();
+    const propose = (over = {}) => proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14), ...over });
+    const snapshot = await takeSnapshot(w.actor(me, "owner"), dash, { kind: "month", start: "2026-01-01" });
+    await db().from("dashboard_snapshots").update({ shown_at: new Date().toISOString() }).eq("id", snapshot);
+    expect((await propose({ snapshot })).confirm).toBeNull();
+    await saveDashboardText(w.actor(me, "owner"), dash, { intro: "We are letting two people go." });
+    expect((await propose()).confirm).toBeNull();
+  });
+
+  it("does not leave when what was read out changed while it waited, but new numbers do not stop it", async () => {
+    const { w, me, m, dash, key } = await world();
+    const held = async () => {
+      const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
+      expect((await yes(key, me, p.confirm!.id)).state).toBe("held");
+    };
+    const release = async () => {
+      await db().from("assistant_proposals").update({ hold_until: new Date(Date.now() - 1000).toISOString() }).eq("person_id", me).eq("state", "held");
+      await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    };
+    await held();
+    await db().from("dashboards").update({ name: "Salaries" }).eq("id", dash);
+    await release();
+    expect(await links(w.id)).toHaveLength(0);
+    await held();
+    await w.value(m.id, "2026-01-01", 7);
+    await release();
+    expect(await links(w.id)).toHaveLength(1);
+  });
+
+  it("does not say that no link was made when it cannot tell", async () => {
+    const { w, me, dash, key } = await world();
+    const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
+    await db().from("share_proposals").update({ status: "confirmed", view_link_id: null, decided_at: new Date().toISOString() }).eq("id", p.id);
+    const by = { personId: me, workspaceId: w.id };
+    const args = { proposal: p.id };
+    expect((await viewLinkHandler.undo!(by, args, null as never)).stays).toBe("whoever has the View Link");
   });
 
   it("'This was not me' also declines what waits for a confirmation", async () => {

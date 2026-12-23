@@ -340,7 +340,7 @@ export function viewLinkEmail(o: { sender: string; dashboard: string; url: strin
  * which check once more that they own it and may share it, then emails the recipient of a View Link. Never through a key.
  * `seen` is the fingerprint of what the person was shown (previewFingerprint); a View Link is made only if it is still what would go out.
  * Returns what happened; the link's address is given so the person can send it themselves when the email could not go. */
-export async function confirmShareProposal(actor: Actor, id: number, seen: string | null, transport?: MailTransport): Promise<{ kind: "view_link" | "share"; emailState: "sent" | "failed" | null; linkPath: string | null }> {
+export async function confirmShareProposal(actor: Actor, id: number, seen: string | null, transport?: MailTransport, linkMade?: (viewLinkId: number | null) => Promise<void>): Promise<{ kind: "view_link" | "share"; emailState: "sent" | "failed" | null; linkPath: string | null; viewLinkId?: number | null }> {
   onlyAPerson(actor);
   refuseInDemo(actor);
   assertCan(actor, "share");
@@ -389,7 +389,12 @@ export async function confirmShareProposal(actor: Actor, id: number, seen: strin
     if (previewFingerprint(view && await viewForLink(view, actor.workspaceId, false)) !== seen) throw new Refused(CHANGED);
     const token = await createViewLink(actor, "dashboard", row.dashboard_id, { label: `Shared by email (proposal ${id})`, expires: String(row.ends_on), frozen: row.frozen && row.snapshot_id === null, snapshotId: row.snapshot_id }, { view: row.snapshot_id === null ? view ?? undefined : undefined });
     made = true;
-    const { data: link } = await db().from("view_links").select("id").eq("token_hash", hashToken(token)).eq("workspace_id", actor.workspaceId).maybeSingle();
+    const { data: link, error: linkError } = await db().from("view_links").select("id").eq("token_hash", hashToken(token)).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (linkError) console.error("Share Proposals: the View Link just made could not be read.");
+    // Written down at once: what follows may fail, and the link has to stay findable to be revoked.
+    const { error: idError } = await db().from("share_proposals").update({ view_link_id: link?.id ?? null }).eq("id", id);
+    if (idError) console.error("Share Proposals: the View Link of one could not be written down.");
+    await linkMade?.((link?.id as number | undefined) ?? null);
     const { data: who } = await db().from("profiles").select("id, name, email").eq("id", actor.personId).maybeSingle();
     const sender = (await openNames(actor.workspaceId, who ? [who] : []))[0]?.name as string | undefined;
     let emailState: "sent" | "failed" = "sent";
