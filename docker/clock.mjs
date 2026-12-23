@@ -128,6 +128,7 @@ setInterval(() => {
   // Chat Proposals (spec 0123): every five minutes, one past. A proposal whose ten minutes are over is ended and what it held against the
   // daily cap is given back; a press is refused at its time without this call, which is the clean-up and the deletion after 30 days.
   if (now.getUTCMinutes() % 5 === 1) void call("chat-proposals");
+  if (now.getUTCMinutes() % 5 === 2) void call("assistant-proposals");
   // Heads-ups (spec 0041): every hour, ten past; a Workspace is scanned at most every six hours, so most calls are a few counts.
   if (now.getUTCMinutes() === 10) void call("heads-ups");
   // Release Reminders (spec 0081): every hour, half past; each list is reminded at most once per period, so most calls are a few counts.
