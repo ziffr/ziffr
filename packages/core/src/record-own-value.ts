@@ -165,5 +165,5 @@ export async function recordOwnValue(actor: Actor, metricId: number, input: Reco
   const offered = offeredPeriods(metric, current);
   if (!offered.includes(period)) return refused("rejected_period", `Choose one of the ${metric.period}s the form lists.`);
   const result = await submitValue({ source: "web_form", sender: code, workspaceId: actor.workspaceId, text: typed || "breakdown", typed: true, value: { value, ...(bd ? { breakdown: bd.rows } : {}) }, period, ...formNote(input.note) }, effects);
-  return askedAfter(withNoteWords(result), actor.workspaceId, { personId: actor.personId });
+  return askedAfter(withNoteWords(result, formNote(input.note).valueNote), actor.workspaceId, { personId: actor.personId });
 }

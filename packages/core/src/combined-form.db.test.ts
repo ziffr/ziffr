@@ -140,7 +140,7 @@ describe("sending the combined form", () => {
     const result = await submitCombinedForm(s.code, [{ position: r, value: "45", note: "Two fairs" }, { position: c, value: "", note: "" }]);
     expect(result.refused).toBeUndefined();
     expect(Object.keys(result.rows)).toEqual([String(r)]);
-    expect(result.rows[r]).toMatchObject({ ok: true, detail: expect.stringContaining("Your note was saved.") });
+    expect(result.rows[r]).toMatchObject({ ok: true, detail: expect.stringContaining("Your note was saved: “") });
     expect(result.rows[r]!.detail).not.toContain("personal form link");
     expect([await values(s.revenue.id), await values(s.costs.id), await values(s.visits.id)]).toEqual([1, 0, 0]);
     const [value] = await rowsOf("observations", { metric_id: s.revenue.id });
@@ -264,7 +264,7 @@ describe("the note on the other forms", () => {
     const s = await one();
     expect((await submissionForm(s.code))!.notes).toBe(true);
     expect((await recordingOffer(s.w.actor(s.ann, "member"), s.m.id))!.notes).toBe(true);
-    expect((await submitFormLink(s.code, { value: "3", note: "By the link" })).detail).toContain("Your note was saved.");
+    expect((await submitFormLink(s.code, { value: "3", note: "By the link" })).detail).toContain("Your note was saved: “By the link.”");
     expect(await s.notes()).toEqual(["By the link"]);
     await recordOwnValue(s.w.actor(s.ann, "member"), s.m.id, { value: "4", note: "x".repeat(1200) });
     expect((await s.notes())[0]).toHaveLength(1000);
