@@ -40,9 +40,8 @@ begin
       raise exception 'Table not allowed: %', t;
     end if;
     continue when o->>'op' = 'insert';
-    -- A change or a deletion says what the row must still hold, or it is not written. Undo adds rows of its own.
+    -- A change or a deletion says what the row must still hold, or it is not written.
     if coalesce(o->'expect', '{}'::jsonb) = '{}'::jsonb then
-      continue when undoing;
       raise exception 'A change without an expectation: %', t;
     end if;
     select string_agg(format('r.%I::text = %L', k, o->'key'->>k), ' and ') into v_where from jsonb_object_keys(o->'key') k;
@@ -73,6 +72,22 @@ begin
         raise exception 'This Workspace changed since the preview.' using errcode = 'ZF409';
       end if;
       if o->>'op' = 'delete' then
+        -- Values are never deleted with a row, and an approval never goes unnoticed: checked here, under the rows' locks,
+        -- as something may have arrived since the deletion was planned. Trying again then keeps what is in use.
+        if t in ('metrics','hierarchies','hierarchy_items','hierarchy_numbers') then
+          perform 1 from metrics c where c.workspace_id = p_workspace and (
+            (t = 'metrics' and c.id::text = o->'key'->>'id') or (t = 'hierarchy_items' and c.hierarchy_item_id::text = o->'key'->>'id')
+            or (t = 'hierarchy_numbers' and c.hierarchy_number_id::text = o->'key'->>'id')
+            or (t = 'hierarchies' and c.hierarchy_item_id in (select i.id from hierarchy_items i where i.hierarchy_id::text = o->'key'->>'id'))) for update;
+          if exists (select 1 from observations v join metrics c on c.id = v.metric_id where c.workspace_id = p_workspace and (
+            (t = 'metrics' and c.id::text = o->'key'->>'id') or (t = 'hierarchy_items' and c.hierarchy_item_id::text = o->'key'->>'id')
+            or (t = 'hierarchy_numbers' and c.hierarchy_number_id::text = o->'key'->>'id')
+            or (t = 'hierarchies' and c.hierarchy_item_id in (select i.id from hierarchy_items i where i.hierarchy_id::text = o->'key'->>'id'))))
+          then raise exception 'A value arrived meanwhile. Try again.' using errcode = 'ZF409'; end if;
+        end if;
+        if t = 'workflows' and exists (select 1 from metrics c where c.workspace_id = p_workspace and c.workflow_id::text = o->'key'->>'id') then
+          raise exception 'A Metric uses the Workflow now. Try again.' using errcode = 'ZF409';
+        end if;
         execute format('delete from public.%I r where r.workspace_id = $1 and %s', t, v_where) using p_workspace;
         v_old := v_row;
       else
@@ -104,3 +119,9 @@ create function public.promotion_workflow_id() returns bigint language sql secur
 $$;
 revoke execute on function public.promotion_workflow_id() from public, anon, authenticated;
 grant execute on function public.promotion_workflow_id() to service_role;
+
+-- A Promotion's record stays when a person is erased; the reference to them goes with the person.
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('promotions', 'by_person', 'erased', 'value'),
+  ('promotions', 'undone_by', 'erased', 'value')
+on conflict do nothing;

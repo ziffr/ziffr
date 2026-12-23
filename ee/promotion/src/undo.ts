@@ -8,7 +8,7 @@ import { recomputeCalculatedMetric } from "@ziffr/core/calculated-values";
 import { db } from "@ziffr/core/db";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { createMissingCells, rewriteCells } from "@ziffr/core/hierarchy-cells";
-import { stopWaiting } from "@ziffr/core/lock-wait";
+import { releaseRunningTotals, stopWaiting } from "@ziffr/core/lock-wait";
 import { openRows } from "@ziffr/core/sealed-columns";
 import type { Period } from "@ziffr/core/types";
 import { personBlockedIn } from "@ziffr/core/user-block";
@@ -17,7 +17,7 @@ import { paced } from "./access";
 import { dropBase } from "./bases";
 import { readSide, refOf } from "./definitions";
 import type { PromotionKind } from "./kinds";
-import { partKey, write, type Journal, type Op, type RecordedPart } from "./write";
+import { held, partKey, write, type Journal, type Op, type RecordedPart } from "./write";
 
 /** How many Promotions into a Workspace can still be undone. */
 const UNDOABLE = 20;
@@ -68,6 +68,7 @@ export async function listPromotions(actor: Actor): Promise<PromotionRecord[]> {
     db().from("workspaces").select("id, name").in("id", [...new Set(others)]).throwOnError(),
     db().from("profiles").select("id, name").in("id", [...new Set(rows.flatMap((r) => r.by_person ?? []))]).throwOnError(),
   ]);
+  const seenName = (ref: string) => { const p = side.parts.get(ref); return p?.seen && !p.covers ? p.name : null; };
   return rows.map((r) => {
     const into = r.target_workspace_id === ws;
     const other = into ? r.source_workspace_id : r.target_workspace_id;
@@ -78,7 +79,7 @@ export async function listPromotions(actor: Actor): Promise<PromotionRecord[]> {
       direction: into ? "in" as const : "out" as const,
       other: (workspaces.data?.find((w) => w.id === other)?.name as string | undefined) ?? null,
       // Lineages stay on the server: only the name of the part here leaves it.
-      parts: r.parts.map((p) => ({ kind: p.kind, action: p.action, name: side.parts.get(refOf(p.kind, p.lineage))?.name ?? null })),
+      parts: r.parts.map((p) => ({ kind: p.kind, action: p.action, name: seenName(refOf(p.kind, p.lineage)) })),
       undoneAt: r.undone_at,
       undoable: into && !r.undone_at && may.has(r.id),
     };
@@ -86,6 +87,8 @@ export async function listPromotions(actor: Actor): Promise<PromotionRecord[]> {
 }
 
 const without = (row: Record<string, unknown> | null) => Object.fromEntries(Object.entries(row ?? {}).filter(([k]) => !PASSING.has(k)));
+
+type Stored = { id: number; owner_id: string; total_opened_at: string | null; workflow_id: number | null };
 
 /** Whether a Metric this Promotion made holds values or is used by something made since. */
 async function inUse(ws: string, id: number, undone: Set<string>): Promise<boolean> {
@@ -104,40 +107,86 @@ async function inUse(ws: string, id: number, undone: Set<string>): Promise<boole
     || readers.some((m) => !undone.has(String(m.id)) && m.formula.includes(`{${slug}}`)));
 }
 
-/** The operations that take a Promotion back, and the Metrics to archive instead of deleting. */
-async function inverse(ws: string, journal: Journal[]): Promise<{ ops: Op[]; kept: Set<string> }> {
+/** The cells of the items and numbers this Promotion added to a Hierarchy, and whether any holds a value. */
+async function addedCells(ws: string, journal: Journal[], part: string) {
+  const added = (table: string) => journal.filter((j) => j.part === part && j.op === "insert" && j.table === table).map((j) => String(j.key.id));
+  const [items, numbers] = [added("hierarchy_items"), added("hierarchy_numbers")];
+  const read = (column: string, ids: string[]) => (ids.length ? db().from("metrics").select("id, hierarchy_item_id, archived_at").eq("workspace_id", ws).in(column, ids).throwOnError().then((r) => r.data ?? []) : Promise.resolve([]));
+  const cells = [...await read("hierarchy_item_id", items), ...await read("hierarchy_number_id", numbers)];
+  const unique = [...new Map(cells.map((c) => [String(c.id), c])).values()];
+  const holding = unique.length ? (await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("metric_id", unique.map((c) => c.id)).throwOnError()).count : 0;
+  return { cells: unique, holding: Boolean(holding) };
+}
+
+/** The operations that take a Promotion back. A part in `skipped` is left as it is, and more are added to it where the
+ * rules of its own page would refuse the change; `kept` are archived rather than deleted. */
+async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, confirmOpen: boolean): Promise<{ ops: Op[]; kept: Set<string> }> {
+  const ws = actor.workspaceId;
+  const rows = ((await db().from("metrics").select("id, owner_id, total_opened_at, workflow_id").eq("workspace_id", ws).limit(100000).throwOnError()).data ?? []) as Stored[];
+  const metrics = new Map(rows.map((r) => [String(r.id), r]));
   const inserted = journal.filter((j) => j.op === "insert");
   const madeMetrics = new Set(inserted.filter((j) => j.table === "metrics").map((j) => String(j.key.id)));
   const kept = new Set<string>();
   const ops: Op[] = [];
-  for (const j of inserted.filter((x) => x.table === "metrics")) {
-    if (await inUse(ws, Number(j.key.id), madeMetrics)) kept.add(j.part);
+
+  // What only the owner does on the pages: the Workflow of a Metric, an open Total's list, deleting and archiving.
+  for (const j of journal) {
+    const listed = j.table === "total_parts";
+    if (j.table !== "metrics" && !listed) continue;
+    const m = metrics.get(String(listed ? (j.key.total_id) : j.key.id));
+    if (!m) continue;
+    const changed = { ...j.before, ...j.after };
+    const mine = m.owner_id === actor.personId;
+    if (m.total_opened_at && (listed || "total_targets" in changed || j.op === "insert")) {
+      if (!mine) skipped.add(j.part);
+      else if (!confirmOpen) throw new Refused("A Total here is open to people who do not see every part: confirm that they will see the change.");
+    }
+    if (!listed && !mine && (j.op === "insert" || "workflow_id" in changed)) skipped.add(j.part);
   }
-  // A Hierarchy made here takes its cells along, unless one holds a value: then it stays, with its cells archived.
-  for (const j of inserted.filter((x) => x.table === "hierarchies")) {
-    const items = (await db().from("hierarchy_items").select("id").eq("workspace_id", ws).eq("hierarchy_id", j.key.id as string).throwOnError()).data ?? [];
-    const cells = items.length ? ((await db().from("metrics").select("id, archived_at").eq("workspace_id", ws).in("hierarchy_item_id", items.map((i) => i.id)).throwOnError()).data ?? []) : [];
-    const values = cells.length ? (await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("metric_id", cells.map((c) => c.id)).throwOnError()).count : 0;
-    if (values) kept.add(j.part);
+  for (const j of inserted) {
+    if (j.table === "workflows") {
+      const owner = (await db().from("workflows").select("owner_id").eq("workspace_id", ws).eq("id", j.key.id as number).maybeSingle().throwOnError()).data?.owner_id;
+      if (owner && owner !== actor.personId) skipped.add(j.part);
+    }
+    if (j.table === "metrics" && !skipped.has(j.part) && await inUse(ws, Number(j.key.id), madeMetrics)) kept.add(j.part);
+  }
+  // A Hierarchy whose added items or numbers hold values stays as it is, with those cells archived: nothing cascades.
+  for (const part of new Set(inserted.filter((j) => j.table === "hierarchy_items" || j.table === "hierarchy_numbers").map((j) => j.part))) {
+    if (skipped.has(part)) continue;
+    const { cells, holding } = await addedCells(ws, journal, part);
+    if (holding) skipped.add(part);
     for (const c of cells) {
-      if (!values) ops.push({ part: j.part, table: "metrics", op: "delete", key: { id: c.id } });
-      else if (!c.archived_at) ops.push({ part: j.part, table: "metrics", op: "update", key: { id: c.id }, values: { archived_at: new Date().toISOString() } });
+      const expect = held(c, ["hierarchy_item_id", "archived_at"]);
+      if (!holding) ops.push({ part: `cells:${part}`, table: "metrics", op: "delete", key: { id: c.id }, expect });
+      else if (!c.archived_at) ops.push({ part: `cells:${part}`, table: "metrics", op: "update", key: { id: c.id }, values: { archived_at: new Date().toISOString() }, expect });
     }
   }
+  // A new Workflow that a Metric would still use afterwards stays: deleting it would take its approval away unnoticed.
+  for (const j of inserted.filter((x) => x.table === "workflows")) {
+    const id = Number(j.key.id);
+    const unlinked = (m: Stored) => journal.some((x) => x.table === "metrics" && String(x.key.id) === String(m.id) && !skipped.has(x.part)
+      && ((x.op === "insert" && !kept.has(x.part)) || (x.op === "update" && x.after?.workflow_id === id)));
+    if (rows.some((m) => m.workflow_id === id && !unlinked(m))) skipped.add(j.part);
+  }
+
   for (const j of [...journal].reverse()) {
+    if (skipped.has(j.part)) continue;
+    const now = j.table === "metrics" ? metrics.get(String(j.key.id)) : undefined;
+    const expect = { ...(now ? held(now, ["owner_id", "total_opened_at"]) : {}), ...without(j.after) };
     if (kept.has(j.part)) {
-      if (j.table === "metrics" && j.op === "insert") ops.push({ part: j.part, table: "metrics", op: "update", key: j.key, values: { archived_at: new Date().toISOString() }, expect: without(j.after) });
+      if (j.table === "metrics" && j.op === "insert") ops.push({ part: j.part, table: "metrics", op: "update", key: j.key, values: { archived_at: new Date().toISOString() }, expect });
       continue;
     }
-    if (j.op === "insert") ops.push({ part: j.part, table: j.table, op: "delete", key: j.key, expect: without(j.after) });
-    else if (j.op === "update") ops.push({ part: j.part, table: j.table, op: "update", key: j.key, values: without(j.before), expect: without(j.after) });
+    if (j.op === "insert") ops.push({ part: j.part, table: j.table, op: "delete", key: j.key, expect });
+    else if (j.op === "update") ops.push({ part: j.part, table: j.table, op: "update", key: j.key, values: without(j.before), expect });
     else ops.push({ part: j.part, table: j.table, op: "insert", values: j.before ?? {} });
   }
   return { ops: ops.filter((o) => o.op !== "update" || Object.keys(o.values ?? {}).length), kept };
 }
 
-/** Takes back a Promotion into the actor's Workspace. Returns the names of the parts left as they are. */
-export async function undoPromotion(actor: Actor, promotionId: string): Promise<{ skipped: string[]; archived: string[] }> {
+/** Takes back a Promotion into the actor's Workspace. Returns the names of the parts left as they are, and of those
+ * archived; a part the person does not see is not named. */
+export async function undoPromotion(actor: Actor, promotionId: string, opts: { confirmOpen?: boolean } = {}): Promise<{ skipped: string[]; archived: string[] }> {
   refuseInDemo(actor);
   await assertOwner(actor);
   if (typeof promotionId !== "string" || !UUID.test(promotionId)) throw new Refused("That Promotion was not found.");
@@ -152,12 +201,18 @@ export async function undoPromotion(actor: Actor, promotionId: string): Promise<
     const names = await readSide(actor);
     const nameOf = (part: string) => {
       const [kind, lineage] = part.split(":") as [PromotionKind, string];
-      return names.parts.get(refOf(kind, lineage))?.name ?? "A part";
+      const p = names.parts.get(refOf(kind, lineage));
+      return p?.seen && !p.covers ? p.name : "A part";
     };
 
-    const { ops, kept } = await inverse(ws, record.journal);
+    // As on the parts' own pages: what the person does not see, or may not change, stays as it is.
+    const refused = new Set(record.parts.flatMap((p) => {
+      const now = names.parts.get(refOf(p.kind, p.lineage));
+      return now?.seen && !now.covers && !now.locked ? [] : [partKey(p.kind, p.lineage)];
+    }));
+    const { ops, kept } = await inverse(actor, record.journal, refused, opts.confirmOpen === true);
     const done = await write(ws, ops, { undo: record.id, by: actor.personId });
-    const skipped = new Set(done.skipped);
+    const skipped = new Set([...refused, ...done.skipped.filter((k) => !k.startsWith("cells:"))]);
 
     for (const p of record.parts) {
       const key = partKey(p.kind, p.lineage);
@@ -172,7 +227,10 @@ export async function undoPromotion(actor: Actor, promotionId: string): Promise<
       if (!entry || entry.op !== "update") continue;
       const id = entry.key.id as string;
       if (p.kind === "metric") {
-        if (entry.before && "workflow_id" in entry.before) await stopWaiting([Number(id)]);
+        if (entry.before && "workflow_id" in entry.before) {
+          await stopWaiting([Number(id)]);
+          if (!entry.before.workflow_id) await releaseRunningTotals([Number(id)]);
+        }
         await recordVersion("metric", Number(id), actor.personId, { message: "Promotion undone", always: true });
         if (entry.before && "formula" in entry.before) await recomputeCalculatedMetric(Number(id));
       } else if (p.kind === "workflow") {

@@ -9,11 +9,12 @@ import { db } from "@ziffr/core/db";
 import { createDerivedMetric } from "@ziffr/core/derived-metrics";
 import { createMetric } from "@ziffr/core/metrics";
 import { getMetrics } from "@ziffr/core/workspace-data";
-import { createHierarchy, previewHierarchy } from "@ziffr/ee-hierarchies";
+import { attachNumber, createHierarchy, previewHierarchy } from "@ziffr/ee-hierarchies";
 import { applyPromotion, type ApplyInput } from "./apply";
 import { listPromotions, previewPromotion, undoPromotion, type PromotionPreview } from "./index";
 
 const hooks = { recordCreated: async () => {}, promptSubmitter: async () => {} };
+const madePeople: string[] = [];
 const made = { people: [] as string[], workspaces: [] as string[], organisations: [] as string[] };
 
 async function setup() {
@@ -48,7 +49,7 @@ const named = async (actor: Actor, name: string) => (await getMetrics(actor.work
 afterAll(async () => {
   for (const id of made.workspaces) await db().from("workspaces").delete().eq("id", id);
   for (const id of made.organisations) await db().from("organisations").delete().eq("id", id);
-  for (const id of made.people) await db().from("profiles").delete().eq("id", id);
+  for (const id of [...made.people, ...madePeople]) await db().from("profiles").delete().eq("id", id);
 });
 
 describe("applyPromotion", () => {
@@ -189,5 +190,57 @@ describe("applyPromotion", () => {
     await expect(write(test.workspaceId, [{ ...op, op: "update" }], record)).rejects.toThrow(/expectation/);
     await expect(write(test.workspaceId, [{ ...op, op: "delete" }], record)).rejects.toThrow(/expectation/);
     await expect(write(test.workspaceId, [{ ...op, op: "update", expect: { owner_id: "someone else" } }], record)).rejects.toThrow(/changed since/);
+  });
+
+  it("undo leaves what the person may not change or see, without naming the unseen", async () => {
+    const { test, live, to } = await setup();
+    await createMetric(test, { name: "Hidden later" }, hooks);
+    const done = await promote(test, to);
+    const made = (await named(live, "Hidden later"))!.id;
+    const other = `t-${crypto.randomUUID()}`;
+    await db().from("profiles").insert({ id: other, name: "Other", role: "", color: "#000", email: `${other}@example.test`, slack_handle: null }).throwOnError();
+    madePeople.push(other);
+    await db().from("memberships").insert({ workspace_id: live.workspaceId, user_id: other, role: "member" }).throwOnError();
+    await db().from("metrics").update({ owner_id: other }).eq("id", made).throwOnError();
+    const undone = await undoPromotion(live, done.id);
+    expect(undone.skipped).toHaveLength(1);
+    expect(undone.archived).toEqual([]);
+    expect((await db().from("metrics").select("id").eq("id", made).throwOnError()).data).toHaveLength(1);
+    if (undone.skipped[0] === "A part") expect(JSON.stringify(await listPromotions(live))).not.toContain("Hidden later");
+  });
+
+  it("undo keeps an item added to a Hierarchy whose cells hold values", async () => {
+    const { test, live, to } = await setup();
+    const tree = { name: "Org", from: "2026-01", file: "Item,Parent\nAll,\nNorth,All\n" };
+    const seen = await previewHierarchy(test, tree);
+    const { id } = await createHierarchy(test, { ...tree, previewKey: seen.previewKey });
+    await attachNumber(test, { hierarchyId: id, name: "Units", rule: "added_up", period: "month" });
+    const done = await promote(test, to);
+    const cells = (await db().from("metrics").select("id").eq("workspace_id", live.workspaceId).eq("hierarchy_cell", true).throwOnError()).data!;
+    expect(cells.length).toBeGreaterThan(0);
+    await db().from("observations").insert({ metric_id: cells[0].id, workspace_id: live.workspaceId, period_start: "2026-01-01", value: 5, submitter_id: live.personId, source: "web_form" }).throwOnError();
+    const items = async () => (await db().from("hierarchy_items").select("id").eq("workspace_id", live.workspaceId).throwOnError()).data!.length;
+    await undoPromotion(live, done.id);
+    expect(await items()).toBe(2);
+    expect((await db().from("observations").select("id").eq("workspace_id", live.workspaceId).throwOnError()).data).toHaveLength(1);
+  });
+
+  it("undo keeps a new Workflow that another Metric uses by now, and the database refuses to delete it", async () => {
+    const { test, live, to } = await setup();
+    await saveWorkflow(test, null, "Check", { dueWorkingDays: 3, steps: [{ type: "approve", approvers: [test.personId] }] });
+    const done = await promote(test, to);
+    const flow = (await db().from("workflows").select("id").eq("workspace_id", live.workspaceId).single().throwOnError()).data!.id;
+    const own = await createMetric(live, { name: "Own" }, hooks);
+    await setMetricWorkflow(live, own.id, flow);
+    await expect(write(live.workspaceId, [{ part: "workflow:x", table: "workflows", op: "delete", key: { id: flow }, expect: { id: flow } }], { source: test.workspaceId, by: live.personId, parts: [] })).rejects.toThrow(/uses the Workflow/);
+    expect((await undoPromotion(live, done.id)).skipped).toEqual(["Check"]);
+    expect((await db().from("workflows").select("id").eq("id", flow).throwOnError()).data).toHaveLength(1);
+  });
+
+  it("never deletes a Metric that holds a value", async () => {
+    const { test } = await setup();
+    const a = await createMetric(test, { name: "Valued" }, hooks);
+    await db().from("observations").insert({ metric_id: a.id, workspace_id: test.workspaceId, period_start: "2026-01-01", value: 5, submitter_id: test.personId, source: "web_form" }).throwOnError();
+    await expect(write(test.workspaceId, [{ part: "metric:x", table: "metrics", op: "delete", key: { id: a.id }, expect: { owner_id: test.personId } }], { source: test.workspaceId, by: test.personId, parts: [] })).rejects.toThrow(/value arrived/);
   });
 });
