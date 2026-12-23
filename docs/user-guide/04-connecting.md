@@ -151,7 +151,8 @@ In Slack, Telegram and Microsoft Teams you can ask Ziffr a question in your **di
 | `my week`, "who has not answered" | What is due from you, and what is still open. |
 | `/away`, `/away until Friday`, "I'm back" | Shows, sets or clears your [Away dates](17-your-settings.md#away). |
 | `help`, "how can you help me", "what can you do" | A few examples of what works, with or without a Model Key. |
-| `my Metrics`, "which metrics do i have" | The Metrics you may see, each with its period and latest value (the first 15, then "and N more"), with a link. Hidden Metrics and ones you may not see are left out. |
+| A greeting in front, or another word order: "Hello, which numbers I have? And what you can do?", "how we are doing" | The same as the plain words. |
+| `my Metrics`, "which metrics do i have", "which numbers I have" | The Metrics you may see, each with its period and latest value (the first 15, then "and N more"), with a link. Hidden Metrics and ones you may not see are left out. If you see none, Ziffr says how to add one. |
 | `undo` | Takes back the last value you sent from that chat. |
 
 A question is never recorded as a value. If a message holds one Metric and one number, Ziffr asks "Did you mean to record 42 for Revenue?" with **Yes** and **No**, and records nothing until you press Yes. A name Ziffr does not know, or one of a Metric you may not see, gets the same "I do not know a Metric called that"; Ziffr never says that a hidden Metric exists.

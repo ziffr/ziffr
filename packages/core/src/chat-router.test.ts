@@ -45,6 +45,26 @@ describe("routeMessage", () => {
     ["revenue 42?", "did_you_mean"], ["Umsatz 42?", "did_you_mean"], ["what is 42 for revenue", "did_you_mean"],
   ])("%s -> %s", (text, expected) => expect(at(text)).toBe(expected));
 
+  it.each([
+    ["how we are doing?", "4:home"], ["how we are doing", "4:home"], ["how we doing", "4:home"], ["how are we doing", "4:home"],
+    ["Hello, how we are doing?", "4:home"], ["hi how we are doing", "4:home"], ["Hallo, wie wir stehen", "4:home"],
+    ["what you can do", "2:help"], ["And what you can do for me?", "2:help"], ["Hello, what you can do for me?", "2:help"], ["Hallo, was du kannst?", "2:help"],
+    ["which numbers I have", "2:my_metrics"], ["Which numbers I have here?", "2:my_metrics"], ["Hi Ziffr, which metrics do I have?", "2:my_metrics"], ["welche Zahlen ich habe", "2:my_metrics"],
+    ["Hello, which numbers I have here? And what you can do for me?", "2:my_metrics"],
+  ])("non-native wording: %s -> %s", (text, expected) => expect(at(text)).toBe(expected));
+
+  it("asks for both when both are asked", () => {
+    expect(route("Hello, which numbers I have here? And what you can do for me?")).toMatchObject({ command: "my_metrics", argument: "help" });
+    expect(route("which numbers I have")).toMatchObject({ argument: "" });
+  });
+
+  it("a greeting in front never makes a sentence record or change anything", () => {
+    for (const t of ["hello, undo", "hi stop", "hello yes", "hi, forget this", "hello done 2", "hello, approve 1"]) expect(["2:undo", "2:stop", "2:act", "2:forget"], t).not.toContain(at(t));
+    expect(at("Hello, Orders 42")).toBe("unasked_value");
+    expect(at("hi, which numbers I have? Orders 42")).toBe("unasked_value");
+    for (const t of ["which numbers I have to send", "what you can do about churn", "tell them how we are doing the invoicing", "hello, which numbers I have here and delete them"]) expect(at(t), t).toBe("5");
+  });
+
   it("'forget this' is the whole message: a longer question about a Metric is not it", () => {
     for (const t of ["forget this Metric", "please forget this", "should we forget this deal?", "vergiss das Budget nicht"]) expect(at(t)).not.toBe("2:forget");
   });

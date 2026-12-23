@@ -104,7 +104,10 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
   if (routed.step === 2) {
     // A greeting or a call for help ("how can you help me") gets what works, with or without a model key.
     if (routed.command === "help" || routed.command === "greeting") return plain(helpText(language));
-    if (routed.command === "my_metrics") return myMetricsAnswer(actor, language);
+    if (routed.command === "my_metrics") {
+      const list = await myMetricsAnswer(actor, language);
+      return routed.argument === "help" ? [...list, ...plain(helpText(language))] : list;
+    }
     if (routed.command === "undo") return whatsapp ? plain(language === "de" ? "Ich finde keinen Wert von dir von hier, der sich jetzt zurücknehmen lässt." : "I find no value of yours from here that can be taken back now.") : undoAnswer(actor, app, language);
     if (routed.command === "forget") {
       // Normally answered before this (forgetAmong); kept for a way that reaches here.
