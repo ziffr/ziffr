@@ -1,6 +1,6 @@
 # 0135: Set up a Workspace from a file
 
-**Status:** draft, 2026-12-23. Nothing is built and there are no tickets yet. **Tracking issue:** to be opened with the first ticket. Builds on spec 0134 (MCP without a screen, draft in pull request #3591), spec 0068 (guided Starter Kit set-up) and spec 0030 (Starter Kits). Nothing here can ship before 0134's tickets 1 to 4.
+**Status:** draft, 2026-12-23. Nothing is built and there are no tickets yet. **Tracking issue:** to be opened with the first ticket. Builds on spec 0134 (MCP without a screen, accepted, pull request #3591, ADR 0024), spec 0068 (guided Starter Kit set-up) and spec 0030 (Starter Kits). Nothing here can ship before 0134's tickets 1 to 4 (#3596 to #3599; tracking issue #3595).
 
 ## Why
 
@@ -156,7 +156,7 @@ The same holds for a Contact who comes from `choices`. A Member or Guest already
 - Each part needs its own permission too: invitations `people:invite`, shares `shares:confirm`, Contacts `addresses:new`, Metrics and Workflows the existing ones. A missing one leaves that part for the screen.
 - Only Owners and Admins, never in the demo. A Practice Workspace refuses new people, as today.
 - The role is checked at propose, at confirm and again before each held or later step.
-- **This loosens a rule.** Spec 0068 says setting up is never done through a key. After a yes, a run is now started by a key, as the person. 0134's ADR (its ticket 1) records this too.
+- **This loosens a rule.** Spec 0068 says setting up is never done through a key. After a yes, a run is now started by a key, as the person. ADR 0024 records the spoken yes but not this; ticket 7 adds it there.
 - **The file is untrusted input**, as a Starter Kit is: size limits, the text checks, keys handled through Maps, every id looked up in this Workspace only, addresses with non-ASCII characters refused by voice.
 - **No first request is sent** unless the file says `"askNow": true` and the read-back or screen names who. Contacts and new Submitters are asked at the next run.
 - **Invitations** are held 5 minutes and give the notice of 0134.
@@ -164,15 +164,15 @@ The same holds for a Contact who comes from `choices`. A Member or Guest already
 
 ## What 0135 needs from 0134
 
-The draft of spec 0134 (pull request #3591) includes all of these since 2026-12-23. 0134 is not approved yet; if one of them is dropped there, the part that relies on it is confirmed on the screen.
+Spec 0134 (accepted, pull request #3591) includes all of these. Until the ticket that builds one is merged, the part that relies on it is confirmed on the screen.
 
 | Needed | In 0134 |
 |---|---|
-| A proposal that holds a whole round; a stopped run continues with a new proposal | section 1 |
-| `undo_confirmed` switches off schedules made by a round, with 24 hours counted per confirmed proposal | section 8 |
-| A new Contact is made Submitter only after the 5-minute hold | section 8 |
-| `setup:apply` can be ticked for Workspaces this assistant creates | section 3 |
-| `propose_workspace` takes time zone, week start, year start and currency, all optional, and asks for a missing time zone | section 3 |
+| A proposal that holds a whole round; a stopped run continues with a new proposal | section 1, ticket #3597 |
+| `undo_confirmed` switches off schedules made by a round, with 24 hours counted per confirmed proposal | section 8, ticket #3599 |
+| A new Contact is made Submitter only after the 5-minute hold | section 8, ticket #3599 |
+| `setup:apply` can be ticked for Workspaces this assistant creates | section 3, ticket #3598 |
+| `propose_workspace` takes time zone, week start, year start and currency, all optional, and asks for a missing time zone | section 3, ticket #3604 |
 
 The work on `create_metric` and `set_submitters` starts after pull request #3593 (be your own Submitter without any message) has merged.
 
@@ -206,7 +206,7 @@ Each is one pull request. "Review" means a security review of the diff.
 4. **The parts a Kit cannot hold, people** (L, review). Contacts, invitations, Groups, Stand-ins, schedules, Shares. Needs 2.
 5. **Feeds and Hierarchies** (M, review). Needs 2.
 6. **Confirm on a screen** (L, review). The page, `propose_setup`, `get_setup`. Needs 3, 4 and 0134 tickets 1 to 3.
-7. **Confirm by voice** (L, review). Rounds, read-back, `setup:apply`, hold, notice, undo. Needs 6 and 0134 ticket 4.
+7. **Confirm by voice** (L, review). Rounds, read-back, `setup:apply`, hold, notice, undo, and the addition to ADR 0024. Needs 6 and 0134 ticket 4.
 8. **Coverage test** (S). Fails when an MCP tool or a Starter Kit field has no row in "What goes where". Needs 1.
 9. **Words, guides and evals** (M). Server instructions, user guide, MCP guide. Needs 7.
 
@@ -227,12 +227,12 @@ The skill that interviews the customer is a piece of work of its own, on top of 
 - More than one Starter Kit in a file.
 - Export of a Workspace as a Set-up File. A Workspace Export and Export as Starter Kit exist.
 
-## Open questions for the owner
+## Decisions taken (owner, 2026-12-23)
 
-1. **May a set-up be confirmed on a screen at all, given that 0134 makes MCP complete without one?** Recommended: yes, as a choice. By voice stays possible in rounds, except the screen-only list.
-2. **Is the screen-only list right, above all approvers?** Recommended: yes. Choosing who approves is the control that other controls rest on.
-3. **Do 0134's limits apply to a set-up by voice?** Recommended: yes. Five invitations a day, the rest the next day or on the screen.
-4. **Does undo archive the Metrics a run made?** Recommended: no. Undo only narrows access and stops messages.
-5. **How long is the file kept?** Recommended: 30 days.
-6. **Should `propose_workspace` (0134) take time zone, week start, year start and currency?** The 0134 draft now does, all optional, asking for the time zone when missing. Recommended: keep it. A Workspace made without a browser has nothing to read them from.
-7. **Release Lists and Offers in the file?** Recommended: no. Both reach people outside the Workspace and need their own decision.
+1. A set-up may also be confirmed on a screen, as a choice beside voice.
+2. The list under "What only the screen confirms" stands, Groups included.
+3. 0134's limits apply to a set-up by voice: five invitations a day, the rest the next day or on the screen.
+4. Undo does not archive the Metrics a run made. It only narrows access and stops messages.
+5. The file is kept for 30 days.
+6. `propose_workspace` takes time zone, week start, year start and currency, and asks for a missing time zone.
+7. Release Lists and Offers are not part of the file.
