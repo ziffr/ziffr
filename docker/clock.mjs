@@ -49,6 +49,20 @@ async function showcaseTurn() {
   }
 }
 
+// Stored sums of Hierarchies (spec 0131): every five seconds, so that one changed value reaches the top within ten. With
+// nothing marked a call is one query and says nothing.
+let sumsBusy = false;
+async function sumsTurn() {
+  if (sumsBusy) return;
+  sumsBusy = true;
+  try {
+    await call("hierarchy-sums", true, true);
+  } finally {
+    sumsBusy = false;
+  }
+}
+setInterval(() => void sumsTurn(), 5_000);
+
 // The demo is seeded again every night, at 03:30 UTC, away from the hour when Workflows run, so its made-up history
 // keeps reaching up to today (visitors cannot change it). Trials are reminded, closed and deleted every hour at twenty
 // past (spec 0021). Both are offered from the settings file or the Installation settings page (spec 0025), so the

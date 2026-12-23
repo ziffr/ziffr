@@ -2,5 +2,6 @@
 // the tree, its numbers and Item Access. Ziffr Business License, see ../../LICENSE.
 export * from "./hierarchies";
 export * from "./numbers";
+export * from "./sums";
 export * from "./tree";
 export * from "./tree-file";

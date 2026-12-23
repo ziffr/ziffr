@@ -17,7 +17,7 @@ _Avoid_: tree (as the name of the object), org chart, taxonomy, dimension
 _Avoid_: node, level, branch, child
 
 **Hierarchy Number**: A number attached to a Hierarchy (at most 10), with its unit, period and rule: added up from the items below, or each item's own value only.
-
+ The added-up figure is stored per upper item and period with how many of the items at the bottom are in it, is shown only to someone who may see all of them, and reads as updating until a change has been worked in.
 **Item Access**: Access given to a person or Group on a Hierarchy Item. It shows every number at that item and below, nothing above or beside it, and follows the tree as it stands this month.
 
 **Hierarchy cell**:
