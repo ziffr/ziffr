@@ -2,13 +2,16 @@
 // by another key or person, two confirms at once, a changed fingerprint, rights lost before the confirm, the daily limit across two keys, and
 // what a web role can reach. With a stub handler: the real kinds of change come with later tickets.
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused, type KeyActor } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
-import { ASSISTANT_PROPOSALS_PER_DAY, confirmAssistantProposal, proposeChange, type AssistantProposalHandler } from "./assistant-proposals";
+import { ASSISTANT_PROPOSALS_PER_DAY, MAX_ASSISTANT_PROPOSAL_ARGS, confirmAssistantProposal, proposeChange, type AssistantProposalHandler } from "./assistant-proposals";
 import { expireAssistantProposals } from "./assistant-proposal-expiry";
 import { db } from "./db";
+import { reencryptionJob } from "./workspace-key-job";
+import { forgetWorkspaceKey, installationKeyWrapper, sealedVersion } from "./workspace-keys";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -227,4 +230,36 @@ describe("an Assistant Proposal", () => {
     expect((await anon.rpc("assistant_proposal_claim", { p_code_hash: "0".repeat(64), p_person: "p", p_key: 1, p_workspace: null })).error).not.toBeNull();
     expect((await anon.rpc("assistant_proposals_expire")).error).not.toBeNull();
   });
+
+  it("moves the largest arguments and answer to a newer Workspace Key version", async () => {
+    const saved = process.env.ZIFFR_SECRETS_KEY;
+    process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 71).toString("base64");
+    try {
+      const { w, me, key } = await setup();
+      cleanups.push(async () => forgetWorkspaceKey(w.id));
+      // Three bytes a character: the most room a text of this length takes.
+      const big: Args = { to: "€".repeat(MAX_ASSISTANT_PROPOSAL_ARGS - 100), address: ARGS.address };
+      const s = stub();
+      s.handler.run = async () => ({ sent: "€".repeat(39_000) }) as unknown as { sent: number };
+      const done = await proposeChange(key, s.handler, big);
+      await age(me);
+      await confirmAssistantProposal(key, done.id, s.handlers);
+      const open = await proposeChange(key, s.handler, big);
+      for (const r of await rows(me)) expect(sealedVersion(r.args)).toBe(1);
+      const { wrapped, under } = await installationKeyWrapper().wrap(w.id, 2, randomBytes(32));
+      await db().from("workspace_keys").update({ retired_at: new Date().toISOString() }).eq("workspace_id", w.id).eq("version", 1);
+      await db().from("workspace_keys").insert({ workspace_id: w.id, version: 2, wrapped, wrapper: "installation", wrapped_under: under });
+      forgetWorkspaceKey(w.id);
+      await reencryptionJob({ only: [w.id] });
+      const after = await rows(me);
+      expect(after.map((r) => sealedVersion(r.args))).toEqual([2, 2]);
+      expect(sealedVersion(after[0].result)).toBe(2);
+      expect(after[1].result).toBeNull();
+      await age(me);
+      expect(await reasonOf(confirmAssistantProposal(key, open.id, s.handlers))).toBe("ran");
+    } finally {
+      if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY;
+      else process.env.ZIFFR_SECRETS_KEY = saved;
+    }
+  }, 120_000);
 });

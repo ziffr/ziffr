@@ -18,12 +18,12 @@ create table assistant_proposals (
   -- What kind of change; the core's handler for it checks and runs it. A set-up round (spec 0135) is one kind, its changes are in args.
   kind text not null check (kind ~ '^[a-z][a-z_]{0,39}$'),
   -- Sealed: the exact arguments, with the Workspace Key, or with the Installation's key where there is no Workspace yet.
-  args text not null check (octet_length(args) <= 300000),
+  args text not null check (octet_length(args) <= 420000),
   -- A keyed hash of what was read back, keyed with the confirm id: at the confirm the facts are hashed again and compared.
   fingerprint text not null check (char_length(fingerprint) between 1 and 200),
   state text not null default 'open' check (state in ('open', 'confirmed', 'held', 'done', 'stopped', 'failed', 'expired')),
   -- Sealed like args: the first answer, given again to a repeated confirm.
-  result text check (result is null or octet_length(result) <= 120000),
+  result text check (result is null or octet_length(result) <= 170000),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default now() + interval '10 minutes',
   decided_at timestamptz
@@ -114,6 +114,22 @@ begin
   get diagnostics v_deleted = row_count;
   return jsonb_build_object('ended', v_ended, 'deleted', v_deleted);
 end $$;
+
+-- For the Workspace Key job: args and result sealed, or moved to a newer key version. In a function because they are too long to
+-- compare in a request's address; it writes only while both still hold what the job read, and nothing else.
+create function seal_assistant_proposal(p_workspace uuid, p_id uuid, p_args_was text, p_args text, p_result_was text, p_result text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  n integer;
+begin
+  if not coalesce(sealed_format(p_args), false) or (p_result is not null and not sealed_format(p_result)) then raise exception 'Not a sealed value'; end if;
+  update assistant_proposals set args = p_args, result = p_result
+    where id = p_id and workspace_id = p_workspace and args is not distinct from p_args_was and result is not distinct from p_result_was;
+  get diagnostics n = row_count;
+  return n = 1;
+end $$;
+revoke all on function seal_assistant_proposal(uuid, uuid, text, text, text, text) from public, anon, authenticated;
+grant execute on function seal_assistant_proposal(uuid, uuid, text, text, text, text) to service_role;
 
 revoke all on function assistant_proposal_create(uuid, text, text, bigint, uuid, uuid, text, text, text, integer) from public, anon, authenticated;
 revoke all on function assistant_proposal_claim(text, text, bigint, uuid) from public, anon, authenticated;
