@@ -12,6 +12,7 @@ import { CONNECTORS, parseReply, type ConnectorId } from "./connectors/index";
 import { participants, finishTask, postReply } from "./threads";
 import { peopleIn, previewValue, submitValue, type SubmissionInput, type SubmissionResult } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { numberStyleOf } from "./workspace-settings";
 import { refuseInDemo } from "./demo";
 import type { ChangeSource } from "./webhook-events";
 
@@ -62,7 +63,7 @@ export async function recordSimulatedMessage(actor: Actor, input: Omit<Submissio
 async function replyContext(deliveryId: number, text: string) {
   const d = await actionDelivery(deliveryId);
   if (!CONNECTORS[d.connector as ConnectorId]?.capabilities.includes("replies")) throw new Forbidden();
-  const { body, correction } = parseReply(String(text ?? "").slice(0, 2000));
+  const { body, correction } = parseReply(String(text ?? "").slice(0, 2000), await numberStyleOf(DEMO_WORKSPACE_ID));
   if (!body && correction === null) throw new Error("Write an answer first.");
   const a = await participants(DEMO_WORKSPACE_ID, d.action_id);
   if (!a || ![a.asker_id, a.assignee_id, a.owner_id].includes(d.recipient_id)) throw new Error("Only the people on this thread can reply.");

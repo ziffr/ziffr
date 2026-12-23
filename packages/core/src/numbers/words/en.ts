@@ -53,6 +53,13 @@ export const en: AnswerWords = {
       greetings: ["hi", "hello", "hey", "dear", "good morning", "good afternoon", "good evening"],
       closings: ["best", "best regards", "kind regards", "warm regards", "regards", "best wishes", "all the best", "many thanks", "thanks", "thank you", "thanks and regards", "cheers", "sincerely", "yours sincerely", "br"],
       sentFrom: ["sent from my …", "get outlook for …"],
+      filler: ["actually", "about", "approx", "approximately", "around", "circa", "ca", "roughly", "so", "so far", "now", "currently", "today", "total", "in total", "as of now", "thanks", "thank you", "many thanks", "ok", "okay"],
+      gives: ["it's", "its", "it is", "that's", "that is", "we are at", "we're at", "we are now at", "we're now at", "we have", "we've got", "we had", "we got", "we made", "we closed", "says", "said", "i think", "i guess", "the answer is"],
+      is: ["is", "was", "are", "were"],
+      subject: ["it", "that", "this", "the", "our", "number", "value", "figure", "total", "result", "count"],
+      but: ["but"],
+      negation: ["not", "don't", "dont", "doubt", "unsure", "never"],
+      beforePeriod: ["in", "for", "of", "during"],
     },
   },
 };

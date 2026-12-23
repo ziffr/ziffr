@@ -456,3 +456,26 @@ describe("figures that stop being asked", () => {
     expect(await s.values(1)).toEqual([7]);
   });
 });
+
+describe("a number the first reply does not clearly give", () => {
+  it("is not recorded but asked back, and yes records it", async () => {
+    const s = await setup();
+    const r = await s.reply("Room 42 is booked for the review");
+    expect(r).toMatchObject({ outcome: "refused", said: "Nothing was recorded. Did you mean 42? Reply yes, or send the number alone." });
+    expect(await s.values()).toEqual([]);
+    const [kept] = (await s.offers()) as { note_id: number | null; value_mark: string }[];
+    expect(kept!.note_id).toBeNull();
+    expect((await s.reply("yes")).outcome).toBe("recorded");
+    expect(await s.values()).toEqual([42]);
+    expect(await s.offers()).toEqual([]);
+  });
+
+  it("is dropped by any other reply", async () => {
+    const s = await setup();
+    await s.reply("Ask me again in 2 weeks");
+    await s.reply("No, sorry");
+    expect(await s.offers()).toEqual([]);
+    expect((await s.reply("yes")).said).toContain("find a number");
+    expect(await s.values()).toEqual([]);
+  });
+});

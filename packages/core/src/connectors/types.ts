@@ -1,6 +1,8 @@
 // Connections (GLOSSARY: Connection): the plug-in point between Ziffr and outside systems, both ways.
 // A connector says what it can do and how a Delivery looks there. Adding Teams, Jira or SMS means
 // adding one module like these and registering it in ./index.ts. Pure: no server or React code.
+import type { NumberStyle } from "../number-style";
+import { otherStyleReading, readNumber } from "../numbers";
 import type { Profile } from "../types";
 
 /** The Connections Ziffr knows. */
@@ -68,19 +70,29 @@ export const PREFERENCE_KIND: Record<DeliveryKind, PreferenceKind> = {
 };
 
 /** "Correction: 1,234" on a line of its own proposes a new value, whatever the system. The number stands after the colon
- * or alone on the next line that has anything on it. Without one the whole reply is its words, so that no value changes. */
-export function parseReply(text: string): { body: string; correction: number | null } {
+ * or alone on the next line that has anything on it; without a colon ("correction 45") it stands on the same line. It is
+ * read in the Workspace's Number Style (numbers.ts). Without one the whole reply is its words, so that no value changes;
+ * `unclear` holds a number that could not be told apart ("4.300" where "." is the decimal mark), so the person can be
+ * told how to write it. */
+export function parseReply(text: string, style: NumberStyle): { body: string; correction: number | null; unclear?: string } {
   for (const line of correctionLines(text)) {
     const number = correctionNumber(text, line.after);
     if (number === null) continue;
-    const correction = Number(number.replace(/[\s,]/g, ""));
-    if (!Number.isFinite(correction)) break;
+    const written = number.trim().replace(/[.,]$/, "");
+    // ".5" is 0.5.
+    const digits = written.replace(/^([-+−]?)([.,])/, "$10$2");
+    const correction = otherStyleReading(digits, style) === null ? readNumber(digits, style) : null;
+    if (correction === null) return { body: text.trim(), correction: null, unclear: written };
     // Only the line that proposes the value is not part of the words.
-    return { body: (text.slice(0, line.from) + text.slice(runEnd(text, line.after, /.*/y))).trim(), correction };
+    return { body: (text.slice(0, line.from) + text.slice(runEnd(text, line.after, ANY))).trim(), correction };
   }
   return { body: text.trim(), correction: null };
 }
 
+/** How to write a Correction, said where its number could not be read. */
+export const correctionHelp = (number: string): string => `No correction was proposed: ${number.slice(0, 40)} can be read in more than one way. Write it without thousands separators, such as “Correction: 4300”.`;
+
+const ANY = /.*/y;
 const LINE_BREAK = /[\n\r\u2028\u2029]/;
 
 /** Where the run that this sticky pattern matches ends, from a position. */
@@ -104,6 +116,8 @@ function correctionLines(text: string): { from: number; after: number }[] {
     }
     const colon = runEnd(text, word.index + word[0].length, /\s*/y);
     if (text[colon] === ":") lines.push({ from, after: colon + 1 });
+    // Without a colon only a number on the same line counts, so a sentence that goes on is no Correction.
+    else if (/^[^\S\n\r\u2028\u2029]+[-+]?\d/.test(text.slice(word.index + word[0].length, word.index + word[0].length + 40))) lines.push({ from, after: word.index + word[0].length });
   }
   return lines;
 }

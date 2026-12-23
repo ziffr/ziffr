@@ -55,6 +55,13 @@ export const fr: AnswerWords = {
       greetings: ["bonjour", "bonsoir", "salut", "cher", "chère"],
       closings: ["cordialement", "bien cordialement", "bien à vous", "salutations", "bonne journée", "merci", "merci d'avance"],
       sentFrom: ["envoyé de mon …", "envoyé depuis mon …"],
+      filler: ["environ", "à peu près", "vers", "maintenant", "actuellement", "au total", "total", "merci", "ok"],
+      gives: ["c'est", "nous sommes à", "on est à", "dit", "nous avons"],
+      is: ["est", "était", "sont"],
+      subject: ["le", "la", "notre", "nombre", "chiffre", "valeur", "total"],
+      but: ["mais"],
+      negation: ["pas", "jamais"],
+      beforePeriod: ["en", "pour", "de"],
     },
   },
 };

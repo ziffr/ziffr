@@ -52,6 +52,13 @@ export const nl: AnswerWords = {
       greetings: ["hallo", "hoi", "beste", "geachte", "goedemorgen", "goedemiddag", "goedenavond"],
       closings: ["groet", "groeten", "groetjes", "met vriendelijke groet", "met vriendelijke groeten", "vriendelijke groet", "mvg", "bedankt"],
       sentFrom: ["verzonden vanaf mijn …", "verstuurd vanaf mijn …"],
+      filler: ["ongeveer", "circa", "nu", "momenteel", "in totaal", "totaal", "bedankt", "dank je", "ok"],
+      gives: ["het is", "het zijn", "we zitten op", "zegt", "we hebben"],
+      is: ["is", "zijn", "was"],
+      subject: ["het", "dat", "de", "ons", "onze", "aantal", "getal", "waarde", "totaal"],
+      but: ["maar"],
+      negation: ["niet", "geen"],
+      beforePeriod: ["in", "voor", "van"],
     },
   },
 };

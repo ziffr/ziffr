@@ -101,9 +101,30 @@ describe("parseReply", () => {
     ["Correction: 12 deals\nCorrection: 13", "Correction: 12 deals", 13],
     ["Correction:\nCorrection: 13", "Correction:", 13],
     ["A correction: 12", "A correction: 12", null],
-    ["Correction 12", "Correction 12", null],
+    ["Correction 12", "", 12],
+    ["correction 45\nThanks\nTim", "Thanks\nTim", 45],
+    ["correction 45 deals", "correction 45 deals", null],
+    ["Correction 12 are missing", "Correction 12 are missing", null],
+    ["Correction: 12,5", "", 12.5],
+    ["Correction: 4.300", "Correction: 4.300", null],
   ])("%j has the words %j and the Correction %j", (text, body, correction) => {
-    expect(parseReply(text)).toEqual({ body, correction });
+    expect(parseReply(text, "1,234.5")).toMatchObject({ body, correction });
+  });
+
+  it.each([
+    ["Correction: 12,5", 12.5],
+    ["Correction: 1.234,50", 1234.5],
+    ["Correction: 4.300", 4300],
+  ])("%j in a 1.234,5 Workspace proposes %j", (text, correction) => {
+    expect(parseReply(text, "1.234,5").correction).toBe(correction);
+  });
+
+  it("reads a number with both marks, which can only be meant one way", () => {
+    expect(parseReply("Correction: 1.234,50", "1,234.5").correction).toBe(1234.5);
+  });
+
+  it("says which number could not be told apart", () => {
+    expect(parseReply("Correction: 4.300", "1,234.5").unclear).toBe("4.300");
   });
 });
 
@@ -113,7 +134,7 @@ describe("a long message is read quickly", () => {
   const units = ["a", " ", "\n", "a ", "1 ", "<", ">", "<p>", "<br ", "<script ", "<style></script>", "On wrote ", " wrote:", "correction:\n", "correction: x\n", "correction: ,\n", "1\n", ", ", "> "];
   const starts = ["", "On ", "correction:", "correction: 1"];
   const inputs = starts.flatMap((start) => units.map((unit) => `${start}${unit.repeat(Math.ceil(SIZE / unit.length)).slice(0, SIZE)}x`));
-  it.each([["stripHtml", stripHtml], ["newText", newText], ["parseReply", parseReply]] as const)("%s", (_name, read) => {
+  it.each([["stripHtml", stripHtml], ["newText", newText], ["parseReply", (text: string) => parseReply(text, "1,234.5")]] as const)("%s", (_name, read) => {
     for (const input of inputs) {
       const began = performance.now();
       read(input);

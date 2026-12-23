@@ -53,6 +53,13 @@ export const de: AnswerWords = {
       greetings: ["hallo", "hi", "hey", "liebe", "lieber", "liebes", "sehr geehrte", "sehr geehrter", "sehr geehrtes", "guten morgen", "guten tag", "guten abend", "moin", "servus"],
       closings: ["viele grüße", "viele grüsse", "liebe grüße", "liebe grüsse", "beste grüße", "beste grüsse", "schöne grüße", "schöne grüsse", "herzliche grüße", "herzliche grüsse", "freundliche grüße", "freundliche grüsse", "mit freundlichen grüßen", "mit freundlichen grüssen", "mit besten grüßen", "grüße", "gruß", "gruss", "lg", "vg", "mfg", "danke", "vielen dank", "danke und viele grüße", "danke und gruß"],
       sentFrom: ["von meinem … gesendet", "gesendet von meinem …"],
+      filler: ["eigentlich", "etwa", "ungefähr", "ca", "circa", "zirka", "rund", "so", "bisher", "aktuell", "derzeit", "jetzt", "heute", "insgesamt", "gesamt", "danke", "vielen dank", "ok", "okay", "genau"],
+      gives: ["es sind", "es ist", "sind es", "ist es", "das sind", "das ist", "wir sind bei", "sind wir bei", "wir stehen bei", "stehen wir bei", "wir liegen bei", "liegen wir bei", "liegt bei", "steht bei", "wir haben", "haben wir", "wir hatten", "es waren", "sagt", "sagte", "meint", "meinte", "ich glaube", "ich denke"],
+      is: ["ist", "sind", "war", "waren", "beträgt", "betrug"],
+      subject: ["es", "das", "die", "der", "unser", "unsere", "zahl", "wert", "summe", "stand", "ergebnis", "anzahl"],
+      but: ["aber", "allerdings"],
+      negation: ["nicht", "kein", "keine", "bezweifle", "unsicher"],
+      beforePeriod: ["in", "im", "für", "fürs", "am", "vom", "von"],
     },
   },
 };

@@ -37,14 +37,18 @@ Ziffr reads every number the same way, whichever way it came in: a reply, the fo
 
 - **Either way of writing works.** `1,5` and `1.5` are both one and a half; `1.234,5`, `1,234.5`, `1 234,5` and `1'234.5` are all the same number. You may add a sign (`-5`, `+5`) or `k`, `M` and `bn` (`2,5k` is 2,500, `1,5 bn` is 1,500,000,000).
 - **One case depends on your Workspace.** A single dot or comma followed by exactly three digits, such as `1.500`, could be either. Ziffr reads it the way your Workspace writes numbers (its Number Style, see [Workspace settings](16-workspace-settings.md)): fifteen hundred where you write `1.234,5`, one and a half where you write `1,234.5`.
+- **In a reply, a number that looks written the other way is asked back.** Where you write `1,234.5`, "4.300" would be four point three, but someone who writes the German way means four thousand three hundred. So when the three digits end in 0, Ziffr records nothing and asks you to send it without the separator.
+- **Grouping the Indian way** (`1,25,000`) is read where you write `1,234.5`.
 
-You can answer in a sentence. Ziffr first takes out the words that name a period and reads them as the period, never as the value: "today", "yesterday", "last week", "this month", "October", "Q3", "week 46", "KW 46", "2026", "FY 2026/27", and dates such as "12.11.", "12/11" or "2026-11-12". Ziffr understands the words of your Workspace's Answer Languages: English, German, French, Spanish, Italian or Dutch ([Workspace settings](16-workspace-settings.md#answer-languages)). Then exactly one number must be left, and that is the value.
+You can answer in a short sentence. Ziffr first takes out the words that name a period and reads them as the period, never as the value: "today", "yesterday", "last week", "this month", "October", "Q3", "week 46", "KW 46", "2026", "FY 2026/27", and dates such as "12.11.", "12/11" or "2026-11-12". Ziffr understands the words of your Workspace's Answer Languages: English, German, French, Spanish, Italian or Dutch ([Workspace settings](16-workspace-settings.md#answer-languages)). Then exactly one number must be left.
+
+A reply to a Prompt records the number at once only when the words clearly give it: the number alone or with its unit or currency, after words such as "it's", "we are at", "we made" or "Priya says" ("es sind", "wir stehen bei" and the like in German), after "Revenue:" or "it is", or at the start before a full stop or a "but". A number that merely stands in a sentence, such as "Room 42 is booked" or "ask me again in 2 weeks", is not recorded: Ziffr asks "Did you mean 42?", and you reply "yes" or send the number alone. An email signature or postal address under the answer is not read.
 
 | You write | Ziffr records |
 | --- | --- |
-| `we had 2 signups last week` | 2, for last week |
+| `we had 2 last week` | 2, for last week |
 | `KW 46: 2` | 2, for week 46 |
-| `Q3 revenue 4500` | 4,500, for Q3, if the Metric counts quarters |
+| `Q3 revenue: 4500` | 4,500, for Q3, if the Metric is called Revenue and counts quarters |
 | `October: 12,5` | 12.5, for October, if the Metric counts months |
 | `yesterday 340 pc` | 340, for the period yesterday falls in |
 

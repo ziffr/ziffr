@@ -3,7 +3,8 @@
 // nothing. Pure and without a database. It records nothing and decides nobody's rights: the caller says which figures
 // the sender was asked for and records through the core. Numbers and periods are read by the one reader (numbers.ts)
 // and rows by parse.ts. The reply is untrusted text, so its length is bounded before any pattern runs over it.
-import { findPeriodWords, numbersIn, readAnswer, DEFAULT_ANSWER_LANGUAGES, type AnswerContext, type AnswerReading, type NumberInText, type PeriodWords } from "./numbers";
+import { findPeriodWords, numbersIn, otherStyleReading, readAnswer, DEFAULT_ANSWER_LANGUAGES, type AnswerContext, type AnswerReading, type NumberInText, type PeriodWords } from "./numbers";
+import { NUMBER_STYLE_MARKS } from "./number-style";
 import { parseBreakdown, readRow } from "./parse";
 import { periodStart } from "./periods";
 import { isGreeting, isSignature, newText, noteFrom, plainLine, replyWords, type ReplyNote } from "./reply-cleaning";
@@ -124,6 +125,9 @@ type Line = {
   numbers: NumberInText[];
 };
 
+/** A number Ziffr asks back about, written with the Number Style's decimal mark. */
+const unclear = (value: number, style: ReplyContext["style"]): Unread => ({ ok: false, reason: "unclear_number", value, shown: String(value).replace(".", NUMBER_STYLE_MARKS[style].decimal) });
+
 /** A reading of one reply: the shared context and the lines' analysis. */
 function reader(ctx: ReplyContext) {
   const languages = ctx.languages ?? DEFAULT_ANSWER_LANGUAGES;
@@ -144,8 +148,13 @@ function reader(ctx: ReplyContext) {
     });
   };
 
-  const answerFor = (figure: ReplyFigure, text: string): AnswerReading =>
-    readAnswer(text, { style: ctx.style, today: ctx.today, yearStart: ctx.yearStart, languages, monthFirst: ctx.monthFirst, period: figure.period, promptPeriod: figure.promptPeriod });
+  const answerFor = (figure: ReplyFigure, text: string): AnswerReading => {
+    const read = readAnswer(text, { style: ctx.style, today: ctx.today, yearStart: ctx.yearStart, languages, monthFirst: ctx.monthFirst, period: figure.period, promptPeriod: figure.promptPeriod });
+    if (!read.ok) return read;
+    // "4.300" where "." is the decimal mark is asked back, never taken as 4.3.
+    const other = numbersIn(text, ctx.style).map((n) => otherStyleReading(n.text, ctx.style)).find((v) => v !== null);
+    return other === undefined || other === null ? read : unclear(other, ctx.style);
+  };
 
   // Each figure's name as lines are compared with it, worked out once for a reply.
   const names = ctx.figures.map((f) => plainLine(f.name));
@@ -173,6 +182,65 @@ function numberAlone(text: string, style: ReplyContext["style"], units: readonly
 function bare(line: Line, r: Reader, units: readonly string[]): boolean {
   if (numberAlone(line.rest, r.ctx.style, units)) return true;
   return line.numbers.length === 0 && line.words.length === 1 && /^\d{4}$/.test(line.words[0].text) && numberAlone(line.text, r.ctx.style, units);
+}
+
+/** The punctuation that ends what a number says, so that more may follow it. A question mark is not one. */
+const ENDS = /^[.,;:!()\-–—]/;
+
+/** Whether a phrase stands at the start of a text as whole words. */
+const opens = (text: string, phrase: string) => phrase !== "" && text.startsWith(phrase) && !/^[\p{L}\p{N}']/u.test(text.slice(phrase.length, phrase.length + 1));
+
+/** A text with every given phrase taken off its start, one after another, along with the punctuation between them when
+ * `marks` says so. */
+function withoutLeading(text: string, phrases: readonly string[], marks: boolean): string {
+  const skip = marks ? /^[\s\p{Sc}%.,;:!()\-–—"“”„=*>]+/u : /^[\s\p{Sc}%]+/u;
+  let rest = text.replace(skip, "");
+  for (let hit = phrases.find((p) => opens(rest, p)); hit; hit = phrases.find((p) => opens(rest, p))) rest = rest.slice(hit.length).replace(skip, "");
+  return rest;
+}
+
+/** A text without the spaces, currency signs, points and "~" at its end. Walked by hand: an end-anchored pattern
+ * would be retried from every position of a long reply. */
+function trimmedEnd(text: string): string {
+  let end = text.length;
+  while (end > 0 && /[\s\p{Sc}.~]/u.test(text[end - 1])) end--;
+  return text.slice(0, end);
+}
+
+/** Whether a line with one number says that the number is the value (an allow-list of shapes): the number alone, or
+ * leading what follows only after punctuation, or right after words that give it ("it's", "we are at", "Revenue:").
+ * Anything else ("Room 42 is booked", "in 2 weeks") is asked back. */
+function givesValue(line: Line, r: Reader, figure: ReplyFigure): boolean {
+  if (bare(line, r, unitsOf([figure]))) return true;
+  // Longest first, so that "so far" is not taken as "so" with "far" left over.
+  const list = (name: "filler" | "gives" | "is" | "subject" | "but" | "negation" | "beforePeriod") => [...replyWords(r.languages, name)].sort((a, b) => b.length - a.length);
+  // Period words are out already; the word that leads into one goes with it.
+  let text = line.rest;
+  for (const w of line.words) {
+    const before = text.slice(0, w.from).trimEnd();
+    const lead = before.slice(before.lastIndexOf(" ") + 1);
+    if (list("beforePeriod").includes(lead.toLowerCase())) text = before.slice(0, before.length - lead.length).padEnd(w.from) + text.slice(w.from);
+  }
+  const numbers = numbersIn(text, r.ctx.style);
+  if (numbers.length !== 1) return false;
+  const lower = (s: string) => s.normalize("NFC").toLowerCase().replace(/’/g, "'").replace(/\s+/g, " ").trim();
+  // The Metric's name, its unit and the longer words of its name ("42 visits" for Field visits) may stand beside it.
+  const names = [figure.name, figure.unit ?? "", ...figure.name.split(/\s+/).filter((w) => w.length >= 4)].map(lower).filter(Boolean).sort((a, b) => b.length - a.length);
+  const currencies = ["eur", "euro", "euros", "usd", "gbp", "chf", "dollar", "dollars", ...[...CURRENCIES].map((c) => c.toLowerCase())];
+  const beside = [...names, ...list("filler"), ...currencies];
+  const after = withoutLeading(lower(text.slice(numbers[0].to)), beside, false);
+  if (after !== "" && !ENDS.test(after) && !list("but").some((w) => opens(after, w))) return false;
+  const before = lower(text.slice(0, numbers[0].from));
+  if (before.split(/[^\p{L}\p{N}']+/u).some((w) => list("negation").includes(w))) return false;
+  const around = [...beside, ...list("subject"), ...replyWords(r.languages, "greetings")];
+  if (withoutLeading(before, around, true) === "") return true;
+  // The words right before the number, approximations and currencies aside.
+  let head = trimmedEnd(before);
+  const endsWith = (p: string) => head === p || (head.endsWith(p) && !/[\p{L}\p{N}']/u.test(head.charAt(head.length - p.length - 1)));
+  for (let hit = beside.find(endsWith); hit; hit = beside.find(endsWith)) head = trimmedEnd(head.slice(0, -hit.length));
+  if (list("gives").some(endsWith)) return true;
+  const copula = /[:=]$/.test(head) ? head.slice(-1) : list("is").find(endsWith);
+  return copula !== undefined && withoutLeading(head.slice(0, -copula.length), around, true) === "";
 }
 
 const unitsOf = (figures: readonly ReplyFigure[]) => figures.flatMap((f) => (f.unit ? [f.unit] : []));
@@ -207,7 +275,8 @@ function breakdownAt(lines: Line[], at: number, r: Reader, units: readonly strin
   }
   const answer = texts.slice(from, end).join("\n");
   const found = parseBreakdown(answer, r.ctx.style);
-  if (!found) return null;
+  // A row written as only the other Number Style would write it makes no Breakdown, so it is asked back.
+  if (!found || numbersIn(answer, r.ctx.style).some((n) => otherStyleReading(n.text, r.ctx.style) !== null)) return null;
   const sum = found.rows.reduce((a, row) => a + row.value, 0);
   const value = found.total ?? sum;
   if (!labelled) {
@@ -249,13 +318,20 @@ const oneValue = (v: ReplyValue): ReplyReading => ({ kind: "values", values: [v]
 
 /** The first reply for one figure: the value line is the first that holds a number once period words are out. */
 function firstValue(lines: Line[], r: Reader): ReplyReading {
+  // In an email a signature's lines (an address, a phone number) are never read: everything from its closing on goes.
+  if (r.ctx.email) {
+    const end = lines.findIndex((l, i) => i > 0 && isSignature(l.text, r.languages, r.ctx.senderName));
+    if (end > 0) lines = lines.slice(0, end);
+  }
   const at = lines.findIndex((l) => l.numbers.length > 0);
   if (at >= 0) {
     // In a message that numbered its only figure, "1:" says which one is meant and is no part of the value.
     const head = (r.ctx.numbered ? numbered(lines[at].text, 1)?.rest : undefined) ?? lines[at].text;
     const read = head === lines[at].text ? lines : [...lines.slice(0, at), ...r.analyse([head]), ...lines.slice(at + 1)];
     const v = valueAt(read, at, 0, r, head);
-    return "value" in v ? oneValue(v) : { kind: "not_read", figure: 0, reading: v };
+    if (!("figure" in v)) return { kind: "not_read", figure: 0, reading: v };
+    if (v.rows === null && !givesValue(read[at], r, r.ctx.figures[0])) return { kind: "not_read", figure: 0, reading: unclear(v.value, r.ctx.style) };
+    return oneValue(v);
   }
   // No line holds a number: read as a whole, as today ("2026" alone is a value; "Q3" alone has no number).
   const answer = lines.map((l) => l.text).join("\n").trim();
@@ -330,7 +406,7 @@ function laterValue(lines: Line[], r: Reader): ReplyReading {
   const units = unitsOf(r.ctx.figures);
   if (bare(withHead[at], r, units) || breakdownAt(withHead, at, r, units)) {
     const v = valueAt(withHead, at, 0, r, head);
-    return "value" in v ? oneValue(v) : { kind: "not_read", figure: 0, reading: v };
+    return "figure" in v ? oneValue(v) : { kind: "not_read", figure: 0, reading: v };
   }
   // The note keeps the reply's words, but not the "1:" that only says which figure it is for.
   const texts = lines.map((l) => l.text);

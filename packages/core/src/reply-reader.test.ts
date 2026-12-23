@@ -310,7 +310,7 @@ describe("replies accepted today", () => {
   }
 
   const SAME = [
-    "45", " 45 ", "45.", "45 €", "€45", "1,234.5", "-3", "12k", "actually 45", "about 45 last month", "We closed 45 deals",
+    "45", " 45 ", "45.", "45 €", "€45", "1,234.5", "-3", "12k", "actually 45", "about 45 last month", "We closed 45",
     "October: 45", "45 in October", "October\n45", "last month 45", "2026", "45 for October 2026", "North 40\nSouth 5",
     "North: 40; South: 5", "North 40\nSouth 5\nTotal 45", "45\nthanks", "45\n\nBest regards", "Hello\n45", "Revenue 45\nall good",
   ];
@@ -411,4 +411,41 @@ describe("long input is read quickly", () => {
     for (const parents of [false, true]) parseBreakdown(`Name\tValue\tParent\n${text}`, "1,234.5", { parents });
     if (!process.env.STRYKER_MUTATOR_WORKER) expect(performance.now() - started).toBeLessThan(30_000);
   }, 120_000);
+});
+
+describe("a number clearly given records at once", () => {
+  it.each([
+    "45", "it's 45", "It’s 45.", "Tim said it's 45", "According to Tim we are at 45 last month.", "I asked Priya, she says 45 but not yet confirmed",
+    "45. Note: includes one big order from Tim", "45 - Tim said so", "approx 45", "about 45 so far", "The number is 45", "Revenue: 45", "We closed 45",
+    "45\n\nBest regards\nTim\nMain Street 12", "es sind 45", "Tim sagt, es sind 45", "Wir stehen bei ca. 45.", "Die Zahl ist 45", "45, danke", "Aktuell sind es 45", "1,25,000",
+  ])("%j", (text) => {
+    expect(read(text, [open()], { email: true, languages: ["en", "de"] }).kind).toBe("values");
+  });
+});
+
+describe("a number in a sentence is asked back", () => {
+  it.each([
+    "We had 3 meetings about it, number follows tomorrow", "Please call Tim on ext. 42", "Room 42 is booked for the review", "Ask me again in 2 weeks",
+    "We closed 45 deals", "Our meeting room is 42", "it's not 42", "Raum 42 ist gebucht", "Frag mich in 2 Wochen wieder", "Wir hatten 3 Termine dazu",
+    "Is it 42?", "4.300", "it's 4.300",
+  ])("%j", (text) => {
+    expect(short(read(text, [open()], { email: true, languages: ["en", "de"] }))).toBe("not_read unclear_number");
+  });
+
+  it("asks about 4300 for 4.300 where the point is the decimal mark, and records 4.3 written as such", () => {
+    expect(read("4.300", [open()])).toMatchObject({ reading: { value: 4300, shown: "4300" } });
+    expect(short(read("4.3", [open()]))).toBe("values 0=4.3");
+  });
+
+  it("never reads a signature block without a separator line", () => {
+    expect(short(read("no idea sorry\n\nBest regards\nTim Example\nHauptstr. 12\n80331 München", [open()], { email: true }))).toBe("not_read no_number");
+  });
+
+  it("lets a word of the Metric's name stand beside the number", () => {
+    expect(short(read("42 visits", [open({ name: "Field visits" })]))).toBe("values 0=42");
+  });
+
+  it("takes a yes to the offered number", () => {
+    expect(read("yes", [open()], { openOffer: { figure: 0, value: 42 } }).kind).toBe("accept_offer");
+  });
 });
