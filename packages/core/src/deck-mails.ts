@@ -124,7 +124,7 @@ function assertKeySendsDecks(actor: KeyActor): void {
 
 const mine = async (actor: Pick<Actor, "workspaceId" | "personId">, id: number): Promise<Row | null> => {
   if (!Number.isSafeInteger(id)) return null;
-  const { data, error } = await db().from("deck_mails").select(COLUMNS).eq("id", id).eq("workspace_id", actor.workspaceId).eq("sender_id", actor.personId).maybeSingle();
+  const { data, error } = await db().from("deck_mails").select(COLUMNS).eq("id", id).eq("workspace_id", actor.workspaceId).eq("sender_id", actor.personId).neq("format", "figures").maybeSingle();
   if (error) throw new Error("The Deck Mail could not be read. Try again in a moment.");
   return data as Row | null;
 };
@@ -156,7 +156,7 @@ async function describe(actor: Pick<Actor, "workspaceId" | "personId">, rows: Ro
 /** The person's own Deck Mails that wait for them, oldest first. */
 export async function listDeckMails(actor: Actor): Promise<DeckMail[]> {
   onlyAPerson(actor);
-  const { data } = await db().from("deck_mails").select(COLUMNS).eq("workspace_id", actor.workspaceId).eq("sender_id", actor.personId).eq("status", "open").gt("expires_at", new Date().toISOString()).order("id");
+  const { data } = await db().from("deck_mails").select(COLUMNS).eq("workspace_id", actor.workspaceId).eq("sender_id", actor.personId).neq("format", "figures").eq("status", "open").gt("expires_at", new Date().toISOString()).order("id");
   return describe(actor, (data ?? []) as Row[]);
 }
 
@@ -236,6 +236,77 @@ export async function sendDeckMailWithKey(actor: KeyActor, id: number, file: Dec
   return deliver(person, row, Number(actor.key.id), file, transport);
 }
 
+/** The Deck Mail an assistant may ask a yes for (spec 0134, section 6): this key's own waiting mail, to any address, with every
+ * check of sending asked. Changes nothing. */
+export async function deckMailForYes(actor: KeyActor, id: number): Promise<{ deck: { id: number; name: string }; format: DeckMailFormat; recipient: string }> {
+  assertKeySendsDecks(actor);
+  const person = creatorOf(actor);
+  await assertMaySendDecks(person);
+  const row = await mine(person, id);
+  if (!row || row.access_key_id !== Number(actor.key.id)) throw new Forbidden(NOT_FOUND);
+  if (row.status !== "open" || Date.parse(row.expires_at) <= Date.now()) throw new Refused(GONE);
+  if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr. Download the deck and send it yourself.");
+  if (await mailStopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
+  await deckSender();
+  const read = await readDeck(person, row.deck_id, { forFile: true });
+  await assertNoCells(person.workspaceId, read);
+  return { deck: { id: read.deck.id, name: read.deck.name }, format: row.format, recipient: row.recipient_email };
+}
+
+/** Sends this key's waiting Deck Mail after a confirmed Assistant Proposal, to an address that need not be approved. Only the
+ * proposal's release calls it. */
+export async function sendDeckMailAfterYes(actor: KeyActor, id: number, file: DeckMailFile, transport?: MailTransport): Promise<{ sent: true; recipient: string }> {
+  await deckMailForYes(actor, id);
+  const person = creatorOf(actor);
+  const row = await mine(person, id);
+  if (!row) throw new Forbidden(NOT_FOUND);
+  return deliver(person, row, Number(actor.key.id), file, transport, true);
+}
+
+/** Every check of mailing figures to an address outside the Workspace (spec 0134, section 6), asked before anything is made. */
+export async function assertMayMailFigures(person: Actor, addressKey: string): Promise<void> {
+  refuseInDemo(person);
+  await assertNotTrial(person.workspaceId, "Sending figures to an address outside");
+  await assertMayLeave(person.workspaceId, "email");
+  if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr.");
+  if (await mailStopped(addressKey)) throw new Refused("Ziffr does not send to this address.");
+  await deckSender();
+}
+
+/** Sends a Figures Message to an address outside: fixed words the caller wrote from the figures, the stop link of Deck Mails, and
+ * counted in their limits (the row holds no figure). */
+export async function mailFiguresOutside(person: Actor, accessKeyId: number, address: string, figures: string, transport?: MailTransport): Promise<void> {
+  const email = address.toLowerCase();
+  const addressKey = mailboxKey(email);
+  await assertMayMailFigures(person, addressKey);
+  const sender = await deckSender();
+  const { data: row, error } = await db().from("deck_mails").insert({ workspace_id: person.workspaceId, sender_id: person.personId, access_key_id: accessKeyId, deck_id: null, format: "figures", recipient_email: email, recipient_key: addressKey, expires_at: new Date(Date.now() + 3_600_000).toISOString() }).select("id").single();
+  if (error || !row) throw new Error("The Figures Message could not be prepared.");
+  const drop = () => db().from("deck_mails").delete().eq("id", row.id).neq("status", "sent");
+  const claimed = await db().rpc("claim_deck_mail", { p_id: row.id, p_workspace: person.workspaceId, p_person: person.personId, p_access_key: null, p_per_person: DECK_MAILS_PER_PERSON, p_per_workspace: DECK_MAILS_PER_WORKSPACE, p_per_address: DECK_MAILS_PER_ADDRESS });
+  if (claimed.error || claimed.data !== "ok") {
+    await drop();
+    if (claimed.error) throw new Error("The Figures Message could not be sent. Try again in a moment.");
+    throw new Refused(CLAIM_REFUSALS[claimed.data as string] ?? "It could not be sent.");
+  }
+  try {
+    const [who, look] = await Promise.all([profileOf(person), workspaceLook(person.workspaceId)]);
+    const token = stopSigner.sign(addressKey);
+    const stopUrl = token ? linkTo(`/api/unsubscribe/deck-mails/${token}`) : null;
+    const by = { name: named(who.name), email: who.email, did: "sent you figures from" };
+    const words = `${named(who.name)} sends you these figures from ${named(look.name)}.\n\n${figures}\n\nReply to this email to answer ${named(who.name)}.`;
+    const stop = stopUrl ? { label: "Do not send me figures from Ziffr", url: stopUrl } : undefined;
+    const parts = await brandedParts(person.workspaceId, { text: words, stop }, by);
+    const text = `${words}\n\n${sentByLine(by, look.name)}${stopUrl ? `\n\nDo not want figures from Ziffr at this address? ${stopUrl}` : ""}`;
+    await sendMail({ to: email, subject: `Figures from ${named(who.name)}`, text, ...parts, ...sender, fromName: named(who.name), ...(who.email && isAddress(who.email) ? { replyTo: who.email } : {}), ...(stopUrl ? { unsubscribe: stopUrl } : {}) }, person.workspaceId, transport);
+  } catch (e) {
+    // The try stays counted, as a Deck Mail that failed does.
+    await db().from("deck_mails").update({ status: "failed" }).eq("id", row.id);
+    throw e;
+  }
+  await db().from("deck_mails").update({ status: "sent" }).eq("id", row.id);
+}
+
 /** Sends a Deck Mail because the person pressed Send in Ziffr. With `approve`, a spoken yes is enough for that address from
  * then on. */
 export async function sendDeckMail(actor: Actor, id: number, opts: { approve?: boolean }, file: DeckMailFile, transport?: MailTransport): Promise<{ sent: true; recipient: string }> {
@@ -267,7 +338,7 @@ export async function declineDeckMail(actor: Actor, id: number): Promise<void> {
 }
 
 /** Whether this mailbox said it wants no decks, or no invitations, from this Ziffr. */
-async function stopped(addressKey: string): Promise<boolean> {
+async function mailStopped(addressKey: string): Promise<boolean> {
   const [a, b] = await Promise.all([
     db().from("deck_mail_stops").select("address_hash", { count: "exact", head: true }).eq("address_hash", mailboxMark(addressKey)),
     db().from("invitation_stops").select("address_key", { count: "exact", head: true }).eq("address_key", addressKey),
@@ -284,11 +355,11 @@ const CLAIM_REFUSALS: Record<string, string> = {
   address_limit: "That address was sent several decks today. Try again tomorrow.",
 };
 
-async function deliver(person: Actor, row: Row, accessKeyId: number | null, file: DeckMailFile, transport?: MailTransport): Promise<{ sent: true; recipient: string }> {
+async function deliver(person: Actor, row: Row, accessKeyId: number | null, file: DeckMailFile, transport?: MailTransport, /** A confirmed Assistant Proposal (spec 0134) stands in for the Approved Address; it approves nothing. */ afterYes = false): Promise<{ sent: true; recipient: string }> {
   if (!(await mailOn())) throw new Refused("Email is not set up on this Ziffr. Download the deck and send it yourself.");
   if (row.status !== "open") throw new Refused(GONE);
-  if (accessKeyId !== null && !(await isApproved(person, row.recipient_email))) throw new Refused(notApproved(row.id));
-  if (await stopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
+  if (accessKeyId !== null && !afterYes && !(await isApproved(person, row.recipient_email))) throw new Refused(notApproved(row.id));
+  if (await mailStopped(row.recipient_key)) throw new Refused("Ziffr does not send to this address. Download the deck and send it yourself.");
   // Asked before the try is spent: a mail that cannot go yet stays to be sent. The format is the one confirmed; no other is sent.
   if (row.format === "pdf" && !deckPdfAvailable()) throw new Refused(`${DECK_PDF_NOT_AVAILABLE} Nothing was sent. Decline this mail, and ask for PowerPoint if that will do.`);
   const sender = await deckSender();
@@ -296,7 +367,7 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   const read = await readDeck(person, row.deck_id, { forFile: true });
   await assertNoCells(person.workspaceId, read);
   const today = await workspaceToday(person.workspaceId);
-  const { data: claimed, error } = await db().rpc("claim_deck_mail", { p_id: row.id, p_workspace: person.workspaceId, p_person: person.personId, p_access_key: accessKeyId, p_per_person: DECK_MAILS_PER_PERSON, p_per_workspace: DECK_MAILS_PER_WORKSPACE, p_per_address: DECK_MAILS_PER_ADDRESS });
+  const { data: claimed, error } = await db().rpc("claim_deck_mail", { p_id: row.id, p_workspace: person.workspaceId, p_person: person.personId, p_access_key: afterYes ? null : accessKeyId, p_per_person: DECK_MAILS_PER_PERSON, p_per_workspace: DECK_MAILS_PER_WORKSPACE, p_per_address: DECK_MAILS_PER_ADDRESS });
   if (error) throw new Error("The Deck Mail could not be sent. Try again in a moment.");
   if (claimed === "not_approved") throw new Refused(notApproved(row.id));
   if (claimed !== "ok") throw new Refused(CLAIM_REFUSALS[claimed as string] ?? GONE);

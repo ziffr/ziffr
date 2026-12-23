@@ -1,0 +1,152 @@
+// Figures by spoken yes (spec 0134, section 6, ticket #3602; GLOSSARY: Figures Message), against the local database.
+// Needs `supabase start`.
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./after-a-yes-switch", () => ({ AFTER_A_YES_OFFERED: true }));
+const mails = vi.hoisted(() => ({ sent: [] as { to: string; subject: string; text: string }[] }));
+vi.mock("./mail", async (original) => ({
+  ...(await original<typeof import("./mail")>()),
+  mailOn: async () => true,
+  sendMail: vi.fn(async (m: { to: string; subject: string; text?: string }) => { mails.sent.push({ to: m.to, subject: m.subject, text: String(m.text ?? "") }); }),
+}));
+
+import type { KeyActor, Scope } from "./actor";
+import { actorOfKey, createAccessKey, KEY_ROW } from "./access-keys";
+import { deckMailHandler, proposeDeckMail, proposeFigures } from "./assistant-figures";
+import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
+import { releaseHeldProposals, undoConfirmed } from "./assistant-held";
+import { confirmAssistantProposal } from "./assistant-proposals";
+import { db } from "./db";
+import { prepareDeckMail } from "./deck-mails";
+import { workspace, opened } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  mails.sent.length = 0;
+  for (const c of cleanups.splice(0).reverse()) await c();
+});
+
+async function setup(scopes: Scope[] = ["metrics:read", "figures:send", "addresses:new", "decks:read", "decks:send"]) {
+  const w = await workspace("Figures by yes"); cleanups.push(w.cleanup);
+  await db().from("workspaces").update({ assistants_act_after_yes: true }).eq("id", w.id);
+  const me = await w.person("owner");
+  await db().from("profiles").update({ email: `owner-${me}@example.test` }).eq("id", me);
+  const { id } = await createAccessKey(w.actor(me, "owner"), { name: "Assistant", scopes: ["metrics:read"], expiresOn: new Date(Date.now() + 86_400_000 * 30).toISOString().slice(0, 10) });
+  const client = `zc_${Math.random().toString(36).slice(2).padEnd(22, "A").slice(0, 22)}`;
+  await db().from("oauth_clients").insert({ id: client, name: "Assistant", redirect_uris: ["https://assistant.example.test/cb"] });
+  cleanups.push(async () => { await db().from("access_keys").delete().eq("id", id); await db().from("oauth_clients").delete().eq("id", client); });
+  const { error } = await db().from("access_keys").update({ kind: "assistant", oauth_client_id: client, scopes }).eq("id", id);
+  if (error) throw new Error(error.message);
+  const { data: row } = await db().from("access_keys").select(KEY_ROW).eq("id", id).single();
+  const key = (await actorOfKey(row!)) as KeyActor;
+  const metric = await w.metric(me, { name: "Revenue", unit: "EUR" });
+  await w.value(metric.id, "2026-10-01", 111, me);
+  await w.value(metric.id, "2026-11-01", 222, me);
+  return { w, me, key, metric };
+}
+
+const share = async (w: string, metric: number, person: string) => { const { error } = await db().from("shares").insert({ workspace_id: w, object_type: "metric", object_id: metric, user_id: person, role: "viewer" }); if (error) throw new Error(error.message); };
+/** As if the person had had time to hear it. */
+const age = async (person: string) => {
+  const { data } = await db().from("assistant_proposals").select("id, created_at, expires_at").eq("person_id", person).eq("state", "open");
+  for (const r of data ?? []) {
+    const back = (t: string) => new Date(Date.parse(t) - 6000).toISOString();
+    await db().from("assistant_proposals").update({ created_at: back(r.created_at), expires_at: back(r.expires_at) }).eq("id", r.id);
+  }
+};
+const due = async (person: string) => { await db().from("assistant_proposals").update({ hold_until: new Date(Date.now() - 1000).toISOString() }).eq("person_id", person).eq("state", "held"); };
+const address = () => `chair-${Math.random().toString(36).slice(2, 10)}@example.test`;
+const confirm = async (s: Awaited<ReturnType<typeof setup>>, id: string) => { await age(s.me); return confirmAssistantProposal(s.key, id); };
+const deliveries = async (w: string, to: string) => opened("deliveries", w, (await db().from("deliveries").select("id, body, subject, workspace_id").eq("recipient_id", to)).data);
+
+describe("figures by spoken yes, inside the Workspace", () => {
+  it("goes at once to someone who sees the Metric, with the value as it is when sent", async () => {
+    const s = await setup();
+    const other = await s.w.person("admin", { email: `a-${s.me}@example.test` });
+    await share(s.w.id, s.metric.id, other);
+    const p = await proposeFigures(s.key, { metrics: [s.metric.id], to: { person: other } });
+    expect(p.readBack).toContain("222");
+    expect(JSON.stringify(p.facts)).not.toContain("222");
+    await db().from("observations").insert({ metric_id: s.metric.id, period_start: "2026-11-01", value: 333, submitter_id: s.me, source: "api", workspace_id: s.w.id });
+    const done = await confirm(s, p.id);
+    expect(done.state).toBe("done");
+    const [d] = await deliveries(s.w.id, other);
+    expect(d.body).toContain("333");
+    expect(d.body).toContain(`/metrics/${s.metric.slug}`);
+  });
+
+  it("is refused for someone who may not see it, and for a value waiting for Approval", async () => {
+    const s = await setup();
+    const member = await s.w.person("member");
+    await expect(proposeFigures(s.key, { metrics: [s.metric.id], to: { person: member } })).rejects.toThrow(/may not see/);
+    await db().from("period_states").insert({ metric_id: s.metric.id, period_start: "2026-11-01", state: "approval", workspace_id: s.w.id });
+    const other = await s.w.person("admin");
+    await share(s.w.id, s.metric.id, other);
+    await expect(proposeFigures(s.key, { metrics: [s.metric.id], period: "2026-11-15", to: { person: other } })).rejects.toThrow(/Approval/);
+  });
+
+  it("needs the permission and the Workspace setting", async () => {
+    const s = await setup(["metrics:read"]);
+    await expect(proposeFigures(s.key, { metrics: [s.metric.id], to: { email: address() } })).rejects.toThrow();
+    const t = await setup();
+    await db().from("workspaces").update({ assistants_act_after_yes: false }).eq("id", t.w.id);
+    await expect(proposeFigures(t.key, { metrics: [t.metric.id], to: { email: address() } })).rejects.toThrow();
+  });
+});
+
+describe("figures by spoken yes, to an outside address", () => {
+  it("waits, then leaves in fixed words with the stop link and counts as a Deck Mail", async () => {
+    const s = await setup(); const to = address();
+    const p = await proposeFigures(s.key, { metrics: [s.metric.id], to: { email: to } });
+    expect((await confirm(s, p.id)).state).toBe("held");
+    expect(mails.sent.filter((m) => m.to === to)).toHaveLength(0);
+    await due(s.me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    const [mail] = mails.sent.filter((m) => m.to === to);
+    expect(mail.text).toContain("222");
+    expect(mail.text).toContain("/api/unsubscribe/deck-mails/");
+    const { data } = await db().from("deck_mails").select("format, status, deck_id").eq("workspace_id", s.w.id);
+    expect(data).toEqual([{ format: "figures", status: "sent", deck_id: null }]);
+  });
+
+  it("can be stopped while held", async () => {
+    const s = await setup(); const to = address();
+    const p = await proposeFigures(s.key, { metrics: [s.metric.id], to: { email: to } });
+    await confirm(s, p.id);
+    expect((await undoConfirmed(s.key, p.id)).outcome).toBe("stopped");
+    await due(s.me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    expect(mails.sent.filter((m) => m.to === to)).toHaveLength(0);
+  });
+
+  it("takes only Metrics the person owns, never in a Trial, never to a member", async () => {
+    const s = await setup();
+    const other = await s.w.person("admin", { email: `b-${s.me}@example.test` });
+    const theirs = await s.w.metric(other, { name: "Theirs" });
+    await s.w.value(theirs.id, "2026-11-01", 5, other);
+    await share(s.w.id, theirs.id, s.me);
+    await expect(proposeFigures(s.key, { metrics: [theirs.id], to: { email: address() } })).rejects.toThrow(/you own/);
+    await expect(proposeFigures(s.key, { metrics: [s.metric.id], to: { email: `b-${s.me}@example.test` } })).rejects.toThrow(/Name them/);
+    await expect(proposeFigures(s.key, { metrics: [s.metric.id], to: { email: "ann@exämple.test" } })).rejects.toThrow(/by ear/);
+    await s.w.trial("2099-01-01");
+    await expect(proposeFigures(s.key, { metrics: [s.metric.id], to: { email: address() } })).rejects.toThrow();
+  });
+});
+
+describe("a Deck Mail to a new address by spoken yes", () => {
+  it("leaves after the hold and approves nothing", async () => {
+    const s = await setup(); const to = address();
+    const slide = { id: "sl_1", type: "cover", metrics: [], options: {}, headline: null, hidden: false, answers: [] };
+    const { data: deck } = await db().from("decks").insert({ name: "Quarter", made: true, owner_id: s.me, workspace_id: s.w.id, document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: [slide] } }).select("id").single();
+    const prepared = await prepareDeckMail(s.key, { deck: deck!.id as number, format: "powerpoint", email: to });
+    const p = await proposeDeckMail(s.key, { deckMail: prepared.id });
+    expect(p.readBack).toContain(to);
+    expect((await confirm(s, p.id)).state).toBe("held");
+    await due(s.me);
+    const file = async () => ({ filename: "Quarter.pptx", content: Buffer.from("slides") });
+    await releaseHeldProposals({ ...ASSISTANT_PROPOSAL_HANDLERS, deck_mail: deckMailHandler(file) as never });
+    expect(mails.sent.filter((m) => m.to === to)).toHaveLength(1);
+    const { data: approved } = await db().from("deck_mail_approvals").select("id").eq("workspace_id", s.w.id);
+    expect(approved).toHaveLength(0);
+  });
+});

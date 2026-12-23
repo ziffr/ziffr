@@ -477,6 +477,18 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "A bad address, a person already in the Workspace, an allowance or limit; the message says which." }],
   },
   {
+    method: "post", path: "/assistant/proposals/figures", scope: "figures:send", body: S.ProposeFigures, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },
+    summary: "Propose sending figures after a spoken yes",
+    description: "For assistants, where the Workspace lets them act after a yes. Up to 10 Metrics, one period each, to someone in the Workspace who may see them, or (with `addresses:new`, only Metrics the person owns) to an address outside, which waits 5 minutes. The words are Ziffr's own and the values are read when it leaves. Sends nothing.",
+    errors: [{ status: 422, description: "Something the recipient may not see, no sendable value, a refused address, an allowance or limit; the message says which." }],
+  },
+  {
+    method: "post", path: "/assistant/proposals/deck-mail", scope: "addresses:new", body: S.ProposeDeckMail, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },
+    summary: "Propose sending a waiting Deck Mail to a new address",
+    description: "For assistants with `addresses:new` and `decks:send`. A Deck Mail this key prepared, to an address that is not an Approved Address, leaves 5 minutes after the yes. The address does not become approved. Sends nothing.",
+    errors: [{ status: 422, description: "A mail that is no longer waiting, a refused address or a limit; the message says which." }],
+  },
+  {
     method: "post", path: "/assistant/confirm", scope: "none", body: S.ConfirmProposal, ok: { status: 200, name: "AssistantConfirmed", schema: S.AssistantConfirmed },
     summary: "Confirm a proposed change",
     description: "The person's spoken yes for one change this connection proposed. An invitation is held for 5 minutes before it is made and sent; the person is emailed at once.",

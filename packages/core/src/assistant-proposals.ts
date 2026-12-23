@@ -49,7 +49,7 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
   /** What the confirm counts towards the day's limits (ASSISTANT_LIMITS). */
   uses?(args: A): Partial<Record<AssistantLimit, number>>;
   /** Minutes the change waits after the yes before it runs, so it can be stopped: what goes to an outside address waits. */
-  holdMinutes?: number;
+  holdMinutes?: number | ((args: A) => number);
   /** What the notice says was done: `what` to the person, `owners` (no names of what only the person may see) to the Workspace's
    * Owners as well, when they are to be told. */
   notice?(args: A, facts: unknown): { what: string; owners?: string };
@@ -258,12 +258,13 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     if (taken.error) throw new Error("The day's limits could not be read.");
     if (taken.data !== "ok") throw refuse("limit", "That is as many of these as a day allows. Try again tomorrow, or do it in Ziffr.");
     note = handler.notice?.(args, checked.facts);
-    if (handler.holdMinutes) {
+    const minutes = typeof handler.holdMinutes === "function" ? handler.holdMinutes(args) : handler.holdMinutes;
+    if (minutes) {
       // Nothing is made yet: the release job checks and runs it when the hold is over.
       // The confirm id is not kept, so the release job gets a key of its own, held only inside the sealed result.
       const k = randomBytes(32).toString("base64url");
       const { data: until, error: e } = await db().rpc("assistant_proposal_hold", {
-        p_id: row.id, p_result: await seal(at, "result", JSON.stringify({ a: null, w: note?.what, k } satisfies Envelope)), p_fingerprint: fingerprintOf(k, checked), p_minutes: handler.holdMinutes,
+        p_id: row.id, p_result: await seal(at, "result", JSON.stringify({ a: null, w: note?.what, k } satisfies Envelope)), p_fingerprint: fingerprintOf(k, checked), p_minutes: minutes,
       });
       if (e || !until) throw new Error("The change could not be held.");
       held = new Date(until as string);

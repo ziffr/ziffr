@@ -3189,6 +3189,70 @@ For assistants, where the Workspace lets them act after a yes. Checks an invitat
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Propose sending figures after a spoken yes
+
+`POST /assistant/proposals/figures` · scope `figures:send`
+
+For assistants, where the Workspace lets them act after a yes. Up to 10 Metrics, one period each, to someone in the Workspace who may see them, or (with `addresses:new`, only Metrics the person owns) to an address outside, which waits 5 minutes. The words are Ziffr's own and the values are read when it leaves. Sends nothing.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metrics` | array of integer (at most 10) | yes | Up to 10 Metrics by id. |
+| `period` | string, at most 10 characters | no | A day (YYYY-MM-DD) in the period to send; without it, each Metric's latest value. |
+| `to` | object or object | yes |  |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string | yes |  |
+| `readBack` | string | yes |  |
+| `facts` | any | yes |  |
+| `expiresAt` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: Something the recipient may not see, no sendable value, a refused address, an allowance or limit; the message says which.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Propose sending a waiting Deck Mail to a new address
+
+`POST /assistant/proposals/deck-mail` · scope `addresses:new`
+
+For assistants with `addresses:new` and `decks:send`. A Deck Mail this key prepared, to an address that is not an Approved Address, leaves 5 minutes after the yes. The address does not become approved. Sends nothing.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `deckMail` | integer | yes | The id of a waiting Deck Mail this key prepared. |
+
+**Answer** (201)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `id` | string | yes |  |
+| `readBack` | string | yes |  |
+| `facts` | any | yes |  |
+| `expiresAt` | string | yes |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: A mail that is no longer waiting, a refused address or a limit; the message says which.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Confirm a proposed change
 
 `POST /assistant/confirm` · scope `none`

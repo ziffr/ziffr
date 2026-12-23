@@ -1305,7 +1305,7 @@ One exact change an assistant has prepared, which runs when the person says yes 
 _Avoid_: Pending action, draft, intent, voice command
 
 **Deck Mail**:
-One Deck Ziffr made, mailed by Ziffr as a file (PowerPoint or PDF, chosen when it is prepared) to one address, with fixed words, the sending person's name and their address for replies. An assistant or program only prepares it, with the permission "Send decks" (never for a Guest); nothing is sent until the person presses Send in Ziffr with their own sign-in, or, for an Approved Address, the assistant sends it after their spoken yes. Bound to its deck, format, address and person, it is sent at most once and only within 24 hours, holds what that person may see at the moment of sending, and afterwards Ziffr tells them what went to whom. Not a Delivery, which Ziffr sends to a person about a Metric, and not a Share, which gives access.
+One Deck Ziffr made, mailed by Ziffr as a file (PowerPoint or PDF, chosen when it is prepared) to one address, with fixed words, the sending person's name and their address for replies. An assistant or program only prepares it, with the permission "Send decks" (never for a Guest); nothing is sent until the person presses Send in Ziffr with their own sign-in, or the assistant sends it after their spoken yes (for an Approved Address; for any other address only with the permission to send to new addresses, after a 5-minute hold). Bound to its deck, format, address and person, it is sent at most once and only within 24 hours, holds what that person may see at the moment of sending, and afterwards Ziffr tells them what went to whom. Not a Delivery, which Ziffr sends to a person about a Metric, and not a Share, which gives access.
 _Avoid_: Deck email, emailed share, send-out
 
 **Approved Address**:
@@ -1317,7 +1317,7 @@ One exact change an assistant has prepared through the MCP Server and Ziffr has 
 _Avoid_: Command, voice command, pending action
 
 **Figures Message** (proposed, spec 0134):
-The figures of up to 10 Metrics, one period each, that a person has Ziffr send to one other person, in Ziffr's fixed words. Someone in the Workspace gets only Metrics they may see, by their Delivery Preference; an address outside gets only Metrics the sender owns, by email. The values are read when it leaves. Not a Deck Mail, which carries a file, and not a Share, which gives access.
+The figures of up to 10 Metrics, one period each, that a person has Ziffr send to one other person, in Ziffr's fixed words. Someone in the Workspace gets only Metrics they may see, by their Delivery Preference; an address outside gets only Metrics the sender owns, by email, with the stop link and limits of a Deck Mail. The values are read when it leaves. Not a Deck Mail, which carries a file, and not a Share, which gives access.
 _Avoid_: Report, digest, figures mail
 
 **Print Pass**:

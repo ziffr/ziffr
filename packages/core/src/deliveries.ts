@@ -404,6 +404,13 @@ export async function deliverNotice(ws: string, input: { recipientId: string; se
   await deliverPlain(ws, "notice", input);
 }
 
+/** A Figures Message to someone in the Workspace (spec 0134, section 6): a notice from the sender through the recipient's
+ * Delivery Preference, sent at once. The caller has checked, a moment before, that the recipient may see every Metric in it,
+ * and writes fixed words. Returns the Delivery's id. */
+export async function deliverFigures(ws: string, input: { recipientId: string; senderId: string; subject: string; text: string }): Promise<number | null> {
+  return deliverPlain(ws, "notice", { ...input, link: "/" });
+}
+
 /** A notice from Ziffr itself by email, whatever the person's Delivery Preference, sent at once when email goes out here
  * (with `queue`, by the deliveries job). Returns the Delivery's id, so the caller can say what became of it. `ref` marks
  * what kind of notice it is (the external reference). */
