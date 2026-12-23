@@ -1,7 +1,7 @@
 // The router's ladder, row by row from spec 0119 (no database, no model).
 import { describe, expect, it } from "vitest";
 import type { CaptureContext, CaptureFigure } from "./capture-reading";
-import { cannotAnswerHere, languageOf, readActCommand, readsAsQuestion, routeMessage, type Routed } from "./chat-router";
+import { cannotAnswerHere, languageOf, readActCommand, readsAsQuestion, routeMessage, type Routed, asksForNewMetric, createMetricReply, routeWords } from "./chat-router";
 
 const context: CaptureContext = { style: "1,234.5", today: "2026-11-18", languages: ["en", "de"], yearStartOf: () => 1 };
 let next = 0;
@@ -145,5 +145,29 @@ describe("acting on the waiting list reads numbers and a plain yes, never an id 
   });
   it("reads no typed id, hash or code", () => {
     for (const t of ["yes approve 4711", "yes 4711", "ja done 4711", "yes approve 4711 a1b2c3", "yes approve a1b2c3", "yes reply 4711 words", "yes send back 4711 a1b2c3 check", "approve 4711 a1b2c3", "done 12345"]) expect(readActCommand(t)).toBeNull();
+  });
+});
+
+describe("a request for a new Metric", () => {
+  const bread = "ok please make for me new number: bread I sell each day. Today was 120.";
+  it("is told apart from a value, in English and German", () => {
+    for (const t of [bread, "please make for me new number bread", "I want a new metric", "can you create a new KPI for bread?", "add one new number", "new number: bread 120", "how do I add a metric?", "I need to have new number for bread", "create metric bread today 120",
+      "bitte erstelle eine neue Kennzahl: Brot, heute 120", "mach mir bitte neue Zahl für Brot", "ich möchte eine neue Zahl anlegen", "lege eine Metrik an", "kannst du mir eine neue Metrik erstellen?", "neue Metrik"]) {
+      expect(routeWords("slack", t, false), t).toMatchObject({ step: 2, command: "create_metric" });
+    }
+    for (const t of ["new number 42", "Orders 42", "add 42", "add a number: 42", "what is new?", "the new metric is 42", "neue Zahl 42", "which numbers I have", "undo"]) {
+      expect(routeWords("slack", t, false), t).not.toMatchObject({ command: "create_metric" });
+    }
+    expect(routeWords("slack", bread, true)).toEqual({ step: 1 });
+  });
+  it("is not read where it names a Metric the person has", () => {
+    const figures = [{ id: 1, name: "Bread", otherNames: [], unit: null, format: null, period: "day", rule: "single" }] as unknown as Parameters<typeof asksForNewMetric>[1];
+    expect(asksForNewMetric("add a new number for Bread: 42", figures)).toBe(false);
+    expect(asksForNewMetric("add a new number for Cake: 42", figures)).toBe(true);
+  });
+  it("is answered with how to, and that nothing was recorded", () => {
+    for (const l of ["en", "de"] as const) expect(createMetricReply(l, "https://z.test")).toContain("https://z.test/metrics/new");
+    expect(createMetricReply("en", "")).toContain("nothing was recorded");
+    expect(createMetricReply("en", "")).toContain("MCP");
   });
 });

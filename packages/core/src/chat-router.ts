@@ -17,7 +17,7 @@ export type ChatApp = "slack" | "telegram" | "teams" | "whatsapp";
 export const CHAT_QUESTION_CHARS = 300;
 
 /** What a message is about, from the first fixed word. */
-export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget" | "ask_person" | "waiting" | "act";
+export type ChatCommand = "workspace" | "stop" | "help" | "my_metrics" | "greeting" | "thanks" | "undo" | "round_up" | "my_week" | "forget" | "ask_person" | "waiting" | "act" | "create_metric";
 
 /** The shapes step 4 knows (spec 0119): each is answered by a rule, no model. */
 export type ChatShape = "home" | "round_up" | "one_metric" | "my_week" | "who_not_answered" | "why";
@@ -199,6 +199,44 @@ export function readActCommand(text: string): ActCommand | null {
   return null;
 }
 
+// A request to create a new Metric ("please make for me new number: ...", "erstelle eine neue Kennzahl"), in English or German and in the
+// word order of a non-native speaker. Chat cannot create one, so it is answered with how to and nothing is recorded: it must be read
+// before step 3, or a number further on in the message would reach Quick add.
+const NOUN = "(?:number|metric|kpi|figure)";
+const LEAD_EN = "(?:(?:ok(?:ay)?|hi|hello|hey|please|pls|plz|so|and|yes|now|ziffr)[\\s,.!:]+)*";
+const ASKING_EN = "(?:(?:can|could|would|will) (?:you|i|we) (?:please )?|how (?:do|can) (?:i|we) |(?:i|we) (?:want|need|would like|wish)(?: to)? |i'd like(?: to)? |let'?s )";
+const VERB_EN = "(?:make|create|add|set ?up|start|build|define|register|open|track|have)";
+const ME = "(?:(?:for )?(?:me|us) )?(?:please )?";
+const A = "(?:(?:a|an|one|another) )?";
+const LEAD_DE = "(?:(?:ok(?:ay)?|hallo|hi|hey|bitte|so|und|ja|ziffr)[\\s,.!:]+)*";
+const ASKING_DE = "(?:(?:kannst|könntest|koenntest) du |(?:ich|wir) (?:will|möchte|moechte|brauche|wollen|möchten|brauchen) |wie (?:lege|erstelle|mache) ich )";
+const VERB_DE = "(?:erstell(?:e|en)?|leg(?:e|en)?|mach(?:e|en)?|erzeug(?:e|en)?|füg(?:e|en)?)";
+const FILL_DE = "(?:(?:du|mir|uns|bitte|mal|für mich|fuer mich|eine|einen|ein|noch) )*";
+const NOUN_DE = "(?:zahl|metrik|kennzahl)";
+const CREATE: RegExp[] = [
+  // "make for me new number", "I want a new metric", "create a KPI".
+  `^${LEAD_EN}(?:${ASKING_EN}(?:${VERB_EN} )?|${VERB_EN} )${ME}${A}(?:new ${NOUN}|metric|kpi)(?![\\p{L}\\p{N}])`,
+  // "new number: bread" and "new metric", with no verb: only where a colon follows or nothing does, so "new number 42" stays a value.
+  `^${LEAD_EN}${A}new ${NOUN}(?:\\s*:|[\\s.!?]*$)`,
+  `^${LEAD_DE}(?:${ASKING_DE}${FILL_DE}(?:${VERB_DE} )?|${VERB_DE} )${FILL_DE}(?:neue[ns]? ${NOUN_DE}|metrik|kennzahl)(?![\\p{L}\\p{N}])`,
+  `^${LEAD_DE}${FILL_DE}(?:neue ${NOUN_DE}(?:\\s*:|[\\s.!?]*$)|(?:neue )?(?:metrik|kennzahl|neue zahl) (?:anlegen|erstellen))`,
+].map((p) => new RegExp(p, "iu"));
+
+/** Whether a message asks for a new Metric to be made. "Add a new number for Revenue: 42", naming a Metric the person has, is a value. */
+export function asksForNewMetric(text: string, figures: readonly CaptureFigure[] = []): boolean {
+  const t = clean(text).replace(/\s+/g, " ");
+  const found = CREATE.map((re) => re.exec(t)).find(Boolean);
+  if (!found || startsWithName(t, figures)) return false;
+  const after = /^\s*(?:for|of|für|fuer|von)\s+(.*)$/iu.exec(t.slice(found[0].length))?.[1];
+  return after === undefined || !startsWithName(after, figures);
+}
+
+/** What chat says to a request for a new Metric: it cannot create one, nothing was recorded, and where to do it. */
+export const createMetricReply = (language: "en" | "de", site: string): string =>
+  language === "de"
+    ? `Im Chat kann ich keine neue Metrik anlegen, und ich habe nichts erfasst. Öffne dafür Ziffr und wähle „New metric“: ${site}/metrics/new Oder bitte deinen eigenen Assistenten über MCP, sie anzulegen: https://docs.ziffr.net/guides/mcp/`
+    : `I cannot create a new Metric from chat, and nothing was recorded. To add one, open Ziffr and choose New metric: ${site}/metrics/new Or ask your own assistant over MCP to create it: https://docs.ziffr.net/guides/mcp/`;
+
 /** Looks for a fixed word or command. */
 function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Routed, { step: 2 }> | null {
   const t = clean(text);
@@ -206,6 +244,7 @@ function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Rou
   const ws = WORKSPACE.exec(t.slice(0, 600));
   if (ws) return at("workspace", (ws[1] ?? "").trim().slice(0, 250));
   if (STOP.test(t)) return at("stop");
+  if (asksForNewMetric(t, figures)) return at("create_metric");
   if (UNDO.test(t)) return at("undo");
   if (HELP.test(t)) return at("help");
   // A Metric literally named like the phrase is looked up by its name, as for "my metrics".

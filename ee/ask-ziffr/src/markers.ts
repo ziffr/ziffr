@@ -6,7 +6,7 @@
 // final text; `neutraliseBraces` is what the loop applies to everything else that reaches the model (question, history, tool results), so a Metric
 // called `{{figure:revenue:latest}}` is data and expands nothing. Kept from the Writer's rules (`compose.ts`): links, images, markup, mentions and
 // invisible characters are stripped, and a cause is never stated. Pure but for the writer it is handed: no database, no network.
-import { CAUSE, CHANGE_WORDS, MAGNITUDE, MULTIPLES, NUMBER_WORDS, ROMAN, UNCHECKED, UNCHECKED_DE, hasLink, plain, stripMarkup, type Writer } from "./compose";
+import { CAUSE, CHANGE_WORDS, MAGNITUDE, MULTIPLES, NUMBER_WORDS, ROMAN, UNCHECKED, UNCHECKED_DE, hasLink, plain, stripMarkup, lineSentences, type Writer } from "./compose";
 import type { Facts, MetricFact } from "./tools";
 
 export { UNCHECKED_DE };
@@ -378,13 +378,13 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
   let text = plain(raw.slice(0, MAX_INPUT_CHARS)).replace(SENTINELS, " ").replace(/[\uE000-\uF8FF]/g, " ");
   const datas = [...facts.metrics.values()].flatMap((f) => [f.name, ...(f.otherNames ?? [])]).concat([...facts.takeaways.values()].flatMap((t) => [t.text, t.footer ?? ""]));
   for (const d of datas) if (d && BRACES.test(d.normalize("NFKC")) && text.includes(d.normalize("NFKC"))) text = text.split(d.normalize("NFKC")).join(neutraliseBraces(d));
-  const sentences = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.trim()).filter(Boolean);
-  const out: string[] = [];
+  const sentences = lineSentences(text);
+  let reply = "", lastLine = -1;
   const shown: ShownFigure[] = [];
   let failed = 0, good = 0, markers = 0, chars = 0, lineAt = -1;
   // The line is reserved when the first sentence fails but written last, after the content: never the first words of an answer that has other content.
   const fail = () => { failed++; if (lineAt < 0) { lineAt = 0; chars += line.length; } };
-  for (const sentence of sentences) {
+  for (const { sentence, line: at, gap, bullet } of sentences) {
     if (sentence.length > MAX_SENTENCE_CHARS) { fail(); continue; }
     const found: { kind: string; slug: string; period: string }[] = [];
     let ok = true;
@@ -423,11 +423,12 @@ export async function checkDialogText(raw: string, facts: MarkerFacts, w: Marker
       final = model.replace(SENTINELS, (c) => expanded[c.charCodeAt(0) - SENTINEL_BASE] ?? "").replace(/ {2,}/g, " ").trim();
       if (!final) ok = false;
     }
-    if (ok && chars + final.length + (out.length ? 1 : 0) > maxChars) { fail(); break; }
+    const piece = at === lastLine ? ` ${final}` : `${reply ? gap : ""}${bullet}${final}`;
+    if (ok && chars + piece.length > maxChars) { fail(); break; }
     if (!ok) { fail(); continue; }
-    good++; chars += final.length + 1; out.push(final); shown.push(...mine);
+    good++; chars += piece.length; reply += piece; lastLine = at; shown.push(...mine);
   }
   if (sentences.length && raw.length > MAX_INPUT_CHARS) fail();
-  if (failed > 0) out.push(line);
-  return { text: out.join(" "), shown, unchecked: failed > 0, allUnchecked: failed > 0 && good === 0, markers };
+  if (failed > 0) reply += `${reply ? (reply.includes("\n") ? "\n" : " ") : ""}${line}`;
+  return { text: reply, shown, unchecked: failed > 0, allUnchecked: failed > 0 && good === 0, markers };
 }

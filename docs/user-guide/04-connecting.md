@@ -153,6 +153,7 @@ In Slack, Telegram and Microsoft Teams you can ask Ziffr a question in your **di
 | `help`, "how can you help me", "what can you do" | A few examples of what works, with or without a Model Key. |
 | A greeting in front, or another word order: "Hello, which numbers I have? And what you can do?", "how we are doing" | The same as the plain words. |
 | `my Metrics`, "which metrics do i have", "which numbers I have" | The Metrics you may see, each with its period and latest value (the first 15, then "and N more"), with a link. Hidden Metrics and ones you may not see are left out. If you see none, Ziffr says how to add one. |
+| "please make for me new number: bread I sell each day", "create a new metric", "erstelle eine neue Kennzahl" | Chat cannot create a Metric and records nothing: Ziffr says to choose New metric in Ziffr (with the link), or to ask your own assistant over MCP. |
 | `undo` | Takes back the last value you sent from that chat. |
 
 A question is never recorded as a value. If a message holds one Metric and one number, Ziffr asks "Did you mean to record 42 for Revenue?" with **Yes** and **No**, and records nothing until you press Yes. A name Ziffr does not know, or one of a Metric you may not see, gets the same "I do not know a Metric called that"; Ziffr never says that a hidden Metric exists.

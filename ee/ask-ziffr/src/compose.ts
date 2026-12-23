@@ -129,26 +129,45 @@ function unchecked(s: string): boolean {
 const READING_MAX_SENTENCES = 2;
 const READING_MAX_CHARS = 300;
 
+// A list marker at the start of a line, before words or a marker only: "- 5" or "3. März" are left as they are.
+const BULLET = /^(?:[-*•‣◦·–]|\d{1,2}[.)](?!\s+(?:jan|feb|mär|mar|apr|mai|may|jun|jul|aug|sep|okt|oct|nov|dez|dec)))\s+(?=\p{L}|\{\{)/iu;
+
+/** The sentences of the model's text, each with what stands before it in the reply, so lines and list items survive the checks. A list
+ * marker (also a numbered one: no number typed by the model is kept unchecked) becomes "- ". Only spaces, line breaks and "- " are ever added. */
+export function lineSentences(text: string): { sentence: string; line: number; gap: string; bullet: string }[] {
+  let blank = false;
+  return text.split(/\r\n|[\n\r\u2028\u2029]/).flatMap((raw, line) => {
+    const t = raw.trim();
+    if (!t) { blank = true; return []; }
+    const rest = t.replace(BULLET, "");
+    const gap = blank ? "\n\n" : "\n", bullet = rest === t ? "" : "- ";
+    blank = false;
+    return rest.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean).map((sentence) => ({ sentence, line, gap, bullet }));
+  });
+}
+
 /** Checks the model's reading: a sentence with a link, any numeral, currency or percent sign, a number, multiple or fraction in words, or a verb of cause or change is dropped and "Part of this I could not check…" is said once at the end. At most 2 sentences and 300 characters. Cause detection stays best-effort. Null where nothing is left. */
 export function checkReading(raw: string | null, lang: Lang = "en"): string | null {
   if (!raw) return null;
   // Unicode Roman numerals (Ⅰ-Ⅻ) become letters in NFKC, so they are looked for first.
   const roman = /[Ⅰ-ⅿ]/.test(raw);
-  const all = plain(raw).split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+  const all = lineSentences(plain(raw));
   const sentences = all.slice(0, READING_MAX_SENTENCES);
-  const out: string[] = [];
+  let text = "", last = -1;
   let chars = 0;
   let dropped = false;
-  for (const sentence of sentences) {
+  for (const { sentence, line, gap, bullet } of sentences) {
     const s = stripMarkup(sentence);
     chars += s.length;
     const bad = roman || !s || chars > READING_MAX_CHARS || hasLink(sentence) || CAUSE.test(s) || CHANGE_WORDS.test(s) || unchecked(s);
-    if (bad) dropped = true; else out.push(s);
+    if (bad) { dropped = true; continue; }
+    text += line === last ? ` ${s}` : `${text ? gap : ""}${bullet}${s}`;
+    last = line;
   }
   if (all.length > sentences.length) dropped = true;
   // The could-not-check line comes last, once: never as the first words of an answer that has other content.
-  if (dropped) out.push(uncheckedLine(lang));
-  return out.length ? out.join(" ") : null;
+  if (dropped) text += `${text ? (text.includes("\n") ? "\n" : " ") : ""}${uncheckedLine(lang)}`;
+  return text || null;
 }
 
 /** Composes the answer: Ziffr's own lines for every figure and Takeaway the plan names, then the checked reading under its label. */

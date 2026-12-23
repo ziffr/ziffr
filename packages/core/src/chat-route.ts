@@ -11,7 +11,7 @@ import type { Actor } from "./actor";
 import { candidatesOf, capturedWords, contextOf, figuresOf } from "./capture";
 import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./capture-chat";
 import { askInChat, type AskProposal } from "./ask-chat";
-import { helpText, myMetricsAnswer, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
+import { helpText, myMetricsAnswer, siteOf, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
 import { askPersonInChat } from "./chat-ask-person";
 import type { ActingChat } from "./chat-waiting";
 // chat-home and chat-waiting reach the workflow and delivery modules, which reach this one: they are loaded when needed, not at the top, to avoid an import cycle.
@@ -19,7 +19,7 @@ import { cancelWaitingChange } from "./chat-waiting-cancel";
 const waiting = () => import("./chat-waiting");
 const home = () => import("./chat-home");
 import { forgetDialog, rememberTurn } from "./ask-dialog";
-import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
+import { CHAT_QUESTION_CHARS, cannotAnswerHere, createMetricReply, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
 import { getMetrics } from "./workspace-data";
 import { sendingHeldBack } from "./user-block";
@@ -104,6 +104,7 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
   if (routed.step === 2) {
     // A greeting or a call for help ("how can you help me") gets what works, with or without a model key.
     if (routed.command === "help" || routed.command === "greeting") return plain(helpText(language));
+    if (routed.command === "create_metric") return plain(createMetricReply(language, await siteOf()));
     if (routed.command === "my_metrics") {
       const list = await myMetricsAnswer(actor, language);
       return routed.argument === "help" ? [...list, ...plain(helpText(language))] : list;
