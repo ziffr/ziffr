@@ -11,7 +11,7 @@ import { removeMember } from "@ziffr/core/handover";
 import { accessLogOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { createServer } from "@ziffr/mcp";
 import { Ziffr } from "@ziffr/sdk";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inProcessFetch, matchRoute, NOT_IN_PROCESS, ROUTES } from "@/lib/api-in-process";
@@ -279,6 +279,48 @@ describe("/mcp", () => {
     expect(matchRoute("metrics/%E0%A4%A")).toBeNull();
     expect(matchRoute("feed/observations")).toBeNull();
     expect(matchRoute("metrics//observations")).toBeNull();
+  });
+
+  // Ticket #3636: a tool whose endpoint the in-process API does not know answers "No such endpoint."
+  it("has a route for every API call of every tool", async () => {
+    const { key } = await setup();
+    const listed = (await (await remote(key.secret)).listTools()).tools.map((t) => t.name);
+    // Each tool's part of the source, and the SDK methods it names (helpers after a tool count to it).
+    const source = readFileSync(fileURLToPath(new URL("../../../../../packages/mcp/src/server.ts", import.meta.url)), "utf8");
+    const parts = source.split(/server\.registerTool\(\s*"/).map((part) => ({ tool: /^[a-z_]+(?=")/.exec(part)?.[0] ?? "a helper", calls: [...new Set([...part.matchAll(/\bziffr((?:\.[a-zA-Z]+)+)\(/g)].map((m) => m[1].slice(1)))] }));
+    expect(listed.filter((name) => !parts.some((p) => p.tool === name))).toEqual([]);
+
+    const sent: [method: string, path: string][] = [];
+    const ziffr = new Ziffr({ url: "http://localhost:3000", accessKey: key.secret, maxRetries: 0, fetch: async (input, init) => {
+      const req = new Request(input, init);
+      sent.push([req.method, new URL(req.url).pathname.replace("/api/v1/", "")]);
+      return Response.json({ items: [], nextCursor: null });
+    } });
+    const missing: string[] = [];
+    for (const { tool, calls } of parts) {
+      for (const call of calls) {
+        const names = call.split(".");
+        const owner = names.slice(0, -1).reduce((o, n) => (o as Record<string, unknown>)[n], ziffr as unknown) as Record<string, (...a: unknown[]) => unknown>;
+        sent.length = 0;
+        const result = owner[names.at(-1)!].call(owner, "1", "1", [], {});
+        // A list that pages is an async iterable; everything else a promise. What they make of the answer is not the point.
+        try {
+          if (result && typeof result === "object" && Symbol.asyncIterator in result) for await (const _ of result as AsyncIterable<unknown>) break;
+          else await result;
+        } catch { /* the stand-in answer has no shape */ }
+        if (!sent.length) missing.push(`${tool}: ziffr.${call} sent no request`);
+        for (const [method, path] of sent) if (!(matchRoute(path)?.mod as Record<string, unknown> | undefined)?.[method]) missing.push(`${tool}: ${method} ${path}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("refuses to run a Workflow for an assistant, and says whose job it is", async () => {
+    const { w, sara } = await setup();
+    const key = await createAccessKey(w.actor(sara, "owner"), { name: "Runner", scopes: ["metrics:read", "workflows:run"], expiresOn: inDays(30) });
+    const res = await (await remote(key.secret)).callTool({ name: "run_workflow", arguments: { id: "1" } });
+    expect(res.isError).toBe(true);
+    expect(text(res)).toContain("program's own Access Key");
   });
 
   it("never caches an answer and sends no CORS headers", async () => {
