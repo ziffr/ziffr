@@ -18,7 +18,8 @@ import { hash } from "./internal/key-store";
 import { feedScheduleOf } from "./feed-schedule";
 import { scheduleSentence } from "./feed-schedule-rules";
 import { IDEMPOTENCY_HOURS } from "./api-submissions";
-import { templateFigureNames } from "./feed-template-download";
+import { templateFigureNames, templateUsesFeedSchedule, templateWhereOf } from "./feed-template-download";
+import { missingTemplateWhere } from "./feed-template-where";
 import type { Metric, Period } from "./types";
 
 /** Checks one person may run in a minute. */
@@ -184,7 +185,12 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
       ? `The last call was refused. A refused batch is kept under its Idempotency-Key for ${IDEMPOTENCY_HOURS} hours, and sending it again with the same key brings back the same refusal, even after you fixed the cause. Change the batch (a new or salted key) or wait ${IDEMPOTENCY_HOURS} hours.`
       : "The last call was refused. Look at the Feed’s recent calls on the Feeds page for the reason." });
   } else if (outcome && lastAt) notes.push({ level: "ok", text: `The Feed’s last call came to: ${outcome}.` });
-  notes.push({ level: "ok", text: `Its automation should run ${scheduleSentence(schedule.schedule).toLowerCase()}, ${schedule.timeZone}. A file downloaded before a change keeps the old schedule: download it again.` });
+  // A template that runs on its own timing (a monthly report, say) does not follow the Feed's schedule, and the words must not promise it does.
+  if (templateId && !templateUsesFeedSchedule(templateId)) notes.push({ level: "ok", text: "The template you downloaded runs on its own timing, set in its Schedule node in n8n. The schedule of this Feed is not used by it." });
+  else notes.push({ level: "ok", text: `Its automation should run ${scheduleSentence(schedule.schedule).toLowerCase()}, ${schedule.timeZone}. A file downloaded before a change keeps the old schedule: download it again.` });
+  // Where the template reads from (the sheet and its tab, ...): what the Feed does not hold yet is named, with what to do.
+  const missing = templateId ? missingTemplateWhere(templateId, await templateWhereOf(actor, feed.person_id, templateId)) : [];
+  if (missing.length) notes.push({ level: "todo", text: `Not given to Ziffr yet: ${missing.join(", ").toLowerCase()}. The file you downloaded still asks for ${missing.length === 1 ? "it" : "them"} in its Settings node (marked REPLACE-WITH). Fill ${missing.length === 1 ? "it" : "them"} in there, or download the file again and fill in where the numbers are first.` });
 
   await audit(actor, { kind: "feed.check_run", object: { type: "feed", id: feed.person_id } });
   return { feed: { id: feed.person_id, name: feed.name, updateMode: f?.update_mode === "state" ? "state" : "events" }, keys, pastedKey, lastCall, metrics, more, notes };

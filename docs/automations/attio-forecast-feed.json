@@ -1130,6 +1130,17 @@
         3740,
         200
       ]
+    },
+    {
+      "parameters": {},
+      "id": "c9c58be5-e4c7-5da7-8ed8-58c4dad905e8",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        440
+      ]
     }
   ],
   "connections": {
@@ -1473,6 +1484,17 @@
         [
           {
             "node": "Release the lock",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

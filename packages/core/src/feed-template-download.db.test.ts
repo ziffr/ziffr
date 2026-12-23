@@ -8,8 +8,7 @@ import { db } from "./db";
 import { automationTemplateFor, feedTemplates, makeTemplates, zapierBlocksFor } from "./feed-template-download";
 import { createFeed, listFeeds } from "./feeds";
 import { setFeedSchedule } from "./feed-schedule";
-import index from "../../../docs/automations/feed-templates.json";
-import sheetsShipped from "../../../docs/automations/google-sheets-feed.json";
+import stripeShipped from "../../../docs/automations/stripe-feed.json";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
 
@@ -191,22 +190,16 @@ describe("the Zapier copy blocks for some Metrics and a Feed", () => {
   });
 });
 
-// Only a template marked usesFeedSchedule follows the Feed's schedule; today none is. These tests mark two for their own run.
-const entry = (id: string) => (index as { templates: { id: string; usesFeedSchedule?: boolean }[] }).templates.find((x) => x.id === id)!;
-const mark = (on: boolean) => { for (const id of ["google-sheets", "airtable"]) { if (on) entry(id).usesFeedSchedule = true; else delete entry(id).usesFeedSchedule; } };
+// Only a template marked usesFeedSchedule follows the Feed's schedule; the monthly ones (Stripe, Shopify, ...) keep their own timing.
 
 describe("the Feed's schedule in the file", () => {
-  beforeEach(() => mark(true));
-  afterEach(() => mark(false));
-
-  it("leaves the Schedule node of a template that has not opted in as shipped, and says it runs on its own timing", async () => {
+  it("leaves the Schedule node of a template that has not opted in (a monthly one) as shipped, and says it runs on its own timing", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });
     const { id: feedId } = await createFeed(w.actor(sara), "HR sheet");
     await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "hourly" }, timeZone: "Europe/Berlin" });
-    mark(false);
-    const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: feedId }, makeKey: false });
-    const shipped = sheetsShipped as unknown as N8n;
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "stripe", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const shipped = stripeShipped as unknown as N8n;
     expect(triggers(r.workflow)).toEqual(shipped.nodes.filter((n) => n.type === "n8n-nodes-base.scheduleTrigger"));
     expect(JSON.parse(r.workflow).settings?.timezone).toBe(shipped.settings?.timezone);
     expect(r.scheduleNote).toBeNull();
@@ -351,5 +344,73 @@ describe("the Feed's schedule in the file", () => {
     expect(make.scheduleNote).toBeNull(); // a Make blueprint has no Schedule node and follows no Feed schedule yet
     const zap = await zapierBlocksFor(w.actor(sara), SITE, { metrics: [a.id], feed: { id: feedId }, makeKey: false });
     expect(zap.scheduleNote).toBe("Every 3 days at 05:00, UTC");
+  });
+});
+
+describe("where the numbers are (sheet and tab)", () => {
+  const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-aBcD";
+  const settings = (text: string) => Object.fromEntries(settingsOf(text).map((x) => [x.name, x.value]));
+  type Wf = { nodes: { name: string; type: string }[]; connections: Record<string, { main: { node: string }[][] }> };
+
+  it("writes a pasted Google Sheets link as its id and the tab name into the file, keeps them with the Feed and reuses them on the next download", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const link = `https://docs.google.com/spreadsheets/d/${ID}/edit?gid=0#gid=0`;
+    const first = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false, where: { sheet: link, tab: "  Ziffr numbers " } });
+    expect(settings(first.workflow)).toMatchObject({ spreadsheetId: ID, sheetName: "Ziffr numbers" });
+    expect(first.whereMissing).toEqual([]);
+    // Nothing sent the second time: the Feed's own are written in again.
+    const again = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: first.feed.id }, makeKey: false });
+    expect(settings(again.workflow)).toMatchObject({ spreadsheetId: ID, sheetName: "Ziffr numbers" });
+    // Only the tab given: the sheet id stays, the tab changes.
+    const tab = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { id: first.feed.id }, makeKey: false, where: { tab: "Q2" } });
+    expect(settings(tab.workflow)).toMatchObject({ spreadsheetId: ID, sheetName: "Q2" });
+  });
+
+  it("names what is still missing and leaves the REPLACE-WITH when nothing was given", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false, where: { tab: "Numbers" } });
+    expect(r.whereMissing).toEqual(["Sheet link or id"]);
+    expect(settings(r.workflow).spreadsheetId).toMatch(/^REPLACE-WITH/);
+  });
+
+  it("refuses a link that is not a Google Sheet, a bad id, a tab that n8n would run as an expression, control characters, long text and fields it does not ask for, before anything is made", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const bad = [
+      { sheet: "https://evil.example.com/spreadsheets/d/" + ID },
+      { sheet: "not a link" },
+      { sheet: `${ID}/../x` },
+      { tab: "=1+1" },
+      { tab: "Tab\u0000x" },
+      { tab: "x".repeat(101) },
+      { sheet: "x".repeat(401) },
+      { tab: 5 as unknown as string },
+      { other: "x" },
+    ];
+    for (const where of bad) await expect(automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "Nope" }, makeKey: false, where })).rejects.toThrow();
+    expect((await listFeeds(w.actor(sara))).some((f) => f.name === "Nope")).toBe(false);
+  });
+
+  it("is for Owners and Admins only", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const a = await w.metric(sara, { name: "Headcount" });
+    await expect(automationTemplateFor(w.actor(ben, "member"), SITE, { template: sheets(), metrics: [a.id], feed: { name: "X" }, makeKey: false, where: { tab: "T" } })).rejects.toThrow(Forbidden);
+  });
+
+  it("puts a manual start beside the schedule in every n8n template, wired the same way, and none beside a webhook start", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" });
+    for (const t of feedTemplates()) {
+      const r = await automationTemplateFor(w.actor(sara), SITE, { template: t.id, metrics: [a.id], feed: { name: `F ${t.id}` }, makeKey: false });
+      const f = JSON.parse(r.workflow) as Wf;
+      const manual = f.nodes.filter((n) => n.type === "n8n-nodes-base.manualTrigger");
+      const sched = f.nodes.filter((n) => n.type === "n8n-nodes-base.scheduleTrigger" && !/alive/i.test(n.name));
+      if (sched.length) {
+        expect(manual, t.id).toHaveLength(1);
+        expect(f.connections[manual[0].name].main[0].map((x) => x.node), t.id).toEqual(f.connections[sched[0].name].main[0].map((x) => x.node));
+      }
+    }
   });
 });

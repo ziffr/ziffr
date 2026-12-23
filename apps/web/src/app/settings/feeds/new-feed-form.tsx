@@ -22,11 +22,13 @@ import { downloadFeedTemplate } from "@/app/feed-template-actions";
 import type { FeedSchedule } from "@ziffr/core/feed-schedule-rules";
 import type { FeedSetupResult } from "@ziffr/core/feed-setup";
 import type { TemplateSteps } from "@ziffr/core/template-steps";
+import { TemplateWhereFields } from "@/components/template-where-fields";
+import type { TemplateAsk } from "@ziffr/core/feed-template-where";
 import { TemplateNextSteps, type StepsFor } from "@/components/template-next-steps";
 
 /** What sends the numbers: an automation tool has a schedule and files to download; a program of one's own or another Feed kit has neither. */
 export type FeedKind = "tool" | "program";
-type TemplateInfo = { id: string; label: string; reads: string };
+type TemplateInfo = { id: string; label: string; reads: string; asks?: TemplateAsk[] };
 
 const DAYS = [["Sun", 0], ["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5], ["Sat", 6]] as const;
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -107,6 +109,8 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [expires, setExpires] = useState(inDays(90));
   const [result, setResult] = useState<{ made: FeedSetupResult; kind: FeedKind } | null>(null);
   const [downloaded, setDownloaded] = useState<string | null>(null);
+  const [missing, setMissing] = useState<string[]>([]);
+  const [where, setWhere] = useState<Record<string, Record<string, string>>>({});
   // What to do next with the file just downloaded, and what the "Email me these steps" button needs; they hold no key.
   const [steps, setSteps] = useState<{ next: TemplateSteps; mail: StepsFor } | null>(null);
   const ids = Object.keys(ticked).map(Number);
@@ -130,9 +134,10 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const download = (template: string, tool: "n8n" | "make") => start(async () => {
     if (!result) return;
     try {
-      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false })) as { fileName: string; workflow: string; next: TemplateSteps };
+      const r = unwrap(await downloadFeedTemplate({ template, tool, metrics: result.made.metricIds, feedId: result.made.feedId, newFeedName: "", makeKey: false, where: tool === "make" ? null : where[template] ?? null })) as { fileName: string; workflow: string; next: TemplateSteps; whereMissing?: string[] };
       save(r.fileName, r.workflow, "application/json");
       setDownloaded(r.fileName);
+      setMissing(r.whereMissing ?? []);
       setSteps({ next: r.next, mail: { tool, template, metrics: result.made.metricIds, feedId: result.made.feedId } });
     } catch (err) { toast.error("Nothing was made", { description: shown(err) }); }
   });
@@ -160,14 +165,18 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             {made.metricIds.length === 0 ? <p className="text-muted-foreground">Choose a Metric on the Feed first: a file is made for the Metrics a Feed fills.</p> : (
               <ul className="divide-y divide-border">
                 {list.map((t) => (
-                  <li key={`${t.tool}-${t.id}`} className="flex items-center gap-3 py-2">
-                    <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span> <span className="text-xs text-muted-foreground">({t.group})</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
-                    <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
+                  <li key={`${t.tool}-${t.id}`} className="space-y-2 py-2">
+                    <div className="flex items-center gap-3">
+                      <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span> <span className="text-xs text-muted-foreground">({t.group})</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
+                      <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
+                    </div>
+                    {t.tool === "n8n" && <TemplateWhereFields asks={"asks" in t ? t.asks ?? [] : []} value={where[t.id] ?? {}} onChange={(v) => setWhere((w) => ({ ...w, [t.id]: v }))} idPrefix={`new-feed-where-${t.id}`} />}
                   </li>
                 ))}
               </ul>
             )}
             {downloaded && <p role="status" className="text-muted-foreground">Downloaded <code>{downloaded}</code>. Import it in your tool, then follow the steps in its Start here note, or these.</p>}
+            {missing.length > 0 && <p role="status" className="text-foreground font-medium">Still open in the file: {missing.join(", ").toLowerCase()}. Fill {missing.length === 1 ? "it" : "them"} in the Settings node in n8n (marked REPLACE-WITH), or download again with {missing.length === 1 ? "it" : "them"} filled in.</p>}
             {steps && <TemplateNextSteps next={steps.next} mail={steps.mail} />}
             <p className="text-muted-foreground">Zapier takes text to copy instead of a file: <Link className="underline underline-offset-4" href={`/connectors/coming-in/send?feed=${encodeURIComponent(made.feedId)}`}>open Templates for this Feed</Link>.</p>
           </div>

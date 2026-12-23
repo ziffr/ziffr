@@ -24,7 +24,7 @@ const files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== STEPS_
 const bridges = files.filter((f) => /-(from|to)-ziffr\.json$/.test(f));
 const feedFiles = files.filter((f) => f.endsWith("-feed.json"));
 
-const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.merge", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
+const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.manualTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.merge", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
 const TRIGGERS = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"]);
 
 describe("every template in docs/automations: generated", () => {
@@ -57,9 +57,10 @@ describe("every template in docs/automations: shape", () => {
       for (const n of wf.nodes) expect(ALLOWED.has(n.type), `${n.name}: ${n.type}`).toBe(true);
     });
     it(`${file}: one trigger, and every other node is reached from it`, () => {
-      const triggers = wf.nodes.filter((n) => TRIGGERS.has(n.type));
+      // A manual start beside the one trigger (so a person can press Execute workflow) starts the same path.
+      const triggers = wf.nodes.filter((n) => TRIGGERS.has(n.type) && n.type !== "n8n-nodes-base.manualTrigger");
       expect(triggers).toHaveLength(1);
-      const reached = new Set([triggers[0].name]);
+      const reached = new Set([triggers[0].name, ...wf.nodes.filter((n) => n.type === "n8n-nodes-base.manualTrigger").map((n) => n.name)]);
       for (let grew = true; grew; ) {
         grew = false;
         for (const [from, out] of Object.entries(wf.connections)) if (reached.has(from)) for (const l of out.main.flat()) if (!reached.has(l.node)) { reached.add(l.node); grew = true; }
@@ -123,13 +124,16 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
       expect(names.size).toBe(wf.nodes.length);
       for (const [from, out] of Object.entries(wf.connections)) { expect(names.has(from)).toBe(true); for (const l of out.main.flat()) expect(names.has(l.node)).toBe(true); }
       for (const n of wf.nodes) expect(FEED_ALLOWED.has(n.type), `${n.name}: ${n.type}`).toBe(true);
-      const triggers = wf.nodes.filter((n) => TRIGGERS.has(n.type));
+      // The manual start (so a person can press Execute workflow) sits beside the schedule and starts the same path; it is not a trigger of its own kind here.
+      const manual = wf.nodes.filter((n) => n.type === "n8n-nodes-base.manualTrigger");
+      expect(manual).toHaveLength(1);
+      const triggers = wf.nodes.filter((n) => TRIGGERS.has(n.type) && n.type !== "n8n-nodes-base.manualTrigger");
       // Airtable can push (spec 0110): its change path adds a webhook and a daily visit, both shipped switched off.
       // Attio can push too (a Webhook of Attio, near-time updates): the weekly schedule and the webhook.
       const types = triggers.map((n) => n.type);
       expect(file === "attio-forecast-feed.json" ? [...types].sort() : types).toEqual(file in CHANGE_PATH ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"] : file === "attio-forecast-feed.json" ? ["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.webhook"] : ["n8n-nodes-base.scheduleTrigger"]);
       if (file in CHANGE_PATH) expect(triggers.map((n) => (n as { disabled?: boolean }).disabled === true)).toEqual([false, true, true]);
-      const reached = new Set(triggers.map((n) => n.name));
+      const reached = new Set([...triggers, ...manual].map((n) => n.name));
       for (let grew = true; grew; ) { grew = false; for (const [from, out] of Object.entries(wf.connections)) if (reached.has(from)) for (const l of out.main.flat()) if (!reached.has(l.node)) { reached.add(l.node); grew = true; } }
       for (const n of wf.nodes) if (n.type !== "n8n-nodes-base.stickyNote") expect(reached.has(n.name), n.name).toBe(true);
     });
@@ -880,7 +884,7 @@ describe("every Feed template meets the same contract", () => {
         expect(wf.connections["Route"].main.map((o) => o.map((l) => l.node))).toEqual([["Check the answers"], ["Wait to try again"], ["Ziffr did not take the values"], ["What Ziffr recorded"]]);
         expect(wf.connections["What Ziffr recorded"].main[0][0].node).toBe("Ziffr did not take the values");
         expect(wf.connections["Wait to try again"].main[0][0].node).toBe("Send to Ziffr");
-        expect(weekly.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && !ATTIO_WEBHOOK_PATH.has(n.name) && !PARALLEL_READS.has(n.name) && !(SIDE_BY_SIDE[t.file] ?? []).includes(n.name) && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
+        expect(weekly.length + 3).toBe(wf.nodes.filter((n) => n.type !== "n8n-nodes-base.stickyNote" && n.type !== "n8n-nodes-base.manualTrigger" && !ATTIO_WEBHOOK_PATH.has(n.name) && !PARALLEL_READS.has(n.name) && !(SIDE_BY_SIDE[t.file] ?? []).includes(n.name) && !(CHANGE_PATH[t.file] ?? []).includes(n.name)).length);
       });
       it("reaches Ziffr only through its three nodes, with the Feed Key in a credential, in UTC", () => {
         const talksToZiffr = wf.nodes.filter((n) => JSON.stringify(n.parameters).includes("ziffrUrl")).map((n) => n.name).sort();

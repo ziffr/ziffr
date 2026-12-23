@@ -12,7 +12,7 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`any-feed.json`](any-feed.json) | Your system to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, runs your nodes, checks and shapes the rows, sends them to the Feed endpoint, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused. |
+| [`any-feed.json`](any-feed.json) | Your system to Ziffr | Every day at 9 (UTC) as shipped (the file Ziffr makes for a Feed runs at the Feed's own time): asks Ziffr which periods are filled, runs your nodes, checks and shapes the rows, sends them to the Feed endpoint, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused. |
 
 ## The rows
 

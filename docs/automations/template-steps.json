@@ -44,7 +44,7 @@
       "steps": [
         "@feedKey",
         "@import",
-        "Open the **Settings** node and fill in the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab. The sheet needs the columns `metric`, `value` and, if you like, `period`: put {slugs} in the column `metric`.",
+        "If you gave Ziffr the sheet link and the tab name before downloading, they are already in the **Settings** node; if not, open it and fill in the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab (the name on the tab at the bottom of the sheet; a sheet made by File, Import is often called `Untitled`). Check my setup in Ziffr tells you when one of them is still missing. The sheet needs the columns `metric`, `value` and, if you like, `period`: put {slugs} in the column `metric`.",
         "Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet**.",
         "@headerAuth",
         "@runDaily",
@@ -59,7 +59,7 @@
       "steps": [
         "@feedKey",
         "@import",
-        "Open the **Settings** node and fill in the workbook's id (the OneDrive or SharePoint item id), the name of the sheet and the name of the table. The starter workbook from Ziffr has the table `ZiffrValues` on a sheet `Values`, with the columns `metric`, `value` and `period` and a row for each of {slugs}.",
+        "If you gave Ziffr the workbook, sheet and table before downloading, they are already in the **Settings** node; if not, open it and fill in the workbook's id (the OneDrive or SharePoint item id), the name of the sheet and the name of the table. Check my setup in Ziffr tells you when one is still missing. The starter workbook from Ziffr has the table `ZiffrValues` on a sheet `Values`, with the columns `metric`, `value` and `period` and a row for each of {slugs}.",
         "Add the credential **Microsoft Excel OAuth2 API** in n8n and choose it in **Read the table**. n8n's credential needs an app registration in Microsoft Entra (a client id and secret); n8n's Microsoft credentials guide says how. Ask for the least access you can: the template only reads, so grant read access to files if n8n lets you choose.",
         "@headerAuth",
         "@runDaily",

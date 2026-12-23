@@ -64,7 +64,16 @@ class WF {
     return this.add("Settings", "n8n-nodes-base.set", { assignments: { assignments }, includeOtherFields: true, options: { includeBinary: true } }, x, y, 3.4);
   }
   note(text, height = 300) { return this.add("Read me", "n8n-nodes-base.stickyNote", { content: text, width: 460, height }, -60, -60); }
-  file() { return { name: this.name, nodes: this.nodes, connections: this.conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
+  /** A person tests a flow with "Execute workflow", and `n8n execute` needs a manual start: every flow that starts on a schedule also starts by hand,
+   * through a Manual Trigger beside the schedule that goes to the same next nodes. Built on copies, so the flow itself is not changed. */
+  withManualStart() {
+    const schedule = this.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger" && !n.disabled && !/alive/i.test(n.name) && this.conn[n.name]);
+    if (!schedule || this.nodes.some((n) => n.type === "n8n-nodes-base.manualTrigger")) return { nodes: this.nodes, conn: this.conn };
+    const name = "When clicking \u2018Execute workflow\u2019";
+    const manual = { parameters: {}, id: nid(this.key, name), name, type: "n8n-nodes-base.manualTrigger", typeVersion: 1, position: [schedule.position[0], schedule.position[1] + 140] };
+    return { nodes: [...this.nodes, manual], conn: { ...this.conn, [name]: clone(this.conn[schedule.name]) } };
+  }
+  file() { const { nodes, conn } = this.withManualStart(); return { name: this.name, nodes, connections: conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
 }
 
 /** The task-list workflows also name whose list this is: they take only that person's Tasks (a Webhook is sent every Action of the Workspace). */
@@ -293,7 +302,7 @@ const FEED_CRED = ["generic", "httpHeaderAuth", "Ziffr Feed Key"];
 const FEED_BASE = "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed";
 const FEED_URL = `${FEED_BASE}/observations`;
 const SHEETS = {
-  key: "google-sheets", id: "google-sheets", system: "sheets", label: "Google Sheets", file: "google-sheets-feed.json", guide: "google-sheets-feed.md",
+  key: "google-sheets", id: "google-sheets", usesFeedSchedule: true, system: "sheets", label: "Google Sheets", file: "google-sheets-feed.json", guide: "google-sheets-feed.md",
   reads: "The rows of one sheet: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day).",
   needs: "A Google account that can read the sheet.",
   rows: true,
@@ -381,7 +390,7 @@ const sheetsFeed = () => feedFlow({ ...SHEETS, figures: fill(code("sheets-figure
 });
 
 const EXCEL = {
-  key: "excel", id: "excel", system: "excel", label: "Microsoft Excel", file: "excel-feed.json", guide: "excel-feed.md",
+  key: "excel", id: "excel", usesFeedSchedule: true, system: "excel", label: "Microsoft Excel", file: "excel-feed.json", guide: "excel-feed.md",
   reads: "The rows of one Excel table in a workbook on OneDrive or SharePoint: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day, a date cell).",
   needs: "A Microsoft account that can read the workbook, and an app registration for n8n.",
   rows: true,
@@ -413,7 +422,7 @@ function airtableChanges(w) {
   w.code("Only on the daily visit", code("airtable-alive"), 440, 1100);
   w.http("Refresh the webhook", "POST", "={{ '" + API + "' + $json.baseId + '/webhooks/' + $json.webhookId + '/refresh' }}", ["predefined", "airtableTokenApi", "Airtable account"], 660, 1100);
   const note = (name, text, x, y, width, height) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, x, y);
-  note("How it updates", "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day is on (as shipped).\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off Every day.\nBoth: switch all three on; Every day is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.", 0, 640, 520, 240);
+  note("How it updates", "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only the schedule node (named for its time, Every day at 9 as shipped) is on.\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off the schedule node.\nBoth: switch all three on; the schedule node is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.", 0, 640, 520, 240);
   note("Check the ping", "Check the ping\n\nOnly a ping signed with this webhook's MAC secret goes on; a forged, unsigned or foreign ping stops here and nothing happens. Fill in Webhook settings and give Airtable pings a long random path.", 430, 1180, 440, 130);
   w.link("Airtable pings", "Webhook settings");
   w.link("Keep the webhook alive", "Webhook settings");
@@ -426,7 +435,7 @@ function airtableChanges(w) {
   return w;
 }
 const AIRTABLE = {
-  key: "airtable", id: "airtable", system: "airtable", label: "Airtable", file: "airtable-feed.json", guide: "airtable-feed.md",
+  key: "airtable", id: "airtable", usesFeedSchedule: true, system: "airtable", label: "Airtable", file: "airtable-feed.json", guide: "airtable-feed.md",
   reads: "The rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
   needs: "An Airtable personal access token with access to that one base and the scope data.records:read (add webhook:manage only if it should also update when something changes), stored as an n8n credential.",
 };
@@ -442,7 +451,7 @@ const airtableFeed = () => airtableChanges(feedFlow({ ...AIRTABLE, figures: fill
   return ["Read the table"];
 }));
 const NOTION = {
-  key: "notion", id: "notion", system: "notion", label: "Notion", file: "notion-feed.json", guide: "notion-feed.md",
+  key: "notion", id: "notion", usesFeedSchedule: true, system: "notion", label: "Notion", file: "notion-feed.json", guide: "notion-feed.md",
   reads: "The rows of one Notion database: a property metric (the Metric's slug), a property value (a number), and optionally a property period (a date property holding the period's first day).",
   needs: "A Notion integration (internal) with read access, shared with that one database, stored as an n8n credential.",
 };
@@ -853,7 +862,7 @@ const zohoForecast = () => feedFlow({
 
 // ---- Any system (spec 0043): the Ziffr half only, with yellow notes on the canvas that say what each part is for ----
 const ANY = {
-  key: "any", id: "any", system: "any", label: "Any system", file: "any-feed.json", guide: "any-feed.md",
+  key: "any", id: "any", usesFeedSchedule: true, system: "any", label: "Any system", file: "any-feed.json", guide: "any-feed.md",
   reads: "Whatever you put in: read your own system with its n8n node and hand over plain rows, a metric (the Metric's slug), a value and, if you like, the period's first day. Everything on the Ziffr side is done for you.",
   needs: "An n8n node or credential that can read your system, read only.",
 };

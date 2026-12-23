@@ -7,7 +7,7 @@ import { db } from "./db";
 import { addFeedToMetric, createFeed, createFeedKey, revokeFeedKey } from "./feeds";
 import { checkFeedSetup, FeedCheckSlowDown, FEED_CHECKS_PER_MINUTE, WRONG_KEYS_PER_PERSON_PER_HOUR, WRONG_KEYS_PER_WORKSPACE_PER_HOUR } from "./feed-check";
 import { setFeedFigure } from "./feeds";
-import { templateFigureNames } from "./feed-template-download";
+import { automationTemplateFor, templateFigureNames } from "./feed-template-download";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
 
@@ -57,6 +57,32 @@ describe("the figure against the template", () => {
     expect(r[bad.id].state).toBe("ready");
     await db().from("feed_expected_metrics").update({ template_id: null }).eq("feed_id", feedId);
     expect((await by())[bad.id].state).toBe("ready");
+  });
+});
+
+describe("what the check says about the schedule and where the numbers are", () => {
+  const text = async (a: Parameters<typeof checkFeedSetup>[0], feedId: string) => (await checkFeedSetup(a, feedId)).notes.map((n) => n.text).join("\n");
+
+  it("names the sheet and the tab still missing after a Sheets download, and stops once they are given", async () => {
+    const { w, sara, a, feedId } = await withFeed();
+    const m = await w.metric(sara, { sources: ["api"] });
+    await automationTemplateFor(a, "https://ziffr.example.org", { template: "google-sheets", metrics: [m.id], feed: { id: feedId }, makeKey: false });
+    expect(await text(a, feedId)).toMatch(/Not given to Ziffr yet: sheet link or id, tab name/);
+    await automationTemplateFor(a, "https://ziffr.example.org", { template: "google-sheets", metrics: [m.id], feed: { id: feedId }, makeKey: false, where: { tab: "Numbers" } });
+    expect(await text(a, feedId)).toMatch(/Not given to Ziffr yet: sheet link or id\./);
+    await automationTemplateFor(a, "https://ziffr.example.org", { template: "google-sheets", metrics: [m.id], feed: { id: feedId }, makeKey: false, where: { sheet: "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789" } });
+    expect(await text(a, feedId)).not.toContain("Not given to Ziffr yet");
+    // A Sheets file follows the Feed's schedule, so the note says when it runs.
+    expect(await text(a, feedId)).toContain("Its automation should run");
+  });
+
+  it("says a template on its own timing does not follow the Feed's schedule", async () => {
+    const { w, sara, a, feedId } = await withFeed();
+    const m = await w.metric(sara, { sources: ["api"] });
+    await automationTemplateFor(a, "https://ziffr.example.org", { template: "stripe", metrics: [m.id], feed: { id: feedId }, makeKey: false });
+    const t = await text(a, feedId);
+    expect(t).toContain("runs on its own timing");
+    expect(t).not.toContain("Its automation should run");
   });
 });
 

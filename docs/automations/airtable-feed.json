@@ -688,7 +688,7 @@
     },
     {
       "parameters": {
-        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only Every day is on (as shipped).\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off Every day.\nBoth: switch all three on; Every day is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.",
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only the schedule node (named for its time, Every day at 9 as shipped) is on.\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off the schedule node.\nBoth: switch all three on; the schedule node is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.",
         "width": 520,
         "height": 240
       },
@@ -714,6 +714,17 @@
       "position": [
         430,
         1180
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ae94786c-768a-5fc4-b446-31618d7a528d",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        440
       ]
     }
   ],
@@ -936,6 +947,17 @@
         [
           {
             "node": "Refresh the webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

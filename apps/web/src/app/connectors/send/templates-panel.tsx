@@ -17,10 +17,12 @@ import { CopyButton } from "@/components/copy-button";
 import { TemplateNextSteps } from "@/components/template-next-steps";
 import { FillFromZapier } from "@/components/fill-from-zapier";
 import { save, type Made } from "@/components/fill-from-n8n";
+import { TemplateWhereFields } from "@/components/template-where-fields";
+import type { TemplateAsk } from "@ziffr/core/feed-template-where";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 
 /** What the list of templates shows of one (from the core's `feedTemplates`). */
-export type TemplateInfo = { id: string; label: string; reads: string; needs: string; rows: boolean };
+export type TemplateInfo = { id: string; label: string; reads: string; needs: string; rows: boolean; asks?: TemplateAsk[] };
 
 /** The tools the panel switches between. */
 type Tool = "n8n" | "make" | "zapier";
@@ -42,6 +44,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   const [done, setDone] = useState<(Made & { template: string; tool: Tool; metricIds: number[] }) | null>(null);
   const [pending, start] = useTransition();
   const [tool, setTool] = useState<Tool>("n8n");
+  const [where, setWhere] = useState<Record<string, Record<string, string>>>({});
   // A fast start: until the person ticks, the page's Metric (else the first one) is ticked.
   const first = metrics.find((m) => m.id === currentMetricId)?.id ?? metrics[0]?.id;
   const ids = ticked ?? (first === undefined ? [] : [first]);
@@ -51,7 +54,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   const toggle = (id: number, on: boolean) => setTicked(on ? [...ids, id] : ids.filter((i) => i !== id));
   const download = (template: string) => start(async () => {
     try {
-      const r = unwrap(await downloadFeedTemplate({ template, tool: tool === "make" ? "make" : "n8n", metrics: ids, feedId: feed || null, newFeedName: newName, makeKey })) as Made;
+      const r = unwrap(await downloadFeedTemplate({ template, tool: tool === "make" ? "make" : "n8n", metrics: ids, feedId: feed || null, newFeedName: newName, makeKey, where: tool === "make" ? null : where[template] ?? null })) as Made;
       save(r.fileName, r.workflow, "application/json");
       setDone({ ...r, template, tool: tool === "make" ? "make" : "n8n", metricIds: ids });
     } catch (e) {
@@ -93,6 +96,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             {done && (
               <div className="space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
                 <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;.</p>
+                {done.whereMissing && done.whereMissing.length > 0 && <p className="text-foreground font-medium" role="status">Still open in the file: {done.whereMissing.join(", ").toLowerCase()}. Fill {done.whereMissing.length === 1 ? "it" : "them"} in the Settings node in n8n (marked REPLACE-WITH), or download again with {done.whereMissing.length === 1 ? "it" : "them"} filled in.</p>}
                 <TemplateNextSteps next={done.next} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id }} />
                 {tool !== "make" && done.credential && (
                   <ol className="list-decimal space-y-1 pl-5" aria-label="What is left to do">
@@ -114,9 +118,12 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
               <>
             <ul className="divide-y divide-border">
               {list.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
-                  <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending || blocker !== null} onClick={() => download(t.id)} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>
+                <li key={t.id} className="space-y-2 py-2 text-sm">
+                  <div className="flex items-center gap-3">
+                    <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
+                    <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending || blocker !== null} onClick={() => download(t.id)} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>
+                  </div>
+                  {tool === "n8n" && <TemplateWhereFields asks={t.asks ?? []} value={where[t.id] ?? {}} onChange={(v) => setWhere((w) => ({ ...w, [t.id]: v }))} idPrefix={`where-${t.id}`} />}
                 </li>
               ))}
             </ul>

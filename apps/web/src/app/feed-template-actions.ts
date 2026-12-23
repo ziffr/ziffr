@@ -9,7 +9,7 @@ import { SITE_URL } from "@/lib/sign-in";
 import { mailTemplateSteps } from "@ziffr/core/template-steps-mail";
 import { automationTemplateFor, zapierBlocksFor, type TemplateTool } from "@ziffr/core/feed-template-download";
 
-type Choice = { metrics: number[]; feedId: string | null; newFeedName: string; makeKey: boolean };
+type Choice = { metrics: number[]; feedId: string | null; newFeedName: string; makeKey: boolean; where?: Record<string, string> | null };
 
 /** Shapes what the browser sent for the core, after making sure this Installation knows its own address. */
 function choice(input: Choice) {
@@ -19,6 +19,8 @@ function choice(input: Choice) {
     metrics: Array.isArray(input?.metrics) ? input.metrics.map(Number) : [],
     feed: input?.feedId ? { id: String(input.feedId) } : { name: String(input?.newFeedName ?? "") },
     makeKey: input?.makeKey === true,
+    // Text from the browser: the core takes only the fields the template asks for and cuts each to its shape.
+    where: input?.where && typeof input.where === "object" ? input.where : null,
   };
 }
 

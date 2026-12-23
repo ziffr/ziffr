@@ -10,7 +10,7 @@ Not yet tried against a real account. It is tested against recorded answers only
 
 | File | Direction | What it does |
 |---|---|---|
-| [`notion-feed.json`](notion-feed.json) | Notion to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the database, checks each row, sends the good ones to the Feed endpoint, and fails the run if Ziffr refuses a value. |
+| [`notion-feed.json`](notion-feed.json) | Notion to Ziffr | Every day at 9 (UTC) as shipped (the file Ziffr makes for a Feed runs at the Feed's own time): asks Ziffr which periods are filled, reads the database, checks each row, sends the good ones to the Feed endpoint, and fails the run if Ziffr refuses a value. |
 
 ## The database
 
