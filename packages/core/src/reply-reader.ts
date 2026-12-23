@@ -134,6 +134,8 @@ type Line = {
   /** The line with those words blanked out. */
   rest: string;
   numbers: NumberInText[];
+  /** Whether a number on it was left out as no value: a telephone extension or a duration. */
+  setAside: boolean;
 };
 
 /** A number Ziffr asks back about, written with the Number Style's decimal mark. */
@@ -180,8 +182,23 @@ function reader(ctx: ReplyContext) {
       const words = named ? found.filter((w) => !lone(w)) : found;
       let rest = text;
       for (const w of words) rest = rest.slice(0, w.from) + " ".repeat(w.to - w.from) + rest.slice(w.to);
-      return { text, words, rest, numbers: numbersIn(rest, ctx.style) };
+      const all = numbersIn(rest, ctx.style);
+      const numbers = all.filter((n) => !noValue(rest, n));
+      for (const n of all) if (!numbers.includes(n)) rest = rest.slice(0, n.from) + " ".repeat(n.to - n.from) + rest.slice(n.to);
+      return { text, words, rest, numbers, setAside: numbers.length < all.length };
     });
+  };
+
+  // A number that says something else than a value: a telephone extension, or a duration ("in 2 weeks"). A duration
+  // is left a value where a figure is itself counted in that time unit.
+  const list = (name: "extension" | "delay" | "timeUnits") => replyWords(languages, name);
+  const ends = (head: string, word: string) => head === word || (head.endsWith(word) && !/[\p{L}\p{N}]/u.test(head.charAt(head.length - word.length - 1)));
+  const inTime = ctx.figures.some((f) => list("timeUnits").includes(lowered(f.unit ?? "")));
+  const noValue = (line: string, n: NumberInText): boolean => {
+    const head = lowered(line.slice(Math.max(0, n.from - 40), n.from)).replace(/[ .:\-]+$/, "");
+    if (list("extension").some((w) => ends(head, w))) return true;
+    const unit = /^ ?(\p{L}+)/u.exec(line.slice(n.to, n.to + 20))?.[1].toLowerCase();
+    return !inTime && unit !== undefined && list("timeUnits").includes(unit) && list("delay").some((w) => ends(head, w));
   };
 
   const answerFor = (figure: ReplyFigure, text: string): AnswerReading => {
@@ -356,16 +373,21 @@ function secondNumber(first: Line, after: Line[], r: Reader, units: readonly str
 }
 
 /** The note under a value; a question is never one, and is answered instead. */
-function noteBeside(under: string[], r: Reader): { note: ReplyNote | null; asked?: true } {
-  const note = noteFrom(noteUnder(under, r.ctx, r.languages));
+function noteBeside(under: string[], r: Reader, inline?: string): { note: ReplyNote | null; asked?: true } {
+  const note = noteFrom([...(inline ? [inline] : []), ...noteUnder(under, r.ctx, r.languages)]);
   return note && asks(note.text) ? { note: null, asked: true } : { note };
 }
+
+/** A note said on the value line itself, labelled as one ("42. Note: includes one big order"). Other words there are
+ * not taken for a note. */
+const LABELLED_NOTE = /(?<=\p{N}[^\p{L}\p{N}]{0,8}[.,;!()\-–—] ?)(?:note|notiz|hinweis|anmerkung|comment|kommentar) ?: ?(\S.*)$/iu;
 
 /** A value as one figure's first or new value, read from line `at` on, or why it records nothing. */
 function valueAt(lines: Line[], at: number, figure: number, r: Reader, head: string): ReplyValue | Unread {
   const f = r.ctx.figures[figure];
   const units = unitsOf([f]);
-  const value = (x: Omit<ReplyValue, "figure" | "note">, under: string[]): ReplyValue => ({ figure, ...x, ...noteBeside(under, r) });
+  const inline = LABELLED_NOTE.exec(head)?.[1];
+  const value = (x: Omit<ReplyValue, "figure" | "note">, under: string[]): ReplyValue => ({ figure, ...x, ...noteBeside(under, r, inline) });
   const rows = breakdownAt(lines, at, r, units);
   if (rows) {
     // A Breakdown is for the period asked for, as it is today.
@@ -406,10 +428,15 @@ function firstValue(lines: Line[], r: Reader): ReplyReading {
     if (open || (v.rows === null && !givesValue(read[at], r, r.ctx.figures[0]))) return { kind: "not_read", figure: 0, reading: unclear(v.value, r.ctx.style) };
     return oneValue(v);
   }
+  const nothing: ReplyReading = { kind: "not_read", figure: 0, reading: { ok: false, reason: "no_number" } };
+  if (lines.some((l) => l.setAside)) return nothing;
   // No line holds a number: read as a whole, as today ("2026" alone is a value; "Q3" alone has no number).
   const answer = lines.map((l) => l.text).join("\n").trim();
   const reading = r.answerFor(r.ctx.figures[0], answer);
-  if (!reading.ok) return { kind: "not_read", figure: 0, reading };
+  // A sentence that merely holds a date ("Out of office until 5 January.") is not a reply about another period.
+  const beside = new Set([...replyWords(r.languages, "beforePeriod"), ...replyWords(r.languages, "filler")]);
+  const sentence = lines.flatMap((l) => l.rest.match(/\p{L}+/gu) ?? []).filter((w) => !beside.has(w.toLowerCase())).length > 1;
+  if (!reading.ok) return sentence ? nothing : { kind: "not_read", figure: 0, reading };
   return oneValue({ figure: 0, value: reading.value, period: reading.period, named: reading.named, answer, rows: null, note: null });
 }
 
@@ -613,9 +640,9 @@ export function readReply(text: string, ctx: ReplyContext): ReplyReading {
   const offer = ctx.openOffer;
   const yes = saysOnly(texts, replyWords(r.languages, "yes"), r);
   if (yes && offer && nothingFollows(texts, r)) return { kind: "accept_offer", figure: offer.figure, value: offer.value };
+  // "Yes" with no open offer saves nothing: it never approves, sends back or confirms anything.
+  if (yes && !offer) return { kind: "nothing", yes: true };
   if (ctx.figures.some((f) => f.value !== null)) {
-    // "Yes" with no open offer saves nothing: it never approves, sends back or confirms anything.
-    if (yes && !offer) return { kind: "nothing", yes: true };
     if (saysOnly(texts, ["-", ...replyWords(r.languages, "no")], r)) return { kind: "closed" };
   }
   const lines = r.analyse(texts);

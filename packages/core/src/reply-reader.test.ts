@@ -66,7 +66,7 @@ table("the first reply, one figure", [
   ["45\nOctober: 46", "not_read several_numbers"],
   ["45 or 46", "not_read several_numbers"],
   ["no idea yet", "not_read no_number"],
-  ["yes", "not_read no_number"],
+  ["yes", "nothing"],
   ["no", "not_read no_number"],
   ["2026", "values 0=2026"],
   ["", "nothing"],
@@ -78,7 +78,7 @@ table("the first reply, German", [
   ["Oktober\n45", "values 0=45"],
   ["45\n46", "not_read several_numbers"],
   ["weiß ich noch nicht", "not_read no_number"],
-  ["ja", "not_read no_number"],
+  ["ja", "nothing"],
 ], () => [open()], german);
 
 table("Breakdowns", [
@@ -229,7 +229,7 @@ describe("the offer", () => {
 
   it("is not there for yes without an open offer, open figure or not", () => {
     expect(short(read("yes", [filled()]))).toBe("nothing");
-    expect(short(read("yes", [open()]))).toBe("not_read no_number");
+    expect(read("yes", [open()])).toEqual({ kind: "nothing", yes: true });
     expect(short(read("yes", [filled(), filled()]))).toBe("nothing");
   });
 });
@@ -454,10 +454,27 @@ describe("a number clearly given records at once", () => {
   });
 });
 
+describe("a number that is no value is not offered", () => {
+  it.each([
+    "Please call Tim on ext. 42", "Ruf mich unter Durchwahl 42 an", "Ask me again in 2 weeks", "Frag mich in 2 Wochen wieder",
+    "Out of office until 5 January.", "I am away until 5 January",
+  ])("%j", (text) => {
+    expect(short(read(text, [open({ promptPeriod: "2026-12-01" })], { email: true, languages: ["en", "de"] }))).toBe("not_read no_number");
+  });
+
+  it("keeps a duration as the value of a Metric counted in that unit", () => {
+    expect(short(read("after 14 days", [open({ unit: "days" })]))).toBe("not_read unclear_number");
+  });
+
+  it("keeps a labelled note said on the value line", () => {
+    expect(read("42. Note: includes one big order", [open()], { email: true })).toMatchObject({ values: [{ value: 42, note: { text: "includes one big order" } }] });
+  });
+});
+
 describe("a number in a sentence is asked back", () => {
   it.each([
-    "We had 3 meetings about it, number follows tomorrow", "Please call Tim on ext. 42", "Room 42 is booked for the review", "Ask me again in 2 weeks",
-    "We closed 45 deals", "Our meeting room is 42", "it's not 42", "Raum 42 ist gebucht", "Frag mich in 2 Wochen wieder", "Wir hatten 3 Termine dazu",
+    "We had 3 meetings about it, number follows tomorrow", "Room 42 is booked for the review",
+    "We closed 45 deals", "Our meeting room is 42", "it's not 42", "Raum 42 ist gebucht", "Wir hatten 3 Termine dazu",
     "Is it 42?", "4.300", "it's 4.300",
   ])("%j", (text) => {
     expect(short(read(text, [open()], { email: true, languages: ["en", "de"] }))).toBe("not_read unclear_number");

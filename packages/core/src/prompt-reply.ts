@@ -548,7 +548,7 @@ async function report(r: Run): Promise<PromptReplyReport> {
       if (!r.mode.dry) await closeQuestions(r.d.workspace_id, r.d.id);
       return nothing("closed");
     }
-    case "nothing": return reading.yes ? nothing("empty", "Nothing was changed", "Nothing was changed: there is no open offer to say yes to.") : noWords(r.d, r.from, r.mode.dry);
+    case "nothing": return reading.yes ? { ...nothing("empty", "Nothing was changed", "Nothing was changed: there is no open offer to say yes to. To give a value, send the number alone."), invites: true } : noWords(r.d, r.from, r.mode.dry);
   }
 }
 

@@ -493,7 +493,7 @@ describe("a number the first reply does not clearly give", () => {
     await s.reply("Ask me again in 2 weeks");
     await s.reply("No, sorry");
     expect(await s.offers()).toEqual([]);
-    expect((await s.reply("yes")).said).toContain("find a number");
+    expect((await s.reply("yes")).said).toContain("no open offer");
     expect(await s.values()).toEqual([]);
   });
 });
