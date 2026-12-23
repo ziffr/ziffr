@@ -32,6 +32,10 @@ describe("Hierarchy lines", () => {
     expect(safeName("see https://evil.example/x")).not.toContain("evil");
     expect(safeName("**North**")).toBe("North");
   });
+  it("leaves a link out of a unit", () => {
+    const n = { ...NUMBER, unit: "https://evil.example" };
+    expect(itemLine(row({ own: 8 }), n as never, "2026-11-01", 1 as never, "en" as never).en).not.toContain("evil");
+  });
   it("shows a noted line as it is, without the Takeaway label, in the answer's language", async () => {
     const facts = newFacts();
     const ref = noteLine(facts, "South: 5", "Süd: 5");

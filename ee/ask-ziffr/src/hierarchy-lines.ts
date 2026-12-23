@@ -19,7 +19,9 @@ export function safeName(name: string): string {
 /** One item's line in English and German. A sum that is not complete is said as such, never as the total. */
 export function itemLine(row: TableRow, n: NonNullable<ItemTable["number"]>, start: string, yearStart: YearStart, style: NumberStyle): { en: string; de: string } {
   const scale = scaleOf(n.scale);
-  const value = (v: number) => (scale ? stepLabel(scale, v) : formatValue(n, v, style));
+  // Step labels and units are typed by people too: cleaned like a name.
+  const shown = { ...n, unit: n.unit ? safeName(n.unit) : n.unit };
+  const value = (v: number) => (scale ? safeName(stepLabel(scale, v)) : formatValue(shown, v, style));
   const write = (de: boolean): string => {
     const say = (en: string, german: string) => (de ? german : en);
     const sum = row.hasBelow && n.addedUp ? row.sum : null;
@@ -38,9 +40,9 @@ export function itemLine(row: TableRow, n: NonNullable<ItemTable["number"]>, sta
       if (row.ownRollsUp) parts.push(say(`own figure ${own}, which counts for the level above`, `eigene Zahl ${own}, die oben zählt`));
       else parts.push(added ? say(`own figure ${own}`, `eigene Zahl ${own}`) : own);
     } else if (!added) parts.push(say("no value recorded", "kein Wert erfasst"));
-    if (row.target) parts.push(`${say("Target", "Ziel")} ${targetText({ ...n, target_min: row.target.min, target_max: row.target.max, total: undefined }, style)}`);
+    if (row.target) parts.push(`${say("Target", "Ziel")} ${targetText({ ...shown, target_min: row.target.min, target_max: row.target.max, total: undefined }, style)}`);
     if (row.gap !== null) {
-      parts.push(de ? (row.gap === 0 ? "im Ziel" : `Abstand zum Ziel ${row.gap > 0 ? "+" : "-"}${formatValue(n, Math.abs(row.gap), style)}`) : gapText(n, row.gap, style));
+      parts.push(de ? (row.gap === 0 ? "im Ziel" : `Abstand zum Ziel ${row.gap > 0 ? "+" : "-"}${formatValue(shown, Math.abs(row.gap), style)}`) : gapText(shown, row.gap, style));
     }
     return `${safeName(row.name)}, ${safeName(n.name)}, ${periodLabel(start, n.span, yearStart)}: ${parts.join("; ")}`;
   };
