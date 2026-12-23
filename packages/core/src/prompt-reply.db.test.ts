@@ -30,11 +30,15 @@ type Answer = { subject: string; text: string; invites: boolean };
 
 /** Replies as the person by email (the text is cleaned as an email's is) and collects what Ziffr answers. */
 function replier(deliveryId: number, address: string) {
-  return async (text: string) => {
+  return async (text: string, offerTag?: string | null) => {
     const { data: d } = await db().from("deliveries").select(COLUMNS).eq("id", deliveryId).single();
     const answers: Answer[] = [];
-    const outcome = await routeReply(d as RepliedDelivery, text, { source: "mail", sender: address, answer: async (subject, said, _link, how) => { answers.push({ subject, text: said, invites: Boolean(how?.invites) }); } }, quiet);
-    return { outcome, answers, said: answers.map((a) => a.text).join("\n") };
+    const tags: (string | undefined)[] = [];
+    const outcome = await routeReply(d as RepliedDelivery, text, { source: "mail", sender: address, offerTag, answer: async (subject, said, _link, how) => { tags.push(how?.offerTag); answers.push({ subject, text: said, invites: Boolean(how?.invites) }); } }, quiet);
+    // What each answer is about stands in front of it; the tests below read the words behind it, and `named` keeps it.
+    const named = answers.map((a) => ({ subject: a.subject, about: /^Revenue, \w+ \d{4}(?=\n\n)/.exec(a.text)?.[0] ?? "" }));
+    const plain = answers.map((a) => ({ ...a, subject: a.subject.replace(/: Revenue, \w+ \d{4}$/, ""), text: a.text.replace(/^Revenue, \w+ \d{4}\n\n/, "") }));
+    return { outcome, tags, named, answers: plain, said: plain.map((a) => a.text).join("\n") };
   };
 }
 
@@ -70,7 +74,7 @@ describe("the first reply", () => {
     const s = await setup();
     const r = await s.reply("45\r\nThree deals slipped.");
     expect(r.outcome).toBe("recorded");
-    expect(r.answers).toEqual([expect.objectContaining({ subject: "Recorded", text: expect.stringContaining("Your note was saved.") })]);
+    expect(r.answers).toEqual([expect.objectContaining({ subject: "Recorded", text: expect.stringContaining("Your note was saved: “Three deals slipped.”") })]);
     expect(await s.values()).toEqual([45]);
     expect(await s.notes()).toEqual(["Three deals slipped."]);
     const log = await opened("intake_log", s.w.id, await rowsOf("intake_log", { workspace_id: s.w.id }));
@@ -114,11 +118,13 @@ describe("a later reply", () => {
     expect(await s.notes()).toEqual([]);
   });
 
-  it("is the note for any other words, with no email back; a second one takes its place and says so", async () => {
+  it("is the note for any other words and quotes it back; a second one takes its place and says so", async () => {
     const s = await sent();
-    expect(await s.reply("The big deal moved to next month.")).toMatchObject({ outcome: "noted", answers: [] });
+    const first = await s.reply("The big deal moved to next month.");
+    expect(first).toMatchObject({ outcome: "noted", answers: [{ subject: "Your note", text: "Saved as your note: “The big deal moved to next month.”", invites: false }] });
+    expect(first.named).toEqual([{ subject: expect.stringMatching(/^Your note: Revenue, \w+ \d{4}$/), about: expect.stringMatching(/^Revenue, /) }]);
     expect(await s.notes()).toEqual(["The big deal moved to next month."]);
-    expect((await s.reply("It moved to January.")).outcome).toBe("noted");
+    expect((await s.reply("It moved to January.")).said).toBe("Saved as your note, in place of your earlier one: “It moved to January.”");
     expect(await s.notes()).toEqual(["It moved to January."]);
     expect((await s.history()).map((e) => [e.kind, e.words])).toEqual([["written", "The big deal moved to next month."], ["corrected", "It moved to January."]]);
     expect(await s.values()).toEqual([45]);
@@ -132,7 +138,7 @@ describe("a later reply", () => {
     await db().from("metrics").update({ sources: ["web_form", "mail", "slack"] }).eq("id", s.m.id);
     const said: string[] = [];
     await routeReply(d as RepliedDelivery, "Two", { source: "slack", sender: "slack:U1", provenPersonId: s.ann, answer: async (_s, text) => { said.push(text); } }, quiet);
-    expect(said).toEqual(["Saved as your note, in place of your earlier one."]);
+    expect(said).toEqual(["Saved as your note, in place of your earlier one: “Two”."]);
   });
 
   it("is not saved once the person is no longer asked, nor on an Archived Metric", async () => {
@@ -165,7 +171,7 @@ describe("the offer", () => {
     const s = await sent();
     const r = await s.reply("Actually 47, one order came in late.");
     expect(r.outcome).toBe("noted");
-    expect(r.answers).toEqual([{ subject: "Your note", text: "Saved as your note. Your value is still 45. To change it to 47, reply yes.", invites: true }]);
+    expect(r.answers).toEqual([{ subject: "Your note", text: "Saved as your note: “Actually 47, one order came in late.” Your value is still 45. To change it to 47, reply yes.", invites: true }]);
     expect(await s.values()).toEqual([45]);
     const [kept] = await s.offers();
     expect(JSON.stringify(kept)).not.toContain("order");
@@ -192,11 +198,11 @@ describe("the offer", () => {
 
   it("is not made where a second value is refused, nor for several numbers or the same number", async () => {
     const rejecting = await sent("reject");
-    expect((await rejecting.reply("3 more came in")).said).toBe("Saved as your note.");
+    expect((await rejecting.reply("3 more came in")).said).toBe("Saved as your note: “3 more came in”.");
     expect(await rejecting.offers()).toEqual([]);
     const s = await sent();
-    expect((await s.reply("3 of the 7 deals slipped")).said).toBe("Saved as your note. To change the value, send the number alone.");
-    expect((await s.reply("still 45, checked")).said).toBe("Saved as your note, in place of your earlier one.");
+    expect((await s.reply("3 of the 7 deals slipped")).said).toBe("Saved as your note: “3 of the 7 deals slipped”. To change the value, send the number alone.");
+    expect((await s.reply("still 45, checked")).said).toBe("Saved as your note, in place of your earlier one: “still 45, checked”.");
     expect(await s.offers()).toEqual([]);
     expect((await s.reply("yes")).said).toContain("no open offer");
     expect(await s.values()).toEqual([45]);
@@ -263,7 +269,7 @@ describe("the offer", () => {
   it("takes the place of a note written in the app, which the history keeps", async () => {
     const s = await sent();
     await writeValueNote(s.w.actor(s.ann, "member"), { metricId: s.m.id, period: NOW, words: "From the app" });
-    expect((await s.reply("From the email")).said).toBe("");
+    expect((await s.reply("From the email")).said).toBe("Saved as your note, in place of your earlier one: “From the email”.");
     expect(await s.notes()).toEqual(["From the email"]);
   });
 });
@@ -284,7 +290,7 @@ describe("a request of someone who now only stands in", () => {
     expect(await rowsOf("tokens", { metric_id: s.m.id, submitter_id: s.ben, stands_in_for: s.ann })).toHaveLength(1);
     const [ben] = await rowsOf("profiles", { id: s.ben });
     const reply = replier(own!.id, String(ben!.email));
-    expect(await reply("45")).toMatchObject({ outcome: "refused", said: expect.stringContaining("no Token") });
+    expect(await reply("45")).toMatchObject({ outcome: "refused", said: expect.stringContaining("no longer yours") });
     expect(await s.values()).toEqual([]);
     expect(await s.notes()).toEqual([]);
   });
@@ -307,7 +313,7 @@ describe("a Stand-in's reply", () => {
     const s = await standingIn();
     expect((await s.asBen("45")).outcome).toBe("recorded");
     const r = await s.asBen("Her count was 47 last week");
-    expect(r).toMatchObject({ outcome: "noted", said: "Saved as your note." });
+    expect(r).toMatchObject({ outcome: "noted", said: "Saved as your note: “Her count was 47 last week”." });
     expect(await s.values()).toEqual([45]);
     expect(await s.notes()).toEqual(["Her count was 47 last week"]);
   });
@@ -350,7 +356,7 @@ describe("a reply to a message with several figures", () => {
     const p = s.positions;
     const r = await s.reply(`${p.revenue}: 45\r\nTwo deals moved.\r\n${p.costs}: 7\r\n${p.visits}: 3`);
     expect(r.outcome).toBe("recorded");
-    expect(r.said).toContain("Note: “Two deals moved.”");
+    expect(r.said).toContain("Your note was saved: “Two deals moved.”");
     expect(r.said).toContain(`${p.visits}. Not recorded: Visits takes values only on the form.`);
     expect(r.said).toContain(`Still open: ${p.leads}. Leads`);
     expect([await s.values(0), await s.values(1), await s.values(2)]).toEqual([[45], [7], []]);
@@ -489,5 +495,103 @@ describe("a number the first reply does not clearly give", () => {
     expect(await s.offers()).toEqual([]);
     expect((await s.reply("yes")).said).toContain("find a number");
     expect(await s.values()).toEqual([]);
+  });
+});
+
+describe("replies that are not a firm number", () => {
+  it("names the Metric and Period in the answer's subject and words", async () => {
+    const s = await setup();
+    const r = await s.reply("45");
+    expect(r.named).toEqual([{ about: expect.stringMatching(/^Revenue, \w+ \d{4}$/), subject: expect.stringMatching(/^Recorded: Revenue, \w+ \d{4}$/) }]);
+  });
+
+  it("asks before a correction in words replaces the value, saving no note", async () => {
+    const s = await setup();
+    await s.reply("45");
+    const asked = await s.reply("Oh sorry, correction: it's 47, not 45.");
+    expect(asked.said).toBe("Nothing was changed yet. Your value is still 45. To change it to 47, reply yes.");
+    expect(await s.values()).toEqual([45]);
+    expect(await s.notes()).toEqual([]);
+    await s.reply("Yes, that's right.");
+    expect(await s.values()).toEqual([47]);
+  });
+
+  it("takes a mailed yes only for the offer of the mail it answers", async () => {
+    const s = await setup();
+    await s.reply("45");
+    const older = (await s.reply("correction: it's 47, not 45.")).tags[0];
+    const newer = (await s.reply("correction: it's 48, not 45.")).tags[0];
+    expect(older).toMatch(/^[0-9a-f]{10}$/);
+    expect(newer).not.toBe(older);
+    expect((await s.reply("yes", older)).said).toBe("Nothing was changed: that offer is out of date. To give a value, send the number alone.");
+    expect(await s.values()).toEqual([45]);
+    expect(await s.offers()).toHaveLength(1);
+    expect((await s.reply("yes", null)).outcome).toBe("refused");
+    await s.reply("yes", newer);
+    expect(await s.values()).toEqual([48]);
+  });
+
+  it("shows the very number a yes records, however many decimals the Metric writes", async () => {
+    const s = await setup();
+    await db().from("metrics").update({ decimals: 0 }).eq("id", s.m.id);
+    expect((await s.reply("circa 50.5, I'll only know Friday")).said).toContain("Did you mean 50.5?");
+    await s.reply("yes");
+    expect(await s.values()).toEqual([50.5]);
+  });
+
+  it("names the one figure of a Combined Prompt that an offer is about", async () => {
+    const s = await several();
+    const n = s.positions.costs;
+    await s.reply(`${s.positions.revenue}: 45\r\n${n}: 7`);
+    const r = await s.reply(`${n}: correction: it's 8, not 7.`);
+    expect(r.answers[0]!.subject).toMatch(/: Costs, \w+ \d{4}$/);
+    expect(r.said).toContain(`${n}. Costs`);
+    expect(r.said).not.toContain("Revenue");
+  });
+
+  it("answers a question without saving it or replacing the note", async () => {
+    const s = await setup();
+    await s.reply("45\nTwo deals moved.");
+    const r = await s.reply("What was it last month?");
+    expect(r.said).toContain("I can’t answer questions here");
+    expect(await s.notes()).toEqual(["Two deals moved."]);
+  });
+
+  it("records a hedged number only after a yes", async () => {
+    const s = await setup();
+    expect((await s.reply("circa 50, I'll only know Friday")).said).toBe("Nothing was recorded. Did you mean 50? Reply yes, or send the number alone.");
+    expect(await s.values()).toEqual([]);
+    await s.reply("yes");
+    expect(await s.values()).toEqual([50]);
+  });
+});
+
+describe("a reply after the Token is revoked", () => {
+  it("is told nothing of the Metric, in subject or body", async () => {
+    const s = await setup();
+    await db().from("tokens").delete().eq("metric_id", s.m.id);
+    for (const text of ["45", "What was it last month?", "it's 47, not 45"]) {
+      const r = await s.reply(text);
+      expect(r.answers.length).toBeGreaterThan(0);
+      expect(JSON.stringify([r.answers, r.named])).not.toContain("Revenue");
+    }
+    expect((await s.reply("What was it last month?")).answers).toEqual([{ subject: "Your question", text: "Nothing was saved or changed. This request is no longer yours.", invites: false }]);
+    expect(await s.values()).toEqual([]);
+  });
+});
+
+describe("a reply after one of two Tokens is revoked", () => {
+  it("records nothing and names neither Metric", async () => {
+    const s = await setup();
+    const other = await s.w.metric(s.sara, { name: "Headcount", sources: ["web_form", "mail"] });
+    await s.w.token(other.id, s.ann);
+    await db().from("tokens").delete().eq("metric_id", s.m.id);
+    for (const text of ["45", "about 45", "45 and 46", "What was it?"]) {
+      const r = await s.reply(text);
+      expect(r.answers.length).toBeGreaterThan(0);
+      expect(JSON.stringify([r.answers, r.named])).not.toMatch(/Revenue|Headcount/);
+    }
+    expect(await s.values()).toEqual([]);
+    expect((await valuesOf(other.id)).length).toBe(0);
   });
 });

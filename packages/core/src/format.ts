@@ -37,6 +37,14 @@ export function formatValue(m: ValueUnit, v: number | null | undefined, style: N
   return writeNumber(v, m.decimals, style, { unit: m.unit, side: m.unit_position });
 }
 
+/** A value as formatValue writes it, but never rounded: a confirmation shows the very number that is stored, also
+ * where the Metric's decimals would cut it. */
+export function formatExact(m: ValueUnit, v: number, style: NumberStyle): string {
+  // Ten places take out what binary arithmetic adds to a sum.
+  const own = Number.isFinite(v) ? (String(Number(v.toFixed(10))).split(".")[1] ?? "").length : 0;
+  return formatValue({ ...m, decimals: Math.max(m.decimals, Math.min(10, own)) }, v, style);
+}
+
 /** A value shortened for tight spaces such as chart labels: from 10,000 on as k, M or bn (billions), with one decimal
  * below 100 ("12.3k", "126k €", "$1.2M", "1.1bn €"), never "1000k" or "1000M"; below 10,000 as `formatValue` writes it. */
 export function compactValue(m: ValueUnit, v: number, style: NumberStyle): string {

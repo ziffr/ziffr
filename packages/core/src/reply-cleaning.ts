@@ -10,7 +10,7 @@ const INVISIBLE = /[\u200b\u200e\u200f\u2060\ufeff]/g;
 /** Direction overrides and isolates: next to a digit they make a sender see another number than the one the text holds ("\u202e21" shows as 12). */
 const DIRECTION = /[\u202a-\u202e\u2066-\u2069]/;
 /** Ziffr's own words that a reply never holds: a Prompt, a refusal, a reply address. Text below a quote that has them is the quote, not a reply. */
-const OWN_WORDS = /for example 12\.5|What was .{1,200} for |Reply with just the number|what is below adds up to|nothing is in from below yet|reply\+[A-Za-z0-9_-]{32}/i;
+const OWN_WORDS = /for example 12[.,]5|What was .{1,200} for |Reply with just the number|Nothing was changed(?: yet)?[.:]|Nothing was (?:recorded[.:]|saved or changed)|Did you mean .{1,80}\? Reply yes|, reply yes\.|send the number alone\.|Saved as your note[.,:]|(?:Added to the|Proposed as a Correction in the) Thread: “|I can[’']t answer questions here|that offer is out of date|what is below adds up to|nothing is in from below yet|reply\+[A-Za-z0-9_-]{32}/i;
 
 /** Whether a line opens a signature or says where the quoted message begins. */
 function endsTheReply(line: string, next: string[]): boolean {
@@ -175,10 +175,49 @@ export type ReplyNote = { text: string; cut: boolean };
 // demo-text.ts; the zero-width non-joiner and joiner (U+200C, U+200D) stay, since words and emoji need them.
 const HIDDEN = /(?!\n)[\p{Cc}\u00ad\u061c\u115f\u1160\u180e\u200b\u200e\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\u2800\u3164\ufeff\uffa0\u{e0000}-\u{e007f}]/gu;
 
-/** A reply's lines as a note: hidden characters removed (a tab becomes a space), trimmed, cut at NOTE_CHARS
+// What a mail program or a company adds under a message, in the reply languages (en, de, fr, es, it, nl). Each pattern
+// is anchored at the start of a line, so a sentence of the person's own that merely mentions such a word stays a note.
+const FOOTERS: readonly RegExp[] = [
+  // A ruler: a line of underscores, dashes or the like, as Outlook draws above the quoted message.
+  /^[_\-=*~–—─━ ]{3,}$/,
+  // Legal disclaimers.
+  /^(confidentiality (notice|warning)|disclaimer|vertraulichkeitshinweis|avis de confidentialité|aviso de confidencialidad|aviso legal|avviso di riservatezza|vertrouwelijkheid)\s*(:|$)/,
+  /^(this|the) (e-?mail|message|communication|transmission)\b.{0,160}\b(confidential|privileged|intended (only|solely|for))/,
+  /^(the )?information (contained )?in this (e-?mail|message|communication)\b/,
+  /^(diese|die) (e-?mail|nachricht|mail)\b.{0,160}\b(vertraulich|ausschlie(ß|ss)lich|bestimmt)/,
+  /^der inhalt dieser (e-?mail|nachricht)\b/,
+  /^(ce|cet|le) (message|courriel|e-?mail|mail)\b.{0,160}(confidentiel|destiné)/,
+  /^(este|el) (mensaje|correo|e-?mail)\b.{0,160}(confidencial|dirigid|destinad)/,
+  /^(questo|il presente|la presente) (messaggio|e-?mail|comunicazione)\b.{0,160}(riservat|confidenzial|destinat)/,
+  /^(dit|deze) (e-?mail|bericht|e-?mailbericht)\b.{0,160}(vertrouwelijk|bestemd)/,
+  // Imprint lines: register, VAT and the people who run the company.
+  /^(registered (no|number|office|in [a-z]+)|company (registration )?(no|number|reg))\b.{0,80}(\d|:)/,
+  /^(vat|ust\.?-?id(\.?-?nr)?|umsatzsteuer-?id\S*|tva|iva|p\. ?iva|partita iva|cif|btw|siren|siret|rcs|kvk)\.?( (no|number|reg|nr|id|intracom\S*))?\.?\s*(:\s*)?[a-z]{0,3}[ -]?\d[\d .-]{6,}/,
+  /^(geschäftsführer(in)?|geschäftsführung|vorstand|aufsichtsrat(svorsitzende[r]?)?|sitz der gesellschaft|handelsregister|registergericht|managing directors?|directors?|gérant|administrateur|amministratore( delegato)?|administrador|bestuurders?)\s*:/,
+  /^(amtsgericht\b.{0,60})?hr ?[ab] ?\d{2,}/,
+  /^amtsgericht\b.{0,60}\bhr ?[ab]\b/,
+  // Environment lines.
+  /^(please )?(consider|think (of|about)) the environment\b|^(please )?think before (you )?print/,
+  /^(bitte )?(denken sie|denk) an die umwelt\b|^bitte prüfen sie.{0,80}(ausdrucken|umwelt)/,
+  /^(pensez à l['’]environnement|merci de penser à l['’]environnement|piensa en el medio ambiente|antes de imprimir|prima di stampare|rispetta l['’]ambiente|denk aan het milieu|denk aan het (milieu|klimaat) voor)/,
+];
+
+// Where the footer under a reply's words begins. A long sentence is often wrapped, so a line is read with the two after it.
+function footerAt(lines: readonly string[]): number {
+  const plain = lines.map((l) => l.normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim().replace(/^[^\p{L}\p{N}_\-=*~–—─━]+/u, ""));
+  return plain.findIndex((line, i) => {
+    if (!line) return false;
+    const read = [line, plain[i + 1], plain[i + 2]].filter(Boolean).join(" ").slice(0, 400);
+    return FOOTERS.some((f, n) => f.test(n === 0 ? line : read));
+  });
+}
+
+/** A reply's lines as a note: the footer under them (disclaimer, imprint, ruler) left out, hidden characters removed (a tab becomes a space), trimmed, cut at NOTE_CHARS
  * characters; null when nothing is left. */
 export function noteFrom(lines: readonly string[]): ReplyNote | null {
-  const all = [...lines.join("\n").replace(/\t/g, " ").replace(HIDDEN, "").trim()];
+  const split = lines.join("\n").split("\n");
+  const end = footerAt(split);
+  const all = [...(end < 0 ? split : split.slice(0, end)).join("\n").replace(/\t/g, " ").replace(HIDDEN, "").trim()];
   if (!all.length) return null;
   const cut = all.length > NOTE_CHARS;
   return { text: all.slice(0, NOTE_CHARS).join("").trimEnd(), cut };

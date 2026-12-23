@@ -26,7 +26,7 @@ import { isPracticeOrShowcase } from "./practice";
 import { takeUnaskedEmail } from "./mail-capture";
 import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
 import { oneSender, unquoted } from "./mail-sender";
-import { confirmedMailServerName, mailboxTokens } from "./mailbox";
+import { confirmedMailServerName, mailboxTokens, offerTagIn, replyPart } from "./mailbox";
 import type { Settings } from "./settings-in-effect";
 import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
 
@@ -50,6 +50,8 @@ export const INBOUND_TOTAL = 1000;
  * whether it was written by a machine (an out-of-office reply), which is never taken, and whether the receiving
  * provider vouched for the sender (see senderVerified) of a message that names one (see oneSender). */
 export type InboundEmail = { tokens: string[]; from: string | null; text: string; messageId: string | null; automatic: boolean; verified: boolean;
+  /** The offer mark of the reply address it was sent to (reply-offers.ts), or null for an address without one. */
+  offerTag?: string | null;
   /** The named provider said, in its own topmost Authentication-Results, that DMARC failed for the sender's domain: a positive sign of forgery (see senderFailed). */
   failed?: boolean;
   /** Counts and names of the message's parts, no words (reply-facts.ts): written to the intake log when the reply is refused. */
@@ -138,8 +140,9 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   // The token's letters keep their case (it is base64url); only the domain is compared without it.
   // Read from the Mailbox (spec 0083), the token is the text after the last plus of the mailbox's own address.
   const tokens = mailboxAddress ? mailboxTokens(recipients, mailboxAddress) : [...new Set(recipients.flatMap((r) => {
-    const m = /^reply\+([A-Za-z0-9_-]{32})@([^@\s]+)$/.exec(r.trim());
-    return m && m[2].toLowerCase() === domain ? [m[1]] : [];
+    const m = /^reply\+([^@\s]+)@([^@\s]+)$/.exec(r.trim());
+    const held = m && m[2].toLowerCase() === domain ? replyPart(m[1]) : null;
+    return held ? [held.token] : [];
   }))];
   const from = email.from && "address" in email.from && isAddress(email.from.address?.toLowerCase()) ? email.from.address!.toLowerCase() : null;
   const header = (name: string) => email.headers.find((h) => h.key === name)?.value?.toLowerCase() ?? "";
@@ -158,7 +161,7 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   const failed = !verified && senderFailed(parts, from, authserv);
   // A message to a Quick add address is parsed again, its own way.
   const unasked = readUnaskedMail(email, domain) && readUnaskedMail(await PostalMime.parse(raw, CAPTURE_PARSE), domain);
-  return { tokens, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed, facts, ...(unasked ? { unasked } : {}) };
+  return { tokens, offerTag: tokens[0] ? offerTagIn(recipients, tokens[0]) : null, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed, facts, ...(unasked ? { unasked } : {}) };
 }
 
 /** Whether one more message may be counted against this key this hour, and counts it if so. A database that does not
@@ -232,9 +235,11 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   if (error?.code === "23505") return "duplicate";
   if (error || !claim) throw new Error("The email could not be recorded.");
   // An answer that asks for a further reply carries the same reply address; every other one needs none.
-  const say = (subject: string, text: string, link?: string, how?: { invites?: boolean }) => answer(d.workspace_id, address, subject, text, { link, replyToken: how?.invites ? token : undefined }, effects.transport);
+  // An answer that makes an offer marks the address with it, so that a "yes" to an older answer takes nothing else.
+  const say = (subject: string, text: string, link?: string, how?: { invites?: boolean; offerTag?: string }) => answer(d.workspace_id, address, subject, text, { link, replyToken: how?.invites ? (how.offerTag ? `${token}.${how.offerTag}` : token) : undefined }, effects.transport);
+  const offerTag = email.offerTag ?? null;
   if (email.verified) {
-    const outcome = await routeReply(d, email.text, { source: "mail", sender: address, answer: say }, effects.submission);
+    const outcome = await routeReply(d, email.text, { source: "mail", sender: address, offerTag, answer: say }, effects.submission);
     await db().from("inbound_emails").update({ outcome }).eq("id", claim.id);
     // A refused reply leaves the facts of its make-up (no words), so the cause shows without reading what was written.
     if (outcome === "refused" && email.facts) await noteFacts(d.workspace_id, address, email.facts);
@@ -243,7 +248,7 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   // Nobody vouched for the sender, who may be a forger holding a forwarded copy: the person is emailed only the
   // confirmation link of a reply that would change something, never a refusal, so nothing a forger sends can fill their
   // inbox with those; and only a held reply counts, to a limit of its own, against the Delivery's replies.
-  const outcome = await holdReply(d, email.text, address, async () => {}, effects.heldReplyId);
+  const outcome = await holdReply(d, email.text, address, async () => {}, effects.heldReplyId, offerTag);
   await db().from("inbound_emails").update({ outcome: outcome === "held" ? "held" : "unverified" }).eq("id", claim.id);
   return outcome;
 }

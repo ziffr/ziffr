@@ -550,7 +550,7 @@ The question never says why it is asked.
 
 | Where the number came from | Where the question stands | How you answer |
 | --- | --- | --- |
-| A reply by email | At the end of the "Recorded" email | Reply with a few words. Ziffr sends nothing back unless it has something to tell you. Where Ziffr cannot receive replies, it does not ask |
+| A reply by email | At the end of the "Recorded" email | Reply with a few words. Ziffr confirms with a short email that quotes your note. Where Ziffr cannot receive replies, it does not ask |
 | A reply that has to be confirmed first | On the confirmation page, with a field above **Confirm** | Type into the field, then **Confirm** |
 | Slack | At the end of the answer in the thread, with **Add a note** and **No note** | Reply in the thread, or use the window **Add a note** opens |
 | Telegram | At the end of the confirmation, which opens your reply box | Reply to it, or to the request |
@@ -1076,10 +1076,10 @@ Reply to the email, in the thread of the Slack message, or to the Telegram messa
 | --- | --- |
 | A number alone ("47", "47 €", "October: 47", "1: 47", "Correction: 47"), or a Breakdown | Records it as a new value, by the Metric's **In-period Aggregation**. Lines under it are its note |
 | "thanks", "no" or "-" alone | Saves nothing |
-| Anything else, also words with numbers in them ("actually 47") | Saves it as your note; your value stays. A second note takes the place of the first. By email, Ziffr answers only when it has something to tell you |
+| Anything else, also words with numbers in them ("actually 47") | Saves it as your note; your value stays. A second note takes the place of the first. Ziffr confirms it and quotes your note: "Saved as your note: “…”." By email the answer also names the Metric and period |
 | Words that could mean several of the numbers | Saves nothing and asks which: put its number in front, such as "2: late order" |
 
-**The offer.** When such a note holds exactly one other number, Ziffr cannot know whether it corrects the value or explains it, so it asks: "Saved as your note. Your value is still 45. To change it to 47, reply yes." Reply **yes** (or "ja", and the like in your Workspace's Answer Languages) in the same place as your next reply, and 47 is recorded with your words as its note. Where the Metric adds values up or keeps both, the words say "to add 47" or "to record 47 as well"; in a locked period, "to propose 47 as a correction". Where a second value is refused there is no offer, and with several numbers Ziffr says "To change the value, send the number alone." The offer ends with any other reply, when the value is changed some other way, or when the note is removed. "ok" and "thanks" are not a yes, and a yes never approves anything.
+**The offer.** When such a note holds exactly one other number, Ziffr cannot know whether it corrects the value or explains it, so it asks: "Saved as your note: “actually 47, one order came in late.” Your value is still 45. To change it to 47, reply yes." Reply **yes** (or "ja", and the like in your Workspace's Answer Languages) in the same place as your next reply, and 47 is recorded with your words as its note. Where the Metric adds values up or keeps both, the words say "to add 47" or "to record 47 as well"; in a locked period, "to propose 47 as a correction". Where a second value is refused there is no offer, and with several numbers Ziffr says "To change the value, send the number alone." The offer ends with any other reply, when the value is changed some other way, or when the note is removed. "ok" and "thanks" are not a yes, and a yes never approves anything.
 
 **A reply from another address.** If an email reply to a question or task comes from an address other than the one Ziffr wrote to, nothing is recorded. The question or task then says, to the person asked and to whoever asked, "A reply came by email from another address and was not recorded" (the person asked sees their own address there; nobody else's address is shown). Ziffr also emails the address it wrote to, once a day at most for each message, with the subject "Your reply was not recorded" and a link to answer in Ziffr. It never writes to the address the reply came from, and never repeats what the reply said.
 

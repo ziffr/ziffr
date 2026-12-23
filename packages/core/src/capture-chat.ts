@@ -22,7 +22,7 @@ import { takeCaptureTurn } from "./capture-limit";
 import { languageOf } from "./chat-router";
 import { chatWish, howToSay } from "./chat-say";
 import { captureAnswer } from "./capture-words";
-import { formatValue } from "./format";
+import { formatExact } from "./format";
 import { finishKeptMessage } from "./kept-message-finish";
 import { claimKeptMessage, discardKeptMessage, listKeptMessages, type KeptMessage } from "./kept-messages";
 import { acceptMetricOffer, metricOffer, NO_LONGER_OFFERED } from "./metric-offer";
@@ -116,7 +116,7 @@ export async function captureReplies(actor: Actor, message: string, parts: Captu
   const bySlug = new Map(metrics.map((m) => [m.slug, m]));
   const format = (slug: string, value: number) => {
     const m = bySlug.get(slug);
-    return m ? formatValue(m, value, style) : String(value);
+    return m ? formatExact(m, value, style) : String(value);
   };
   // Where the words were not taken, the answer ends with the exact message to send (chat-say.ts).
   const stuck = (p: CapturedPart) => p.kind === "no_match" || p.kind === "unclear" || p.kind === "which_value" || (p.kind === "which_period" && !p.choices.length);
@@ -184,7 +184,7 @@ export async function pressUndo(actor: Actor, chat: CaptureChat, press: Extract<
     const result = await undoValue(actor, { metric: metric.slug, period, recording }, { type: chat });
     const style = await numberStyleOf(actor.workspaceId);
     const when = periodStart(period, metric.period, JANUARY) === period ? periodLabel(period, metric.period, JANUARY) : period;
-    const now = result.empty || result.value === null || result.value === undefined ? "has no value" : `holds ${formatValue(metric, result.value, style)}`;
+    const now = result.empty || result.value === null || result.value === undefined ? "has no value" : `holds ${formatExact(metric, result.value, style)}`;
     return { outcome: "undone", said: `Undone: ${metric.name}, ${when} ${now} again.` };
   } catch (error) {
     if (!(error instanceof Refused)) console.error(`Undo from ${chat}:`, error);

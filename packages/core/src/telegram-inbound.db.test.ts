@@ -58,7 +58,7 @@ describe("answers by Telegram", () => {
     const d = await latest(w.id, ann);
     expect(await receiveTelegramUpdate(text(user, "42", d.telegram_message_id))).toBe("recorded");
     expect(await receiveTelegramUpdate(text(user, "actually 43", d.telegram_message_id))).toBe("noted");
-    expect(lastSaid()).toBe("Saved as your note. Your value is still 42. To change it to 43, reply yes.");
+    expect(lastSaid()).toBe("Saved as your note: “actually 43”. Your value is still 42. To change it to 43, reply yes.");
     const [offer] = await rowsOf("reply_offers", { delivery_id: d.id });
     const answer = Number(offer!.answer_message_id);
     expect(answer).toBeGreaterThan(0);

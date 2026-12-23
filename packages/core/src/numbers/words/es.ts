@@ -50,11 +50,13 @@ export const es: AnswerWords = {
     // "12 de noviembre de 2026".
     dateWords: ["de"],
     reply: {
-      yes: ["sí", "si", "sí por favor", "sí, por favor"],
+      yes: ["sí", "si", "sí por favor", "sí, por favor", "correcto", "sí, correcto", "sí, es correcto", "así es", "vale", "sí, vale"],
       no: ["no", "no gracias", "no, gracias", "gracias", "muchas gracias"],
       greetings: ["hola", "buenos días", "buenas tardes", "buenas noches", "estimado", "estimada", "querido", "querida"],
       closings: ["saludos", "un saludo", "un cordial saludo", "atentamente", "un abrazo", "gracias", "muchas gracias"],
       sentFrom: ["enviado desde mi …"],
+      hedge: ["aproximadamente", "alrededor de", "más o menos", "unos", "cerca de", "quizás", "quizá", "tal vez", "creo", "no estoy seguro", "dice", "dijo", "según"],
+      polite: ["perdón por el retraso", "perdón", "gracias", "un saludo"],
       filler: ["aproximadamente", "unos", "cerca de", "ahora", "en total", "total", "gracias", "ok"],
       gives: ["son", "es", "estamos en", "dice", "tenemos"],
       is: ["es", "son", "era"],

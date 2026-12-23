@@ -35,6 +35,10 @@ describe("stripHtml", () => {
 });
 
 describe("newText", () => {
+  it.each(["Nothing was changed yet. Your value is still 45. To change it to 47, reply yes.", "Nothing was recorded. Did you mean 50? Reply yes, or send the number alone.", "Nothing was changed: that offer is out of date. To give a value, send the number alone."])("takes nothing from an unmarked quote of %j", (quote) => {
+    expect(newText(`yes\n\n${quote}`)).toBe("");
+  });
+
   it.each([
     ["12\r\n\r\nOn Tue, 3 Nov 2026, Ziffr <z@x> wrote:\r\n> 7", "12"],
     ["12\nOn Tue Ziffr wrote :  \nold", "12"],
@@ -203,5 +207,33 @@ describe("a note's hidden characters", () => {
     expect(noteFrom([`de${space}als`])?.text).toBe("deals");
     const joined = `a${String.fromCodePoint(0x200c)}b${String.fromCodePoint(0x200d)}c`;
     expect(noteFrom([joined])?.text).toBe(joined);
+  });
+});
+
+describe("a footer under a reply", () => {
+  it.each([
+    "This email and any attachments are confidential. See section 4.2 of our terms. Registered No. 1234567, VAT 812345678.",
+    "This message and its attachments\nare strictly confidential.",
+    "Diese E-Mail enthält vertrauliche Informationen.",
+    "Ce message et ses pièces jointes sont confidentiels.",
+    "Este mensaje es confidencial.",
+    "Questo messaggio è riservato.",
+    "Dit e-mailbericht is vertrouwelijk.",
+    "Registered in England and Wales No. 1234567",
+    "VAT 812345678",
+    "USt-IdNr. DE812345678",
+    "Geschäftsführer: Max Muster",
+    "Amtsgericht München HRB 98765",
+    "Managing Director: Jo Doe",
+    "Please consider the environment before printing this email.",
+    "Bitte denken Sie an die Umwelt, bevor Sie diese E-Mail ausdrucken.",
+    "________________________________",
+    "----------",
+  ])("is no note: %j, and the note above it stays", (footer) => {
+    expect(noteFrom(footer.split("\n"))).toBeNull();
+    expect(noteFrom(["Two deals slipped.", "", ...footer.split("\n")])).toEqual({ text: "Two deals slipped.", cut: false });
+  });
+  it.each(["VAT rose, so costs did too.", "Managing directors signed off late.", "This email list grew by 40.", "Die Nachricht vom Kunden kam spät."])("leaves a note that only mentions such words: %j", (note) => {
+    expect(noteFrom([note])).toEqual({ text: note, cut: false });
   });
 });
