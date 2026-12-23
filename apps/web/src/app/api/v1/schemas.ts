@@ -85,7 +85,7 @@ export const MetricDetail = MetricDescription.extend({
   next_due: z.object({
     date: z.string().describe("The Due Date, YYYY-MM-DD, in the workspace's calendar."),
     period: z.string().describe("The first day of the period the value is for, YYYY-MM-DD."),
-  }).nullable().describe("The next day a value is due: the Due Date of the period the Workflow asks for now while that is today or later, else of the next one. null without a Workflow, and for a Derived or Archived Metric."),
+  }).nullable().describe("The next day a value is due: the first Due Date from today of a period that has no value and ended after the Metric existed, or was asked for. null without a Workflow, and for a Derived or Archived Metric."),
 });
 
 /** One page of a list; `next` is the cursor for the following page, null on the last. */
@@ -1084,6 +1084,7 @@ export const ApiWorkflowDetail = z.object({
   metrics: z.number().int().describe("How many Metrics use it."),
   used_by: z.array(z.object({ slug: z.string(), name: z.string() })).describe("The Metrics of those that use it which the key's creator sees, at most 50: a change to the Workflow applies to all of them, to the ones they do not see too."),
   updated_at: z.string(),
+  due_note: z.string().optional().describe("Only in the answer to a change: the default Due Date moved so that it stays after the first ask, or the Due Date you set can fall before it."),
 });
 
 /** POST /workflows takes this. */
