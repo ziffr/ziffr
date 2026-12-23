@@ -363,3 +363,36 @@ describe("viaWords", () => {
     expect(viaWords([])).toBe("");
   });
 });
+
+describe("the edges of an axis and its labels", () => {
+  it("pads the domain by 8 % of the span where it cannot count ticks", () => {
+    expect(niceAxis(10, 110, 1e9)).toEqual({ domain: [2, 118], ticks: [], step: 0 });
+  });
+  it("still draws the most ticks it may", () => {
+    expect(niceAxis(0, 100, 51).ticks).toHaveLength(MAX_AXIS_TICKS + 1);
+  });
+  it("counts an axis of one step", () => {
+    expect(niceAxis(0, 10, 2).ticks).toEqual([0, 10]);
+  });
+  it("writes no change as a dash, also without a sign", () => {
+    expect(formatChange(null, "1,234.5", { signed: false })).toBe("–");
+  });
+  it("shortens from exactly 10,000 and writes millions from exactly a million", () => {
+    const m: ValueUnit = { unit: "", unit_position: "after", decimals: 0 };
+    expect(axisLabels(m, [0, 10_000], 10_000, "1,234.5")).toEqual(["0", "10k"]);
+    expect(axisLabels(m, [0, 1_000_000], 1_000_000, "1,234.5")).toEqual(["0", "1M"]);
+    expect(compactValue(m, Number.POSITIVE_INFINITY, "1,234.5")).toBe("–");
+  });
+});
+
+describe("how a Polarity and Sources are named", () => {
+  it("says them in words", async () => {
+    // Loaded afresh, as the SOURCE_LABEL test above, so that the constants count as covered by this test.
+    vi.resetModules();
+    const fresh = await import("./format");
+    expect(fresh.MINUS).toBe("\u2212");
+    expect(fresh.POLARITY_LABEL).toEqual({ higher: "Higher is better", lower: "Lower is better", target: "Closer to target is better" });
+    expect(fresh.viaWords([])).toBe("");
+    expect(fresh.viaWords(["slack", "mail"])).toBe(", via Slack or Mail");
+  });
+});
