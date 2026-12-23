@@ -25,6 +25,7 @@
 // Ending an Offer: withdrawn_at, final (the database refuses to change a withdrawn Offer). `withdrawOffer` does it by hand.
 // `endLostOffers` ends the Offers D3 no longer serves (their maker lost the right or the sight, or was erased): the read function
 // already refuses to serve them, so this only makes the record say so, at the next read of the list and at hand-over.
+import { HELD_REFUSED, holdOf } from "./held-sending";
 import { visibleMetricIds, visibleMetricIdsStrict } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { recordAudit, sealedAuditRowIn } from "./audit-log";
@@ -172,6 +173,8 @@ export async function listOfferTargets(actor: Actor, metricId: number): Promise<
  * in one answer for every reason of the target, a Workspace that is not an ordinary, accepting one of the same Organisation. */
 export async function makeOffer(actor: Actor, input: { metricId: unknown; targetWorkspaceId: unknown }): Promise<{ status: "made" | "already"; offerId: string }> {
   refuseInDemo(actor);
+  // An Offer is a share outside the Workspace (spec 0136).
+  if ((await holdOf(actor.workspaceId)).on) throw new Error(HELD_REFUSED);
   const { metric } = await offerable(actor, input?.metricId);
   const targetId = input?.targetWorkspaceId;
   if (typeof targetId !== "string" || !UUID.test(targetId)) throw new Error(NO_TARGET);

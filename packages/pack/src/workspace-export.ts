@@ -134,7 +134,7 @@ type Counts = Record<Exclude<Counted, (typeof WORKSPACE_EXPORT_OPTIONAL_COUNTS)[
 // The records, as TypeScript sees them.
 
 /** What the Workspace's Owner chose that travels in version 1. */
-export type WorkspaceExportSettings = { name: string; timeZone?: string; language?: string; yearStart?: number; attainmentMethod?: "ratio" | "distance"; /** The team's default Font Set, by its key. */ fontSet?: string; /** The Workspace's Stage label; left out, none. */ stage?: "build" | "test" | "live" };
+export type WorkspaceExportSettings = { name: string; timeZone?: string; language?: string; yearStart?: number; attainmentMethod?: "ratio" | "distance"; /** The team's default Font Set, by its key. */ fontSet?: string; /** The Workspace's Stage label; left out, none. */ stage?: "build" | "test" | "live"; /** The Workspace holds what goes out; left out, it does not. Testers are people and are not carried. */ holdSending?: boolean };
 /** The first line: what the file is. */
 export type HeaderRecord = { kind: "header"; format: (typeof WORKSPACE_EXPORT_FORMATS)[number]; ziffr: string; exportedAt: string; protection?: string; digest?: string; workspace: WorkspaceExportSettings };
 /** A Group: its name; its people name it on their own record. */
@@ -313,6 +313,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
         yearStart: { type: "integer", minimum: 1, maximum: 12, description: "The month the Workspace's year starts in (its Fiscal Year); left out, January." },
         attainmentMethod: { enum: ["ratio", "distance"], description: "How Attainment is computed in the Workspace." },
         fontSet: fontSetKey("The team's default Font Set"),
+        holdSending: { type: "boolean", description: "The Workspace holds what goes out. An import turns the hold on again, with no testers." },
         stage: { enum: ["build", "test", "live"], description: "The Workspace's Stage, a label only. A file with this field is read by a Ziffr that knows Stages." },
       }, ["name"], "The settings of the Workspace an Owner chose."),
     }, ["format", "ziffr", "exportedAt", "workspace"]),

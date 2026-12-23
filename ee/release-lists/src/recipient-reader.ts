@@ -7,6 +7,7 @@
 // (recipient-rules.ts), never a Metric, a Workspace, a draft or another Recipient; it may confirm a Release, once each, and
 // can never change anything else. What it may see is worked out from its rows at every request, so a revocation or an erasure
 // takes effect at once. Asking for a link answers the same whether or not the address is known.
+import { holdsBack } from "@ziffr/core/held-sending";
 import { randomUUID } from "node:crypto";
 import type { RecipientActor } from "@ziffr/core/actor";
 import { Forbidden, Refused } from "@ziffr/core/actor";
@@ -28,7 +29,11 @@ const state = (r: Row): RecipientRowState => ({ status: r.status, activatedAt: r
 export async function rowsOf(addressHash: string): Promise<Row[]> {
   const { data, error } = await db().from("release_list_recipients").select(COLUMNS).eq("exact_hash", addressHash).in("status", ["pending", "active", "revoked"]);
   if (error) throw new Error("The lists could not be read.");
-  return (data ?? []) as unknown as Row[];
+  // A Workspace that holds what goes out shows its Recipients nothing (spec 0136).
+  const rows = (data ?? []) as unknown as Row[];
+  const workspaces = [...new Set(rows.map((r) => r.workspace_id))];
+  const held = new Set((await Promise.all(workspaces.map(async (w) => ((await holdsBack(w, "release")) ? w : null)))).filter(Boolean));
+  return rows.filter((r) => !held.has(r.workspace_id));
 }
 
 /** What the address may see of each list it has rows for, by list. */

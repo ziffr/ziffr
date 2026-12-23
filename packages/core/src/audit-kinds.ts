@@ -200,6 +200,11 @@ export const AUDIT_KINDS = {
   "workspace.attainment_method_changed": "changed how the workspace computes Attainment",
   "workspace.quick_add_changed": "switched Quick add on or off",
   "workspace.stage_changed": "changed the Stage of the workspace",
+  "workspace.hold_on": "turned on Hold what goes out",
+  "workspace.hold_off": "turned off Hold what goes out",
+  "workspace.testers_changed": "changed the testers",
+  "workspace.made_up_filled": "filled in made-up values",
+  "workspace.made_up_removed": "removed made-up values",
   "workspace.assistants_act_after_yes_changed": "switched “Assistants act after a yes” on or off",
   // Offers (spec 0088): the source's log names the Metric and the target; the target's log names the Metric and the source,
   // which an Offered Metric shows its members anyway, and never the person who made it (another Workspace's member).

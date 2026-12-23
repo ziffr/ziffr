@@ -77,6 +77,8 @@ The same goes for `fontSet`, the key of a picked Font Set: on the header's `work
 
 The header's `workspace` may also name its `stage` (`build`, `test` or `live`), the Workspace's Stage, which is a label only. An import applies it where the new Workspace's plan has Promotion and leaves it out otherwise.
 
+The header's `workspace` may also carry `holdSending: true`: the Workspace held what goes out, and an import turns the hold on in the new Workspace. Testers are not carried. Made-up values are left out of the file.
+
 A `dashboard` may carry `metricSet`, the labels of the Metrics of its Metric Set in order, at most 50. It is written for the dashboard's owner and Editors, and names only Metrics that are in the file: Offered Metrics and Metrics the person cannot see stay out without a word. A file with this field is read by a Ziffr that knows Metric Sets.
 
 A writer lists `target` and `projection` records sorted by Metric label and then period, comparing labels by JavaScript code units (in SQL, `COLLATE "C"`), so “m10” comes before “m9”.
