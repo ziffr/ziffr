@@ -21,7 +21,7 @@ create table assistant_proposals (
   args text not null check (octet_length(args) <= 420000),
   -- A keyed hash of what was read back, keyed with the confirm id: at the confirm the facts are hashed again and compared.
   fingerprint text not null check (char_length(fingerprint) between 1 and 200),
-  state text not null default 'open' check (state in ('open', 'confirmed', 'held', 'done', 'stopped', 'failed', 'expired')),
+  state text not null default 'open' check (state in ('checking', 'open', 'confirmed', 'held', 'done', 'stopped', 'failed', 'expired')),
   -- Sealed like args: the first answer, given again to a repeated confirm.
   result text check (result is null or octet_length(result) <= 170000),
   created_at timestamptz not null default now(),
@@ -47,21 +47,37 @@ on conflict (table_name) do nothing;
 insert into person_references (table_name, column_name, treatment, erasing) values
   ('assistant_proposals', 'person_id', 'erased', 'row');
 
--- Makes a proposal: under a lock per person, so two connections cannot both take the last of the day; ends the open one of this
--- connection. Answers 'limit' when the person has made p_daily in the last 24 hours, else 'ok'.
+-- Takes one of the day's proposals BEFORE the change is checked, so refused attempts count too: under a lock per person, so two connections
+-- cannot both take the last one. The row is 'checking' and cannot be confirmed. Answers 'limit' when the person has made p_daily in the
+-- last 24 hours, else 'ok'.
 create function assistant_proposal_create(p_id uuid, p_code_hash text, p_person text, p_key bigint, p_connection uuid, p_workspace uuid,
-  p_kind text, p_args text, p_fingerprint text, p_daily integer) returns text
+  p_kind text, p_args text, p_daily integer) returns text
 language plpgsql security definer set search_path = public as $$
 begin
   perform pg_advisory_xact_lock(hashtext('assistant_proposal:' || p_person));
   if (select count(*) from assistant_proposals where person_id = p_person and created_at > now() - interval '24 hours') >= p_daily then
     return 'limit';
   end if;
-  update assistant_proposals set state = 'expired', decided_at = now()
-    where slot = coalesce(p_connection::text, 'key:' || p_key::text) and state = 'open';
-  insert into assistant_proposals (id, code_hash, person_id, access_key_id, connection_id, workspace_id, kind, args, fingerprint)
-    values (p_id, p_code_hash, p_person, p_key, p_connection, p_workspace, p_kind, p_args, p_fingerprint);
+  insert into assistant_proposals (id, code_hash, person_id, access_key_id, connection_id, workspace_id, kind, args, fingerprint, state)
+    values (p_id, p_code_hash, p_person, p_key, p_connection, p_workspace, p_kind, p_args, 'unchecked', 'checking');
   return 'ok';
+end $$;
+
+-- Opens a checked proposal: ends the open one of this connection, and any open one of this key (a key attached to a connection later has
+-- another slot). The ten minutes and the five seconds count from here, when the change is read back.
+create function assistant_proposal_open(p_id uuid, p_fingerprint text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare
+  r assistant_proposals%rowtype;
+begin
+  select * into r from assistant_proposals where id = p_id and state = 'checking';
+  if not found then return false; end if;
+  perform pg_advisory_xact_lock(hashtext('assistant_proposal:' || r.person_id));
+  update assistant_proposals set state = 'expired', decided_at = now()
+    where state = 'open' and (slot = r.slot or access_key_id = r.access_key_id);
+  update assistant_proposals set state = 'open', fingerprint = p_fingerprint, created_at = now(), expires_at = now() + interval '10 minutes'
+    where id = p_id and state = 'checking';
+  return found;
 end $$;
 
 -- Claims a proposal for one confirm, in one transaction: the row is locked, so of two confirms at once only one gets 'claimed'. A wrong id,
@@ -74,7 +90,7 @@ begin
   select * into r from assistant_proposals
     where code_hash = p_code_hash and person_id = p_person and access_key_id = p_key and (workspace_id is null or workspace_id = p_workspace)
     for update;
-  if not found then return jsonb_build_object('status', 'unknown'); end if;
+  if not found or r.state = 'checking' then return jsonb_build_object('status', 'unknown'); end if;
   if r.state = 'open' then
     if r.expires_at <= now() then
       update assistant_proposals set state = 'expired', decided_at = now() where id = r.id;
@@ -107,7 +123,7 @@ declare
   v_ended integer;
   v_deleted integer;
 begin
-  update assistant_proposals set state = 'expired', decided_at = now() where state = 'open' and expires_at <= now();
+  update assistant_proposals set state = 'expired', decided_at = now() where state in ('open', 'checking') and expires_at <= now();
   get diagnostics v_ended = row_count;
   update assistant_proposals set state = 'failed', decided_at = now() where state = 'confirmed' and decided_at <= now() - interval '1 hour';
   delete from assistant_proposals where created_at <= now() - interval '30 days';
@@ -131,11 +147,13 @@ end $$;
 revoke all on function seal_assistant_proposal(uuid, uuid, text, text, text, text) from public, anon, authenticated;
 grant execute on function seal_assistant_proposal(uuid, uuid, text, text, text, text) to service_role;
 
-revoke all on function assistant_proposal_create(uuid, text, text, bigint, uuid, uuid, text, text, text, integer) from public, anon, authenticated;
+revoke all on function assistant_proposal_create(uuid, text, text, bigint, uuid, uuid, text, text, integer) from public, anon, authenticated;
+revoke all on function assistant_proposal_open(uuid, text) from public, anon, authenticated;
 revoke all on function assistant_proposal_claim(text, text, bigint, uuid) from public, anon, authenticated;
 revoke all on function assistant_proposal_finish(uuid, text, text) from public, anon, authenticated;
 revoke all on function assistant_proposals_expire() from public, anon, authenticated;
-grant execute on function assistant_proposal_create(uuid, text, text, bigint, uuid, uuid, text, text, text, integer) to service_role;
+grant execute on function assistant_proposal_create(uuid, text, text, bigint, uuid, uuid, text, text, integer) to service_role;
+grant execute on function assistant_proposal_open(uuid, text) to service_role;
 grant execute on function assistant_proposal_claim(text, text, bigint, uuid) to service_role;
 grant execute on function assistant_proposal_finish(uuid, text, text) to service_role;
 grant execute on function assistant_proposals_expire() to service_role;

@@ -45,7 +45,7 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
 export const ASSISTANT_PROPOSAL_HANDLERS: Partial<Record<AssistantProposalKind, AssistantProposalHandler<never, unknown>>> = {};
 
 /** Why a proposal or a confirm was refused, for the assistant to act on. */
-export type AssistantProposalRefusal = "unknown" | "expired" | "too_soon" | "limit" | "changed" | "busy" | "too_large" | "failed";
+export type AssistantProposalRefusal = "unknown" | "expired" | "too_soon" | "limit" | "changed" | "busy" | "too_large" | "failed" | "unsure";
 
 /** A refusal of an Assistant Proposal, in words for the person. */
 export class AssistantProposalRefused extends Refused {
@@ -63,6 +63,8 @@ const WORDS = {
   busy: "This change is already being made.",
   too_large: "That is too much for one change.",
   failed: "That change could not be made.",
+  // The change was started: never say it was not made.
+  unsure: "It is not certain whether this was done. Check before proposing it again.",
 } as const;
 const refuse = (reason: AssistantProposalRefusal, message: string = WORDS[reason]) => new AssistantProposalRefused(reason, message);
 
@@ -113,33 +115,40 @@ async function asNow(actor: KeyActor): Promise<{ actor: KeyActor; keyId: number;
 export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
 
 /** Prepares one change: runs every check the change makes, stores the exact arguments and answers the id to confirm it with. The
- * id works once, for ten minutes, for this key, person and Workspace; a newer proposal of the same connection ends it. */
+ * id works once, for ten minutes, for this key, person and Workspace; a newer proposal of the same connection or key ends it. Every
+ * attempt counts towards the day's limit, also one the check refuses, so refusals cannot be used to probe without end. */
 export async function proposeChange<A>(actor: KeyActor, handler: AssistantProposalHandler<A, unknown>, args: A): Promise<AssistantProposal> {
   const now = await asNow(actor);
   const text = JSON.stringify(args ?? null);
   if (text.length > MAX_ASSISTANT_PROPOSAL_ARGS) throw refuse("too_large");
-  // What is stored is what is checked: a handler never sees anything that would not survive being written down.
-  const checked = await handler.check(now.actor, JSON.parse(text) as A);
   const id = randomBytes(16).toString("base64url");
   const at: Place = { id: randomUUID(), workspaceId: handler.newWorkspace ? null : now.actor.workspaceId };
+  // The day's limit is taken before the check runs.
   const { data, error } = await db().rpc("assistant_proposal_create", {
     p_id: at.id, p_code_hash: sha256(id), p_person: now.actor.personId, p_key: now.keyId, p_connection: now.connectionId, p_workspace: at.workspaceId,
-    p_kind: handler.kind, p_args: await seal(at, "args", text), p_fingerprint: fingerprintOf(id, checked.facts), p_daily: ASSISTANT_PROPOSALS_PER_DAY,
+    p_kind: handler.kind, p_args: await seal(at, "args", text), p_daily: ASSISTANT_PROPOSALS_PER_DAY,
   });
   if (error) throw new Error("The change could not be prepared.");
   if (data === "limit") throw refuse("limit");
+  // What is stored is what is checked: a handler never sees anything that would not survive being written down.
+  const checked = await handler.check(now.actor, JSON.parse(text) as A);
+  const opened = await db().rpc("assistant_proposal_open", { p_id: at.id, p_fingerprint: fingerprintOf(id, checked.facts) });
+  if (opened.error || opened.data !== true) throw new Error("The change could not be prepared.");
   await audit(creatorOf(now.actor), { kind: "assistant_proposal.proposed", details: { change: handler.kind }, accessKeyId: now.keyId });
   return { id, readBack: checked.readBack, facts: checked.facts, expiresAt: new Date(Date.now() + 10 * 60_000).toISOString() };
 }
 
 type Claimed = { id: string; workspace_id: string | null; kind: AssistantProposalKind; args: string; fingerprint: string; result: string | null };
 
-/** How a confirm ended: the handler's answer, the same again for a repeated confirm. */
-export type ConfirmedChange = { kind: AssistantProposalKind; result: unknown; repeated: boolean };
+/** How a confirm ended: the state, the handler's answer, and whether this is a repeated confirm. "held" and "stopped" are not "done". */
+export type ConfirmedChange = { kind: AssistantProposalKind; state: "done" | "held" | "stopped"; result: unknown; repeated: boolean };
+
+/** What is kept of a confirm that did not end well: the words for the person, and whether `run` had been entered. */
+type Kept = { refusal?: string; ran?: boolean };
 
 /** Confirms a proposal with nothing but its id: claims it in one transaction, checks everything again as the person is now and
  * runs it at most once. A repeated confirm answers the first result. Refused (and not to be tried again with this id) when a
- * check fails or what was read back has changed. */
+ * check fails or what was read back has changed ("failed": nothing ran), or when the run did not clearly finish ("unsure"). */
 export async function confirmAssistantProposal(actor: KeyActor, id: unknown, handlers = ASSISTANT_PROPOSAL_HANDLERS): Promise<ConfirmedChange> {
   // 128 bits in base64url: anything else is refused before the database is asked.
   if (typeof id !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(id)) throw refuse("unknown");
@@ -151,34 +160,59 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
   if (claim.status === "confirmed") throw refuse("busy");
   const row = claim.row!;
   const at: Place = { id: row.id, workspaceId: row.workspace_id };
+  // The answer of an earlier confirm; one that cannot be opened any more does not change how it ended.
+  const earlier = () => unseal(at, "result", row.result).catch(() => null);
   if (claim.status === "failed") {
-    const kept = (await unseal(at, "result", row.result)) as { refusal?: string } | null;
-    throw refuse("failed", kept?.refusal ?? WORDS.failed);
+    // Nothing kept: the clean-up gave up on it, or its end could not be sealed.
+    const kept = (await earlier()) as Kept | null;
+    if (!kept?.refusal || kept.ran) throw refuse("unsure", kept?.refusal ?? WORDS.unsure);
+    throw refuse("failed", kept.refusal);
   }
-  if (claim.status !== "claimed") return { kind: row.kind, result: await unseal(at, "result", row.result), repeated: true };
+  if (claim.status !== "claimed") return { kind: row.kind, state: claim.status as ConfirmedChange["state"], result: await earlier(), repeated: true };
 
+  // Never throws: a change that has run, or been refused, stays so even when how it ended cannot be sealed or written.
   const finish = async (state: "done" | "failed", answer: unknown) => {
-    const text = JSON.stringify(answer ?? null);
-    const stored = text.length > MAX_RESULT ? null : await seal(at, "result", text);
-    const { error: e } = await db().rpc("assistant_proposal_finish", { p_id: row.id, p_state: state, p_result: stored });
-    // The change has run or been refused already; the clean-up ends a row left as claimed, and it is never run again.
-    if (e) console.error("Assistant Proposals: how one ended could not be written.");
+    try {
+      let stored: string | null = null;
+      try {
+        const text = JSON.stringify(answer ?? null);
+        if (text.length <= MAX_RESULT) stored = await seal(at, "result", text);
+      } catch {
+        console.error("Assistant Proposals: the answer of one could not be sealed.");
+      }
+      // A row left as claimed is ended by the clean-up, and it is never run again.
+      const { error: e } = await db().rpc("assistant_proposal_finish", { p_id: row.id, p_state: state, p_result: stored });
+      if (e) throw e;
+    } catch {
+      console.error("Assistant Proposals: how one ended could not be written.");
+    }
   };
+  const record = (kind: "assistant_proposal.confirmed" | "assistant_proposal.failed", details: Record<string, string> = {}) =>
+    audit(creatorOf(now.actor), { kind, details: { change: row.kind, ...details }, accessKeyId: now.keyId });
 
   let result: unknown;
+  let ran = false;
   try {
+    // Recorded before anything runs, so a confirm is in the log however it ends.
+    await record("assistant_proposal.confirmed");
     const handler = handlers[row.kind] as AssistantProposalHandler<unknown, unknown> | undefined;
     if (!handler || handler.kind !== row.kind) throw refuse("failed");
     const args = await unseal(at, "args", row.args);
     const checked = await handler.check(now.actor, args);
     if (fingerprintOf(id, checked.facts) !== row.fingerprint) throw refuse("changed");
+    ran = true;
     result = await auditedAsActor(now.actor, () => handler.run(now.actor, args));
   } catch (e) {
-    // Only words written for the person are kept; an unexpected fault reads as a plain failure.
-    await finish("failed", { refusal: e instanceof Refused || e instanceof Forbidden ? e.message : WORDS.failed });
-    throw e;
+    // Only words written for the person are kept; an unexpected fault reads as a plain failure, or as not certain once started.
+    const words = e instanceof Refused || e instanceof Forbidden ? e.message : null;
+    const refusal = ran ? (words ? `${words} ${WORDS.unsure}` : WORDS.unsure) : (words ?? WORDS.failed);
+    await finish("failed", { refusal, ran } satisfies Kept);
+    await record("assistant_proposal.failed", { outcome: ran ? "unknown" : "refused" });
+    if (!ran) throw e;
+    const unsure = refuse("unsure", refusal);
+    unsure.cause = e;
+    throw unsure;
   }
   await finish("done", result);
-  await audit(creatorOf(now.actor), { kind: "assistant_proposal.confirmed", details: { change: row.kind }, accessKeyId: now.keyId });
-  return { kind: row.kind, result: result ?? null, repeated: false };
+  return { kind: row.kind, state: "done", result: result ?? null, repeated: false };
 }

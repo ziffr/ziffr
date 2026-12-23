@@ -2,9 +2,9 @@
 // by another key or person, two confirms at once, a changed fingerprint, rights lost before the confirm, the daily limit across two keys, and
 // what a web role can reach. With a stub handler: the real kinds of change come with later tickets.
 import { execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, Refused, type KeyActor } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { ASSISTANT_PROPOSALS_PER_DAY, MAX_ASSISTANT_PROPOSAL_ARGS, confirmAssistantProposal, proposeChange, type AssistantProposalHandler } from "./assistant-proposals";
@@ -14,8 +14,23 @@ import { reencryptionJob } from "./workspace-key-job";
 import { forgetWorkspaceKey, installationKeyWrapper, sealedVersion } from "./workspace-keys";
 import { auditRowsOf, workspace } from "./test/db-fixtures";
 
+/** Lets one test make the sealing of an answer fail. */
+const seals = vi.hoisted(() => ({ fail: false }));
+vi.mock("./sealed-columns", async (original) => {
+  const real = await original<typeof import("./sealed-columns")>();
+  const sealRow: typeof real.sealRow = async (table, workspaceId, row) => {
+    if (seals.fail && table === "assistant_proposals" && "result" in row) throw new Error("no key");
+    return real.sealRow(table, workspaceId, row);
+  };
+  return { ...real, sealRow };
+});
+
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => {
+  seals.fail = false;
+  vi.restoreAllMocks();
+  for (const c of cleanups.splice(0)) await c();
+});
 
 type Args = { to: string; address: string };
 const ARGS: Args = { to: "Ada", address: "ada@example.test" };
@@ -73,8 +88,8 @@ describe("an Assistant Proposal", () => {
     expect(r.state).toBe("open");
     expect(s.state.runs).toHaveLength(0);
     await age(me);
-    expect(await confirmAssistantProposal(key, p.id, s.handlers)).toEqual({ kind: "setup_round", result: { sent: 1 }, repeated: false });
-    expect(await confirmAssistantProposal(key, p.id, s.handlers)).toEqual({ kind: "setup_round", result: { sent: 1 }, repeated: true });
+    expect(await confirmAssistantProposal(key, p.id, s.handlers)).toEqual({ kind: "setup_round", state: "done", result: { sent: 1 }, repeated: false });
+    expect(await confirmAssistantProposal(key, p.id, s.handlers)).toEqual({ kind: "setup_round", state: "done", result: { sent: 1 }, repeated: true });
     expect(s.state.runs).toEqual([ARGS]);
     const kinds = (await auditRowsOf(w.id, "assistant_proposal.")).map((a) => a.kind);
     expect(kinds).toContain("assistant_proposal.proposed");
@@ -182,16 +197,120 @@ describe("an Assistant Proposal", () => {
     expect(s.state.runs).toHaveLength(0);
   });
 
-  it("keeps a failed run failed", async () => {
+  it("says it is not certain once the run was entered, the first time and again", async () => {
+    const { me, key } = await setup();
+    const s = stub();
+    for (const [fail, words] of [[new Error("socket closed"), "It is not certain"], [new Refused("The second one was refused."), "The second one was refused. It is not certain"]] as const) {
+      const p = await proposeChange(key, s.handler, ARGS);
+      await age(me);
+      s.state.fail = fail;
+      for (let i = 0; i < 2; i++) {
+        const e = await confirmAssistantProposal(key, p.id, s.handlers).then(() => null, (x: { reason: string; message: string }) => x);
+        expect(e?.reason).toBe("unsure");
+        expect(e?.message).toContain(words);
+        expect(e?.message).not.toContain("could not be made");
+      }
+    }
+    expect(s.state.runs).toHaveLength(2);
+  });
+
+  it("does not call a change failed when how it ended cannot be written, and the clean-up says it is not certain", async () => {
     const { me, key } = await setup();
     const s = stub();
     const p = await proposeChange(key, s.handler, ARGS);
     await age(me);
-    s.state.fail = new Error("socket closed");
-    await expect(confirmAssistantProposal(key, p.id, s.handlers)).rejects.toThrow("socket closed");
-    await expect(confirmAssistantProposal(key, p.id, s.handlers)).rejects.toThrow("That change could not be made.");
+    const client = db();
+    const real = client.rpc.bind(client);
+    const spy = vi.spyOn(client, "rpc").mockImplementation(((fn: string, args?: object) =>
+      fn === "assistant_proposal_finish" ? Promise.resolve({ data: null, error: { message: "down" } }) : real(fn, args)) as never);
+    expect(await confirmAssistantProposal(key, p.id, s.handlers)).toMatchObject({ state: "done", result: { sent: 1 } });
+    expect(spy).toHaveBeenCalledWith("assistant_proposal_finish", expect.anything());
+    spy.mockRestore();
+    expect(await reasonOf(confirmAssistantProposal(key, p.id, s.handlers))).toBe("busy");
+    await db().from("assistant_proposals").update({ decided_at: new Date(Date.now() - 7_200_000).toISOString() }).eq("person_id", me);
+    await expireAssistantProposals();
+    await expect(confirmAssistantProposal(key, p.id, s.handlers)).rejects.toThrow("It is not certain whether this was done. Check before proposing it again.");
     expect(s.state.runs).toHaveLength(1);
   });
+
+  it("survives a sealing error at the end: a done change stays done and a refusal keeps its words", async () => {
+    const { me, key } = await setup();
+    const s = stub();
+    let p = await proposeChange(key, s.handler, ARGS);
+    await age(me);
+    seals.fail = true;
+    expect(await confirmAssistantProposal(key, p.id, s.handlers)).toMatchObject({ state: "done", result: { sent: 1 } });
+    expect((await rows(me))[0].state).toBe("done");
+    seals.fail = false;
+    p = await proposeChange(key, s.handler, ARGS);
+    await age(me);
+    s.state.refusal = "You no longer see that Metric.";
+    seals.fail = true;
+    await expect(confirmAssistantProposal(key, p.id, s.handlers)).rejects.toThrow("You no longer see that Metric.");
+    expect((await rows(me))[1].state).toBe("failed");
+  });
+
+  it("records the confirm before the run, and a refused or unfinished one", async () => {
+    const { w, me, key } = await setup();
+    const s = stub();
+    const kinds = async () => (await auditRowsOf(w.id, "assistant_proposal.")).map((a) => a.kind).filter((k) => k !== "assistant_proposal.proposed").sort();
+    let during: string[] = [];
+    const run = s.handler.run;
+    s.handler.run = async (a, args) => {
+      during = await kinds();
+      return run(a, args);
+    };
+    let p = await proposeChange(key, s.handler, ARGS);
+    await age(me);
+    s.state.fail = new Error("socket closed");
+    expect(await reasonOf(confirmAssistantProposal(key, p.id, s.handlers))).toBe("unsure");
+    expect(during).toEqual(["assistant_proposal.confirmed"]);
+    expect(await kinds()).toEqual(["assistant_proposal.confirmed", "assistant_proposal.failed"]);
+    p = await proposeChange(key, s.handler, ARGS);
+    await age(me);
+    s.state.refusal = "No.";
+    await expect(confirmAssistantProposal(key, p.id, s.handlers)).rejects.toThrow("No.");
+    expect((await kinds()).filter((k) => k === "assistant_proposal.failed")).toHaveLength(2);
+  });
+
+  it("answers the state of a held or stopped one to a repeated confirm", async () => {
+    const { me, key } = await setup();
+    const s = stub();
+    for (const state of ["held", "stopped"]) {
+      const p = await proposeChange(key, s.handler, ARGS);
+      await age(me);
+      await confirmAssistantProposal(key, p.id, s.handlers);
+      await db().from("assistant_proposals").update({ state }).eq("person_id", me).eq("state", "done");
+      expect(await confirmAssistantProposal(key, p.id, s.handlers)).toMatchObject({ state, repeated: true });
+    }
+  });
+
+  it("ends the open one of a key that was attached to a connection later", async () => {
+    const { me, key } = await setup();
+    const s = stub();
+    const first = await proposeChange(key, s.handler, ARGS);
+    await db().from("access_keys").update({ connection_id: randomUUID() }).eq("id", Number(key.key.id));
+    await proposeChange(key, s.handler, ARGS);
+    expect((await rows(me)).map((r) => r.state)).toEqual(["expired", "open"]);
+    await age(me);
+    expect(await reasonOf(confirmAssistantProposal(key, first.id, s.handlers))).toBe("expired");
+  });
+
+  it("counts refused attempts towards the day's limit and checks it before the handler", async () => {
+    const { me, key } = await setup();
+    const s = stub();
+    let checks = 0;
+    const check = s.handler.check;
+    s.handler.check = (a, args) => {
+      checks++;
+      return check(a, args);
+    };
+    s.state.refusal = "Not yours.";
+    for (let i = 0; i < ASSISTANT_PROPOSALS_PER_DAY; i++) await expect(proposeChange(key, s.handler, ARGS)).rejects.toThrow("Not yours.");
+    expect(await reasonOf(proposeChange(key, s.handler, ARGS))).toBe("limit");
+    expect(checks).toBe(ASSISTANT_PROPOSALS_PER_DAY);
+    expect((await rows(me)).every((r) => r.state === "checking")).toBe(true);
+  }, 120_000);
 
   it("counts the day's proposals over all of a person's keys", async () => {
     const { me, key, keyFor } = await setup();
@@ -228,6 +347,7 @@ describe("an Assistant Proposal", () => {
     expect(read.error).not.toBeNull();
     expect((await anon.from("assistant_proposals").delete().neq("kind", "x")).error).not.toBeNull();
     expect((await anon.rpc("assistant_proposal_claim", { p_code_hash: "0".repeat(64), p_person: "p", p_key: 1, p_workspace: null })).error).not.toBeNull();
+    expect((await anon.rpc("assistant_proposal_open", { p_id: randomUUID(), p_fingerprint: "x" })).error).not.toBeNull();
     expect((await anon.rpc("assistant_proposals_expire")).error).not.toBeNull();
   });
 
