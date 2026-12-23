@@ -8,7 +8,7 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
-import { textCell, valueCell } from "./csv-cells";
+import { storedValueCell, textCell } from "./csv-cells";
 import { db } from "./db";
 import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { assertNotMadeUp } from "./made-up-person";
@@ -206,7 +206,7 @@ async function spreadsheetCsv(workspaceId: string, personId: string, picked: num
       }
       rows.sort((a, b) => a.start.localeCompare(b.start));
       for (const r of rows.slice(-SPREADSHEET_PERIODS)) {
-        lines.push([textCell(m.name), textCell(m.unit ?? ""), r.period, r.start.slice(0, 10), valueCell(r.value), r.status].join(","));
+        lines.push([textCell(m.name), textCell(m.unit ?? ""), r.period, r.start.slice(0, 10), storedValueCell(r.value), r.status].join(","));
       }
     }
   }

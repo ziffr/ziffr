@@ -16,9 +16,16 @@ export function textCell(s: string): string {
   return `"${out.replace(/"/g, '""')}"`;
 }
 
-/** A value cell: the number with every digit it has, a point for decimals, no thousands separator and never an
+/** A value cell: plain digits with a point and the Metric's decimals, no thousands separator; empty when there is none. */
+export function valueCell(value: number | null, decimals: number): string {
+  // From 1e21 on, toFixed writes an exponent, which a spreadsheet would not read as the number meant.
+  if (value === null || !Number.isFinite(value) || Math.abs(value) >= 1e21) return "";
+  return value.toFixed(Math.min(Math.max(Math.trunc(decimals) || 0, 0), 10));
+}
+
+/** A Spreadsheet Link's value cell: the number with every digit it has, a point for decimals, no thousands separator and never an
  * exponent; empty when there is none. Not rounded to the Metric's decimals: the reader calculates with it. */
-export function valueCell(value: number | null): string {
+export function storedValueCell(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "";
   const { digits, places } = scaled(value);
   const text = (digits < BigInt(0) ? -digits : digits).toString().padStart(places + 1, "0");
