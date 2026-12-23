@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("@/app/feed-actions", () => ({ createFeedWithSetup: vi.fn() }));
 vi.mock("@/app/feed-template-actions", () => ({ downloadFeedTemplate: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-const { NewFeedForm, scheduleOf } = await import("./new-feed-form");
+const { NewFeedForm, scheduleOf, zoneGroups } = await import("./new-feed-form");
 
 const props = { metrics: [{ id: 1, name: "Deals won" }, { id: 2, name: "Pipeline" }], workspaceZone: "Europe/Berlin", templates: [], makeTemplates: [], onClose: () => {}, canCancel: true };
 
@@ -40,5 +40,17 @@ describe("scheduleOf", () => {
     expect(scheduleOf({ ...base, kind: "daily", time: "" })).toBeNull();
     expect(scheduleOf({ ...base, kind: "days", every: 40 })).toBeNull();
     expect(scheduleOf({ ...base, kind: "weekdays", days: [] })).toBeNull();
+  });
+});
+
+describe("zoneGroups", () => {
+  it("groups the zones by region, with UTC under Other first", () => {
+    expect(zoneGroups(["UTC", "Europe/Berlin", "Africa/Cairo", "Europe/Paris"])).toEqual([["Other", ["UTC"]], ["Africa", ["Africa/Cairo"]], ["Europe", ["Europe/Berlin", "Europe/Paris"]]]);
+  });
+  it("shows the zone select as groups and no inner scroll box for the Metrics", () => {
+    const html = renderToStaticMarkup(<NewFeedForm {...props} />);
+    expect(html).toContain("<optgroup");
+    expect(html).not.toContain("overflow-y-auto");
+    expect(html).not.toContain("max-h-");
   });
 });

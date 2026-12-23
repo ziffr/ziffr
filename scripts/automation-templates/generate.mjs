@@ -302,8 +302,9 @@ const DAILY = { name: "Every day at 9", rule: { interval: [{ triggerAtHour: 9 }]
 // Figures that are a month's total are sent once a month, for the month that has just ended: one value a period, never two.
 const MONTHLY = { name: "On the 1st at 9", rule: { interval: [{ field: "months", triggerAtDayOfMonth: 1, triggerAtHour: 9 }] }, when: "on the 1st of every month at 9, for the month that has just ended" };
 /** The node every Feed template shares (feed-finish.js): checks the rows, leaves out what is filled, makes the key. */
+const REFUSAL = code("feed-refusal").trimEnd();
 const finishFor = (system, sendPast = false) => {
-  const text = fill(code("feed-finish"), { SYSTEM: system, NOTES: String(!sendPast) });
+  const text = fill(code("feed-finish"), { REFUSAL, SYSTEM: system, NOTES: String(!sendPast) });
   if (!sendPast) return text;
   // A State Feed rebuilds the figure of a quarter that has ended on every run (a deal changed later corrects it): an identical figure
   // changes nothing in Ziffr, a changed one replaces it, a locked period answers "locked" (a proposed correction). So no past period is held back here.
@@ -317,6 +318,12 @@ const finishFor = (system, sendPast = false) => {
     .replace(withKey, withKey.replace("send.length;", "send.length + '-' + $execution.id;"));
 };
 /** What the source nodes of the figure-making kind share: the Settings' slugs and the month that has just ended. */
+/** "What is filled" never fails on a status (#3574): a refused key stays an item that holds Ziffr's error, and the next Code node says it in plain words (code/feed-refusal.js). */
+function askFeed(node) {
+  node.parameters.options = { ...(node.parameters.options ?? {}), response: { response: { neverError: true, responseFormat: "json" } } };
+  node.onError = "continueRegularOutput";
+  return node;
+}
 const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings").trimEnd() });
 /** `reads` adds the read nodes (in order) and returns their names; `figures` is the code of the one node about the source,
  * which hands plain rows { metric, value, period? } to "Shape values", the shared node that checks and sends them. */
@@ -331,7 +338,7 @@ function feedFlow(s, reads) {
   w.settings(s.settings, 220, 300);
   // 100 is the most GET /feed hands out in one page; asking for more is refused, so no template may (a test says so).
   // A template on the period helper reads every page of the Feed's Metrics (its daily run may serve more than 100); the others read one page.
-  if (s.pagedReader) feedReader(w, 440, 300); else w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] });
+  if (s.pagedReader) feedReader(w, 440, 300); else askFeed(w.http("What is filled", "GET", FEED_BASE, FEED_CRED, 440, 300, { query: [["limit", "100"]] }));
   const names = reads(w, 660, 300);
   const x = 660 + 220 * names.length;
   w.code("Figures", s.figures, x, 300);
@@ -1005,12 +1012,14 @@ const PERIOD_SETTINGS = [["timeZone", "UTC"], ["closingDays", "2"], ["lookback",
 function feedReader(w, x, y) {
   const read = w.http("What is filled", "GET", FEED_BASE, FEED_CRED, x, y, { query: [["limit", "100"]] });
   // The Feed answers a cursor in metrics.next; the next request sends it back, and the last page has none.
-  read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !$response.body.metrics.next }}", limitPagesFetched: true, maxRequests: 50 } } };
+  // The last page has no cursor, and a refused key has no `metrics` at all: that ends the paging instead of failing it (askFeed keeps the refusal as an item).
+  read.parameters.options = { pagination: { pagination: { paginationMode: "updateAParameterInEachRequest", parameters: { parameters: [{ type: "qs", name: "cursor", value: "={{ $response.body.metrics.next }}" }] }, paginationCompleteWhen: "other", completeExpression: "={{ !($response.body.metrics && $response.body.metrics.next) }}", limitPagesFetched: true, maxRequests: 50 } } };
+  askFeed(read);
   return read.name;
 }
 /** The "Pick periods" node alone (jobs for the ended, still empty periods, and the skips with their reasons). `figures` is the template's table; `fallback` the old slug settings as data, or `fallbackCode` as an expression of the node (it may read the Settings: `s`). */
 function pickNode(w, x, y, { figures = {}, fallback = {}, fallbackCode = null } = {}) {
-  w.code("Pick periods", fill(code("feed-pick"), { PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: fallbackCode ?? JSON.stringify(fallback) }), x, y);
+  w.code("Pick periods", fill(code("feed-pick"), { REFUSAL, PERIODS: PERIODS_HELPER, FIGURES: JSON.stringify(figures), FALLBACK: fallbackCode ?? JSON.stringify(fallback) }), x, y);
   return "Pick periods";
 }
 /** The nodes every flow on the period helper starts with: the paged reader and "Pick periods". */

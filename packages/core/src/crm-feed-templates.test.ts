@@ -917,6 +917,24 @@ describe("zoho-forecast-feed.json (the figure table pattern, spec 0130)", () => 
     // A figure that finds nothing is skipped by itself: the others still go.
     expect(by(await go([month("m", "closed:owner=99"), month("t", "closed")]))).toEqual({ t: 1150.25 });
   });
+  it("files a true 0 for a period without a won deal when Zoho shows deals elsewhere, and a second run with nothing new ends green (#3575, #3576)", async () => {
+    const none = (q: { key: string }) => (q.key === "open" ? OPEN : { data: [], info: { count: 0, more_records: false } });
+    // The closed figure of an ended month has no won deal, but open deals are visible: the month's true 0 is filed, as is the one owner's with a deal.
+    const first = await go([month("c", "closed"), month("ana", "closed:owner=11"), month("nobody", "closed:owner=99")], { answer: none });
+    expect(by(first)).toEqual({ c: 0, ana: 0 });
+    expect(first.picked.skipped).toEqual([]);
+    // The skipped one says why, in plain words, and is not listed as filed.
+    const text = String((await run(wf, "Figures", { Settings: one(SETTINGS), "Pick periods": await run(wf, "Pick periods", { Settings: one(SETTINGS), "What is filled": one({ year_start_month: 1, metrics: { items: [month("nobody", "closed:owner=99")], next: null } }), Owners: one({ owners: [] }) }, { at: TODAY }), Questions: [{ json: { key: "won|2026-09-01|2026-09-30", query: "q" } }, { json: { key: "open", query: "q" } }], "Read totals": [{ json: { data: [], info: { count: 0, more_records: false } } }, { json: OPEN }] }, { at: TODAY }).then((o) => o[0].json.none)));
+    expect(text).toMatch(/^Skipped: nobody: Zoho CRM showed no deal of that owner in this run/);
+    expect(text).not.toMatch(/Filed:/);
+    // The second run: both Metrics already hold their value, so nothing is sent and nothing fails.
+    const second = await go([month("c", "closed", { filled: ["2026-09-01"] }), month("ana", "closed:owner=11", { filled: ["2026-09-01"] })], { answer: none });
+    expect(second.sent).toEqual([]);
+  });
+  it("says a refused Feed Key was refused, before anything is read from Zoho (#3574)", async () => {
+    const nodes: Nodes = { Settings: one(SETTINGS), "What is filled": one({ error: { code: "unauthorized", message: "Send a valid Access Key." } }), Owners: one({ owners: [] }) };
+    await expect(run(wf, "Pick periods", nodes, { at: TODAY })).rejects.toThrow(/Ziffr refused the key: Send a valid Access Key\. .*Check my setup/);
+  });
   it("stops on a refused or oversized answer, and adds up one currency only when one is named", async () => {
     await expect(go([month("m", "pipeline")], { answer: () => ({ data: [], info: { more_records: true } }) })).rejects.toThrow(/more groups/);
     await expect(go([month("m", "pipeline")], { answer: () => ({ message: "no" }) })).rejects.toThrow(/did not answer/);

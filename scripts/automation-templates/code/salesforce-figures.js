@@ -32,6 +32,8 @@ const groupsOf = (answer, key) => {
 const byKey = new Map();
 asked.forEach((q, i) => { if (!q.idle) byKey.set(q.key, groupsOf(answers[i], q.key)); });
 const CATEGORIES = { commit: ['commit'], bestcase: ['commit', 'upside'] };
+// A figure with nothing in it is a true 0 when the login sees opportunities elsewhere in this run (any, or one of that owner).
+const seen = [...byKey.values()].flat();
 const rows = [];
 const mine = [];
 for (const j of picked.jobs) {
@@ -44,11 +46,11 @@ for (const j of picked.jobs) {
   const own = owner === undefined ? groups : groups.filter(same);
   // One id must name one owner: if the answers hold two different ids that read alike, nothing is sent rather than the wrong total.
   if (owner !== undefined && new Set(own.map((g) => g.raw)).size > 1) {
-    mine.push({ metric: j.metric, why: 'The owner id in this figure fits more than one owner in the answers: nothing is sent. Use the 18-character id.' });
+    mine.push({ metric: j.metric, period: j.period, why: 'The owner id in this figure fits more than one owner in the answers: nothing is sent. Use the 18-character id.' });
     continue;
   }
-  if (own.length === 0) {
-    mine.push({ metric: j.metric, why: owner === undefined ? 'Salesforce showed no opportunity at all for this figure: nothing is sent for the team (not 0). Check that the login may see the opportunities.' : 'Salesforce showed no opportunity of that owner for this figure: nothing is sent for them (not 0). Check the owner id of its figure.' });
+  if (own.length === 0 && (owner === undefined ? seen.length === 0 : !seen.some(same))) {
+    mine.push({ metric: j.metric, period: j.period, why: owner === undefined ? 'Salesforce showed no opportunity at all in this run, so nothing is sent for the team (not 0): either there is none, or the login may not see the opportunities.' : 'Salesforce showed no opportunity of that owner in this run, so nothing is sent for them (not 0). Check the owner id of its figure.' });
     continue;
   }
   const value = Math.round(own.reduce((t, g) => t + g.amount, 0) * 100) / 100;
@@ -57,5 +59,5 @@ for (const j of picked.jobs) {
   rows.push({ metric: j.metric, period: j.period, value, ...(note ? { note } : {}) });
 }
 const report = runReport({ jobs: picked.jobs, skipped: [...picked.skipped, ...mine] }, rows.length);
-if (rows.length === 0 && mine.length === 0) return [];
+if (rows.length === 0 && mine.length === 0) { console.log('Nothing new to file since last run.'); return []; }
 return [{ json: { rows, skipped: [...picked.skipped, ...mine], none: report.text } }];
