@@ -17,7 +17,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "feeds", "first_prompt_claims", "group_members", "groups",
   "heads_up_dismissed", "heads_up_mutes", "heads_up_pairs", "heads_up_scans",
   "heads_up_settings", "heads_up_told", "held_replies",
-  "hierarchies", "hierarchy_access", "hierarchy_items", "hierarchy_memberships", "hierarchy_numbers", "inbound_emails",
+  "hierarchies", "hierarchy_access", "hierarchy_items", "hierarchy_memberships", "hierarchy_numbers", "hierarchy_sum_marks", "hierarchy_sum_moves", "hierarchy_sum_runs", "hierarchy_sums", "inbound_emails",
   "intake_log", "kept_messages", "kit_word_claims",
   "mail_block_sources", "mail_sent_marks", "mailbox_held", "memberships",
   "metric_tags", "metrics", "note_questions", "observation_history",
