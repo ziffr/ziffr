@@ -64,7 +64,8 @@ export function renderReference(doc: Doc): string {
       }
       if (op.requestBody) out.push("", "**Body** (JSON)", "", table(fields(op.requestBody.content["application/json"].schema, doc)));
       const [okStatus, ok] = Object.entries(op.responses).find(([s]) => Number(s) < 300)!;
-      out.push("", `**Answer** (${okStatus})`, "", table(fields(ok.content!["application/json"].schema, doc)));
+      const file = "text/csv" in ok.content!;
+      out.push("", `**Answer** (${okStatus})`, "", file ? "The file's bytes, `text/csv` or `application/json` by its name, with `Cache-Control: no-store, private`." : table(fields(ok.content!["application/json"].schema, doc)));
       out.push("", "**Errors**", "", ...Object.entries(op.responses).filter(([s]) => Number(s) >= 400).map(([s, r]) => `- ${s}: ${r.description}`));
     }
   }
