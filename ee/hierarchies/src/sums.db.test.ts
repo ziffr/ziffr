@@ -163,6 +163,25 @@ describe("stored sums", () => {
     expect(kept).toEqual({ Nordics: [7, 1, 1] });
   });
 
+  it("drop a sum written between a move and the move back, and keep one that was not", async () => {
+    const april = async (item: string) => (await db().from("hierarchy_sums").select("*").eq("number_id", sales).eq("item_id", items.get(item)!).eq("period_start", APRIL).maybeSingle().throwOnError()).data as { tree_version: number; stale: boolean } | null;
+    const treeVersion = async () => Number(((await db().from("hierarchies").select("tree_version").eq("id", hierarchy).single().throwOnError()).data as { tree_version: number }).tree_version);
+    const before = await treeVersion();
+    await move("Sweden", "DACH", "2026-04");
+    // The move makes what it touches stale at once, and a sum for the earlier tree can no longer be written.
+    expect((await april("Nordics"))?.stale).toBe(true);
+    const late = await db().rpc("write_hierarchy_sums", { p_hierarchy: hierarchy, p_version: before, p_number: sales, p_period: APRIL, p_rows: [], p_gone: [items.get("Nordics")], p_keep: [] }).throwOnError();
+    expect(late.data).toBe(false);
+    // As the job would have left it, had it written DACH while Sweden was there.
+    await db().from("hierarchy_sums").update({ tree_version: await treeVersion() }).eq("number_id", sales).eq("item_id", items.get("DACH")!).eq("period_start", APRIL).throwOnError();
+    await move("Sweden", "Nordics", "2026-04");
+    expect(await april("Nordics")).not.toBeNull();
+    expect(await april("DACH")).toBeNull();
+    await runHierarchySums();
+    expect((await april("Nordics"))?.stale).toBe(false);
+    expect(await figures(["Nordics"], APRIL)).toEqual({ Nordics: [39, 3, 3] });
+  });
+
   it("read what is waiting in an order that cannot miss a move, and show nothing until it is worked out", async () => {
     await addItem(owner, { hierarchyId: hierarchy, version: (await getHierarchy(owner, hierarchy)).version, from: "2026-01", name: "Norway", parentId: items.get("Nordics") }).then(({ id }) => items.set("Norway", id));
     spy.reads.length = 0;

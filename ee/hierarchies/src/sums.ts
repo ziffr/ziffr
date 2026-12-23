@@ -38,7 +38,7 @@ type Place = { hierarchy_id: string; item_id: string; parent_id: string | null; 
 type NumberRow = { id: string; hierarchy_id: string; rule: string; removed_at: string | null };
 type Mark = { number_id: string; item_id: string; period_start: string; moved: boolean; parts: boolean; stamp: number };
 type Move = { hierarchy_id: string; item_id: string; parent_id: string; from_month: string; last_month: string | null; delta: number; stamp: number };
-type Stored = { item_id: string; number_id: string; period_start: string; value: number | null; count_in: number; count_of: number };
+type Stored = { item_id: string; number_id: string; period_start: string; value: number | null; count_in: number; count_of: number; stale: boolean };
 type Tree = { children: Map<string, string[]>; parent: Map<string, string> };
 type Months = { from_month: string; last_month: string | null };
 
@@ -99,10 +99,12 @@ export function monthChanged(before: readonly Months[], after: readonly Months[]
 
 // ---- working the marks off ----
 
-type Ws = { id: string; places: Map<string, Place[]>; numbers: Map<string, NumberRow>; cells: Map<string, number> };
+type Ws = { id: string; versions: Map<string, number>; places: Map<string, Place[]>; numbers: Map<string, NumberRow>; cells: Map<string, number> };
 const cellKey = (itemId: string, numberId: string) => `${itemId} ${numberId}`;
 
 async function load(ws: string): Promise<Ws> {
+  // Before the places: a change made while they are read gives a newer version, and then nothing is written.
+  const versions = await all<{ id: string; tree_version: number }>((a, b) => db().from("hierarchies").select("id, tree_version").eq("workspace_id", ws).order("id").range(a, b));
   const [places, numbers, cells] = await Promise.all([
     all<Place>((a, b) => db().from("hierarchy_memberships").select("hierarchy_id, item_id, parent_id, from_month, last_month").eq("workspace_id", ws).order("id").range(a, b)),
     all<NumberRow>((a, b) => db().from("hierarchy_numbers").select("id, hierarchy_id, rule, removed_at").eq("workspace_id", ws).order("id").range(a, b)),
@@ -110,7 +112,7 @@ async function load(ws: string): Promise<Ws> {
   ]);
   const byHierarchy = new Map<string, Place[]>();
   for (const p of places) byHierarchy.set(p.hierarchy_id, [...(byHierarchy.get(p.hierarchy_id) ?? []), p]);
-  return { id: ws, places: byHierarchy, numbers: new Map(numbers.map((n) => [n.id, n])), cells: new Map(cells.map((c) => [cellKey(c.hierarchy_item_id, c.hierarchy_number_id), c.id])) };
+  return { id: ws, versions: new Map(versions.map((h) => [h.id, Number(h.tree_version)])), places: byHierarchy, numbers: new Map(numbers.map((n) => [n.id, n])), cells: new Map(cells.map((c) => [cellKey(c.hierarchy_item_id, c.hierarchy_number_id), c.id])) };
 }
 
 /** Changes of the tree become marks: each parent whose places changed, for every period the change covers. */
@@ -140,13 +142,12 @@ async function markMoves(ws: string): Promise<void> {
       }
       const cell = w.cells.get(cellKey(item_id, n.id));
       const own = cell === undefined ? [] : (await all<{ period_start: string }>((a, b) => db().from("observations").select("period_start").eq("workspace_id", w.id).eq("metric_id", cell).order("id").range(a, b))).map((r) => r.period_start);
-      // Moved and back again: the job may have added up in between, so its months are worked out all the same.
-      const undone = list.filter((m) => m.delta === 0);
       for (const period of new Set([...stored, ...own])) {
         const mark = { workspace_id: w.id, number_id: n.id, item_id: parent_id, period_start: period, moved: true };
         const key = `${n.id} ${parent_id} ${period}`;
         if (monthChanged(before, after, monthOf(period))) real.set(key, { ...mark, parts: true });
-        else if (monthChanged(undone, [], monthOf(period))) same.set(key, mark);
+        // Saved again or moved back: nothing changed, but stale sums are worked out, or confirmed, all the same.
+        else if (list.some((m) => monthChanged([m], [], monthOf(period)))) same.set(key, mark);
       }
     }
   }
@@ -156,8 +157,9 @@ async function markMoves(ws: string): Promise<void> {
   for (const stamps of slices(moves.map((m) => m.stamp))) await db().from("hierarchy_sum_moves").delete().eq("workspace_id", w.id).in("stamp", stamps).throwOnError();
 }
 
-/** Works out one number for one period, bottom up. Answers how many sums were written or taken away. */
-async function workOut(w: Ws, numberId: string, period: string, marks: readonly Mark[]): Promise<number> {
+/** Works out one number for one period, bottom up. Answers how many sums were written or taken away, or null when the
+ * tree changed meanwhile: then nothing is written and the marks stay. */
+async function workOut(w: Ws, numberId: string, period: string, marks: readonly Mark[]): Promise<number | null> {
   const n = w.numbers.get(numberId);
   if (!n || n.rule !== "added_up" || n.removed_at) return 0;
   const tree = treeOf(w.places.get(n.hierarchy_id) ?? [], monthOf(period));
@@ -215,9 +217,11 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
   }
   // An item that has nothing below it any more has no sum.
   for (const m of marks) if (m.moved && !tree.children.has(m.item_id) && !gone.includes(m.item_id)) gone.push(m.item_id);
-  for (const rows of slices(write)) await db().from("hierarchy_sums").upsert(rows, { onConflict: "number_id,item_id,period_start" }).throwOnError();
-  for (const ids of slices(gone, 100)) await db().from("hierarchy_sums").delete().eq("workspace_id", w.id).eq("number_id", numberId).eq("period_start", period).in("item_id", ids).throwOnError();
-  return write.length + gone.length;
+  const { data: written } = await db().rpc("write_hierarchy_sums", {
+    p_hierarchy: n.hierarchy_id, p_version: w.versions.get(n.hierarchy_id) ?? 0, p_number: numberId, p_period: period,
+    p_rows: write, p_gone: gone, p_keep: [...skipped].filter((u) => !changed.has(u)),
+  }).throwOnError();
+  return written === true ? write.length + gone.length : null;
 }
 
 /** Works through one Workspace's marks until none are left or the time is up. */
@@ -239,10 +243,14 @@ async function workOff(ws: string, deadline: number): Promise<{ sums: number; le
       else groups.set(key, [m]);
     }
     for (const list of groups.values()) {
-      sums += await workOut(w, list[0].number_id, list[0].period_start, list);
+      const done = await workOut(w, list[0].number_id, list[0].period_start, list);
+      // The tree moved on: read it again.
+      if (done === null) break;
+      sums += done;
       for (const stamps of slices(list.map((m) => m.stamp))) await db().from("hierarchy_sum_marks").delete().eq("workspace_id", ws).in("stamp", stamps).throwOnError();
       if (Date.now() >= deadline) return { sums, left: true };
     }
+    if (Date.now() >= deadline) return { sums, left: true };
   }
 }
 
@@ -285,8 +293,8 @@ async function pending(ws: string, hierarchyId: string, numberId: string, period
 }
 
 async function versionOf(ws: string, hierarchyId: string): Promise<number> {
-  const { data } = await db().from("hierarchies").select("version").eq("workspace_id", ws).eq("id", hierarchyId).single().throwOnError();
-  return Number((data as { version: number }).version);
+  const { data } = await db().from("hierarchies").select("tree_version").eq("workspace_id", ws).eq("id", hierarchyId).single().throwOnError();
+  return Number((data as { tree_version: number }).tree_version);
 }
 
 /** The added-up figures of these items for one number, per period. An item with nothing below it in a period has no sum
@@ -340,8 +348,9 @@ export async function getSums(actor: Actor, ask: { numberId: string; itemIds: re
   return allowed.map(({ itemId, periodStart, parts: below, tree }) => {
     let changed = stale.get(periodStart);
     if (!changed) stale.set(periodStart, (changed = new Set(toWorkOut(tree.parent, before.marks.filter((m) => m.period_start === periodStart)))));
-    const updating = treeChanged || changed.has(itemId);
-    const sum = updating ? undefined : sums.get(`${itemId} ${periodStart}`);
+    const stored = sums.get(`${itemId} ${periodStart}`);
+    const updating = treeChanged || changed.has(itemId) || Boolean(stored?.stale);
+    const sum = updating ? undefined : stored;
     const shown = typeof sum?.value === "number" ? sum : undefined;
     return { itemId, periodStart, value: shown?.value ?? null, countIn: updating ? null : shown?.count_in ?? 0, countOf: below.length, updating };
   });

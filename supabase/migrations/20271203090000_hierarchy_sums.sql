@@ -12,6 +12,10 @@ create table hierarchy_sums (
   value_sealed text,
   count_in integer not null check (count_in > 0), -- how many items at the bottom have a value in
   count_of integer not null check (count_of >= count_in), -- how many there are
+  -- The tree it was added up in (hierarchies.tree_version), and whether its parts have changed since: a stale sum is
+  -- never shown.
+  tree_version bigint not null default 0,
+  stale boolean not null default false,
   unique (number_id, item_id, period_start)
 );
 create index hierarchy_sums_item on hierarchy_sums (item_id);
@@ -45,12 +49,17 @@ create table hierarchy_sum_moves (
   from_month date not null,
   last_month date,
   delta integer not null,
+  -- The tree's version at the first change of this row: a sum written from then on may hold the moved state.
+  first_stamp bigint not null,
   stamp bigint not null default nextval('hierarchy_sum_stamp'),
   unique nulls not distinct (item_id, parent_id, from_month, last_month)
 );
 create index hierarchy_sum_moves_workspace on hierarchy_sum_moves (workspace_id);
 
 -- One run at a time per Workspace, or an older reading could be written over a newer one.
+-- Raised by every change of a place, so that a sum is never written for a tree that is gone.
+alter table hierarchies add column if not exists tree_version bigint not null default 0;
+
 create table hierarchy_sum_runs (
   workspace_id uuid primary key references workspaces (id) on delete cascade,
   until timestamptz not null
@@ -126,32 +135,120 @@ $$;
 create trigger period_states_sum after insert or update or delete on period_states
   for each row execute function mark_sum_decision();
 
-create function note_sum_move(p hierarchy_memberships, p_delta integer) returns void
+-- What stands at and above an item, in the tree of one month.
+create function hierarchy_sum_above(p_item uuid, p_month date) returns table (id uuid)
+language sql stable security definer set search_path = public as $$
+  with recursive up(id) as (
+    select p_item
+    union
+    select m.parent_id from up join hierarchy_memberships m on m.item_id = up.id and m.parent_id is not null
+      and m.from_month <= p_month and (m.last_month is null or m.last_month >= p_month)
+  )
+  select up.id from up;
+$$;
+revoke all on function hierarchy_sum_above(uuid, date) from public, anon, authenticated;
+
+-- The sums a change under `p_parent` can reach: walked once per number and month that has sums, not once per sum.
+create function hierarchy_sum_touched(p_hierarchy uuid, p_parent uuid) returns table (number_id uuid, month date, item_id uuid)
+language sql stable security definer set search_path = public as $$
+  select d.number_id, d.month, a.id
+  from (select distinct s.number_id, date_trunc('month', s.period_start)::date as month from hierarchy_sums s
+        where s.number_id in (select n.id from hierarchy_numbers n where n.hierarchy_id = p_hierarchy)) d
+  cross join lateral hierarchy_sum_above(p_parent, d.month) a;
+$$;
+revoke all on function hierarchy_sum_touched(uuid, uuid) from public, anon, authenticated;
+
+create function note_sum_move(p hierarchy_memberships, p_delta integer, p_version bigint) returns void
 language plpgsql security definer set search_path = public as $$
+declare
+  net integer;
+  first_at bigint;
 begin
   if p.parent_id is null or not exists (select 1 from hierarchies h where h.id = p.hierarchy_id) then return; end if;
-  insert into hierarchy_sum_moves (workspace_id, hierarchy_id, item_id, parent_id, from_month, last_month, delta)
-  values (p.workspace_id, p.hierarchy_id, p.item_id, p.parent_id, p.from_month, p.last_month, p_delta)
+  insert into hierarchy_sum_moves (workspace_id, hierarchy_id, item_id, parent_id, from_month, last_month, delta, first_stamp)
+  values (p.workspace_id, p.hierarchy_id, p.item_id, p.parent_id, p.from_month, p.last_month, p_delta, p_version)
   on conflict (item_id, parent_id, from_month, last_month)
-    do update set delta = hierarchy_sum_moves.delta + p_delta, stamp = nextval('hierarchy_sum_stamp');
-  -- A row that nets to zero (moved and moved back) stays: the job may have added up in the tree in between.
+    do update set delta = hierarchy_sum_moves.delta + p_delta, stamp = nextval('hierarchy_sum_stamp')
+  returning delta, first_stamp into net, first_at;
+  -- A row that nets to zero (moved and moved back) stays, for the job to look again. A sum written since the first of
+  -- the cancelled moves may hold the moved state: it goes, also where its values are condensed.
+  if net = 0 then
+    delete from hierarchy_sums s using hierarchy_sum_touched(p.hierarchy_id, p.parent_id) t
+    where s.number_id = t.number_id and s.item_id = t.item_id and date_trunc('month', s.period_start)::date = t.month
+      and s.tree_version >= first_at;
+  end if;
 end;
 $$;
-revoke all on function note_sum_move(hierarchy_memberships, integer) from public, anon, authenticated;
+revoke all on function note_sum_move(hierarchy_memberships, integer, bigint) from public, anon, authenticated;
 
 create function mark_sum_places() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare
+  v bigint;
+  r hierarchy_memberships;
 begin
   -- An update that leaves the place as it was is no move.
   if tg_op = 'UPDATE' and (old.hierarchy_id, old.item_id, old.parent_id, old.from_month, old.last_month)
     is not distinct from (new.hierarchy_id, new.item_id, new.parent_id, new.from_month, new.last_month) then return null; end if;
-  if tg_op <> 'INSERT' then perform note_sum_move(old, -1); end if;
-  if tg_op <> 'DELETE' then perform note_sum_move(new, 1); end if;
+  if tg_op = 'DELETE' then r := old; else r := new; end if;
+  -- Locks the Hierarchy's row until the change is committed, which the writing of a sum waits for.
+  update hierarchies set tree_version = nextval('hierarchy_sum_stamp') where id = r.hierarchy_id returning tree_version into v;
+  if v is null then return null; end if;
+  if tg_op <> 'INSERT' then perform note_sum_move(old, -1, v); end if;
+  if tg_op <> 'DELETE' then perform note_sum_move(new, 1, v); end if;
   return null;
 end;
 $$;
 create trigger hierarchy_memberships_sum after insert or update or delete on hierarchy_memberships
   for each row execute function mark_sum_places();
+
+-- The sums whose parts a change touches are stale from the same moment, until the job has written them again. At the
+-- end of the transaction, so that the tree it walks is the finished one.
+create function stale_sum_places() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  r hierarchy_memberships;
+  side integer;
+begin
+  if tg_op = 'UPDATE' and (old.hierarchy_id, old.item_id, old.parent_id, old.from_month, old.last_month)
+    is not distinct from (new.hierarchy_id, new.item_id, new.parent_id, new.from_month, new.last_month) then return null; end if;
+  for side in 1..2 loop
+    if side = 1 and tg_op <> 'INSERT' then r := old;
+    elsif side = 2 and tg_op <> 'DELETE' then r := new;
+    else continue; end if;
+    if r.parent_id is null then continue; end if;
+    update hierarchy_sums s set stale = true from hierarchy_sum_touched(r.hierarchy_id, r.parent_id) t
+    where s.number_id = t.number_id and s.item_id = t.item_id and date_trunc('month', s.period_start)::date = t.month
+      and t.month >= r.from_month and (r.last_month is null or t.month <= r.last_month);
+  end loop;
+  return null;
+end;
+$$;
+create constraint trigger hierarchy_memberships_sum_stale after insert or update or delete on hierarchy_memberships
+  deferrable initially deferred for each row execute function stale_sum_places();
+
+-- Writes what the job worked out for one number and period, only if the tree is still the one it was worked out in.
+-- `p_keep` are sums of condensed values whose parts are what they were: they cannot be added up again. They keep
+-- their version, which says when they were last written.
+create function write_hierarchy_sums(p_hierarchy uuid, p_version bigint, p_number uuid, p_period date, p_rows jsonb, p_gone uuid[], p_keep uuid[])
+returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  now_at bigint;
+begin
+  select tree_version into now_at from hierarchies where id = p_hierarchy for share;
+  if now_at is distinct from p_version then return false; end if;
+  insert into hierarchy_sums (workspace_id, item_id, number_id, period_start, value, value_sealed, count_in, count_of, tree_version, stale)
+  select x.workspace_id, x.item_id, x.number_id, x.period_start, x.value, x.value_sealed, x.count_in, x.count_of, p_version, false
+  from jsonb_to_recordset(p_rows) as x(workspace_id uuid, item_id uuid, number_id uuid, period_start date, value numeric, value_sealed text, count_in int, count_of int)
+  on conflict (number_id, item_id, period_start) do update set value = excluded.value, value_sealed = excluded.value_sealed,
+    count_in = excluded.count_in, count_of = excluded.count_of, tree_version = excluded.tree_version, stale = false;
+  delete from hierarchy_sums where number_id = p_number and period_start = p_period and item_id = any(p_gone);
+  update hierarchy_sums set stale = false where number_id = p_number and period_start = p_period and item_id = any(p_keep);
+  return true;
+end;
+$$;
+revoke all on function write_hierarchy_sums(uuid, bigint, uuid, date, jsonb, uuid[], uuid[]) from public, anon, authenticated;
+grant execute on function write_hierarchy_sums(uuid, bigint, uuid, date, jsonb, uuid[], uuid[]) to service_role;
 
 -- A number that stops being added up, or is removed, loses its sums; one that starts again is worked out from its values.
 create function mark_sum_number() returns trigger
