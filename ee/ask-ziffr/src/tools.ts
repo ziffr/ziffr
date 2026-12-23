@@ -1,4 +1,4 @@
-// The tools the model may call in Ask Ziffr (GLOSSARY: Ask Ziffr; spec 0119, "The model loop"): nine reads (their definitions are the SDK's, shared with the MCP server), all read-only, and
+// The tools the model may call in Ask Ziffr (GLOSSARY: Ask Ziffr; spec 0119, "The model loop"): eleven reads (their definitions are the SDK's, shared with the MCP server), all read-only, and
 // `give_answer`, through which the model hands Ziffr its plan. This file holds only the definitions the provider is told, the facts
 // one question collects from tool results, and the limits on what a result may hold. Nothing here reaches the database: `reads.ts`
 // does, through core functions as the asker. Not given, on purpose: threads, comments, Notes, anything that changes data, lists
@@ -40,7 +40,7 @@ export const READ_TOOLS: ReadonlySet<string> = new Set(TOOL_DEFS.map((t) => t.na
 /** A Metric as this question saw it: how to write its values, and the values a tool returned. */
 export type MetricFact = { slug: string; name: string; period: string; unit: string | null; unit_position: "before" | "after" | null; decimals: number | null; values: Map<string, number>; fetched: boolean; ranges: [string, string][] };
 /** A Takeaway as this question saw it, to be inserted by Ziffr with its strength and footer. */
-type TakeawayFact = { ref: string; text: string; strength: string | null; footer: string | null };
+type TakeawayFact = { ref: string; text: string; strength: string | null; footer: string | null; /** A line Ziffr wrote that is not a Takeaway (a row of a Hierarchy): shown as it is, `de` in a German answer. */ plain?: boolean; de?: string };
 
 /** What one question has collected from its tool results: the only things its answer may show. */
 export type Facts = { metrics: Map<string, MetricFact>; takeaways: Map<string, TakeawayFact>; tools: string[]; /** Slugs of every Metric a tool result was about, shown or not (for what a remembered turn is about). */ touched: Set<string>; /** A result was used whose Metrics are not known: the turn is not remembered. */ unknown: boolean };
@@ -66,6 +66,13 @@ export function noteTakeaway(facts: Facts, t: Takeaway): string {
   const ref = `t${facts.takeaways.size + 1}`;
   const text = t.kind === "answer" ? t.sentence : t.refusal;
   facts.takeaways.set(ref, { ref, text: (text ?? "").slice(0, 600), strength: t.kind === "answer" ? t.strengthText : null, footer: t.kind === "answer" ? t.footer : null });
+  return ref;
+}
+
+/** Notes a line Ziffr wrote itself, in English and German, under a reference; the answer shows it as it is (no "Takeaway:"). */
+export function noteLine(facts: Facts, en: string, de: string): string {
+  const ref = `t${facts.takeaways.size + 1}`;
+  facts.takeaways.set(ref, { ref, text: en, strength: null, footer: null, plain: true, de });
   return ref;
 }
 

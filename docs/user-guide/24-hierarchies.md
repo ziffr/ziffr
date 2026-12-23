@@ -96,7 +96,7 @@ While figures are still missing, press the count, such as **231 of 250**. The li
 
 ## Read it from a program or an assistant
 
-An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr over MCP does the same with `list_hierarchies` and `get_hierarchy_item`. These two lookups are there in MCP and the API only: Ask Ziffr in the app and in chat apps cannot look up Hierarchies yet.
+An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr over MCP does the same with `list_hierarchies` and `get_hierarchy_item`. Ask Ziffr has the same two lookups, in the chat apps and in the Practice Inbox, on a Workspace where it answers open questions ([Ask Ziffr in chat](04-connecting.md#ask-ziffr-in-chat)). Ask, for example, "how is DACH doing this month?" or "what is below Sales in March?". You get one line per item with the added-up figure and how many are in, the item's own figure, its Target and the gap, with the same numbers as on the Hierarchy page. A sum that is not complete says so. It answers from your access only: what you may not see is not named and not counted into what you are told.
 
 ## Ask a lead for their number
 

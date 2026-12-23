@@ -170,6 +170,12 @@ export function checkReading(raw: string | null, lang: Lang = "en"): string | nu
   return text || null;
 }
 
+/** How a noted fact is written in an answer: a Takeaway under its label, a line Ziffr wrote as it is. */
+function takeawayLine(t: Facts["takeaways"] extends Map<string, infer T> ? T : never, lang: Lang): string {
+  if (t.plain) return (lang === "de" ? t.de : undefined) ?? t.text;
+  return `Takeaway: ${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`;
+}
+
 /** Composes the answer: Ziffr's own lines for every figure and Takeaway the plan names, then the checked reading under its label. */
 export async function composeAnswer(plan: Plan, facts: Facts, w: Writer, lang: Lang = "en"): Promise<string> {
   const lines: string[] = [];
@@ -181,7 +187,7 @@ export async function composeAnswer(plan: Plan, facts: Facts, w: Writer, lang: L
     } else {
       const t = facts.takeaways.get(it.ref);
       if (!t || !t.text) { unchecked = true; continue; }
-      lines.push(`Takeaway: ${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`);
+      lines.push(takeawayLine(t, lang));
     }
   }
   if (unchecked) lines.push(uncheckedLine(lang));
@@ -194,6 +200,6 @@ export async function composeAnswer(plan: Plan, facts: Facts, w: Writer, lang: L
 export async function foundSoFar(facts: Facts, w: Writer): Promise<string[]> {
   const lines: string[] = [];
   for (const f of [...facts.metrics.values()].filter((m) => m.fetched).slice(0, 5)) { const l = await figureLine(w, facts, f.slug, null); if (l) lines.push(l); }
-  for (const t of [...facts.takeaways.values()].slice(0, 3)) if (t.text) lines.push(`Takeaway: ${t.text}${t.strength ? ` (${t.strength})` : ""}${t.footer ? `\n${t.footer}` : ""}`);
+  for (const t of [...facts.takeaways.values()].slice(0, 3)) if (t.text) lines.push(takeawayLine(t, "en"));
   return lines;
 }
