@@ -62,6 +62,8 @@ Rules the server holds:
 
 Without the matching permission, `propose_share` and `prepare_deck_mail` behave exactly as today and end in a link.
 
+A proposal may also hold one round of a set-up from a file (spec 0135): several changes, all read out, confirmed by one id and each checked and run as above. A run that stops is continued with a new proposal for what is missing.
+
 ### 2. Permissions, off by default
 
 New scopes for an assistant's connection. None is pre-ticked, none is part of "Select all", and none is added to a connection that exists. The person ticks them once, signed in, on the consent screen or under Connected assistants. **That is the one screen this needs, before the drive.** No assistant can tick them.
@@ -80,11 +82,11 @@ A Workspace setting, **Assistants act after a yes**, lets an Owner or Admin swit
 
 ### 3. Gap 1: create a Workspace
 
-`propose_workspace({ name, organisation? })` runs the rules of `createWorkspace`: trials, the Workspace Allowance, and only an Organisation the person administers. Where there are several, it returns the choices. The read-back says which Organisation it joins, whether it is a trial, when that ends and what happens then. It never starts a plan or buys anything.
+`propose_workspace({ name, organisation?, timeZone?, weekStart?, yearStartMonth?, currency? })` runs the rules of `createWorkspace`: trials, the Workspace Allowance, and only an Organisation the person administers. Where there are several, it returns the choices. The time zone decides which day a value belongs to and when people are asked, so where it is missing the assistant asks for it; the week starts on Monday and the year in January unless said, and the read-back names all of them. The read-back says which Organisation it joins, whether it is a trial, when that ends and what happens then. It never starts a plan or buys anything.
 
 **Reaching the new Workspace.** Spec 0089 says an assistant can never add a Workspace to its connection. This is the one exception: a Workspace that this connection created is added to it in the same transaction.
 
-- Its key gets only the scopes the person ticked beforehand under "In Workspaces this assistant creates". The ticks shown first are read, submit values, and create and change Metrics. The scopes of section 2 can be added there but are not pre-ticked.
+- Its key gets only the scopes the person ticked beforehand under "In Workspaces this assistant creates". The ticks shown first are read, submit values, and create and change Metrics. The scopes of section 2, and `setup:apply` of spec 0135, can be added there but are not pre-ticked.
 - The limit of ten Workspaces per connection is checked before anything is made.
 - A connection holding `workspaces:create` always gets the tool list for several Workspaces, so the `workspace` argument does not appear halfway through a conversation. The Default Workspace does not change.
 - An older connection with a single key must be upgraded or connected again first.
@@ -134,9 +136,9 @@ With `addresses:new`, a Deck Mail can be confirmed the same way for an address t
 
 ### 8. Hold, notice, undo
 
-- **Hold.** Anything going to an address outside the Workspace, an invitation included, leaves 5 minutes after the yes. Until then `undo_confirmed` or the notice stops it completely. Everything is checked again before it leaves.
+- **Hold.** Anything going to an address outside the Workspace, an invitation included, leaves 5 minutes after the yes. A new Contact is made Submitter only after the same 5 minutes (spec 0135). Until then `undo_confirmed` or the notice stops it completely. Everything is checked again before it leaves.
 - **Notice.** After every confirmed action Ziffr emails the person at once: what, to whom, by which assistant, and until when it can be stopped. It cannot be switched off. For an invitation the Workspace's Owners are told too. The same list stands under Connected assistants, where no assistant can remove it.
-- **Undo.** `undo_confirmed({ id })` works for 24 hours and only on what this connection did: it stops held mail, takes back a Share, revokes a View Link or an invitation not yet accepted. It only narrows access, so it needs no second step. It says plainly what stays: a mail that left, numbers already seen, a person who has joined.
+- **Undo.** `undo_confirmed({ id })` works for 24 hours, counted for each confirmed proposal, and only on what this connection did: it stops held mail, takes back a Share, revokes a View Link or an invitation not yet accepted, and switches off a schedule that a confirmed set-up round made (spec 0135). It only narrows access, so it needs no second step. It says plainly what stays: a mail that left, numbers already seen, a person who has joined.
 - **"This was not me."** One button in the notice, after sign-in, never by opening the link alone. It stops everything held, undoes what can be undone from the last 24 hours and takes the scopes of section 2 from that connection.
 
 ### 9. Limits
