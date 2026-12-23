@@ -123,6 +123,7 @@ function pickPeriods(metrics, o) {
         job.from = periodStart('quarter', p.start, o.yearStartMonth || 1);
         const quarterEnd = periodEnd('quarter', job.from);
         if (quarterEnd < job.to) job.to = quarterEnd;
+        job.until = quarterEnd; // the last closing day of an open deal that can still close in that quarter
       }
       if (figure && figure.kind === 'snapshot') {
         const late = daysBetween(p.end, today);

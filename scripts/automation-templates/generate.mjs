@@ -635,9 +635,9 @@ const HUBSPOT_CREDENTIAL = ["predefined", "hubspotAppToken", "HubSpot App Token"
 /** A figure table with a "name-qtd" entry beside each named figure: the same figure with its won deals counted quarter to date (periods.js), for a weekly Metric such as the Sales forecast Pack's "Closed this quarter". */
 const withToDate = (table, names) => ({ ...table, ...Object.fromEntries(names.map((n) => [n + "-qtd", { ...table[n], as: n, toDate: true }])) });
 const HUBSPOT_FIGURE_NAMES = { closed: "closed", pipeline: "pipeline", commit: "commit", bestCase: "best-case" }; // a figure text is lower case, so best case is "best-case"
-const HUBSPOT_FIGURES = withToDate(Object.fromEntries(Object.values(HUBSPOT_FIGURE_NAMES).map((f) => [f, { kind: f === "closed" ? "range" : "snapshot", keys: { owner: "^[0-9]{1,30}$" } }])), ["closed", "commit", "best-case"]);
+const HUBSPOT_FIGURES = withToDate(Object.fromEntries(Object.values(HUBSPOT_FIGURE_NAMES).map((f) => [f, { kind: f === "closed" ? "range" : "snapshot", keys: { owner: "^[0-9]{1,30}$" } }])), ["closed", "pipeline", "commit", "best-case"]);
 /** What the old settings mean: closed, commit and best case of a week are quarter to date, as the flow always counted them. */
-const HUBSPOT_OLD_NAMES = { closed: "closed-qtd", pipeline: "pipeline", commit: "commit-qtd", bestCase: "best-case-qtd" };
+const HUBSPOT_OLD_NAMES = { closed: "closed-qtd", pipeline: "pipeline-qtd", commit: "commit-qtd", bestCase: "best-case-qtd" };
 /** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
 const HUBSPOT_FALLBACK = `(() => {
   const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -670,7 +670,7 @@ const hubspotForecast = () => feedFlow({
   ...HUBSPOT_FORECAST, key: HUBSPOT_FORECAST.id, system: HUBSPOT_FORECAST.id, pagedReader: true,
   figures: fill(code("hubspot-forecast-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(WITH_CATEGORIES, HUBSPOT_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"best-case\", or for one salesperson \"closed:owner=<HubSpot owner id>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, commit or best-case (\"closed-qtd\"). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Pipeline, commit and best case use what is open when the flow runs; after the closing days they are filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"best-case\", or for one salesperson \"closed:owner=<HubSpot owner id>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, pipeline, commit or best-case (\"closed-qtd\"; the open deals are then those that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Pipeline, commit and best case use what is open when the flow runs; after the closing days they are filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: HUBSPOT_FORECAST.ownerHelp, EXAMPLE: HUBSPOT_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
   pickNode(w, x + 220, y, { figures: HUBSPOT_FIGURES, fallbackCode: HUBSPOT_FALLBACK });
@@ -704,7 +704,7 @@ const SALESFORCE_OWNER = "^[a-z0-9]{18}$";
 const SALESFORCE_FIGURES = withToDate({
   closed: { kind: "range", keys: { owner: SALESFORCE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
   commit: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } }, bestcase: { kind: "snapshot", keys: { owner: SALESFORCE_OWNER } },
-}, ["closed", "commit", "bestcase"]);
+}, ["closed", "pipeline", "commit", "bestcase"]);
 /** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
 const SALESFORCE_FALLBACK = `(() => {
   const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -715,7 +715,7 @@ const SALESFORCE_FALLBACK = `(() => {
     if (!SLUG.test(v)) throw new Error(where + ' is not a Metric slug (lower case letters, digits and hyphens), or leave it empty.');
     out[v] = text;
   };
-  const FIGURES = [['closed', 'closed-qtd'], ['pipeline', 'pipeline'], ['commit', 'commit-qtd'], ['bestCase', 'bestcase-qtd']];
+  const FIGURES = [['closed', 'closed-qtd'], ['pipeline', 'pipeline-qtd'], ['commit', 'commit-qtd'], ['bestCase', 'bestcase-qtd']];
   for (const [setting, name] of FIGURES) put(s[setting + 'Metric'], 'Settings: ' + setting + 'Metric', name);
   const table = $('Owners').first().json.owners;
   if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
@@ -743,7 +743,7 @@ const salesforceForecast = () => feedFlow({
   ...SALESFORCE_FORECAST, key: SALESFORCE_FORECAST.id, pagedReader: true,
   figures: fill(code("salesforce-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(WITH_CATEGORIES, SALESFORCE_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id of 18 characters, in lower case>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, commit or bestcase (\"closed-qtd\"). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\", \"pipeline\", \"commit\" or \"bestcase\", or for one salesperson \"closed:owner=<Salesforce user id of 18 characters, in lower case>\" and so on. For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed, pipeline, commit or bestcase (\"closed-qtd\"; the open opportunities are then those that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline and the open part of commit and best case are what is open when the flow runs; after the closing days they are filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: SALESFORCE_FORECAST.ownerHelp, EXAMPLE: SALESFORCE_FORECAST.ownerExample, MORE: ", commit: 'commit-ana', bestCase: 'best-case-ana'" }), x, y);
   pickNode(w, x + 220, y, { figures: SALESFORCE_FIGURES, fallbackCode: SALESFORCE_FALLBACK });
@@ -763,7 +763,7 @@ const PIPEDRIVE_FORECAST = {
 };
 /** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as a whole number without a leading zero, get any further. */
 const PIPEDRIVE_OWNER = "^[1-9][0-9]{0,19}$";
-const PIPEDRIVE_FIGURES = withToDate({ closed: { kind: "range", keys: { owner: PIPEDRIVE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: PIPEDRIVE_OWNER } } }, ["closed"]);
+const PIPEDRIVE_FIGURES = withToDate({ closed: { kind: "range", keys: { owner: PIPEDRIVE_OWNER } }, pipeline: { kind: "snapshot", keys: { owner: PIPEDRIVE_OWNER } } }, ["closed", "pipeline"]);
 /** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug or owner that is not valid stops the run with the setting's name. */
 const PIPEDRIVE_FALLBACK = `(() => {
   const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -775,7 +775,7 @@ const PIPEDRIVE_FALLBACK = `(() => {
     out[v] = text;
   };
   const FIGURES = ['closed', 'pipeline'];
-  const NAMED = { closed: 'closed-qtd', pipeline: 'pipeline' };
+  const NAMED = { closed: 'closed-qtd', pipeline: 'pipeline-qtd' };
   for (const f of FIGURES) put(s[f + 'Metric'], 'Settings: ' + f + 'Metric', NAMED[f]);
   const table = $('Owners').first().json.owners;
   if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
@@ -797,7 +797,7 @@ const pipedriveForecast = () => feedFlow({
   ...PIPEDRIVE_FORECAST, key: PIPEDRIVE_FORECAST.id, pagedReader: true,
   figures: fill(code("pipedrive-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(["closed", "pipeline"], PIPEDRIVE_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Pipedrive user id>\" or \"pipeline:owner=<id>\". For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed (\"closed-qtd\"). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Pipedrive user id>\" or \"pipeline:owner=<id>\". For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed or pipeline (\"closed-qtd\", \"pipeline-qtd\": the open deals that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: PIPEDRIVE_FORECAST.ownerHelp, EXAMPLE: PIPEDRIVE_FORECAST.ownerExample, MORE: "" }), x, y);
   pickNode(w, x + 220, y, { figures: PIPEDRIVE_FIGURES, fallbackCode: PIPEDRIVE_FALLBACK });
@@ -823,7 +823,7 @@ if (!${ZOHO_ADDRESS}.test(String(s.zohoApiDomain ?? '').trim())) throw new Error
 `,
 };
 /** The figures this template reads (spec 0130): the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and an owner as digits, get any further. */
-const ZOHO_FIGURES = withToDate({ closed: { kind: "range", keys: { owner: "^[0-9]{1,30}$" } }, pipeline: { kind: "snapshot", keys: { owner: "^[0-9]{1,30}$" } } }, ["closed"]);
+const ZOHO_FIGURES = withToDate({ closed: { kind: "range", keys: { owner: "^[0-9]{1,30}$" } }, pipeline: { kind: "snapshot", keys: { owner: "^[0-9]{1,30}$" } } }, ["closed", "pipeline"]);
 /** The old way, kept as the fallback: Metric slugs in the Settings and the table "Owners" name the figure text of a Metric the Feed does not name itself. A slug that is not one stops the run with the setting's name. */
 const ZOHO_FALLBACK = `(() => {
   const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -835,12 +835,12 @@ const ZOHO_FALLBACK = `(() => {
     out[v] = text;
   };
   put(s.closedMetric, 'Settings: closedMetric', 'closed-qtd');
-  put(s.pipelineMetric, 'Settings: pipelineMetric', 'pipeline');
+  put(s.pipelineMetric, 'Settings: pipelineMetric', 'pipeline-qtd');
   const table = $('Owners').first().json.owners;
   if (!Array.isArray(table)) throw new Error('Owners: OWNERS is not a list.');
   table.forEach((line, i) => {
     const owner = String(line?.owner ?? '').trim().toLowerCase();
-    for (const f of ['closed', 'pipeline']) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, (f === 'closed' ? 'closed-qtd' : f) + ':owner=' + owner);
+    for (const f of ['closed', 'pipeline']) put(line?.[f], 'Owners, line ' + (i + 1) + ': ' + f, f + '-qtd:owner=' + owner);
   });
   return out;
 })()`;
@@ -853,7 +853,7 @@ const zohoForecast = () => feedFlow({
   ...ZOHO_FORECAST, key: ZOHO_FORECAST.id, pagedReader: true,
   figures: fill(code("zoho-figures"), { PERIODS: PERIODS_HELPER }),
   settings: crmSettings(["closed", "pipeline"], ZOHO_FORECAST.own),
-  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Zoho user id>\" or \"pipeline:owner=<id>\". For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed (\"closed-qtd\"). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
+  extraNote: "Which figure a Metric is gets decided in Ziffr: its figure is \"closed\" or \"pipeline\", or for one salesperson \"closed:owner=<Zoho user id>\" or \"pipeline:owner=<id>\". For a weekly Metric that counts since the quarter began, such as \"Closed this quarter\" in the Sales forecast Pack, add -qtd to closed or pipeline (\"closed-qtd\", \"pipeline-qtd\": the open deals that close by the quarter's end). The old way still works: the Metric slugs in the Settings and the table \"Owners\" name the figure of a Metric that has none. The flow runs every day and fills only a period that has ended and still has no value, whatever the period of the Metric. Open pipeline is what is open when the flow runs; after the closing days it is filed with a note that says so.",
 }, (w, x, y) => {
   w.code("Owners", fill(code("crm-owners"), { OWNER: ZOHO_FORECAST.ownerHelp, EXAMPLE: ZOHO_FORECAST.ownerExample, MORE: "" }), x, y);
   pickNode(w, x + 220, y, { figures: ZOHO_FIGURES, fallbackCode: ZOHO_FALLBACK });

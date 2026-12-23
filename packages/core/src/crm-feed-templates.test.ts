@@ -200,6 +200,14 @@ describe("hubspot-forecast-feed.json (the figure table pattern, spec 0130)", () 
     expect(by(r)).toEqual({ c: 0 });
     expect(r.notes).toMatch(/no deal of that owner.*nothing is sent/);
   });
+  it("-qtd figures leave out open deals expected after the quarter or without a close date; plain figures keep them", async () => {
+    const d = (id: string, day: string, category = "COMMIT") => deal(id, "11", "1", category, day ? { closedate: at(day) } : {});
+    const open = one({ total: 5, results: [d("a", "2026-06-01"), deal("b", "11", "10", "PIPELINE", { closedate: at("2026-09-30") }), d("c", "2026-10-01"), d("e", ""), deal("f", "11", "100", "BEST_CASE", { closedate: at("2026-10-01") })] });
+    const r = await go([month("pipe", "pipeline"), month("pipe-qtd", "pipeline-qtd"), month("commit-qtd", "commit-qtd"), month("best-qtd", "best-case-qtd")], { reads: { "Read open deals": open }, settings: {} });
+    // Won in the quarter up to the end of September: 100 + 50.25 + 1000. Open in the quarter: a (1, overdue) and b (10).
+    expect(by(r)).toEqual({ pipe: 113, "pipe-qtd": 11, "commit-qtd": 1151.25, "best-qtd": 1151.25 });
+    expect(r.notes).toContain("1 open deal(s) without a close date");
+  });
 });
 
 describe("quarter to date (all four CRM templates with periods)", () => {
@@ -208,11 +216,11 @@ describe("quarter to date (all four CRM templates with periods)", () => {
   it.each(["hubspot", "salesforce", "pipedrive", "zoho"] as const)("%s: -qtd figures and a weekly Metric of the old settings start with the quarter; all else keeps its period", async (crm) => {
     const wf = load(crm);
     const now = "2026-12-23T12:00:00Z";
-    const nodes: Nodes = { Settings: one({ timeZone: "UTC", closedMetric: "old-week", pipelineMetric: "", commitMetric: "", bestCaseMetric: "" }), "What is filled": one({ name: "CRM", year_start_month: 2, metrics: { items: [week("plain", "closed"), week("qtd", "closed-qtd"), week("old-week"), month("month-qtd", "closed-qtd")], next: null } }), Owners: one({ owners: [] }) };
+    const nodes: Nodes = { Settings: one({ timeZone: "UTC", closedMetric: "old-week", pipelineMetric: "old-pipe", commitMetric: "", bestCaseMetric: "" }), "What is filled": one({ name: "CRM", year_start_month: 2, metrics: { items: [week("plain", "closed"), week("qtd", "closed-qtd"), week("old-week"), week("old-pipe"), month("month-qtd", "closed-qtd")], next: null } }), Owners: one({ owners: [] }) };
     const jobs = (await run(wf, "Pick periods", nodes, { at: now }))[0].json.jobs as { metric: string; from: string; to: string; figure: { name: string } }[];
     // The year starts in February, so the quarter is November to January.
     expect(Object.fromEntries(jobs.map((j) => [j.metric, `${j.figure.name} ${j.from} ${j.to}`]))).toEqual({
-      plain: "closed 2026-12-14 2026-12-20", qtd: "closed 2026-11-01 2026-12-20", "old-week": "closed 2026-11-01 2026-12-20", "month-qtd": "closed 2026-11-01 2026-11-30",
+      plain: "closed 2026-12-14 2026-12-20", qtd: "closed 2026-11-01 2026-12-20", "old-week": "closed 2026-11-01 2026-12-20", "old-pipe": "pipeline 2026-11-01 2026-12-20", "month-qtd": "closed 2026-11-01 2026-11-30",
     });
   });
 });
@@ -335,6 +343,14 @@ describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", 
   });
   it("holds no Metric list and no schedule settings in the Settings", () => {
     expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/closingDays|lookback/);
+  });
+  it("asks for the open opportunities up to the quarter's end for -qtd figures, and leaves the plain ones without a date", async () => {
+    const r = await go([month("pipe", "pipeline"), month("pipe-qtd", "pipeline-qtd"), quarter("commit-qtd", "commit-qtd")], {
+      answer: (q) => (q.key === "open" ? OPEN : q.key.startsWith("open|") ? { done: true, records: [total(ANA, 7, { ForecastCategory: "Forecast" })] } : WON),
+    });
+    expect(r.questions.map((q) => q.key).sort()).toEqual(["open", "open|2026-09-30", "won|2026-07-01|2026-09-30"]);
+    expect(r.questions.find((q) => q.key === "open|2026-09-30")!.query).toContain("WHERE IsClosed = false AND CloseDate <= 2026-09-30 GROUP BY OwnerId, ForecastCategory");
+    expect(by(r)).toEqual({ pipe: 925, "pipe-qtd": 7, "commit-qtd": 1157.25 });
   });
 });
 
@@ -460,6 +476,12 @@ describe("pipedrive-forecast-feed.json (the figure table pattern, spec 0130)", (
   });
   it("has no commit or best case, and the Settings hold no Metric list", () => {
     expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/commit|bestCase/);
+  });
+  it("pipeline-qtd leaves out open deals expected after the quarter or without a date; pipeline keeps them", async () => {
+    const deals = [open(1, 11, 1, "2026-06-01"), open(2, 11, 10, "2026-09-30"), open(3, 11, 100, "2026-10-01"), open(4, 11, 1000, null)];
+    const r = await go([month("pipe", "pipeline"), month("pipe-qtd", "pipeline-qtd")], { open: [page(deals)] });
+    expect(by(r)).toEqual({ pipe: 1111, "pipe-qtd": 11 });
+    expect(JSON.stringify(r.figures)).toContain("1 open deal(s) without an expected close date");
   });
 });
 
@@ -967,6 +989,12 @@ describe("zoho-forecast-feed.json (the figure table pattern, spec 0130)", () => 
   });
   it("has no commit or best case, and the Settings hold no Metric list", () => {
     expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/commit|bestCase|closingDays|lookback/);
+  });
+  it("pipeline-qtd asks for the open deals closing by the quarter's end", async () => {
+    const r = await go([month("pipe", "pipeline"), month("pipe-qtd", "pipeline-qtd")], { answer: (q) => (q.key.startsWith("open|") ? { data: [zt("11", 7)] } : OPEN) });
+    expect(r.questions.map((q) => q.key).sort()).toEqual(["open", "open|2026-09-30"]);
+    expect(r.questions.find((q) => q.key === "open|2026-09-30")!.query).toContain("(Stage not in ('Closed Won', 'Closed Lost', 'Closed Lost to Competition')) and (Closing_Date between '1900-01-01' and '2026-09-30')");
+    expect(by(r)["pipe-qtd"]).toBe(7);
   });
 });
 

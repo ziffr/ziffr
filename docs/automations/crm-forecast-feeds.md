@@ -12,13 +12,14 @@ In Ziffr, each Metric says which figure it takes: on the Metric's page, under **
 |---|---|---|
 | `closed-qtd` | Closed this quarter | Deals won since the quarter began, up to the end of the period. A week that spans two quarters counts for the one it starts in. |
 | `closed` | Closed in the period | Deals won in the Metric's own period: that week, month or quarter only. (Attio has its own definition: see its page.) |
-| `pipeline` | Pipeline value | Open deals, those in the commit included, those won not. |
-| `commit-qtd` (HubSpot, Salesforce) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit**. (Attio has its own definition: see its page.) |
-| `best-case-qtd` (HubSpot), `bestcase-qtd` (Salesforce) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely**. (Attio has its own definition: see its page.) |
+| `pipeline-qtd` | Pipeline value | Open deals that can still close this quarter, those in the commit included, those won not. |
+| `pipeline` | All open deals | The same, whatever their close date. |
+| `commit-qtd` (HubSpot, Salesforce) | Commit | Closed this quarter, plus the open deals in the forecast category **Commit** that close by the quarter's end. (Attio has its own definition: see its page.) |
+| `best-case-qtd` (HubSpot), `bestcase-qtd` (Salesforce) | Best case | Closed this quarter, plus the open deals in **Commit**, **Best case** and **Most likely** that close by the quarter's end. (Attio has its own definition: see its page.) |
 
-Without `-qtd`, `commit` and `best-case` (Salesforce: `bestcase`) add the open deals to what was won in the Metric's own period only. The Pack's weekly Metrics take the figures with `-qtd`.
+Without `-qtd`, `commit` and `best-case` (Salesforce: `bestcase`) add all open deals, whatever their close date, to what was won in the Metric's own period only. The Pack's weekly Metrics take the figures with `-qtd`.
 
-A Metric without a figure is still found by the older settings (`closedMetric`, `pipelineMetric` and so on) and the **Owners** node, so a flow you set up before keeps working; for a weekly Metric they count closed, commit and best case quarter to date. Commit and best case are off until a Metric asks for them. In the Pack, **Commit** is the call each salesperson makes. A sum from the CRM replaces that call with what the deals' categories say, so ask for it only if that is how your team calls its quarter. In the Pack, the team's figures are [Totals](../user-guide/10-metrics.md#adding-up-metrics-a-total), which take no values: give a figure only to each salesperson's Metric (see [Each salesperson's own figures](#each-salespersons-own-figures)). The calculated Metrics need nothing.
+A Metric without a figure is still found by the older settings (`closedMetric`, `pipelineMetric` and so on) and the **Owners** node, so a flow you set up before keeps working; for a weekly Metric they count closed, pipeline, commit and best case quarter to date. Commit and best case are off until a Metric asks for them. In the Pack, **Commit** is the call each salesperson makes. A sum from the CRM replaces that call with what the deals' categories say, so ask for it only if that is how your team calls its quarter. In the Pack, the team's figures are [Totals](../user-guide/10-metrics.md#adding-up-metrics-a-total), which take no values: give a figure only to each salesperson's Metric (see [Each salesperson's own figures](#each-salespersons-own-figures)). The calculated Metrics need nothing.
 
 Only a Metric's slug, the period and a number are sent to Ziffr: no deal, company, contact, name or email. The CRM is only read. The figures are worked out from amounts, owner ids and, to choose what counts, each deal's state, dates, currency and forecast category. Owner ids stay in n8n and in your Feed's figure texts. **What n8n receives from the CRM can be more than the figures need:**
 
@@ -40,7 +41,7 @@ n8n keeps what a run read: see [What n8n keeps](#what-n8n-keeps).
 - **The pipeline cannot.** A CRM does not tell what its pipeline was last Sunday, only what it is now. So for the first two days after a period ended (the closing window, the setting `closingDays`) the figure as it stands now is filed like any value. After that it is still filed, so the period is not left empty, but with a Value Note such as "Approximate: filed 4 days late, read as it stood on 17 Dec", and the run's report says so. Example: a monthly Metric for March is filled on 1 April with the pipeline as it was that morning; if n8n was off until 8 April, March gets the pipeline of 8 April, marked as approximate. Look for the note on the period's page.
 - **No gap is left, no value touched.** A period that already has a value is never sent again. A run that neither sends nor skips a Metric for a stated reason fails, so n8n shows it.
 - **Looking back.** The setting `lookback` (1 as shipped) lets a run also fill earlier empty periods, newest first. History further back is typed or [pasted](../user-guide/10-metrics.md#paste-values-from-a-spreadsheet).
-- Deals dated before the quarter that are still open are in the pipeline when they stand open now. A deal without a close date counts nowhere in a closed figure.
+- With `-qtd`, the open deals are those whose close date is no later than the end of the quarter: deals expected after it are left out, as the Pack's definitions say. Deals dated before the quarter that are still open are in the pipeline when they stand open now. An open deal without a close date is left out of the `-qtd` figures, and the run's report says how many. A deal without a close date counts nowhere in a closed figure.
 
 ## No value is not 0
 
