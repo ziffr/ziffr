@@ -29,6 +29,8 @@ if (items.length > MAX_ROWS) throw new Error('The sheet holds ' + items.length +
 const headers = [...new Set(items.slice(0, 50).flatMap((j) => Object.keys(j)))].filter((h) => h !== 'row_number');
 if (headers.length > MAX_COLUMNS) throw new Error('The sheet has ' + headers.length + ' columns; this template reads at most ' + MAX_COLUMNS + '.');
 const slug = (t) => String(t ?? '').toLowerCase().replace(/ß/g, 'ss').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+// What a cell looks like, never what it says: letters become a, digits 9. Survey answers must not reach run logs or notes.
+const shape = (v) => String(v).slice(0, 12).replace(/[A-Za-z\u00C0-\u024F]/g, 'a').replace(/[0-9]/g, '9');
 const cell = (item, header) => { const v = item[header]; return v === undefined || v === null ? '' : typeof v === 'number' ? v : String(v).trim().slice(0, MAX_CELL); };
 const periodHeader = headers.find((h) => h === periodColumn) ?? headers.find((h) => h.trim().toLowerCase() === periodColumn.toLowerCase()) ?? headers.find((h) => slug(h) === slug(periodColumn));
 if (periodHeader === undefined) throw new Error('Settings: periodColumn "' + periodColumn + '" is not a header of the sheet. The headers are: ' + headers.slice(0, 15).join(', ') + (headers.length > 15 ? ', and more' : '') + '. No figure was sent.');
@@ -116,7 +118,7 @@ const unreadable = [];
 items.forEach((item, i) => {
   const raw = cell(item, periodHeader);
   const range = parsePeriod(raw);
-  if (range === null) { unreadable.push({ row: i + 2, text: raw === '' ? '(empty)' : String(raw).slice(0, 30) }); return; }
+  if (range === null) { unreadable.push({ row: i + 2 }); return; }
   responses.push({ item, range });
 });
 const columns = new Map();
@@ -155,7 +157,7 @@ for (const j of picked.jobs) {
       value = (hits * 100) / given.length;
     } else {
       const numbers = given.map(parseNumber).filter((n) => n !== null);
-      if (numbers.length === 0) { skip(j.metric, 'the answers of "' + question + '" are not numbers, such as "' + String(given[0]).slice(0, 20) + '" (check numberFormat in the Settings)', true); continue; }
+      if (numbers.length === 0) { skip(j.metric, 'the answers of "' + question + '" are not numbers (' + given.length + (given.length === 1 ? ' answer' : ' answers') + ', the first shaped like ' + shape(given[0]) + '; check numberFormat in the Settings)', true); continue; }
       value = name === 'sum' ? numbers.reduce((t, n) => t + n, 0) : name === 'min' ? Math.min(...numbers) : name === 'max' ? Math.max(...numbers) : numbers.reduce((t, n) => t + n, 0) / numbers.length;
     }
   }
@@ -163,8 +165,8 @@ for (const j of picked.jobs) {
 }
 const notes = [];
 if (unreadable.length > 0) {
-  const shown = unreadable.slice(0, 5).map((u) => 'row ' + u.row + ': ' + u.text).join('; ');
-  notes.push({ metric: 'column "' + periodHeader + '"', why: unreadable.length + (unreadable.length === 1 ? ' answer' : ' answers') + ' skipped, not a period (' + shown + (unreadable.length > 5 ? '; and more' : '') + '). They are left out of every figure.' });
+  const shown = 'row' + (unreadable.length === 1 ? ' ' : 's ') + unreadable.slice(0, 5).map((u) => u.row).join(', ');
+  notes.push({ metric: 'column "' + periodHeader + '"', why: unreadable.length + (unreadable.length === 1 ? ' answer' : ' answers') + ' skipped, not a period (' + shown + (unreadable.length > 5 ? ', and more' : '') + '). They are left out of every figure.' });
   // Every response unreadable means the wrong column, not a stray answer.
   if (responses.length === 0) problems++;
 }

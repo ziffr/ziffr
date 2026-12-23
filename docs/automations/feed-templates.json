@@ -167,7 +167,7 @@
       "reads": "The answers of a Google Form, read from its response sheet (one row for each response): how many answered, the average, sum, smallest or largest of a number question, and the share who gave one answer, for any ended period of a Metric: day, week, month, quarter or year. The period of an answer is the time it was sent, or a period the person typed into one question.",
       "needs": "A Google account that can read the form's response sheet, and a Google Sheets credential in n8n.",
       "usesFeedSchedule": true,
-      "hash": "a9326c02f8e4",
+      "hash": "1d0ce3aa064a",
       "tried": null
     },
     {

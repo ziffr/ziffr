@@ -154,20 +154,21 @@ describe("google-forms-feed.json: answers that name no period", () => {
     const r = await go([month("n", "count")], [...NOV, { Timestamp: "" }, { Timestamp: "soon" }, { Timestamp: "13/45/2026" }]);
     expect(r!.rows).toEqual([{ metric: "n", period: "2026-11-01", value: 5 }]);
     const note = r!.skipped.find((s) => s.metric.startsWith("column"))!;
-    expect(note.why).toMatch(/^3 answers skipped, not a period \(row 7: \(empty\); row 8: soon; row 9: 13\/45\/2026\)/);
+    expect(note.why).toMatch(/^3 answers skipped, not a period \(rows 7, 8, 9\)/);
+    expect(JSON.stringify(r)).not.toContain("soon");
   });
 
   it("says one answer in the singular and lists at most five rows", async () => {
     const one = await go([month("n", "count")], [...NOV, { Timestamp: "x" }]);
     expect(one!.skipped.find((s) => s.metric.startsWith("column"))!.why).toMatch(/^1 answer skipped/);
     const many = await go([month("n", "count")], [...NOV, ...Array.from({ length: 8 }, () => ({ Timestamp: "x" }))]);
-    expect(many!.skipped.find((s) => s.metric.startsWith("column"))!.why).toMatch(/^8 answers skipped.*; and more\)/);
+    expect(many!.skipped.find((s) => s.metric.startsWith("column"))!.why).toMatch(/^8 answers skipped, not a period \(rows 7, 8, 9, 10, 11, and more\)/);
   });
 
   it("sends nothing and names the rows, when none of the answers is a period (the wrong column)", async () => {
     const r = await go([month("n", "count")], [{ Timestamp: "a" }, { Timestamp: "b" }]);
     expect(r!.rows).toEqual([]);
-    expect(r!.none).toMatch(/2 answers skipped, not a period \(row 2: a; row 3: b\)/);
+    expect(r!.none).toMatch(/2 answers skipped, not a period \(rows 2, 3\)/);
   });
 });
 
@@ -194,6 +195,9 @@ describe("google-forms-feed.json: numbers written either way", () => {
 
   it("skips the Metric with the reason when no answer is a number", async () => {
     expect(await sum(["many", "few"])).toBeUndefined();
+    const r = await go([month("s", "sum:amount")], [{ Timestamp: "11/03/2026 10:00:00", Amount: "secret 42" }]);
+    expect(r!.none).toContain("shaped like aaaaaa 99");
+    expect(r!.none).not.toContain("secret");
   });
 
   it("refuses a setting it does not know", async () => {

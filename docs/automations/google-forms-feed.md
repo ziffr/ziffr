@@ -41,6 +41,8 @@ A figure with `=` narrows the Metric, so only an Owner or Admin can set it. Anyt
 
 Every response counts, even two from the same person. A period in which nobody answered gets **no value** (not 0), because Ziffr cannot tell an empty month from a wrong column.
 
+Any figure that names a question (`avg:`, `sum:`, `min:`, `max:`, `count:<question>`, `share:<question>=<answer>`) can only be set by an Owner or Admin of the Workspace, because it chooses which column of your sheet reaches a Metric. A plain `count` can be set by whoever may set figures. The run reports counts, row numbers and column names, never what a person answered.
+
 ## Which period an answer belongs to
 
 An answer counts in the period of its **Timestamp**. A form can also ask the person to type the period (`2026-11`, `November 2026`): name that question in the Setting `periodColumn` and its answer decides instead. The template reads:

@@ -78,13 +78,18 @@ describe("setting a Feed figure", () => {
     await setFeedFigure(w.actor(sara), m.id, feedId, "pipeline:owner=1234567");
     const mine = await w.metric(ed, { sources: ["web_form", "api"] });
     await addFeedToMetric(w.actor(ed, "member"), mine.id, feedId);
-    await expect(setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "pipeline:owner=1234567")).rejects.toThrow("Only an Admin can choose a figure for one person.");
+    await expect(setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "pipeline:owner=1234567")).rejects.toThrow("Only an Admin can choose a figure that names a person or a question.");
     await expect(setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "owner=1")).rejects.toThrow(Forbidden);
     expect(await rows(feedId)).toEqual([{ metric_id: m.id, figure: "pipeline:owner=1234567" }]);
     expect(await setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "pipeline")).toBe("pipeline");
     const theirs = await w.metric(adm, { sources: ["web_form", "api"] });
     await addFeedToMetric(w.actor(adm, "admin"), theirs.id, feedId);
     expect(await setFeedFigure(w.actor(adm, "admin"), theirs.id, feedId, "pipeline:owner=7654321")).toBe("pipeline:owner=7654321");
+    // A figure that names a question of a source (Google Forms) picks what is read: Owner or Admin only, plain `count` stays open.
+    for (const q of ["avg:salary", "sum:salary", "share:health=yes", "count:salary"]) await expect(setFeedFigure(w.actor(ed, "member"), mine.id, feedId, q)).rejects.toThrow(Forbidden);
+    expect(await setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "count")).toBe("count");
+    expect(await setFeedFigure(w.actor(adm, "admin"), theirs.id, feedId, "avg:satisfaction-score")).toBe("avg:satisfaction-score");
+    expect(await setFeedFigure(w.actor(sara), m.id, feedId, "share:would-you-recommend-us=yes")).toBe("share:would-you-recommend-us=yes");
     // A figure stored earlier is still read by the Feed.
     expect(await figureOf(feed)).toContain("pipeline:owner=1234567");
   });
