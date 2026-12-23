@@ -48,6 +48,7 @@ describe("emailing the steps of a template", () => {
     // The last step is Check my setup with a link on this Installation's own address and this Feed's own id, written out in full.
     expect(m.text).toContain(`${SITE}/connectors/coming-in/feeds?check=${s.feedId}`);
     expect(m.text).toContain("Check my setup");
+    expect(m.text).toMatch(/tried against a real account|An earlier version was tried/i);
     expect(m.text).not.toMatch(/\{[a-zA-Z]+\}/);
   });
 

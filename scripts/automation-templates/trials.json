@@ -1,0 +1,34 @@
+{
+  "about": "What each Automation Template has been tried against for real (spec 0130, decision 6). null: never. The hash is the first 12 characters of the sha256 of the template file as shipped, or null where the version was not recorded. Edit a trial here and nowhere else, then run node scripts/automation-templates/generate.mjs and steps-docs.mjs: the index, the guides, the screen and the email follow. Never claim a run that did not happen.",
+  "trials": {
+    "n8n/google-sheets": null,
+    "n8n/excel": null,
+    "n8n/notion": null,
+    "n8n/stripe": null,
+    "n8n/shopify": null,
+    "n8n/hubspot": null,
+    "n8n/bigquery": null,
+    "n8n/snowflake": null,
+    "n8n/airtable": {
+      "on": "2026-12-11",
+      "against": "a real Airtable base through n8n's Airtable node (reading half only)",
+      "templateHash": null,
+      "result": "partly",
+      "note": "8 records, German field names, a currency and a date field and an empty result were read, with the sending step replaced by a node that returned what it would send; the values read were the values in the table. The sending half, with a real Ziffr Feed Key, was not tried."
+    },
+    "n8n/hubspot-forecast": null,
+    "n8n/salesforce-forecast": null,
+    "n8n/pipedrive-forecast": null,
+    "n8n/attio-forecast": null,
+    "n8n/zoho-forecast": {
+      "on": "2026-12-22",
+      "against": "Zoho CRM, EU data centre, API v7 (COQL)",
+      "templateHash": null,
+      "result": "worked with changes",
+      "note": "The first run failed on the query syntax and was fixed; then the won-deals query and the pipeline ran correctly (a pipeline of 620,000 was recorded in a test Workspace)."
+    },
+    "n8n/any": null,
+    "make/send-values": null,
+    "zapier/custom-request": null
+  }
+}

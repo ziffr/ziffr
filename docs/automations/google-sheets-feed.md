@@ -2,7 +2,11 @@
 
 One n8n workflow that reads a sheet every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it and never holds your Google account; the Feed Key it sends with lives in an n8n credential. It is the way to fill Metrics from numbers somebody already keeps in a spreadsheet, such as headcount, absence or the month's costs, without anyone retyping them. It sends through a [Feed](../guides/feeds.md), the same way as a program written with `@ziffr/feed-kit`.
 
-**Tried against a real n8n and Google Sheets:** not yet — owner to try.
+<!-- tried:start n8n/google-sheets (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
 
 | File | Direction | What it does |
 |---|---|---|

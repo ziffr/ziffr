@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { makeFeedBlueprint } from "../../packages/core/src/make-blueprint.ts";
 
 const here = new URL("./", import.meta.url);
 const read = (p) => readFileSync(new URL(p, here), "utf8");
@@ -1048,11 +1049,20 @@ export function generate() {
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
   };
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
-  const index = { templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}) })) };
-  return {
-    ...Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"])),
-    "feed-templates.json": JSON.stringify(index, null, 2) + "\n",
+  const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
+  // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
+  // against for real (scripts/automation-templates/trials.json, the one place a trial is written).
+  const { trials } = JSON.parse(readFileSync(new URL("trials.json", here), "utf8"));
+  const hashOf = (text) => createHash("sha256").update(text).digest("hex").slice(0, 12);
+  const index = {
+    templates: FEED_TEMPLATES.map(({ id, label, file, guide, reads, needs, rows, usesFeedSchedule }) => ({ id, label, file, guide, reads, needs, ...(rows ? { rows } : {}), ...(usesFeedSchedule ? { usesFeedSchedule } : {}), hash: hashOf(texts[file]), tried: trials[`n8n/${id}`] ?? null })),
+    // The templates that are no file in this folder: the Make blueprint a download starts from, and the Zapier copy blocks (no file, so no trial can be recorded for them yet).
+    others: {
+      "make/send-values": { hash: hashOf(JSON.stringify(makeFeedBlueprint({ siteUrl: "https://your-ziffr.example", metricSlugs: ["metric-slug"] }))), tried: trials["make/send-values"] ?? null },
+      "zapier/custom-request": { hash: null, tried: null },
+    },
   };
+  return { ...texts, "feed-templates.json": JSON.stringify(index, null, 2) + "\n" };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

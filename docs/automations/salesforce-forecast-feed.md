@@ -2,7 +2,13 @@
 
 One n8n workflow that follows the schedule of your [Feed](../guides/feeds.md) (every day at 9 as shipped), asks Ziffr which periods of its Metrics are still empty, asks Salesforce for opportunity totals (read only) and sends each Metric the figure it is given: **Closed**, **Pipeline**, **Commit**, **Best case**, or one salesperson's own. It fills a day, week, month, quarter or year Metric, each for its own period. It is an [Automation Template](automation-templates.md); the older settings still work as the fallback.
 
-**Tried against a real n8n and Salesforce:** not yet — owner to try. The new figure form has not been tried either. The queries are written for Salesforce's REST Query API (version 62.0), and the workflow's code is tested against made-up answers.
+<!-- tried:start n8n/salesforce-forecast (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
+
+**How far it was checked:** The queries are written for Salesforce's REST Query API (version 62.0), and the workflow's code is tested against made-up answers.
 
 | File | Direction | What it does |
 |---|---|---|

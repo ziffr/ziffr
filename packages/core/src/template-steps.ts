@@ -8,7 +8,7 @@
 /** One step. `link` names the page in Ziffr where the step is done, when there is one: today the page of the Feeds. */
 export type Step = { text: string; link?: "feeds" | "check" };
 /** The steps and the things to watch on the first run of one template. */
-export type TemplateSteps = { steps: Step[]; watch: string[] };
+export type TemplateSteps = { steps: Step[]; watch: string[]; /** The honest line about trials against a real account (template-tried.ts), when known. */ tried?: string };
 /** What fills the placeholders: this Ziffr's address, the Feed's name, the Metrics' slugs, the file's name, the name of the credential slot the file holds ("Ziffr Feed Key: <Feed name>") and the link to the Feed's Check my setup, written out in full. Never a key. */
 export type StepValues = { address: string; feed: string; slugs: string[]; file: string; credential: string; checkLink: string };
 

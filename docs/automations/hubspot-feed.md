@@ -2,7 +2,11 @@
 
 One n8n workflow that asks HubSpot once a month how many deals were won and how many contacts were created, and sends the two counts to Ziffr as values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it and never holds your HubSpot login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as a program written with `@ziffr/feed-kit`.
 
-**Tried against a real n8n and HubSpot:** not yet — owner to try.
+<!-- tried:start n8n/hubspot (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
+
+Not yet tried against a real account. It is tested against recorded answers only.
+
+<!-- tried:end -->
 
 | File | Direction | What it does |
 |---|---|---|
