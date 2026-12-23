@@ -180,7 +180,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 sm:px-6 md:pt-2 md:pb-10">
             {/* The one trail and Back button of every page (nothing on Home); pages draw none of their own. */}
             {/* The Workspace's Stage at the top of every page (spec 0136). */}
-            {stage && <p className="mb-2 flex justify-end md:mb-1"><StageMark stage={stage} /></p>}
+            {stage && <p className="hidden justify-end md:mb-1 md:flex"><StageMark stage={stage} /></p>}
             <PageTrail nav={{ workspace, settings }} />
             {/* The Settings page's own grouped list, or the list of Your settings; the pages of the Workspace group carry none. */}
             {inSettings(path, settings) ? (
