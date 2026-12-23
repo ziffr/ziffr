@@ -6,6 +6,7 @@ import type { Actor } from "@ziffr/core/actor";
 import { Refused } from "@ziffr/core/actor";
 import { mayAskStructure, metricFlow, type MetricFlow } from "@ziffr/core/metric-flow";
 import { PageCard } from "@/components/page-templates";
+import { getNumberStyle } from "@/lib/data";
 import { DEMO_VISIT_COOKIE, visitIdOf } from "@/lib/demo-visit-cookie";
 import { LeftOut, WhereUsedChart } from "./where-used-chart";
 import { WhereUsedStructure } from "./where-used-structure";
@@ -37,13 +38,13 @@ async function Chart({ actor, metricId, slug }: { actor: Actor; metricId: number
     if (!(error instanceof Refused)) throw error;
     return <PageCard title={TITLE}><p role="status" className="text-sm">{error.message}</p></PageCard>;
   }
-  const structure = await mayAskStructure(actor, metricId);
+  const [structure, numberStyle] = await Promise.all([mayAskStructure(actor, metricId), getNumberStyle()]);
   return (
     <>
       <PageCard title={TITLE}>
         {flow.nodes.length <= 1 && <p className="mb-3 text-sm text-muted-foreground">Nothing feeds this Metric and nothing shows it yet.</p>}
-        <WhereUsedChart flow={flow} slug={slug} />
-        <LeftOut flow={flow} slug={slug} />
+        <WhereUsedChart flow={flow} slug={slug} numberStyle={numberStyle} />
+        <LeftOut flow={flow} slug={slug} numberStyle={numberStyle} />
       </PageCard>
       {structure && <WhereUsedStructure metricId={metricId} slug={slug} />}
     </>

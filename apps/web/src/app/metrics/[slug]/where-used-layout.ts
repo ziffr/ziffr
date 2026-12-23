@@ -1,6 +1,8 @@
 // Where used (GLOSSARY): which boxes of a Metric's flow are on screen, how each is worded and linked, and where it sits in the chart.
 // Pure, and it works only on what `metricFlow` already cut to this person: it adds no name, id or link of its own.
+import { formatValue } from "@ziffr/core/format";
 import type { FlowKind, FlowNode, MetricFlow } from "@ziffr/core/metric-flow";
+import { DEFAULT_NUMBER_STYLE, type NumberStyle } from "@ziffr/core/number-style";
 
 /** Sizes of the drawn chart, in pixels: box, gap between columns, the toggle under an input and the slot a passing line takes. */
 export const SIZE = { width: 184, gap: 40, box: 76, toggle: 44, row: 12, slot: 12, head: 8 } as const;
@@ -21,16 +23,19 @@ const KIND: Record<FlowKind, [string, string]> = {
   "heads-up": ["A Heads-up", "Heads-ups"],
   deck: ["A Deck", "Decks"],
   offer: ["An Offer", "Offers"],
+  hierarchy: ["A Hierarchy", "Hierarchies"],
+  "added-up": ["An added-up figure", "added-up figures"],
+  "item-below": ["An item below", "items below"],
 };
 
 /** The word under a named box, saying what it is. */
 const NOUN: Record<FlowKind, string> = {
   metric: "Metric", asked: "How values arrive", connection: "Connection", feed: "Feed", import: "How values arrive", "access-key": "How values arrive",
-  workflow: "Workflow", dashboard: "Dashboard", analysis: "Analysis", "analysis-canvas": "Analysis Canvas", alert: "Alert", "heads-up": "Heads-up", deck: "Deck", offer: "Offer",
+  workflow: "Workflow", dashboard: "Dashboard", analysis: "Analysis", "analysis-canvas": "Analysis Canvas", alert: "Alert", "heads-up": "Heads-up", deck: "Deck", offer: "Offer", hierarchy: "Hierarchy", "added-up": "", "item-below": "",
 };
 
 /** The two lines of a box. An unseen one says its kind and count only; a Workspace is named only where the core named it. */
-export function boxText(node: FlowNode): { title: string; detail: string } {
+export function boxText(node: FlowNode, style: NumberStyle = DEFAULT_NUMBER_STYLE): { title: string; detail: string } {
   const away = node.elsewhere ? `in another Workspace${node.workspaceName ? ` (${node.workspaceName})` : ""}` : "";
   if (node.unseen) {
     const [one, many] = KIND[node.kind];
@@ -43,7 +48,9 @@ export function boxText(node: FlowNode): { title: string; detail: string } {
   const noun = node.kind === "offer" ? "Offered to this Workspace" : NOUN[node.kind];
   const widgets = node.widgets?.length ? node.widgets.join(", ") : "";
   const where = node.kind === "offer" ? "" : away;
-  return { title, detail: [node.hidden ? "Hidden" : "", noun, where, widgets].filter(Boolean).join(" · ") };
+  const f = node.figure;
+  const figure = f ? `${f.text ?? formatValue(f, f.value, style)}, ${f.period}` : "";
+  return { title, detail: [node.hidden ? "Hidden" : "", noun, where, widgets, figure, node.note].filter(Boolean).join(" · ") };
 }
 
 /** The lines a text takes at about `wide` characters a line, broken at words as the browser does. */
@@ -59,12 +66,12 @@ function wrapped(text: string, wide: number): number {
 
 /** Whether a box's second line is shown whole, over as many lines as it takes: a grey box, or one of another Workspace. A phone has
  * no hover to read what is cut off. */
-export const showsWhole = (node: FlowNode) => Boolean(node.unseen || node.elsewhere);
+export const showsWhole = (node: FlowNode) => Boolean(node.unseen || node.elsewhere || node.note);
 
 /** A drawn box's height: the usual one, or more where its whole text needs it (20 px a title line, 16 px a detail line, 14 px around). */
-export function boxHeight(node: FlowNode): number {
+export function boxHeight(node: FlowNode, style?: NumberStyle): number {
   if (!showsWhole(node)) return SIZE.box;
-  const { title, detail } = boxText(node);
+  const { title, detail } = boxText(node, style);
   return Math.max(SIZE.box, Math.min(2, wrapped(title, 20)) * 20 + wrapped(detail, 23) * 16 + 14);
 }
 
@@ -80,6 +87,7 @@ export function hrefFor(node: FlowNode, slug: string): string | null {
     case "workflow": return id && `/workflows?id=${id}`;
     case "feed": return "/connectors/coming-in/feeds";
     case "alert": return "/settings/alerts";
+    case "hierarchy": case "added-up": case "item-below": return node.link ? `/hierarchies/items/${id}?number=${encodeURIComponent(node.link.slug ?? "")}` : null;
     case "analysis-canvas": return `/analyze?metric=${encodeURIComponent(slug)}`;
     case "heads-up": return "/analyze";
     case "import": return `${own}?tab=history`;
@@ -117,13 +125,13 @@ export function visibleNodes(flow: MetricFlow, open: ReadonlySet<string>): FlowN
 }
 
 /** The place of a box in left-to-right order: inputs furthest back first, calculated Metrics one step after another. */
-const rank = (n: FlowNode) => (n.column === 1 ? 10 - (n.step ?? 1) : n.column === 3 ? 30 + (n.step ?? 1) : n.column * 10);
+const rank = (n: FlowNode) => (n.column === 1 ? 100 - (n.step ?? 1) : n.column === 3 ? 300 + (n.step ?? 1) : n.column * 100);
 
 type Placed = { node: FlowNode; x: number; y: number; height: number };
 export type Drawing = { boxes: Placed[]; lines: { key: string; path: string }[]; width: number; height: number };
 
 /** Columns of boxes and the lines between them. A line that passes a column gets an empty slot there, so it never runs through a box. */
-export function drawing(flow: MetricFlow, open: ReadonlySet<string>): Drawing {
+export function drawing(flow: MetricFlow, open: ReadonlySet<string>, style?: NumberStyle): Drawing {
   const nodes = visibleNodes(flow, open);
   const deeper = deeperInputs(flow);
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -141,7 +149,7 @@ export function drawing(flow: MetricFlow, open: ReadonlySet<string>): Drawing {
     chain.push(to);
     return chain;
   });
-  const box = (id: string) => boxHeight(byId.get(id)!);
+  const box = (id: string) => boxHeight(byId.get(id)!, style);
   const height = (id: string) => (byId.has(id) ? box(id) + (deeper.has(id) ? SIZE.toggle : 0) : SIZE.slot);
   const at = new Map<string, { x: number; y: number }>();
   let bottom = 0;

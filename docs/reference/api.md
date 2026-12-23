@@ -901,7 +901,7 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | --- | --- | --- | --- |
 | `nodes` | array of object | yes |  |
 | `nodes[].id` | string | yes |  |
-| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
 | `nodes[].column` | integer, 1 to 5 | yes |  |
 | `nodes[].step` | integer | no |  |
 | `nodes[].count` | integer | yes |  |
@@ -914,13 +914,14 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | `nodes[].link.slug` | string | no |  |
 | `nodes[].hidden` | boolean | no |  |
 | `nodes[].widgets` | array of string | no |  |
+| `nodes[].note` | string | no | Where it stands in a Hierarchy. For the Hierarchy kinds, link.id is the Hierarchy Item and link.slug the Hierarchy Number. |
 | `edges` | array of object | yes |  |
 | `edges[].from` | string | yes |  |
 | `edges[].to` | string | yes |  |
 | `more` | integer | yes |  |
 | `left` | array of object | yes |  |
 | `left[].id` | string | yes |  |
-| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
 | `left[].column` | integer, 1 to 5 | yes |  |
 | `left[].step` | integer | no |  |
 | `left[].count` | integer | yes |  |
@@ -933,6 +934,7 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | `left[].link.slug` | string | no |  |
 | `left[].hidden` | boolean | no |  |
 | `left[].widgets` | array of string | no |  |
+| `left[].note` | string | no | Where it stands in a Hierarchy. For the Hierarchy kinds, link.id is the Hierarchy Item and link.slug the Hierarchy Number. |
 | `truncated` | boolean | no |  |
 
 **Errors**

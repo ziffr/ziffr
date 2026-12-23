@@ -806,7 +806,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
 /** One box of Where used. `unseen`: something the key may not read, with a kind and a count only. */
-export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[] };
+export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[]; note?: string };
 
 /** Where a Metric's numbers come from and everything that uses it: boxes, lines, and the boxes left out of the chart. */
 export type MetricFlow = { nodes: MetricFlowNode[]; edges: { from: string; to: string }[]; more: number; left: MetricFlowNode[]; truncated?: true };
