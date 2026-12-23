@@ -35,7 +35,7 @@ const IN_CORE = core([
   // The Setup Reminder mail asks both answers before it sends to a person in a Workspace.
   "onboarding-reminders",
 ]);
-const IN_WORKSPACE = [...IN_CORE, "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts"].sort();
+const IN_WORKSPACE = [...IN_CORE, "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/user-block.ts": "defines both answers; sendingHeldBack asks the account first",

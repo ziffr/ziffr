@@ -13,6 +13,7 @@ import { openRows } from "@ziffr/core/sealed-columns";
 import type { Metric } from "@ziffr/core/types";
 import { personBlockedIn } from "@ziffr/core/user-block";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
+import { isNotApplicable } from "@ziffr/core/rating-reader";
 import { getLatestObservations, getSeriesValues } from "@ziffr/core/workspace-data";
 import { getSums, type ItemSum } from "./sums";
 
@@ -31,6 +32,8 @@ export type TableRow = {
   sum: ItemSum | null;
   /** The figure a person or a Feed gave for this item itself. */
   own: number | null;
+  /** The own answer is a Rating's "Not applicable": no figure, and no gap. */
+  notApplicable: boolean;
   target: { min: number | null; max: number | null } | null;
   /** The main figure (added up where items are below, else own) against the target; null while the sum is incomplete. */
   gap: number | null;
@@ -169,13 +172,15 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
   const row = (itemId: string): TableRow => {
     const cell = cellOf.get(itemId);
     const sum = sumOf.get(itemId) ?? null;
-    const own = cell ? valueOf.get(cell.id) ?? null : null;
+    const recorded = cell ? valueOf.get(cell.id) ?? null : null;
+    const notApplicable = isNotApplicable(recorded);
+    const own = notApplicable ? null : recorded;
     const t = cell && at ? targetFor(cell, at.start, series?.targets[cell.id]) : null;
     const target = t && (t.min !== null || t.max !== null) ? { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max) } : null;
     const hasBelow = children.has(itemId);
     // Not judged while the sum is incomplete, being worked out, or not shown to this person.
     const main = hasBelow && number?.rule === "added_up" ? (sum && !sum.updating && sum.countIn === sum.countOf ? sum.value : null) : own;
-    return { itemId, name: names.get(itemId) ?? "", hasBelow, sum, own, target, gap: cell && target && main !== null ? targetGap(cell, main, target) : null };
+    return { itemId, name: names.get(itemId) ?? "", hasBelow, sum, own, notApplicable, target, gap: cell && target && main !== null ? targetGap(cell, main, target) : null };
   };
 
   const [h] = (await openRows("hierarchies", me.ws, [hierarchy.data as { id: string; name: string }])) as { id: string; name: string }[];

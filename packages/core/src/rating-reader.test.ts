@@ -19,6 +19,7 @@ const CALCULATES = ["packages/core/src/series.ts"];
 /** Files that take a Rating's value only as a Step, or take no Rating at all. Each entry names the exact line of code that does it, so a
  * file cannot stay on this list after the guard is gone (a mere mention of "rating" proves nothing). */
 const REFUSES_RATINGS: { file: string; guard: string; why: string }[] = [
+  { file: "ee/hierarchies/src/table.ts", guard: "isNotApplicable(recorded)", why: "\"Not applicable\" is no figure and judges no gap; nothing is calculated over several values" },
   { file: "packages/core/src/heads-ups.ts", guard: 'm.kind !== "rating"', why: "inUse(): a Rating is no Heads-up input" },
   { file: "packages/core/src/metrics.ts", guard: "ratingChangeRefusal(", why: "a Rating's description, range and formula rules" },
   { file: "packages/core/src/workspace-import.ts", guard: "takesValue(m.scale, r.value)", why: "each imported value must be a Step" },
