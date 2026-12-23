@@ -1,0 +1,44 @@
+// @vitest-environment node
+// The one form that makes a Feed (spec 0130, option C; GLOSSARY: Feed): what it asks, and that a phone gets 44 px tap targets in one column.
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+
+vi.mock("@/app/feed-actions", () => ({ createFeedWithSetup: vi.fn() }));
+vi.mock("@/app/feed-template-actions", () => ({ downloadFeedTemplate: vi.fn() }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const { NewFeedForm, scheduleOf } = await import("./new-feed-form");
+
+const props = { metrics: [{ id: 1, name: "Deals won" }, { id: 2, name: "Pipeline" }], workspaceZone: "Europe/Berlin", templates: [], makeTemplates: [], onClose: () => {}, canCancel: true };
+
+describe("NewFeedForm", () => {
+  const html = renderToStaticMarkup(<NewFeedForm {...props} />);
+  it("asks for everything on one page with one Save", () => {
+    for (const w of ["Name", "What sends the numbers", "An automation tool", "My own program or another Feed kit", "Metrics it may fill", "Deals won", "Pipeline", "How often it runs", "Create a key now and show it once", "Key name", "Until"]) expect(html).toContain(w);
+    expect(html.match(/type="submit"/g)).toHaveLength(1);
+    expect(html).toContain("Create Feed");
+  });
+  it("tells why Save is not possible yet", () => { expect(html).toContain("Name the Feed."); });
+  it("is made for a phone: 44 px targets and a single column until sm", () => {
+    expect(html).toContain("min-h-11");
+    expect(html).toContain("max-md:h-11");
+    expect(html).not.toMatch(/(?<!sm:)grid-cols-[2-9]/);
+  });
+  it("says there is no Metric to add when there is none", () => {
+    expect(renderToStaticMarkup(<NewFeedForm {...props} metrics={[]} />)).toContain("You have no Metric to add yet");
+  });
+});
+
+describe("scheduleOf", () => {
+  const base = { time: "06:30", every: 2, days: [1] };
+  it("builds only what the kind needs", () => {
+    expect(scheduleOf({ ...base, kind: "hourly" })).toEqual({ kind: "hourly" });
+    expect(scheduleOf({ ...base, kind: "daily" })).toEqual({ kind: "daily", hour: 6, minute: 30 });
+    expect(scheduleOf({ ...base, kind: "days" })).toEqual({ kind: "days", every: 2, hour: 6, minute: 30 });
+    expect(scheduleOf({ ...base, kind: "weekdays" })).toEqual({ kind: "weekdays", days: [1], hour: 6, minute: 30 });
+  });
+  it("is not complete without a time, a count in range or a weekday", () => {
+    expect(scheduleOf({ ...base, kind: "daily", time: "" })).toBeNull();
+    expect(scheduleOf({ ...base, kind: "days", every: 40 })).toBeNull();
+    expect(scheduleOf({ ...base, kind: "weekdays", days: [] })).toBeNull();
+  });
+});

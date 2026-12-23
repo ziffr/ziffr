@@ -157,6 +157,18 @@ A prepared mail is tried at most once and only within 24 hours: a file that cann
 | `POST /api/v1/dashboards/{id}/view-links` | `view-links:write` | `{ "expires": "2026-12-31", "label": "Board", "frozen": true, "snapshot": 12 }`; `snapshot` is one that is shown already. |
 | `DELETE /api/v1/view-links/{id}` | `view-links:write` | Revokes it at once. |
 
+## Scheduled Exports
+
+A program fetches the files of a [Scheduled Export](../specs/0132-scheduled-exports.md) with a key that has the scope "Fetch a Scheduled Export" (`exports:read`). The key names **one** export, only an Owner or Admin can make it, and it stops working when its creator no longer is one or the export is deleted. Assistants are never given the scope. It holds no other scope, and at most two files are fetched with it at the same moment (three for all keys of one Workspace).
+
+| Call | Answers |
+| --- | --- |
+| `GET /api/v1/exports/{id}/runs?after=41` | The ready runs whose files are still there, oldest first (at most 200); with `after`, only those with a greater number |
+| `GET /api/v1/exports/{id}/runs/latest` | The newest ready run |
+| `GET /api/v1/exports/{id}/runs/{run}/files/{name}` | One file (`values`, `metrics` or `manifest.json`, as the run lists them) |
+
+A run lists each file with its row count, size and SHA-256. The bytes are the same at every fetch. To load only what is new, keep the last run number you loaded and ask with `after`. Files are kept 48 hours unless the Installation says otherwise. Another export, another Workspace, an expired run, and a file of a run that holds something that may no longer be given out, all answer 404. No answer may be cached (`Cache-Control: no-store`), every file fetch is written in the Audit Log, and the calls count against the key's rate limit like any other. Ziffr notes when a run was first fetched.
+
 ## Usage
 
 `GET /api/v1/usage` returns the key's own Workspace's usage as counts, for a program's key with the scope "Read usage figures" (`usage:read`) whose creator is an Owner or Admin. Assistants are never given the scope. `from` and `to` (YYYY-MM-DD, at most 400 days, the newest yesterday) default to the last 30 days.
@@ -268,6 +280,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `tags:write` | Rename and merge Tags | programs' Access Keys only | no |
 | `feeds:write` | Create, rename and delete Feeds | programs' Access Keys only | no |
 | `workflows:run` | Run Workflows now | programs' Access Keys only | no |
+| `exports:read` | Fetch a Scheduled Export | programs' Access Keys only | no |
 <!-- /generated:scopes -->
 
 ## Refusal codes

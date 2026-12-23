@@ -355,6 +355,13 @@ export type WorkspaceUsageDay = { day: string } & Partial<Record<
 /** What GET /usage answers: the days asked for, the state as of the call, and the names of figures left out. */
 export type WorkspaceUsage = { days: WorkspaceUsageDay[]; state: WorkspaceUsageDay; withheld: string[] };
 
+/** One run of a Scheduled Export: facts about its files, no Metric's name and no value. */
+export type ExportRun = {
+  number: number; format: "csv" | "json"; created_at: string; finished_at: string | null; expires_at: string;
+  rows: number | null; metrics: number | null; left_out: number | null; size: number | null;
+  files: { name: string; rows: number; size: number; sha256: string }[];
+};
+
 /** One day of the Installation's Usage figures (GET /installation/usage): whole counts, never a name, person or value. */
 export type InstallationUsageDay = { day: string; packs?: { id: string; installs: number }[]; /** The same as `packs`, under the public name (Starter Kits). */ starter_kits?: { id: string; installs: number }[]; /** The same as `packs_installed`. */ starter_kits_installed?: number; withheld: string[] } & Partial<Record<
   | "workspaces" | "workspaces_created" | "trials_started" | "trials_kept" | "trials_closed" | "sizes_booked" | "workspaces_deleted"
@@ -1158,6 +1165,18 @@ export class Ziffr {
     updateFinding: async (dashboardId: number, findingId: number, words: FindingWords): Promise<Widget> => (await this.request<Widget>("PATCH", `/dashboards/${dashboardId}/findings/${findingId}`, undefined, words)).body,
   };
 
+  /** Runs of a Scheduled Export (spec 0132), behind the scope exports:read: a program's key names the one export it may
+   * read; any other is a ZiffrError 404. */
+  readonly exports = {
+    /** The ready runs whose files are still there, oldest first; `after` (a run number) gives only newer ones. */
+    runs: async (id: string, options: { after?: number } = {}): Promise<ExportRun[]> => (await this.get<{ items: ExportRun[] }>(`/exports/${encodeURIComponent(id)}/runs`, options)).items,
+    /** The newest ready run; a ZiffrError 404 when there is none. */
+    latest: (id: string) => this.get<ExportRun>(`/exports/${encodeURIComponent(id)}/runs/latest`),
+    /** One file of a run as text, the same bytes at every fetch; check it against the run's SHA-256. Every fetch is written
+     * in the Audit Log. */
+    file: async (id: string, run: number, name: string): Promise<string> => (await this.request<string>("GET", `/exports/${encodeURIComponent(id)}/runs/${run}/files/${encodeURIComponent(name)}`, undefined, undefined, undefined, true)).body,
+  };
+
   /** Decks (ticket #2732), all behind the scope decks:read: the decks Ziffr made that the key's creator may open, their
    * slides' words and their PowerPoint or PDF file. Read only. */
   readonly decks = {
@@ -1239,7 +1258,7 @@ export class Ziffr {
     } while (cursor);
   }
 
-  private async request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, query?: Record<string, string | number | string[] | undefined>, body?: unknown, idempotencyKey?: string): Promise<{ body: T; headers: Headers }> {
+  private async request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, query?: Record<string, string | number | string[] | undefined>, body?: unknown, idempotencyKey?: string, asText = false): Promise<{ body: T; headers: Headers }> {
     const url = new URL(this.base + path);
     for (const [k, v] of Object.entries(query ?? {})) {
       if (Array.isArray(v)) for (const item of v) url.searchParams.append(k, item);
@@ -1260,7 +1279,7 @@ export class Ziffr {
         await sleep(wait * 1000 + jitter());
         continue;
       }
-      if (res.ok) return { body: (await res.json()) as T, headers: res.headers };
+      if (res.ok) return { body: (await (asText ? res.text() : res.json())) as T, headers: res.headers };
       const err = await res.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
       const retryAfter = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
       const error = new ZiffrError(res.status, err?.error?.code ?? "unknown", err?.error?.message ?? `Ziffr answered ${res.status}.`, retryAfter);

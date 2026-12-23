@@ -4,6 +4,9 @@ import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listFeeds } from "@ziffr/core/feeds";
 import { accessLog } from "@ziffr/core/access-log";
+import { feedSetupMetricChoices } from "@ziffr/core/feed-setup";
+import { feedTemplates, makeTemplates } from "@ziffr/core/feed-template-download";
+import { workspaceClock } from "@ziffr/core/workspace-clock";
 import { Feeds } from "@/app/settings/feeds/feeds";
 import { SubPage } from "../../rows";
 
@@ -17,11 +20,11 @@ export default async function FeedsSubPage() {
   const actor = await currentActor();
   if (await isDemo()) return note("The demo has no Feeds: a Feed Key there would write into a workspace everyone shares.");
   if (actor.role !== "owner" && actor.role !== "admin") return note("Owners and Admins set up Feeds. Ask one of them to connect a system.");
-  const feeds = await listFeeds(actor);
+  const [feeds, metrics, clock] = await Promise.all([listFeeds(actor), feedSetupMetricChoices(actor), workspaceClock(actor)]);
   const logs = Object.fromEntries(await Promise.all(feeds.flatMap((f) => f.keys).map(async (k) => [k.id, await accessLog(actor, k.id, 20)] as const)));
   return (
     <SubPage tab="coming-in" also={{ href: "/connectors/coming-in/send", label: "Send values with a Feed" }}>
-      <Feeds feeds={feeds} logs={logs} />
+      <Feeds feeds={feeds} logs={logs} metrics={metrics} workspaceZone={clock.timeZone} templates={feedTemplates()} makeTemplates={makeTemplates()} />
     </SubPage>
   );
 }
