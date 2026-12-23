@@ -10,10 +10,12 @@ import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { emailTemplateSteps } from "@/app/feed-template-actions";
-import { feedCheckPath, FEEDS_PATH, type TemplateSteps } from "@ziffr/core/template-steps";
+import type { TemplateSteps } from "@ziffr/core/template-steps";
 
 /** The page where a Feed Key is made. */
-const FEED_KEYS_HREF = FEEDS_PATH;
+const FEED_KEYS_HREF = "/connectors/coming-in/feeds";
+/** The shape of a Feed id (as the core makes it); the check link is built only from one. Kept here because a client component must not import the core's server code. */
+const FEED_ID = /^(feed-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK_CLASS = buttonVariants({ variant: "link", size: "sm" }) + " h-auto p-0 align-baseline text-xs max-md:min-h-11";
 
 /** Writes a step's **bold** and `code` marks as elements (never as HTML: the text is not trusted to hold none). */
@@ -42,8 +44,7 @@ export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: S
     }
   });
   // A fixed path of this site with the Feed's id; an id that is not one gives no link (the step's text still says where).
-  let checkHref: string | null = null;
-  try { checkHref = feedCheckPath(mail.feedId); } catch { checkHref = null; }
+  const checkHref = FEED_ID.test(mail.feedId) ? `${FEED_KEYS_HREF}?check=${mail.feedId.toLowerCase()}` : null;
   return (
     <section className="space-y-2" aria-label="Next steps">
       <h3 className="text-xs font-medium">Next steps</h3>

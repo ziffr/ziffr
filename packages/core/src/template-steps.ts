@@ -25,15 +25,18 @@ export const GUIDE_VALUES: Omit<StepValues, "file"> = { address: "https://your-z
 /** The page of the Feeds, where a Feed Key is made and a Feed's Check my setup is opened (a fixed path on this Installation's own address). */
 export const FEEDS_PATH = "/connectors/coming-in/feeds";
 
-/** The path that opens Check my setup for one Feed. The id must look like a Feed's id (a uuid) or this throws: it is never built from text a browser sent. */
+/** The path that opens Check my setup for one Feed. The id must look like a Feed's id (`feed-` and a uuid, as `createFeed` makes it) or this throws: it is never built from text a browser sent. */
 export function feedCheckPath(feedId: string): string {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(feedId))) throw new Error("Not a Feed id.");
+  if (!/^(feed-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(feedId))) throw new Error("Not a Feed id.");
   return `${FEEDS_PATH}?check=${String(feedId).toLowerCase()}`;
 }
 
 /** The link to a Feed's Check my setup, written out in full on this Installation's own address (the caller has checked the address and that the Feed is in the acting person's Workspace). */
 export function feedCheckLink(siteUrl: string, feedId: string): string {
-  return `${siteUrl.replace(/\/+$/, "")}${feedCheckPath(feedId)}`;
+  // Never throws: it runs after a Feed Key may have been made, so an id of a shape not known gives the plain Feeds page.
+  let path = FEEDS_PATH;
+  try { path = feedCheckPath(feedId); } catch { /* the plain Feeds page */ }
+  return `${siteUrl.replace(/\/+$/, "")}${path}`;
 }
 
 /** The keys of every template that has steps. */

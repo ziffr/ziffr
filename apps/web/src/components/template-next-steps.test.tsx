@@ -10,7 +10,7 @@ vi.mock("@/app/feed-template-actions", () => ({ emailTemplateSteps: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const { TemplateNextSteps } = await import("./template-next-steps");
 
-const ID = "0b9a6d3e-1c2f-4a5b-8c7d-9e0f1a2b3c4d";
+const ID = "feed-0b9a6d3e-1c2f-4a5b-8c7d-9e0f1a2b3c4d";
 const next = {
   steps: [
     { text: "Make a Feed Key for \u201cBilling\u201d.", link: "feeds" as const },

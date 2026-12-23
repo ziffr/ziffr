@@ -11,7 +11,7 @@ import { feedCheckLink, feedCheckPath, guideBlock, plain, stepsOf } from "./temp
 import { targets, withBlock } from "../../../scripts/automation-templates/steps-docs.mjs";
 
 const root = join(__dirname, "../../..");
-const FEED_ID = "0b9a6d3e-1c2f-4a5b-8c7d-9e0f1a2b3c4d";
+const FEED_ID = "feed-0b9a6d3e-1c2f-4a5b-8c7d-9e0f1a2b3c4d";
 const values = { address: "https://ziffr.example.com", feed: "Billing", slugs: ["mrr", "churn"], file: "ziffr-x.json", credential: "Ziffr Feed Key: Billing", checkLink: feedCheckLink("https://ziffr.example.com", FEED_ID) };
 
 describe("the steps of every template", () => {
@@ -66,6 +66,8 @@ describe("the steps of every template", () => {
   it("makes the check link only from this address and a real Feed id", () => {
     expect(feedCheckPath(FEED_ID)).toBe(`/connectors/coming-in/feeds?check=${FEED_ID}`);
     expect(feedCheckLink("https://ziffr.example.com/", FEED_ID)).toBe(`https://ziffr.example.com/connectors/coming-in/feeds?check=${FEED_ID}`);
+    expect(feedCheckPath(FEED_ID.slice(5))).toBe(`/connectors/coming-in/feeds?check=${FEED_ID.slice(5)}`);
+    expect(feedCheckLink("https://ziffr.example.com", "x&y")).toBe("https://ziffr.example.com/connectors/coming-in/feeds");
     for (const bad of ["", "x", "../x", `${FEED_ID}&next=https://evil.example`, `${FEED_ID}#x`, "javascript:alert(1)"]) expect(() => feedCheckPath(bad)).toThrow();
   });
 
@@ -91,6 +93,8 @@ describe("the steps of every template", () => {
   it("makes the check link only from this address and a real Feed id", () => {
     expect(feedCheckPath(FEED_ID)).toBe(`/connectors/coming-in/feeds?check=${FEED_ID}`);
     expect(feedCheckLink("https://ziffr.example.com/", FEED_ID)).toBe(`https://ziffr.example.com/connectors/coming-in/feeds?check=${FEED_ID}`);
+    expect(feedCheckPath(FEED_ID.slice(5))).toBe(`/connectors/coming-in/feeds?check=${FEED_ID.slice(5)}`);
+    expect(feedCheckLink("https://ziffr.example.com", "x&y")).toBe("https://ziffr.example.com/connectors/coming-in/feeds");
     for (const bad of ["", "x", "../x", `${FEED_ID}&next=https://evil.example`, `${FEED_ID}#x`, "javascript:alert(1)"]) expect(() => feedCheckPath(bad)).toThrow();
   });
 
