@@ -308,6 +308,14 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
     if (lostStandIns) skip("Stand-ins", `${lostStandIns} Stand-in${lostStandIns === 1 ? "" : "s"}`, "Left out: the submitter or the Stand-in is not a person of the file.");
   }
 
+  // Scheduled Exports are not carried: a new Installation must not start writing files out on its own. Only their number is read.
+  async function scheduledExports(): Promise<void> {
+    const { count, error } = await db().from("scheduled_exports").select("id", { count: "exact", head: true }).eq("workspace_id", ws);
+    if (error) throw new Error("The Scheduled Exports could not be counted.");
+    if (count) skip("Scheduled Exports", `${count} Scheduled Export${count === 1 ? "" : "s"}`, "Stay behind: Scheduled Exports and their storage logins are not carried; set them up again.");
+  }
+
+  await scheduledExports();
   yield* notes();
   yield* locks();
   yield* actionsAndThreads();

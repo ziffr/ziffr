@@ -5,6 +5,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as feeds from "@ziffr/core/feeds";
 import * as feedSchedule from "@ziffr/core/feed-schedule";
+import * as feedSetup from "@ziffr/core/feed-setup";
 
 /** Creates a Feed (Owners and Admins). */
 export async function createFeed(name: string) {
@@ -83,5 +84,21 @@ export async function removeFeedFromMetric(metricId: number, feedId: string) {
   return attempt(async () => {
     await feeds.removeFeedFromMetric(await currentActor(), Number(metricId), String(feedId));
     revalidatePath("/metrics/[slug]", "page");
+  });
+}
+
+/** Makes a Feed with its Metrics, figures, schedule and key in one Save (Owners and Admins); the core checks everything first and returns the key's secret this once. */
+export async function createFeedWithSetup(input: { name: string; metrics: { metricId: number; figure?: string | null }[]; schedule?: { schedule: unknown; timeZone: string | null } | null; key?: { name: string; expiresOn: string } | null }) {
+  return attempt(async () => {
+    // Rebuilt field by field: nothing from the browser goes to the core as it came.
+    const r = await feedSetup.createFeedWithSetup(await currentActor(), {
+      name: String(input?.name ?? ""),
+      metrics: Array.isArray(input?.metrics) ? input.metrics.map((m) => ({ metricId: Number(m?.metricId), figure: m?.figure == null ? null : String(m.figure) })) : [],
+      schedule: input?.schedule ? { schedule: input.schedule.schedule, timeZone: input.schedule.timeZone === null ? null : String(input.schedule.timeZone) } : null,
+      key: input?.key ? { name: String(input.key.name ?? ""), expiresOn: String(input.key.expiresOn ?? "") } : null,
+    });
+    revalidatePath("/connectors/coming-in/feeds");
+    revalidatePath("/metrics/[slug]", "page");
+    return r;
   });
 }

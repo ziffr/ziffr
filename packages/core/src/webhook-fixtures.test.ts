@@ -14,6 +14,15 @@ const env = (n: number, over: Partial<MessageEnvelope> = {}): MessageEnvelope =>
 const task: ActionFacts = {
   ref: "ZIF-12", kind: "task", status: "open", title: "Send the October report to the board", due: "2026-11-27", metric: { id: 3, name: "Monthly revenue" }, period: "2026-10-01",
   assignee: { id: "7b1c0a3e-52d1-4c7e-8d0f-2f4a9a6c1e10", name: "Ana Silva", email: "ana@example.test" }, askerName: "Sara Jones", link: "https://ziffr.example.test/actions/12", updatedAt: "2026-11-20T09:15:02.000Z",
+  facts: {
+    periodLabel: "October 2026", dueLabel: "27 Nov", workspaceName: "Acme", value: "12,400 €", target: "15,000 €", figures: "12,400 € of 15,000 € target (83 %)", valueUpdated: { date: "2026-11-03", label: "3 Nov" },
+    history: [
+      { period: "2026-09-01", label: "Sep", value: "13,100 €", target: "15,000 €" },
+      { period: "2026-08-01", label: "Aug", value: "12,800 €", target: "14,500 €" },
+      { period: "2026-07-01", label: "Jul", value: "11,900 €", target: null },
+    ],
+    comment: { author: "Sara Jones", text: "Please add a line on the churned plan." },
+  },
 };
 const question: ActionFacts = { ...task, ref: "ZIF-13", kind: "question", title: "Why did revenue drop in October?", status: "open" };
 const todo = [{ system: "microsoft-todo", external_id: "AAMkAGI2TGuLAAA=", url: "https://to-do.example.test/tasks/AAMkAGI2TGuLAAA=" }];

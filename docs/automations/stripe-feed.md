@@ -31,7 +31,7 @@ A price the template cannot add up is left out of the revenue, and the run's out
 5. In n8n choose **Workflows, Import from file** and pick `stripe-feed.json`.
 6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), the slug of each Metric (`metric-slug`; leave a figure's slug empty to skip it) and the currency, three letters such as `eur`.
 7. Add the credential **Stripe API** (the restricted key) in n8n and choose it in both **Read** nodes.
-8. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+8. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
 9. Press **Execute workflow** once: whatever the day, the values are for the last whole month. Then activate the workflow.
 
 On the first run, watch for:

@@ -6,7 +6,7 @@ import { SENDING_LIMITS } from "./sending-limits";
 import { TRIAL_LIMITS } from "./trial-limits";
 
 /** A section of the Installation Settings page. */
-export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback" | "tips" | "organisations" | "analyze" | "ask_ziffr";
+export type SettingsSectionId = "mail" | "replies" | "mailbox" | "telegram" | "slack" | "teams" | "limits" | "sending" | "keep" | "marketplace" | "bots" | "trial_limits" | "trials" | "demo" | "usage" | "feedback" | "tips" | "organisations" | "analyze" | "ask_ziffr" | "exports";
 
 /** One setting: its environment variable, its words on the page, and whether its value is a secret. */
 export type SettingDefinition = { name: string; section: SettingsSectionId; label: string; help: string; secret: boolean; placeholder?: string; choices?: { value: string; label: string }[]; /** The longest value taken, where the usual 1000 characters are too few. */ maxLength?: number; /** Set only by a button of its own, never typed: the page shows no field for it and a save refuses it. */ confirmedOnly?: boolean };
@@ -35,6 +35,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "organisations", title: "Organisations", purpose: "The Organisation Admin screens: who works in an Organisation's Workspaces, with counts and never content. Meant for hosted Ziffr; off until you switch it on, and it also needs the Organisation to hold the feature.", ready: true },
   { id: "analyze", title: "Analyze", purpose: "Which layout of the Analyze screen people see. Off until you choose the new one: every Installation shows the layout it had before, and nothing else about Analyze changes.", ready: true },
   { id: "ask_ziffr", title: "Ask Ziffr", purpose: "Whether Workspaces may ask Ziffr open questions in their chat apps with their own Model Key. On unless you switch it off here: the one switch for the whole Installation, for when a provider or a bill goes wrong. Each Workspace still has its own key, its own on and off and its own daily limits.", ready: true },
+  { id: "exports", title: "Scheduled Exports", purpose: "Limits for Scheduled Exports, the files a Workspace writes on a schedule: whether they may be pushed to a team's own storage, how long they are kept and how large one file may be.", ready: true },
   { id: "demo", title: "Demo", purpose: "Whether the login page offers the demo: a made-up company anyone can look around without an account, where nothing is saved unless a demo-only Ziffr lets visitors try the everyday work.", ready: true },
 ];
 
@@ -111,6 +112,14 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
     help: "90 to 800. How often a dashboard, a deck or a Metric was opened per day, never by whom. Over a year lets you compare a quarter with last year's." },
   { name: "ZIFFR_RETENTION_VALUES_PER_RUN", section: "keep", label: "Values one Retention takes a night", secret: false, placeholder: "5000",
     help: "500 to 100,000. The most original values one Metric's Retention condenses in a night. Years of values take weeks to catch up at 5,000; more is more work for the database at night." },
+  { name: "ZIFFR_EXPORT_PUSH", section: "exports", label: "Pushing files to a team's storage", secret: false, choices: [{ value: "true", label: "Allowed" }, { value: "false", label: "Not allowed" }],
+    help: "Whether a Scheduled Export may send its files to S3-compatible storage or an SFTP server of the team's own. Empty: allowed." },
+  { name: "ZIFFR_EXPORT_KEEP_HOURS", section: "exports", label: "Hours the files are kept", secret: false, placeholder: "48",
+    help: "1 to 720. How long the files of one Export Run stay here to be fetched; then they are removed." },
+  { name: "ZIFFR_EXPORT_MAX_MB", section: "exports", label: "Largest file, in MB", secret: false, placeholder: "50",
+    help: "1 to 500. A larger file is not written. Larger files need more memory and disk." },
+  { name: "ZIFFR_EXPORT_PRIVATE_HOSTS", section: "exports", label: "Private hosts a destination may name", secret: false, placeholder: "minio.internal,sftp.internal",
+    help: "Exact host names, separated by commas, that are inside this server's network and may still receive files. Every other address inside it is refused. List only names your own DNS answers. Empty: none." },
   { name: "ZIFFR_FEEDBACK_PROMPT", section: "feedback", label: "Ask people whether they like Ziffr", secret: false, choices: [{ value: "true", label: "Ask now and then" }, { value: "false", label: "Never ask" }],
     help: "A small card, at most three times per person, after they have submitted values on a few different days; never in the demo, for Guests or on View Links. Empty: on for hosted Ziffr, off everywhere else." },
   { name: "ZIFFR_FEEDBACK_MODE", section: "feedback", label: "Feedback from people", secret: false, choices: [{ value: "direct", label: "Post directly" }, { value: "review", label: "Review first" }],

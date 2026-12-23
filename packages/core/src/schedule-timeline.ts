@@ -182,8 +182,12 @@ export async function scheduleTimeline(actor: Actor, opts: TimelineOptions = {},
   const lo = [from, format(addDays(parseISO(today), -OVERDUE_DAYS_BACK), "yyyy-MM-dd")].sort().at(-1)!;
   const hi = [bounds.to, format(addDays(parseISO(today), MAX_SCHEDULE_AHEAD), "yyyy-MM-dd")].sort()[0];
   const spans = lo <= hi ? scheduleSpans(lo, hi) : [];
-  const [first, ...more]: Schedule[] = await Promise.all((spans.length ? spans : [{ from: today, to: today }]).map((s) => schedule(actor, s, now)));
-  const [asked, timeline] = await Promise.all([actionsAskedByMe(actor), actionsTimeline(actor, { workflowId: opts.workflowId, metricId: opts.metricId })]);
+  // Three independent reads, started together.
+  const [[first, ...more], asked, timeline] = await Promise.all([
+    Promise.all((spans.length ? spans : [{ from: today, to: today }]).map((s): Promise<Schedule> => schedule(actor, s, now))),
+    actionsAskedByMe(actor),
+    actionsTimeline(actor, { workflowId: opts.workflowId, metricId: opts.metricId }),
+  ]);
 
   const entries = [...first.days, ...more.flatMap((s) => s.days)].filter((d) => spans.length > 0 && d.date >= lo && d.date <= hi).flatMap((d) => d.entries);
   const needsAll = [...first.overdue, ...entries, ...first.undated].map((e, i) => needsRow(e, i));

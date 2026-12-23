@@ -25,7 +25,7 @@ Everything else is spec 0034's machinery: signing, the secret shown once and rep
 ## User Stories
 
 1. As a Member, I want to add my own Webhook without asking an Owner, so that my own tools hear about my own numbers and tasks.
-2. As a Member, I want the Tasks and Questions given to me sent in full, with their title and Metric, so that my own task list says what to do, not "a Ziffr task".
+2. As a Member, I want the Tasks and Questions given to me sent in full, with their title, whole text and Metric, so that my own task list says what to do, not "a Ziffr task".
 3. As a Member, I want to pick which Metrics' values my Webhook hears, so that my automation gets what it needs and not every value of the Workspace.
 4. As a Member, I want my own Alerts sent to my Webhook, so that my phone's automation can act on them.
 5. As a Member, I want to tick a task off in my own list and see it done in Ziffr as me, so that nobody asks me twice.
@@ -61,7 +61,7 @@ Everything else is spec 0034's machinery: signing, the secret shown once and rep
   - `value.recorded` and `value.unusual` for **the Metrics the person picks**, up to 50, each one they may see when they pick it (and checked again at every send). `value.unusual` carries the value when the person may see a value waiting for Approval (a Metric Owner, an Approver, its Submitter), and leaves it out otherwise, as spec 0034 does.
   - `alert.fired` for **the person's own Alerts** that name this Webhook (below).
   - `ping` from the test button.
-- **Never sent**, as in spec 0034: Breakdowns, Contacts, dashboards, Share lists, the Thread's older messages. Of people, a message names the assignee and the asker, and carries an email address only when it is the person's own: a Personal Webhook is not a way to collect teammates' addresses.
+- **Never sent**, as in spec 0034: Breakdowns, Contacts, dashboards, Share lists, the Thread's messages before the latest one. The numbers of a Task message are those the person sees (a Total's sum is of their parts). Of people, a message names the assignee, the asker and the latest comment's author, and carries an email address only when it is the person's own: a Personal Webhook is not a way to collect teammates' addresses.
 - **What changes for spec 0034's rule** that personal Alerts never go to a Webhook: it keeps holding for Workspace Webhooks. A personal Alert may name the person's own Personal Webhook, since it is the person's to begin with.
 
 ### Alerts

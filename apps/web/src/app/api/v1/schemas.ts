@@ -1036,6 +1036,8 @@ const WorkflowStepSchema = z.discriminatedUnion("type", [
       z.object({ kind: z.literal("changed_more"), share: alertNumber }).strict(),
       z.object({ kind: z.literal("at_or_above"), value: alertNumber }).strict(),
       z.object({ kind: z.literal("below"), value: alertNumber }).strict(),
+      z.object({ kind: z.literal("value_arrives") }).strict().describe("Once per period for each Metric of the Workflow, when its value first counts."),
+      z.object({ kind: z.literal("all_values_in") }).strict().describe("Once per period for the Workflow, when every value it asks for counts."),
     ]),
     people: z.array(z.string().min(1).max(64)).max(20).describe("Members to tell, ids from GET /people."),
     groups: z.array(z.number().int().positive()).max(5).describe("Groups to tell, ids from GET /groups."),
@@ -1467,3 +1469,14 @@ export const HeadsUpList = z.object({
   })),
   judgement_line: judgementLine,
 });
+
+/** A box of Where used (spec 0120). One the key may not read is `unseen`: a kind and a count, no name, id or link. */
+const MetricFlowNode = z.object({
+  id: z.string(), kind: z.enum(["metric", "asked", "connection", "feed", "import", "access-key", "workflow", "dashboard", "analysis", "analysis-canvas", "alert", "heads-up", "deck", "offer"]),
+  column: z.number().int().min(1).max(5), step: z.number().int().optional(), count: z.number().int(), unseen: z.literal(true).optional(), elsewhere: z.literal(true).optional(),
+  workspaceName: z.string().optional(), name: z.string().optional(), link: z.object({ id: z.union([z.number(), z.string()]), slug: z.string().optional() }).optional(),
+  hidden: z.literal(true).optional(), widgets: z.array(z.string()).optional(),
+});
+
+/** Where a Metric's numbers come from and everything that uses it. */
+export const MetricFlowAnswer = z.object({ nodes: z.array(MetricFlowNode), edges: z.array(z.object({ from: z.string(), to: z.string() })), more: z.number().int(), left: z.array(MetricFlowNode), truncated: z.literal(true).optional() });

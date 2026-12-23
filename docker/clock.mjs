@@ -97,6 +97,8 @@ setInterval(() => {
   if (minute === last) return;
   last = minute;
   if (now.getUTCMinutes() % 5 === 0) void call("deliveries");
+  // Scheduled Exports (spec 0132): every five minutes; the files past their time are deleted and what is due is written, once per due time.
+  if (now.getUTCMinutes() % 5 === 0) void call("exports");
   // Replies by email through the Mailbox (spec 0083): every minute; with no Mailbox set up the job answers "off" at once.
   void call("replies");
   // Workspace Keys (spec 0028): every five minutes, two past, the rows still in clear are sealed a little at a time; a
@@ -146,4 +148,4 @@ setInterval(() => {
   if (now.getUTCHours() === 2 && now.getUTCMinutes() === 50) void call("raw-records");
 }, 15_000);
 writeFileSync(ALIVE, "");
-console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries, deletions that are due and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC, Raw Records daily at 02:50 UTC, Tips hourly from 07:45 to 16:45 UTC where they are offered, Showcase jobs every 15 seconds where Showcases are on${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);
+console.log(`Ziffr clock: calling ${APP} (Workflows and Heads-ups hourly, replies from the Mailbox every minute, deliveries, Scheduled Exports, deletions that are due and the Workspace Keys' re-encryption every five minutes${DEMO_RESET ? (DEMO_CHANGES ? ", the demo's reset every 15 minutes when it was changed" : ", the demo's seed nightly at 03:30 UTC where it is offered") : ""}${TRIAL_CLEANUP ? ", trials hourly where they are offered" : ""}, unused Workspaces daily, Retention daily at 02:40 UTC, Raw Records daily at 02:50 UTC, Tips hourly from 07:45 to 16:45 UTC where they are offered, Showcase jobs every 15 seconds where Showcases are on${USAGE_FEED ? ", the Usage Feed daily at 05:00 UTC" : ""}).`);

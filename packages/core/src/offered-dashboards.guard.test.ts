@@ -15,6 +15,7 @@ const ALLOWED = new Set([
   "packages/core/src/offered-served.ts", // the fire-time and send-time check
   "packages/core/src/webhook-offered-alert.ts", // what a Personal Webhook hears of an offered Alert (spec 0088 ticket 11): read as `beyond`, after the member check
   "packages/core/src/offered-dashboards.ts",
+  "packages/core/src/scheduled-exports.ts", // choosing an Offered Metric for files that leave the Workspace (spec 0132): read as `beyond` only, ids kept, no values; scheduled-exports.db.test.ts
   "packages/core/src/analyses-save.ts", // the pin check asks the same one question as the dashboards (spec 0116): a hidden id answers as a missing one
   "packages/core/src/offered-overlay.ts", // type of an Offered Metric only (spec 0100); the overlay has its own guard
   "packages/core/src/calculated-values.ts", // reads the offered inputs as a member of the target to store the calculated values (spec 0104 ticket 3); the only writer of them
@@ -35,6 +36,7 @@ const ALLOWED = new Set([
   "packages/core/src/offered-deck.ts", // Deck rules (spec 0100 ticket 4): tells offered ids from own ones and reads the fills as `member` only
   "packages/core/src/deck-write.ts", // making a Deck from a template or Dashboard: offered ids go through offered-deck.ts, members only
   "packages/core/src/metric-flow.ts", // Where used (spec 0120): readOfferedNames only, names of offered inputs as the existing member rule gives them
+  "packages/core/src/export-runs.ts", // Export Runs (spec 0132): nobody's run, so `offeredBeyondMembers` only, through the Beyond members switch, judged at each run and read
   "packages/core/src/types.ts", // the type of the block only
   "apps/web/src/components/dashboard-view.tsx", // a person's own Dashboard page: audience member
   "apps/web/src/views/offered-tile.tsx", // draws a tile, type only

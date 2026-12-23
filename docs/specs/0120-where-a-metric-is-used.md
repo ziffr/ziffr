@@ -44,7 +44,7 @@ So everyone sees the full shape of the path ("this Metric reaches a deck through
 
 Other rules:
 
-- Guests, View Links, Access Keys and Personal Webhooks get no page chart; the API and MCP answer for a person's Access Key with the same cut (`GET /api/v1/metrics/{slug}/flow`, MCP `metric_flow`).
+- Guests, View Links, Access Keys and Personal Webhooks get no page chart; the API and MCP answer for a person's Access Key with the same cut (`GET /api/v1/metrics/{slug}/flow`, MCP `metric_flow`), except that a key is sent no Access Key names, no offered inputs and no Workspace an Offer goes to (neither on the Offer box nor on boxes in that Workspace): those are a kind and a count. Keys are paced per key, apart from their creator's page (429 `rate_limited`).
 - Hidden Metrics (spec 0119) appear only for the people who may see them; being a Workspace Owner is not enough. They are marked "Hidden".
 - Other people's analysis canvases are left out entirely. Personal Webhooks record no values and unstored Takeaways get no box.
 - A widget that draws by Tag or "all" joins only the Metrics the person sees. A Workspace is named only on what is reached through an Offer the person is told about. An Offer nobody stands behind is not shown.
@@ -78,6 +78,11 @@ Other rules:
 3. **Comes from:** both the ways values arrive and the Metrics a calculated Metric reads.
 4. **Scope:** one Metric only.
 5. **Names:** the tab is "Where used", the chart title "Where it comes from and where it goes".
+
+2026-12-22, later:
+
+6. **Other people's Alerts** are left out entirely, in every view: no box, no count, no line. Only your own Alerts in the Workspace you are looking from are on your chart: your own Alert in another Workspace would be a box that says an Offer went there. A grey box for them told a Workspace that offers a Metric how many Alerts the receiver had set on it. This replaces what answer 2 said of them.
+7. **Grey boxes and Offers:** a grey box is never fed both by an Offered Metric the reader is told the Offer of and by one they are not. It is split, one box for each way in, and so is what they feed, also across later Offers, so a shared box cannot show where the second was offered. A half that is then more than 4 steps on is left out: the list names its Metrics only, without a Workspace, and drops everything else uncounted, so it cannot show that a shorter way exists. Copies of one box that end up alike are one box, counted once. On the way up, a line from a Metric of your Workspace into another Workspace's Metric needs that Offer told to you; a Metric that then no longer leads to yours is left out altogether. On the way down the same holds: a way that leaves your Workspace by an Offer you are not told of does not lead back into it, so nothing of your own reached only that way is drawn, listed, counted or named among a Dashboard's widgets. Steps, up and down, and what is past 4 of them, are counted over the ways you are shown only. A grey box in another Workspace is named only when every Offer behind the lines drawn into it is one the reader is told about.
 
 ## Checked against `main`, 2026-12-22
 

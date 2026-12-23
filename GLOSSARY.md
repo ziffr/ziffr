@@ -10,6 +10,12 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
+**Hierarchy**: A named tree of Hierarchy Items, such as a sales organisation by region or a product range, that changes from a month on while earlier months keep their place (spec 0131). It knows nothing about what is counted. Until access on items exists, only Owners and Admins see or change it. A Business feature.
+_Avoid_: tree (as the name of the object), org chart, taxonomy, dimension
+
+**Hierarchy Item**: One entry of a Hierarchy, with a name, one Owner and, in any month, at most one parent item. It is added, moved or ended from a month on.
+_Avoid_: node, level, branch, child
+
 **Hierarchy cell**:
 A Metric that is one number of one Hierarchy Item (spec 0131). Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.
 _Avoid_: sub-metric, leaf metric
@@ -592,7 +598,7 @@ The formula of a Derived Metric drawn as boxes by a View Design's `tree` mark: t
 _Avoid_: Driver tree (a Driver is a Metric that moved with another, which a formula's parts do not say), decision tree, treemap
 
 **Where used**:
-A Metric's chart of where its numbers come from and everything that uses it, shown as "Where it comes from and where it goes": how values arrive or which Metrics it is calculated from, the Metric, the Metrics calculated from it, where those are shown (Dashboards, saved and pinned analyses, Alerts, Heads-ups) and the Decks and Offers that carry them on, across the Workspaces of its Organisation and at most four calculated steps either way. It is worked out on each look and never stored. Each person gets it cut to what they may see: anything else is a box with its kind and a count, no name and no link. Not Comes From (what a Starter Kit says), not a Source (the way a value arrives) and not the Formula Tree (a number drawn as the parts of its formula).
+A Metric's chart of where its numbers come from and everything that uses it, shown as "Where it comes from and where it goes": how values arrive or which Metrics it is calculated from, the Metric, the Metrics calculated from it, where those are shown (Dashboards, saved and pinned analyses, your own Alerts, Heads-ups) and the Decks and Offers that carry them on, across the Workspaces of its Organisation and at most four calculated steps either way. It is worked out on each look and never stored. Each person gets it cut to what they may see: anything else is a box with its kind and a count, no name and no link. Another person's Alerts and Analysis Canvas are left out altogether, and so are your own Alerts in another Workspace. An Organisation Admin may ask for the structure without names: every box by kind, Workspace name and count, after a fresh sign-in, noted in the Organisation Log. Not Comes From (what a Starter Kit says), not a Source (the way a value arrives) and not the Formula Tree (a number drawn as the parts of its formula).
 _Avoid_: Lineage, provenance, dependency graph, data flow
 
 **Common Period**:
@@ -696,7 +702,7 @@ The kind of Organisation Request that asks the Owners of each Workspace where a 
 _Avoid_: Offboarding order
 
 **Organisation Log**:
-The record of what Organisation Admins did (people added, blocked, unblocked, removal requests, Plan and Billing Owner changes): who, what and when, never content. Only Organisation Admins see it. Not the Audit Log, which is a Workspace's.
+The record of what Organisation Admins did (people added, blocked, unblocked, removal requests, Plan and Billing Owner changes, and looks at the structure of where a Metric is used): who, what and when, never content. Only Organisation Admins see it. Not the Audit Log, which is a Workspace's.
 _Avoid_: Audit trail
 
 **Offer**:
@@ -759,6 +765,14 @@ _Avoid_: Close account, remove company
 **Values Download**:
 The CSV file of the values of the Metrics a person ticked in the Metrics list (or of one Metric, from its History tab): one row per value, written in the Workspace's Number Style as the Workspace's own download is. Any signed-in person gets it for the Metrics they may see, a Guest for what is shared with them; a Metric they may not see is left out as if it did not exist, at most 50 Metrics and 250,000 rows go in one file, and each download is written in the Audit Log in counts. Never for an Access Key, a View Link or the demo. Not a Workspace Export (the Owner's file for another Ziffr to read), and not the Workspace's download of every Metric for Owners and Admins (spec 0056).
 _Avoid_: Bulk export, data dump
+
+**Scheduled Export**:
+A Workspace's standing instruction, set by an Owner or Admin, to write chosen Metrics and their values to files on a schedule, push them to the team's own storage and offer them to a program through the API. It holds only what every Member may see. Not a Feed (values coming in), a Values Download (by hand) or a Workspace Export.
+_Avoid_: Sync, pipeline, BI feed, outbound feed
+
+**Export Run**:
+One execution of a Scheduled Export: a numbered, complete and unchanging set of files with a manifest, kept a limited time (48 hours unless the Installation says otherwise). Not a Delivery.
+_Avoid_: Job, dump, batch
 
 **Metric Record**:
 The ZIP file of everything Ziffr keeps about some Metrics, which their Metric Owner downloads before deleting them in the app: for each its Metric Description and settings, values with their history, Breakdowns, Target Series, Projections, and the Questions, Tasks and replies about it, as CSV files. Only the Metric Owner gets it, holding only what they may see. Deleting unlocks once the record of exactly the Metrics to be deleted, as they are then, was downloaded within the last 24 hours; the download is written in the Audit Log. A program deleting a Metric through the API with its Access Key is not asked for it. An assistant deletes no Metric: its Metric Owner does that in the app. Not a Values Download (values only, for anyone who sees the Metrics), not a Period Record, and Ziffr never reads it back in.
@@ -1187,8 +1201,12 @@ _Avoid_: Active Workspace, context
 **Connected assistants**:
 The page under You where a person sees the assistants they connected to Ziffr by its address, what each may do in each Workspace, when it was last used and until when, and disconnects them.
 
+**Feed Check**:
+A panel on a Feed in Connections, Coming in, Feeds, called "Check my setup", for Owners and Admins. It says in plain words whether the Feed is ready: which Metrics it should fill and which it does (a Metric not linked, not open to the API, or Derived says what to open and change), which figure each has, which Feed Keys it has and when each was last used, how the last call ended (a refused batch is replayed for 24 hours), and when its automation should run. The person may paste a whole Feed Key to learn whether it is one of this Feed's keys; the key is compared once and kept nowhere, and any key that is not this Feed's gets the same answer. It reads and sends no value, shows no Metric the person may not change by name, and is limited to 30 checks a minute per person, with a stricter limit on wrong keys.
+_Avoid_: Test connection, Diagnose, Health check
+
 **Feed figure**:
-A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from small letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction.
+A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from small letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction. It can be set on the form that makes the Feed, with the Metrics it fills.
 _Avoid_: Mapping, field mapping, selector
 
 **Feed Key**:
@@ -1325,7 +1343,7 @@ The user an action is assigned to.
 _Avoid_: Owner, responsible
 
 **Thread**:
-The replies between asker and assignee on an action. Everyone who sees its Metric can read it, unless the asker limits it to a Group; the people on it and the Metric's owner can always read it.
+The replies between asker and assignee on an action. Everyone who sees its Metric can read it, unless the asker limits it to a Group; the people on it and the Metric's owner can always read it. When a person marks a Task done, reopens or closes an Action, the Thread also gets one line saying so, with the note if one was given; that line is not a reply.
 _Avoid_: Conversation, chat, comments
 
 **Correction**:
@@ -1374,7 +1392,7 @@ Every Delivery, newest first, with what it said and where it went. An email, Sla
 _Avoid_: Sent items, log
 
 **Tell**:
-A Workflow step, set by the Workflow's owner, that tells named people and Groups when a Metric of the Workflow reaches a share of its target, reaches or falls below a value, or changes more than a share against the period before. It works like an Alert for a team: once per crossing, only for published or approved values, never for an Import, each person told through their Delivery Preference and only if they can see the Metric at that moment, the rest skipped silently. A Group is expanded to its people, never a channel. An Owner or Admin may also name a Webhook, which gets `alert.fired` (Metric, period, value, target, condition, link) only for a Metric Everyone sees; a personal Alert never reaches one (it may name its person's own Personal Webhook instead). A Workflow holds at most three Tell steps, each tells at most 20 people, and each person can stop it for a Workflow ("stop telling me"). Not an Alert, which is a person's own request, nor an Escalation, which acts on a missing value; its messages cannot be answered.
+A Workflow step, set by the Workflow's owner, that tells named people and Groups when a Metric of the Workflow reaches a share of its target, reaches or falls below a value, or changes more than a share against the period before, or simply when a value arrives or when all values are in. It works like an Alert for a team: once per crossing (the last two: once per period, for each Metric or for the Workflow), only for published or approved values, never for an Import, each person told through their Delivery Preference and only if they can see the Metric at that moment, the rest skipped silently. A Group is expanded to its people, never a channel. An Owner or Admin may also name a Webhook, which gets `alert.fired` (Metric, period, value, target, condition, link) only for a Metric Everyone sees; a personal Alert never reaches one (it may name its person's own Personal Webhook instead). A Workflow holds at most three Tell steps, each tells at most 20 people, and each person can stop it for a Workflow ("stop telling me"). Not an Alert, which is a person's own request, nor an Escalation, which acts on a missing value; its messages cannot be answered.
 _Avoid_: Notify, notification
 
 **Alert**:

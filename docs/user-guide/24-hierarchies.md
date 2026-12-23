@@ -1,0 +1,30 @@
+<!-- part: Screen by screen -->
+<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts; terms: Hierarchy, Hierarchy Item -->
+<!-- screens: apps/web/src/app/hierarchies/** -->
+# Hierarchies
+
+A **Hierarchy** is a tree, such as your sales organisation by region and country, or your product range. Each entry is a **Hierarchy Item** with a name and an owner, and it sits under one other item or at the top.
+
+Owners and Admins of a Workspace can see and change Hierarchies. Making and changing them needs a paid plan; what you already have stays readable.
+
+## Make one from a file
+
+On **Metrics**, choose **Hierarchies**, then **New Hierarchy from a file**.
+
+1. Prepare a CSV file with one row per item and the columns **Item**, **Parent** and **Owner email**. Leave **Parent** empty for a top item. **Download an example** gives you a file to fill in.
+2. Give the Hierarchy a name, say which month it starts, and choose your file.
+3. Choose **Show the tree**. Nothing is made yet. Look at it, then choose **Make this Hierarchy**. You get exactly what you saw.
+
+If an owner's email is empty, or belongs to no Member of the Workspace, you own the item. The preview says so for each unknown email.
+
+Ziffr refuses a file in which an item has two parents or appears twice, items form a circle, a parent has no row of its own, there are more than 12 levels, or there are more than 1,000 items.
+
+## Change it from a month on
+
+Open a Hierarchy and pick a month under **As it stands in** to see the tree as it was or will be. Under **Change the tree** you can:
+
+- **Add an item** under another one, from a month on.
+- **Move an item**, with everything below it, from a month on.
+- **End an item** from a month on. It counts until the month before. Move or end the items below it first.
+
+A change never touches earlier months: a country that moves to another region in April still belongs to the old region in March.

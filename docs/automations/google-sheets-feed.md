@@ -33,7 +33,7 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 3. In n8n choose **Workflows, Import from file** and pick `google-sheets-feed.json`.
 4. Open the **Settings** node and fill in your Ziffr address (`https://your-ziffr.example`), the sheet's id (the long string in its address, between `/d/` and `/edit`) and the name of the tab. The sheet needs the columns `metric`, `value` and, if you like, `period`: put `metric-slug` in the column `metric`.
 5. Add the credential **Google Sheets OAuth2 API** in n8n and choose it in **Read the sheet**.
-6. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+6. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
 7. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
 
 On the first run, watch for:

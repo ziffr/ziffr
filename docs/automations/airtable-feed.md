@@ -45,7 +45,7 @@ Field names are read without regard to capitals or spaces around them. The date 
 5. In n8n choose **Workflows, Import from file** and pick `airtable-feed.json`.
 6. Open the **Settings** node and fill in your Ziffr address (`https://your-ziffr.example`), the base id and the table id. If the table has its own field names, fill in the optional entries too. The table's `metric` field holds `metric-slug`.
 7. Add the credential **Airtable Personal Access Token API** in n8n with your token and choose it in **Read the table**.
-8. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+8. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
 9. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
 
 On the first run, watch for:

@@ -33,7 +33,7 @@ A row Ziffr would refuse (a name that is not a slug, a value that is not a numbe
 5. In n8n choose **Workflows, Import from file** and pick `bigquery-feed.json`.
 6. Open **Settings**: your Ziffr address (`https://your-ziffr.example`). Open **Your query**: choose the project and write your query. It returns a column `metric` (one of `metric-slug`) and a column `value` and a column `period` (the period's first day).
 7. Add the credential **Google BigQuery** in n8n and choose it in **Your query**.
-8. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+8. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
 9. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow.
 
 On the first run, watch for:

@@ -26,6 +26,9 @@ const WORDS: Record<string, string> = {
   "paste-values": "Paste values",
 };
 
+// Addresses whose last segment means something else than the word above says.
+const AT: Record<string, string> = { "/hierarchies/new": "New Hierarchy" };
+
 const split = (r: string) => r.split("/").slice(1);
 const fits = (p: string[], segments: string[]) => p.length === segments.length && p.every((s, i) => s.startsWith("[") || s === segments[i]);
 const PATTERNS = Object.keys(ROUTE_TIERS).map(split);
@@ -85,7 +88,7 @@ export function trailFor(pathname: string, names: Record<string, string> = {}, n
     const address = `/${upTo.join("/")}`;
     const last = i === segments.length - 1;
     // A page with a fixed address has a fixed name: a layout above it (Connections) tells its own title for every address below, which must not rename the page. Only a name taken from the address (a deck, a Metric) is told by the page.
-    const label = isNamed(upTo) ? (names[address] ?? (last ? "…" : "Details")) : (WORDS[segment] ?? humanise(segment));
+    const label = isNamed(upTo) ? (names[address] ?? (last ? "…" : "Details")) : (AT[address] ?? WORDS[segment] ?? humanise(segment));
     steps.push({ label, href: last || !isPage(upTo) ? null : address });
   });
   // The page that is open is the end of the trail and never a link, even where the sidebar row is the page itself.

@@ -35,7 +35,7 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Audit log** | Owners and Admins | Below |
 | **Workspace Export** | The Owner | Below |
 
-**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connections](#connections). Your own Access Keys are under **Your settings**. Each Feed has a field, **How often it runs** (every hour, every day, every few days or on chosen weekdays, at a time and in a time zone; once a day at 06:00 until you change it), and a checkbox, **Feed wins over other channels**, on by default: see [When a person and a Feed disagree](04-connecting.md#feeds-numbers-from-other-systems).
+**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connections](#connections). **New Feed** on the Feeds page is one form with one **Create Feed** button: name, what sends the numbers, the Metrics with their figures, how often it runs and a key, see [Making a Feed in one go](04-connecting.md#feeds-numbers-from-other-systems). Your own Access Keys are under **Your settings**. Each Feed has a field, **How often it runs** (every hour, every day, every few days or on chosen weekdays, at a time and in a time zone; once a day at 06:00 until you change it), and a checkbox, **Feed wins over other channels**, on by default: see [When a person and a Feed disagree](04-connecting.md#feeds-numbers-from-other-systems).
 
 On a phone these pages are listed under **More** in the bar at the bottom, and the Ziffr wordmark at the top leads home.
 
@@ -889,7 +889,7 @@ To fill Metrics from a sheet or another system without writing a Feed, use **Fil
 
 In the app this list is headed **Workspace Webhooks**. A **Webhook** is an address outside Ziffr that gets a signed message when something happens here, such as a task given or done. A program at that address, such as n8n, passes it on to another system. It belongs to the Workspace and keeps working when the person who set it up leaves. A Workspace can have five Webhooks and they send at most 10,000 messages a day, unless the person who runs this Ziffr has set other numbers under **Sending limits** in the [Installation settings](18-installation-settings.md); the page shows the numbers in force. Lowering them never removes a Webhook that exists.
 
-Messages leave Ziffr in **clear text over TLS**. Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption, and the page says so above the list. A message holds only what everyone in the Workspace may see; other things reach the Webhook with their words left out.
+Messages leave Ziffr in **clear text over TLS**. Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption, and the page says so above the list. A message holds only what everyone in the Workspace may see; other things reach the Webhook with their words left out. A task or question it hears in full also names the value and Target of its period, the periods before it, the latest comment in its Thread with its author's name, and the Workspace.
 
 ### Adding a Webhook
 
@@ -902,6 +902,7 @@ The **secret** appears once, in a box above the list. Copy it before you choose 
 | What you see | What it means |
 | --- | --- |
 | The name and the address | The address is shown as its start only, since many tools put a secret in its path |
+| **Webhook id** | Names this Webhook when the receiver sends something back, as the [Automation Templates](../automations/README.md) ask. **Copy** takes it. It is not a secret. |
 | **Gets** | The events it receives. **Name and events** changes them. |
 | **Send test event** | Sends a `ping` with nothing of the Workspace in it, at most once a minute |
 | **Replace secret** | Makes a new secret, shown once. The old one keeps signing for 24 hours, so the receiver can switch without a gap. |

@@ -5,6 +5,7 @@
 import { ratingValueWords } from "@/lib/rating-words";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { PanelRightOpen } from "lucide-react";
 import { metricQuickLook } from "@/app/quick-look-actions";
 import type { QuickLook } from "@ziffr/core/quick-look";
@@ -17,10 +18,12 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from "
 import { Change, TargetChip } from "@/components/target-chip";
 import { ValueNoteText } from "@/components/value-note";
 import { periodRecordUrl } from "@/lib/period-record-url";
-import { Sparkline } from "@/views/sparkline";
 import { CalculationDisclosure } from "@/components/calculation-note";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
+
+/** The chart is loaded when the panel is opened: the panel is in the layout, and the chart library is too big for every page. */
+const Sparkline = dynamic(() => import("@/views/sparkline").then((m) => m.Sparkline), { ssr: false, loading: () => <div style={{ height: 64 }} aria-hidden /> });
 
 const LOOK_PREFIX = lookPanel("");
 

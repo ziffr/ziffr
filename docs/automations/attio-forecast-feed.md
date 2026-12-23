@@ -124,7 +124,7 @@ For salespeople with Metrics of their own, fill in the node **Owners**: one line
 6. Open the **Settings** node: your Ziffr address (`https://your-ziffr.example`), `homeCurrency`, your time zone, `closeDateAttribute` if you have one, the attributes of your deals that hold the commit flag and the worst and best case, and the slugs of the Metrics (`metric-slug`). Leave a figure's slug as it came to skip it.
 7. Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.
 8. In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.
-9. In n8n add a credential of the type **Header Auth** named `Ziffr Feed Key`: name `Authorization`, value `Bearer ` followed by your Feed Key. Choose it in **What is filled** and **Send to Ziffr**. Keep the key in the credential, never in the workflow, so that you can share the workflow.
+9. In n8n open the empty credential **Ziffr Feed Key: ** and the Feed's name, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Choose **Create new credential** and give it the name `Authorization` and, as value, `Bearer ` followed by your Feed Key. Keep the key in the credential, never in the workflow, so that you can share the workflow.
 10. Press **Execute workflow** once, compare the figures with Attio, then activate the workflow. It runs every day at 6 (UTC). For updates a minute after a deal changes, set up the webhook as the guide describes.
 
 On the first run, watch for:

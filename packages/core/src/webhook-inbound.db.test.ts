@@ -357,6 +357,16 @@ describe("done, reply, answer and reopen", () => {
     expect((await db().from("thread_messages").select("via").eq("action_id", q)).data).toEqual([{ via: "To Do" }]);
   });
 
+  it("adds nothing for the same reply again after the Task was marked done in the app", async () => {
+    const c = await setup();
+    const id = await c.task(); await c.sent(id, c.todo);
+    const say = { op: "reply", ref: `ZIF-${id}`, text: "Sent on Monday" } as const;
+    expect(await c.call(c.todo, say)).toEqual({ changed: true, status: "open" });
+    await changeActionState(c.w.id, id, { to: "answered", from: ["open"], reason: "done", line: { by: c.ann }, guard: { assigneeId: c.ann } });
+    expect(await c.call(c.todo, say)).toEqual({ changed: false, status: "answered" });
+    expect((await db().from("thread_messages").select("id").eq("action_id", id)).data).toHaveLength(2);
+  });
+
   it("reopens a Task marked done, and sends action.updated to the other Webhooks, marked with the one it came from, and nothing back to it", async () => {
     const c = await setup();
     const id = await c.task(); await c.sent(id, c.todo);
@@ -367,6 +377,9 @@ describe("done, reply, answer and reopen", () => {
     expect(await c.call(c.todo, { op: "reopen", ref })).toEqual({ changed: false, status: "open" });
     const updates = await c.rows(id, "action.updated");
     expect(updates.map((r) => [r.webhook_id, r.source_type, r.source_webhook_id])).toEqual([[c.planner.id, "webhook", c.todo.id]]);
+    // One line for the one change, and none for the two calls that changed nothing.
+    const { data: said } = await db().from("thread_messages").select("via, status_line").eq("action_id", id);
+    expect(said).toEqual([{ via: "To Do", status_line: true }]);
   });
 
   it("does not reopen a Question, a Task closed by the asker, or a Task the system closed", async () => {

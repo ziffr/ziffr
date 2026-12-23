@@ -14,6 +14,7 @@ import * as analyses from "@/app/api/v1/analyses/route";
 import * as analysesRun from "@/app/api/v1/analyses/run/route";
 import * as headsUps from "@/app/api/v1/heads-ups/route";
 import * as takeaways from "@/app/api/v1/metrics/[slug]/takeaways/route";
+import * as metricFlow from "@/app/api/v1/metrics/[slug]/flow/route";
 import * as shareProposals from "@/app/api/v1/share-proposals/route";
 import * as dashboards from "@/app/api/v1/dashboards/route";
 import * as dashboard from "@/app/api/v1/dashboards/[id]/route";
@@ -83,6 +84,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["analyses/run", analysesRun],
   ["heads-ups", headsUps],
   ["metrics/[slug]/takeaways", takeaways],
+  ["metrics/[slug]/flow", metricFlow],
   ["share-proposals", shareProposals],
   ["dashboards", dashboards],
   ["dashboards/from-template", fromTemplate],

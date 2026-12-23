@@ -14,7 +14,7 @@ export const SEALED_LABELS: Record<string, string> = {
   "breakdown_history.value": "Replaced Breakdown row values", "series_values.value": "Targets and Projections", "raw_records.value": "Values of Raw Records",
   "period_states.note": "Period notes", "slack_installations.bot_token": "Slack bot tokens", "tags.name": "Tag names", "pack_setup_lines.name": "Names of Set up lines",
   "value_notes.words": "Value Notes", "value_notes.said_of": "Values notes were said of",
-  "own_powerpoints.name": "Names of Own PowerPoints", "own_powerpoints.content": "Own PowerPoints", "own_powerpoints.spots": "Fill Spots", "pack_drafts.document": "Pack Drafts", "pack_drafts.name": "Names of Pack Drafts", "pack_drafts.github_address": "GitHub addresses of Pack Drafts",
+  "hierarchies.name": "Names of Hierarchies", "hierarchy_items.name": "Names of Hierarchy Items", "own_powerpoints.name": "Names of Own PowerPoints", "own_powerpoints.content": "Own PowerPoints", "own_powerpoints.spots": "Fill Spots", "pack_drafts.document": "Pack Drafts", "pack_drafts.name": "Names of Pack Drafts", "pack_drafts.github_address": "GitHub addresses of Pack Drafts",
   "pack_drafts.publishing": "Files Pack Drafts handed over, and their Status Keys", "pack_drafts.publish_status": "What the Marketplace said of Pack Drafts",
   "remembered_choices.words": "Words of remembered choices",
   "kept_messages.words": "Kept messages",
@@ -23,6 +23,9 @@ export const SEALED_LABELS: Record<string, string> = {
   "publisher_domains.domain": "Publisher Domains", "publisher_domains.challenge": "Challenges of Publisher Domains",
   "whatsapp_connections.app_secret": "WhatsApp app secrets", "whatsapp_connections.token": "WhatsApp tokens",
   "workspace_model_keys.model_key": "Model Keys of Ask Ziffr", "ask_log.words": "Questions and answers of Ask Ziffr", "practice_inbox.content": "Inbox messages of a Practice Workspace", "ask_dialog_turns.words": "Remembered conversations of Ask Ziffr", "chat_proposals.args": "Changes Ask Ziffr proposed in chat", "chat_proposals.before": "Changes Ask Ziffr proposed in chat",
+  "export_destinations.access_key_id": "Storage logins of Scheduled Exports", "export_destinations.secret_key": "Storage logins of Scheduled Exports",
+  "export_destinations.sftp_account": "Storage logins of Scheduled Exports", "export_destinations.sftp_password": "Storage logins of Scheduled Exports",
+  "export_destinations.sftp_key": "Storage logins of Scheduled Exports", "export_destinations.sftp_passphrase": "Storage logins of Scheduled Exports",
   "whatsapp_links.wa_id": "WhatsApp accounts of people", "whatsapp_links.phone": "WhatsApp numbers of people",
   "whatsapp_link_codes.wa_id": "WhatsApp accounts waiting to be confirmed", "whatsapp_link_codes.phone": "WhatsApp numbers waiting to be confirmed", "whatsapp_link_codes.digits": "Digits waiting to be sent to WhatsApp",
 };

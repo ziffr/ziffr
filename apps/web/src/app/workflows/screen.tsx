@@ -522,10 +522,12 @@ function RunPanel({ schedule, canRun, pending, onRun }: { schedule: Schedule; ca
 /** A Tell step's fields: the condition, who is told (people and Groups), and who the step will skip for lack of sight. */
 function TellFields({ s, people, tellFacts, onChange }: { s: Extract<WorkflowStep, { type: "tell" }>; people: Profile[]; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void }) {
   const c = s.condition;
-  const level = "value" in c ? c.value : c.share;
+  // "A value arrives" and "All values are in" wait for no level (GLOSSARY: Tell).
+  const arrival = c.kind === "value_arrives" || c.kind === "all_values_in";
+  const level = "value" in c ? c.value : "share" in c ? (c.share ?? "") : "";
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? id;
-  const setKind = (kind: typeof c.kind) => onChange({ ...s, condition: kind === "at_or_above" || kind === "below" ? { kind, value: level } : { kind, share: level } });
-  const setLevel = (v: string) => onChange({ ...s, condition: "value" in c ? { ...c, value: v } : { ...c, share: v } });
+  const setKind = (kind: typeof c.kind) => onChange({ ...s, condition: kind === "value_arrives" || kind === "all_values_in" ? { kind } : kind === "at_or_above" || kind === "below" ? { kind, value: level } : { kind, share: level || "80" } });
+  const setLevel = (v: string) => { if ("value" in c) onChange({ ...s, condition: { ...c, value: v } }); else if (c.kind === "share_of_target" || c.kind === "changed_more") onChange({ ...s, condition: { ...c, share: v } }); };
   const skipped = tellFacts.steps.find((x) => x.id === s.id)?.skipped ?? [];
   const byPerson = new Map<string, string[]>();
   for (const k of skipped) byPerson.set(k.person, [...(byPerson.get(k.person) ?? []), k.metric]);
@@ -541,8 +543,10 @@ function TellFields({ s, people, tellFacts, onChange }: { s: Extract<WorkflowSte
           <option value="at_or_above">a value reaches</option>
           <option value="below">a value falls below</option>
           <option value="changed_more">a value changes more than</option>
+          <option value="value_arrives">a value arrives</option>
+          <option value="all_values_in">all values are in</option>
         </NativeSelect>
-        <Input aria-label="Level" inputMode="decimal" value={level} onChange={(e) => setLevel(e.target.value)} className="w-24" />
+        {!arrival && <Input aria-label="Level" inputMode="decimal" value={level} onChange={(e) => setLevel(e.target.value)} className="w-24" />}
         {(c.kind === "share_of_target" || c.kind === "changed_more") && <span>%</span>}
       </label>
       <span className="basis-full">Tell</span>
@@ -556,7 +560,7 @@ function TellFields({ s, people, tellFacts, onChange }: { s: Extract<WorkflowSte
       )}
       {hooks.some((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)) && <span role="note" className="basis-full text-[var(--foreground)]">{hooks.filter((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)).map((id) => hook(id)!.name).join(", ")} {hooks.filter((id) => hook(id) && (!hook(id)!.enabled || !hook(id)!.hearsAlerts)).length === 1 ? "is" : "are"} switched off or did not choose the event “A Tell step fires” on the Webhooks page, and will get nothing until then.</span>}
       <span className="basis-full">A Webhook gets the Metric, period, value, target and condition, and only for a Metric shared with Everyone. Only an Owner or Admin names one.</span>
-      <span className="basis-full">Once per crossing, for approved values only, and never more than {TELL_PEOPLE_PER_STEP} people. Each person is told by their Delivery Preference, only about Metrics they can see, and can stop it in Your settings.</span>
+      <span className="basis-full">{c.kind === "value_arrives" ? "Once per period for each Metric; several that arrive together go out as one message." : c.kind === "all_values_in" ? "Once per period, when every value this Workflow asks for is in: one message." : "Once per crossing."} For approved values only, never for an Import, and never more than {TELL_PEOPLE_PER_STEP} people. Each person is told by their Delivery Preference, only about Metrics they can see, and can stop it in Your settings.</span>
       {[...byPerson].map(([person, metrics]) => <span key={person} role="note" className="basis-full text-[var(--foreground)]">{name(person)} cannot see {metrics.join(", ")} and will not be told about {metrics.length === 1 ? "it" : "them"}.</span>)}
     </>
   );

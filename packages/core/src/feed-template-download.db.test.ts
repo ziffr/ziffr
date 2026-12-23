@@ -126,6 +126,8 @@ describe("the n8n template for some Metrics and a Feed", () => {
       const r = await automationTemplateFor(w.actor(sara), SITE, { template: t.id, metrics: [m.id], feed: { id }, makeKey: false });
       expect(JSON.parse(r.workflow).nodes.length).toBeGreaterThan(3);
       expect(r.startSheet !== null).toBe(t.rows);
+      const { data: kept } = await db().from("feed_expected_metrics").select("template_id").eq("feed_id", id);
+      expect(kept).toEqual([{ template_id: t.id }]);
     }
   });
 });
@@ -244,6 +246,78 @@ describe("the Feed's schedule in the file", () => {
     expect(nodes).toHaveLength(2);
     expect(nodes.find((n) => n.name === "Keep the webhook alive")!.parameters.rule).toEqual({ interval: [{ field: "days", daysInterval: 1, triggerAtHour: 3 }] });
     expect(nodes.find((n) => n.name !== "Keep the webhook alive")!.parameters.rule!.interval[0].daysInterval).toBe(1);
+  });
+
+  it("gives the Zoho template the Feed's schedule (it opted in as shipped), with no Metric list and no key in the file", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Closed" });
+    const { id: feedId } = await createFeed(w.actor(sara), "Zoho CRM");
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "weekdays", days: [1], hour: 8, minute: 0 }, timeZone: "Europe/Berlin" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "zoho-forecast", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const file = JSON.parse(r.workflow) as N8n;
+    expect(triggers(r.workflow)).toHaveLength(1);
+    expect(triggers(r.workflow)[0].parameters.rule).toEqual({ interval: [{ field: "weeks", weeksInterval: 1, triggerAtDay: [1], triggerAtHour: 8, triggerAtMinute: 0 }] });
+    expect(triggers(r.workflow)[0].name).toBe("Mondays at 08:00");
+    expect(Object.keys(file.connections)).toContain("Mondays at 08:00");
+    expect(file.settings!.timezone).toBe("Europe/Berlin");
+    expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
+    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
+    expect(r.workflow).not.toContain(r.metrics[0].slug);
+  });
+
+  it("gives the Salesforce template the Feed's schedule (it opted in as shipped), with no Metric list and no key in the file", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Closed" });
+    const { id: feedId } = await createFeed(w.actor(sara), "Salesforce");
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "weekdays", days: [1], hour: 8, minute: 0 }, timeZone: "Europe/Berlin" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "salesforce-forecast", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const file = JSON.parse(r.workflow) as N8n;
+    expect(triggers(r.workflow)).toHaveLength(1);
+    expect(triggers(r.workflow)[0].parameters.rule).toEqual({ interval: [{ field: "weeks", weeksInterval: 1, triggerAtDay: [1], triggerAtHour: 8, triggerAtMinute: 0 }] });
+    expect(triggers(r.workflow)[0].name).toBe("Mondays at 08:00");
+    expect(Object.keys(file.connections)).toContain("Mondays at 08:00");
+    expect(file.settings!.timezone).toBe("Europe/Berlin");
+    expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
+    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
+    expect(r.workflow).not.toContain(r.metrics[0].slug);
+  });
+
+  it("gives the HubSpot template the Feed's schedule (it opted in as shipped), with no Metric list and no key in the file", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Closed" });
+    const { id: feedId } = await createFeed(w.actor(sara), "HubSpot");
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "weekdays", days: [1], hour: 8, minute: 0 }, timeZone: "Europe/Berlin" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "hubspot-forecast", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const file = JSON.parse(r.workflow) as N8n;
+    expect(triggers(r.workflow)).toHaveLength(1);
+    expect(triggers(r.workflow)[0].parameters.rule).toEqual({ interval: [{ field: "weeks", weeksInterval: 1, triggerAtDay: [1], triggerAtHour: 8, triggerAtMinute: 0 }] });
+    expect(triggers(r.workflow)[0].name).toBe("Mondays at 08:00");
+    expect(Object.keys(file.connections)).toContain("Mondays at 08:00");
+    expect(file.settings!.timezone).toBe("Europe/Berlin");
+    expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
+    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
+    expect(r.workflow).not.toContain(r.metrics[0].slug);
+  });
+
+  it("gives the Pipedrive template the Feed's schedule (it opted in as shipped), with no Metric list and no key in the file", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Closed" });
+    const { id: feedId } = await createFeed(w.actor(sara), "Pipedrive");
+    await setFeedSchedule(w.actor(sara), feedId, { schedule: { kind: "weekdays", days: [1], hour: 8, minute: 0 }, timeZone: "Europe/Berlin" });
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "pipedrive-forecast", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const file = JSON.parse(r.workflow) as N8n;
+    expect(triggers(r.workflow)).toHaveLength(1);
+    expect(triggers(r.workflow)[0].parameters.rule).toEqual({ interval: [{ field: "weeks", weeksInterval: 1, triggerAtDay: [1], triggerAtHour: 8, triggerAtMinute: 0 }] });
+    expect(triggers(r.workflow)[0].name).toBe("Mondays at 08:00");
+    expect(Object.keys(file.connections)).toContain("Mondays at 08:00");
+    expect(file.settings!.timezone).toBe("Europe/Berlin");
+    expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
+    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
+    expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
 
   it("gives Zapier the schedule as a note, and Make none (its blueprint does not follow it)", async () => {

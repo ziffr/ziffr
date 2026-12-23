@@ -11,10 +11,10 @@ import { db } from "./db";
 import { awayApproval } from "./workflow-engine";
 import { openWorkflowRow } from "./workflow-rows";
 import { mayReadItem } from "./checklist-rules";
-import { periodFinishedAt } from "./period-finished";
+import { finishedFrom } from "./period-finished";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { getGroups, peopleFor, threadReader, visibleDashboards, visibleMetricIds } from "./access";
-import { getMetrics, mustRead } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { openNames, openRows } from "./sealed-columns";
 import { CONNECTORS, type ConnectorId } from "./connectors/index";
 import { periodLabel, type YearStart } from "./periods";
@@ -160,18 +160,6 @@ export async function timelineContext(actor: Actor | KeyActor): Promise<Timeline
   return { personId: viewer, workspaceId: ws, metrics, visible, groups, dashboards, guestSees, yearStart: yearStart as YearStart, numberStyle, zone: (clock?.time_zone as string | undefined) ?? "UTC", shown };
 }
 
-/** The Workflow, if it is in the actor's Workspace: Forbidden otherwise (the same for missing and other Workspaces). */
-async function workflowOf(actor: Actor | KeyActor, workflowId: number, ctx?: TimelineContext) {
-  // Another person's or Workspace's facts are never used for this actor.
-  if (ctx && (ctx.personId !== actor.personId || ctx.workspaceId !== actor.workspaceId)) throw new Forbidden();
-  if (!Number.isInteger(workflowId)) throw new Forbidden();
-  const { data } = await db().from("workflows").select("id, name").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle();
-  if (!data) throw new Forbidden();
-  const guestSees = ctx ? ctx.guestSees : await guestWorkflowIds(actor);
-  if (guestSees && !guestSees.has(workflowId)) throw new Forbidden();
-  return data as { id: number; name: string };
-}
-
 /** For a Guest, the Workflows they may know of: those of the Metrics shared with them, since a Guest sees only what
  * is shared with them (GLOSSARY: Workspace Role). Null for everyone else, who sees the Workspace's Workflows. */
 export async function guestWorkflowIds(actor: Pick<Actor, "workspaceId" | "personId" | "role">): Promise<Set<number> | null> {
@@ -199,22 +187,55 @@ const asked = (m: Metric) => !m.formula && !m.archived_at;
 /** The periods of a Workflow that have something to show, newest first, the one running now included: from what the
  * viewer sees of its Metrics. At most `limit` (default 6). */
 export async function workflowPeriods(actor: Actor | KeyActor, workflowId: number, limit = 6, ctx?: TimelineContext): Promise<string[]> {
+  return (await workflowPeriodsMany(actor, [workflowId], limit, ctx)).get(workflowId)!;
+}
+
+/** `workflowPeriods` for several Workflows at once, with the same checks: Forbidden if any of them is not one the actor
+ * may know of. The periods of each come from its own Metrics the viewer sees, and nothing else. */
+export async function workflowPeriodsMany(actor: Actor | KeyActor, workflowIds: readonly number[], limit = 6, ctx?: TimelineContext): Promise<Map<number, string[]>> {
   const viewer = viewerOf(actor);
-  await workflowOf(actor, workflowId, ctx);
   const ws = actor.workspaceId;
-  const { mine, visible } = await workflowMetrics(ws, viewer, workflowId, ctx);
-  const seen = mine.filter((m) => visible.has(m.id));
-  const ids = seen.map((m) => m.id);
-  const [{ data: states }, { data: values }, zone, yearStart] = await Promise.all([
-    ids.length ? db().from("period_states").select("period_start").eq("workspace_id", ws).in("metric_id", ids) : Promise.resolve({ data: [] }),
-    ids.length ? db().from("observations").select("period_start").eq("workspace_id", ws).in("metric_id", ids) : Promise.resolve({ data: [] }),
+  // Another person's or Workspace's facts are never used for this actor.
+  if (ctx && (ctx.personId !== actor.personId || ctx.workspaceId !== ws)) throw new Forbidden();
+  const wanted = [...new Set(workflowIds)];
+  if (!wanted.every(Number.isInteger)) throw new Forbidden();
+  if (!wanted.length) return new Map();
+  const [{ data: flows }, guestSees] = await Promise.all([
+    db().from("workflows").select("id").eq("workspace_id", ws).in("id", wanted),
+    ctx ? Promise.resolve(ctx.guestSees) : guestWorkflowIds(actor),
+  ]);
+  if ((flows ?? []).length !== wanted.length || (guestSees && !wanted.every((id) => guestSees.has(id)))) throw new Forbidden();
+  const all = ctx ? ctx.metrics : await getMetrics(ws);
+  const visible = ctx ? ctx.visible : await visibleMetricIds(ws, viewer, all);
+  const seenBy = new Map(wanted.map((id) => [id, all.filter((m) => (m as Metric & { workflow_id?: number | null }).workflow_id === id && visible.has(m.id))]));
+  const [dated, zone, yearStart] = await Promise.all([
+    datedPeriods(ws, [...seenBy.values()].map((seen) => seen.map((m) => m.id))),
     ctx ? Promise.resolve(ctx.zone) : db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle().then((r) => (r.data?.time_zone as string | undefined) ?? "UTC"),
     ctx ? Promise.resolve(ctx.yearStart) : yearStartOf(ws),
   ]);
   const today = localTime(new Date(), zone).day;
-  const out = new Set<string>([...(states ?? []), ...(values ?? [])].map((r) => String(r.period_start)));
-  for (const m of seen) if (asked(m)) out.add(workingPeriod(today, m.period, yearStart));
-  return [...out].sort().reverse().slice(0, Math.max(1, Math.min(24, Math.floor(limit))));
+  return new Map(wanted.map((id, i) => {
+    const out = new Set(dated[i]);
+    for (const m of seenBy.get(id)!) if (asked(m)) out.add(workingPeriod(today, m.period, yearStart));
+    return [id, [...out].sort().reverse().slice(0, Math.max(1, Math.min(24, Math.floor(limit))))];
+  }));
+}
+
+/** How many rows one PostgREST answer holds: a read that comes back this long may have been cut. */
+const ROWS_AT_ONCE = 1000;
+
+/** For each group of Metrics, the periods that have a state or a value. One read of each table answers for all groups; only
+ * when that answer may be cut is each group read alone, newest first, so that a long history of one cannot hide another's. */
+async function datedPeriods(ws: string, groups: number[][]): Promise<string[][]> {
+  const read = async (table: "period_states" | "observations", ids: number[]) =>
+    ids.length ? ((await db().from(table).select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", ids).order("period_start", { ascending: false }).limit(ROWS_AT_ONCE)).data ?? []) : [];
+  const each = async (table: "period_states" | "observations") => {
+    const together = await read(table, groups.flat());
+    if (together.length < ROWS_AT_ONCE || groups.length === 1) return groups.map((ids) => together.filter((r) => ids.includes(r.metric_id as number)));
+    return Promise.all(groups.map((ids) => read(table, ids)));
+  };
+  const [states, values] = await Promise.all([each("period_states"), each("observations")]);
+  return groups.map((_, i) => [...states[i], ...values[i]].map((r) => String(r.period_start)));
 }
 
 /** An Approval that stays with an Away Approver because nobody else may take it says why (spec 0094): only for a task the
@@ -232,6 +253,114 @@ async function awayLines(ws: string, states: { metric_id: unknown; state: unknow
   return out;
 }
 
+/** One Workflow's period, as named by its first day. */
+export type PeriodOf = { workflowId: number; period: string };
+
+/** The rows behind several Period Timelines, read together so a page of many periods costs the same few reads as one. */
+export type PeriodRows = Awaited<ReturnType<typeof periodRows>>;
+
+type Row = Record<string, unknown>;
+const CHUNK = 200;
+const chunks = <T>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) => xs.slice(i * CHUNK, (i + 1) * CHUNK));
+/** Every row for every id, a few ids per request (the URL has a limit), each request read to its end. */
+async function byIds<I>(ids: I[], page: (some: I[], from: number, to: number) => PromiseLike<{ data: unknown[] | null }>): Promise<Row[]> {
+  const parts = await Promise.all(chunks(ids).map((some) => allRows<Row>((from, to) => page(some, from, to) as PromiseLike<{ data: Row[] | null }>)));
+  return parts.flat();
+}
+const inOrder = (rows: Row[], column: string) => rows.sort((a, b) => String(a[column]).localeCompare(String(b[column])) || (a.id as number) - (b.id as number));
+
+/** Reads what periodTimelineAbout needs for every Workflow period in `pairs`, for one viewer (`c`).
+ * Security (AGENTS.md rule 3): this only loads. What the viewer is told is decided here the same way for one period as
+ * for many: Threads and their words are opened only for Actions the viewer may read, and periodTimelineAbout cuts
+ * every line to the Metrics they see. */
+async function periodRows(actor: Actor | KeyActor, pairs: PeriodOf[], c: TimelineContext) {
+  const viewer = viewerOf(actor);
+  const ws = actor.workspaceId;
+  const wfIds = [...new Set(pairs.map((p) => p.workflowId))];
+  const periods = [...new Set(pairs.map((p) => p.period))];
+  const wfOf = (m: Metric) => (m as Metric & { workflow_id?: number | null }).workflow_id ?? null;
+  const metrics = c.metrics.filter((m) => wfIds.includes(wfOf(m) as number));
+  const ids = metrics.map((m) => m.id);
+  const lessHeld = actor.role === "guest" || "key" in actor && !!actor.key;
+
+  const [{ data: flowRows }, prompts, valueRows, actions, states, tasks, stepRuns] = await Promise.all([
+    wfIds.length ? db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", ws).in("id", wfIds) : Promise.resolve({ data: [] }),
+    byIds(ids, (some, from, to) => db().from("prompts").select("id, metric_id, submitter_id, sent_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("sent_at").order("id").range(from, to)),
+    byIds(ids, (some, from, to) => db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("created_at").order("id").range(from, to)),
+    byIds(ids, (some, from, to) => db().from("actions").select("id, metric_id, asker_id, assignee_id, read_group_id, purpose, kind, question, created_at, workspace_id, moved_from, moved_by, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("id").range(from, to)),
+    byIds(ids, (some, from, to) => db().from("period_states").select("metric_id, state, updated_at, approval_action_id, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("metric_id").order("period_start").range(from, to)),
+    // The Workflows' Checklist Tasks of these periods: no Metric, so they are found by their Workflow.
+    byIds(wfIds, (some, from, to) => db().from("actions").select("id, asker_id, assignee_id, previous_assignee_id, read_group_id, status, question, created_at, updated_at, workspace_id, metric_id, workflow_id, period_start, checklist_item_id").eq("workspace_id", ws).in("workflow_id", some).eq("purpose", "checklist").in("period_start", periods).order("id").range(from, to)),
+    byIds(wfIds, (some, from, to) => db().from("workflow_step_runs").select("workflow_id, period_start, step_id, kind, ran_at, sent, skipped, snapshot_id").eq("workspace_id", ws).in("workflow_id", some).in("period_start", periods).in("kind", ["checklist", "send_snapshot"]).order("ran_at").order("workflow_id").order("period_start").order("step_id").range(from, to)),
+  ]);
+  // The order matters: which values are held is read only AFTER the values themselves, never beside them. A value that
+  // arrives held between the two reads would otherwise be shown to a Guest or an Access Key.
+  // Fail closed: a read that fails must not leave the list empty and show the value.
+  const held = lessHeld && ids.length ? await allRows<Row>((from, to) => mustRead<Row>(db().from("period_states").select("metric_id, state, rejected, period_start").eq("workspace_id", ws).in("metric_id", ids).in("period_start", periods).order("metric_id").order("period_start").range(from, to), "Could not read the period states.")) : [];
+  // The queries answer for every pair of these Metrics and periods; periodTimelineAbout takes only its own.
+  inOrder(prompts, "sent_at");
+  inOrder(valueRows, "created_at");
+  actions.sort((a, b) => (a.id as number) - (b.id as number));
+  tasks.sort((a, b) => (a.id as number) - (b.id as number));
+  stepRuns.sort((a, b) => String(a.ran_at).localeCompare(String(b.ran_at)));
+
+  // Values are sealed with the Workspace Key: one that does not open still counts as in, but is not shown.
+  const values = (await openRows("observations", ws, valueRows)) as Row[];
+  const promptIds = prompts.map((p) => p.id as number);
+  const deliveries = await byIds(promptIds, (some, from, to) => db().from("deliveries").select("id, prompt_id, connector").eq("workspace_id", ws).in("prompt_id", some).order("id").range(from, to));
+  // A Prompt sent with others (GLOSSARY: Combined Prompt) has its way on the Delivery that lists it.
+  const listed = (await Promise.all(chunks(promptIds).map((some) => combinedListing(ws, some)))).flat();
+  const together = await byIds([...new Set(listed.map((l) => l.deliveryId))], (some, from, to) => db().from("deliveries").select("id, connector").eq("workspace_id", ws).in("id", some).order("id").range(from, to));
+
+  // Threads: only the ones this viewer may read are opened at all.
+  const owners = new Map(metrics.map((m) => [m.id, m.owner_id]));
+  const readable = threadReader(viewer, c.groups, (id) => owners.get(id), ws, c.visible, actor.role);
+  // Only Threads of Metrics they see, and that they may read, are opened: the columns decided on are not sealed.
+  const allowed = actions.filter((a) => c.visible.has(a.metric_id as number) && readable(a as unknown as Action & { workspace_id: string }));
+  const opened = (await openRows("actions", ws, allowed)) as Row[];
+  // A Checklist Task is read by the same rule (no Metric to see): its words and Thread only for someone who may read it.
+  const openedTasks = (await openRows("actions", ws, tasks.filter((a) => readable(a as unknown as Action & { workspace_id: string })))) as Row[];
+  const readableIds = [...opened, ...openedTasks].map((a) => a.id as number);
+  const messageRows = inOrder(await byIds(readableIds, (some, from, to) => db().from("thread_messages").select("id, action_id, author_id, body, correction_status, created_at").eq("workspace_id", ws).eq("status_line", false).in("action_id", some).order("created_at").order("id").range(from, to)), "created_at");
+  const messages = (await openRows("thread_messages", ws, messageRows)) as Row[];
+
+  // Dashboards of this viewer that draw one of these Metrics, and their shown Snapshots of these periods.
+  const widgets = await byIds(c.dashboards.map((d) => d.id), (some, from, to) => db().from("widgets").select("id, dashboard_id, metric_ids, settings").eq("workspace_id", ws).in("dashboard_id", some).order("id").range(from, to));
+  const asked = new Set(ids);
+  const drawn = widgets.map((w) => ({ dashboardId: w.dashboard_id as number, metricIds: widgetMetricIds(w.metric_ids as number[], w.settings as never).filter((id) => asked.has(id)) })).filter((w) => w.metricIds.length);
+  const snapshots = await byIds([...new Set(drawn.map((w) => w.dashboardId))], (some, from, to) => db().from("dashboard_snapshots").select("id, dashboard_id, label, shown_at, period_start").eq("workspace_id", ws).in("dashboard_id", some).in("period_start", periods).is("deleted_at", null).not("shown_at", "is", null).order("id").range(from, to));
+
+  // The dashboard a sent Snapshot belongs to is the one the run kept (not whatever the step names now).
+  const snaps = await byIds(stepRuns.flatMap((r) => (r.snapshot_id ? [r.snapshot_id as number] : [])), (some, from, to) => db().from("dashboard_snapshots").select("id, dashboard_id").eq("workspace_id", ws).in("id", some).order("id").range(from, to));
+
+  // Names of everyone these rows speak of; periodTimelineAbout keeps only those on its own visible lines.
+  const peopleIds = new Set<unknown>();
+  for (const p of prompts) peopleIds.add(p.submitter_id);
+  for (const v of values) peopleIds.add(v.submitter_id).add(v.entered_by);
+  for (const a of [...opened, ...openedTasks]) peopleIds.add(a.asker_id).add(a.assignee_id).add(a.moved_from).add(a.moved_by);
+  for (const m of messages) peopleIds.add(m.author_id);
+  const profileRows = await byIds([...peopleIds].filter(Boolean) as string[], (some, from, to) => db().from("profiles").select("id, name").in("id", some).order("id").range(from, to));
+  // A Guest is told only their own name (peopleFor): everyone else reads "Someone".
+  const known = new Set(c.shown.map((s) => s.id));
+  const names = new Map((await openNames(ws, profileRows)).filter((p) => known.has(p.id as string)).map((p) => [p.id as string, String(p.name)]));
+
+  // The mark, never the words: only for Metrics the viewer sees, and only where the note core finds a note for them.
+  const withValues = [...new Map(values.filter((v) => c.visible.has(v.metric_id as number)).map((v) => [noteKey(v.metric_id as number, String(v.period_start)), { metricId: v.metric_id as number, period: String(v.period_start) }])).values()];
+  const noted = await periodsWithNotes(actor, withValues);
+
+  const flows = new Map((await Promise.all((flowRows ?? []).map((r) => openWorkflowRow(ws, r as Row & { config?: unknown })))).map((r) => [(r as Row).id as number, r as Row]));
+  return { flows, prompts, values, actions, states, tasks, stepRuns, held, deliveries, listed, together, readable, opened, openedTasks, messages, drawn, snapshots, snaps, names, noted };
+}
+
+/** Several Period Timelines at once, in the order asked, each exactly as periodTimelineAbout gives it alone. */
+export async function periodTimelinesAbout(actor: Actor | KeyActor, pairs: PeriodOf[], ctx: TimelineContext) {
+  // Another person's or Workspace's facts are never used for this actor.
+  if (ctx.personId !== actor.personId || ctx.workspaceId !== actor.workspaceId) throw new Forbidden();
+  const good = pairs.filter((p) => DAY.test(String(p.period)) && Number.isInteger(p.workflowId));
+  const rows = good.length ? await periodRows(actor, good, ctx) : undefined;
+  return Promise.all(pairs.map((p) => periodTimelineAbout(actor, p.workflowId, p.period, ctx, rows)));
+}
+
 /** A Workflow's period as the actor may see it: ordered events, grouped where that reads better, with "N of M in". A
  * Metric they cannot see is a count ("1 value"), never a name or a word. `period` is a period's first day. */
 export async function periodTimeline(actor: Actor | KeyActor, workflowId: number, period: string): Promise<PeriodTimeline> {
@@ -240,88 +369,67 @@ export async function periodTimeline(actor: Actor | KeyActor, workflowId: number
 }
 
 /** The same as periodTimeline, each line also naming the visible Metrics it is about (never a hidden one). */
-export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: number, period: string, ctx?: TimelineContext): Promise<Omit<PeriodTimeline, "events"> & { events: TimelineEventAbout[] }> {
+export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: number, period: string, ctx?: TimelineContext, preloaded?: PeriodRows): Promise<Omit<PeriodTimeline, "events"> & { events: TimelineEventAbout[] }> {
   const viewer = viewerOf(actor);
   if (!DAY.test(String(period))) throw new Error("Pick a period: its first day, as YYYY-MM-DD.");
-  const wf = await workflowOf(actor, workflowId, ctx);
+  // Another person's or Workspace's facts are never used for this actor.
+  if (ctx && (ctx.personId !== actor.personId || ctx.workspaceId !== actor.workspaceId)) throw new Forbidden();
+  if (!Number.isInteger(workflowId)) throw new Forbidden();
+  const c = ctx ?? (await timelineContext(actor));
+  const rows = preloaded ?? (await periodRows(actor, [{ workflowId, period }], c));
+  // Forbidden is the same for a Workflow that is missing, in another Workspace or not a Guest's to know.
+  const flow = rows.flows.get(workflowId);
+  if (!flow || (c.guestSees && !c.guestSees.has(workflowId))) throw new Forbidden();
+  const wf = { id: workflowId, name: flow.name as string };
   const ws = actor.workspaceId;
-  const { mine, visible } = await workflowMetrics(ws, viewer, workflowId, ctx);
+  const { mine, visible } = await workflowMetrics(ws, viewer, workflowId, c);
   const ids = mine.map((m) => m.id);
   const byId = new Map(mine.map((m) => [m.id, m]));
   // The name of a Metric, only when the viewer sees it.
   const named = (id: number) => (visible.has(id) ? byId.get(id)!.name : null);
   const countable = mine.filter(asked);
-  const c = ctx ?? (await timelineContext(actor));
   const { yearStart, numberStyle, zone } = c;
   const label = periodLabel(period, ((countable[0] ?? mine[0])?.period ?? "month") as Period, yearStart as YearStart);
   const base = { workflow: wf, period, label };
   if (!ids.length) return { ...base, in: 0, of: 0, published: 0, locked: 0, checklist: { done: 0, of: 0 }, finished: false, events: [] };
 
-  const [{ data: prompts }, { data: valueRows }, { data: actions }, { data: states }, { data: tasks }] = await Promise.all([
-    db().from("prompts").select("id, metric_id, submitter_id, sent_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("sent_at").order("id"),
-    db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("created_at").order("id"),
-    db().from("actions").select("id, metric_id, asker_id, assignee_id, read_group_id, purpose, kind, question, created_at, workspace_id, moved_from, moved_by").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period).order("id"),
-    db().from("period_states").select("metric_id, state, updated_at, approval_action_id").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period),
-    // The Workflow's Checklist Tasks of the period: no Metric, so they are found by their Workflow.
-    db().from("actions").select("id, asker_id, assignee_id, previous_assignee_id, read_group_id, status, question, created_at, updated_at, workspace_id, metric_id").eq("workspace_id", ws).eq("workflow_id", workflowId).eq("purpose", "checklist").eq("period_start", period).order("id"),
-  ]);
-  // Values are sealed with the Workspace Key: one that does not open still counts as in, but is not shown.
-  const values = await openRows("observations", ws, (valueRows ?? []) as Record<string, unknown>[]);
-  const promptIds = (prompts ?? []).map((p) => p.id as number);
-  const { data: deliveries } = promptIds.length ? await db().from("deliveries").select("prompt_id, connector").eq("workspace_id", ws).in("prompt_id", promptIds) : { data: [] };
-  // A Prompt sent with others (GLOSSARY: Combined Prompt) has its way on the Delivery that lists it.
-  const listed = await combinedListing(ws, promptIds);
-  const { data: together } = listed.length ? await db().from("deliveries").select("id, connector").eq("workspace_id", ws).in("id", [...new Set(listed.map((l) => l.deliveryId))]) : { data: [] };
-  const groups = c.groups;
+  const here = (r: Record<string, unknown>) => byId.has(r.metric_id as number) && r.period_start === period;
+  const prompts = rows.prompts.filter(here);
+  const values = rows.values.filter(here);
+  const actions = rows.actions.filter(here);
+  const states = rows.states.filter(here);
+  const taskRows = rows.tasks.filter((t) => t.workflow_id === workflowId && t.period_start === period) as unknown as (Action & { workspace_id: string; checklist_item_id: unknown })[];
+  const promptIds = new Set(prompts.map((p) => p.id as number));
   const channelOf = new Map([
-    ...listed.flatMap((l) => (together ?? []).filter((d) => d.id === l.deliveryId).map((d) => [l.promptId, d.connector as ConnectorId] as const)),
-    ...(deliveries ?? []).map((d) => [d.prompt_id as number, d.connector as ConnectorId] as const),
+    ...rows.listed.filter((l) => promptIds.has(l.promptId)).flatMap((l) => rows.together.filter((d) => d.id === l.deliveryId).map((d) => [l.promptId, d.connector as ConnectorId] as const)),
+    ...rows.deliveries.filter((d) => promptIds.has(d.prompt_id as number)).map((d) => [d.prompt_id as number, d.connector as ConnectorId] as const),
   ]);
 
-  // Threads: only the ones this viewer may read are opened at all.
-  const owners = new Map(mine.map((m) => [m.id, m.owner_id]));
-  const readable = threadReader(viewer, groups, (id) => owners.get(id), ws, visible, actor.role);
-  // Only Threads of Metrics they see, and that they may read, are opened: the columns decided on are not sealed.
-  const allowed = (actions ?? []).filter((a) => visible.has(a.metric_id as number) && readable(a as unknown as Action & { workspace_id: string }));
-  const opened = await openRows("actions", ws, allowed);
-  // A Checklist Task is read by the same rule (no Metric to see): its words and Thread only for someone who may read it.
-  const taskRows = (tasks ?? []) as unknown as (Action & { workspace_id: string })[];
-  const openedTasks = await openRows("actions", ws, taskRows.filter((a) => readable(a)) as unknown as Record<string, unknown>[]);
+  const { groups, dashboards } = c;
+  const allowedIds = new Set(actions.map((a) => a.id as number));
+  const taskIds = new Set<number>(taskRows.map((t) => t.id));
+  const opened = rows.opened.filter((a) => allowedIds.has(a.id as number));
+  const openedTasks = rows.openedTasks.filter((a) => taskIds.has(a.id as number));
   const mayRead = new Set([...opened, ...openedTasks].map((a) => a.id as number));
-  const readableIds = [...mayRead];
-  const { data: messageRows } = readableIds.length
-    ? await db().from("thread_messages").select("id, action_id, author_id, body, correction_status, created_at").eq("workspace_id", ws).in("action_id", readableIds).order("created_at").order("id")
-    : { data: [] };
-  const messages = await openRows("thread_messages", ws, messageRows ?? []);
+  const messages = rows.messages.filter((m) => mayRead.has(m.action_id as number));
   const actionById = new Map(opened.map((a) => [a.id as number, a]));
   const taskById = new Map(openedTasks.map((a) => [a.id as number, a]));
 
-  // Dashboards of this viewer that draw one of these Metrics, and their shown Snapshots of this period.
-  const dashboards = c.dashboards;
-  const dashIds = dashboards.map((d) => d.id);
-  const { data: widgets } = dashIds.length ? await db().from("widgets").select("dashboard_id, metric_ids, settings").eq("workspace_id", ws).in("dashboard_id", dashIds) : { data: [] };
-  const mineSet = new Set(ids);
-  const drawing = new Set((widgets ?? []).filter((w) => widgetMetricIds(w.metric_ids as number[], w.settings as never).some((id) => mineSet.has(id))).map((w) => w.dashboard_id as number));
-  const { data: snapshots } = drawing.size
-    ? await db().from("dashboard_snapshots").select("id, dashboard_id, label, shown_at").eq("workspace_id", ws).in("dashboard_id", [...drawing]).eq("period_start", period).is("deleted_at", null).not("shown_at", "is", null)
-    : { data: [] };
+  const drawing = new Set(rows.drawn.filter((w) => w.metricIds.some((id) => byId.has(id))).map((w) => w.dashboardId));
+  const snapshots = rows.snapshots.filter((s) => drawing.has(s.dashboard_id as number) && s.period_start === period);
 
   // Names of the people on visible lines only.
   const peopleIds = new Set<string>();
-  for (const p of prompts ?? []) if (visible.has(p.metric_id as number)) peopleIds.add(p.submitter_id as string);
+  for (const p of prompts) if (visible.has(p.metric_id as number)) peopleIds.add(p.submitter_id as string);
   for (const v of values) if (visible.has(v.metric_id as number) && v.submitter_id) { peopleIds.add(v.submitter_id as string); if (v.entered_by) peopleIds.add(v.entered_by as string); }
   for (const a of [...opened, ...openedTasks]) if (mayRead.has(a.id as number)) { peopleIds.add(a.asker_id as string); peopleIds.add(a.assignee_id as string); for (const p of [a.moved_from, a.moved_by]) if (p) peopleIds.add(p as string); }
   for (const m of messages) peopleIds.add(m.author_id as string);
-  const { data: profileRows } = await db().from("profiles").select("id, name").in("id", [...peopleIds]);
-  // A Guest is told only their own name (peopleFor): everyone else reads "Someone".
-  const shown = c.shown;
-  const names = new Map((await openNames(ws, profileRows)).filter((p) => shown.some((s) => s.id === p.id)).map((p) => [p.id as string, String(p.name)]));
-  const nameOf = (id: string) => names.get(id) ?? "Someone";
+  const nameOf = (id: string) => (peopleIds.has(id) ? rows.names.get(id) : undefined) ?? "Someone";
 
   const raw: Raw[] = [];
   // Asked and reminded: a person's first Prompt for a Metric asks, the later ones remind.
   const firstAsk = new Set<string>();
-  for (const p of prompts ?? []) {
+  for (const p of prompts) {
     const key = `${p.metric_id}:${p.submitter_id}`;
     const again = firstAsk.has(key);
     firstAsk.add(key);
@@ -329,9 +437,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
     raw.push({ at: new Date(p.sent_at as string), kind: again ? "reminded" : "asked", metric: seen ? named(p.metric_id as number) : null, person: p.submitter_id as string, channel: channelOf.get(p.id as number), metricId: p.metric_id as number });
   }
   // A viewer who may not review a value (a Guest, an Access Key) is not told one that waits for approval or was rejected (AGENTS.md rule 3, spec 0107).
-  const lessHeld = actor.role === "guest" || "key" in actor && !!actor.key;
-  // Fail closed: a read that fails must not leave the list empty and show the value.
-  const heldHere = new Set<number>(lessHeld ? ((await mustRead(db().from("period_states").select("metric_id, state, rejected").eq("workspace_id", ws).in("metric_id", ids).eq("period_start", period), "Could not read the period states.")).data ?? []).filter((r) => r.state === "approval" || r.rejected).map((r) => r.metric_id as number) : []);
+  const heldHere = new Set<number>(rows.held.filter((r) => here(r) && (r.state === "approval" || r.rejected)).map((r) => r.metric_id as number));
   // Values: the Metric's own formatting, for Metrics the viewer sees.
   for (const v of values) {
     const m = byId.get(v.metric_id as number)!;
@@ -340,8 +446,8 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
   }
   const counted = new Set<number>();
   for (const r of raw) if (r.kind === "in") { r.again = counted.has(r.metricId!); counted.add(r.metricId!); }
-  // The mark, never the words: only for Metrics the viewer sees, and only where the note core finds a note for them.
-  const noted = await periodsWithNotes(actor, [...counted].filter((id) => visible.has(id)).map((metricId) => ({ metricId, period })));
+  // The mark, never the words, on the newest value: periodRows asked the note core for this viewer.
+  const noted = new Set(rows.noted);
   for (const r of [...raw].reverse()) if (r.kind === "in" && noted.delete(noteKey(r.metricId!, period))) r.noted = true;
   // Actions and what was said in their Threads.
   for (const a of opened) {
@@ -383,18 +489,18 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
     else if (body === "Confirmed by the submitter." || body === "Corrected by the submitter.") raw.push({ at, kind: "checked", metric, text: `${who} ${body.startsWith("Confirmed") ? "confirmed" : "corrected"} their own value of ${metric}`, path, metricId });
     else raw.push({ at, kind: "note", metric, text: `${who} ${msg.correction_status === "proposed" ? "proposed a Correction to" : "left a note on"} ${metric}`, detail: body ? firstWords(body) : undefined, path, metricId });
   }
-  for (const s of states ?? []) {
+  for (const s of states) {
     if (s.state !== "published" && s.state !== "locked") continue;
     const seen = visible.has(s.metric_id as number);
     raw.push({ at: new Date(s.updated_at as string), kind: s.state, metric: seen ? named(s.metric_id as number) : null, metricId: s.metric_id as number });
   }
-  if (actor.role !== "guest") raw.push(...await awayLines(ws, states ?? [], localTime(new Date(), zone).day, actionById, named, nameOf));
-  for (const s of snapshots ?? []) {
+  if (actor.role !== "guest") raw.push(...await awayLines(ws, states as Parameters<typeof awayLines>[1], localTime(new Date(), zone).day, actionById, named, nameOf));
+  for (const s of snapshots) {
     const dash = dashboards.find((d) => d.id === s.dashboard_id)!;
     raw.push({ at: new Date(s.shown_at as string), kind: "snapshot", metric: null, text: `Snapshot ${s.label} of ${dash.name} is ready`, path: `/dashboards/${dash.id}/snapshots/${s.id}` });
   }
 
-  const own = await workflowLines({ ws, workflowId, period, label, viewer, role: actor.role, groups, dashboards, hasTasks: taskRows.length > 0 });
+  const own = await workflowLines({ ws, workflowId, period, label, viewer, role: actor.role, groups, dashboards, flow, stepRuns: rows.stepRuns.filter((r) => r.workflow_id === workflowId && r.period_start === period), snaps: rows.snaps, mine, states, tasks: taskRows });
   raw.push(...own.lines);
   const finished = own.finished;
 
@@ -402,7 +508,7 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
   const totalOf = countable.length;
   const events = group(raw, totalOf, zone, new Set(countable.map((m) => m.id)), nameOf);
   const inNow = new Set(values.map((v) => v.metric_id as number).filter((id) => countable.some((m) => m.id === id))).size;
-  const stateOf = (s: string) => (states ?? []).filter((r) => r.state === s && countable.some((m) => m.id === r.metric_id)).length;
+  const stateOf = (s: string) => states.filter((r) => r.state === s && countable.some((m) => m.id === r.metric_id)).length;
   return { ...base, in: inNow, of: totalOf, published: stateOf("published") + stateOf("locked"), locked: stateOf("locked"), checklist: { done: taskRows.filter((t) => t.status === "closed").length, of: taskRows.length }, finished, events };
 }
 
@@ -411,20 +517,16 @@ export async function periodTimelineAbout(actor: Actor | KeyActor, workflowId: n
  * finished. The words of a Checklist Item are shown only to someone who may read it; everyone else reads that one was sent. The
  * counts of people left out are the owner's alone. The words are the item's current ones, not the ones it had when it went
  * out: the claim keeps no words (rule 3). A Guest who may not open the Snapshot's dashboard is shown no line of it. */
-async function workflowLines(a: { ws: string; workflowId: number; period: string; label: string; viewer: string; role: Actor["role"]; groups: Awaited<ReturnType<typeof getGroups>>; dashboards: Awaited<ReturnType<typeof visibleDashboards>>; hasTasks: boolean }): Promise<{ lines: Raw[]; finished: boolean }> {
-  const { ws, workflowId, label, viewer, groups } = a;
+async function workflowLines(a: { ws: string; workflowId: number; period: string; label: string; viewer: string; role: Actor["role"]; groups: Awaited<ReturnType<typeof getGroups>>; dashboards: Awaited<ReturnType<typeof visibleDashboards>>; flow: Record<string, unknown>; stepRuns: Record<string, unknown>[]; snaps: Record<string, unknown>[]; mine: Metric[]; states: Record<string, unknown>[]; tasks: { status: unknown; updated_at: unknown; checklist_item_id: unknown }[] }): Promise<{ lines: Raw[]; finished: boolean }> {
+  const { ws, label, viewer, groups } = a;
   const lines: Raw[] = [];
-  const flow = await openWorkflowRow(ws, (await db().from("workflows").select("id, owner_id, config").eq("id", workflowId).eq("workspace_id", ws).maybeSingle()).data);
-  const steps = (flow?.config as WorkflowConfig | undefined)?.steps ?? [];
-  const owner = Boolean(flow && flow.owner_id === viewer);
-  const { data: stepRuns } = await db().from("workflow_step_runs").select("step_id, kind, ran_at, sent, skipped, snapshot_id").eq("workspace_id", ws).eq("workflow_id", workflowId).eq("period_start", a.period).in("kind", ["checklist", "send_snapshot"]).order("ran_at");
+  const { flow, stepRuns } = a;
+  const steps = (flow.config as WorkflowConfig | undefined)?.steps ?? [];
+  const owner = flow.owner_id === viewer;
   const items = new Map(steps.filter((x): x is ChecklistItem => x.type === "checklist").map((x) => [x.id, x]));
-  // The dashboard a sent Snapshot belongs to is the one the run kept (not whatever the step names now).
-  const snapIds = (stepRuns ?? []).flatMap((r) => (r.snapshot_id ? [r.snapshot_id as number] : []));
-  const { data: snaps } = snapIds.length ? await db().from("dashboard_snapshots").select("id, dashboard_id").eq("workspace_id", ws).in("id", snapIds) : { data: [] };
-  const dashOf = new Map((snaps ?? []).map((x) => [x.id as number, x.dashboard_id as number]));
+  const dashOf = new Map(a.snaps.map((x) => [x.id as number, x.dashboard_id as number]));
   const me = { id: viewer, role: a.role, groupIds: groups.filter((g) => g.members.includes(viewer)).map((g) => g.id) };
-  for (const r of stepRuns ?? []) {
+  for (const r of stepRuns) {
     const left = Number(r.skipped);
     const to = plural(Number(r.sent), "person", "people");
     const at = new Date(r.ran_at as string);
@@ -435,13 +537,15 @@ async function workflowLines(a: { ws: string; workflowId: number; period: string
       continue;
     }
     const item = items.get(String(r.step_id));
-    const may = Boolean(flow && item && mayReadItem(item, me, String(flow.owner_id)));
+    const may = Boolean(item && mayReadItem(item, me, String(flow.owner_id)));
     lines.push({ at, kind: "checklist_sent", metric: null, text: may ? `Sent “${firstWords(item!.text)}” to ${to}` : "A checklist item was sent", detail: owner && left ? `${plural(left, "person", "people")} could not be told` : undefined });
   }
   // The same rule as the Send Snapshot step uses (period-finished.ts); the line is for Workflows with a checklist or the step, where it means something.
-  const at = await periodFinishedAt(ws, workflowId, a.period);
+  const due = a.mine.filter(asked);
+  const locks = a.states.filter((r) => r.state === "locked" && due.some((m) => m.id === r.metric_id)) as { updated_at: unknown }[];
+  const at = !due.length || new Set(due.map((m) => m.period)).size > 1 ? null : await finishedFrom(ws, a.period, due[0].period as Period, due.length, locks, a.tasks, steps);
   const finished = at !== null;
-  if (at && (a.hasTasks || steps.some((x) => x.type === "send_snapshot"))) lines.push({ at: new Date(at), kind: "finished", metric: null, text: `${label} is finished` });
+  if (at && (a.tasks.length > 0 || steps.some((x) => x.type === "send_snapshot"))) lines.push({ at: new Date(at), kind: "finished", metric: null, text: `${label} is finished` });
   return { lines, finished };
 }
 

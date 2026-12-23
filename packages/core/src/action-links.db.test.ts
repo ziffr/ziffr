@@ -383,6 +383,8 @@ describe("the hardening of part 1 (#1877)", () => {
     await expect(reopenAfterLink(w.actor(ben, "member"), actionId)).rejects.toBeInstanceOf(Forbidden);
     await reportLinkNotMe(w.actor(ben, "member"), actionId);
     await reopenAfterLink(w.actor(sara, "owner"), actionId);
+    const { data: said } = await db().from("thread_messages").select("author_id").eq("action_id", actionId).eq("status_line", true);
+    expect(said).toEqual([{ author_id: sara }]);
     expect((await db().from("actions").select("status").eq("id", actionId).single()).data).toMatchObject({ status: "open" });
     const { data: told } = await db().from("deliveries").select("recipient_id").eq("workspace_id", w.id).eq("recipient_id", sara);
     expect(told!.length).toBeGreaterThan(0);

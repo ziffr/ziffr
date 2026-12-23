@@ -68,6 +68,8 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/model-provider.ts": "the one call to a model provider (the test of a Model Key); a key can only be saved by an Owner or Admin outside the demo (refuseInDemo), and saveModelKey and replaceModelKey ask assertMayLeave (ask_ziffr) before the test call, so a Practice or Showcase Workspace sends nothing",
   "packages/core/src/whatsapp-api.ts": "the call itself; connectWhatsApp asks assertMayLeave first, sendWhatsAppDelivery asks heldBack with the very recipient, and the template calls need a connection no Practice Workspace can make",
   // Requests.
+  "packages/core/src/export-push.ts": "pushes only runs of a destination export-destinations.ts saved, which a Practice Workspace cannot; the database refuses its rows too (practice_refuses)",
+  "packages/core/src/s3-put.ts": "the request itself; its callers are export-destinations and export-push (sftp-put, the SFTP connection, has the same two callers)",
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
   "packages/core/src/deck-pdf.ts": "the optional PDF service on the Installation's own internal network: a file a person asks for of a Deck they may see, which a Practice Workspace may; nothing is sent to anyone",
   "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",
