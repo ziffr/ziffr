@@ -11,7 +11,7 @@ import { closeEndedTrials, deleteExpiredTrials, endTrialNow, remindEndingTrials,
 import { forgetStoredSettings } from "./settings-in-effect";
 import { deleteWorkspaceWith } from "./unused-workspaces";
 import { keepTrial } from "./trials";
-import { opened, workspace } from "./test/db-fixtures";
+import { hostedInstallation, opened, organisationIdOf, workspace } from "./test/db-fixtures";
 import { setNumberStyle } from "./workspace-settings";
 import { destroyWorkspaceKeys, ensureWorkspaceKey, forgetWorkspaceKey, workspaceCipher } from "./workspace-keys";
 
@@ -159,11 +159,12 @@ describe("a deletion whose call answers with an error", () => {
   }
 
   it("lets the claim go, so a plan bought later keeps the Workspace", async () => {
+    // Hosted, so the trial has an Organisation of its own that can hold a plan and goes with it. The implicit one is every
+    // other test's too: changing it would leave this database with an Organisation that keeps ZIFFR_HOSTED on for good.
+    const unhost = await hostedInstallation();
     const t = await trial(48);
-    // Its Organisation as one that can hold a plan.
-    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", t.id).single();
-    const org = ws!.organisation_id as string;
-    expect((await db().from("organisations").update({ implicit: false }).eq("id", org)).error).toBeNull();
+    cleanups.push(unhost); // after the trial's own cleanup: the flag cannot go while the Organisation is there
+    const org = await organisationIdOf(t.id);
     failDeletion(false);
     await expect(endTrialNow(t.actor(t.owner))).rejects.toThrow(/could not be deleted/);
     vi.restoreAllMocks();
