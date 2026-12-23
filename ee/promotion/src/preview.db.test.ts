@@ -5,7 +5,8 @@ import { createDashboard } from "@ziffr/core/dashboards";
 import { db } from "@ziffr/core/db";
 import { createMetric } from "@ziffr/core/metrics";
 import { readBases } from "./bases";
-import { confirmPair, previewPromotion, recordPromoted, undoPair, type PreviewPart, type PromotionPreview } from "./index";
+import { recordPromoted } from "./preview";
+import { confirmPair, previewPromotion, undoPair, type PreviewPart, type PromotionPreview } from "./index";
 
 const hooks = { recordCreated: async () => {}, promptSubmitter: async () => {} };
 const made = { people: [] as string[], workspaces: [] as string[], organisations: [] as string[] };
@@ -251,6 +252,27 @@ describe("previewPromotion", () => {
     const ask = () => previewPromotion(test, { targetWorkspaceId: "x" });
     for (let i = 0; i < 30; i++) await expect(ask()).rejects.not.toThrow("Slow down");
     await expect(ask()).rejects.toThrow("Slow down");
+  });
+
+  it("keeps example Metrics out of a template and locks another person's", async () => {
+    const { test, live } = await setup();
+    const other = await person("Template creator");
+    const lineage_id = crypto.randomUUID();
+    for (const [workspace_id, ids] of [[test.workspaceId, [11]], [live.workspaceId, [22]]] as const) {
+      await insert("team_templates", { workspace_id, lineage_id, owner_id: other, name: "Layout", description: "", kind: "widget", view: "number", slots: [{ label: "Value", exampleIds: ids }], body: { offered: ids }, w: 3, h: 2 });
+    }
+    expect(part(await previewPromotion(test, { targetWorkspaceId: live.workspaceId }), "Layout")).toMatchObject({ status: "same", changes: [] });
+    const { error } = await db().from("team_templates").update({ w: 4 }).eq("workspace_id", test.workspaceId);
+    expect(error).toBeNull();
+    expect(part(await previewPromotion(test, { targetWorkspaceId: live.workspaceId }), "Layout")).toMatchObject({ status: "changed", refusals: ["Only the template's creator changes it."] });
+  });
+
+  it("records only what the target holds", async () => {
+    const { test, live } = await setup();
+    const source = await createMetric(test, { name: "Visits" }, hooks);
+    const to = { targetWorkspaceId: live.workspaceId };
+    await recordPromoted(test, { ...to, parts: [{ kind: "metric", id: String(source.id) }] });
+    expect((await readBases(test.workspaceId, live.workspaceId)).last.size).toBe(0);
   });
 
   it("sees a change of capitals as a change", async () => {

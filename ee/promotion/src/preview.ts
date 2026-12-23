@@ -11,7 +11,7 @@ import { paced, promotionEnds, type Ends } from "./access";
 import { readBases, writeBases, type Bases } from "./bases";
 import { heldValues, metricRisks, type BreakingChange } from "./breaking";
 import { compare, type FieldChange, type PromotionStatus } from "./compare";
-import { byId, idKey, readSide, type Part, type Side } from "./definitions";
+import { byId, idKey, readSide, refOf, type Part, type Side } from "./definitions";
 import { PROMOTION_KINDS, type PartRef, type PromotionKind } from "./kinds";
 import { canonical, REF } from "./refs";
 
@@ -210,12 +210,13 @@ async function preview(actor: Actor, input: { targetWorkspaceId: string; parts?:
   };
 }
 
-/** Records the named source parts as now promoted into the target; applying calls it once they are written. */
+/** Records the named source parts as now promoted into the target; applying calls it once they are written. It is not
+ * exported from the package, and a part the target does not hold, or does not show this person, is not recorded. */
 export async function recordPromoted(actor: Actor, input: { targetWorkspaceId: string; parts: PartRef[] }): Promise<void> {
   const ends = await promotionEnds(actor, input.targetWorkspaceId);
-  const source = await readSide(ends.source);
+  const [source, target] = await Promise.all([readSide(ends.source), readSide(ends.target)]);
   const refs = chosen(source, input.parts) ?? [];
-  await writeBases(ends.source.workspaceId, ends.target.workspaceId, refs.map((ref) => source.parts.get(ref)!).filter((p) => !covers(source, p)).map((p) => {
+  await writeBases(ends.source.workspaceId, ends.target.workspaceId, refs.map((ref) => source.parts.get(ref)!).filter((p) => !covers(source, p) && target.parts.get(refOf(p.kind, p.lineage))?.seen).map((p) => {
     return { kind: p.kind, lineage: p.lineage, fields: p.fields };
   }));
 }

@@ -69,7 +69,7 @@ const COLUMNS = {
   dashboards: "id, lineage_id, owner_id, name, kind, intro, theme_id, font_set, snapshot_every, snapshot_wait_days",
   widgets: "id, lineage_id, owner_id, dashboard_id, saved, title, template, metric_ids, settings, x, y, w, h",
   decks: "id, lineage_id, owner_id, name, document, made, theme_id, footer, font_set",
-  team_templates: "id, lineage_id, name, description, kind, view, slots, body, w, h",
+  team_templates: "id, lineage_id, owner_id, name, description, kind, view, slots, body, w, h",
   themes: "id, lineage_id, name, tokens, slides",
   view_designs: "id, lineage_id, name, body",
 } as const;
@@ -218,6 +218,19 @@ function withoutPeople(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutPeople);
   if (typeof value !== "object" || value === null) return value;
   return Object.fromEntries(Object.entries(value).filter(([k]) => !PEOPLE_KEYS.has(k)).map(([k, v]) => [k, withoutPeople(v)]));
+}
+
+/** A template's own words, without what is this Workspace's alone: the example Metrics of its slots and the mark of
+ * the Metrics it was offered for are row ids of this side. Only its creator changes it, as for a Workflow. */
+function addTemplates(c: Context, list: Row[]): void {
+  for (const row of list) {
+    const part = blank("template", row, String(row.name));
+    if (row.owner_id !== c.actor.personId) part.locked = "Only the template's creator changes it.";
+    const { offered: _offered, ...body } = (row.body ?? {}) as Row;
+    const slots = ((row.slots ?? []) as Row[]).map(({ exampleIds: _ids, ...slot }) => slot);
+    part.fields = withRefs(taken({ ...row, slots, body: row.body ? body : row.body }, ["name", "description", "kind", "view", "slots", "body", "w", "h"]), lookup(c, part)) as Record<string, unknown>;
+    add(c, part);
+  }
 }
 
 async function addWorkflows(c: Context, list: Row[]): Promise<void> {
@@ -395,7 +408,7 @@ export async function readSide(actor: Actor): Promise<Side> {
   await addWorkflows(c, read.workflows);
   await addDashboards(c, read.dashboards, read.widgets);
   await addDecks(c, read.decks);
-  addPlain(c, "template", read.team_templates, ["name", "description", "kind", "view", "slots", "body", "w", "h"]);
+  addTemplates(c, read.team_templates);
   addPlain(c, "theme", read.themes, ["name", "tokens", "slides"]);
   addPlain(c, "view_design", read.view_designs, ["name", "body"]);
   await coverUnserved(actor, c.side);

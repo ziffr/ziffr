@@ -4,5 +4,5 @@ export * from "./made-up-values";
 export { PROMOTION_KINDS, type PartRef, type PromotionKind } from "./kinds";
 export type { BreakingChange } from "./breaking";
 export type { ChangedSide, FieldChange, PromotionStatus } from "./compare";
-export { previewPromotion, recordPromoted, type PreviewPart, type PromotionPreview } from "./preview";
+export { previewPromotion, type PreviewPart, type PromotionPreview } from "./preview";
 export { confirmPair, undoPair } from "./pairs";
