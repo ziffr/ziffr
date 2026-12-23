@@ -447,12 +447,16 @@ export async function actionThread(actor: Actor, id: number) {
   // A Guest is shown no figure of a period waiting for approval or rejected (rule 3), except the one their own Self-check
   // asks them to confirm.
   const hideValues = actor.role === "guest" && !(action.purpose === "self_check" && action.assignee_id === actor.personId) && (await heldPeriods(ws, metric.id)).has(action.period_start);
-  const value = !hideValues && observation && observation.metric_id === metric.id ? observation : null;
+  // A Hierarchy cell (spec 0131): whoever may only send it gets no number that is not theirs, neither the value this
+  // Action is about nor another's proposal; their own proposed figure stays.
+  const blindCell = !seesMetric && Boolean(metric.hierarchy_item_id);
+  const unseen = blindCell && (await cellValueHidden(ws, metric, actor.personId, action.period_start));
+  const value = !hideValues && !unseen && observation && observation.metric_id === metric.id ? observation : null;
   // Security: someone on the Action who does not see its Metric gets only these few fields of it, never its
   // description, settings or Workflow; the whole Metric, for the chart, only goes to a viewer who sees it.
   const named: ActionMetric = { id: metric.id, name: metric.name, slug: metric.slug, period: metric.period, owner_id: metric.owner_id, decimals: metric.decimals, unit: metric.unit, unit_position: metric.unit_position };
   const everyMessage = withoutKeptRows(await openRows("thread_messages", ws, messages));
-  const thread = hideValues ? everyMessage.map((m) => ({ ...m, correction_value: null })) : everyMessage;
+  const thread = everyMessage.map((m) => (hideValues || (blindCell && m.author_id !== actor.personId) ? { ...m, correction_value: null } : m));
   // Security: what accepting a late addition does holds the period's total, so it is worked out for the Metric Owner alone.
   const late = actor.personId === metric.owner_id ? await lateForOwner(ws, metric, action, thread) : null;
   return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, late, chart, messages: thread, deliveries: deliveries ?? [], externalLinks };

@@ -6,7 +6,7 @@ import { getShares, visibleMetricIds } from "@ziffr/core/access";
 import { captureValue } from "@ziffr/core/capture";
 import { cellValueHidden } from "@ziffr/core/cell-sight";
 import { handOverMetric } from "@ziffr/core/metric-owner";
-import { submissionForm } from "@ziffr/core/page-data";
+import { actionThread, submissionForm } from "@ziffr/core/page-data";
 import { approve, onValue, sendBack, valueOutlook } from "@ziffr/core/workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { accessWays } from "@ziffr/core/access-ways";
@@ -264,6 +264,14 @@ describe("a number others have a part in", () => {
     expect(await cellValueHidden(ws.id, { ...row, submission_rule: "overwrite" }, sender, period)).toBe(true);
     await db().from("observations").update({ original_value: null }).eq("metric_id", cell).eq("period_start", period).throwOnError();
     await db().from("metrics").update({ submission_rule: "overwrite" }).eq("id", cell).throwOnError();
+
+    // A late value on the locked period opens a Thread: it names their own figure, never what stands in the cell.
+    await db().from("period_states").upsert({ workspace_id: ws.id, metric_id: cell, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" }).throwOnError();
+    expect(await submitValue({ source: "web_form", sender: code, text: "7" }, quiet)).toMatchObject({ outcome: "proposed_locked" });
+    const late = (await db().from("actions").select("id").eq("metric_id", cell).eq("asker_id", sender).single().throwOnError()).data!.id as number;
+    const thread = (await actionThread(ws.actor(sender, "member"), late))!;
+    expect(thread.observation).toBeNull();
+    expect(thread.messages.map((m) => Number((m as { correction_value: unknown }).correction_value))).toEqual([7]);
   });
 });
 
