@@ -53,14 +53,27 @@ export type Forecast = {
   /** Who approved a held one; its sender can no longer undo it. */
   approvedBy: string | null;
   createdAt: string;
+  /** What is stored but does not open (changed in the database, or under a destroyed key): never read as 0 or as empty. */
+  unreadable: { value: boolean; breakdown: boolean; note: boolean };
 };
 
 type Row = Record<string, unknown>;
 
-function toForecast(r: Row): Forecast {
+function parts(v: unknown): BreakdownInput[] | null {
+  if (typeof v !== "string" || !v) return null;
+  try {
+    return JSON.parse(v) as BreakdownInput[];
+  } catch {
+    return null;
+  }
+}
+
+function toForecast(r: Row, stored: Row): Forecast {
+  const breakdown = parts(r.breakdown);
   return {
+    unreadable: { value: r.value === null || r.value === undefined, breakdown: Boolean(stored.breakdown) && !breakdown, note: Boolean(stored.note) && (r.note === null || r.note === undefined) },
     id: String(r.id), seq: Number(r.seq), metricId: Number(r.metric_id), period: String(r.period_start), value: Number(r.value),
-    breakdown: typeof r.breakdown === "string" && r.breakdown ? (JSON.parse(r.breakdown) as BreakdownInput[]) : null,
+    breakdown,
     submitterId: (r.submitter_id as string | null) ?? null, enteredBy: (r.entered_by as string | null) ?? null,
     submittedByName: (r.submitted_by_name as string | null) ?? null, enteredByName: (r.entered_by_name as string | null) ?? null,
     source: String(r.source), accessKeyId: r.access_key_id === null || r.access_key_id === undefined ? null : Number(r.access_key_id),
@@ -82,7 +95,7 @@ async function storedRows(ws: string, metricIds: number[], window: { from?: stri
     out.push(...((data ?? []) as Row[]));
     if ((data?.length ?? 0) < PAGE) break;
   }
-  return (await openRows("forecasts", ws, out)).map(toForecast);
+  return (await openRows("forecasts", ws, out)).map((r, i) => toForecast(r, out[i]!));
 }
 
 /** Every stored forecast of one Metric, replaced ones included, oldest first: for its Metric Record only. */
@@ -106,10 +119,11 @@ async function withActual(ws: string, forecasts: Forecast[]): Promise<Set<string
 
 /** The forecasts that stand for these Metrics: the latest per period, only for periods with no actual value yet. One that
  * waits for Approval is left out unless `held` asks for it (the period page and history only). */
-export async function currentForecasts(ws: string, metricIds: number[], window: { from?: string | null; to?: string | null } = {}, more: { held?: boolean } = {}): Promise<Forecast[]> {
+export async function currentForecasts(ws: string, metricIds: number[], window: { from?: string | null; to?: string | null } = {}, more: { held?: boolean; unreadable?: boolean } = {}): Promise<Forecast[]> {
   const latest = new Map<string, Forecast>();
   for (const f of await storedRows(ws, metricIds, window)) latest.set(`${f.metricId} ${f.period}`, f);
-  const all = [...latest.values()].filter((f) => more.held || !f.held);
+  // One whose value does not open is no number to show, send or ask about; `unreadable` asks for it (to count or remove).
+  const all = [...latest.values()].filter((f) => (more.held || !f.held) && (more.unreadable || !f.unreadable.value));
   const actual = await withActual(ws, all);
   return all.filter((f) => !actual.has(`${f.metricId} ${f.period}`)).sort((a, b) => a.metricId - b.metricId || a.period.localeCompare(b.period));
 }
@@ -127,7 +141,7 @@ function keptParts(rows: BreakdownInput[]): BreakdownInput[] | null {
 }
 
 const same = (a: Forecast, value: number, parts: BreakdownInput[] | null, who: string | null, note: string | null) =>
-  a.value === value && a.submitterId === who && a.note === note && JSON.stringify(a.breakdown) === JSON.stringify(parts);
+  !a.unreadable.value && !a.unreadable.note && !a.unreadable.breakdown && a.value === value && a.submitterId === who && a.note === note && JSON.stringify(a.breakdown) === JSON.stringify(parts);
 
 async function outsideRange(ws: string, metricId: number, value: number): Promise<boolean> {
   const range = await rangeForWrite(ws, metricId);
@@ -185,7 +199,7 @@ const forecastRecording = (write: boolean, note: string | null): Recording => as
   const before = stored.at(-1) ?? null;
   const unchanged = Boolean(before && same(before, value, parts, row.submitter_id, note));
   const held = unchanged ? before!.held : await outsideRange(ws, metric.id, value);
-  const answer = { data: { observation_id: 0, outcome: before ? ("overwritten" as const) : ("recorded" as const), before: before?.value ?? null, after: value, earlier: 0, ...(held ? { heldOutsideRange: true } : {}) }, error: null };
+  const answer = { data: { observation_id: 0, outcome: before ? ("overwritten" as const) : ("recorded" as const), before: before && !before.unreadable.value ? before.value : null, after: value, earlier: 0, ...(held ? { heldOutsideRange: true } : {}) }, error: null };
   if (!write || unchanged) return answer;
   const id = randomUUID();
   const sealed = await sealRow("forecasts", ws, { id, value, breakdown: parts ? JSON.stringify(parts) : null, note });
@@ -212,7 +226,7 @@ export const previewForecast = (note: string | null = null): Recording => foreca
 export async function forecastOfTask(ws: string, actionId: number): Promise<Forecast | null> {
   const { data, error } = await db().from("forecasts").select("*").eq("workspace_id", ws).eq("approval_action_id", actionId).maybeSingle();
   if (error) throw new Error(UNREAD);
-  return data ? toForecast(((await openRows("forecasts", ws, [data as Row])) as Row[])[0]) : null;
+  return data ? toForecast(((await openRows("forecasts", ws, [data as Row])) as Row[])[0]!, data as Row) : null;
 }
 
 /** The held forecast that still waits at this very Approval task (not replaced, no actual value since), or null: what a
@@ -232,11 +246,12 @@ export async function decideForecastTask(ws: string, a: { id: number; metric_id:
   const { data: found } = await db().from("metrics").select("*").eq("id", a.metric_id).eq("workspace_id", ws).maybeSingle();
   const metric = (await openOne("metrics", ws, found)) as Metric | null;
   if (!metric || !(await mayDecide(ws, metric, by, f.submitterId, f.enteredBy))) throw new Error("This approval is not yours, or it is done.");
-  const standing = (await currentForecasts(ws, [a.metric_id], { from: f.period, to: f.period }, { held: true }))[0];
+  const standing = (await currentForecasts(ws, [a.metric_id], { from: f.period, to: f.period }, { held: true, unreadable: true }))[0];
   if (standing?.id !== f.id) {
     await closeTask(ws, a.id);
     throw new Error("This forecast was replaced, or the period has its actual value now.");
   }
+  if (decision === "approve" && f.unreadable.value) throw new Error("This forecast could not be read, so it cannot be approved. Send it back.");
   if (!(await changeActionState(ws, a.id, { to: decision === "approve" ? "closed" : "answered", from: ["open"], reason: "done", guard: { purpose: "approval", assigneeId: by } }, source)).changed) throw new Error("This approval is not yours, or it is done.");
   // Rejected: it goes, and with it any older one that was never approved either.
   const { data: decided, error } = decision === "approve"

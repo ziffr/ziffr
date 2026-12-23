@@ -108,7 +108,8 @@ type Cell = string | { number: unknown };
 const num = (v: unknown): Cell => ({ number: v });
 const word = (v: unknown): Cell => (v === null || v === undefined ? "" : String(v));
 /** A sealed number as written: one that does not open says so, so nothing goes missing without a word. */
-const value = (v: unknown): Cell => (typeof v === "number" ? num(v) : v === null || v === undefined ? "" : "could not be read");
+const UNREADABLE = "could not be read";
+const value = (v: unknown): Cell => (typeof v === "number" ? num(v) : v === null || v === undefined ? "" : UNREADABLE);
 
 function csv(style: NumberStyle, name: string, header: string[], rows: Cell[][]): RecordFile {
   const cells = spreadsheetCells(style);
@@ -188,9 +189,9 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
   const rowOrder = (a: Row, b: Row) => (a.observation_id as number) - (b.observation_id as number) || Number(a.position ?? 0) - Number(b.position ?? 0) || (a.id as number) - (b.id as number);
   // One row a forecast, then one a part of its Breakdown. "import" stands for an approval a Workspace export carried.
   const ahead: Cell[][] = forecasts.flatMap((f): Cell[][] => [
-    [word(f.seq), word(f.period), value(f.value), word(m.unit), "", "", "", f.held ? "waiting for approval" : f.approvedBy ? "approved" : "", f.approvedBy === "import" ? "" : name(f.approvedBy),
-      word(f.source), by(f.submitterId, f.submittedByName), by(f.enteredBy, f.enteredByName), word(f.createdAt), word(f.note)],
-    ...(f.breakdown ?? []).map((b): Cell[] => [word(f.seq), word(f.period), "", word(m.unit), word(b.parent), word(b.label), value(b.value), "", "", "", "", "", "", ""]),
+    [word(f.seq), word(f.period), f.unreadable.value ? UNREADABLE : value(f.value), word(m.unit), "", "", "", f.held ? "waiting for approval" : f.approvedBy ? "approved" : "", f.approvedBy === "import" ? "" : name(f.approvedBy),
+      word(f.source), by(f.submitterId, f.submittedByName), by(f.enteredBy, f.enteredByName), word(f.createdAt), f.unreadable.note ? UNREADABLE : word(f.note)],
+    ...(f.unreadable.breakdown ? [{ label: UNREADABLE, value: UNREADABLE, parent: "" }] : (f.breakdown ?? [])).map((b): Cell[] => [word(f.seq), word(f.period), "", word(m.unit), word(b.parent), word(b.label), value(b.value), "", "", "", "", "", "", ""]),
   ]);
   return {
     rows: current.length + history.length + forecasts.length,

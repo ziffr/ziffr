@@ -322,7 +322,7 @@ export async function metricDeletionWords(actor: Actor, metricId: number): Promi
     db().from("total_parts").select("total_id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("part_id", m.id),
   ]);
   if (unreadValues || unreadTotals) throw new Error(UNREAD);
-  const forecasts = (await currentForecasts(actor.workspaceId, [m.id], {}, { held: true })).length;
+  const forecasts = (await currentForecasts(actor.workspaceId, [m.id], {}, { held: true, unreadable: true })).length;
   const calculated = (readersOf(f.all).get(m.id) ?? []).filter((id) => !f.all.find((x) => x.id === id)?.total).length;
   const widgets = f.widgets.filter((w) => w.uses.includes(m.id));
   const decks = f.decks.filter((d) => d.uses.includes(m.id));
