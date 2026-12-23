@@ -217,7 +217,7 @@ async function conversationFile(s: Shared, m: Metric): Promise<RecordFile> {
     const head: Cell[] = [word(a.id), word(a.kind), word(a.period_start), word(a.breakdown_label), word(a.status), name(a.asker_id), name(a.assignee_id), word(a.due_date)];
     return [
       [...head, "question", name(a.asker_id), word(a.created_at), "", word(a.question), "", ""],
-      ...messages.filter((x) => x.action_id === a.id).map((x): Cell[] => [...head, "reply", name(x.author_id), word(x.created_at), word(x.via), word(x.body), value(x.correction_value), word(x.correction_status)]),
+      ...messages.filter((x) => x.action_id === a.id).map((x): Cell[] => [...head, x.status_line ? "status_change" : "reply", name(x.author_id), word(x.created_at), word(x.via), word(x.body), value(x.correction_value), word(x.correction_status)]),
     ];
   });
   return csv(s.style, "questions-and-tasks.csv", ["thread_id", "kind", "period_start", "breakdown_row", "status", "asked_by", "asked_to", "due_date", "entry", "written_by", "written_at", "via", "text", "proposed_value", "proposal"], rows);

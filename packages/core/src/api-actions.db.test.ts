@@ -340,7 +340,7 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     await markDoneWithKey(annKey, task, API, dirty);
     const stored = await db().from("thread_messages").select("*").in("action_id", [task, question]);
     const bodies = (await opened("thread_messages", w.id, stored.data)).map((r) => String(r.body));
-    expect(bodies).toEqual(["Paynow now", "Paynow now"]);
+    expect(bodies).toEqual(["Paynow now", "Marked done: Paynow now"]);
   });
   it("counts replies made through a key against a daily limit, but not replies in the app", async () => {
     const { w, ann, task } = await setup();
@@ -439,7 +439,7 @@ describe("asking a person with a key (the scope actions:ask)", () => {
     // Over the day's limit the note is left out, the task is done all the same.
     await expect(markDoneWithKey(annKey, task, API, "Done, see www.evil.test")).resolves.toMatchObject({ status: "answered" });
     const notes = (await opened("thread_messages", w.id, (await db().from("thread_messages").select("*").eq("action_id", task)).data)).map((r) => String(r.body));
-    expect(notes).toEqual([]);
+    expect(notes).toEqual(["Marked done."]);
     const adaKey = await keyOf(w, ada, "admin", ["values:approve", "actions:read"]);
     await decideApprovalWithKey(adaKey, approval, { decision: "send_back", comment: "Check www.evil.test" }, API);
     const stored = (await db().from("thread_messages").select("*").eq("action_id", approval)).data;

@@ -377,7 +377,7 @@ export async function peopleWithActionLinksOff(actor: Actor): Promise<string[]> 
  * a decided value is looked at and corrected in Ziffr. */
 export async function reopenAfterLink(actor: Actor, actionId: number): Promise<void> {
   if (actor.key || actor.role !== "owner" || (await usedLinks(actor.workspaceId, actionId)).length === 0) throw new Forbidden();
-  const r = await changeActionState(actor.workspaceId, Number(actionId), { to: "open", from: ["answered"], guard: { kind: "question", purpose: "plain" } });
+  const r = await changeActionState(actor.workspaceId, Number(actionId), { to: "open", from: ["answered"], line: { by: actor.personId }, guard: { kind: "question", purpose: "plain" } });
   if (!r.changed) throw new Error("This Question cannot be reopened here.");
   await recordAudit(actor.workspaceId, actor.personId, { kind: "action_link.reopened", object: { type: "person", id: actor.personId }, details: { action_id: Number(actionId) } });
 }
