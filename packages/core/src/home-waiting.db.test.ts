@@ -162,7 +162,7 @@ describe("Approve in place", () => {
     await w.value(t.m.id, "2026-10-01", 3.4567, t.ben);
     await t.state(t.ben);
     // The question as it was written before it named the exact number: rounded to what the Metric shows.
-    const asked = (n: number) => db().from("actions").update({ question: `Approve Cost for October 2026: ${formatValue({ unit: "€", unit_position: "suffix", decimals: null }, n, "en")}, unusual. Reply “approve”, or “send back:” with what to check.` }).eq("id", t.id);
+    const asked = (n: number) => db().from("actions").update({ question: `Approve Cost for October 2026: ${formatValue({ unit: "€" } as unknown as Parameters<typeof formatValue>[0], n, "en")}, unusual. Reply “approve”, or “send back:” with what to check.` }).eq("id", t.id);
     await asked(3.4567);
     const sum = await approvalToConfirm(w.actor(t.sara), t.id);
     expect(sum.value).toContain("3.4567");
