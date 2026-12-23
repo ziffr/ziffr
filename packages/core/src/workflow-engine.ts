@@ -1249,8 +1249,9 @@ export async function approve(ws: string, actionId: number, by: string, source: 
   // it began with an accepted Correction), not whoever submitted the latest value. Read before anything is written.
   const named = await approversFor(ctx, approveStep(ctx.wf), from, value?.entered_by ?? null);
   // Complete only when every named Approver is done, whatever order the list has now: it may have changed mid-round. Whose
-  // step a moved task decided is done too, and kept with the round.
-  const done = [...new Set([...(a.earlier_approvers ?? []), by, await stepHolder(ws, a)])];
+  // step a moved task decided is done too, and kept with the round, unless a named Approver decides it: their yes is one
+  // Approval, never also that of the one whose task they took.
+  const done = [...new Set([...(a.earlier_approvers ?? []), by, ...(named.includes(by) ? [] : [await stepHolder(ws, a)])])];
   const later = named.filter((p) => !done.includes(p));
   const approver = await firstAsked(ctx, later);
   // An Approval by somebody else ends the sender's Undo (GLOSSARY: Undo). Marked first: an Undo that comes before this

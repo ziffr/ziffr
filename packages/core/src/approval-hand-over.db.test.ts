@@ -56,6 +56,16 @@ describe("moving an Approval", () => {
     expect(await row(second)).toMatchObject({ assignee_id: s.bo, earlier_approvers: [s.mia, s.ada], moved_from: null });
   });
 
+  it("counts a named Approver's yes once after a reorder, so the other is still asked", async () => {
+    const s = await setup();
+    await db().from("workflows").update({ config: { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [s.bo, s.ada], values: "every" }, { type: "publish", lock: false }] } }).eq("id", s.workflowId);
+    const next = await handOverApproval(s.w.actor(s.sara), s.task, s.bo);
+    await approve(s.w.id, next, s.bo);
+    const second = (await waits(s.m.id)).task!;
+    expect(await waits(s.m.id)).toEqual({ state: "approval", task: second });
+    expect(await row(second)).toMatchObject({ status: "open", assignee_id: s.ada, earlier_approvers: [s.bo] });
+  });
+
   it("lets the old task decide nothing: in the app, by reply, with a key, by link and from the daily list", async () => {
     const s = await setup();
     await sendApprovalDigests(s.w.id, { queue: true });
