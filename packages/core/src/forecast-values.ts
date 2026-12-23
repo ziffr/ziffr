@@ -264,6 +264,15 @@ export async function latestForecast(ws: string, metricId: number, period: strin
   return (await storedRows(ws, [metricId], { from: period, to: period })).at(-1) ?? null;
 }
 
+/** An older forecast that stands again is judged against the Allowed range as it is now, and held if outside. One that
+ * somebody approved stays approved. */
+async function judgeStanding(ws: string, metricId: number, period: string): Promise<void> {
+  const [standing] = await currentForecasts(ws, [metricId], { from: period, to: period }, { held: true });
+  if (!standing || standing.held || standing.approvedBy || !(await outsideRange(ws, metricId, standing.value))) return;
+  const { error } = await db().from("forecasts").update({ held: true }).eq("workspace_id", ws).eq("id", standing.id).is("approved_by", null);
+  if (error) throw new Error(UNREAD);
+}
+
 /** Deletes one forecast row (Undo): the one before it stands again, and is asked about again if it was held. */
 export async function deleteForecast(ws: string, f: Forecast): Promise<boolean> {
   // Only as the caller read it: an Approval that lands first changes the row, and nothing is deleted.
@@ -271,6 +280,7 @@ export async function deleteForecast(ws: string, f: Forecast): Promise<boolean> 
   if (error) throw new Error("The value could not be undone. Try again.");
   if (!data?.length) return false;
   if (f.approvalActionId !== null) await closeTask(ws, f.approvalActionId);
+  await judgeStanding(ws, f.metricId, f.period);
   await recheckHeldForecasts(ws, f.metricId).catch((e) => console.error("A held forecast could not be asked again:", e instanceof Error ? e.message : e));
   return true;
 }
@@ -281,6 +291,7 @@ export async function withdrawForecasts(ws: string, metricId: number, period: st
   const { data, error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).eq("submitter_id", submitterId).is("approved_by", null).select("approval_action_id");
   if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
   for (const r of data ?? []) if (r.approval_action_id !== null) await closeTask(ws, Number(r.approval_action_id));
+  if (data?.length) await judgeStanding(ws, metricId, period);
   await recheckHeldForecasts(ws, metricId).catch((e) => console.error("A held forecast could not be asked again:", e instanceof Error ? e.message : e));
 }
 
