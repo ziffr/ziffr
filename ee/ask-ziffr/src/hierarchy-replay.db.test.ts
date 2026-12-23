@@ -165,8 +165,8 @@ describe("a follow-up about a Hierarchy, with Memory on", () => {
     ]);
     const kept = await readVisibleDialog(lead, "slack");
     expect(kept.at(-1)!.answer).toContain("Nordics, Revenue, March 2026");
-    expect(kept.at(-1)!.answer).toContain("Missing below Nordics, Revenue, March 2026");
-    for (const no of ["55", "asked owner", "added up"]) expect(kept.at(-1)!.answer).not.toContain(no);
+    expect(kept.at(-1)!.answer).toContain("Norway, Revenue, March 2026");
+    for (const no of ["55", "asked owner", "added up", "so far"]) expect(kept.at(-1)!.answer).not.toContain(no);
     const next = await ask(lead, "And which country is the biggest there?", [say("I read it again.")]);
     expect(JSON.stringify(next.seen[0].messages)).toContain("Nordics, Revenue, March 2026");
 
@@ -175,6 +175,23 @@ describe("a follow-up about a Hierarchy, with Memory on", () => {
     const after = await ask(lead, "And which country is the biggest there?", [turn(use("list_hierarchies", {})), say("I cannot tell.")]);
     expect(JSON.stringify(after.seen[0].messages)).not.toContain("Nordics");
     await giveItemAccess(owner, { itemId: items.get("Nordics"), personId: lead.personId });
+  });
+
+  it("remembers none of the answer's words: no figure however it is written, and no item deeper than those read", async () => {
+    await giveItemAccess(owner, { itemId: items.get("Group"), personId: lead.personId });
+    // Above 1,000 and spaced or grouped by the Number Style, a figure must not get through either.
+    await ask(lead, "Who has not delivered in Group?", [
+      item("Group"),
+      (s) => turn(use("give_answer", { items: [...(s.at(-1)!.rows as unknown as { ref: string }[]), ...s.at(-1)!.missing].map((x) => ({ type: "takeaway", ref: x.ref })), reading: "Sweden is still open below {{x}}." })),
+    ]);
+    const kept = (await readVisibleDialog(lead, "slack")).at(-1)!;
+    expect(kept.answer).toMatch(/^I answered about: Group, Revenue, March 2026; DACH, Revenue, March 2026; Nordics, Revenue, March 2026\.$/);
+    await ask(lead, "And DACH?", [item("DACH"), say(`Sweden 1 234,5 and Austria: {{figure:${slugs.get("Austria")}:${MARCH}}}`)]);
+    expect((await readVisibleDialog(lead, "slack")).at(-1)!.answer).not.toMatch(/Sweden|111|1.234/);
+
+    // Without Group, both turns go: they name items the person no longer sees (Sweden was only ever a missing cell, and is in neither).
+    await removeItemAccess(owner, { itemId: items.get("Group"), personId: lead.personId });
+    for (const turn of await readVisibleDialog(lead, "slack")) expect(turn.answer).not.toMatch(/Group|DACH|Austria/);
   });
 
   it("does not keep a turn that names an item it only saw listed", async () => {

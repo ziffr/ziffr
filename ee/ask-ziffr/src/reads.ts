@@ -191,8 +191,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
     if (rows.length >= MAX_ROWS + 1 || chars > ROWS_MAX_CHARS) break;
     rows.push({ item_id: row.itemId, ref: noteLine(facts, line.en, line.de), line: line.en, metric: row.slug, has_below: row.hasBelow });
     shownRows.push(row);
-    facts.covered.add(safeName(row.name));
-    facts.redact.push([line.en, line.label.en], [line.de, line.label.de], [line.figure.en, "(figure)"], [line.figure.de, "(Zahl)"]);
+    facts.about.add(line.label.en);
     // A row without a Metric the asker may see cannot be checked again later: such a turn is not remembered.
     if (!row.slug) { facts.unknown = true; continue; }
     facts.touched.add(row.slug);
@@ -203,10 +202,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
   }
   const left = t.below.length + 1 - rows.length;
   const more = left > 0 ? noteLine(facts, `There are ${left} more items below ${safeName(t.item.name)} that are not shown here; open the Hierarchy in Ziffr.`, `Unter ${safeName(t.item.name)} gibt es ${left} weitere Einträge, die hier fehlen; öffnen Sie die Hierarchie in Ziffr.`) : undefined;
-  const note = (line: { en: string; de: string; label: { en: string; de: string } }): string => {
-    facts.redact.push([line.en, line.label.en], [line.de, line.label.de]);
-    return noteLine(facts, line.en, line.de);
-  };
+  const note = (line: { en: string; de: string }): string => noteLine(facts, line.en, line.de);
 
   const changes: { ref: string; item: string }[] = [];
   const before = await readItemWithKey(ka, { itemId: ask.itemId, numberId: number.id, period: period.previous }).catch(() => null);

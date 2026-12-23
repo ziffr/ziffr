@@ -69,7 +69,7 @@ function comparable(row: TableRow, n: HierarchyNumberShown): number | null {
 const written = (n: HierarchyNumberShown, style: NumberStyle) => (v: number) => formatValue({ ...n, unit: n.unit ? safeName(n.unit) : n.unit }, v, style);
 
 /** How a row changed against the period before, computed by Ziffr; where one of the two is not complete it says so instead of a difference. Null for a Rating Scale. */
-export function changeLine(now: TableRow, before: TableRow | undefined, n: HierarchyNumberShown, starts: { now: string; before: string }, yearStart: YearStart, style: NumberStyle): (Both & { label: Both }) | null {
+export function changeLine(now: TableRow, before: TableRow | undefined, n: HierarchyNumberShown, starts: { now: string; before: string }, yearStart: YearStart, style: NumberStyle): Both | null {
   if (scaleOf(n.scale)) return null;
   const value = written(n, style);
   const cur = comparable(now, n);
@@ -79,18 +79,18 @@ export function changeLine(now: TableRow, before: TableRow | undefined, n: Hiera
   const label = { en: `${who}, ${a} against ${b}`, de: `${who}, ${a} im Vergleich zu ${b}` };
   if (cur === null || prev === null) {
     const missing = cur === null ? a : b;
-    return { en: `${label.en}: no change can be told, ${missing} has no complete figure`, de: `${label.de}: keine Veränderung möglich, für ${missing} gibt es keine vollständige Zahl`, label };
+    return { en: `${label.en}: no change can be told, ${missing} has no complete figure`, de: `${label.de}: keine Veränderung möglich, für ${missing} gibt es keine vollständige Zahl` };
   }
   const diff = Math.round((cur - prev) * 1e6) / 1e6;
   const pct = prev === 0 ? null : Math.round((diff / Math.abs(prev)) * 1000) / 10;
   const num = (de: boolean) => (pct === null ? "" : ` (${de ? Math.abs(pct).toFixed(1).replace(".", ",") + " %" : Math.abs(pct).toFixed(1) + "%"})`);
   const en = diff === 0 ? "unchanged" : `${diff > 0 ? "up" : "down"} ${value(Math.abs(diff))}${num(false)}`;
   const de = diff === 0 ? "unverändert" : `um ${value(Math.abs(diff))}${num(true)} ${diff > 0 ? "gestiegen" : "gesunken"}`;
-  return { en: `${label.en}: ${value(cur)} against ${value(prev)}, ${en}`, de: `${label.de}: ${value(cur)} gegenüber ${value(prev)}, ${de}`, label };
+  return { en: `${label.en}: ${value(cur)} against ${value(prev)}, ${en}`, de: `${label.de}: ${value(cur)} gegenüber ${value(prev)}, ${de}` };
 }
 
 /** Which of the items directly below has the highest figure, computed by Ziffr; says where not every figure is in. Null for fewer than two figures or a Rating Scale. */
-export function highestLine(below: readonly TableRow[], parent: string, n: HierarchyNumberShown, start: string, yearStart: YearStart, style: NumberStyle): (Both & { label: Both }) | null {
+export function highestLine(below: readonly TableRow[], parent: string, n: HierarchyNumberShown, start: string, yearStart: YearStart, style: NumberStyle): Both | null {
   if (scaleOf(n.scale)) return null;
   // A sum that is not complete still says how much is there; it can only grow or change, so the line says "so far".
   const figures = below.flatMap((r) => {
@@ -106,14 +106,13 @@ export function highestLine(below: readonly TableRow[], parent: string, n: Hiera
   return {
     en: `${label.en}${final ? "" : " so far (not every figure is in)"}: ${names}, ${value}`,
     de: `${label.de}${final ? "" : " bisher (noch nicht alle Zahlen da)"}: ${names}, ${value}`,
-    label,
   };
 }
 
 const dayText = (day: string, de: boolean): string => new Date(`${day}T00:00:00Z`).toLocaleDateString(de ? "de-DE" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
-/** One thing that is missing below an item, with who is asked. The names are written here, for the asker's eyes only: they never reach the model, and `label` (without them) is what is remembered. */
-export function missingLine(cell: Missing["cells"][number], parent: string, number: string, period: string): Both & { label: Both } {
+/** One thing that is missing below an item, with who is asked. The names are written here, for the asker's eyes only: they never reach the model or Memory. */
+export function missingLine(cell: Missing["cells"][number], parent: string, number: string, period: string): Both {
   const path = cell.path.map(safeName).join(" / ");
   const head = `${parent}, ${number}, ${period}`;
   const label = { en: `Missing below ${head}`, de: `Fehlt unter ${head}` };
@@ -124,5 +123,5 @@ export function missingLine(cell: Missing["cells"][number], parent: string, numb
     const due = cell.due ? `, ${de ? "fällig am" : "due"} ${dayText(cell.due, de)}` : "";
     return `${de ? label.de : label.en}: ${path}: ${asked}${due}${held}`;
   };
-  return { en: say(false), de: say(true), label };
+  return { en: say(false), de: say(true) };
 }

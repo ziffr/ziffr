@@ -254,10 +254,10 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   }
   if (outcome === "answered") await deps.noteKey?.(actor, "ok").catch(() => {});
   // Remembered once the answer is final and checked: not a cap, a failure, a refusal or the fixed "could not check" line. A proposal stores only its fixed line.
-  if (deps.remember && outcome === "answered" && !facts.unknown && !namesUnread(facts, text)) {
+  if (deps.remember && outcome === "answered" && !facts.unknown) {
     // A refused answer (the fixed could-not-check line alone: safe words, no figure) is kept with its question, so "and the month before?" keeps its thread.
     const fixed = text === uncheckedLine("en") || text === uncheckedLine("de");
-    const stored = proposal ? PROPOSAL_REMEMBERED : text && (fixed || !NOT_REMEMBERED.test(text)) ? redacted(facts, text) : null;
+    const stored = proposal ? PROPOSAL_REMEMBERED : text && (fixed || !NOT_REMEMBERED.test(text)) ? remembered(facts, text) : null;
     const heard = earlier.flatMap((t) => t.metricIds).map(Number);
     // An earlier turn whose Metric ids cannot be read as numbers is not carried on: nothing is stored (fail closed).
     if (stored && heard.every(Number.isInteger)) await deps.remember(actor, app, { question, answer: stored, slugs: proposal ? [] : [...new Set([...facts.metrics.keys(), ...facts.touched])], metricIds: [...new Set(heard)], startedAt: new Date(started) }).catch(() => {});
@@ -266,14 +266,11 @@ async function ask(deps: LoopDeps, actor: Actor, opened: { provider: ModelProvid
   return unread && text ? `${NO_HISTORY_WORDS}\n${text}` : text ?? "";
 }
 
-/** Whether an answer that may be remembered names an item only `list_hierarchies` gave: with no Metric to check it by later, such a turn is not kept. */
-function namesUnread(facts: Facts, text: string | null): boolean {
-  if (!facts.hierarchy) return facts.listed.size > 0;
-  return [...facts.listed].some((n) => !facts.covered.has(n) && (text ?? "").toLowerCase().includes(n.toLowerCase()));
+/** The words that are remembered for an answer. About a Hierarchy, none of the answer's own words are kept (they may carry a figure, the name of a person or of an item below those read): only what was read, as Ziffr labelled it. A turn that only listed items has no Metric to check it by later and is not kept. */
+function remembered(facts: Facts, text: string): string | null {
+  if (facts.hierarchy) return facts.about.size ? `I answered about: ${[...facts.about].join("; ")}.` : null;
+  return facts.listed.size ? null : text;
 }
-
-/** The answer as it is remembered: without the figures of a Hierarchy and without the names of people (longest first, so a line goes before its figure). */
-const redacted = (facts: Facts, text: string): string => [...facts.redact].sort((a, b) => b[0].length - a[0].length).reduce((t, [full, safe]) => t.split(full).join(safe), text);
 
 /** Replies that are no answer: the fixed refusals, never kept as something Ziffr said. */
 const NOT_REMEMBERED = /^(?:I could not (?:answer|check)|Part of this I could not check|I stopped because|Ich konnte|Ich habe .{0,30}angehalten)|could not be checked|nicht prüfen/i;
