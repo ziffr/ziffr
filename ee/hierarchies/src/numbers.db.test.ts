@@ -71,6 +71,10 @@ async function sees(who: Actor): Promise<string[]> {
 }
 const cellOf = async (item: string) => (await db().from("metrics").select("id").eq("hierarchy_item_id", items.get(item)!).limit(1).single().throwOnError()).data!.id as number;
 
+/** A written answer with its escaped line breaks as spaces, so a figure is looked for on its own and never inside a
+ * random id, whose digits can spell it by chance. */
+const standing = (text: string) => text.replace(/\\[nrt]/g, " ");
+
 describe("numbers on a Hierarchy", () => {
   it("make one cell per item, also for an item added later, and count against no limit", async () => {
     await ws.limit(1);
@@ -303,7 +307,7 @@ describe("a number others have a part in", () => {
     const slug = (await getMetrics(ws.id)).find((m) => m.id === cell)!.slug;
     const said = await captureValue(ws.actor(sender, "member"), { message: "2", source: "slack", sender: "U9", pick: { metric: slug } }, quiet);
     expect(said.parts).toMatchObject([{ kind: "recorded", status: "recorded", total: null, detail: "Recorded." }]);
-    expect(JSON.stringify(said)).not.toMatch(/4[,. ']?71[13]/);
+    expect(standing(JSON.stringify(said))).not.toMatch(/(?<![\w-])4[,. ']?71[13](?![\w-])/);
     // Having sent what stands there opens nothing: not the latest sender of an added total, not after a change of rule, not
     // in a period nothing stands in yet.
     const form = await submissionForm(code);
@@ -336,7 +340,7 @@ describe("the combined form", () => {
     await submitValue({ source: "web_form", sender: await ws.token(cell, owner.personId!), text: "4711" }, quiet);
     const blind = JSON.stringify((await combinedForm(link))!.rows);
     expect(blind).toContain("a value");
-    expect(blind).not.toMatch(/4[,. ']?711/);
+    expect(standing(blind)).not.toMatch(/(?<![\w-])4[,. ']?711(?![\w-])/);
     await giveItemAccess(owner, { itemId: items.get("Germany"), personId: sender });
     expect(JSON.stringify((await combinedForm(link))!.rows)).toMatch(/4[,. ']?711/);
   });

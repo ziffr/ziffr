@@ -244,6 +244,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "assistant-actions:setAssistantScopes",
     "assistant-actions:makeAssistantDefault",
     "assistant-actions:addAssistantWorkspace",
+    "assistant-actions:undoAssistantChange",
+    "assistant-actions:assistantWasNotMe",
     "calendar-link-actions:makeCalendarLink",
     "calendar-link-actions:revokeCalendarLink",
     "calendar-link-actions:setCalendarNoNames",

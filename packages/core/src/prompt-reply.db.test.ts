@@ -81,6 +81,15 @@ describe("the first reply", () => {
     expect(JSON.stringify(log)).not.toContain("slipped");
   });
 
+  it("keeps a note said on the value line out of the intake log too", async () => {
+    const s = await setup();
+    expect((await s.reply("45. Note: three deals slipped")).outcome).toBe("recorded");
+    expect(await s.values()).toEqual([45]);
+    expect(await s.notes()).toEqual(["three deals slipped"]);
+    const log = await opened("intake_log", s.w.id, await rowsOf("intake_log", { workspace_id: s.w.id }));
+    expect(JSON.stringify(log)).not.toContain("slipped");
+  });
+
   it("takes words alone as no note, as before, and a number refused saves none", async () => {
     const s = await setup("reject");
     expect(await s.reply("Next week, sorry")).toMatchObject({ outcome: "refused", said: expect.stringContaining("find a number in your reply") });
@@ -493,8 +502,18 @@ describe("a number the first reply does not clearly give", () => {
     await s.reply("Ask me again in 2 weeks");
     await s.reply("No, sorry");
     expect(await s.offers()).toEqual([]);
-    expect((await s.reply("yes")).said).toContain("find a number");
+    expect((await s.reply("yes")).said).toContain("no open offer");
     expect(await s.values()).toEqual([]);
+  });
+});
+
+describe("an offered duration", () => {
+  it("is taken by yes for a Metric counted in that unit", async () => {
+    const s = await sent();
+    await db().from("metrics").update({ unit: "days" }).eq("id", s.m.id);
+    expect((await s.reply("Closed after 14 days")).said).toContain("reply yes");
+    expect((await s.reply("yes")).outcome).toBe("recorded");
+    expect(await s.values()).toEqual([14]);
   });
 });
 

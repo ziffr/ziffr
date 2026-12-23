@@ -138,6 +138,7 @@ The preview lists every value, grouped by Metric: its cell (such as C7), the per
 | --- | --- |
 | **to record** | The value will be recorded as it stands. The result then says **recorded**. |
 | **replaces** | The Metric adds the newer value over the one there (Last); the value there now is shown. |
+| **unchanged** | You sent this number yourself, on the web form or by pasting, and the period (Last) already holds it, so nothing is written. Uploading the same file again changes nothing, and **Undo all** of the first upload stays. |
 | **adds up**, **kept beside** | The Metric adds it to the value there (Sum), or keeps both (Last, every value kept). |
 | **unusual** | It is recorded, and the Metric's Workflow asks for **Approval**, with the reasons. **needs approval** means the Workflow approves every value. |
 | **locked** | The period is Locked, so the value goes to the Metric Owner as a proposed Correction. |
@@ -1074,7 +1075,7 @@ You can answer by replying (see [Answering by reply](#answering-by-reply)) or on
 
 Reply to the email, in the thread of the Slack message, or to the Telegram message.
 
-**One number.** Send the number, such as "45". Lines under it are its **Value Note**: words saying what is behind the number, which everyone who sees the Metric can read. In an email, the note ends at the first empty line, at a closing such as "Best regards", or at your signature; quoted text is left out. A note has at most 1,000 characters; a longer one is cut, and Ziffr says so. Words with no number record nothing. Where a sentence holds a number but does not clearly give it as the value, Ziffr records nothing and asks "Did you mean 42?": reply "yes", or send the number alone ([how Ziffr reads a number](04-connecting.md#how-ziffr-reads-a-number-you-send)).
+**One number.** Send the number, such as "45". Lines under it are its **Value Note**: words saying what is behind the number, which everyone who sees the Metric can read. So are words on the same line that you label, as in "42. Note: includes one big order". In an email, the note ends at the first empty line, at a closing such as "Best regards", or at your signature; quoted text is left out. A note has at most 1,000 characters; a longer one is cut, and Ziffr says so. Words with no number record nothing. Where a sentence holds a number but does not clearly give it as the value, Ziffr records nothing and asks "Did you mean 42?": reply "yes", or send the number alone ([how Ziffr reads a number](04-connecting.md#how-ziffr-reads-a-number-you-send)).
 
 **Several numbers.** Send one line for each, with its number from the message or the Metric's full name: "1: 45". Words under a line are that number's note. Numbers without "1:" are taken in order only when there is exactly one for every number the message listed, also those answered meanwhile or no longer asked: their lines are skipped, and Ziffr says so. With any other count, also a single number while one is still open, nothing is recorded and Ziffr asks which number is which. Ziffr answers with what it recorded and what is still open. Where only a number came, the answer may end with [a question for a note](#asking-for-a-note).
 

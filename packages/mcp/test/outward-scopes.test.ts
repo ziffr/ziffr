@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { OUTWARD_SCOPES, type Scope } from "@ziffr/core/actor";
+import { AFTER_YES_SCOPES, OUTWARD_SCOPES, type Scope } from "@ziffr/core/actor";
 import { Ziffr } from "@ziffr/sdk";
 import { createServer } from "../src/server.js";
 
@@ -16,6 +16,8 @@ const NEEDS: Record<string, Scope[]> = {
   set_metric_workflow: ["metrics:edit"],
   create_workflow_from_template: ["workflows:write"],
   run_workflow: ["workflows:run"],
+  propose_invitation: ["people:invite"],
+  confirm_proposal: ["people:invite", "shares:confirm"],
 };
 
 describe("tools that reach outside Ziffr", () => {
@@ -28,7 +30,7 @@ describe("tools that reach outside Ziffr", () => {
     expect(open.length).toBeGreaterThan(0);
     for (const name of open) {
       expect(NEEDS[name], `${name} needs an entry in NEEDS`).toBeDefined();
-      expect(NEEDS[name].some((s) => OUTWARD_SCOPES.includes(s)), name).toBe(true);
+      expect(NEEDS[name].some((s) => [...OUTWARD_SCOPES, ...AFTER_YES_SCOPES].includes(s)), name).toBe(true);
     }
     await client.close();
   });

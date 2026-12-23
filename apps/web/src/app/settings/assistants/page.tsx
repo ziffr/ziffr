@@ -2,12 +2,14 @@
 // they connected by its address, such as Claude.ai, in all their workspaces, with Disconnect. Owners also see and end
 // the workspace's connections on its Access Keys page.
 import { listMyAssistantCards } from "@ziffr/core/assistant-connections";
+import { assistantActions } from "@ziffr/core/assistant-held";
 import { isDemo } from "@/lib/auth";
 import { currentActor, myWorkspaces, viewerId } from "@/lib/viewer";
 import { mcpUrl, remoteMcpEnabled } from "@/lib/remote-mcp";
 import { PageHeader } from "@/components/page-header";
 import { ApprovedAddresses } from "@/components/approved-addresses";
 import { Connections } from "./connections";
+import { AssistantActions } from "./actions-list";
 import { McpPanel } from "./mcp-panel";
 import { SITE_URL } from "@/lib/sign-in";
 
@@ -20,7 +22,8 @@ export default async function AssistantsPage() {
       </>
     );
   }
-  const [cards, mine] = await Promise.all([currentActor().then(listMyAssistantCards), viewerId().then(myWorkspaces)]);
+  const actor = currentActor();
+  const [cards, mine, done] = await Promise.all([actor.then(listMyAssistantCards), viewerId().then(myWorkspaces), actor.then((a) => assistantActions(a))]);
   // A Guest connects no assistant (a Guest creates nothing): no Guest workspace is offered, and no way to connect when
   // there is no other.
   const open = mine.filter((w) => w.role !== "guest");
@@ -28,6 +31,7 @@ export default async function AssistantsPage() {
     <>
       <PageHeader title="Connected assistants" />
       <Connections cards={cards} workspaces={open.map((w) => ({ id: w.id, name: w.name, canCreate: true, canInvite: w.role === "owner" || w.role === "admin" }))} address={remoteMcpEnabled() ? mcpUrl() : null} guestOnly={!open.length} />
+      <AssistantActions actions={done} />
       {open.length > 0 && <McpPanel siteUrl={SITE_URL} remote={remoteMcpEnabled() ? mcpUrl() : null} />}
       <ApprovedAddresses />
     </>

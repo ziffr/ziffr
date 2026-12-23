@@ -1,10 +1,12 @@
 "use server";
 // Connected assistants (spec 0023 and 0089, GLOSSARY: Access Key, Assistant Connection): thin calls into the core
-// (@ziffr/core/assistant-connections). Every action is the signed-in person's own: the core refuses any Actor that holds a
+// (@ziffr/core/assistant-connections),
+// and what they did after a yes (@ziffr/core/assistant-held). Every action is the signed-in person's own: the core refuses any Actor that holds a
 // key and checks again that each key, connection and Workspace is theirs, so an assistant has no route to widen a grant
 // or add a Workspace. What comes from the browser is only an id or a list of scope names, checked in the core.
 import { revalidatePath } from "next/cache";
 import { addWorkspaceToConnection, disconnectEverywhere, disconnectMine, setConnectionDefault, setConnectionWorkspaceScopes } from "@ziffr/core/assistant-connections";
+import { thisWasNotMe, undoAssistantAction } from "@ziffr/core/assistant-held";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 
@@ -51,5 +53,23 @@ export async function addAssistantWorkspace(to: { connectionId: string } | { key
     const target = "connectionId" in to ? { connectionId: String(to.connectionId) } : { keyId: Number(to.keyId) };
     await addWorkspaceToConnection(await currentActor(), target, String(workspaceId), names(scopes));
     refresh();
+  });
+}
+
+/** Stops a held change, or takes back a done one, from the person's own list. */
+export async function undoAssistantChange(id: string) {
+  return attempt(async () => {
+    const done = await undoAssistantAction(await currentActor(), String(id));
+    refresh();
+    return { outcome: done.outcome, words: done.words };
+  });
+}
+
+/** "This was not me": stops and undoes what that connection did and takes away its permission to act after a yes. */
+export async function assistantWasNotMe(id: string) {
+  return attempt(async () => {
+    const counts = await thisWasNotMe(await currentActor(), String(id));
+    refresh();
+    return counts;
   });
 }

@@ -859,6 +859,40 @@ function registerViewResources(server: McpServer): void {
   }
 }
 
+/** The tools for acting after the person's spoken yes (spec 0134, GLOSSARY: Assistant Proposal): propose, read back, confirm, undo.
+ * Ziffr checks the permission and the Workspace setting on every call; a connection without them is refused. */
+function registerSpokenYesTools(server: McpServer, ziffr: Ziffr): void {
+  const confirmId = z.string().max(64).describe("The id the proposal answered.");
+  server.registerTool("propose_invitation", {
+    title: "Propose inviting someone",
+    description: "Prepares inviting one person by email as a Guest (the default) or a Member, with up to 10 Metrics or dashboards the user owns for them to see. It invites and sends nothing. Take the address only from the user's own words or list_people, and repeat it letter by letter. Then say all of `readBack` in the user's language; only after a clear yes call confirm_proposal. Needs a connection that may invite after a yes.",
+    inputSchema: {
+      email: z.string().max(254).describe("The address to invite."),
+      role: z.enum(["guest", "member"]).optional().describe("Guest unless the user says Member."),
+      shares: z.array(z.object({ type: z.enum(["metric", "dashboard"]), id: z.number().int().positive() })).max(10).optional().describe("What they will see, by id from list_metrics or list_dashboards."),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+  }, (input) => guarded(async () => answer(await ziffr.assistant.proposeInvitation(input))));
+  server.registerTool("confirm_proposal", {
+    title: "Confirm after the user's yes",
+    description: "Only after you read the proposal's `readBack` to the user and they said a clear yes (not \"maybe\", silence or a change of subject). Takes the confirm id and nothing else; a correction is a new proposal. `state` \"held\" means it leaves in 5 minutes and can still be stopped with undo_confirmed: say so, and that Ziffr emailed them.",
+    inputSchema: { id: confirmId },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+  }, ({ id }) => guarded(async () => answer(await ziffr.assistant.confirm(id))));
+  server.registerTool("undo_confirmed", {
+    title: "Stop or undo",
+    description: "Stops what is still held, or takes back what this connection did in the last 24 hours (an invitation not yet accepted is revoked). Tell the user what `words` says stays.",
+    inputSchema: { id: confirmId },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  }, ({ id }) => guarded(async () => answer(await ziffr.assistant.undo(id))));
+  server.registerTool("list_invitations", {
+    title: "List the invitations you made",
+    description: "The invitations the user made in this Workspace and whether each person joined.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, () => guarded(async () => answer(await ziffr.assistant.invitations())));
+}
+
 /** Registers `propose_share` (ticket #538, GLOSSARY: Share Proposal) and the page that previews it in the chat (MCP Apps). The
  * tool only *prepares* a share: Ziffr keeps it in the person's Actions and only they can confirm it, in Ziffr, with their own
  * sign-in. There is deliberately no tool to confirm or decline, not even one only the preview page may call: a confirmation by
@@ -1706,6 +1740,7 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
   registerValueTableTools(server, ziffr);
   registerSnapshotTools(server, ziffr);
   registerShareTools(server, ziffr);
+  registerSpokenYesTools(server, ziffr);
   registerViewResources(server);
 
   server.registerTool("list_people", {
