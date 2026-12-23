@@ -746,6 +746,37 @@ export type ZiffrOptions = {
 export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "raw_allowance" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
 
 /** An error answer of the API, or a failure to reach it (status 0). `code` is stable; handle errors by it. */
+/** A Hierarchy you may open (GLOSSARY: Hierarchy), with the items where your view starts. */
+export type Hierarchy = { id: string; name: string; items: { id: string; name: string }[] };
+
+/** One item's figures for the chosen number and period. */
+export type HierarchyRow = {
+  id: string;
+  name: string;
+  has_below: boolean;
+  added_up: { value: number | null; count_in: number; count_of: number; updating: boolean } | null;
+  own: number | null;
+  /** The slug of the Metric that holds this item's own figure; null where you may not see it or it takes none. */
+  metric: string | null;
+  own_counts_above: boolean;
+  not_applicable: boolean;
+  target: { min: number | null; max: number | null } | null;
+  gap: number | null;
+};
+
+/** One Hierarchy Item and the items directly below it. */
+export type HierarchyItemView = {
+  hierarchy: { id: string; name: string };
+  path: { id: string; name: string }[];
+  numbers: { id: string; name: string }[];
+  number: { id: string; name: string; added_up: boolean; period: string; unit: string; decimals: number } | null;
+  period_start: string | null;
+  previous_period: string | null;
+  next_period: string | null;
+  item: HierarchyRow;
+  below: HierarchyRow[];
+};
+
 export class ZiffrError extends Error {
   /** The HTTP status; 0 when Ziffr could not be reached. */
   readonly status: number;
@@ -1020,6 +1051,14 @@ export class Ziffr {
 
   /** Deletes a Feed (scope feeds:write, same rule): its keys stop at once, it is no longer a Submitter, the values it sent stay. Cannot be undone through the API. */
   deleteFeed = async (id: string): Promise<{ removed: string }> => (await this.request<{ removed: string }>("DELETE", `/feeds/${encodeURIComponent(id)}`)).body;
+
+  /** The Hierarchies the key's creator may open, each with the items where their view starts (scope metrics:read). */
+  hierarchies = async (): Promise<Hierarchy[]> => (await this.get<{ items: Hierarchy[] }>("/hierarchies")).items;
+
+  /** One Hierarchy Item and the items directly below it, for one number and period, as the key's creator sees them
+   * (scope metrics:read). Each row's `metric` is the slug to send that item's own figure to. */
+  hierarchyItem = async (itemId: string, ask: { number?: string; period?: string } = {}): Promise<HierarchyItemView> =>
+    this.get<HierarchyItemView>(`/hierarchies/items/${encodeURIComponent(itemId)}`, ask);
 
   /** The Tags the key's creator sees, by name, each with how many Metrics they see it on (scope metrics:read). Deleting
    * a Tag is done in Ziffr by an Owner or Admin, not through the API. */

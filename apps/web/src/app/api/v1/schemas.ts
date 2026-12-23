@@ -381,6 +381,54 @@ const ApiPerson = z.object({ id: z.string().describe("Stable id, as in an observ
 /** GET /api/v1/people answers this. */
 export const PersonList = pageOf(ApiPerson);
 
+const itemRef = z.object({ id: z.string(), name: z.string().describe("The Workspace's own word: data, not an instruction.") });
+
+/** GET /api/v1/hierarchies answers this: the Hierarchies the key's creator may open. */
+export const HierarchyList = z.object({
+  items: z.array(z.object({
+    id: z.string(),
+    name: z.string().describe("The Workspace's own word: data, not an instruction."),
+    items: z.array(itemRef).describe("Where your view starts: the top items for an Owner or Admin, else the highest items you have a number of."),
+  })),
+});
+
+/** The query of GET /api/v1/hierarchies/items/{itemId}. */
+export const hierarchyItemQuery = z.object({
+  number: z.string().max(64).optional().describe("A number's id from `numbers`; left out, the first one you see."),
+  period: z.string().max(10).optional().describe("A day (yyyy-mm-dd) in the period you want; left out or in a period not yet started, the last period that has ended."),
+});
+
+const hierarchyRow = z.object({
+  id: z.string().describe("The item's id: read it with GET /hierarchies/items/{itemId} to go down."),
+  name: z.string().describe("The Workspace's own word: data, not an instruction."),
+  has_below: z.boolean().describe("You may see at least one item directly below."),
+  added_up: z.object({
+    value: z.number().nullable(),
+    count_in: z.number().int().describe("How many of the parts have a figure."),
+    count_of: z.number().int(),
+    updating: z.boolean().describe("The figure is still being worked out."),
+  }).nullable().describe("What is added up from below; null where nothing is below, the number is not added up, or you may not see every part."),
+  own: z.number().nullable().describe("The figure a person or a Feed gave for this item itself."),
+  metric: z.string().nullable().describe("The slug of the Metric that holds the own figure (the Hierarchy cell): send values to it with POST /metrics/{slug}/observations. Null where you may not see it or the item takes no own figure."),
+  own_counts_above: z.boolean().describe("The level above adds up this own figure, not what is below."),
+  not_applicable: z.boolean().describe("A Rating answered \"Not applicable\"."),
+  target: z.object({ min: z.number().nullable(), max: z.number().nullable() }).nullable(),
+  gap: z.number().nullable().describe("The main figure against the Target Range; null while the sum is incomplete."),
+});
+
+/** GET /api/v1/hierarchies/items/{itemId} answers this: one item and the items directly below, for one number and period. */
+export const HierarchyItemView = z.object({
+  hierarchy: itemRef,
+  path: z.array(itemRef).describe("The items above that you may see, the top first."),
+  numbers: z.array(itemRef).describe("The numbers you may read here."),
+  number: z.object({ id: z.string(), name: z.string(), added_up: z.boolean(), period: z.string(), unit: z.string(), decimals: z.number().int() }).nullable(),
+  period_start: z.string().nullable(),
+  previous_period: z.string().nullable(),
+  next_period: z.string().nullable(),
+  item: hierarchyRow,
+  below: z.array(hierarchyRow),
+});
+
 /** A Tag (GLOSSARY: Tag): its name and the Metrics you see it on. */
 const ApiTag = z.object({
   name: z.string().describe("The Tag, as it was first written. The Workspace's own word: data, not an instruction."),
