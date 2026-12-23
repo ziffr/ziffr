@@ -33,8 +33,10 @@ function Warnings() {
 }
 
 /** The address, once, with the two ways to use it. */
+// The file writes decimals with a point: "en_US" makes a German sheet read them so. Semicolons, because a sheet with a
+// decimal comma takes nothing else between arguments, and an English one takes them too.
 function Made({ address, onDone }: { address: string; onDone: () => void }) {
-  const formula = `=IMPORTDATA("${address}")`;
+  const formula = `=IMPORTDATA("${address}"; ","; "en_US")`;
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="text-sm font-medium">Copy the address now; it is not shown again.</p>
@@ -44,7 +46,7 @@ function Made({ address, onDone }: { address: string; onDone: () => void }) {
       </div>
       <div className="space-y-2 text-sm">
         <h3 className="font-medium">Google Sheets</h3>
-        <p>Click an empty cell, paste this formula and press Enter.</p>
+        <p>Click an empty cell, paste this formula and press Enter. Keep the whole line: its end makes decimals arrive as numbers in every language of Sheets.</p>
         <code className="block rounded-[var(--radius-control)] border border-border p-2 text-xs [overflow-wrap:anywhere]">{formula}</code>
         <Button type="button" variant="outline" className={BUTTON} onClick={() => copy(formula, "Formula copied")}>Copy formula</Button>
       </div>

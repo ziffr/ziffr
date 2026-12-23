@@ -25,6 +25,7 @@ import { fontSet } from "./font-sets";
 import { teamsOffered } from "./teams-api";
 import { hiddenFromOutsiders } from "./derived-offered";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { withoutLineage } from "./lineage-strip";
 
 /** One person's role in a Workspace (null when not a member), from `memberRows`. */
 const roleIn = async (ws: string, person: string, strict = false) => (await memberRows(ws, strict)).find((m) => m.user_id === person)?.role ?? null;
@@ -158,7 +159,7 @@ export async function visibleDashboards(ws: string, viewer: string, shares?: Exp
   ]);
   const roles = objectRoles(ws, viewer, "dashboard", dashboards, all);
   // Only the introductions of dashboards the viewer sees are opened (they are sealed with the Workspace Key, spec 0028).
-  return (await openRows("dashboards", ws, dashboards.filter((d) => roles.has(d.id)))).map((d) => ({ ...d, role: roles.get(d.id)! }));
+  return (await openRows("dashboards", ws, dashboards.filter((d) => roles.has(d.id)))).map((d) => ({ ...withoutLineage(d), role: roles.get(d.id)! }));
 }
 
 /** A deck with the viewer's role on it. */

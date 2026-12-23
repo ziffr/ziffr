@@ -18,7 +18,7 @@ import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { unlinked } from "./mail-links";
 import { openNames } from "./sealed-columns";
-import { assertCan, Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
+import { assertCan, Forbidden, Refused, type Actor, type WorkspaceRoleName } from "./actor";
 import { revokeKeysForGuestChange } from "./access-keys";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { linkTo } from "./deliveries";
@@ -30,7 +30,8 @@ import { grantedShares, applicableShareIds, dropExpiredPendingShares, finishGues
 import { assertMayShareWithInvitee } from "./sharing";
 import type { ObjectType } from "./access";
 import type { ShareRole } from "./types";
-import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage } from "./trials";
+import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage, trialThen } from "./trials";
+import { settingsInEffect } from "./settings-in-effect";
 import { trialInvitedWords } from "./trial-words";
 import { signInvitationStopToken } from "./invitation-stop";
 import { refuseInDemo } from "./demo";
@@ -136,7 +137,7 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
   try {
     const words = [
         "Hi,", "",
-        trialEnds ? `${trialInvitedWords(`“${inviter}”`, trialEnds.toISOString())} You are invited to join it as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}.`
+        trialEnds ? `${trialInvitedWords(`“${inviter}”`, trialEnds.toISOString(), trialThen(await settingsInEffect()) === "keep")} You are invited to join it as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}.`
           : `You are invited to join the workspace “${workspace}” on Ziffr as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}, by “${inviter}”.`, "",
         ...(sharedLine ? [sharedLine, ""] : []),
         `Join here: ${join}`, "",
@@ -164,7 +165,7 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
 }
 
 /** What inviting someone by email checks, for `inviteByEmail` and `inviteAndShare` alike: the role the actor may give, the address, the People Allowance and a Contact of this Workspace. Returns the address, made lower case. */
-async function assertMayInvite(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }): Promise<string> {
+export async function assertMayInvite(actor: Actor, input: { email: string; role: WorkspaceRoleName; contactPersonId?: string | null }): Promise<string> {
   notDemo(actor);
   await assertNotMadeUp(actor, "invite anyone");
   await assertMayLeave(actor.workspaceId, "invitation");
@@ -229,6 +230,68 @@ export async function inviteAndShare(actor: Actor, input: { email: string; role:
   track(actor, "invitation_sent", { role: input.role, by: "email" });
   const emailed = send && (await mailOn()) ? await emailInvitation(made, actor.personId, transport, t) : false;
   return { token: t, emailed };
+}
+
+/** `inviteAndShare` for several things at once, each as a view, or for none (spec 0134, section 4). The same checks. Answers the
+ * invitation's id and whether the email went out; never the link, which an assistant must not see. */
+export async function inviteWithShares(actor: Actor, input: { email: string; role: "member" | "guest"; shares: { type: ObjectType; id: number }[] }, transport?: MailTransport, onMade?: (invitationId: number) => Promise<void>): Promise<{ invitationId: number; emailed: boolean }> {
+  if (input.role !== "member" && input.role !== "guest") throw new Forbidden();
+  const email = await assertMayInvite(actor, { email: input.email, role: input.role });
+  for (const s of input.shares) await assertMayShareWithInvitee(actor, s.type, s.id, "viewer", input.role === "guest");
+  const t = token();
+  const row = { token_hash: hashToken(t), email, role: input.role, created_by: actor.personId, expires_at: new Date(Date.now() + 14 * DAY).toISOString(), address_key: mailboxKey(email) };
+  let made: number;
+  let error: { code?: string; message?: string } | null;
+  if (input.shares.length) {
+    const r = await db().rpc("invite_and_share_many", { p_workspace: actor.workspaceId, p_token_hash: row.token_hash, p_email: email, p_role: input.role, p_created_by: actor.personId, p_expires: row.expires_at, p_address_key: row.address_key, p_shares: input.shares });
+    [made, error] = [r.data as number, r.error];
+  } else {
+    const r = await db().from("invitations").insert({ workspace_id: actor.workspaceId, ...row }).select("id").maybeSingle();
+    [made, error] = [r.data?.id as number, r.error];
+  }
+  if (error?.code === "ZF436") throw new Refused(trialInvitationMessage(error as never));
+  if (error?.code === "ZF435" || error?.code === "ZF439") throw new Refused(trialLimitMessage(error.code)!);
+  if (error?.code === "ZF4S1") throw new Forbidden();
+  if (error || typeof made !== "number") throw new Refused("The invitation could not be made.");
+  // Noted before anything else can fail; an invitation that cannot be noted is taken back, since it could not be undone.
+  await onMade?.(made).catch(async (e) => {
+    await withdrawOwnInvitation({ personId: actor.personId, workspaceId: actor.workspaceId }, made);
+    throw e;
+  });
+  await audit(actor, { kind: "invitation.created", object: { type: "invitation", id: made, name: email }, details: { role: input.role, by: "email", contact: false, shares: input.shares.length } });
+  track(actor, "invitation_sent", { role: input.role, by: "email" });
+  return { invitationId: made, emailed: (await mailOn()) ? await emailInvitation(made, actor.personId, transport, t) : false };
+}
+
+/** One invitation the person made, and whether it was accepted. */
+export type MyInvitation = { id: number; email: string; role: string; state: "waiting" | "joined" | "expired" | "revoked"; madeAt: string; expiresAt: string };
+
+/** The invitations this person made in this Workspace, newest first (spec 0134: `list_invitations`). Only their own, and never a link.
+ * Owners and Admins, who may invite. */
+export async function myInvitations(actor: Actor): Promise<MyInvitation[]> {
+  assertCan(actor, "manage-members");
+  const { data, error } = await db().from("invitations").select("id, email, role, created_at, expires_at, accepted_at, revoked_at").eq("workspace_id", actor.workspaceId).eq("created_by", actor.personId).not("email", "is", null).is("held_at", null).order("id", { ascending: false }).limit(50);
+  if (error) throw new Error("The invitations could not be read.");
+  return (data ?? []).map((i) => ({
+    id: i.id as number, email: i.email as string, role: i.role as string, madeAt: i.created_at as string, expiresAt: i.expires_at as string,
+    state: i.accepted_at ? "joined" : i.revoked_at ? "revoked" : Date.parse(i.expires_at as string) < Date.now() ? "expired" : "waiting",
+  }));
+}
+
+/** Takes back an invitation the person made through an assistant, when it was not accepted: it only narrows, so it needs no role. */
+export async function withdrawOwnInvitation(by: { personId: string; workspaceId: string }, id: number): Promise<{ words: string; stays?: string }> {
+  const { data, error } = await db().from("invitations").update({ revoked_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", by.workspaceId).eq("created_by", by.personId).is("accepted_at", null).is("revoked_at", null).select("id, role, email");
+  if (error) throw new Error("The invitation could not be revoked. Try again.");
+  if (data?.length) {
+    await recordAudit(by.workspaceId, by.personId, { kind: "invitation.revoked", object: { type: "invitation", id, name: data[0].email }, details: { role: data[0].role } });
+    return { words: "The invitation is revoked. An email that already left stays in that mailbox, but its link no longer works." };
+  }
+  // Their own invitation, so the address is theirs to read.
+  const { data: now, error: e } = await db().from("invitations").select("accepted_at, email").eq("id", id).eq("workspace_id", by.workspaceId).eq("created_by", by.personId).maybeSingle();
+  if (e) throw new Error("The invitation could not be read. Try again.");
+  if (!now?.accepted_at) return { words: "The invitation no longer stands." };
+  const who = (now.email as string | null) ?? "The person invited";
+  return { words: `${who} has already joined and is still in, with what was shared. Remove them under Members and Groups.`, stays: who };
 }
 
 /** Emails an open invitation again, for Owners and Admins: at most three sends in all, a minute apart. */
@@ -341,7 +404,7 @@ export async function invitationFor(t: string, viewerEmail?: string | null) {
   const inviter = forViewer ? await nameOf(inv.workspace_id as string, inv.created_by as string) : null;
   const invitedBy = inviter ? named(inviter) : null;
   const asked = forViewer ? await askedCount(inv.workspace_id as string, inv.contact_person_id as string | null) : null;
-  return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, asked, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString()) } : null };
+  return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, asked, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString(), trialThen(await settingsInEffect()) === "keep") } : null };
 }
 
 /** The signed-in person accepts an invitation and becomes a member with its role (one already a member keeps their

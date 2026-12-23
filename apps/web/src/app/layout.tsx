@@ -229,7 +229,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const organisationNames = demo ? null : await organisationNamesOfWorkspaces(workspaces).catch(() => null);
   // The person's own Practice Workspace while it is still being made: left out of the list above, so the switcher says so (their own only).
   const practiceMaking = await practiceBeingMade(person, demo, visit);
-  const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(w.practice ? { practice: true } : {}), ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
+  const switcherWorkspaces = orderForSwitcher(workspaces.map((w) => ({ id: w.id, name: w.name, ...(w.stage ? { stage: w.stage } : {}), ...(w.practice ? { practice: true } : {}), ...(organisationNames?.get(w.id) ? { organisation: organisationNames.get(w.id) } : {}) })));
   // The visit's people are those of its own Showcase, read by the session's secret; a visit has no Installation menu, Plan or feedback.
   const showcase = await showcaseShell(visit);
   const accountOf = demo ? null : visit ? { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, guest: role === "guest", showcase } : { name: profiles.find((p) => p.id === viewer)?.name ?? "", workspaces: switcherWorkspaces, current: workspaceId, practiceMaking, installationAdmin, plan, installationHref: installationAdmin ? installationHref("/installation") : undefined, guest: role === "guest", demo: Boolean(demoOn), sendFeedback: !practice && hostedByCloud(settings) };
@@ -254,7 +254,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
       {trial && !trial.ended && (role === "owner" || role === "admin"
         ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} boxed={upgrade?.kind === "trial"} />
-        : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} />)}
+        : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} keeps={trial.keeps} />)}
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} remindedOnHome={Boolean(reminder)} />}
       <SetupReminder reminder={reminder} />

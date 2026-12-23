@@ -16,6 +16,7 @@ import { CALCULATION_NOTE_LABEL } from "./calculation-note";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_SETTING } from "./ask-note";
 import { mayRecordAutoVersion } from "./demo-creation";
 import { otherNamesFrom } from "./other-names";
+import { withoutLineage } from "./lineage-strip";
 
 // Changes a program makes through an Access Key go through the same core functions as people's (spec 0014), and those
 // record Versions deep inside. Rather than thread a note through every signature, the key's call runs inside
@@ -53,12 +54,13 @@ async function loadSnapshot(type: VersionType, id: number): Promise<{ snapshot: 
   if (type === "dashboard") {
     const [{ data: d }, { data: rows }] = await Promise.all([
       db().from("dashboards").select("id, workspace_id, name, theme_id, font_set, intro").eq("id", id).single(),
-      db().from("widgets").select("id, workspace_id, template, metric_ids, settings, title, x, y, w, h").eq("dashboard_id", id).order("y").order("x"),
+      db().from("widgets").select("id, workspace_id, template, metric_ids, settings, title, x, y, w, h, lineage_id").eq("dashboard_id", id).order("y").order("x"),
     ]);
     if (!d) return null;
     const ws = String(d.workspace_id);
     const [dash] = await openRows("dashboards", ws, [d]);
-    // Their ids and Workspace are not part of what a Version keeps (the words are sealed for the Version, not the row).
+    // Their ids and Workspace are not part of what a Version keeps (the words are sealed for the Version, not the row). Their
+    // lineage ids are, so that a restored widget keeps its pair (spec 0136); a Version never leaves the core as it is stored.
     const widgets = (await openRows("widgets", ws, rows)).map((w) => { const kept: Record<string, unknown> = { ...w }; delete kept.id; delete kept.workspace_id; return kept; });
     // A Font Set is kept only where one is picked, so a Version without it means none (spec 0078).
     return { snapshot: { name: dash.name, theme_id: dash.theme_id, ...(dash.font_set ? { font_set: dash.font_set } : {}), intro: dash.intro ?? "", widgets }, ws };
@@ -190,7 +192,9 @@ export function diffSummary(type: VersionType, a: Record<string, unknown> | null
   if (!a) return ["Created"];
   const out: string[] = [];
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (JSON.stringify(a[k]) === JSON.stringify(b[k])) continue;
+    // A lineage id is no change a person made, and older Versions hold none.
+    const said = (v: unknown) => JSON.stringify(k === "widgets" && Array.isArray(v) ? v.map((w) => withoutLineage(w)) : v);
+    if (said(a[k]) === said(b[k])) continue;
     if (type === "dashboard" && k === "widgets") {
       const wa = (a.widgets as unknown[]) ?? [], wb = (b.widgets as unknown[]) ?? [];
       out.push(wa.length !== wb.length ? `${wb.length - wa.length > 0 ? "added" : "removed"} ${Math.abs(wb.length - wa.length)} widget(s)` : "widgets rearranged or restyled");
