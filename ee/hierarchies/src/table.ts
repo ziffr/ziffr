@@ -66,7 +66,7 @@ type Cell = Metric & { hierarchy_item_id: string; hierarchy_number_id: string };
 type Who = { ws: string; person: string; admin: boolean };
 
 /** A signed-in person of the Workspace, any role, never a key; their role is read, not taken on trust. */
-async function who(actor: Actor): Promise<Who> {
+export async function who(actor: Actor): Promise<Who> {
   const ws = actor.workspaceId;
   const person = actor.personId;
   if (!ws || !person || actor.key || actor.viaKey) throw new Forbidden("Sign in to see a Hierarchy.");
@@ -86,10 +86,12 @@ async function pages<T>(page: (from: number, to: number) => PromiseLike<{ data: 
   }
 }
 
-const placesOf = (ws: string, hierarchyId: string) =>
+/** Every place of one Hierarchy's items. */
+export const placesOf = (ws: string, hierarchyId: string) =>
   pages<Place>((a, b) => db().from("hierarchy_memberships").select("item_id, parent_id, from_month, last_month").eq("workspace_id", ws).eq("hierarchy_id", hierarchyId).order("id").range(a, b));
 
-async function cellsOfItems(ws: string, itemIds: readonly string[]): Promise<Cell[]> {
+/** The cells of these items, sealed as stored: check what may be seen before using them. */
+export async function cellsOfItems(ws: string, itemIds: readonly string[]): Promise<Cell[]> {
   const out: Cell[] = [];
   for (let i = 0; i < itemIds.length; i += 100) {
     const ids = itemIds.slice(i, i + 100);
@@ -98,7 +100,8 @@ async function cellsOfItems(ws: string, itemIds: readonly string[]): Promise<Cel
   return out;
 }
 
-async function namesOf(ws: string, itemIds: readonly string[]): Promise<Map<string, string>> {
+/** The names of these items, opened: give one only to who may see the item. */
+export async function namesOf(ws: string, itemIds: readonly string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   for (let i = 0; i < itemIds.length; i += 100) {
     const { data } = await db().from("hierarchy_items").select("id, name").eq("workspace_id", ws).in("id", itemIds.slice(i, i + 100)).throwOnError();

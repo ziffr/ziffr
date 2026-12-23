@@ -109,6 +109,23 @@ describe("which figure rolls up", () => {
     expect(await listRollUps(owner, hierarchy, [sales])).toEqual({});
   });
 
+  const stored = async () => ({
+    rows: (await db().from("hierarchy_rollups").select("from_period, own_counts").eq("number_id", sales).order("from_period").throwOnError()).data,
+    lines: (await db().from("audit_events").select("id").eq("workspace_id", owner.workspaceId!).eq("kind", "hierarchy.rollup_changed").throwOnError()).data!.length,
+  });
+
+  it("logs one line for saves made at once, and changes nothing when the line cannot be written", async () => {
+    const before = await stored();
+    await Promise.all([1, 2, 3, 4, 5].map(() => set(owner, true, MARCH)));
+    const after = await stored();
+    expect(after).toEqual({ rows: [{ from_period: MARCH, own_counts: true }], lines: before.lines + 1 });
+    // An event the database refuses (its id is taken): the delete and insert of the same save are undone with it.
+    const taken = (await db().from("audit_events").select("*").eq("workspace_id", owner.workspaceId!).limit(1).single().throwOnError()).data!;
+    const { error } = await db().rpc("set_hierarchy_rollup", { p_workspace: owner.workspaceId, p_number: sales, p_from: FEB, p_counts: true, p_person: owner.personId, p_event: { ...taken, kind: "hierarchy.rollup_changed", actor_id: owner.personId } });
+    expect(error).not.toBeNull();
+    expect(await stored()).toEqual(after);
+  });
+
   it("takes the latest change at or before a period", () => {
     const changes = [{ fromPeriod: MARCH, ownCounts: true }, { fromPeriod: "2026-05-01", ownCounts: false }];
     expect([FEB, MARCH, "2026-04-01", "2026-05-01"].map((p) => ownCountsAt(changes, p))).toEqual([false, true, true, false]);

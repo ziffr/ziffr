@@ -52,3 +52,34 @@ insert into person_references (table_name, column_name, treatment, erasing) valu
 insert into demo_closed_tables (table_name, reason) values
   ('hierarchy_rollups', 'Hierarchies are not part of the demo.')
 on conflict (table_name) do nothing;
+
+-- Changes the setting from a period on and writes its Audit Log line in ONE transaction, under a lock on the number's row,
+-- so saves at once cannot interleave and no change goes unlogged. The core checks who may and prepares the sealed line.
+-- True when something changed; false (and nothing written) when it already is so from that period on.
+create function set_hierarchy_rollup(p_workspace uuid, p_number uuid, p_from date, p_counts boolean, p_person text, p_event jsonb)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_needed boolean; v_later int; v_same boolean;
+begin
+  perform 1 from hierarchy_numbers where id = p_number and workspace_id = p_workspace and rule = 'added_up' and removed_at is null for update;
+  if not found then raise exception 'No added-up number of this Workspace'; end if;
+  if p_event is null or p_event->>'kind' is distinct from 'hierarchy.rollup_changed' or (p_event->>'workspace_id')::uuid is distinct from p_workspace
+     or p_event->>'actor_id' is distinct from p_person then
+    raise exception 'Not the event of this change';
+  end if;
+  -- The new change takes the place of those from this period on; none is stored where what came before already says it.
+  v_needed := p_counts is distinct from coalesce((select own_counts from hierarchy_rollups where number_id = p_number and from_period < p_from order by from_period desc limit 1), false);
+  select count(*), coalesce(bool_and(from_period = p_from and own_counts = p_counts), false) into v_later, v_same
+    from hierarchy_rollups where number_id = p_number and from_period >= p_from;
+  if (v_needed and v_later = 1 and v_same) or (not v_needed and v_later = 0) then return false; end if;
+  delete from hierarchy_rollups where number_id = p_number and from_period >= p_from;
+  if v_needed then
+    insert into hierarchy_rollups (workspace_id, number_id, from_period, own_counts, created_by) values (p_workspace, p_number, p_from, p_counts, p_person);
+  end if;
+  insert into audit_events (id, workspace_id, actor_id, actor_name, access_key_id, kind, object_type, object_id, object_name, details)
+  overriding system value
+  values ((p_event->>'id')::bigint, p_workspace, p_person, p_event->>'actor_name', (p_event->>'access_key_id')::bigint, 'hierarchy.rollup_changed',
+          p_event->>'object_type', p_event->>'object_id', p_event->>'object_name', p_event->'details');
+  return true;
+end $$;
+revoke execute on function set_hierarchy_rollup(uuid, uuid, date, boolean, text, jsonb) from public, anon, authenticated;
+grant execute on function set_hierarchy_rollup(uuid, uuid, date, boolean, text, jsonb) to service_role;

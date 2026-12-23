@@ -15,6 +15,7 @@ import { isDemo } from "@/lib/auth";
 import { getNumberStyle } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { currentActor } from "@/lib/viewer";
+import { MissingList } from "./missing-list";
 
 type Shown = NonNullable<ItemTable["number"]>;
 const CHIP = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border px-3 text-sm";
@@ -39,6 +40,13 @@ function words(row: TableRow, n: Shown, style: NumberStyle) {
   return { added, count, own, target, gap, tone: good === null ? "" : good ? "text-success" : "text-destructive" };
 }
 
+/** The count of a row, leading to the list of what is missing while some are. */
+function Count({ row, number: n, period, text }: { row: TableRow; number: Shown; period: string; text: string }) {
+  const sum = row.sum;
+  if (!sum || sum.updating || sum.countIn === null || sum.countIn >= sum.countOf || !row.hasBelow) return text;
+  return <Link href={`${itemHref(row.itemId, n.id, period)}&missing=1#missing`} aria-label={`${text} in: what is missing below ${row.name}`} className="relative z-10 -my-3 inline-flex min-h-11 min-w-11 items-center underline underline-offset-4 max-md:justify-end">{text}</Link>;
+}
+
 const COLUMNS = "md:grid md:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))] md:items-center md:gap-3";
 
 /** The items directly below: a table on a wide screen, one card per item with named figures on a phone. */
@@ -61,7 +69,7 @@ function Below({ rows, number: n, style, period }: { rows: TableRow[]; number: S
             {cells.map((text, i) => (
               <span key={heads[i]} role="cell" className="flex min-w-0 justify-between gap-3 text-sm md:block">
                 <span className="text-muted-foreground md:hidden" aria-hidden>{heads[i]}</span>
-                <span className={cn("min-w-0 text-right break-words tabular-nums md:text-left", heads[i] === "Gap" && w.tone)}>{text}</span>
+                <span className={cn("min-w-0 text-right break-words tabular-nums md:text-left", heads[i] === "Gap" && w.tone)}>{heads[i] === "In" ? <Count row={row} number={n} period={period} text={text} /> : text}</span>
               </span>
             ))}
           </div>
@@ -72,7 +80,7 @@ function Below({ rows, number: n, style, period }: { rows: TableRow[]; number: S
 }
 
 /** The current item's own figures, with how complete the added-up one is. */
-function Summary({ row, number: n, style }: { row: TableRow; number: Shown; style: NumberStyle }) {
+function Summary({ row, number: n, style, period }: { row: TableRow; number: Shown; style: NumberStyle; period: string }) {
   const w = words(row, n, style);
   const figures: [string, string, string?][] = [
     ...(row.hasBelow && n.addedUp ? [["Added up", w.added], ["In", w.count]] as [string, string][] : []),
@@ -85,7 +93,7 @@ function Summary({ row, number: n, style }: { row: TableRow; number: Shown; styl
           {figures.map(([label, text, tone]) => (
             <div key={label} className="min-w-0">
               <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className={cn("text-lg font-semibold break-words tabular-nums", tone)}>{text}</dd>
+              <dd className={cn("text-lg font-semibold break-words tabular-nums", tone)}>{label === "In" ? <Count row={row} number={n} period={period} text={text} /> : text}</dd>
             </div>
           ))}
         </dl>
@@ -94,7 +102,7 @@ function Summary({ row, number: n, style }: { row: TableRow; number: Shown; styl
   );
 }
 
-export default async function HierarchyItemPage({ params, searchParams }: { params: Promise<{ itemId: string }>; searchParams: Promise<{ number?: string | string[]; period?: string | string[] }> }) {
+export default async function HierarchyItemPage({ params, searchParams }: { params: Promise<{ itemId: string }>; searchParams: Promise<{ number?: string | string[]; period?: string | string[]; missing?: string | string[] }> }) {
   const [{ itemId }, query, demo, actor, style] = await Promise.all([params, searchParams, isDemo(), currentActor(), getNumberStyle()]);
   if (demo) notFound();
   const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
@@ -121,16 +129,17 @@ export default async function HierarchyItemPage({ params, searchParams }: { para
       )}
       {!n || !period ? <p className="text-sm text-muted-foreground">No number to show on this item yet.</p> : (
         <>
-          <nav aria-label="Period" className="flex flex-wrap items-center gap-2">
-            <Link href={itemHref(itemId, n.id, period.previous)} aria-label="Earlier period" className={CHIP}>‹</Link>
-            <span className="text-sm font-medium">{n.name}, {periodLabel(period.start, n.span, table.yearStart)}</span>
-            {period.next && <Link href={itemHref(itemId, n.id, period.next)} aria-label="Later period" className={CHIP}>›</Link>}
+          <nav aria-label="Period" className="flex items-center gap-2">
+            <Link href={itemHref(itemId, n.id, period.previous)} aria-label="Earlier period" className={cn(CHIP, "shrink-0")}>‹</Link>
+            <span className="min-w-0 text-sm font-medium break-words">{n.name}, {periodLabel(period.start, n.span, table.yearStart)}</span>
+            {period.next && <Link href={itemHref(itemId, n.id, period.next)} aria-label="Later period" className={cn(CHIP, "shrink-0")}>›</Link>}
           </nav>
-          <Summary row={item} number={n} style={style} />
+          <Summary row={item} number={n} style={style} period={period.start} />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
             {n.addedUp && <p className="min-w-0 text-muted-foreground">{table.ownCounts ? "Above adds up own figures where given, else what is below." : "Above adds up what is below. Own figures are shown beside."}</p>}
             {item.slug && <Link href={`/metrics/${item.slug}`} className="inline-flex min-h-11 items-center underline underline-offset-4">History and notes of the own figure</Link>}
           </div>
+          {one(query.missing) && item.hasBelow && <MissingList actor={actor} itemId={itemId} numberId={n.id} period={period.start} />}
           {below.length > 0
             ? <Card><CardContent><Below rows={below} number={n} style={style} period={period.start} /></CardContent></Card>
             : <p className="text-sm text-muted-foreground">Nothing is below this item.</p>}

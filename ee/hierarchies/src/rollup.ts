@@ -2,12 +2,12 @@
 // and from a period on, the level above adds up what is below (the default) or each item's own figure where given. Only
 // Owners and Admins, as persons, change it; the database then works the sums out again. Ziffr Business License, see ../../LICENSE.
 import { Refused, type Actor } from "@ziffr/core/actor";
+import { sealedAuditRow } from "@ziffr/core/audit-log";
 import { db } from "@ziffr/core/db";
 import { assertFeature } from "@ziffr/core/feature-access";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { periodStart } from "@ziffr/core/periods";
 import type { Period } from "@ziffr/core/types";
-import { record } from "./hierarchies";
 import { assertNumber } from "./numbers";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -56,14 +56,9 @@ export async function setRollUp(actor: Actor, input: { hierarchyId: unknown; num
   const day = typeof input.from === "string" && DAY.test(input.from) && !Number.isNaN(Date.parse(input.from)) && input.from >= "2000-01-01" && input.from <= "2100-01-01" ? input.from : null;
   if (!day) throw new Refused("Choose the period it applies from.");
   const from = periodStart(day, number.period as Period, await yearStartOf(actor.workspaceId));
-  const ws = actor.workspaceId;
-  const changes = (await rollUpChanges(ws, [number.id])).get(number.id) ?? [];
-  // The new change takes the place of those from this period on; none is stored where what came before already says it.
-  const earlier = changes.filter((c) => c.fromPeriod < from);
-  const needed = ownCountsAt(earlier, from) !== input.ownCounts;
-  // Already so from then on: nothing to change, nothing to log.
-  if (needed ? changes.length === earlier.length + 1 && changes.at(-1)!.fromPeriod === from && changes.at(-1)!.ownCounts === input.ownCounts : changes.length === earlier.length) return;
-  await db().from("hierarchy_rollups").delete().eq("workspace_id", ws).eq("number_id", number.id).gte("from_period", from).throwOnError();
-  if (needed) await db().from("hierarchy_rollups").insert({ workspace_id: ws, number_id: number.id, from_period: from, own_counts: input.ownCounts, created_by: actor.personId }).throwOnError();
-  await record(actor, "hierarchy.rollup_changed", { hierarchy: hierarchyId, number: number.id, from, counts: input.ownCounts ? "own figure where given" : "what is below" });
+  // One database function locks the number, changes the rows and writes the event: a failed or concurrent save cannot
+  // leave the setting changed without its line, and nothing is logged where it already is so.
+  const event = await sealedAuditRow(actor, { kind: "hierarchy.rollup_changed", object: { type: "workspace", id: actor.workspaceId }, details: { hierarchy: hierarchyId, number: number.id, from, counts: input.ownCounts ? "own figure where given" : "what is below" } });
+  const { error } = await db().rpc("set_hierarchy_rollup", { p_workspace: actor.workspaceId, p_number: number.id, p_from: from, p_counts: input.ownCounts, p_person: actor.personId, p_event: event });
+  if (error) throw new Error("The setting could not be saved.");
 }

@@ -73,6 +73,12 @@ The page shows the item's figures, then one table with the items directly below 
 
 You see an item, its path and the items below it only as far as your access reaches.
 
+## See what is missing
+
+While figures are still missing, press the count, such as **231 of 250**. The list below the item shows each one that is missing: where it sits, who is asked for it and when it was due. **Nobody is asked for it** means that no one has to send it. A value that is **Waiting for approval** or **Rejected** is not in the sum yet, so it is on the list too. The list is shown only if you may see every figure below the item, like the count itself. Where own figures count above, nothing below an item whose own figure is given is listed, because that figure stands for all of it.
+
+**Remind** sends the usual reminder to the people who owe the value. It is there once the value is due, for the cell's owner and for Admins and Owners. Quiet Hours apply, and nobody gets two reminders within ten minutes.
+
 ## Let people see part of it
 
 Under **Who sees what**, choose a person or a Group, then an item, then **Give access**. They see every number at that item and at every item below it, and nothing above or beside it. When an item moves, what they see moves with it.

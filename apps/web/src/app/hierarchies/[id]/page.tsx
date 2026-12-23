@@ -57,7 +57,7 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
               <ul className="space-y-1 text-sm">
                 {rows.map((r) => (
                   <li key={r.item.id} style={{ paddingLeft: `${(r.level - 1) * 0.75}rem` }} className="break-words">
-                    <Link href={`/hierarchies/items/${r.item.id}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">{r.item.name}</Link> <span className="text-muted-foreground">{r.item.ownerName ?? "no owner"}</span>
+                    <Link href={`/hierarchies/items/${r.item.id}`} className="inline-flex min-h-11 min-w-11 items-center font-medium underline underline-offset-4">{r.item.name}</Link> <span className="text-muted-foreground">{r.item.ownerName ?? "no owner"}</span>
                   </li>
                 ))}
               </ul>
