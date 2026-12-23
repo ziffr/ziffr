@@ -26,8 +26,9 @@ describe("text cells", () => {
 });
 
 describe("value cells", () => {
-  it("are plain digits with the Metric's decimals", () => {
-    expect(valueCell(1234567.891, 1)).toBe("1234567.9");
-    expect(valueCell(null, 2)).toBe("");
+  it("are the number as it is, in plain digits", () => {
+    for (const [v, text] of [[1234567.891, "1234567.891"], [-12.5, "-12.5"], [7.25, "7.25"], [1000, "1000"], [-0, "0"], [1.5e-7, "0.00000015"], [-2e21, "-2000000000000000000000"]] as const) expect(valueCell(v)).toBe(text);
+    expect(valueCell(null)).toBe("");
+    expect(valueCell(NaN)).toBe("");
   });
 });
