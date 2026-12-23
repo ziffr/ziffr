@@ -616,12 +616,17 @@ export type AnalysisRequest = { method: string; slots?: Record<string, string[]>
 /** A Heads-up: two Metrics that started or stopped moving together, or a Metric whose trend turned, whose target is out of reach or whose value is unusual for its season. */
 export type HeadsUp = { key: string; kind: "moving-together" | "stopped-moving-together" | "direction-change" | "target-out-of-reach" | "unusual-for-season"; metrics: { slug: string; name: string }[]; span: string; through: string; takeaway: Takeaway };
 
-/** What a Share Proposal asks for: with `email` and `ends`, a View Link; with `person` or `group`, a Share as Viewer. */
+/** What an Invitation Proposal asks for: the email, the role and any Shares that come with it. */
 export type NewInvitationProposal = { email: string; role?: "guest" | "member"; shares?: { type: "metric" | "dashboard"; id: number }[] };
+/** A change as proposed: nothing happens until the person says yes to the read-back. */
 export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
+/** What came of confirming a proposal; `repeated` means it had been confirmed before. */
 export type AssistantConfirmed = { kind: string; state: "done" | "held" | "stopped"; result: unknown; repeated: boolean };
+/** What came of undoing a confirmed proposal, with the words to tell the person. */
 export type AssistantUndone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string };
+/** An Invitation made through an assistant connection, with where it stands. */
 export type AssistantInvitation = { id: number; email: string; role: string; state: "waiting" | "joined" | "expired" | "revoked"; madeAt: string; expiresAt: string };
+/** What a Share Proposal asks for: with `email` and `ends`, a View Link; with `person` or `group`, a Share as Viewer. */
 export type NewShareProposal = { dashboard: number; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
 /** A Share Proposal as made: open, with the page where the person confirms it. */
 export type ShareProposal = {
