@@ -90,6 +90,8 @@ const CASES: Record<string, Case> = {
   "assistant-actions:setAssistantScopes": { nothing: "the demo has no connected assistants", blocked: () => [1, ["metrics:read"]] },
   "assistant-actions:makeAssistantDefault": { nothing: "the demo has no connected assistants", blocked: () => ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"] },
   "assistant-actions:addAssistantWorkspace": { nothing: "the demo has no connected assistants", blocked: () => [{ keyId: 1 }, "00000000-0000-4000-8000-000000000002", ["metrics:read"]] },
+  "assistant-actions:undoAssistantChange": { nothing: "the demo has no connected assistants", blocked: () => ["00000000-0000-4000-8000-000000000001"] },
+  "assistant-actions:assistantWasNotMe": { nothing: "the demo has no connected assistants", blocked: () => ["00000000-0000-4000-8000-000000000001"] },
   "auth-actions:sendSignInLink": { outside: "signing in, not the demo Workspace" },
   "auth-actions:signInWith": { outside: "signing in, not the demo Workspace" },
   "auth-actions:signInAgainForExport": { outside: "signs the Owner out to sign in again before a Workspace Export; the demo cannot be exported" },

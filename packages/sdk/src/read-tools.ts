@@ -179,6 +179,7 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   get_workspace: "not in chat yet",
   list_actions: "MCP only: Tasks and Questions are colleagues' free text, which the chat never passes to a model (spec 0119).",
   list_alerts: "not in chat yet",
+  list_invitations: "MCP only: names invited people and their addresses for the assistant that invites after a yes (spec 0134).",
   list_dashboards: "not in chat yet",
   list_decks: "not in chat yet",
   list_feeds: "not in chat yet",

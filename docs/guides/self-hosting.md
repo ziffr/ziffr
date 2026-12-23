@@ -351,6 +351,9 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_LIMIT_VALUES_PER_WORKSPACE_LINKS_PER_DAY` | Form link values per Workspace per day | `3000` | The values one Workspace may take in 24 hours from all its form links together. They are counted apart from the values of signed-in people, so links never use up that room. Each link keeps its own limit as well. 300 to 300,000; empty: 3,000. |
 | `ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY` | Values per form link per day | `300` | The values one form link may take in 24 hours. A link is for one person, so a few values per Metric a day is normal; a person who fills in many Metrics at once may need more. 20 to 100,000; empty: 300. |
 | `ZIFFR_LIMIT_FORM_VALUES_PER_PERSON_PER_MINUTE` | Values sent from the web form per person per minute | `30` | The values one person may send from a Metric's page in any 60 seconds. A person typing never reaches the default; it stops a script, which would load the server. 10 to 600; empty: 30. |
+| `ZIFFR_LIMIT_ASSISTANT_INVITATIONS_PER_PERSON_PER_DAY` | Invitations by spoken yes per person per day | `5` | The invitations one person's assistants may make in 24 hours after a spoken yes, over all connections. 1 to 5; empty: 5. |
+| `ZIFFR_LIMIT_ASSISTANT_SHARES_PER_PERSON_PER_DAY` | Shares by spoken yes per person per day | `20` | The Shares one person's assistants may give in 24 hours after a spoken yes. 1 to 20; empty: 20. |
+| `ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY` | New outside addresses by spoken yes per person per day | `5` | The new outside addresses one person's assistants may reach in 24 hours after a spoken yes, all ways together. 1 to 5; empty: 5. |
 
 **How long logs are kept**
 
