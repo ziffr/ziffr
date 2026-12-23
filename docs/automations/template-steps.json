@@ -10,8 +10,8 @@
       "import": "In n8n choose **Workflows, Import from file** and pick `{file}`.",
       "runDaily": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow: it runs every day at 9 (UTC).",
       "runOnce": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow.",
-      "crmZiffrPart": "In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They must be **weekly**, and their unit should be the currency the template adds up.",
-      "crmRun": "Press **Execute workflow** once on a Monday or Tuesday, compare the figures with your CRM, and activate the workflow.",
+      "crmZiffrPart": "In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.",
+      "crmRun": "Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.",
       "crmOwners": "For salespeople with their own Metrics, fill in the **Owners** node.",
       "crmFigures": "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed` or `pipeline`. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
       "check": {
