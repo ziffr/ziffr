@@ -272,7 +272,7 @@ describe("hostile files", () => {
     expect(problems(withRows([...many, { label: "R200", value: 1, parent: "R0" }]))).not.toHaveLength(0);
   });
   it("refuses a newer format by name, an unknown record and a wrong kind", () => {
-    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/6" }))))[0]).toContain("This file is in format ziffr.workspace-export/6; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
+    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/7" }))))[0]).toContain("This file is in format ziffr.workspace-export/7; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
     expect(messages(text(edit(at("group"), (r) => ({ ...r, kind: "gizmo" }))))[0]).toContain("is not a record this Ziffr reads");
     expect(messages(text([RECORDS[0], "[]"]))[0]).toContain("must be an object");
     expect(messages(text([RECORDS[0], '{"id":"x"}']))[0]).toContain("needs the field “kind”");

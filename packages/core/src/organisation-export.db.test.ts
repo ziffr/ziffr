@@ -1,6 +1,11 @@
 // Organisation Export (GLOSSARY: Organisation Export; spec 0111 ticket 5), against the real database: who may export, that each
 // file is the Workspace Export as that person and is checked by its digest in the manifest, that the manifest is last and holds
 // no value, and that a Workspace without an Owner among the Admins is named and nothing is made.
+import { gunzipSync } from "node:zlib";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { importOrganisation, previewOrganisationImport } from "./organisation-import";
 import { createClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -82,6 +87,44 @@ async function download(person: { personId: string }, orgId: string, options: Pa
 }
 
 describe("an Organisation Export", () => {
+  it("keeps the pairs of parts across Workspaces as labels, and the import gives them one new lineage id", async () => {
+    const s = await organisation();
+    const ids = s.made.map((w) => w.id);
+    const metricsOf = async (ws: string[]) => (await db().from("metrics").select("id, name, workspace_id, lineage_id").in("workspace_id", ws).order("name").throwOnError()).data!;
+    const [beta, alpha] = await metricsOf(ids);
+    expect(beta.lineage_id).not.toBe(alpha.lineage_id);
+    // As a Promotion leaves two parts: one lineage id in both Workspaces.
+    await db().from("metrics").update({ lineage_id: alpha.lineage_id }).eq("id", beta.id).throwOnError();
+
+    const file = await exportOrganisation({ personId: s.boss }, s.org);
+    const chunks: Uint8Array[] = [];
+    for await (const c of file.stream) chunks.push(c);
+    const bytes = Buffer.concat(chunks);
+    const labels: string[] = [];
+    for (const e of untar(bytes).filter((x) => x.name.startsWith("workspaces/"))) {
+      const records = (await readWorkspaceExportAll(e.data)).map((r) => r.record);
+      expect(records[0]).toMatchObject({ format: "ziffr.workspace-export/6" });
+      labels.push(...records.flatMap((r) => (r.kind === "metric" && r.lineage ? [r.lineage] : [])));
+      expect(gunzipSync(e.data).toString("utf8")).not.toContain(alpha.lineage_id);
+    }
+    expect(labels).toHaveLength(2);
+    expect(new Set(labels).size).toBe(1);
+
+    const path = join(tmpdir(), `ziffr-lineage-${randomUUID()}.tar`);
+    await writeFile(path, bytes);
+    const report = await previewOrganisationImport({ personId: s.boss }, path);
+    await writeFile(path, bytes);
+    const result = await importOrganisation({ personId: s.boss }, path, report.confirmation);
+    const made = ((await db().from("memberships").select("workspace_id").eq("user_id", s.boss).throwOnError()).data ?? []).map((m) => m.workspace_id as string).filter((id) => !ids.includes(id));
+    cleanups.push(async () => { for (const id of made) { forgetWorkspaceKey(id); await db().from("workspaces").delete().eq("id", id); } });
+    expect(result.workspaces).toHaveLength(2);
+    const copies = await metricsOf(made);
+    expect(copies).toHaveLength(2);
+    expect(copies[0].lineage_id).toBe(copies[1].lineage_id);
+    // Never the id the file came from: a file cannot pair with a Workspace that exists.
+    expect(copies[0].lineage_id).not.toBe(alpha.lineage_id);
+  });
+
   it("is one file per Workspace and a manifest last, each file checked by its digest, holding no value or address", async () => {
     const s = await organisation();
     const { file, entries } = await download({ personId: s.boss }, s.org);

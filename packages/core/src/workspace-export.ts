@@ -9,6 +9,7 @@
 // rows, so no database or sign-in id is in the file; secrets, keys, Connector links and Webhooks have no record kind, and
 // each record is held to the format's closed schema by the writer. What does not fit the format is left out and said,
 // never cut short; the Audit Log records that it started and how it ended, never what it held.
+import { pairLabels } from "./lineage";
 import { currentForecasts } from "./forecast-values";
 import { readParts } from "./total-parts";
 import { isHidden } from "./hidden-filter";
@@ -41,7 +42,7 @@ import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { assertCanEditDashboard } from "./dashboards";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -197,6 +198,8 @@ function sourceSettings(shape: SlideShape | undefined): WidgetSettings | undefin
 
 /** What the sections of the plan share: where records and notes go, the labels handed out so far, and what was read once. */
 type Ctx = {
+  /** The lineage labels of the parts that have a counterpart in another Workspace (spec 0136). */
+  pairs: Awaited<ReturnType<typeof pairLabels>>;
   actor: Actor;
   ws: string;
   records: WorkspaceExportRecord[];
@@ -249,6 +252,9 @@ async function decksOf(c: Ctx): Promise<{ id: number }[]> {
 }
 
 /** The header, Groups, Themes and people. */
+/** The record field for a lineage label: there only for a paired part. */
+const lineageField = (lineage: string | undefined): { lineage?: string } => (lineage ? { lineage } : {});
+
 async function groupsThemesPeople(c: Ctx): Promise<void> {
   const { ws, records, skip, fit, over, plainOrSkip, groupsAll, groupLabel, themeLabel, personLabel } = c;
   // Groups: Everyone is the Workspace itself, so it is no Group of the file.
@@ -272,7 +278,7 @@ async function groupsThemesPeople(c: Ctx): Promise<void> {
     if ((t.slides as { logo?: unknown; background_image?: unknown } | null)?.logo || (t.slides as { background_image?: unknown } | null)?.background_image) skip("Theme", file.name, "Its logo and background image stay behind: the file holds no images.");
     const label = `t${themeLabel.size + 1}`;
     themeLabel.set(t.id as number, label);
-    records.push({ kind: "theme", id: label, theme: file });
+    records.push({ kind: "theme", id: label, theme: file, ...lineageField(c.pairs.themes.get(t.id as number)) });
   }
 
   // People, as invitations: members only; never an id, a sign-in or a Contact's details.
@@ -434,7 +440,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     contactSubmitters += subs.filter((p) => !personLabel.has(p)).length;
     const owner = personLabel.get(m.owner_id);
     const others = otherNames.get(m.id) ?? [];
-    const rec: MetricRecord = { kind: "metric", id: label, key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, WORKSPACE_EXPORT_LIMITS.tags) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m), ...(isHidden(m) ? { hidden: true } : {}), ...(m.hierarchy_cell ? { hierarchyCell: true } : {}) };
+    const rec: MetricRecord = { kind: "metric", id: label, ...lineageField(c.pairs.metrics.get(m.id)), key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, WORKSPACE_EXPORT_LIMITS.tags) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m), ...(isHidden(m) ? { hidden: true } : {}), ...(m.hierarchy_cell ? { hierarchyCell: true } : {}) };
     records.push(rec);
   }
   // After every Metric, so a list names only Metrics already read.
@@ -537,7 +543,7 @@ async function dashboardRecords(c: Ctx): Promise<void> {
     if (d.intro && String(d.intro).trim()) skip("Dashboard", name, "Its introduction stays behind: the file holds no dashboard introductions.");
     const label = `d${labelOf.dashboard.size + 1}`;
     labelOf.dashboard.set(d.id, label);
-    records.push({ kind: "dashboard", id: label, dashboard: doc, slots: fills!, ...fontsField(fontsOf.get(d.id)), ...(await metricSetField(c, d.id, name, setOf.get(d.id))) });
+    records.push({ kind: "dashboard", id: label, ...lineageField(c.pairs.dashboards.get(d.id)), dashboard: doc, slots: fills!, ...fontsField(fontsOf.get(d.id)), ...(await metricSetField(c, d.id, name, setOf.get(d.id))) });
   }
 
 }
@@ -580,7 +586,7 @@ async function deckRecords(c: Ctx): Promise<void> {
       const theme = d.theme_id ? themeLabel.get(d.theme_id as number) : undefined;
       const label = `k${labelOf.deck.size + 1}`;
       labelOf.deck.set(d.id as number, label);
-      records.push({ kind: "deck", id: label, deck: doc, slots: fills!, ...(theme ? { theme } : {}), ...fontsField(d.font_set) });
+      records.push({ kind: "deck", id: label, ...lineageField(c.pairs.decks.get(d.id as number)), deck: doc, slots: fills!, ...(theme ? { theme } : {}), ...fontsField(d.font_set) });
     } catch (e) {
       skip("Deck", name, `Left out: ${(e as Error).message}`);
     }
@@ -612,7 +618,7 @@ async function workflowRecords(c: Ctx): Promise<void> {
     if (lost.length) skip("Workflow", name, `Stays behind: ${lost.join(", ")}. The file holds how many Approvers there are, never who.`);
     const label = `w${labelOf.workflow.size + 1}`;
     labelOf.workflow.set(w.id as number, label);
-    records.push({ kind: "workflow", id: label, workflow: doc, metrics: asked, ...(config.asking && !c.everything ? { asking: config.asking } : {}) });
+    records.push({ kind: "workflow", id: label, ...lineageField(c.pairs.workflows.get(w.id as number)), workflow: doc, metrics: asked, ...(config.asking && !c.everything ? { asking: config.asking } : {}) });
   }
 
 }
@@ -707,8 +713,9 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (headerName !== wsName) skip("Workspace", wsName, "Its name is saved in the file as \u201cWorkspace\u201d, as it has line breaks or is too long for the file.");
   const metricLabel = new Map<number, string>();
   const metrics: Plan["metrics"] = [];
+  const pairs = await pairLabels(ws);
   const c: Ctx = {
-    actor, ws, records, skip, fit, over, plainOrSkip, allMetrics, yearStart, groupsAll, rawShares, metricLabel, metrics,
+    pairs, actor, ws, records, skip, fit, over, plainOrSkip, allMetrics, yearStart, groupsAll, rawShares, metricLabel, metrics,
     groupLabel: new Map(), themeLabel: new Map(), personLabel: new Map(),
     labelOf: { dashboard: new Map(), deck: new Map(), workflow: new Map() },
     filled: (slots) => {
@@ -757,6 +764,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (after.any || records.some((r) => r.kind === "workflow" && r.asking)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_AFTER_FORMAT;
   // A file with more Tags, Slots, widgets or Metrics in a Slot, or a longer Total, than version 4 held is the newest: an older Ziffr refuses it by name.
   if (records.some((r) => exportOverOlderLimits(r) !== null)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_ROOMY_FORMAT;
+  // Last: one that says which parts belong together is read only by a Ziffr that knows lineage labels (spec 0136).
+  if (records.some((r) => "lineage" in r)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_LINEAGE_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }
