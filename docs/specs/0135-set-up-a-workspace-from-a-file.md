@@ -98,6 +98,7 @@ Runs every check the set-up makes and writes nothing. It returns:
 
 - **problems**, each with a path into the file and words to fix it. A Kit is checked by `checkPack`, so a customer's assistant gets the same answers as an upload;
 - **will make** and **exists already**;
+- **people**: whether an address is already in the Workspace is checked for a key only with `setup:apply`. Without it nothing in the answer differs between a known and an unknown address, and the answer says people were not checked (owner, 2026-12-23);
 - **limits** the file would hit: Metrics, people, invitations, values a day;
 - **permissions** this connection is missing;
 - **rounds**: how the file can be confirmed by voice, and which parts need the screen, with the reason;
@@ -236,3 +237,4 @@ The skill that interviews the customer is a piece of work of its own, on top of 
 5. The file is kept for 30 days.
 6. `propose_workspace` takes time zone, week start, year start and currency, and asks for a missing time zone.
 7. Release Lists and Offers are not part of the file.
+8. A key learns whether an address is in the Workspace only with `setup:apply`.
