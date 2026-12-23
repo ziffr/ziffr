@@ -37,7 +37,7 @@ export function shippedHash(key) {
 }
 
 /** What the index holds about trials of one key, with the hash as the shipped file has it now (not what the index last stored: a stale index cannot hide a change). */
-export function triedEntry(key) {
+function triedEntry(key) {
   const t = key.startsWith("n8n/") ? index.templates.find((x) => x.id === key.slice(4)) : index.others[key];
   return { hash: shippedHash(key), tried: t?.tried ?? null };
 }
