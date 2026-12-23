@@ -436,7 +436,7 @@ function registerMetricCreation(server: McpServer, ziffr: Ziffr): void {
     if (given === undefined) used.push("Values may arrive by every channel (form, email, Slack, Teams, Telegram, API).");
     // The user is asked by default, unless others are named or the caller said nobody.
     const submitting = submit ?? !(metric.submitters && metric.submitters.length);
-    if (submitting && !schedule && !metric.workflow) used.push("You can enter its values. There is no schedule, so Ziffr sends you no messages about it.");
+    if (submitting && !schedule && !metric.workflow) used.push("You can enter its values. There is no schedule, so nothing asks you for its values.");
     else if (submit === undefined && submitting) used.push("You are the one asked for the value.");
     if (metric.period === undefined) used.push("Counted by month.");
     if (metric.polarity === undefined) used.push("Higher is better.");
