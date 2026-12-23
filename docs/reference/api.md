@@ -1648,7 +1648,7 @@ For a Feed Key only (spec 0012): the Feed's name and the Metrics it submits to t
 | `metrics.items[].current` | string | yes | The current period's first day as Ziffr counts it; earlier periods are one period apart from it. |
 | `metrics.items[].due_working_days` | integer or null | yes | Working days after a period ends by which its value is due, if its Workflow sets one. |
 | `metrics.items[].filled` | array of string | yes | First days of the periods that already have a value, oldest first: at most the latest 1,000. |
-| `metrics.items[].figure` | string or null | yes | The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of small letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query. |
+| `metrics.items[].figure` | string or null | yes | The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query. |
 | `metrics.next` | string or null | yes | Pass as `cursor` for the next page; null on the last page. |
 
 **Errors**
@@ -1685,7 +1685,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `items[].breakdown[].label` | string, at most 200 characters | yes |  |
 | `items[].breakdown[].value` | number | yes |  |
 | `items[].breakdown[].parent` | string, at most 200 characters or null | no | The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top. |
-| `items[].note` | string, at most 4000 characters or null | no | A Value Note on this value, at most 1,000 characters, such as "Approximate: filed 3 days late, read as it stood on 2026-03-28". A longer one is not saved and the result says so; the value stands. Not for a Feed that updates as state. |
+| `items[].note` | string, at most 4000 characters or null | no | A Value Note on this value, at most 1,000 characters, such as "Approximate: filed 3 days late, read as it stood on 2026-03-28". A longer one is not saved and the result says so; the value stands. For a Feed that updates as state it goes on the period's one value; the notes of a set's items are joined. |
 
 **Answer** (200)
 

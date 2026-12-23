@@ -120,8 +120,8 @@ export function RemoveFeed({ metricId, feedId, name }: { metricId: number; feedI
   );
 }
 
-/** What a figure may be, as the core checks it again: 1 to 80 characters of a-z 0-9 : = . _ - . */
-const FIGURE_OK = /^[a-z0-9:=._-]{1,80}$/;
+/** What a figure may be, as the core checks it again: 1 to 80 characters of a-z A-Z 0-9 : = . _ - . */
+const FIGURE_OK = /^[a-zA-Z0-9:=._-]{1,80}$/;
 
 /** The Feed's "Figure" under Who submits (GLOSSARY: Feed figure): which figure of the other system this Feed brings in for the Metric, such as `closed`. Empty clears it. A lookup key only. */
 export function FeedFigure({ metricId, feedId, name, figure, canNarrow }: { metricId: number; feedId: string; name: string; figure: string | null; canNarrow: boolean }) {
@@ -154,7 +154,7 @@ export function FeedFigure({ metricId, feedId, name, figure, canNarrow }: { metr
         <Button type="submit" size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={pending || bad || same || needsAdmin}>{pending ? "Saving…" : "Save"}</Button>
       </div>
       <p id={`${id}-help`} className={bad || needsAdmin ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-        {bad ? "Small letters, digits and : = . _ - only, up to 80 characters." : needsAdmin ? "Only an Admin can choose a figure for one person." : "Which figure of the other system this Feed brings in for this Metric. Leave empty for none."}
+        {bad ? "Letters, digits and : = . _ - only, up to 80 characters." : needsAdmin ? "Only an Admin can choose a figure for one person." : "Which figure of the other system this Feed brings in for this Metric. Leave empty for none."}
       </p>
     </form>
   );

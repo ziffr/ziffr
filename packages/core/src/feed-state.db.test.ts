@@ -16,6 +16,7 @@ import { readForReplacing, replaceValue } from "./replace-value";
 import { submitObservation } from "./api-submissions";
 import { consolidationPreview } from "./consolidate-period";
 import { undoValue } from "./undo-value";
+import { periodValueNotes } from "./value-notes";
 
 const lie = vi.hoisted(() => ({ on: false }));
 vi.mock("./submissions", async (orig) => {
@@ -481,5 +482,57 @@ describe("a Rating (spec 0122)", () => {
     expect(results.some((r) => r.status === "recorded")).toBe(false);
     expect(await figure(w, m.id)).toBeNull();
     expect((await raw(m.id)).length).toBe(0);
+  });
+});
+
+describe("a Value Note on a State Feed's set (the Zoho template's \"filed N days late\")", () => {
+  const noted = (slug: string, values: readonly number[], note: string | null | undefined, per = period): FeedItem[] => values.map((value, i) => ({ metric: slug, period: per, value, ...(i === 0 && note !== undefined ? { note } : {}) }));
+  const notesOf = async (w: Awaited<ReturnType<typeof base>>["w"], owner: string, metricId: number, per = period) => (await periodValueNotes(w.actor(owner), metricId, per))?.current.map((n) => n.words) ?? [];
+
+  it("is kept on the period's value, and only the item that sent it answers about it", async () => {
+    const { w, owner, m, feed } = await feedOn("state");
+    const results = await submitFeedObservations(feed, noted(m.slug, [10, 20], "Approximate: filed 3 days late"), quiet());
+    expect(results.map((r) => r.status)).toEqual(["recorded", "recorded"]);
+    expect(results[0].note?.saved).toBe(true);
+    expect(results[1].note).toBeUndefined();
+    expect(await figure(w, m.id)).not.toBeNull();
+    expect(await notesOf(w, owner, m.id)).toEqual(["Approximate: filed 3 days late"]);
+  });
+
+  it("joins the notes of a set's items once each, and keeps earlier periods when a later one is sent", async () => {
+    const { w, owner, m, feed } = await feedOn("state");
+    const earlier = shiftPeriod(period, "month", -1);
+    await submitFeedObservations(feed, noted(m.slug, [5], "first", earlier), quiet());
+    const items: FeedItem[] = [{ metric: m.slug, period, value: 1, note: "late" }, { metric: m.slug, period, value: 2, note: "late" }, { metric: m.slug, period, value: 3, note: "again" }];
+    const results = await submitFeedObservations(feed, items, quiet());
+    expect(results.every((r) => r.note?.saved === true)).toBe(true);
+    expect(await notesOf(w, owner, m.id)).toEqual(["late; again"]);
+    expect(await notesOf(w, owner, m.id, earlier)).toEqual(["first"]);
+    expect((await raw(m.id)).length).toBe(8);
+  });
+
+  it("is not saved, with words about the note only, when it is too long, and the set stands", async () => {
+    const { w, owner, m, feed } = await feedOn("state");
+    const [r] = await submitFeedObservations(feed, noted(m.slug, [7], "x".repeat(1001)), quiet());
+    expect(r.status).toBe("recorded");
+    expect(r.note?.saved).toBe(false);
+    expect(await figure(w, m.id)).toBe(7);
+    expect(await notesOf(w, owner, m.id)).toEqual([]);
+  });
+
+  it("says nothing was written for it when the same set comes again, and keeps the first note", async () => {
+    const { w, owner, m, feed } = await feedOn("state");
+    await submitFeedObservations(feed, noted(m.slug, [4], "one"), quiet());
+    const [again] = await submitFeedObservations(feed, noted(m.slug, [4], "two"), quiet());
+    expect(again.status).toBe("unchanged");
+    expect(again.note).toEqual({ saved: false, reason: "Nothing was written for this set, so the note was not saved." });
+    expect(await notesOf(w, owner, m.id)).toEqual(["one"]);
+  });
+
+  it("is not kept for a set that is refused (a value that is not a number)", async () => {
+    const { m, feed } = await feedOn("state");
+    const [r] = await submitFeedObservations(feed, [{ metric: m.slug, period, value: "x" as never, note: "n" }], quiet());
+    expect(r.status).toBe("refused");
+    expect(r.note?.saved).toBe(false);
   });
 });

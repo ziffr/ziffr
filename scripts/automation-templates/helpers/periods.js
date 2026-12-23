@@ -4,7 +4,7 @@
 // daylight saving week is seven days like any other.
 const PERIOD_UNITS = ['day', 'week', 'month', 'quarter', 'year'];
 const DAY_MS = 86400000;
-const FIGURE_TEXT = /^[a-z0-9:=._-]{1,80}$/;
+const FIGURE_TEXT = /^[a-zA-Z0-9:=._-]{1,80}$/;
 const dayMs = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const addDays = (s, n) => dayOf(dayMs(s) + n * DAY_MS);

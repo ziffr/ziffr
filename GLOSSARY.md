@@ -1214,7 +1214,7 @@ A panel on a Feed in Connections, Coming in, Feeds, called "Check my setup", for
 _Avoid_: Test connection, Diagnose, Health check
 
 **Feed figure**:
-A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from small letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction. It can be set on the form that makes the Feed, with the Metrics it fills.
+A short text a person sets on a Feed's row under Who submits, for one Metric: 1 to 80 characters from letters, digits and `: = . _ -`. The Feed reads it back from `GET /api/v1/feed` as `figure` (or `null`) for its own Metrics only, so one program can bring in many Metrics and learn which figure belongs to which, for example a CRM filter. Ziffr never reads it as an instruction. It can be set on the form that makes the Feed, with the Metrics it fills.
 _Avoid_: Mapping, field mapping, selector
 
 **Next steps**:

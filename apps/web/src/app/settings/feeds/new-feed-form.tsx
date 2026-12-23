@@ -226,7 +226,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
               })}
             </ul>
           )}
-          <p className="text-muted-foreground">A figure says which number of the other system this Metric takes. Small letters, digits and : = . _ - only.</p>
+          <p className="text-muted-foreground">A figure says which number of the other system this Metric takes. Letters, digits and : = . _ - only.</p>
         </fieldset>
         {kind === "tool" && <ScheduleFields zoneDefault={workspaceZone} value={sched} onChange={setSched} />}
         <fieldset className="space-y-2 text-sm">

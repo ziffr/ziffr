@@ -238,8 +238,8 @@ export async function removeFeedFromMetric(actor: Actor, metricId: number, feedI
   await recordVersion("metric", m.id, actor.personId, { message: `No longer takes values from the Feed “${feed.name}”` });
 }
 
-/** What a Feed figure may be: 1 to 80 characters of a-z 0-9 : = . _ - (spec 0130). A lookup key for the program that reads it, never text for a query. */
-export const FEED_FIGURE = /^[a-z0-9:=._-]{1,80}$/;
+/** What a Feed figure may be: 1 to 80 characters of a-z A-Z 0-9 : = . _ - (spec 0130; capitals because the CRM templates name figures such as `closedWon`, matched exactly). A lookup key for the program that reads it, never text for a query. */
+export const FEED_FIGURE = /^[a-zA-Z0-9:=._-]{1,80}$/;
 
 /** Whether a figure's text narrows to one person or another filter (any `key=value` part); such a figure needs an Owner or Admin. */
 export function figureNarrows(text: string): boolean { return text.includes("="); }
@@ -254,7 +254,7 @@ export async function setFeedFigure(actor: Actor, metricId: number, feedId: stri
   if (!submits) throw new Error("Add the Feed to the Metric first.");
   if (figure !== null && typeof figure !== "string") throw new Error("A figure is text.");
   const text = typeof figure === "string" ? figure.trim() : "";
-  if (text && !FEED_FIGURE.test(text)) throw new Error("A figure is 1 to 80 characters: small letters, digits and : = . _ - only.");
+  if (text && !FEED_FIGURE.test(text)) throw new Error("A figure is 1 to 80 characters: letters, digits and : = . _ - only.");
   // A `key=value` part (such as `owner=<id>`) narrows the figure to one person's data, which the Feed's own token sees for everyone: only an
   // Owner or Admin may choose it, or a Metric Editor could file another person's numbers into a Metric they control and share.
   if (figureNarrows(text) && (actor.key || (actor.role !== "owner" && actor.role !== "admin"))) throw new Forbidden("Only an Admin can choose a figure for one person.");
@@ -357,7 +357,7 @@ export async function feedOverview(feed: FeedActor, page: { after?: number | nul
 
 /** One value in a Feed's batch: a Metric's slug, a period's first day (the current period if left out), the value,
  * and its Breakdown if any. Shapes are checked by the API before they get here; this checks them again. */
-export type FeedItem = { metric: string; period?: string | null; value?: number; /** A Value Note on the value (spec 0064): at most 1,000 characters, untrusted text; Feeds that update as events only. */ note?: string | null; /** State mode: the Feed says the period is empty, so its earlier set is removed (without it a set of no values is refused). */ empty?: boolean; breakdown?: { label: string; value: number; parent?: string | null }[] | null };
+export type FeedItem = { metric: string; period?: string | null; value?: number; /** A Value Note on the value (spec 0064): at most 1,000 characters, untrusted text; also for a Feed that updates as state, where it goes on the set. */ note?: string | null; /** State mode: the Feed says the period is empty, so its earlier set is removed (without it a set of no values is refused). */ empty?: boolean; breakdown?: { label: string; value: number; parent?: string | null }[] | null };
 
 /** What became of one item, in words that hold no earlier value: recorded (or awaiting Approval), locked (it went to
  * the Metric's owner as a proposed Correction), or refused with a stable code. `imported` marks an Import. */
@@ -428,9 +428,13 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
   const add = async (r: FeedItemResult) => { results.push(r); await progress?.record(r); };
   const day = await workspaceToday(feed.workspaceId);
   if (mode === "state") {
-    // A set is the Feed's whole answer for a period, so a note on one of its items has no value to belong to: it is not kept, and the item says so.
+    // A note on an item of a set goes on the set's value (its period's one value); an item without a note gets no `note` in its answer, and a note of a
+    // set that wrote nothing (the same set again, a refused or locked one) says so, in words about nothing but its own set.
     const done = await submitState(feed, items, mine, day, effects, results, add, progress);
-    return done.map((r, i) => items[i]?.note != null && !r.note ? { ...r, note: { saved: false, reason: "A Feed that updates as state takes no notes." } } : r);
+    return done.map((r, i) => {
+      if (items[i]?.note == null) return { ...r, note: undefined };
+      return r.note ? r : { ...r, note: { saved: false, reason: "Nothing was written for this set, so the note was not saved." } };
+    });
   }
   for (const [at, raw] of items.entries()) {
     if (at < already) continue;
@@ -462,7 +466,7 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
 }
 
 type Target = { metric: Metric; token: string };
-type SetGroup = { slug: string; named: string | null; target: Target | undefined; values: number[]; empty: boolean; bad: boolean; breakdown: boolean };
+type SetGroup = { slug: string; named: string | null; target: Target | undefined; values: number[]; empty: boolean; bad: boolean; breakdown: boolean; /** The notes sent on the set's items, untrusted. */ notes: unknown[] };
 
 /** A State Feed's call (spec 0110, ticket 7): the items of one Metric and period are one set, the Feed's whole answer for that period, and each
  * set is one write that replaces the Feed's earlier set, or nothing when it is the same set (compared by value, in the core: a keyed fingerprint,
@@ -472,8 +476,9 @@ async function submitState(feed: FeedActor, items: FeedItem[], mine: Map<string,
   const groups = new Map<string, SetGroup>();
   const keyOf = (raw: FeedItem) => `${String(raw?.metric ?? "")}\0${raw?.period ? String(raw.period) : ""}`;
   for (const raw of items) {
-    const g = groups.get(keyOf(raw)) ?? { slug: String(raw?.metric ?? ""), named: raw?.period ? String(raw.period) : null, target: mine.get(String(raw?.metric ?? "")), values: [], empty: false, bad: false, breakdown: false };
+    const g = groups.get(keyOf(raw)) ?? { slug: String(raw?.metric ?? ""), named: raw?.period ? String(raw.period) : null, target: mine.get(String(raw?.metric ?? "")), values: [], empty: false, bad: false, breakdown: false, notes: [] };
     if (Array.isArray(raw?.breakdown) && raw.breakdown.length) g.breakdown = true;
+    if (raw?.note !== undefined && raw.note !== null) g.notes.push(raw.note);
     if (raw?.empty === true) g.empty = true;
     else if (typeof raw?.value === "number" && Number.isFinite(raw.value)) g.values.push(raw.value);
     else if (raw?.value !== undefined && raw?.value !== null) g.bad = true;
@@ -508,6 +513,14 @@ async function forecastSetAnswer(feed: FeedActor, g: SetGroup, metric: Metric, p
   const aggregation = await aggregationOf(metric.id);
   if (!own || !aggregation || own.value !== figureOfWithSummary(aggregation, foldInto(null, g.values), [])) return null;
   return said("unchanged", "The set is the one this Feed sent before.");
+}
+
+/** The one note of a set: the notes of its items, each once, joined; a note that is not text is passed on as it is, so the note rules refuse it. */
+function setNote(notes: unknown[]): unknown {
+  if (!notes.length) return undefined;
+  const odd = notes.find((n) => typeof n !== "string");
+  if (odd !== undefined) return odd;
+  return [...new Set((notes as string[]).map((n) => n.trim()).filter(Boolean))].join("; ") || notes[0];
 }
 
 /** One set of a State call, taken or refused whole. */
@@ -559,11 +572,15 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   const r = await submitFeedSet({
     source: "api", sender: token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id), import: true,
     text: JSON.stringify({ set: g.values.length, period }).slice(0, 200), value: { value, breakdown: [] }, period: g.named ?? undefined,
+    // A note goes on the set's value like on any value (Value Notes, spec 0064); an empty set takes none.
+    valueNote: g.empty ? undefined : setNote(g.notes),
   }, feedSetRecording(feed.feedId, summary ? { fingerprint: fingerprints[0], summary } : null, wish), effects);
   if (r.outcome === "proposed_locked") return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
   if (!r.ok) return refuse(r.outcome.replace(/^rejected_/, ""), r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the set.");
   if (wish.replaced) await tellOwnersFeedReplaced(feed.workspaceId, feed.feedId, metric.name, period);
   const { data: state } = await db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", period).maybeSingle();
   const waiting = state?.state === "approval";
-  return { metric: g.slug, period, status: waiting ? "awaiting_approval" : "recorded", imported: Boolean(r.imported), detail: `${g.empty ? "The Feed's set was removed." : "The set replaced this Feed's earlier set."}${waiting ? " It waits for Approval." : ""}` };
+  // Visibility: a Feed may not read values, so why a note was not kept is only ever about its own words.
+  const note = g.notes.length ? (r.valueNote && !r.valueNote.saved ? { saved: false as const, reason: ownNoteProblem(setNote(g.notes)) } : r.valueNote) : undefined;
+  return { metric: g.slug, period, status: waiting ? "awaiting_approval" : "recorded", ...(note ? { note } : {}), imported: Boolean(r.imported), detail: `${g.empty ? "The Feed's set was removed." : "The set replaced this Feed's earlier set."}${waiting ? " It waits for Approval." : ""}` };
 }

@@ -162,7 +162,7 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
   const metrics: FeedCheckMetric[] = [];
   for (const m of found) {
     if (!m) continue;
-    const state: FeedCheckMetric["state"] = !submits.has(m.id) ? "not_linked" : m.formula ? "derived" : !m.sources.includes("api") ? "api_off" : !SLUG.test(String(m.slug)) ? "slug_odd" : readable.size && figureOf.get(m.id) && !readable.has(figureOf.get(m.id)!.split(":")[0].toLowerCase()) ? "figure_unread" : "ready";
+    const state: FeedCheckMetric["state"] = !submits.has(m.id) ? "not_linked" : m.formula ? "derived" : !m.sources.includes("api") ? "api_off" : !SLUG.test(String(m.slug)) ? "slug_odd" : readable.size && figureOf.get(m.id) && !readable.has(figureOf.get(m.id)!.split(":")[0]) ? "figure_unread" : "ready";
     metrics.push({ id: m.id, name: String(m.name), slug: String(m.slug), period: m.period, figure: figureOf.get(m.id) ?? null, state, fix: fixFor(state, String(m.name), feed.name) });
   }
   const more = ids.length - metrics.length;

@@ -524,7 +524,7 @@ const FeedMetric = z.object({
   current: z.string().describe("The current period's first day as Ziffr counts it; earlier periods are one period apart from it."),
   due_working_days: z.number().int().nullable().describe("Working days after a period ends by which its value is due, if its Workflow sets one."),
   filled: z.array(z.string()).describe("First days of the periods that already have a value, oldest first: at most the latest 1,000."),
-  figure: z.string().nullable().describe("The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of small letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query."),
+  figure: z.string().nullable().describe("The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query."),
 });
 
 /** GET /api/v1/feed answers this. */
@@ -552,7 +552,7 @@ const FeedItem = z.object({
   value: z.number().optional().describe("The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true."),
   empty: z.boolean().optional().describe("State mode only: true says this Feed's set for the Metric and period is empty, so its earlier set is removed. Without it a set of no values is refused."),
   breakdown: z.array(z.object({ label: z.string().trim().min(1).max(200), value: z.number(), parent: z.string().trim().max(200).nullish().describe("The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top.") })).max(500).optional().describe("The value's parts, such as per region."),
-  note: z.string().max(4000).nullish().describe("A Value Note on this value, at most 1,000 characters, such as \"Approximate: filed 3 days late, read as it stood on 2026-03-28\". A longer one is not saved and the result says so; the value stands. Not for a Feed that updates as state."),
+  note: z.string().max(4000).nullish().describe("A Value Note on this value, at most 1,000 characters, such as \"Approximate: filed 3 days late, read as it stood on 2026-03-28\". A longer one is not saved and the result says so; the value stands. For a Feed that updates as state it goes on the period's one value; the notes of a set's items are joined."),
 }).strict().superRefine((it, ctx) => {
   // A value is required unless the item says the period is empty (state mode): a missing number stays a 400 that names the field.
   if (it.value === undefined && it.empty !== true) ctx.addIssue({ code: "custom", path: ["value"], message: "Required: send the value, or empty: true to say the period is empty." });

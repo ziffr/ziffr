@@ -35,6 +35,14 @@ describe("createFeedWithSetup", () => {
     expect(JSON.stringify(feed)).not.toContain(r.secret!);
   });
 
+  it("takes figures with capitals as the Attio guide names them (closedWon), written as typed", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { sources: ["web_form"] }); const b = await w.metric(sara, { sources: ["web_form"] });
+    const r = await createFeedWithSetup(w.actor(sara), { name: "Attio", metrics: [{ metricId: a.id, figure: "closedWon" }, { metricId: b.id, figure: "nextPipeline" }] });
+    const figs = (await db().from("feed_metric_figures").select("metric_id, figure").eq("feed_id", r.feedId)).data ?? [];
+    expect(figs.map((f) => f.figure).sort()).toEqual(["closedWon", "nextPipeline"]);
+  });
+
   it("makes a bare Feed with no Metric, schedule or key", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const r = await createFeedWithSetup(w.actor(sara), { name: "Own program", metrics: [] });

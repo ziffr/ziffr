@@ -494,7 +494,7 @@ export type PeriodStatus = {
 };
 
 /** One value in a Feed's batch; `period` is the period's first day, the current period if left out. */
-export type FeedItem = { metric: string; period?: string; value: number; breakdown?: BreakdownRow[]; /** A Value Note on the value, at most 1,000 characters; not for a Feed that updates as state. A longer one is not saved and the result says so; the value stands. */ note?: string | null };
+export type FeedItem = { metric: string; period?: string; value: number; breakdown?: BreakdownRow[]; /** A Value Note on the value, at most 1,000 characters; for a Feed that updates as state it goes on the period's one value. A longer one is not saved and the result says so; the value stands. */ note?: string | null };
 
 /** What became of one item of a batch. `imported` marks an Import: a past period that had no value, recorded
  * without the Unusual Value check. `code` says why an item was refused. */

@@ -108,7 +108,7 @@ Figure text is data: an unknown name, a key other than `owner`, or an id that is
 
 The Salesforce template uses the same figure table pattern (spec 0130):
 
-1. In **Pick periods**, add an entry to `FIGURES` (name in lowercase, `range` or `snapshot`, and its keys, such as `owner` with a pattern of letters and digits).
+1. In **Pick periods**, add an entry to `FIGURES` (the figure name, matched exactly, capitals too; `range` or `snapshot`, and its keys, such as `owner` with a pattern of letters and digits).
 2. In **Questions** add the SOQL it needs, and in **Figures** the function that turns the answer into a number. **Read totals** runs one request for each question.
 3. Run `pnpm --filter @ziffr/core exec vitest run src/automation-templates.test.ts src/crm-feed-templates.test.ts` and add a case to the Salesforce describe block.
 4. Regenerate with `node scripts/automation-templates/generate.mjs`.
