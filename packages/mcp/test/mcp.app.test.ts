@@ -159,7 +159,7 @@ describe("@ziffr/mcp against the app", () => {
     const { client } = await connect(["metrics:read", "values:submit", "metrics:write", "metrics:edit"]);
     const made = json(await client.callTool({ name: "create_metric", arguments: { name: "Bread sold", period: "day" } }));
     expect(made.first_message).toContain("has no schedule");
-    expect(made.defaults_used.join(" ")).toContain("no schedule, so Ziffr sends you no messages");
+    expect(made.defaults_used.join(" ")).toContain("no schedule, so nothing asks you for its values");
     expect(made.who_is_asked).toContain("It has no schedule");
     expect(json(await client.callTool({ name: "submit_value", arguments: { slug: made.metric.slug, value: 12 } }))).toMatchObject({ status: "recorded" });
   });
