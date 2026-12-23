@@ -39,9 +39,9 @@ export const WORKSPACE_EXPORT_AFTER_FORMAT = "ziffr.workspace-export/4";
  * Metrics than `WORKSPACE_EXPORT_OLDER_LIMITS` (the content limits the earlier formats held; the export no longer judges what is readable).
  * Written only then, so an older Ziffr reads every other file and refuses this one by its format name, in words. It may hold everything the older formats do. */
 export const WORKSPACE_EXPORT_ROOMY_FORMAT = "ziffr.workspace-export/5";
-/** Every Workspace Export format Ziffr ever published, oldest first. */
 /** Version 6: a file that says which parts belong together across Workspaces (a `lineage` label, spec 0136). */
 export const WORKSPACE_EXPORT_LINEAGE_FORMAT = "ziffr.workspace-export/6";
+/** Every Workspace Export format Ziffr ever published, oldest first. */
 export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
