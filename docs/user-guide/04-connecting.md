@@ -151,12 +151,15 @@ In Slack, Telegram and Microsoft Teams you can ask Ziffr a question in your **di
 | `my week`, "who has not answered" | What is due from you, and what is still open. |
 | `/away`, `/away until Friday`, "I'm back" | Shows, sets or clears your [Away dates](17-your-settings.md#away). |
 | `help`, "how can you help me", "what can you do" | A few examples of what works, with or without a Model Key. |
-| `my Metrics`, "which metrics do i have" | The Metrics you may see, each with its period and latest value (the first 15, then "and N more"), with a link. Hidden Metrics and ones you may not see are left out. |
-| `undo` | Takes back the last value you sent from that chat. |
+| A greeting in front, or another word order: "Hello, which numbers I have? And what you can do?", "how we are doing" | The same as the plain words. |
+| `my Metrics`, "which metrics do i have", "which numbers I have" | The Metrics you may see, each with its period and latest value (the first 15, then "and N more"), with a link. Hidden Metrics and ones you may not see are left out. If you see none, Ziffr says how to add one. |
+| "please make for me new number: bread I sell each day", "create a new metric", "erstelle eine neue Kennzahl" | Chat cannot create a Metric and records nothing: Ziffr says to choose New metric in Ziffr (with the link), or to ask your own assistant over MCP. |
+| `undo`, also "undo please" or "bitte rückgängig" | Takes back the last value you sent from that chat. |
+| Words Ziffr cannot take: "today i sell 142 breads", "correct Bread sold to 124 please", "undo please, that was wrong" | Nothing is changed, and the answer ends with the exact message to send, such as "Send: Bread sold 142" or "send: undo". |
 
 A question is never recorded as a value. If a message holds one Metric and one number, Ziffr asks "Did you mean to record 42 for Revenue?" with **Yes** and **No**, and records nothing until you press Yes. A name Ziffr does not know, or one of a Metric you may not see, gets the same "I do not know a Metric called that"; Ziffr never says that a hidden Metric exists.
 
-"I cannot answer that here" means the question is not one of the above. Ziffr says what does work. For open questions, connect your own assistant ([An AI assistant](#an-ai-assistant)).
+"I cannot answer that here" means the question is not one of the above. Ziffr says what does work and, where your message holds a number or names a Metric you send values for, the exact message to send. Ziffr only repeats a number you typed, names up to three of your Metrics where it is not clear which you mean, and writes `<number>` where it is not clear which number. For open questions, connect your own assistant ([An AI assistant](#an-ai-assistant)).
 
 On a Team or Business plan, a Workspace that has connected its own Model Key can have Ziffr answer open questions in your direct message too. Ziffr first says "One moment, I am looking…", then sends the answer. It answers one question at a time per person: a second one while the first runs gets "I am still on your last question" and is not counted. The answer is built only from numbers you may see. Where Ziffr cannot check any part of what the assistant wrote and has no figure to show, it gives the same "I cannot answer that here" line with what does work, never only "I could not check part of this". In a Slack channel or a group Ziffr still gives the fixed line.
 

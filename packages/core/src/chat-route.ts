@@ -11,7 +11,9 @@ import type { Actor } from "./actor";
 import { candidatesOf, capturedWords, contextOf, figuresOf } from "./capture";
 import { didYouMeanButtons, type CaptureChat, type CaptureReply } from "./capture-chat";
 import { askInChat, type AskProposal } from "./ask-chat";
-import { helpText, myMetricsAnswer, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
+import { chatWish, howToSay } from "./chat-say";
+import { cannotAnswerFor } from "./chat-say-for";
+import { helpText, myMetricsAnswer, siteOf, namedSeveral, notAnsweredAnswer, oneMetricAnswer, roundupAnswer, severalMetrics, looksLikeLookup, undoAnswer, unknownMetric, visibleFigures, weekAnswer, whyAnswer } from "./chat-answers";
 import { askPersonInChat } from "./chat-ask-person";
 import type { ActingChat } from "./chat-waiting";
 // chat-home and chat-waiting reach the workflow and delivery modules, which reach this one: they are loaded when needed, not at the top, to avoid an import cycle.
@@ -19,7 +21,7 @@ import { cancelWaitingChange } from "./chat-waiting-cancel";
 const waiting = () => import("./chat-waiting");
 const home = () => import("./chat-home");
 import { forgetDialog, rememberTurn } from "./ask-dialog";
-import { CHAT_QUESTION_CHARS, cannotAnswerHere, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
+import { CHAT_QUESTION_CHARS, createMetricReply, didYouMeanWords, forgottenReply, languageOf, notForgottenReply, routeMessage, routeWords, thanksReply } from "./chat-router";
 import { listKeptMessages, settleKeptMessage } from "./kept-messages";
 import { getMetrics } from "./workspace-data";
 import { sendingHeldBack } from "./user-block";
@@ -78,17 +80,18 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
   const figures = figuresOf(mine);
   const routed = routeMessage({ app: chat, text, reply: false, figures, context });
   const language = languageOf(text);
+  const cannot = async () => plain(await cannotAnswerFor(actor, chat, text, language));
   if (routed.step === 1) return null;
   if (routed.step === 3 && routed.kind === "unasked_value") return null;
   if (routed.step === 3 && whatsapp) return null;
   if (routed.step === 3) {
     const metric = (await getMetrics(actor.workspaceId)).find((m) => m.id === routed.metricId);
-    if (!metric) return plain(cannotAnswerHere(language));
+    if (!metric) return await cannot();
     // Kept so that a yes can record it: the words read as one value for this Metric, which capture checks again.
     await settleKeptMessage(actor, { message: routed.keep, way: app, picked: false, values: 1 }, [{ kind: "which_metric", choices: [], part: 0, words: routed.keep }]);
     const kept = (await listKeptMessages(actor)).find((k) => k.message === routed.keep);
     const words = (await capturedWords(actor, routed.keep))[0];
-    if (!kept || words === undefined) return plain(cannotAnswerHere(language));
+    if (!kept || words === undefined) return await cannot();
     return [{
       text: didYouMeanWords(language, routed.number, metric.name),
       buttons: didYouMeanButtons(kept.id, metric.id, words, language === "de" ? { yes: "Ja, erfassen", no: "Nein, nicht erfassen" } : { yes: "Yes, record it", no: "No, do not record it" }),
@@ -98,13 +101,17 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
   if (routed.step === 2 && routed.command === "ask_person") {
     const asked = await askPersonInChat(actor, chat as "slack" | "teams" | "telegram" | "whatsapp", text, language);
     if (asked) return asked;
-    return (routed.step === 2 ? await askInChat(actor, chat, text, later, proposal) : null) ?? plain(cannotAnswerHere(language));
+    return (routed.step === 2 ? await askInChat(actor, chat, text, later, proposal) : null) ?? await cannot();
   }
   if (routed.step === 2 && routed.command === "thanks") return plain(thanksReply(language));
   if (routed.step === 2) {
     // A greeting or a call for help ("how can you help me") gets what works, with or without a model key.
     if (routed.command === "help" || routed.command === "greeting") return plain(helpText(language));
-    if (routed.command === "my_metrics") return myMetricsAnswer(actor, language);
+    if (routed.command === "create_metric") return plain(createMetricReply(language, await siteOf()));
+    if (routed.command === "my_metrics") {
+      const list = await myMetricsAnswer(actor, language);
+      return routed.argument === "help" ? [...list, ...plain(helpText(language))] : list;
+    }
     if (routed.command === "undo") return whatsapp ? plain(language === "de" ? "Ich finde keinen Wert von dir von hier, der sich jetzt zurücknehmen lässt." : "I find no value of yours from here that can be taken back now.") : undoAnswer(actor, app, language);
     if (routed.command === "forget") {
       // Normally answered before this (forgetAmong); kept for a way that reaches here.
@@ -114,8 +121,8 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
     if (routed.command === "round_up") return asks(MY_WEEK, NOT_ANSWERED)(await roundupAnswer(actor, routed.period, language));
     if (routed.command === "my_week") return asks(HOW)(await weekAnswer(actor, language));
     if (routed.command === "waiting") return asks(HOW)(await (await waiting()).waitingAnswer(actor, chat as ActingChat, language));
-    if (routed.command === "act") return (await (await waiting()).actOnWaiting(actor, chat, routed.argument, language)) ?? plain(cannotAnswerHere(language));
-    return plain(cannotAnswerHere(language));
+    if (routed.command === "act") return (await (await waiting()).actOnWaiting(actor, chat, routed.argument, language)) ?? await cannot();
+    return await cannot();
   }
   // Step 4 reads the Metrics the person sees, not only those they submit to; only a step-4 result of that is taken.
   const { figures: visible } = await visibleFigures(actor);
@@ -130,7 +137,7 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
       const follow: [string, string][] = name ? [[language === "de" ? `Warum ${name}?` : `Why did ${name} change?`, `why=${wider.metricId}`]] : [];
       return withMetric(asks(...follow, HOW, MY_WEEK)(await oneMetricAnswer(actor, wider.metricId, wider.periodWords, language)), wider.metricId);
     }
-    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && withMetric(asks(HOW, MY_WEEK)(r), wider.metricId))) ?? plain(cannotAnswerHere(language));
+    if (wider.shape === "why") return (await whyAnswer(actor, wider.metricId, language).then((r) => r && withMetric(asks(HOW, MY_WEEK)(r), wider.metricId))) ?? await cannot();
   }
   // A name that fits several Metrics, or a Metric with a period that is not one the person may see: said, never guessed.
   if (text.length <= CHAT_QUESTION_CHARS && !/\p{Nd}/u.test(text)) {
@@ -141,12 +148,17 @@ async function answerByRules(actor: Actor, chat: CaptureChat | "whatsapp", text:
   // Step 5: an open question of a linked person in a direct message goes to the paid code (ask-chat.ts: one at a time, acknowledged at
   // once, answered in the background through `later`), where `ee/ask-ziffr` is part of this Installation, the plan includes it and the
   // Workspace has a key on. `later` is how the caller sends a message to this person afterwards; WhatsApp passes none and answers inline.
+  // A wordy "undo", correction or "stop" is answered with the exact word to send, without the model; nothing is changed.
+  if (chatWish(text) && !/^(?:how|what|why|wie|was|warum)\b/i.test(text.trim())) {
+    const say = howToSay(text, figures, context, language, { guess: false, undo: !whatsapp, values: !whatsapp });
+    if (say) return plain(`${language === "de" ? "Ich habe nichts geändert." : "I have not changed anything."}\n${say}`);
+  }
   if (routed.step === 5) {
     const asked = await askInChat(actor, chat, text, later, proposal);
     if (asked) return asked;
   }
   // Commands that have no code yet, the shapes of step 4 and everything else.
-  return plain(cannotAnswerHere(language));
+  return await cannot();
 }
 
 /** The words of an ask offered by an earlier WhatsApp answer, rebuilt from its structured offer ("my_week", "why=<Metric id>",
