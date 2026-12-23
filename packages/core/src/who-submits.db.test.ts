@@ -39,6 +39,19 @@ describe("whom the owner and Editors may add", () => {
 });
 
 describe("an Editor", () => {
+  it("does not make a Stand-in's passing sight last", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const eve = await w.person("admin");
+    const ben = await w.person("member"); const ana = await w.person("member");
+    const m = await w.metric(sara);
+    await insertRow("shares", { workspace_id: w.id, object_type: "metric", object_id: m.id, user_id: eve, role: "editor" });
+    await w.token(m.id, ben, { stand_in_id: ana });
+    await w.token(m.id, ana, { stands_in_for: ben });
+    const editor = w.actor(eve, "admin");
+    expect((await submitterChoices(editor, m.id)).map((c) => c.id)).not.toContain(ana);
+    await expect(addSubmitters(editor, m.id, [ana], noSending().effects)).rejects.toThrow(ONLY_OWNER_ADDS_UNSEEN);
+    expect((await rowsOf("tokens", { metric_id: m.id, submitter_id: ana }))[0].stands_in_for).toBe(ben);
+  });
+
   it("is offered and adds only people who see the Metric already, whatever their Workspace Role", async () => {
     const w = await ws(); const sara = await w.person("owner"); const eve = await w.person("admin");
     const ben = await w.person("member"); const ana = await w.person("member"); const mia = await w.contact({ email: "mia@example.test" });

@@ -228,10 +228,13 @@ function refusalOf(v: PasteValue, s: Setting): string | null {
   return takesPaste(m);
 }
 
+/** How the refusal for someone not named as a Submitter begins, for a caller that says more about where to add them. */
+export const NOT_NAMED = "You are not named to send values for";
+
 /** The sentence for a Metric the person sees but is not named to send values for. With takesPaste, the one source of
  * the words, for the refusal of a value and for pasteReasons, so they never differ. */
 const notSender = (m: Metric, mayEdit: boolean) =>
-  `You are not named to send values for ${m.name}. ` + (mayEdit ? "Add yourself under Who submits in its settings." : "Ask its owner to add you.");
+  `${NOT_NAMED} ${m.name}. ` + (mayEdit ? "Add yourself under Who submits in its settings." : "Ask its owner to add you.");
 
 /** Whether the person may add themselves under Who submits: an Owner or Admin, or the Metric's own owner (the same
  * people the paste's "record as history" already trusts). Decides only which hint they read; nothing about the Metric
