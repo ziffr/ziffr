@@ -46,6 +46,8 @@ describe("formatExact", () => {
     expect(formatExact(money, 12500.5, style)).toBe(formatValue({ ...money, decimals: 1 }, 12500.5, style));
     expect(formatExact(money, 12500, style)).toBe(formatValue(money, 12500, style));
     expect(formatExact(money, 0.1 + 0.2, style)).toBe(formatValue({ ...money, decimals: 1 }, 0.3, style));
+    // Not a number is written as formatValue writes it.
+    expect(formatExact(money, Number.NaN, style)).toBe(formatValue(money, Number.NaN, style));
   });
 });
 
