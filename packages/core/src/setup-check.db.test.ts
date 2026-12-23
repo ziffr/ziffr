@@ -272,4 +272,35 @@ describe("checkSetup", () => {
     const res = await checkSetup(s.by, { ...example(), kit: { file: kit } });
     expect(res.problems).toEqual([{ path: "kit.file.contents.decks[1]", message: "The Deck “Two” is not made: its Slots take Metrics this set-up does not make." }]);
   });
+
+  it("asks each question once: a long file makes no more reads than the different things it names", async () => {
+    const s = await space();
+    const admin = await s.person("admin");
+    const theirs = await Promise.all(Array.from({ length: 40 }, (_, i) => s.metric(s.owner, { name: `Theirs ${i}` })));
+    await db().from("shares").insert(theirs.map((m) => ({ workspace_id: s.id, object_type: "metric", object_id: m.id, user_id: admin, role: "viewer" })));
+    const spies = [vi.spyOn(db(), "from"), vi.spyOn(db(), "rpc")];
+    const reads = async (file: Record<string, unknown>) => {
+      spies.forEach((x) => x.mockClear());
+      const res = await checkSetup(s.actor(admin, "admin"), { format: "ziffr.setup/1", ...file });
+      return { res, reads: spies.reduce((n, x) => n + x.mock.calls.length, 0) };
+    };
+    const day = (i: number) => new Date(Date.UTC(2000, i, 1)).toISOString().slice(0, 10);
+    const rows = (n: number) => ({ targets: Array.from({ length: n }, (_, i) => ({ metric: theirs[0]!.slug, period: day(i), value: 1 })) });
+    await reads(rows(1)); // what is read once per process is read now
+    const one = await reads(rows(1));
+    const many = await reads(rows(2000));
+    expect(one.res.problems.map((p) => p.path)).toEqual(["targets[0].metric"]);
+    expect(many.res.problems).toHaveLength(100);
+    expect(many.reads).toBe(one.reads);
+
+    const named = (n: number) => ({
+      targets: theirs.slice(0, n).map((m) => ({ metric: m.slug, period: day(0), value: 1 })),
+      projections: theirs.slice(0, n).map((m) => ({ metric: m.slug, period: "2099-01-01", value: 1 })),
+    });
+    const few = await reads(named(1));
+    const all = await reads(named(theirs.length));
+    expect(all.res.problems).toHaveLength(2 * theirs.length);
+    expect(all.reads).toBe(few.reads);
+    spies.forEach((x) => x.mockRestore());
+  });
 });

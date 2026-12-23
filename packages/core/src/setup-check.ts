@@ -10,9 +10,9 @@
 // ever matched to say that a person the file names is here already: the answer carries the file's words for them, never
 // a name, id or address that the Workspace holds. A key has no address matched at all (`mayCheckPeople`).
 import { parseSetupFile, type SetupFile } from "@ziffr/pack/setup-file";
-import { getGroups, visibleDashboards, visibleMetricIds } from "./access";
+import { getGroups, getShares, visibleDashboards, visibleMetricIds } from "./access";
 import { ALERTS_PER_METRIC } from "./alert-limits";
-import type { AlertCondition } from "./alert-rules";
+import { validCondition, type AlertCondition } from "./alert-rules";
 import { AlertRefused, checkPossible, checkReachable, type AlertDelivery } from "./alerts";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, type Scope, ASSISTANT_SCOPES, SCOPE_LABEL } from "./actor";
 import { issuer } from "./assistant-connections";
@@ -22,7 +22,7 @@ import { yearStartOf } from "./fiscal-year";
 import { checkFormula, type FormulaInput } from "./formula";
 import { countingOrganisation } from "./guest-allowance";
 import { ownerOrAdminHasOwnValue } from "./invite-gate";
-import { assertSeriesFitsRating, editableMetric, seriesOwnerMetric } from "./metrics";
+import { assertOwnSeries, assertSeriesFitsRating, mayEditMetric, notAnEditor } from "./metrics";
 import { checkAnswerLanguages } from "./numbers/languages";
 import { outsideSeriesDays, periodStart, projectionOver, type Span, type YearStart } from "./periods";
 import { checkPackValue } from "./pack";
@@ -397,15 +397,23 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   const inUse = (m: Named | undefined, path: string) => {
     if (m?.there?.archived_at) out.problem(path, `“${m.name}” is archived: bring it back first.`);
   };
-  /** The operations that run a part are asked who may; asked once all paths are read, so their answers come last. */
-  const asks: { path: string; words: string; ask: () => unknown }[] = [];
-  const may = (path: string, words: string, ask: () => unknown) => asks.push({ path, words, ask });
+  /** The operations that run a part are asked who may; asked once all paths are read, so their answers come last.
+   * `question` says what is asked and of what: rows that ask the same get the one answer, so a long file costs no more
+   * reads than the different things it names. */
+  const asks: { question: string; path: string; words: string; ask: () => unknown }[] = [];
+  const may = (question: unknown[], path: string, words: string, ask: () => unknown) => asks.push({ question: JSON.stringify(question), path, words, ask });
+  // The actor's own Shares, read once and only if a Metric of someone else's is named.
+  let shares: ReturnType<typeof getShares> | undefined;
+  const assertEditor = async (there: Seen, what: string) => {
+    const own = there.owner_id === actor.personId ? [] : await (shares ??= getShares(ws, false, actor.personId));
+    if (!mayEditMetric(actor, there, own)) throw new Forbidden(notAnEditor(what));
+  };
   const onlyOwner = (m: Named | undefined, path: string, words: string) => {
     if (m?.there && m.there.owner_id !== actor.personId) out.problem(path, `${words} Only the owner of “${m.name}” does that.`);
   };
   const editor = (m: Named | undefined, path: string, what: string) => {
     const there = m?.there;
-    if (there) may(path, `Only the Metric's owner and its Editors change ${what}.`, () => editableMetric(actor, there.id, what));
+    if (there) may(["edit", what, there.id], path, notAnEditor(what), () => assertEditor(there, what));
   };
   // The period rule of entry (periods.ts): weeks are ISO weeks, and quarters and years follow the business year, the
   // file's own where it sets one.
@@ -456,7 +464,8 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
       return out.problem(named, e.message);
     }
     const there = m.there;
-    if (there) may(named, "Only the Metric's owner and its Editors change targets and projections.", () => seriesOwnerMetric(actor, there.id, kind));
+    const what = "targets and projections";
+    if (there) may(["series", kind, there.id], named, notAnEditor(what), async () => { await assertEditor(there, what); assertOwnSeries(there, kind); });
     else if (kind === "target" && m.partsTarget) out.problem(named, "Its target is the targets of the Metrics it adds up.");
   });
   series("targets");
@@ -466,7 +475,7 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     const path = `alerts[${i}].metric`;
     const m = metric(a.metric, path, a.line);
     const delivery = (a as { delivery?: AlertDelivery }).delivery;
-    if (delivery && !actorIn.key) may(`alerts[${i}].delivery`, "You cannot be reached that way here.", () => checkReachable(actor, delivery));
+    if (delivery && !actorIn.key) may(["reach", delivery], `alerts[${i}].delivery`, "You cannot be reached that way here.", () => checkReachable(actor, delivery));
     if (!m) return;
     const one = JSON.stringify([a.metric, a.line ?? ""]);
     alertsOn.set(one, (alertsOn.get(one) ?? 0) + 1);
@@ -478,7 +487,8 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     if ((there as { uses_offered_inputs?: boolean }).uses_offered_inputs) out.problem(path, "This number is calculated from numbers offered by another Workspace, so it cannot have an Alert yet.");
     // A target of this file is there by the time the Alert is made.
     if (a.condition.kind === "share_of_target" && (f.targets ?? []).some((t) => existing(t.metric) === there)) return;
-    may(`alerts[${i}].condition`, "This Alert cannot be made on this Metric.", () => checkPossible(actor, there as unknown as Metric, a.condition as AlertCondition));
+    // What `checkPossible` answers hangs on the kind of the condition and on its being one, not on its level.
+    may(["alert", there.id, a.condition.kind, validCondition(a.condition)], `alerts[${i}].condition`, "This Alert cannot be made on this Metric.", () => checkPossible(actor, there as unknown as Metric, a.condition as AlertCondition));
   });
   (f.hierarchies ?? []).forEach((h, i) => h.items.forEach((x, j) => (x.metrics ?? []).forEach((r, k) => metric(r, `hierarchies[${i}].items[${j}].metrics[${k}]`))));
   (f.feeds ?? []).forEach((x, i) => (x.metrics ?? []).forEach((r, k) => metric(r, `feeds[${i}].metrics[${k}]`)));
@@ -503,7 +513,7 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   };
   if (f.home?.dashboard !== undefined) dashboard(f.home.dashboard, "home.dashboard");
   (f.shares ?? []).forEach((s, i) => {
-    const share = (type: "metric" | "dashboard", id: number, path: string) => may(path, `Only the owner shares this ${type === "metric" ? "Metric" : "dashboard"}.`, () => ownedForSharing(actor, type, id, s.as));
+    const share = (type: "metric" | "dashboard", id: number, path: string) => may(["share", type, id, s.as], path, `Only the owner shares this ${type === "metric" ? "Metric" : "dashboard"}.`, () => ownedForSharing(actor, type, id, s.as));
     if (s.metric !== undefined) {
       const there = metric(s.metric, `shares[${i}].metric`)?.there;
       if (there) share("metric", there.id, `shares[${i}].metric`);
@@ -533,13 +543,21 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     inUse(m, path);
     onlyOwner(m, path, "Nobody can be asked for it from here.");
   }));
+  const answers = new Map<string, string | null>(); // by question: the refusal's words, or null
   for (const a of asks) {
-    try {
-      await a.ask();
-    } catch (e) {
-      if (!(e instanceof Forbidden) && !(e instanceof Refused) && !(e instanceof AlertRefused)) throw e;
-      out.problem(a.path, e.message === "Forbidden" ? a.words : e.message);
+    if (found.problems.length >= MOST) break;
+    let refusal = answers.get(a.question);
+    if (refusal === undefined) {
+      try {
+        await a.ask();
+        refusal = null;
+      } catch (e) {
+        if (!(e instanceof Forbidden) && !(e instanceof Refused) && !(e instanceof AlertRefused)) throw e;
+        refusal = e.message;
+      }
+      answers.set(a.question, refusal);
     }
+    if (refusal !== null) out.problem(a.path, refusal === "Forbidden" ? a.words : refusal);
   }
 
   await limitsOf(actor, f, out, plan, { forKey: Boolean(actorIn.key), newMetrics, contacts, invitations, members, ends });
