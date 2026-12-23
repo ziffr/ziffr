@@ -75,4 +75,14 @@ describe("the drill-down table", () => {
     expect(await itemsToOpen(other)).toEqual([]);
     expect([await hasItemsToOpen(lead), await hasItemsToOpen(other)]).toEqual([true, false]);
   });
+
+  it("does not tell a cell owner without Item Access that something is below, nor judge their own figure as the total", async () => {
+    await db().from("metrics").update({ owner_id: other.personId, target_min: 150 }).eq("hierarchy_item_id", items.get("DACH")!).throwOnError();
+    await enter("DACH", 200);
+    await runHierarchySums();
+    const t = await table(other, "DACH");
+    expect(t.item).toMatchObject({ name: "DACH", hasBelow: false, sum: null, own: 200, gap: null });
+    expect([t.path, t.below]).toEqual([[], []]);
+    expect((await table(owner, "Group")).below.find((r) => r.name === "DACH")?.hasBelow).toBe(true);
+  });
 });

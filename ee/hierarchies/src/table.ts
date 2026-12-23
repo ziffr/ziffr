@@ -27,6 +27,7 @@ export type NumberFormat = { unit: string; unit_position: Metric["unit_position"
 export type TableRow = {
   itemId: string;
   name: string;
+  /** True only when the person may see at least one item directly below. */
   hasBelow: boolean;
   /** The added-up figure; null where nothing is below, the number is not added up, or a part is out of sight. */
   sum: ItemSum | null;
@@ -134,7 +135,8 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
   for (let x = parent.get(ask.itemId); x && x !== ask.itemId && !above.includes(x); x = parent.get(x)) above.push(x);
   const belowIds = children.get(ask.itemId) ?? [];
 
-  const cells = await cellsOfItems(me.ws, [ask.itemId, ...above, ...belowIds]);
+  // The grandchildren's cells are read only to decide whether a row may say that something is below it.
+  const cells = await cellsOfItems(me.ws, [ask.itemId, ...above, ...belowIds, ...belowIds.flatMap((id) => children.get(id) ?? [])]);
   const visible = await visibleMetricIds(me.ws, me.person, cells);
   const seen = cells.filter((c) => visible.has(c.id));
   const sees = new Set(seen.map((c) => c.hierarchy_item_id));
@@ -177,9 +179,11 @@ export async function getItemTable(actor: Actor, ask: { itemId: string; numberId
     const own = notApplicable ? null : recorded;
     const t = cell && at ? targetFor(cell, at.start, series?.targets[cell.id]) : null;
     const target = t && (t.min !== null || t.max !== null) ? { min: t.min === null ? null : Number(t.min), max: t.max === null ? null : Number(t.max) } : null;
-    const hasBelow = children.has(itemId);
-    // Not judged while the sum is incomplete, being worked out, or not shown to this person.
-    const main = hasBelow && number?.rule === "added_up" ? (sum && !sum.updating && sum.countIn === sum.countOf ? sum.value : null) : own;
+    // Said only where the person may see a child: owning a cell alone must not reveal that something is below.
+    const hasBelow = (children.get(itemId) ?? []).some(mayName);
+    // Not judged while the sum is incomplete, being worked out, or not shown to this person. This takes the whole tree:
+    // the own figure of an item with hidden items below is not the total.
+    const main = children.has(itemId) && number?.rule === "added_up" ? (sum && !sum.updating && sum.countIn === sum.countOf ? sum.value : null) : own;
     return { itemId, name: names.get(itemId) ?? "", hasBelow, sum, own, notApplicable, target, gap: cell && target && main !== null ? targetGap(cell, main, target) : null };
   };
 
