@@ -6,7 +6,7 @@ import { getShares, visibleMetricIds } from "@ziffr/core/access";
 import { cellValueHidden } from "@ziffr/core/cell-sight";
 import { handOverMetric } from "@ziffr/core/metric-owner";
 import { submissionForm } from "@ziffr/core/page-data";
-import { approve, onValue, resumeCellApprovals, sendBack, valueOutlook } from "@ziffr/core/workflow-engine";
+import { approve, onValue, sendBack, valueOutlook } from "@ziffr/core/workflow-engine";
 import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { accessWays } from "@ziffr/core/access-ways";
 import { db } from "@ziffr/core/db";
@@ -15,8 +15,7 @@ import { withFormLink } from "@ziffr/core/internal/delivery-send";
 import { askForMissingValues } from "@ziffr/core/questions";
 import { assertOutsidersMayReceive } from "@ziffr/core/derived-offered";
 import { share, shareWithGroup } from "@ziffr/core/sharing";
-import { decideCorrection, submitValue } from "@ziffr/core/submissions";
-import { insertSealed } from "@ziffr/core/sealed-columns";
+import { submitValue } from "@ziffr/core/submissions";
 import { opened, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { visibleMetricIdsFrom } from "@ziffr/core/visibility";
 import { getMetrics } from "@ziffr/core/workspace-data";
@@ -241,42 +240,8 @@ describe("what a cell gives away", () => {
   });
 });
 
-describe("a value nobody named can see", () => {
+describe("the combined form", () => {
   const quiet = { notifyCorrection: async () => {}, afterValue: async () => [] };
-
-  it("starts the round again at the first step when an Approver is given access", async () => {
-    const cell = await cellOf("Nordics");
-    const [first, second, submitter] = [await ws.person("member"), await ws.person("member"), await ws.person("member")];
-    const access = (who: string, on: boolean) => (on ? giveItemAccess : removeItemAccess)(owner, { itemId: items.get("Nordics"), personId: who });
-    for (const p of [first, second]) await access(p, true);
-    const wf = await saveWorkflow(owner, null, "Two", { steps: [{ type: "approve", id: "approve-step-cccc", approvers: [first, second], values: "every" }, { type: "publish", lock: true }] } as never);
-    await setMetricWorkflow(owner, cell, wf);
-    await access(second, false);
-    const code = await ws.token(cell, submitter);
-    await submitValue({ source: "web_form", sender: code, text: "12" }, quiet);
-    const form = await submissionForm(code);
-    const period = form && "period" in form ? String(form.period) : "";
-    await onValue(cell, period, submitter);
-    const tasks = async () => (await db().from("actions").select("id, assignee_id").eq("metric_id", cell).eq("purpose", "approval").eq("status", "open").throwOnError()).data!;
-    const state = async () => (await db().from("period_states").select("state, approval_step, approval_action_id").eq("metric_id", cell).eq("period_start", period).single().throwOnError()).data!;
-    await approve(ws.id, (await tasks())[0]!.id, first);
-    expect(await state()).toMatchObject({ state: "approval", approval_action_id: null });
-    expect(await tasks()).toEqual([]);
-
-    // Access for someone who is no Approver moves nothing.
-    await access(await ws.person("member"), true);
-    expect(await tasks()).toEqual([]);
-
-    await access(second, true);
-    // Asked from the first step again: the Approval given before does not count.
-    expect((await tasks()).map((t) => t.assignee_id)).toEqual([first]);
-    expect(await state()).toMatchObject({ state: "approval", approval_step: 0 });
-    await approve(ws.id, (await tasks())[0]!.id, first);
-    expect((await tasks()).map((t) => t.assignee_id)).toEqual([second]);
-    await approve(ws.id, (await tasks())[0]!.id, second);
-    expect((await state()).state).not.toBe("approval");
-    await setMetricWorkflow(owner, cell, null);
-  });
 
   it("does not show a sender without access what stands in the combined form", async () => {
     const sender = await ws.person("member", { email: `blind-${Math.random().toString(36).slice(2, 10)}@example.test` });
@@ -292,108 +257,6 @@ describe("a value nobody named can see", () => {
     expect(blind).not.toMatch(/4[,. ']?711/);
     await giveItemAccess(owner, { itemId: items.get("Germany"), personId: sender });
     expect(JSON.stringify((await combinedForm(link))!.rows)).toMatch(/4[,. ']?711/);
-  });
-
-  /** A cell held after the first of its Approvers said yes, with one more of them still without access. */
-  async function heldPartway(name: string) {
-    // An item of its own, so that its cell has no value from another test.
-    const item = `Item of ${name}`;
-    items.set(item, (await addItem(owner, { hierarchyId: hierarchy, version: (await getHierarchy(owner, hierarchy)).version, from: "2026-01", name: item, parentId: items.get("DACH") })).id);
-    const cell = await cellOf(item);
-    const [first, second, submitter] = [await ws.person("member"), await ws.person("member"), await ws.person("member")];
-    const access = (who: string, on: boolean) => (on ? giveItemAccess : removeItemAccess)(owner, { itemId: items.get(item), personId: who });
-    for (const p of [first, second]) await access(p, true);
-    const config = (approvers: string[]) => ({ steps: [{ type: "approve", id: "approve-step-dddd", approvers, values: "every" }, { type: "publish", lock: true }] }) as never;
-    const wf = await saveWorkflow(owner, null, name, config([first, second]));
-    await setMetricWorkflow(owner, cell, wf);
-    await access(second, false);
-    const code = await ws.token(cell, submitter);
-    await submitValue({ source: "web_form", sender: code, text: "12" }, quiet);
-    const form = await submissionForm(code);
-    const period = form && "period" in form ? String(form.period) : "";
-    await onValue(cell, period, submitter);
-    const tasks = async () => (await db().from("actions").select("id, assignee_id").eq("metric_id", cell).eq("purpose", "approval").eq("status", "open").throwOnError()).data!;
-    const state = async () => (await db().from("period_states").select("state, approval_step, approval_action_id, approval_for").eq("metric_id", cell).eq("period_start", period).single().throwOnError()).data!;
-    await approve(ws.id, (await tasks())[0]!.id, first);
-    return { cell, first, second, submitter, access, code, period, tasks, state, rewrite: (a: string[]) => saveWorkflow(owner, wf, name, config(a)), done: () => setMetricWorkflow(owner, cell, null) };
-  }
-
-  it("skips no Approver when the list changed while it waited", async () => {
-    const h = await heldPartway("Changed list");
-    const newer = await ws.person("member");
-    await h.access(newer, true);
-    await h.rewrite([newer, h.first]);
-    await resumeCellApprovals(ws.id);
-    expect((await h.tasks()).map((t) => t.assignee_id)).toEqual([newer]);
-    expect(await h.state()).toMatchObject({ approval_step: 0 });
-    await h.done();
-  });
-
-  it("gives a newer value nothing of the round before it, and judges it under its own sender", async () => {
-    const h = await heldPartway("Newer value");
-    const other = await ws.person("member");
-    // Sent by another person, and not judged yet when access is given.
-    await submitValue({ source: "web_form", sender: await ws.token(h.cell, other), text: "99" }, quiet);
-    await h.access(h.second, true);
-    expect((await h.tasks()).map((t) => t.assignee_id)).toEqual([h.first]);
-    expect(await h.state()).toMatchObject({ state: "approval", approval_step: 0, approval_for: other });
-    await h.done();
-  });
-
-  it("asks someone who sent the value nothing about it, whatever their place in the list", async () => {
-    const h = await heldPartway("Own value");
-    // The one who approved now sends the value themselves: they may not count as an Approver of it.
-    await submitValue({ source: "web_form", sender: await ws.token(h.cell, h.first), text: "13" }, quiet);
-    await h.access(h.second, true);
-    expect((await h.tasks()).map((t) => t.assignee_id)).toEqual([h.second]);
-    expect(await h.state()).toMatchObject({ approval_for: h.first });
-    await h.done();
-  });
-
-  it("does not let a named Approver approve their own accepted Correction", async () => {
-    const item = "Item of Correction";
-    items.set(item, (await addItem(owner, { hierarchyId: hierarchy, version: (await getHierarchy(owner, hierarchy)).version, from: "2026-01", name: item, parentId: items.get("DACH") })).id);
-    const cell = await cellOf(item);
-    const [corrector, second, submitter] = [await ws.person("member"), await ws.person("member"), await ws.person("member")];
-    // Both see it while the Workflow is chosen; the second then loses access.
-    for (const personId of [corrector, second]) await giveItemAccess(owner, { itemId: items.get(item), personId });
-    const wf = await saveWorkflow(owner, null, "Corrected", { steps: [{ type: "approve", id: "approve-step-eeee", approvers: [corrector, second], values: "every" }, { type: "publish", lock: true }] } as never);
-    await setMetricWorkflow(owner, cell, wf);
-    await removeItemAccess(owner, { itemId: items.get(item), personId: second });
-    const code = await ws.token(cell, submitter);
-    await submitValue({ source: "web_form", sender: code, text: "12" }, quiet);
-    const form = await submissionForm(code);
-    const period = form && "period" in form ? String(form.period) : "";
-    await onValue(cell, period, submitter);
-    const tasks = async () => (await db().from("actions").select("assignee_id").eq("metric_id", cell).eq("purpose", "approval").eq("kind", "task").eq("status", "open").throwOnError()).data!.map((t) => t.assignee_id);
-    const state = async () => (await db().from("period_states").select("state, approval_for").eq("metric_id", cell).eq("period_start", period).single().throwOnError()).data!;
-    expect(await tasks()).toEqual([corrector]);
-    // The Approver proposes another figure, and the Metric Owner accepts it: it is now their own, and nobody else sees it.
-    const [action] = await insertSealed("actions", ws.id, [{ metric_id: cell, period_start: period, asker_id: owner.personId, assignee_id: corrector, question: "Is 12 right?", kind: "question" }], "id") as { id: number }[];
-    const [message] = await insertSealed("thread_messages", ws.id, [{ action_id: action!.id, author_id: corrector, body: "Correction: 13", correction_value: 13, correction_status: "proposed" }], "id") as { id: number }[];
-    await decideCorrection(owner, message!.id, true, { notifyDecision: async () => {}, afterValue: onValue });
-    expect(await tasks()).toEqual([]);
-    expect(await state()).toMatchObject({ state: "approval", approval_for: corrector });
-    await giveItemAccess(owner, { itemId: items.get(item), personId: second });
-    expect(await tasks()).toEqual([second]);
-    expect(await state()).toMatchObject({ approval_for: corrector });
-    await setMetricWorkflow(owner, cell, null);
-  });
-
-  it("writes a restarted round only for the recording it was judged on", async () => {
-    const h = await heldPartway("Race");
-    const recording = (await db().from("value_recordings").select("id").eq("metric_id", h.cell).eq("period_start", h.period).is("undone_at", null).order("id", { ascending: false }).limit(1).single().throwOnError()).data!.id as number;
-    const write = async (p: number) => (await db().rpc("set_period_state_if_latest", { p_metric: h.cell, p_period: h.period, p_undos: 0, p_recording: p, p_state: { state: "approval", approval_step: 1 } }).throwOnError()).data;
-    expect(await write(recording - 1)).toBe(false);
-    expect(await write(recording)).toBe(true);
-    // A newer value that needs no Approval takes neither the note nor the step of the held one along.
-    await setMetricWorkflow(owner, h.cell, await saveWorkflow(owner, null, "Only publish", { steps: [{ type: "publish", lock: true }] } as never));
-    await submitValue({ source: "web_form", sender: h.code, text: "14" }, quiet);
-    await onValue(h.cell, h.period, h.submitter);
-    const after = (await db().from("period_states").select("state, note, approval_step, approval_for").eq("metric_id", h.cell).eq("period_start", h.period).single().throwOnError()).data!;
-    expect(after).toMatchObject({ note: null, approval_step: null, approval_for: null });
-    expect(after.state).not.toBe("approval");
-    await h.done();
   });
 });
 

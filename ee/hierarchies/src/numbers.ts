@@ -15,7 +15,6 @@ import { scaleFromChoice } from "@ziffr/core/rating-scale";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 import { peopleIn } from "@ziffr/core/submissions";
 import { UNIT_POSITIONS } from "@ziffr/core/units";
-import { resumeCellApprovals } from "@ziffr/core/workflow-engine";
 import { NOT_FOUND, assertAdmin, record } from "./hierarchies";
 import { HIERARCHY_LIMITS, hierarchyName } from "./tree";
 
@@ -193,8 +192,6 @@ export async function giveItemAccess(actor: Actor, input: { itemId: unknown; per
   if (error?.code === "23505") return;
   if (error) throw error;
   await record(actor, "hierarchy.access_given", { hierarchy: item.hierarchyId, item: item.id, ..."user_id" in who ? { person: who.user_id } : { group: who.group_id } });
-  // A value that waited because no Approver saw its number: theirs to decide now. The access stands either way.
-  await resumeCellApprovals(actor.workspaceId).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
 }
 
 /** Takes access on an item away again. Access given on an item above still covers it. Owners and Admins only. */

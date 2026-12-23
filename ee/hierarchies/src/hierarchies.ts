@@ -12,7 +12,6 @@ import { otherNameKey } from "@ziffr/core/other-names";
 import { createMissingCells } from "@ziffr/core/hierarchy-cells";
 import { openRows, sealRow } from "@ziffr/core/sealed-columns";
 import { peopleIn } from "@ziffr/core/submissions";
-import { resumeCellApprovals } from "@ziffr/core/workflow-engine";
 import { personBlockedIn } from "@ziffr/core/user-block";
 import { HIERARCHY_FULL, HIERARCHY_LIMITS, hierarchyName, monthBefore, monthOf, placesFrom, placesIn, placesUntil, treeProblem, type Place } from "./tree";
 import { readTreeFile } from "./tree-file";
@@ -252,8 +251,6 @@ export async function moveItem(actor: Actor, input: { hierarchyId: unknown; vers
   if (!placesIn(own, from).length) throw new Refused("That item is not in the Hierarchy in that month.");
   await apply(actor, h, [], itemId, placesFrom(own, itemId, parentIn(h, input.parentId), from), nameOf);
   await record(actor, "hierarchy.item_moved", { hierarchy: h.id, item: itemId, from });
-  // Access moves with the item, so an Approver may see a waiting value now.
-  await resumeCellApprovals(actor.workspaceId).catch((e) => console.error("Held values could not be asked again:", e instanceof Error ? e.message : e));
 }
 
 /** Takes an item out of the Hierarchy from a month on. Earlier months keep it. Items below it must go first. */
