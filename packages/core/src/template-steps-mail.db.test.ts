@@ -45,6 +45,21 @@ describe("emailing the steps of a template", () => {
     expect(m.text).toContain(`${SITE}/connectors/coming-in/feeds`);
     expect(m.text + (m.html ?? "")).not.toMatch(/zk_|Bearer [A-Za-z0-9]{8}/);
     expect(m.text).not.toMatch(/\*\*|`/);
+    // The last step is Check my setup with a link on this Installation's own address and this Feed's own id, written out in full.
+    expect(m.text).toContain(`${SITE}/connectors/coming-in/feeds?check=${s.feedId}`);
+    expect(m.text).toContain("Check my setup");
+    expect(m.text).not.toMatch(/\{[a-zA-Z]+\}/);
+  });
+
+  it("names the credential slot from the Feed's name and never builds the link from the browser", async () => {
+    const s = await setup(); const o = outbox();
+    await mailTemplateSteps(s.actor, SITE, { ...s.input, tool: "n8n", template: "zoho-forecast" }, o.transport);
+    expect(o.sent[0].text).toContain("Ziffr Feed Key: HR sheet");
+    // A Feed id from the browser that is not this Workspace's Feed gives no mail, so no link to anyone else's Feed.
+    const other = await setup();
+    await expect(mailTemplateSteps(s.actor, SITE, { ...s.input, feedId: other.feedId }, o.transport)).rejects.toThrow(Forbidden);
+    await expect(mailTemplateSteps(s.actor, SITE, { ...s.input, feedId: `${s.feedId}&x=https://evil.example` }, o.transport)).rejects.toThrow();
+    expect(o.sent).toHaveLength(1);
   });
 
   it("never turns a Feed's name into a link", async () => {
