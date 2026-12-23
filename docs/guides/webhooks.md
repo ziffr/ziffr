@@ -30,9 +30,17 @@ Each Webhook chooses its events; none by default.
 | `action.done` | A Task is done or a Question is closed, for whatever reason (`data.reason`). | [action-done.json](../automations/fixtures/action-done.json) |
 | `value.recorded` | A value counted for a Metric, after Approval where one is needed. Never for an Import or a Derived Metric. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
 | `value.unusual` | A value waits for Approval because it is an Unusual Value. It carries no value. | [value-unusual.json](../automations/fixtures/value-unusual.json) |
+| `export.ready` | A run of a [Scheduled Export](scheduled-exports.md) is written, and sent to the storage where one is set. Only the Webhook chosen on that export. | [export-ready.json](../automations/fixtures/export-ready.json) |
+| `export.failed` | A run could not be written or could not be sent to the storage. Only the Webhook chosen on that export. | [export-failed.json](../automations/fixtures/export-failed.json) |
 | `ping` | The **Send test event** button. No `workspace`; `data.webhook.name` only. | [ping.json](../automations/fixtures/ping.json) |
 
 An Action is a Task or a Question, so there are no separate question events: read `data.kind`.
+
+### Export events
+
+They carry ids, counts, sizes and an address, never a value, a name or the storage. `data.export.id` is the Scheduled Export and `data.run` the run's number. `export.ready` adds `rows`, `metrics`, `left_out`, `files` (how many), `size_bytes` and `api_url`, the [API](api.md#scheduled-exports) address that lists this run and any after it; `export.failed` has `api_url` only beside the two. A program needs an Access Key with `exports:read` for that export to fetch. There is an [n8n workflow](../automations/exports.md) for it.
+
+The Webhook must have the event ticked **and** be chosen on the Scheduled Export. A Personal Webhook never gets these events.
 
 ### Action events
 

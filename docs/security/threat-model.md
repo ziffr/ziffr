@@ -674,6 +674,11 @@ A cell is shared no other way: a Token takes a value but gives no sight of it (t
    - **Pushing the Allowance.** Blocked people are not counted in the People or Guest Allowance, so unblocking is refused, with nobody removed, when there is no room.
    - **Looking away.** The block reads no Metric, value or name of one; the Owners' notice gives only a count of the Metrics the person owns. What the person made stays where it is, and nothing is handed over.
    - **Accepted.** A blocked person's keys and Personal Webhooks stop at once and resume on unblock; nothing is revoked.
+38. **Scheduled Exports (spec 0132, #3514).** Values leave Ziffr on a schedule, to a program or a storage an Owner or Admin names. The danger is that a standing export carries more than it should, or keeps running where nobody looks.
+   - **What a run holds** is read through the core as a Member of the Workspace with no extra access; only Owners and Admins set one up, never an Access Key, never the demo.
+   - **Fetching** needs an Access Key with `exports:read` for that one export. Files are sealed at rest, kept for a limited time, and there is no public link.
+   - **Storage** login is sealed, never read back, logged or sent in a message; addresses go through the outbound guard and an SFTP host key is pinned. Ziffr's own cloud credentials are never used.
+   - **Webhook events** (`export.ready`, `export.failed`) carry ids, counts, sizes and the API address: no value, no name, no destination. They go only to the Workspace Webhook chosen on that export, never to a Personal Webhook. The n8n template builds the address it sends the key to from its own settings, not from the message.
 
 
 - **Breakdown parents (spec 0041, ticket 12).** A refusal never words anything about rows already stored (one generic answer for every sender); the words a sender gets are made of the rows it sent. **Accepted:** under the rule that adds values up, whether a value is refused or recorded still tells a sender who probes which rows (or how many, or how deep) are already there, one write per probe, as the rule's own answers (rejected duplicate, added) always told. The database guard and the core hold the same limits; a parent is named by label, never by id, so no id of another Breakdown or Workspace is ever accepted from a browser or a program.
