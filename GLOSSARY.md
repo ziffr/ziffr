@@ -760,6 +760,10 @@ _Avoid_: Environment, tier, instance
 Moving what changed in the set-up of one Workspace (Metric Descriptions, Workflows, dashboards, decks, templates, Themes) into another Workspace of the same Organisation, after a preview. It never moves values, people, secrets or anything that sends. Not a **Move**, which goes between Installations.
 _Avoid_: Deployment, release, sync, transport, publish
 
+**Pair** (promotion):
+Two parts, one in each of two Workspaces, that a person has confirmed are the same one (they then share a **Lineage id**). A preview proposes pairs by kind and name; nothing is paired on the name alone, and a pair can be undone.
+_Avoid_: Mapping, link, match
+
 **Hold what goes out**:
 A Workspace setting that keeps everything the Workspace would send out from being sent, so that it can be tried without reaching anyone.
 _Avoid_: Sandbox mode, mute, test mode
