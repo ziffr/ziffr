@@ -916,6 +916,7 @@ async function publishDecided(ctx: Ctx, actionId: number, note?: string): Promis
 async function openSelfCheck(ws: string, actionId: number, by: string) {
   const { data: a } = await db().from("actions").select("*").eq("id", actionId).eq("workspace_id", ws).maybeSingle();
   if (!a || a.purpose !== "self_check" || a.assignee_id !== by || a.status !== "open") throw new Error("This check is not yours, or it is done.");
+  await assertStillSeesCell(ws, a.metric_id, by);
   const state = await getState(a.metric_id, a.period_start);
   const ctx = await metricCtx(a.metric_id, a.period_start);
   if (!ctx || state?.state !== "approval" || state.approval_action_id !== actionId || state.approval_for !== by) throw new Error("This value is not waiting for this check.");

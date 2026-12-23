@@ -110,6 +110,13 @@ export const namesForecastFigure = (question: string | null): boolean => Boolean
 export const forecastApprovalThreads = (role: string | undefined, actions: readonly Pick<Action, "id" | "purpose" | "question">[]): Set<number> =>
   new Set(role === "guest" ? actions.filter((a) => a.purpose === "approval" && namesForecastFigure(a.question)).map((a) => a.id) : []);
 
+/** Ziffr's question as someone who may not be shown the figure reads it: an Approval's and a Self-check's state it (spec 0131). */
+export const questionWithoutFigure = (purpose: unknown, question: string): string =>
+  purpose === "approval" ? "A value to approve." : purpose === "self_check" ? "A value to check." : question;
+
+/** What someone who does not see a Hierarchy cell reads in place of another's Correction, whose words state figures too. */
+export const HIDDEN_CORRECTION = "A correction was proposed.";
+
 /** Ziffr's own question of an Approval or Self-check states a figure, so it is said without it to whoever may not have it:
  * a Guest while the period waits for approval or is rejected (spec 0107; their own Self-check keeps it, since they are
  * asked to confirm that value; a held forecast's Approval always), and anyone who does not see the Hierarchy cell it is about (spec 0131). */
@@ -122,7 +129,7 @@ export async function withoutHeldFigures<T extends Pick<Action, "metric_id" | "p
   const blind = new Set(cells.filter((m) => !seen.has(m.id)).map((m) => m.id));
   const guestStated = (a: T) => role === "guest" && decides(a) && (a.purpose === "approval" || a.assignee_id !== viewer);
   const held = new Map(await Promise.all([...new Set(actions.filter(guestStated).map((a) => a.metric_id!))].map(async (id) => [id, await heldPeriods(ws, id)] as const)));
-  return actions.map((a) => (decides(a) && (blind.has(a.metric_id!) || (guestStated(a) && (held.get(a.metric_id!)!.has(a.period_start) || namesForecastFigure(a.question)))) ? { ...a, question: a.purpose === "approval" ? "A value to approve." : "A value to check." } : a));
+  return actions.map((a) => (decides(a) && (blind.has(a.metric_id!) || (guestStated(a) && (held.get(a.metric_id!)!.has(a.period_start) || namesForecastFigure(a.question)))) ? { ...a, question: questionWithoutFigure(a.purpose, a.question) } : a));
 }
 
 /** The Actions this viewer may read. */
