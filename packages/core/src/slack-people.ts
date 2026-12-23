@@ -210,6 +210,7 @@ export async function linkSlackByCode(bot: SlackBot, slackUserId: string, text: 
     // Told from a Workspace of their own: they need not be a member of the one the code was made in.
     const from = await workspaceToTellLoser(ws, lost, bot.teamId, slackUserId);
     if (from) await tellDisconnected({ workspaceId: from, personId: lost, service: "slack", accountId: `${bot.teamId}:${slackUserId}` });
+    else console.error("Slack: a person who lost an account link could not be told: no Workspace to tell them from");
   }
   const { data: w } = await db().from("workspaces").select("name").eq("id", ws).maybeSingle();
   return w?.name ?? "Ziffr";

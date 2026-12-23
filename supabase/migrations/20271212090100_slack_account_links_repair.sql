@@ -13,6 +13,9 @@ select organisation_id, person_id, team_id, slack_user_id, matched_by, email, li
     where exists (select 1 from slack_installations i where i.organisation_id = w.organisation_id and i.team_id = l.team_id and i.revoked_at is null)
       and exists (select 1 from memberships m where m.workspace_id = l.workspace_id and m.user_id = l.person_id)
       and (l.matched_by = 'code' or not slack_stopped(l.workspace_id, l.person_id))
+      -- A match by address counts for nothing where the person already has an account link made with a code.
+      and (l.matched_by = 'code' or not exists (select 1 from slack_account_links a
+             where a.organisation_id = w.organisation_id and a.team_id = l.team_id and a.person_id = l.person_id and a.matched_by = 'code'))
     -- A code the person sent comes before a match by address, then the newest.
     order by w.organisation_id, l.team_id, l.person_id, (l.matched_by = 'code') desc, l.linked_at desc
   ) per_person
@@ -30,12 +33,14 @@ delete from slack_account_links a using organisations o
                 where w.organisation_id = a.organisation_id and e.kind = 'slack.account_disconnected'
                   and e.object_type = 'person' and e.object_id = a.person_id and e.at > a.linked_at);
 
--- A live link newer than the stored account link wins, over the person's own old one or another holder of that Slack
--- user; a match by address never takes the place of a link made with a code.
+-- A live link made with a code replaces a stored match by address, whatever the dates. Otherwise the newer of the two
+-- wins, over the person's own old one or another holder of that Slack user; a match by address never takes the place of
+-- a link made with a code.
 delete from slack_account_links a using slack_account_links_live l
-  where a.organisation_id = l.organisation_id and a.team_id = l.team_id and a.linked_at < l.linked_at
-    and (l.matched_by = 'code' or a.matched_by = 'email')
-    and ((a.person_id = l.person_id and a.slack_user_id <> l.slack_user_id) or (a.person_id <> l.person_id and a.slack_user_id = l.slack_user_id));
+  where a.organisation_id = l.organisation_id and a.team_id = l.team_id
+    and ((l.matched_by = 'code' and a.matched_by = 'email')
+      or (a.linked_at < l.linked_at and (l.matched_by = 'code' or a.matched_by = 'email')))
+    and (a.person_id = l.person_id or a.slack_user_id = l.slack_user_id);
 
 insert into slack_account_links (organisation_id, person_id, team_id, slack_user_id, matched_by, email, linked_at)
 select organisation_id, person_id, team_id, slack_user_id, matched_by, email, linked_at from slack_account_links_live

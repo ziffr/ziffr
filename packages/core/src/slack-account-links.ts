@@ -16,12 +16,16 @@ async function organisationOf(workspaceId: string): Promise<string | null> {
 /** Writes the account link for a link just kept in a Workspace (keep_slack_account_link: nothing when that link has
  * been disconnected meanwhile). A code the person sent outweighs any match by address and, being the newer proof, an
  * older code of someone else; a match by address takes nothing from anyone and never replaces the person's own code
- * link. Returns the person who lost the Slack user, if anyone did. */
+ * link. A code is tried once more where another connection got in the way. Returns the person who lost the Slack user,
+ * if anyone did. */
 export async function keepSlackAccountLink(
   workspaceId: string,
   link: { personId: string; teamId: string; slackUserId: string; matchedBy: "email" | "code"; email: string | null },
 ): Promise<string | null> {
-  const { data, error } = await db().rpc("keep_slack_account_link", { p_workspace: workspaceId, p_person: link.personId, p_team: link.teamId, p_slack_user: link.slackUserId, p_matched_by: link.matchedBy, p_email: link.email });
+  const keep = () => db().rpc("keep_slack_account_link", { p_workspace: workspaceId, p_person: link.personId, p_team: link.teamId, p_slack_user: link.slackUserId, p_matched_by: link.matchedBy, p_email: link.email });
+  let { data, error } = await keep();
+  // A deadlock or the same Slack user taken at the same moment: the second try runs after the other one is done.
+  if (link.matchedBy === "code" && (error?.code === "40P01" || error?.code === "23505")) ({ data, error } = await keep());
   // Someone else holds that Slack user, or the person stopped matches by address: the account link stays as it is.
   if (error && !(link.matchedBy === "email" && (error.code === "23505" || error.code === STOPPED))) throw new Error("The Slack account link could not be kept.");
   return (data as string | null | undefined) ?? null;

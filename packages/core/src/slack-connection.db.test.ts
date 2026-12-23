@@ -234,6 +234,23 @@ describe("connecting Slack", () => {
 });
 
 describe("reconnecting Slack", () => {
+  it("keeps the account links of another Workspace that holds the team this one disconnected", async () => {
+    // Self-hosted: both Workspaces are in the Installation's one implicit Organisation.
+    const a = await workspace(); cleanups.push(a.cleanup);
+    const sara = await a.person("owner");
+    expect(await connect(a.actor(sara))).toBe("connected");
+    const teamId = slack.install.team.id;
+    await disconnectSlack(a.actor(sara));
+    const b = await workspace(); cleanups.push(b.cleanup);
+    const olga = await b.person("owner");
+    expect(await finishSlackInstall(b.actor(olga), { code: "code-1234567890", state: stateOf(await startSlackInstall(b.actor(olga))) })).toBe("connected");
+    const organisationId = await organisationIdOf(b.id);
+    await db().from("slack_account_links").insert({ organisation_id: organisationId, person_id: olga, team_id: teamId, slack_user_id: "U0000OLGA", matched_by: "code" });
+    expect(await connect(a.actor(sara))).toBe("connected");
+    const { data } = await db().from("slack_account_links").select("person_id").eq("organisation_id", organisationId).eq("team_id", teamId);
+    expect(data).toEqual([{ person_id: olga }]);
+  });
+
   it("revokes the old bot token when another Slack workspace is connected, and not when the same one is", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const sara = await w.person("owner");
