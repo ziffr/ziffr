@@ -4,7 +4,6 @@
 // "Ask again" sends no new kind of message: it is the Workflow's reminder (deliverPrompt with reminder), and the people to ask are worked out here, never taken from the browser.
 // The widget is never carried by a View Link (namesPeople), and a Snapshot or deck draws only a count (overdue-board-rules.ts frozenCount).
 import { Forbidden, type Actor } from "./actor";
-import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { yearStartOf } from "./fiscal-year";
 import { listable } from "./hidden-filter";
