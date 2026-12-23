@@ -281,6 +281,11 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `feeds:write` | Create, rename and delete Feeds | programs' Access Keys only | no |
 | `workflows:run` | Run Workflows now | programs' Access Keys only | no |
 | `exports:read` | Fetch a Scheduled Export | programs' Access Keys only | no |
+| `workspaces:create` | Create Workspaces | keys and assistants | no |
+| `people:invite` | Invite people | keys and assistants | no |
+| `shares:confirm` | Share after my yes | keys and assistants | no |
+| `figures:send` | Send figures after my yes | keys and assistants | no |
+| `addresses:new` | Send to new addresses after my yes | keys and assistants | no |
 <!-- /generated:scopes -->
 
 ## Refusal codes

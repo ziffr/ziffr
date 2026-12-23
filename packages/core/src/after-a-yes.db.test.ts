@@ -1,6 +1,6 @@
 // Acting after a yes against the database, with the switch on (spec 0134, ticket #3598; GLOSSARY: Assistants act after a
 // yes): who may be given each permission, the Workspace setting and the check the later tools call.
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("./after-a-yes-switch", () => ({ AFTER_A_YES_OFFERED: true }));
 
@@ -20,6 +20,12 @@ beforeAll(async () => {
   if (error || !data) throw new Error(error?.message);
   owner = { personId: "00000000-0000-0000-0000-000000000001", workspaceId: data.id, role: "owner" };
   member = { ...owner, role: "member" };
+});
+
+afterAll(async () => {
+  // Left behind, the Workspace would stop the demo's guard tests from running.
+  const { error } = await db().from("workspaces").delete().eq("id", owner.workspaceId);
+  if (error) throw new Error(error.message);
 });
 
 describe("the permissions, offered", () => {
