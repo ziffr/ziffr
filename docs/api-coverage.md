@@ -297,6 +297,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `rewriteCells` (hierarchy-cells.ts): renames and re-units the cells inside changing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `archiveCells` (hierarchy-cells.ts): archives the cells inside removing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `restoreCells` (hierarchy-cells.ts): brings back the cells inside bringing back a removed number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
+- `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 
 ## app-only: a person's own settings and channels
 
@@ -815,6 +816,8 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `auditMany` (audit-log.ts): writes the Audit Log lines of one change made to many things at once; only the core calls it
+- `auditSubmitters` (metrics.ts): writes the Audit Log lines of Submitters added or removed; only the core calls it
 - `installationHealth` (installation-health.ts): the Installation panel's Health tab, and the job `jobs/replies` reads the Mailbox's state on its schedule; no program calls it
 - `demoAsRecords` (workspace-export.ts): the demo read inside the core to fill a Practice Workspace; refuses every other Workspace
 - `namesOfSubmittedMetrics` (submitted-names.ts): the names of the Metrics a person submits to, for matching what they write (spec 0077, #1545), as capture and remembered choices do

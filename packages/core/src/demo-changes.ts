@@ -604,6 +604,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "hierarchy-actions:dropNumber",
     "hierarchy-actions:bringBackNumber",
     "hierarchy-actions:changeItemAccess",
+    "hierarchy-actions:previewSubmitters",
+    "hierarchy-actions:changeSubmitters",
     "hierarchy-remind-actions:remindCell",
     "hierarchy-values-actions:previewValues",
     "hierarchy-values-actions:recordValues",
