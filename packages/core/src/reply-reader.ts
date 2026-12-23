@@ -386,7 +386,8 @@ const LABELLED_NOTE = /(?<=\p{N}[^\p{L}\p{N}]{0,8}[.,;!()\-–—] ?)(?:note|not
 function valueAt(lines: Line[], at: number, figure: number, r: Reader, head: string): ReplyValue | Unread {
   const f = r.ctx.figures[figure];
   const units = unitsOf([f]);
-  const inline = LABELLED_NOTE.exec(head)?.[1];
+  const labelledNote = LABELLED_NOTE.exec(head);
+  const inline = labelledNote?.[1];
   const value = (x: Omit<ReplyValue, "figure" | "note">, under: string[]): ReplyValue => ({ figure, ...x, ...noteBeside(under, r, inline) });
   const rows = breakdownAt(lines, at, r, units);
   if (rows) {
@@ -395,7 +396,9 @@ function valueAt(lines: Line[], at: number, figure: number, r: Reader, head: str
     return value({ value: rows.value, period, named: null, answer: rows.answer, rows: rows.rows }, rows.after);
   }
   // Everything down to the value line is read as today, so period words on it or above it name the period.
-  const answer = [...lines.slice(0, at).map((l) => l.text), head].join("\n");
+  // A note said on the value line is cut off: `answer` is kept in the intake log, which never holds a note's words.
+  const said = labelledNote ? head.slice(0, labelledNote.index).trimEnd() : head;
+  const answer = [...lines.slice(0, at).map((l) => l.text), said].join("\n");
   const reading = r.answerFor(f, answer);
   if (!reading.ok) return reading;
   const second = secondNumber(lines[at], lines.slice(at + 1), r, units);

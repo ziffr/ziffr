@@ -81,6 +81,15 @@ describe("the first reply", () => {
     expect(JSON.stringify(log)).not.toContain("slipped");
   });
 
+  it("keeps a note said on the value line out of the intake log too", async () => {
+    const s = await setup();
+    expect((await s.reply("45. Note: three deals slipped")).outcome).toBe("recorded");
+    expect(await s.values()).toEqual([45]);
+    expect(await s.notes()).toEqual(["three deals slipped"]);
+    const log = await opened("intake_log", s.w.id, await rowsOf("intake_log", { workspace_id: s.w.id }));
+    expect(JSON.stringify(log)).not.toContain("slipped");
+  });
+
   it("takes words alone as no note, as before, and a number refused saves none", async () => {
     const s = await setup("reject");
     expect(await s.reply("Next week, sorry")).toMatchObject({ outcome: "refused", said: expect.stringContaining("find a number in your reply") });
