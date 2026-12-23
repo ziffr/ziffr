@@ -13,7 +13,7 @@ _Avoid_: Number, KPI, measure, series
 **Hierarchy**: A named tree of Hierarchy Items, such as a sales organisation by region or a product range, that changes from a month on while earlier months keep their place (spec 0131). It knows nothing about what is counted. Until access on items exists, only Owners and Admins see or change it. A Business feature.
 _Avoid_: tree (as the name of the object), org chart, taxonomy, dimension
 
-**Hierarchy Item**: One entry of a Hierarchy, with a name, one Owner and, in any month, at most one parent item. It is added, moved or ended from a month on.
+**Hierarchy Item**: One entry of a Hierarchy, with a name, one Owner (its lead when it has items below) and, in any month, at most one parent item. It is added, moved or ended from a month on.
 _Avoid_: node, level, branch, child
 
 **Hierarchy Number**: A number attached to a Hierarchy (at most 10), with its unit, period and rule: added up from the items below, or each item's own value only. An added-up number also says, from a period on, which figure the level above adds up: what is below (default), or each item's own figure where given (stored beside the added-up one, never in its place).

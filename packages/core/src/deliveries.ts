@@ -4,6 +4,7 @@
 // slack-send.ts); WhatsApp ones once it connects its own number (whatsapp-send.ts); tickets are still simulated.
 import { HIDDEN_CORRECTION, questionWithoutFigure } from "./access";
 import { cellValueHidden } from "./cell-sight";
+import { belowOfCell } from "./hierarchy-lead-hook";
 import { getOrdinaryMetrics } from "./workspace-data";
 import { CHECK_IN_QUESTION, scaleOf, stepsInWords } from "./rating-scale";
 import type { Actor } from "./actor";
@@ -309,7 +310,8 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // so nobody is told a request is on its way.
   const stops = (await stoppedWays(metric.workspace_id, [person.id])).get(person.id);
   const stopped: PromptOutcome = { connector: routes[0].via, chosen: routes[0].chosen, state: "failed", stopped: true };
-  if (input.into) {
+  // A question with a sum below it goes by itself: a Combined Prompt's words are stored, and the sum never is.
+  if (input.into && !(await belowOfCell({ workspaceId: metric.workspace_id, metricId: metric.id, period }))) {
     input.into(asking);
     const open = routes.find((r) => !stops?.has(r.via));
     return open ? { connector: open.via, chosen: open.chosen, state: "queued" } : stopped;

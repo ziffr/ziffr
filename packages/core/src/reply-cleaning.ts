@@ -10,7 +10,7 @@ const INVISIBLE = /[\u200b\u200e\u200f\u2060\ufeff]/g;
 /** Direction overrides and isolates: next to a digit they make a sender see another number than the one the text holds ("\u202e21" shows as 12). */
 const DIRECTION = /[\u202a-\u202e\u2066-\u2069]/;
 /** Ziffr's own words that a reply never holds: a Prompt, a refusal, a reply address. Text below a quote that has them is the quote, not a reply. */
-const OWN_WORDS = /for example 12\.5|What was .{1,200} for |Reply with just the number|reply\+[A-Za-z0-9_-]{32}/i;
+const OWN_WORDS = /for example 12\.5|What was .{1,200} for |Reply with just the number|what is below adds up to|nothing is in from below yet|reply\+[A-Za-z0-9_-]{32}/i;
 
 /** Whether a line opens a signature or says where the quoted message begins. */
 function endsTheReply(line: string, next: string[]): boolean {

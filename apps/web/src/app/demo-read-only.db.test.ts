@@ -498,6 +498,7 @@ const CASES: Record<string, Case> = {
   "hierarchy-values-actions:previewValues": { blocked: () => [{ hierarchyId: "x", file: "Item,Number,Period,Value" }] },
   "hierarchy-values-actions:recordValues": { blocked: () => [{ hierarchyId: "x", file: "Item,Number,Period,Value", expected: {} }] },
   "hierarchy-values-actions:templateFile": { blocked: () => ["x"] },
+  "hierarchy-actions:changeTellLeads": { blocked: () => [{ hierarchyId: "x", numberId: "x", on: true }] },
   "hierarchy-actions:changeItemAccess": { blocked: () => [{ hierarchyId: "x", itemId: "x", personId: "x" }] },
   "hierarchy-remind-actions:remindCell": { blocked: () => [{ itemId: "x", numberId: "x", period: "2026-01-01" }] },
   "series-actions:handOverMetricTo": { blocked: (i) => [i.ownMetric, "t-nobody"] },

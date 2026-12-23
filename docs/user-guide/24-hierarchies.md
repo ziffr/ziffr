@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts, ee/hierarchies/src/value-file.ts, ee/hierarchies/src/sums.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
+<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts, ee/hierarchies/src/value-file.ts, ee/hierarchies/src/sums.ts, ee/hierarchies/src/lead.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
@@ -97,6 +97,17 @@ While figures are still missing, press the count, such as **231 of 250**. The li
 ## Read it from a program or an assistant
 
 An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr does the same with `list_hierarchies` and `get_hierarchy_item`.
+
+## Ask a lead for their number
+
+The owner of an item with items below it is its lead. When their own figure of an added-up number is asked by a Workflow, the question says what is below, such as **DACH, March 2026: what is below adds up to €1.11m (3 of 3 in).** They answer as they answer any question, and only their answer is recorded. Ziffr never fills in the sum as their figure.
+
+- The question goes out when everything below is in, or on the Due Date at the latest, then with the count of what is still missing.
+- The sum is worked out for the person at the moment the message is sent, by email, Slack, Teams, Telegram or WhatsApp. Someone who may not see every figure in it is asked without it. The Outbox shows the question without the sum.
+- A question with a sum is sent by itself, not gathered with others into one message.
+- A WhatsApp message outside the 24-hour chat uses an approved template, which has no room for the sum.
+
+To also tell each lead when everything below their item is in, tick **Tell each lead when everything below their item is in** next to an added-up number in the **Numbers** card. Each lead gets one message per item and period, without any figure, with a link to the item. It covers the current period and the one before.
 
 ## Let people see part of it
 
