@@ -53,6 +53,13 @@ export const it: AnswerWords = {
       greetings: ["ciao", "salve", "buongiorno", "buonasera", "caro", "cara", "gentile"],
       closings: ["cordiali saluti", "distinti saluti", "saluti", "un saluto", "a presto", "grazie", "grazie mille"],
       sentFrom: ["inviato da …", "inviato dal mio …"],
+      filler: ["circa", "intorno a", "ora", "in totale", "totale", "grazie", "ok"],
+      gives: ["sono", "è", "siamo a", "dice", "abbiamo"],
+      is: ["è", "sono", "era"],
+      subject: ["il", "la", "nostro", "numero", "valore", "totale", "cifra"],
+      but: ["ma", "però"],
+      negation: ["non", "mai", "nessuno", "se"],
+      beforePeriod: ["in", "per", "di", "a"],
     },
   },
 };

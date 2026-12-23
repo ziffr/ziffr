@@ -13,14 +13,14 @@
 // the address instead of a Delivery: replacing or removing the address ends it.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import { parseReply } from "./connectors/index";
+import { correctionHelp, parseReply } from "./connectors/index";
 import { deliverNotice, refFor } from "./deliveries";
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { takeCaptureTurn } from "./capture-limit";
 import { takeCapture } from "./mail-capture-take";
 import { isPracticeOrShowcase } from "./practice";
 import { personBlockedIn } from "./user-block";
-import { quickAddOf } from "./workspace-settings";
+import { numberStyleOf, quickAddOf } from "./workspace-settings";
 import { addressIn } from "./mail";
 import { recordAudit } from "./audit-log";
 import { asksForValues, REPLY_DAYS, routeReply, type RepliedDelivery } from "./reply-routing";
@@ -120,7 +120,7 @@ export async function holdReply(d: RepliedDelivery, reply: string, address: stri
     }
     kind = "value";
   } else if (d.action_id) {
-    const { body, correction } = parseReply(text);
+    const { body, correction } = parseReply(text, await numberStyleOf(d.workspace_id));
     if (!body && correction === null) return "empty";
     kind = "reply";
   } else {
@@ -248,7 +248,7 @@ export async function heldReplyView(token: string): Promise<HeldReplyView | null
   const f = await find(token);
   if (!f) return null;
   if (f.kind === "capture") return { kind: "capture", text: f.text, effect: "Ziffr reads these words as a value you send. It records one only where you may submit it and where the Metric and the period are clear, and tells you here what it did." };
-  const { body, correction } = parseReply(f.text);
+  const { body, correction, unclear } = parseReply(f.text, await numberStyleOf(f.d.workspace_id));
   if (f.kind === "value") {
     if (!asksForValues(f.d)) return null;
     const would = await lookAt(f.d, f.text, f.address);
@@ -257,7 +257,7 @@ export async function heldReplyView(token: string): Promise<HeldReplyView | null
     return { kind: "value", text: f.text, effect: would.text || "Nothing would change.", ...(would.offer ? { offer: would.offer } : {}), ...(notes ? { notes, ...(notes.some((n) => n.asks) ? { question: NOTE_FIELD_QUESTION } : {}) } : {}) };
   }
   // The whole text as it will be taken, and the Correction's number in words, so nothing taken is hidden from the person.
-  return { kind: "reply", text: f.text, effect: correction === null ? `Posted as your reply in the Thread of ${refFor(f.d.action_id!)}.` : `${body ? "Posted as your reply, and proposes" : "Proposes"} a Correction to ${correction} in the Thread of ${refFor(f.d.action_id!)}.` };
+  return { kind: "reply", text: f.text, effect: correction === null ? `Posted as your reply in the Thread of ${refFor(f.d.action_id!)}.${unclear ? ` ${correctionHelp(unclear)}` : ""}` : `${body ? "Posted as your reply, and proposes" : "Proposes"} a Correction to ${correction} in the Thread of ${refFor(f.d.action_id!)}.` };
 }
 
 /** Confirms a held reply: it is claimed first (deleted, so a second use finds nothing), then taken the way a reply
