@@ -142,6 +142,10 @@ describe("the default Due Date of a new Workflow", () => {
     expect(defaultDueWorkingDays(on(2), "month")).toBe(6);
     expect(defaultDueWorkingDays(undefined, "day")).toBe(2);
   });
+  it("counts an every-n-days schedule from its own start, and gives none for a schedule that never asks", () => {
+    expect(defaultDueWorkingDays({ hour: 13, days: { kind: "every_n_days", n: 3, from: "2026-01-05" } }, "week")).toBeGreaterThan(0);
+    expect(defaultDueWorkingDays({ hour: 13, days: { kind: "chosen_weekdays", days: [] } }, "week")).toBe(0);
+  });
   it("never puts a Due Date before the ask, for each of the coming weeks", () => {
     for (let day = 1; day <= 7; day++) {
       const n = defaultDueWorkingDays(on(day), "week");
