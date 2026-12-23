@@ -298,6 +298,25 @@ export async function deleteForecasts(ws: string, metricId: number, upTo?: strin
   if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
 }
 
+/** Deletes the forecasts of periods that begin before `cutoff` and that `ended` says are over, with their Approval tasks
+ * (the Retention job's own pass). Returns how many went. */
+export async function deleteEndedForecasts(ws: string, metricId: number, cutoff: string, ended: (period: string) => boolean): Promise<number> {
+  const rows: { id: string; period_start: string; approval_action_id: number | null }[] = [];
+  for (let at = 0; ; at += PAGE) {
+    const { data, error } = await db().from("forecasts").select("id, period_start, approval_action_id").eq("workspace_id", ws).eq("metric_id", metricId).lt("period_start", cutoff).order("seq").range(at, at + PAGE - 1);
+    if (error) throw new Error(UNREAD);
+    rows.push(...((data ?? []) as typeof rows));
+    if ((data?.length ?? 0) < PAGE) break;
+  }
+  const gone = rows.filter((r) => ended(String(r.period_start)));
+  for (const r of gone) if (r.approval_action_id !== null) await closeTask(ws, Number(r.approval_action_id));
+  for (let at = 0; at < gone.length; at += 200) {
+    const { error } = await db().from("forecasts").delete().eq("workspace_id", ws).eq("metric_id", metricId).in("id", gone.slice(at, at + 200).map((r) => r.id));
+    if (error) throw new Error("The forecasts could not be deleted. Try again in a moment.");
+  }
+  return gone.length;
+}
+
 /** Writes a forecast a Workspace export carried: no person of the old Workspace, only the name they had there. A held one
  * stays held, and the nightly pass asks about it. */
 export async function importForecast(ws: string, metricId: number, period: string, value: number, more: { submittedByName?: string; createdAt?: string; breakdown?: BreakdownInput[]; note?: string; held?: boolean; approved?: boolean }): Promise<void> {

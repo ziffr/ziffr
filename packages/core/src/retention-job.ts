@@ -11,7 +11,7 @@
 //  - touch a period open work holds back, the demo, a Metric without a cap, or run twice for a day: the day is claimed in
 //    retention_runs before work starts, and a run that stopped is taken over once its lease has run out.
 // It acts for no person (the route is the job secret's); everything it reads is of the Workspace the Metric belongs to.
-import { deleteForecasts } from "./forecast-values";
+import { deleteEndedForecasts, deleteForecasts } from "./forecast-values";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { recordAudit } from "./audit-log";
@@ -57,8 +57,8 @@ export type RetentionJobResult = {
 };
 
 /** What one Metric's run did. */
-type Tally = { condensed: number; periods: number; values: number; breakdownRows: number; superseded: number; targets: number; projections: number; mismatches: number; heldBack: number; more: boolean; note: string | null; needsConfirmation: boolean };
-const noTally = (): Tally => ({ condensed: 0, periods: 0, values: 0, breakdownRows: 0, superseded: 0, targets: 0, projections: 0, mismatches: 0, heldBack: 0, more: false, note: null, needsConfirmation: false });
+type Tally = { condensed: number; periods: number; values: number; breakdownRows: number; superseded: number; targets: number; projections: number; forecasts: number; mismatches: number; heldBack: number; more: boolean; note: string | null; needsConfirmation: boolean };
+const noTally = (): Tally => ({ condensed: 0, periods: 0, values: 0, breakdownRows: 0, superseded: 0, targets: 0, projections: 0, forecasts: 0, mismatches: 0, heldBack: 0, more: false, note: null, needsConfirmation: false });
 
 /** What a Metric's page says when its Retention waits for a new confirmation, and when it stopped. */
 const NEEDS_CONFIRMATION = "This Retention would take more of the old values than were confirmed: more arrived since. Look at what it would do and confirm it again; until then nothing is condensed or deleted.";
@@ -247,6 +247,13 @@ async function deleteProjections(r: Run, cutoff: string): Promise<void> {
   }
 }
 
+/** Deletes the forecasts of past periods older than the keep time, on every run and in both modes: a period may hold a
+ * forecast and no value, which no removal of values ever reaches. A held-back period keeps its own. */
+async function deleteOldForecasts(r: Run, cutoff: string, heldBack: readonly string[]): Promise<void> {
+  const kept = new Set(heldBack);
+  r.tally.forecasts += await deleteEndedForecasts(r.ws, r.metric.id, cutoff, (p) => !kept.has(p) && periodEnd(p, r.metric.period) < cutoff);
+}
+
 /** One Metric's day: the plan from what the Metric holds, the cap, then the work in small steps. */
 async function work(r: Run, cap: RetentionCap): Promise<void> {
   const { ws, metric, setting, ys, today } = r;
@@ -268,10 +275,11 @@ async function work(r: Run, cap: RetentionCap): Promise<void> {
     }
   }
   await deleteProjections(r, plan.cutoff);
+  await deleteOldForecasts(r, plan.cutoff, plan.plan.heldBack);
 }
 
 /** The words an Owner reads on the page and in the Audit Log about a run, counts only. */
-const detailsOf = (t: Tally) => ({ condensed: t.condensed, periods: t.periods, values: t.values, breakdown_rows: t.breakdownRows, superseded: t.superseded, targets: t.targets, projections: t.projections, held_back: t.heldBack, mismatches: t.mismatches, more_to_do: t.more });
+const detailsOf = (t: Tally) => ({ condensed: t.condensed, periods: t.periods, values: t.values, breakdown_rows: t.breakdownRows, superseded: t.superseded, targets: t.targets, projections: t.projections, forecasts: t.forecasts, held_back: t.heldBack, mismatches: t.mismatches, more_to_do: t.more });
 
 /** One Metric with a Retention in force, for one day. */
 async function runMetric(ws: string, metric: Metric, ctx: { today: string; ys: YearStart; metrics: Metric[]; maxValues: number }, out: RetentionJobResult): Promise<void> {
@@ -315,7 +323,7 @@ async function runMetric(ws: string, metric: Metric, ctx: { today: string; ys: Y
   await saveState(ws, metric.id, confirmation, { failures: 0, stopped: false, note: t.note }, ctx.today);
   out.condensed += t.condensed; out.periods += t.periods; out.values += t.values; out.mismatches += t.mismatches; out.heldBack += t.heldBack;
   // A run that did nothing writes nothing, so a Metric with nothing old does not fill the log every day.
-  if (t.condensed || t.periods || t.projections || t.mismatches || t.heldBack) await recordAudit(ws, null, { kind: "retention.run", object: { type: "metric", id: metric.id, name: metric.name }, details: detailsOf(t) });
+  if (t.condensed || t.periods || t.projections || t.forecasts || t.mismatches || t.heldBack) await recordAudit(ws, null, { kind: "retention.run", object: { type: "metric", id: metric.id, name: metric.name }, details: detailsOf(t) });
 }
 
 /** The daily job: lets confirmed Retentions start and sends their reminders, then condenses or deletes for every Metric
