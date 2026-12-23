@@ -679,13 +679,15 @@ async function templateDashboards(actor: Actor, f: SetupFile, out: Check, at_: {
 /** The brief's lines that point into a Starter Kit named by reference, whose contents are not in the file. */
 function coverageInKit(f: SetupFile, source: Source | null, out: Check) {
   if (!f.kit?.ref) return;
+  // One note for all the places not looked up: a small file can name thousands, and the answer must stay small.
+  let skipped = 0;
   (f.brief?.coverage ?? []).forEach((c, i) => (c.results ?? []).forEach((place, k) => {
     if (!/^kit\.contents[.[]/.test(place)) return;
-    const path = `brief.coverage[${i}].results[${k}]`;
     const found = /^kit\.contents\.(metrics|dashboards|workflows|decks)\[(\d+)\]/.exec(place);
-    if (!found || !source) out.not_checked.push({ path, message: "This place in a Starter Kit named by reference was not looked up." });
-    else if (Number(found[2]) >= (source.declarations[found[1] as "metrics"]?.length ?? 0)) out.problem(path, "points at nothing in the Starter Kit.");
+    if (!found || !source) skipped++;
+    else if (Number(found[2]) >= (source.declarations[found[1] as "metrics"]?.length ?? 0)) out.problem(`brief.coverage[${i}].results[${k}]`, "points at nothing in the Starter Kit.");
   }));
+  if (skipped) out.not_checked.push({ path: "brief.coverage", message: `${skipped} places in a Starter Kit named by reference were not looked up.` });
 }
 
 /** The limits a set-up would hit, and the guided set-up's own problems once the room is counted for what is really new. */

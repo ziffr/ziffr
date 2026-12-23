@@ -386,6 +386,16 @@ describe("checkSetup: workflows, dashboards and the brief's coverage", () => {
     expect(await counts(s.id)).toEqual(before);
   });
 
+  it("says once how many places in a referenced Starter Kit it did not look up", async () => {
+    const s = await space();
+    const sentences = Array.from({ length: 30 }, () => "x");
+    const coverage = sentences.map((_, i) => ({ ref: `S${i + 1}`, results: Array.from({ length: 20 }, () => "kit.contents.a") }));
+    const res = await checkSetup(s.by, { format: "ziffr.setup/1", kit: { ref: { included: "ziffr/none" } }, brief: { sentences, coverage } });
+    expect(res.not_checked.filter((n) => n.path.startsWith("brief.coverage"))).toEqual([
+      { path: "brief.coverage", message: "600 places in a Starter Kit named by reference were not looked up." },
+    ]);
+  });
+
   it("answers a Dashboard Template and a Theme of another Workspace like missing ones", async () => {
     const theirs = await specSpace();
     const s = await space();
