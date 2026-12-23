@@ -190,7 +190,7 @@ export type AskedValue = { t: TokenFact; m: Metric; cfg: WorkflowConfig | undefi
 /** Of the Tokens given, the values still due in the window, for those `wanted` says is asked on the Due Date (the
  * Submitter, or their Stand-in while they are Away). Shared by one person's Schedule and the Metrics list's chip for
  * others; it checks no Actor, so each caller fixes whose Tokens it passes in. */
-async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Metric>, ctx: Ctx, wanted: (askedPerson: string) => boolean): Promise<AskedValue[]> {
+async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Metric>, ctx: Ctx, wanted: (askedPerson: string, t: TokenFact, metricId: number, start: string) => boolean): Promise<AskedValue[]> {
   // A Feed is a program: its Metrics' values are never anyone's duty (spec 0012).
   const feeds = await feedIdsAmong(all.map((t) => t.submitter_id));
   const tokens = all.filter((t) => !feeds.has(t.submitter_id) && metrics.has(t.metric_id) && !metrics.get(t.metric_id)!.formula);
@@ -209,7 +209,7 @@ async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Me
     // Nobody owes a value for a period that ended before the Metric, or their Token, existed, unless they were asked for it.
     const since = [m.created_at, t.created_at].map((s) => localTime(new Date(s), ctx.timeZone).day).sort().at(-1)!;
     const early = askedBefore(m, cfg, requested.get(`${m.id}:${t.submitter_id}`) ?? [], since, ctx);
-    return { t, m, cfg, candidates: [...early, ...(cfg ? periodsDue(m, cfg, since, ctx) : noDueDatePeriod(m, since, ctx))].filter(({ due }) => wanted(askedOn(t, due, away))) };
+    return { t, m, cfg, candidates: [...early, ...(cfg ? periodsDue(m, cfg, since, ctx) : noDueDatePeriod(m, since, ctx))].filter(({ start, due }) => wanted(askedOn(t, due, away), t, m.id, start)) };
   });
   const starts = [...new Set(asked.flatMap((a) => a.candidates.map((c) => c.start)))];
   // The dates go in as a range, not a list: hundreds of daily starts would pass the address length a hosted database
@@ -235,12 +235,26 @@ async function askedValues(ws: string, all: TokenFact[], metrics: Map<number, Me
   return asked.flatMap(({ t, m, cfg, candidates }) => candidates.filter(({ start }) => !has.has(`${m.id}:${start}`)).map(({ start, due }) => ({ t, m, cfg, start, due })));
 }
 
-/** The values the person must submit: their own Tokens' Metrics, and those they stand in for on the day asked. */
+/** What the person was asked for in someone's place who is Away today, and has not answered, as "metric:period:absent". */
+async function askedInPlace(ws: string, person: string, absent: string[], today: string): Promise<Set<string>> {
+  if (!absent.length) return new Set();
+  const [{ data: away, error }, rows] = await Promise.all([
+    db().from("away").select("user_id").in("user_id", absent).lte("starts", today).gte("ends", today),
+    allRows<{ metric_id: number; period_start: string; stands_in_for: string }>(async (a, b) => mustRead(db().from("prompts").select("metric_id, period_start, stands_in_for").eq("workspace_id", ws).eq("submitter_id", person).not("stands_in_for", "is", null).is("answered_at", null).order("id").range(a, b), "Your Schedule could not be read.")),
+  ]);
+  if (error) throw new Error("Your Schedule could not be read.", { cause: error });
+  const out = new Set((away ?? []).map((a) => a.user_id as string));
+  return new Set(rows.filter((r) => out.has(r.stands_in_for)).map((r) => `${r.metric_id}:${r.period_start}:${r.stands_in_for}`));
+}
+
+/** The values the person must submit: their own Tokens' Metrics, those they stand in for on the Due Date, and those they
+ * were asked for in the place of someone who is Away today (a value overdue from before the Away days, ticket #3652). */
 async function valuesDue(ws: string, person: string, metrics: Map<number, Metric>, ctx: Ctx, guest = false): Promise<ScheduleEntry[]> {
   const held = (await tokenFacts(ws)).filter((t) => !t.stands_in_for);
   const own = held.filter((t) => t.submitter_id === person);
   const standIn = held.filter((t) => t.stand_in_id === person);
-  const due = await askedValues(ws, [...own, ...standIn], metrics, ctx, (who) => who === person);
+  const inPlace = await askedInPlace(ws, person, [...new Set(standIn.map((t) => t.submitter_id))], ctx.today);
+  const due = await askedValues(ws, [...own, ...standIn], metrics, ctx, (who, t, metricId, start) => who === person || (t.stand_in_id === person && inPlace.has(`${metricId}:${start}:${t.submitter_id}`)));
   if (!due.length) return [];
   const others = [...new Set(due.filter(({ t }) => t.submitter_id !== person).map(({ t }) => t.submitter_id))];
   const { data: names } = others.length ? await db().from("profiles").select("id, name").in("id", others) : { data: [] as { id: string; name: string }[] };

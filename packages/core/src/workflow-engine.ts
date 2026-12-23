@@ -131,6 +131,27 @@ async function feedsAmong(ids: string[]): Promise<Map<string, string>> {
  * owner was told at step `i` while that step still has Stand-ins to ask. */
 const ASK_UNFINISHED = -1;
 const ownerTold = (i: number) => -(i + 2);
+/** Step `i` could not be sent for the submitter holding this Token: only they are tried again (under 100 steps). */
+const sendFailed = (i: number, tokenId: number) => -(1000 + tokenId * 100 + i);
+const isSendFailed = (marker: number, i: number) => marker <= -1000 && (-marker - 1000) % 100 === i;
+
+/** A Remind or Stand-in step for everybody it is meant for, or, after a send that failed for some, for those alone, so
+ * that nobody gets it twice. The step is done once no send failed with an error. */
+async function sendStep<P extends { token: number }>(people: P[], i: number, done: Set<number>, send: (p: P) => Promise<Sent>): Promise<{ reached: boolean; complete: boolean }> {
+  const before = [...done].filter((m) => isSendFailed(m, i));
+  const targets = before.length ? people.filter((p) => before.includes(sendFailed(i, p.token))) : people;
+  for (const m of before) done.delete(m);
+  let reached = false, complete = true;
+  for (const p of targets) {
+    const sent = await send(p);
+    if (sent === "sent") reached = true;
+    if (sent === "error") { complete = false; done.add(sendFailed(i, p.token)); }
+  }
+  return { reached, complete };
+}
+
+/** What became of one request: sent (or queued), not sent for want of a way, or failed with an error. */
+type Sent = "sent" | "not" | "error";
 
 /** Who was asked for a period already, as "asked person:for whom". */
 async function askedAlready(metricId: number, period: string): Promise<Set<string>> {
@@ -142,14 +163,14 @@ async function askedAlready(metricId: number, period: string): Promise<Set<strin
 
 /** Who is asked: the submitter, or their Stand-in while they are Away. A Feed is a program and is never asked. */
 async function whoToAsk(metricId: number, day: string) {
-  const { data: all } = await db().from("tokens").select("submitter_id, stand_in_id").eq("metric_id", metricId).is("stands_in_for", null);
+  const { data: all } = await db().from("tokens").select("id, submitter_id, stand_in_id").eq("metric_id", metricId).is("stands_in_for", null);
   const feeds = await feedsAmong((all ?? []).map((t) => t.submitter_id as string));
   const tokens = (all ?? []).filter((t) => !feeds.has(t.submitter_id));
   if (!tokens.length) return [];
   // Only the submitters' own Away entries, not everyone's.
   const { data: away } = await db().from("away").select("user_id").in("user_id", tokens.map((t) => t.submitter_id)).lte("starts", day).gte("ends", day);
   const out = new Set((away ?? []).map((a) => a.user_id));
-  return (tokens ?? []).map((t) => ({ submitter: t.submitter_id as string, standIn: t.stand_in_id as string | null, ask: out.has(t.submitter_id) && t.stand_in_id ? t.stand_in_id : t.submitter_id, away: out.has(t.submitter_id) }));
+  return (tokens ?? []).map((t) => ({ token: t.id as number, submitter: t.submitter_id as string, standIn: t.stand_in_id as string | null, ask: out.has(t.submitter_id) && t.stand_in_id ? t.stand_in_id : t.submitter_id, away: out.has(t.submitter_id) }));
 }
 
 /** The latest value of a period. */
@@ -281,17 +302,17 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
       if (!now || now.state === "asked") await setState(m.id, period, { state: "asked", done_steps });
     });
     // Only who was really asked is logged as asked: not someone nothing could be sent to (ticket #3652).
-    // A send that fails with an error is said, holds up no other Metric, and its step is tried again on the next run.
+    // A send that fails with an error is said, holds up no other Metric, and is tried again on the next run.
     let broke = false;
-    const send = async (input: Parameters<typeof deliverPrompt>[0]) => {
+    const send = async (input: Parameters<typeof deliverPrompt>[0]): Promise<Sent> => {
       try {
         const r = await deliverPrompt(input);
-        return r !== false && r.state !== "failed" && !r.notSent;
+        return r !== false && r.state !== "failed" && !r.notSent ? "sent" : "not";
       } catch (e) {
         console.error(`${label}: a request could not be sent:`, e instanceof Error ? e.message : e);
         log.push(`${label}: could not ask ${input.submitterId}`);
         broke = true;
-        return false;
+        return "error";
       }
     };
     // The first ask; again on a later run for those nothing could be sent to (ASK_UNFINISHED in the done steps).
@@ -299,7 +320,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     if (!state || (state.state === "asked" && done.has(ASK_UNFINISHED))) {
       const reached = state ? await askedAlready(m.id, period) : new Set<string>();
       broke = false;
-      const asked = await askFirst(people, reached, (p, standingInFor) => send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor }));
+      const asked = await askFirst(people, reached, (p, standingInFor) => send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: p.away ? "You stand in while your colleague is away." : undefined, standingInFor }).then((sent) => sent === "sent"));
       if (broke) done.add(ASK_UNFINISHED); else done.delete(ASK_UNFINISHED);
       // Nobody reached because of an error: the period does not count as asked. The steps below still run.
       unreached = !state && broke && !asked.length;
@@ -310,18 +331,14 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     for (const [i, s] of ctx.wf.config.steps.entries()) {
       if (done.has(i)) continue;
       if (s.type === "remind" && asOf >= shiftPeriod(due, "day", -s.daysBefore)) {
-        let reminded = false;
-        broke = false;
-        for (const p of people) if (await send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: `Reminder, due ${due}.`, reminder: true, standingInFor: p.ask !== p.submitter ? p.submitter : undefined })) reminded = true;
-        if (reminded || !broke) done.add(i);
-        if (reminded) log.push(`${label}: reminded`);
+        const { reached, complete } = await sendStep(people, i, done, (p) => send({ into: step.into, metricId: m.id, submitterId: p.ask, senderId: ctx.wf.owner_id, period, queue, note: `Reminder, due ${due}.`, reminder: true, standingInFor: p.ask !== p.submitter ? p.submitter : undefined }));
+        if (complete) done.add(i);
+        if (reached) log.push(`${label}: reminded`);
       }
       if (s.type === "escalate" && asOf > shiftPeriod(due, "day", s.daysAfter) ) {
         if (s.to === "stand-in") {
-          let asked = false;
-          broke = false;
-          for (const p of people) if (p.standIn && p.standIn !== p.ask && await send({ into: step.into, metricId: m.id, submitterId: p.standIn, senderId: ctx.wf.owner_id, period, queue, note: `The value was due ${due} and is still missing; you are the stand-in.`, standingInFor: p.submitter })) asked = true;
-          if (asked) log.push(`${label}: asked the stand-in`);
+          const { reached, complete } = await sendStep(people.filter((p) => p.standIn && p.standIn !== p.ask), i, done, (p) => send({ into: step.into, metricId: m.id, submitterId: p.standIn!, senderId: ctx.wf.owner_id, period, queue, note: `The value was due ${due} and is still missing; you are the stand-in.`, standingInFor: p.submitter }));
+          if (reached) log.push(`${label}: asked the stand-in`);
           // A Feed has no Stand-in: when it is what is missing, the owner hears of it instead (spec 0012), once, whatever
           // became of the Stand-ins' messages.
           if (feeds.length && !done.has(ownerTold(i))) {
@@ -330,7 +347,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
             done.add(ownerTold(i));
           }
           // The Stand-ins are tried again on the next run.
-          if (broke && !asked) continue;
+          if (!complete) continue;
         } else {
           await step.done(() => escalateToOwner(ctx, due, actorId, queue, feeds));
           log.push(`${label}: told the owner`);
@@ -338,7 +355,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
         done.add(i);
       }
     }
-    if (!unreached || [...done].some((i) => i !== ASK_UNFINISHED)) await record([...done]);
+    if (!unreached || [...done].some((i) => i !== ASK_UNFINISHED && i > -1000)) await record([...done]);
   } } finally { await mine?.flush(); }
   // The second loop (spec 0045): what works once per Workflow and period, not per Metric. The same scope, so an Asking
   // Schedule decides when these steps run too; a step whose day the Workflow does not run on goes out on its next run day.

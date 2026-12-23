@@ -13,7 +13,7 @@ import { addSubmitters, removeSubmitters } from "./metrics";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { recordingOffers, recordOwnValue } from "./record-own-value";
 import { routeReply, type RepliedDelivery } from "./reply-routing";
-import { calendarEntries, ownFormCode } from "./schedule";
+import { calendarEntries, ownFormCode, schedule } from "./schedule";
 import { submissionEffects, submitValue, type SubmissionEffects } from "./submissions";
 import { opened, workspace } from "./test/db-fixtures";
 import { runWorkflows } from "./workflow-engine";
@@ -326,6 +326,40 @@ describe("what a request says, what waits, and what is retried (ticket #3652)", 
     await runWorkflows(w.id, day(0), mia, { queue: true });
     await runWorkflows(w.id, day(0), mia, { queue: true });
     expect((await promptsOf(m.id)).map((p) => p.submitter_id)).toEqual([uma, tom]);
+  });
+
+  it("reminds again only those a reminder could not be sent to", async () => {
+    const { w, mia, sara, uma, m } = await setup();
+    await w.token(m.id, uma);
+    const wf = await saveWorkflow(w.actor(mia, "member"), null, "Remind", { dueWorkingDays: 10, steps: [{ type: "remind", daysBefore: 2 }, { type: "publish", lock: false }] });
+    await w.patchMetric(m.id, { workflow_id: wf });
+    const asked = async () => (await promptsOf(m.id)).map((p) => p.submitter_id);
+    await runWorkflows(w.id, thisMonth(), mia, { queue: true });
+    expect(await asked()).toEqual([sara, uma]);
+    const late = shiftPeriod(thisMonth(), "day", 25);
+    const real = deliveries.deliverPrompt;
+    const failing = vi.spyOn(deliveries, "deliverPrompt").mockImplementation(async (input) => { if (input.submitterId === uma) throw new Error("boom"); return real(input); });
+    await runWorkflows(w.id, late, mia, { queue: true });
+    failing.mockRestore();
+    expect(await asked()).toEqual([sara, uma, sara]);
+    await runWorkflows(w.id, late, mia, { queue: true });
+    await runWorkflows(w.id, late, mia, { queue: true });
+    expect(await asked()).toEqual([sara, uma, sara, uma]);
+  });
+
+  it("shows a Stand-in what they were asked for from before the Away days, while the person is Away", async () => {
+    const { sara, tom, m, as } = await setup();
+    await db().from("tokens").update({ created_at: new Date(Date.now() - 150 * 86_400_000).toISOString() }).eq("metric_id", m.id).eq("submitter_id", sara);
+    const inPlace = async () => (await schedule(as(tom))).overdue.filter((e) => e.standingInFor?.id === sara).map((e) => e.period.start);
+    await setAway(as(sara), sara, day(0), day(10));
+    // Due before the Away days and never asked of Tom: nothing he could record.
+    expect(await inPlace()).not.toContain(ago(3));
+    await ask(m.id, tom, sara, 3);
+    expect(await inPlace()).toContain(ago(3));
+    const slug = (await db().from("metrics").select("slug").eq("id", m.id).single()).data!.slug as string;
+    expect(await ownFormCode(as(tom), slug, String((await tokenFor(m.id, sara, null)).id))).toBe((await tokenFor(m.id, tom, sara)).code);
+    await setAway(as(sara), sara, day(5), day(10));
+    expect(await inPlace()).not.toContain(ago(3));
   });
 
   it("tells the owner when every send fails, once, and still asks later", async () => {
