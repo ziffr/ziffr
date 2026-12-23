@@ -163,6 +163,15 @@ describe("stored sums", () => {
     expect(kept).toEqual({ Nordics: [7, 1, 1] });
   });
 
+  it("drop the sum of a condensed period when another part of it changes", async () => {
+    const metric = await cellOf("Austria");
+    await db().from("condensed_values").insert({ id: crypto.randomUUID(), workspace_id: ws.id, metric_id: metric, period_start: MARCH, period_end: "2026-03-31", span: "month", held: 1, of: 1, payload: "condensed" }).throwOnError();
+    expect(await figures(["DACH"], MARCH)).toEqual({ DACH: [120.1, 2, 2] });
+    await db().from("period_states").upsert({ workspace_id: ws.id, metric_id: await cellOf("Germany"), period_start: MARCH, state: "submitted", rejected: true }, { onConflict: "metric_id,period_start" }).throwOnError();
+    await runHierarchySums();
+    expect(await figures(["DACH"], MARCH)).toEqual({ DACH: [null, 0, 2] });
+  });
+
   it("drop a sum written between a move and the move back, and keep one that was not", async () => {
     const april = async (item: string) => (await db().from("hierarchy_sums").select("*").eq("number_id", sales).eq("item_id", items.get(item)!).eq("period_start", APRIL).maybeSingle().throwOnError()).data as { tree_version: number; stale: boolean } | null;
     const treeVersion = async () => Number(((await db().from("hierarchies").select("tree_version").eq("id", hierarchy).single().throwOnError()).data as { tree_version: number }).tree_version);

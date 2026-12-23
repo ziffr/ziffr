@@ -194,11 +194,12 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
 
   const write: Record<string, unknown>[] = [];
   const gone: string[] = [];
-  // A real move takes away what stood there, also from a condensed sum: it may hold parts that are no longer below.
-  // Nothing else does: the stored sum of condensed values cannot be worked out again.
-  const changed = new Set(toWorkOut(tree.parent, marks.filter((m) => m.parts)));
+  // The stored sum of condensed values cannot be worked out again. It stays only while everything marked below it is
+  // the condensing itself: a real move, or a change of another part's value or decision, takes it away, or it would
+  // keep a part that is gone. An upper item's own cell is in no sum, so its mark changes nothing.
+  const drop = new Set(toWorkOut(tree.parent, marks.filter((m) => m.parts || (!tree.children.has(m.item_id) && !condensed.has(leafCells.get(m.item_id) ?? -1)))));
   for (const u of uppers) {
-    if (skipped.has(u) && !changed.has(u)) continue;
+    if (skipped.has(u) && !drop.has(u)) continue;
     let total = 0;
     let countIn = 0;
     for (const c of skipped.has(u) ? [] : tree.children.get(u) ?? []) {
@@ -219,7 +220,7 @@ async function workOut(w: Ws, numberId: string, period: string, marks: readonly 
   for (const m of marks) if (m.moved && !tree.children.has(m.item_id) && !gone.includes(m.item_id)) gone.push(m.item_id);
   const { data: written } = await db().rpc("write_hierarchy_sums", {
     p_hierarchy: n.hierarchy_id, p_version: w.versions.get(n.hierarchy_id) ?? 0, p_number: numberId, p_period: period,
-    p_rows: write, p_gone: gone, p_keep: [...skipped].filter((u) => !changed.has(u)),
+    p_rows: write, p_gone: gone, p_keep: [...skipped].filter((u) => !drop.has(u)),
   }).throwOnError();
   return written === true ? write.length + gone.length : null;
 }
