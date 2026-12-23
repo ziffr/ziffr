@@ -459,7 +459,7 @@ export async function guestMayNotSeeEarlier(ws: string, metricId: number, period
 
 /** Whether the answer must not name what stood in the period: a Guest's unvouched number, or a cell its sender does not see. */
 async function earlierStaysUnsaid(ws: string, metric: Metric, period: string, filled: Filled | null, senderId: string): Promise<boolean> {
-  return (await guestMayNotSeeEarlier(ws, metric.id, period, [filled, senderId])) || (await cellValueHidden(ws, metric, filled?.by ?? senderId, period));
+  return (await guestMayNotSeeEarlier(ws, metric.id, period, [filled, senderId])) || (await cellValueHidden(ws, metric, filled?.by ?? senderId));
 }
 
 /** What a recording answers the sender, in words (the intake's reply). */

@@ -275,8 +275,8 @@ export async function captureHeld(actor: Actor, input: CaptureInput, effects: Su
       if (waiting) return ask("last_missing", [waiting, current]);
     }
     const period = fit.period ?? chosen ?? current;
-    // A cell's number is not said to whoever only may send it: asked before the write, which would make it partly theirs.
-    const unseen = await cellValueHidden(ws, metric, actor.personId, period);
+    // A cell's number is not said to whoever only may send it.
+    const unseen = await cellValueHidden(ws, metric, actor.personId);
 
     const { result, standIn, recorded } = await submitCaptured({
       source,
