@@ -977,8 +977,15 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     if (!Number.isFinite(value)) throw new Error("The Correction has no value.");
     const { data: took } = await db().from("thread_messages").update({ correction_status: "accepted" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "proposed").select("id");
     if (!took?.length) return;
-    const written = await recordForecast()(actor.workspaceId, metric, act.period_start, value, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, []);
-    if (written.error) throw new Error("The Correction could not be saved. Try again in a moment.");
+    try {
+      const written = await recordForecast()(actor.workspaceId, metric, act.period_start, value, { submitter_id: msg.author_id, source: "web_form", access_key_id: null }, false, []);
+      if (written.error) throw new Error("The Correction could not be saved. Try again in a moment.");
+    } catch (e) {
+      // Nothing was written: the Correction stays proposed, so it can be decided again.
+      const { error } = await db().from("thread_messages").update({ correction_status: "proposed" }).eq("id", messageId).eq("workspace_id", actor.workspaceId).eq("correction_status", "accepted");
+      if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
+      throw e;
+    }
     await audit(actor, { kind: "correction.accepted", object: { type: "metric", id: act.metric_id, name: metric.name }, details: { period: act.period_start, proposed_by: msg.author_id } });
     await effects.notifyDecision({ actionId: msg.action_id, ownerId: actor.personId, authorId: msg.author_id, accepted: true });
     return;
