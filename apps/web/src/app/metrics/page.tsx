@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LinkPressed } from "@/components/link-pressed";
 import { Suspense } from "react";
 import { FromAPack } from "@/components/from-a-pack";
-import { Check, CircleDot, FileUp, Search, Sigma, X } from "lucide-react";
+import { Check, CircleDot, FileUp, Network, Search, Sigma, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { ButtonGroup, buttonGroupItem } from "@/components/ui/button-group";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,6 +20,7 @@ import { currentActor, viewerId } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { can } from "@ziffr/core/actor";
 import { mayUseMetricFile } from "@ziffr/core/metrics-from-file-may";
+import { mayUseHierarchies } from "@ziffr/ee-hierarchies";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { targetInEffect } from "@ziffr/core/target-in-effect";
 import { Change, COLOUR_LEGEND, TargetChip } from "@/components/target-chip";
@@ -34,7 +35,7 @@ import { EXPORT_METRICS } from "@ziffr/core/metric-values-export";
 import { SPREADSHEET_METRICS, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
 import { QuickLookButton } from "@/components/metric-quick-look";
 import { TagChips } from "@/components/tag-chips";
-import { metricIdsWithTags, tagSight } from "@ziffr/core/tag-sight";
+import { metricIdsWithTags, ordinaryTagSight } from "@ziffr/core/tag-sight";
 import { MetricSortSelect } from "@/components/metric-sort-select";
 import { DEFAULT_SORT, reverseFromParam, sortFromParam, sortRows, SORTS, type SortKey } from "@/lib/metric-sort";
 import { FilterMenu, FiltersSheet, Hint } from "@/components/metric-list-controls";
@@ -100,12 +101,13 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
     demo || sp.show === "archived" ? null : listOfferedForPicker(actor).catch(() => null),
     // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
     demo ? false : spreadsheetLinksOn(actor),
-    tagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all),
+    ordinaryTagSight(actor), metricOrigins(actor), picked.length ? metricIdsWithTags(actor, picked).then((ids) => new Set(ids)) : null, visibleMetricIds(viewer, all),
   ]);
   // One source for who may start things: the core's `can`. A Guest sees no button that would be refused.
   const creates = can(actor, "create");
   // Creating many Metrics from a file is for an Owner or Admin; the page and its core decide again (spec 0115). Not offered in the shared demo.
   const fromFile = mayUseMetricFile(actor) && !demo;
+  const hierarchies = mayUseHierarchies(actor) && !demo;
   const seen = all.filter((m) => visible.has(m.id));
   // Archived Metrics (GLOSSARY: Archived Metric) are listed only under their own filter.
   const showArchived = sp.show === "archived";
@@ -236,6 +238,11 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
             <PhoneAwareLink href="/metrics/new?derived=1" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
               <Sigma aria-hidden /> <span className="max-sm:sr-only">Calculated</span>
             </PhoneAwareLink>
+            {hierarchies && (
+              <PhoneAwareLink href="/hierarchies" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
+                <Network aria-hidden /> <span className="max-sm:sr-only">Hierarchies</span>
+              </PhoneAwareLink>
+            )}
             {fromFile && (
               <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
                 <FileUp aria-hidden /> <span className="max-sm:sr-only">Import</span>

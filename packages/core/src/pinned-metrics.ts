@@ -38,8 +38,8 @@ export async function storedMetricPins(actor: Actor): Promise<number[]> {
 }
 
 /** The Metrics the person may see now and Home can draw: the ones in use, by id, with whether each is a Rating. */
-async function pinnable(actor: Actor): Promise<Map<number, Pick<Metric, "kind" | "period">>> {
-  const { metrics } = await allSeriesFor(actor, { points: 1 });
+async function pinnable(actor: Actor, asked: number[] = []): Promise<Map<number, Pick<Metric, "kind" | "period">>> {
+  const { metrics } = await allSeriesFor(actor, { points: 1, ids: [...(await storedMetricPins(actor)), ...asked] });
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   return new Map(metrics.filter((m: Metric) => seen.has(m.id) && !isArchived(m)).map((m) => [m.id, { kind: m.kind, period: m.period }]));
 }
@@ -48,7 +48,7 @@ async function pinnable(actor: Actor): Promise<Map<number, Pick<Metric, "kind" |
 export async function isMetricPinned(actor: Actor, metricId: number): Promise<boolean> {
   person(actor);
   if (!(await storedMetricPins(actor)).includes(metricId)) return false;
-  return (await pinnable(actor)).has(metricId);
+  return (await pinnable(actor, [metricId])).has(metricId);
 }
 
 /** Pins a Metric the person may see, at the end of their list. Pinning one that is pinned changes nothing. */
@@ -57,7 +57,7 @@ export async function pinMetric(actor: Actor, metricId: number): Promise<void> {
   if (!Number.isSafeInteger(metricId)) throw new Forbidden();
   // The demo saves nothing: a visitor who tries gets the one sentence, also where no row would be written.
   refuseInDemo(actor);
-  const may = await pinnable(actor);
+  const may = await pinnable(actor, [metricId]);
   if (!may.has(metricId)) throw new Forbidden();
   // A Rating is a paid feature: a new pin asks the plan, as a new Goal tile does. One already pinned stays.
   if (may.get(metricId)!.kind === "rating") await assertFeature(actor, "goals_ratings");

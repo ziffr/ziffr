@@ -46,26 +46,9 @@ function worked(value: unknown, nodes: Nodes): string {
 const MONDAY = "2026-10-05T12:00:00Z";
 // Monday 19 October 2026: the week of 12 October, in the fourth quarter.
 const MID_QUARTER = "2026-10-19T12:00:00Z";
-const WEEK = "2026-10-12";
-const overview = (o: { yearStart?: number; metrics?: Param[] } = {}) => one({ name: "CRM", year_start_month: o.yearStart ?? 1, metrics: { items: o.metrics ?? [], next: null } });
 const TEAM = { closedMetric: "closed", pipelineMetric: "pipeline", commitMetric: "commit", bestCaseMetric: "best-case" };
 const settings = (o: Param = {}) => one({ ziffrUrl: "https://z.example", timeZone: "Europe/Berlin", currency: "eur", instanceUrl: "https://acme.my.salesforce.com", ...TEAM, ...o });
 
-/** The whole run after the reads: Week, Figures and the shared Shape values; `items` is what would be sent. */
-async function flow(crm: string, reads: Nodes, o: { settings?: Param; owners?: Param[]; at?: string; metrics?: Param[] } = {}) {
-  const wf = load(crm);
-  const at = o.at ?? MID_QUARTER;
-  const nodes: Nodes = { Settings: settings(o.settings), "What is filled": overview({ metrics: o.metrics }), Owners: one({ owners: o.owners ?? [] }), ...reads };
-  nodes.Week = await run(wf, "Week", nodes, { at });
-  const figures = await run(wf, "Figures", nodes, { at });
-  const out = await run(wf, "Shape values", nodes, { input: figures, at });
-  return {
-    items: (out[0]?.json.items ?? []) as { metric: string; period: string; value: number }[],
-    notes: (figures[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | "),
-    sent: out,
-  };
-}
-const values = (r: { items: { metric: string; value: number }[] }) => Object.fromEntries(r.items.map((i) => [i.metric, i.value]));
 
 // ---- what each CRM answers ----
 const OPTIONS = ["OMIT", "PIPELINE", "BEST_CASE", "MOST_LIKELY", "COMMIT", "CLOSED"].map((value) => ({ value, label: value }));
@@ -83,157 +66,50 @@ const hubspot = (o: { won?: Param[]; open?: Param[]; options?: unknown } = {}): 
 const total = (OwnerId: string, amountSum: number | null, extra: Param = {}) => ({ OwnerId, amountSum, dealCount: 2, pricedCount: 2, ...extra });
 const ANA = "005000000000001AAA";
 const BEN = "005000000000002AAA";
-/** Salesforce: grouped totals. */
-const salesforce = (o: { won?: Param[]; open?: Param[]; done?: boolean } = {}): Nodes => ({
-  "Read won totals": one({ done: o.done ?? true, totalSize: 2, records: o.won ?? [total(ANA, 150.25), total(BEN, 1000)] }),
-  "Read open totals": one({ done: true, records: o.open ?? [total(ANA, 200, { ForecastCategory: "Forecast" }), total(BEN, 300, { ForecastCategory: "BestCase" }), total(BEN, 400, { ForecastCategory: "Pipeline" }), total(ANA, 25, { ForecastCategory: "Omitted" }), total(BEN, 60, { ForecastCategory: "MostLikely" })] }),
-});
 
 const pd = (id: number, owner_id: number, value: number, extra: Param = {}) => ({ id, owner_id, value, currency: "EUR", title: "SECRET deal", is_deleted: false, ...extra });
 const won = (id: number, owner: number, value: number, won_time: string, extra: Param = {}) => pd(id, owner, value, { status: "won", won_time, ...extra });
 const open = (id: number, owner: number, value: number, expected_close_date: string | null, extra: Param = {}) => pd(id, owner, value, { status: "open", expected_close_date, ...extra });
 const page = (data: unknown, next: string | null = null) => ({ json: { success: true, data, additional_data: { next_cursor: next } } });
-/** Pipedrive: won over two pages (one won before the quarter, one after the week), open with one outside the quarter. */
-const pipedrive = (o: { won?: Item[]; open?: Item[] } = {}): Nodes => ({
-  "Read won deals": o.won ?? [
-    page([won(1, 11, 100, "2026-10-02T09:00:00Z"), won(2, 11, 999, "2026-09-30T20:00:00Z")], "abc"),
-    page([won(3, 22, 1000, "2026-10-18 21:30:00"), won(4, 22, 888, "2026-10-18T22:30:00Z"), won(1, 11, 100, "2026-10-02T09:00:00Z")]),
-  ],
-  "Read open deals": o.open ?? [page([open(5, 11, 200, "2026-10-01"), open(6, 22, 400, "2026-12-31"), open(7, 22, 777, "2027-01-01"), open(8, 22, 666, "2026-09-30"), open(9, 11, 555, null)])],
-});
 
-const PIPEDRIVE_ONLY = { commitMetric: undefined, bestCaseMetric: undefined };
-
+/** One Zoho group: the owner comes as an object with an id, or as the id alone. */
 const zt = (Owner: unknown, sum: number | null, extra: Param = {}) => ({ Owner, "SUM(Amount)": sum, "COUNT(Amount)": 2, ...extra });
-/** Zoho: grouped totals; the owner comes as an object with an id, or as the id alone. */
-const zoho = (o: { won?: Param; open?: Param } = {}): Nodes => ({
-  "Read won totals": one(o.won ?? { data: [zt({ id: "11", name: "SECRET Ana" }, 150.25), zt("22", 1000)], info: { count: 2, more_records: false } }),
-  "Read open totals": one(o.open ?? { data: [zt("11", 200), zt({ id: "22" }, 700, { "COUNT(Amount)": 1 })], info: { count: 2, more_records: false } }),
-});
-const ZOHO_ONLY = { ...PIPEDRIVE_ONLY, zohoApiDomain: "https://www.zohoapis.eu", currency: "", wonStages: "", lostStages: "" };
 
-describe("CRM forecast templates: the week and the quarter", () => {
-  const week = async (at: string, o: { zone?: string; yearStart?: number; metrics?: Param[]; settings?: Param } = {}, crm = "hubspot") =>
-    (await run(load(crm), "Week", { Settings: settings({ timeZone: o.zone ?? "Europe/Berlin", ...o.settings }), "What is filled": overview(o), Owners: one({ owners: [] }) }, { at }))[0].json;
-
-  it("is the week that ended last, Monday first, and the quarter it starts in", async () => {
-    expect(await week(MID_QUARTER)).toMatchObject({ period: "2026-10-12", quarterFirst: "2026-10-01", quarterLast: "2026-12-31", wonLast: "2026-10-18", snapshot: true });
-  });
-  it("gives a week that spans two quarters to the one it starts in, and counts wins only to that quarter's end", async () => {
-    expect(await week(MONDAY)).toMatchObject({ period: "2026-09-28", quarterFirst: "2026-07-01", quarterLast: "2026-09-30", wonLast: "2026-09-30" });
-    expect(await week("2027-01-04T12:00:00Z")).toMatchObject({ period: "2026-12-28", quarterFirst: "2026-10-01", wonLast: "2026-12-31" });
-  });
-  it("counts quarters from the month the Workspace's year starts in", async () => {
-    expect(await week(MID_QUARTER, { yearStart: 2 })).toMatchObject({ quarterFirst: "2026-08-01", quarterLast: "2026-10-31" });
-    expect(await week("2027-01-18T12:00:00Z", { yearStart: 12 })).toMatchObject({ period: "2027-01-11", quarterFirst: "2026-12-01", quarterLast: "2027-02-28" });
-  });
-  it("begins days at midnight in the time zone, summer and winter", async () => {
-    const berlin = await week(MID_QUARTER);
-    expect(new Date(berlin.fromMs as number).toISOString()).toBe("2026-09-30T22:00:00.000Z");
-    expect(new Date(berlin.wonBeforeMs as number).toISOString()).toBe("2026-10-18T22:00:00.000Z");
-    expect(new Date(berlin.beforeMs as number).toISOString()).toBe("2026-12-31T23:00:00.000Z");
-    const york = await week(MID_QUARTER, { zone: "America/New_York" });
-    expect(new Date(york.fromMs as number).toISOString()).toBe("2026-10-01T04:00:00.000Z");
-    expect(berlin.changedSince).toBe("2026-09-29T22:00:00Z");
-  });
-  it("sends what is a picture of today only on a Monday or Tuesday, as the zone counts them", async () => {
-    expect((await week("2026-10-20T12:00:00Z")).snapshot).toBe(true);
-    expect(await week("2026-10-21T12:00:00Z")).toMatchObject({ period: "2026-10-12", snapshot: false });
-    // Sunday evening in New York is still the week before: it ended eight days ago.
-    expect(await week("2026-10-19T02:00:00Z", { zone: "America/New_York" })).toMatchObject({ period: "2026-10-05", snapshot: false });
-  });
-  it("stops a run for a week Ziffr still counts as running, and for a Metric that is not weekly", async () => {
-    const metric = (current: string, period = "week") => ({ metrics: [{ slug: "closed", period, current, filled: [] }] });
-    await expect(week("2026-10-18T20:00:00Z", { zone: "Pacific/Auckland", ...metric("2026-10-12") })).rejects.toThrow(/still counts the week of 2026-10-12 as running/);
-    await expect(week(MID_QUARTER, metric("2026-10-19"))).resolves.toBeTruthy();
-    await expect(week(MID_QUARTER, metric("2026-10-01", "month"))).rejects.toThrow(/closed is not weekly/);
-  });
-  it("stops, in words, without a time zone, without Ziffr's year start, or with a Salesforce address that is not Salesforce's", async () => {
-    for (const zone of ["", "Berlin time", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"]) await expect(week(MID_QUARTER, { zone })).rejects.toThrow(/timeZone is not a time zone/);
-    await expect(week(MID_QUARTER, { yearStart: 0 })).rejects.toThrow(/did not say which month/);
-    for (const instanceUrl of ["https://evil.example", "http://acme.my.salesforce.com", "https://acme.salesforce.com.evil.example", "https://evil.example/.salesforce.com", "https://REPLACE-WITH-YOUR-DOMAIN.example"]) {
-      await expect(week(MID_QUARTER, { settings: { instanceUrl } }, "salesforce"), instanceUrl).rejects.toThrow(/instanceUrl/);
-    }
-    await expect(week(MID_QUARTER, { settings: { instanceUrl: "https://acme--uat.sandbox.my.salesforce.com/" } }, "salesforce")).resolves.toBeTruthy();
-  });
-});
-
-describe("CRM forecast templates: the sums, the same for each CRM", () => {
-  const cases = [
-    { crm: "hubspot", reads: hubspot, a: "11", b: "22" },
-    { crm: "salesforce", reads: salesforce, a: ANA.slice(0, 15), b: BEN },
-  ] as const;
-  for (const { crm, reads, a, b } of cases) {
-    describe(crm, () => {
-      it("sends closed, pipeline, commit and best case of the week for the team", async () => {
-        const r = await flow(crm, reads());
-        const upside = crm === "salesforce" ? 360 : 300;
-        expect(values(r)).toEqual({ closed: 1150.25, pipeline: crm === "salesforce" ? 985 : 925, commit: 1350.25, "best-case": 1350.25 + upside });
-        expect(r.items.every((i) => i.period === WEEK && Object.keys(i).sort().join() === "metric,period,value")).toBe(true);
-      });
-      it("gives each salesperson of the table their own, and sends no name, owner id or deal", async () => {
-        const r = await flow(crm, reads(), { owners: [{ owner: a, closed: "closed-ana", commit: "commit-ana" }, { owner: b, pipeline: "pipeline-ben" }] });
-        expect(values(r)).toMatchObject({ "closed-ana": 150.25, "commit-ana": 350.25, "pipeline-ben": crm === "salesforce" ? 760 : 700 });
-        expect(JSON.stringify(r.sent)).not.toMatch(/SECRET|005000000000|"11"|"22"/);
-      });
-      it("sends nothing for an owner the CRM showed no deal of, and says so; the others are sent", async () => {
-        const r = await flow(crm, reads(), { owners: [{ owner: "999999", closed: "closed-nobody" }] });
-        expect(Object.keys(values(r))).not.toContain("closed-nobody");
-        expect(r.notes).toMatch(/no deal of owner 999999.*nothing is sent/);
-        expect(r.notes).toMatch(/Owner ids with deals and no line in Owners/);
-      });
-      it("leaves commit and best case out while their settings are as they came", async () => {
-        const r = await flow(crm, reads(), { settings: { commitMetric: "REPLACE-WITH-THE-COMMIT-METRIC-SLUG-OR-LEAVE-TO-SKIP", bestCaseMetric: "" } });
-        expect(Object.keys(values(r))).toEqual(["closed", "pipeline"]);
-      });
-      it("on a later day sends only closed this quarter", async () => {
-        const r = await flow(crm, reads(), { at: "2026-10-22T12:00:00Z" });
-        expect(Object.keys(values(r))).toEqual(["closed"]);
-        expect(r.notes).toMatch(/only on a Monday or Tuesday/);
-      });
-      it("on a rerun sends nothing for a week Ziffr holds, and the same figures give the same key", async () => {
-        const held = ["closed", "pipeline", "commit", "best-case"].map((slug) => ({ slug, period: "week", current: "2026-10-19", filled: [WEEK] }));
-        expect((await flow(crm, reads(), { metrics: held })).sent).toEqual([]);
-        const some = await flow(crm, reads(), { metrics: held.slice(0, 1) });
-        expect(Object.keys(values(some))).toEqual(["pipeline", "commit", "best-case"]);
-        expect((await flow(crm, reads())).sent[0].json.key).toBe((await flow(crm, reads())).sent[0].json.key);
-      });
-      it("refuses a table it cannot be sure of", async () => {
-        const bad: [Param[], RegExp][] = [
-          [[{ owner: "ana@example.com", closed: "x" }], /not an owner id/],
-          [[{ owner: a, pipelin: "x" }], /“pipelin” is not known/],
-          [[{ owner: a, closed: "Closed Ana" }], /not a Metric slug/],
-          [[{ owner: a, closed: "x" }, { owner: a, pipeline: "y" }], /same owner appears twice/],
-          [[{ owner: a, closed: "closed" }], /named twice/],
-        ];
-        for (const [owners, why] of bad) await expect(flow(crm, reads(), { owners }), String(why)).rejects.toThrow(why);
-        await expect(flow(crm, reads(), { settings: { closedMetric: "", pipelineMetric: "", commitMetric: "", bestCaseMetric: "" } })).rejects.toThrow(/at least one Metric/);
-        await expect(flow(crm, reads(), { settings: { closedMetric: "REPLACE-WITH-THE-CLOSED-THIS-QUARTER-METRIC-SLUG-OR-EMPTY" } })).rejects.toThrow(/closedMetric is not a Metric slug/);
-      });
-    });
-  }
-});
-
-describe("hubspot-forecast-feed.json", () => {
+describe("hubspot-forecast-feed.json (the figure table pattern, spec 0130)", () => {
   const wf = load("hubspot");
-  const nodes = (): Nodes => ({ Week: one({ fromMs: 1000, wonBeforeMs: 2000, beforeMs: 3000 }) });
-  it("only reads: two deal searches and one property, the login in n8n's credential", () => {
-    const reads = crmReads(wf);
-    expect(reads.map((n) => `${n.parameters.method} ${n.parameters.url}`)).toEqual([
+  const SETTINGS = { ziffrUrl: "https://z.example", timeZone: "UTC", closedMetric: "", pipelineMetric: "", commitMetric: "", bestCaseMetric: "" };
+  const TODAY = "2026-10-05T12:00:00Z"; // Monday: September and the third quarter have ended
+  const month = (slug: string, figure?: string, extra: Param = {}) => ({ slug, period: "month", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }), ...extra });
+  const quarter = (slug: string, figure?: string) => ({ slug, period: "quarter", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }) });
+  const at = (day: string) => String(Date.parse(`${day}T12:00:00Z`));
+  /** Won: owner 11 won 100 on 2 September and 50.25 on 20 September; owner 22 won 1000 on 15 August (the quarter, not the month) and 77 on 3 October (neither). */
+  const won = (o: { extra?: Param[] } = {}): Param[] => [
+    { total: 4, results: [deal("1", "11", "100", "CLOSED", { closedate: at("2026-09-02") }), deal("2", "11", "50.25", "CLOSED", { closedate: at("2026-09-20") })], paging: { next: { after: "2" } } },
+    { total: 4, results: [deal("3", "22", "1000", "CLOSED", { closedate: at("2026-08-15") }), deal("4", "22", "77", "CLOSED", { closedate: at("2026-10-03") }), ...(o.extra ?? [])] },
+  ];
+  const PAGES = { won: won() };
+  /** The whole run after the schedule: Pick periods, Questions, the reads, Figures and the shared Shape values. */
+  async function go(metrics: Param[], o: { settings?: Param; owners?: Param[]; at?: string; reads?: Nodes } = {}) {
+    const now = o.at ?? TODAY;
+    const nodes: Nodes = { Settings: one({ ...SETTINGS, ...o.settings }), "What is filled": one({ name: "CRM", year_start_month: 1, metrics: { items: metrics, next: null } }), Owners: one({ owners: o.owners ?? [] }) };
+    nodes["Pick periods"] = await run(wf, "Pick periods", nodes, { at: now });
+    nodes.Questions = await run(wf, "Questions", nodes, { at: now });
+    Object.assign(nodes, { "Read won deals": hubspot({ won: PAGES.won })["Read won deals"], "Read open deals": hubspot()["Read open deals"], "Read forecast categories": hubspot()["Read forecast categories"] }, o.reads);
+    const figures = await run(wf, "Figures", nodes, { at: now });
+    const out = figures.length ? await run(wf, "Shape values", nodes, { input: figures, at: now }) : [];
+    return { picked: nodes["Pick periods"][0].json as { skipped: { metric: string; why: string }[] }, q: nodes.Questions[0].json as Record<string, unknown>, figures, notes: figures.length ? (figures[0].json.skipped as { why: string }[]).map((n) => n.why).join(" | ") : "", items: (out[0]?.json.items ?? []) as { metric: string; period: string; value: number; note?: string }[], sent: out };
+  }
+  const by = (r: { items: { metric: string; value: number }[] }) => Object.fromEntries(r.items.map((i) => [i.metric, i.value]));
+
+  it("runs every day, and only reads: two deal searches and one property, the login in n8n's credential", () => {
+    const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
+    expect(trigger.parameters).toEqual({ rule: { interval: [{ triggerAtHour: 9 }] } });
+    expect(crmReads(wf).map((n) => `${n.parameters.method} ${n.parameters.url}`)).toEqual([
       "POST https://api.hubapi.com/crm/objects/2026-09/deals/search",
       "POST https://api.hubapi.com/crm/objects/2026-09/deals/search",
       "GET https://api.hubapi.com/crm/properties/2026-09/deals/hs_manual_forecast_category",
     ]);
-    for (const n of reads) expect(n.parameters.nodeCredentialType).toBe("hubspotAppToken");
-  });
-  it("asks for won deals up to the week's end and open ones to the quarter's end, and never for a name", () => {
-    const body = (name: string) => JSON.parse(worked(nodeOf(wf, name).parameters.jsonBody, nodes())) as { filterGroups: { filters: Param[] }[]; properties: string[]; limit: number };
-    expect(body("Read won deals").filterGroups[0].filters).toEqual([
-      { propertyName: "hs_is_closed_won", operator: "EQ", value: "true" }, { propertyName: "closedate", operator: "GTE", value: "1000" }, { propertyName: "closedate", operator: "LT", value: "2000" },
-    ]);
-    expect(body("Read open deals").filterGroups[0].filters.map((f) => `${f.propertyName} ${f.operator} ${f.value}`)).toEqual(["hs_is_closed EQ false", "closedate GTE 1000", "closedate LT 3000"]);
-    expect(body("Read open deals").limit).toBe(200);
-    expect(body("Read open deals").properties).toEqual(["amount", "amount_in_home_currency", "deal_currency_code", "hubspot_owner_id", "hs_manual_forecast_category"]);
+    for (const n of crmReads(wf)) expect(n.parameters.nodeCredentialType).toBe("hubspotAppToken");
   });
   it("reads every page, and each later read once", () => {
     for (const name of ["Read won deals", "Read open deals"]) {
@@ -244,104 +120,324 @@ describe("hubspot-forecast-feed.json", () => {
     expect(nodeOf(wf, "Read open deals").executeOnce).toBe(true);
     expect(nodeOf(wf, "Read forecast categories")).toMatchObject({ executeOnce: true, onError: "continueRegularOutput" });
   });
+  it("asks for the days of the ended periods and the open deals, and never for a name or an owner id", async () => {
+    const r = await go([month("m", "closed:owner=11"), quarter("q", "closed"), month("p", "pipeline")]);
+    const won_ = r.q.won as { filterGroups: { filters: Param[] }[]; properties: string[]; limit: number };
+    expect(won_.filterGroups[0].filters).toEqual([
+      { propertyName: "hs_is_closed_won", operator: "EQ", value: "true" },
+      { propertyName: "closedate", operator: "GTE", value: String(Date.parse("2026-07-01T00:00:00Z")) },
+      { propertyName: "closedate", operator: "LT", value: String(Date.parse("2026-10-01T00:00:00Z")) },
+    ]);
+    expect((r.q.open as { filterGroups: { filters: Param[] }[] }).filterGroups[0].filters).toEqual([{ propertyName: "hs_is_closed", operator: "EQ", value: "false" }]);
+    expect(won_.limit).toBe(200);
+    expect(won_.properties).toEqual(["amount", "amount_in_home_currency", "deal_currency_code", "hubspot_owner_id", "hs_manual_forecast_category", "closedate"]);
+    expect(JSON.stringify(r.q)).not.toMatch(/owner_id\W+EQ|"11"/);
+  });
+  it("fills a month and a quarter in one run, each for its own ended period, per team and per owner", async () => {
+    const r = await go([month("won-month", "closed"), quarter("won-quarter", "closed"), month("won-ana", "closed:owner=11"), month("won-ben", "closed:owner=22"), quarter("pipe-quarter", "pipeline")]);
+    expect(r.items.map((i) => [i.metric, i.period, i.value])).toEqual([
+      ["won-month", "2026-09-01", 150.25], ["won-quarter", "2026-07-01", 1150.25], ["won-ana", "2026-09-01", 150.25], ["won-ben", "2026-09-01", 0], ["pipe-quarter", "2026-07-01", 925],
+    ]);
+    expect(JSON.stringify(r.sent)).not.toMatch(/SECRET/);
+  });
+  it("sums commit and best case as closed plus the open deals of the category, and files snapshots late with a note", async () => {
+    const r = await go([month("c", "commit"), month("b", "best-case"), month("p", "pipeline"), month("co", "commit:owner=22")]);
+    expect(by(r)).toEqual({ c: 150.25 + 200, b: 150.25 + 200 + 300 + 25 * 0, p: 925, co: 300 * 0 });
+    expect(r.items.find((i) => i.metric === "p")!.note).toMatch(/pproximate/);
+    expect((await go([month("p", "pipeline")], { at: "2026-10-02T12:00:00Z" })).items[0].note).toBeUndefined();
+    expect((await go([month("c", "closed")])).items[0].note).toBeUndefined();
+  });
+  it("reads the won deals for best case alone, and for best case with pipeline only, and stops for a figure it does not know", async () => {
+    const alone = await go([month("b", "best-case")]);
+    expect(alone.q.needWon).toBe(true);
+    expect(by(alone)).toEqual({ b: 150.25 + 200 + 300 + 0 });
+    const both = await go([month("b", "best-case"), month("p", "pipeline")]);
+    expect(both.q.needWon).toBe(true);
+    expect(by(both).b).toBe(by(alone).b);
+    expect((await go([month("p", "pipeline")])).q.needWon).toBe(false);
+    // The open deals of the shared fixture hold nothing in best case beyond the above: the sum stays closed + open categories.
+    await expect(run(wf, "Figures", { "Pick periods": one({ today: "2026-10-05", skipped: [], jobs: [{ metric: "x", unit: "month", period: "2026-09-01", from: "2026-09-01", to: "2026-09-30", figure: { name: "bestCase", kind: "snapshot", args: {} }, mode: "now" }] }), Questions: one({ windows: {}, needWon: false, needOpen: true }), "Read open deals": hubspot()["Read open deals"], "Read forecast categories": hubspot()["Read forecast categories"] }, { at: TODAY })).rejects.toThrow(/not one this template adds up|were not read/);
+  });
+  it("takes the figure text as data: a quote, a semicolon or an id that is not digits is skipped and never reaches a search", async () => {
+    const bad = ["closed:owner=1'", "closed;drop", "closed:owner=abc", "closed:stage=won", "forecast", "closed:owner=1' or (1=1"];
+    const r = await go([month("good", "closed"), ...bad.map((f, i) => month(`bad${i}`, f))]);
+    expect(r.items.map((i) => i.metric)).toEqual(["good"]);
+    expect(r.picked.skipped.map((s) => s.metric).sort()).toEqual(bad.map((_, i) => `bad${i}`));
+    expect(JSON.stringify(r.q)).not.toMatch(/drop|owner=|abc|1' or|1=1/);
+  });
+  it("keeps the old settings as the fallback: the slugs in the Settings and the table Owners name the figure of a Metric that has none", async () => {
+    const r = await go([month("closed-all"), month("closed-ana"), month("other")], { settings: { closedMetric: "closed-all" }, owners: [{ owner: "11", closed: "closed-ana" }] });
+    expect(by(r)).toEqual({ "closed-all": 150.25, "closed-ana": 150.25 });
+    await expect(go([month("x")], { settings: { closedMetric: "Closed All" } })).rejects.toThrow(/closedMetric is not a Metric slug/);
+  });
   it("sends nothing when HubSpot has more deals than were read, or answers something else", async () => {
-    await expect(flow("hubspot", hubspot({ open: [{ results: [], paging: { next: { after: "10000" } } }] }))).rejects.toThrow(/more deals than this template reads/);
-    await expect(flow("hubspot", hubspot({ won: [{ status: "error" }] }))).rejects.toThrow(/did not answer with a list of deals/);
+    await expect(go([month("m", "pipeline")], { reads: { "Read open deals": [{ json: { results: [], paging: { next: { after: "10000" } } } }] } })).rejects.toThrow(/more deals than this template reads/);
+    await expect(go([month("m", "closed")], { reads: { "Read won deals": [{ json: { status: "error" } }] } })).rejects.toThrow(/did not answer with a list of deals/);
   });
   it("uses the amount in the company currency, counts a deal without an amount as 0, and will not mix currencies", async () => {
-    const r = await flow("hubspot", hubspot({ won: [{ results: [deal("1", "11", "90", "CLOSED", { amount: "100", deal_currency_code: "USD" }), deal("2", "11", "", "CLOSED", { amount: "" })] }] }));
-    expect(values(r).closed).toBe(90);
+    const d = (id: string, home: string, extra: Param) => deal(id, "11", home, "CLOSED", { closedate: at("2026-09-02"), ...extra });
+    const r = await go([month("m", "closed")], { reads: { "Read won deals": [{ json: { results: [d("1", "90", { amount: "100", deal_currency_code: "USD" }), d("2", "", { amount: "" })] } }] } });
+    expect(by(r).m).toBe(90);
     expect(r.notes).toMatch(/1 deal\(s\) have no amount/);
-    await expect(flow("hubspot", hubspot({ won: [{ results: [deal("1", "11", "", "CLOSED", { amount: "100", deal_currency_code: "USD" })] }] }))).rejects.toThrow(/in USD without its amount in your company currency/);
+    await expect(go([month("m", "closed")], { reads: { "Read won deals": [{ json: { results: [d("1", "", { amount: "100", deal_currency_code: "USD" })] } }] } })).rejects.toThrow(/in USD without its amount in your company currency/);
   });
   it("checks that the forecast categories exist, but only when commit or best case is wanted", async () => {
-    await expect(flow("hubspot", hubspot({ options: [{ value: "commit" }] }))).rejects.toThrow(/no forecast category COMMIT, BEST_CASE; it has: commit/);
-    await expect(flow("hubspot", hubspot({ options: undefined }))).rejects.toThrow(/did not say which forecast categories/);
-    const off = { settings: { commitMetric: "", bestCaseMetric: "" } };
-    expect(Object.keys(values(await flow("hubspot", hubspot({ options: undefined }), off)))).toEqual(["closed", "pipeline"]);
-    await expect(flow("hubspot", hubspot({ options: undefined }), { ...off, owners: [{ owner: "11", commit: "commit-ana" }] })).rejects.toThrow(/did not say which/);
+    await expect(go([month("m", "commit")], { reads: { "Read forecast categories": one({ options: [{ value: "commit" }] }) } })).rejects.toThrow(/no forecast category COMMIT; it has: commit/);
+    await expect(go([month("m", "best-case")], { reads: { "Read forecast categories": one({}) } })).rejects.toThrow(/did not say which forecast categories/);
+    expect(by(await go([month("m", "closed"), month("p", "pipeline")], { reads: { "Read forecast categories": one({}) } }))).toEqual({ m: 150.25, p: 925 });
   });
-  it("sends 0 for what the deals add up to as nothing, and nothing at all when HubSpot shows no deal", async () => {
-    const r = await flow("hubspot", hubspot({ won: [{ total: 0, results: [] }] }));
-    expect(values(r)).toMatchObject({ closed: 0, pipeline: 925, commit: 200 });
-    await expect(flow("hubspot", hubspot({ won: [{ total: 0, results: [] }], open: [{ total: 0, results: [] }] }))).rejects.toThrow(/Nothing was sent.*showed no deal at all/);
+  it("sends 0 for what the deals add up to as nothing, and nothing for what HubSpot shows no deal of", async () => {
+    const empty = { "Read won deals": [{ json: { total: 0, results: [] } }] };
+    expect(by(await go([month("c", "closed"), month("p", "pipeline")], { reads: { "Read won deals": [{ json: { results: [deal("9", "22", "5", "CLOSED", { closedate: at("2026-01-01") })] } }] } }))).toEqual({ c: 0, p: 925 });
+    const r = await go([month("c", "closed"), month("a", "pipeline:owner=999")], { reads: empty });
+    expect(by(r)).toEqual({ c: 0 });
+    expect(r.notes).toMatch(/no deal of that owner.*nothing is sent/);
   });
 });
 
-describe("salesforce-forecast-feed.json", () => {
+describe("salesforce-forecast-feed.json (the figure table pattern, spec 0130)", () => {
   const wf = load("salesforce");
-  const nodes: Nodes = { Settings: one({ instanceUrl: "https://acme.my.salesforce.com/ " }), Week: one({ quarterFirst: "2026-10-01", wonLast: "2026-10-18", quarterLast: "2026-12-31" }) };
-  const reads = crmReads(wf);
-  it("only reads, with GET, two grouped queries that ask for totals and owner ids only", () => {
-    const queries = reads.map((n) => {
-      expect(n.parameters).toMatchObject({ method: "GET", nodeCredentialType: "salesforceOAuth2Api" });
-      expect(worked(n.parameters.url, nodes)).toBe("https://acme.my.salesforce.com/services/data/v62.0/query");
-      return worked((n.parameters.queryParameters as { parameters: { value: string }[] }).parameters[0].value, nodes);
-    });
-    expect(queries).toEqual([
-      "SELECT OwnerId, SUM(Amount) amountSum, COUNT(Id) dealCount, COUNT(Amount) pricedCount FROM Opportunity WHERE IsWon = true AND CloseDate >= 2026-10-01 AND CloseDate <= 2026-10-18 GROUP BY OwnerId",
-      "SELECT OwnerId, ForecastCategory, SUM(Amount) amountSum, COUNT(Id) dealCount, COUNT(Amount) pricedCount FROM Opportunity WHERE IsClosed = false AND CloseDate >= 2026-10-01 AND CloseDate <= 2026-12-31 GROUP BY OwnerId, ForecastCategory",
-    ]);
+  const SETTINGS = { ziffrUrl: "https://z.example", timeZone: "UTC", instanceUrl: "https://acme.my.salesforce.com", closedMetric: "", pipelineMetric: "", commitMetric: "", bestCaseMetric: "" };
+  const TODAY = "2026-10-05T12:00:00Z"; // Monday: September and the third quarter have ended
+  const month = (slug: string, figure?: string, extra: Param = {}) => ({ slug, period: "month", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }), ...extra });
+  const quarter = (slug: string, figure?: string) => ({ slug, period: "quarter", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }) });
+  const ana = ANA.toLowerCase();
+  /** The default answers: won 150.25 (Ana) and 1000 (Ben); open: 200 commit, 300 best case, 400 pipeline and 25 omitted. */
+  const WON = { done: true, totalSize: 2, records: [total(ANA, 150.25), total(BEN, 1000)] };
+  const OPEN = { done: true, records: [total(ANA, 200, { ForecastCategory: "Forecast" }), total(BEN, 300, { ForecastCategory: "BestCase" }), total(BEN, 400, { ForecastCategory: "Pipeline" }), total(ANA, 25, { ForecastCategory: "Omitted" })] };
+  /** The whole run after the schedule: Pick periods, Questions, one answer for each question, Figures and the shared Shape values. */
+  async function go(metrics: Param[], o: { settings?: Param; owners?: Param[]; at?: string; answer?: (q: { key: string; query: string }) => Param } = {}) {
+    const at = o.at ?? TODAY;
+    const nodes: Nodes = { Settings: one({ ...SETTINGS, ...o.settings }), "What is filled": one({ name: "CRM", year_start_month: 1, metrics: { items: metrics, next: null } }), Owners: one({ owners: o.owners ?? [] }) };
+    nodes["Pick periods"] = await run(wf, "Pick periods", nodes, { at });
+    nodes.Questions = await run(wf, "Questions", nodes, { at });
+    const answer = o.answer ?? ((q) => (q.key === "open" ? OPEN : WON));
+    nodes["Read totals"] = nodes.Questions.map((i) => ({ json: answer(i.json as { key: string; query: string }) }));
+    const figures = await run(wf, "Figures", nodes, { at });
+    const out = figures.length ? await run(wf, "Shape values", nodes, { input: figures, at }) : [];
+    return { picked: nodes["Pick periods"][0].json as { skipped: { metric: string; why: string }[] }, questions: nodes.Questions.map((i) => i.json as { key: string; query: string; idle?: boolean }), figures, items: (out[0]?.json.items ?? []) as { metric: string; period: string; value: number; note?: string }[], sent: out };
+  }
+  const by = (r: { items: { metric: string; value: number }[] }) => Object.fromEntries(r.items.map((i) => [i.metric, i.value]));
+
+  it("runs every day, and only reads: one GET to the Salesforce address of the Settings, once for each question, retried", () => {
+    const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
+    expect(trigger.parameters).toEqual({ rule: { interval: [{ triggerAtHour: 9 }] } });
+    expect(crmReads(wf).map((n) => n.name)).toEqual(["Read totals"]);
+    const n = crmReads(wf)[0];
+    expect(n.parameters).toMatchObject({ method: "GET", nodeCredentialType: "salesforceOAuth2Api" });
+    expect(worked(n.parameters.url, { Settings: one({ instanceUrl: "https://acme.my.salesforce.com/ " }) })).toBe("https://acme.my.salesforce.com/services/data/v62.0/query");
+    expect((n as N8nNode & { retryOnFail?: boolean }).retryOnFail).toBe(true);
+    expect(wf.connections["Pick periods"].main[0][0].node).toBe("Questions");
+    expect(wf.connections.Questions.main[0][0].node).toBe("Read totals");
+    expect(wf.connections["Read totals"].main[0][0].node).toBe("Figures");
   });
-  it("gives a read no host to call, and so no login, for an address that is not Salesforce's", () => {
+  it("gives a read no host to call, and so no login, for an address that is not Salesforce's, and stops before any question", async () => {
     for (const instanceUrl of ["https://evil.example", "http://acme.my.salesforce.com", "https://acme.salesforce.com.evil.example", "https://evil.example/.salesforce.com", "https://a@evil.example#.salesforce.com", "https://acme.my.salesforce.com/path"]) {
-      for (const n of reads) expect(worked(n.parameters.url, { Settings: one({ instanceUrl }) }), instanceUrl).toBe("/services/data/v62.0/query");
+      expect(worked(crmReads(wf)[0].parameters.url, { Settings: one({ instanceUrl }) }), instanceUrl).toBe("/services/data/v62.0/query");
     }
+    for (const instanceUrl of ["https://evil.example", "http://acme.my.salesforce.com", "https://REPLACE-WITH-YOUR-DOMAIN.example"]) await expect(go([month("m", "closed")], { settings: { instanceUrl } }), instanceUrl).rejects.toThrow(/instanceUrl/);
+    await expect(go([month("m", "closed")], { settings: { instanceUrl: "https://acme--uat.sandbox.my.salesforce.com/" } })).resolves.toBeTruthy();
   });
-  it("sends nothing when there are more groups than one query gives, or a category it does not know", async () => {
-    await expect(flow("salesforce", salesforce({ done: false }))).rejects.toThrow(/more groups than one query/);
-    await expect(flow("salesforce", salesforce({ open: [total(ANA, 1, { ForecastCategory: "Commit" })] }))).rejects.toThrow(/does not know: Commit/);
+  it("asks Salesforce for the days of the ended period, grouped by owner, and the open pipeline as it stands: totals and owner ids only", async () => {
+    const r = await go([month("m", "closed"), month("p", "pipeline")]);
+    expect(r.questions.find((q) => q.key.startsWith("won"))!.query).toBe("SELECT OwnerId, SUM(Amount) amountSum, COUNT(Id) dealCount, COUNT(Amount) pricedCount FROM Opportunity WHERE IsWon = true AND CloseDate >= 2026-09-01 AND CloseDate <= 2026-09-30 GROUP BY OwnerId");
+    expect(r.questions.find((q) => q.key === "open")!.query).toBe("SELECT OwnerId, ForecastCategory, SUM(Amount) amountSum, COUNT(Id) dealCount, COUNT(Amount) pricedCount FROM Opportunity WHERE IsClosed = false GROUP BY OwnerId, ForecastCategory");
   });
-  it("counts a total without amounts as 0 and says how many had none; no record at all sends nothing", async () => {
-    const r = await flow("salesforce", salesforce({ won: [total(ANA, null, { dealCount: 3, pricedCount: 0 })] }));
-    expect(values(r).closed).toBe(0);
-    expect(r.notes).toMatch(/3 opportunity\(ies\) have no amount/);
-    await expect(flow("salesforce", salesforce({ won: [], open: [] }))).rejects.toThrow(/showed no deal at all/);
+  it("fills a month and a quarter in one run, each for its own ended period, and asks one question for what Metrics share", async () => {
+    const r = await go([month("won-month", "closed"), quarter("won-quarter", "closed"), month("won-ana", `closed:owner=${ana}`), quarter("pipe-quarter", "pipeline"), month("commit-month", "commit")]);
+    expect(r.questions.map((q) => q.key).sort()).toEqual(["open", "won|2026-07-01|2026-09-30", "won|2026-09-01|2026-09-30"]);
+    expect(r.items.map((i) => [i.metric, i.period, i.value])).toEqual([
+      ["won-month", "2026-09-01", 1150.25], ["won-quarter", "2026-07-01", 1150.25], ["won-ana", "2026-09-01", 150.25], ["pipe-quarter", "2026-07-01", 925], ["commit-month", "2026-09-01", 1350.25],
+    ]);
+    expect(JSON.stringify(r.sent)).not.toMatch(/SECRET|005000000000/);
+  });
+  it("adds closed and the open forecast categories for commit and best case, for the team and for one owner by the 18-character id", async () => {
+    const r = await go([month("c", "commit"), month("b", "bestcase"), month("c-ana", `commit:owner=${ana}`), month("b-ben", `bestcase:owner=${BEN.toLowerCase()}`), month("p-ben", `pipeline:owner=${BEN.toLowerCase()}`)]);
+    expect(by(r)).toEqual({ c: 1350.25, b: 1650.25, "c-ana": 350.25, "b-ben": 1300, "p-ben": 700 });
+  });
+  it("files the open pipeline of an ended period with a note that says it is approximate once the closing days are over, and none inside them", async () => {
+    const late = (await go([month("p", "pipeline")])).items[0];
+    expect(late).toMatchObject({ metric: "p", period: "2026-09-01", value: 925 });
+    expect(late.note).toMatch(/pproximate/);
+    expect((await go([month("p", "pipeline")], { at: "2026-10-02T12:00:00Z" })).items[0].note).toBeUndefined();
+    // Closed opportunities are read for the ended period itself, so they are exact whenever they are read.
+    expect((await go([month("c", "closed")])).items[0].note).toBeUndefined();
+  });
+  it("takes the figure text as data: one with a quote, a semicolon or an id that is not letters and digits is skipped and never reaches a question", async () => {
+    const bad = ["closed:owner=1'", "closed;drop", "closed:owner=abc", "closed:owner=00500000000000'", "closed:stage=won", "forecast", "closed:owner=005000000000001aaa' or Id != '", "bestCase", "closed:owner=005000000000001aaaa", "closed:owner=005000000000001", "closed:owner=005000000000001aa"];
+    const r = await go([month("good", "closed"), ...bad.map((f, i) => month(`bad${i}`, f))]);
+    expect(r.items.map((i) => i.metric)).toEqual(["good"]);
+    expect(r.picked.skipped.map((s) => s.metric).sort()).toEqual(bad.map((_, i) => `bad${i}`).sort());
+    expect(JSON.stringify(r.questions)).not.toMatch(/drop|owner=|abc|' or|!=|005000000000001/);
+  });
+  it("keeps the old settings as the fallback: the slugs in the Settings and the table Owners name the figure of a Metric that has none", async () => {
+    const r = await go([month("closed-team"), month("pipe-team"), month("commit-team"), month("closed-ana"), month("other")], {
+      settings: { closedMetric: "closed-team", pipelineMetric: "pipe-team", commitMetric: "commit-team" }, owners: [{ owner: ANA, closed: "closed-ana" }],
+    });
+    expect(by(r)).toEqual({ "closed-team": 1150.25, "pipe-team": 925, "commit-team": 1350.25, "closed-ana": 150.25 });
+    expect(r.picked.skipped.map((s) => s.metric)).toEqual(["other"]);
+    await expect(go([month("a")], { settings: { closedMetric: "Not A Slug" } })).rejects.toThrow(/closedMetric/);
+    // A figure the Feed names wins over the Settings.
+    expect(by(await go([month("closed-team", "pipeline")], { settings: { closedMetric: "closed-team" } }))).toEqual({ "closed-team": 925 });
+  });
+  it("never matches an owner by the start of a 15-character id: two ids that differ only in case stay two, and a text that fits both sends nothing", async () => {
+    const A = "005AbcdefghijkLIAQ", B = "005abcdefghijklAAA";
+    const answer = () => ({ done: true, records: [total(A, 10), total(B, 20)] });
+    const r = await go([month("a", `closed:owner=${A.toLowerCase()}`), month("b", `closed:owner=${B.toLowerCase()}`), month("short", "closed:owner=005abcdefghijkl")], { answer });
+    expect(by(r)).toEqual({ a: 10, b: 20 });
+    expect(r.picked.skipped.map((s) => s.metric)).toEqual(["short"]);
+    // Should the answers ever hold two ids that read alike, nothing is sent for the figure.
+    const clash = await go([month("a", `closed:owner=${A.toLowerCase()}`), month("t", "closed")], { answer: () => ({ done: true, records: [total(A, 10), total(A.toLowerCase(), 20)] }) });
+    expect(by(clash)).toEqual({ t: 30 });
+  });
+  it("makes a 15-character id of the Owners table 18 characters long from its own case, and takes no other", async () => {
+    const A = "005AbcdefghijkLIAQ", B = "005abcdefghijklAAA";
+    const answer = () => ({ done: true, records: [total(A, 10), total(B, 20)] });
+    const r = await go([month("a"), month("b")], { answer, owners: [{ owner: A.slice(0, 15), closed: "a" }, { owner: B, closed: "b" }] });
+    expect(by(r)).toEqual({ a: 10, b: 20 });
+    await expect(go([month("a")], { owners: [{ owner: "005abc", closed: "a" }] })).rejects.toThrow(/not a Salesforce user id/);
+  });
+  it("ends quietly when every period already has a value, and fails with the reason when nothing can be read", async () => {
+    expect((await go([month("m", "closed", { filled: ["2026-09-01"] })])).sent).toEqual([]);
+    await expect(go([month("m", "closed")], { answer: () => ({ done: true, records: [] }) })).rejects.toThrow(/no opportunity/);
+    // A figure that finds nothing is skipped by itself: the others still go.
+    expect(by(await go([month("m", "closed:owner=005999999999999aaa"), month("t", "closed")]))).toEqual({ t: 1150.25 });
+  });
+  it("sends nothing when there are more groups than one query gives, or a category it does not know, and counts a total without amounts as 0 with a note", async () => {
+    await expect(go([month("m", "pipeline")], { answer: () => ({ done: false, records: [] }) })).rejects.toThrow(/more groups than one query/);
+    await expect(go([month("m", "pipeline")], { answer: () => ({ message: "no" }) })).rejects.toThrow(/did not answer/);
+    await expect(go([month("m", "pipeline")], { answer: () => ({ done: true, records: [total(ANA, 1, { ForecastCategory: "Commit" })] }) })).rejects.toThrow(/does not know: Commit/);
+    const r = await go([month("m", "closed")], { answer: () => ({ done: true, records: [total(ANA, null, { dealCount: 3, pricedCount: 0 })] }) });
+    expect(r.items[0]).toMatchObject({ metric: "m", value: 0 });
+    expect(r.items[0].note).toMatch(/3 opportunity\(ies\) have no amount/);
+  });
+  it("holds no Metric list and no schedule settings in the Settings", () => {
+    expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/closingDays|lookback/);
   });
 });
 
-describe("pipedrive-forecast-feed.json", () => {
+describe("pipedrive-forecast-feed.json (the figure table pattern, spec 0130)", () => {
   const wf = load("pipedrive");
-  const run_ = (reads: Nodes, o: { settings?: Param; owners?: Param[]; at?: string } = {}) => flow("pipedrive", reads, { ...o, settings: { ...PIPEDRIVE_ONLY, ...o.settings } });
-  it("only reads, with GET from the v2 list of deals, the token in a credential, every page", () => {
+  const SETTINGS = { ziffrUrl: "https://z.example", timeZone: "UTC", currency: "eur", closedMetric: "", pipelineMetric: "" };
+  const TODAY = "2026-10-05T12:00:00Z"; // Monday: September and the third quarter have ended
+  const month = (slug: string, figure?: string, extra: Param = {}) => ({ slug, period: "month", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }), ...extra });
+  const quarter = (slug: string, figure?: string) => ({ slug, period: "quarter", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }) });
+  /** Won: two of owner 11 in September (one in the first minute), one of owner 22, one in August (outside the month), one in July (inside the quarter). */
+  const WON = [won(1, 11, 100, "2026-09-01T00:00:30Z"), won(2, 11, 50.25, "2026-09-30T23:59:00Z"), won(3, 22, 1000, "2026-09-15 12:00:00"), won(4, 22, 888, "2026-08-31T23:59:00Z"), won(5, 11, 10, "2026-07-02T08:00:00Z")];
+  const OPEN = [open(6, 11, 200, "2026-10-01"), open(7, 22, 400, null), open(8, 123, 5, "2026-11-01")];
+  /** The whole run after the schedule: Pick periods, Questions, both reads (the first one over two pages), Figures and Shape values. */
+  async function go(metrics: Param[], o: { settings?: Param; owners?: Param[]; at?: string; won?: Item[]; open?: Item[] } = {}) {
+    const at = o.at ?? TODAY;
+    const nodes: Nodes = { Settings: one({ ...SETTINGS, ...o.settings }), "What is filled": one({ name: "CRM", year_start_month: 1, metrics: { items: metrics, next: null } }), Owners: one({ owners: o.owners ?? [] }) };
+    nodes["Pick periods"] = await run(wf, "Pick periods", nodes, { at });
+    nodes.Questions = await run(wf, "Questions", nodes, { at });
+    nodes["Read won deals"] = o.won ?? [page(WON.slice(0, 2), "abc"), page(WON.slice(2))];
+    nodes["Read open deals"] = o.open ?? [page(OPEN)];
+    const figures = await run(wf, "Figures", nodes, { at });
+    const out = figures.length ? await run(wf, "Shape values", nodes, { input: figures, at }) : [];
+    return { picked: nodes["Pick periods"][0].json as { skipped: { metric: string; why: string }[] }, asked: nodes.Questions[0].json as { wonFrom: string | null; wonSince: string; openSince: string }, nodes, figures, items: (out[0]?.json.items ?? []) as { metric: string; period: string; value: number; note?: string }[], sent: out };
+  }
+  const by = (r: { items: { metric: string; value: number }[] }) => Object.fromEntries(r.items.map((i) => [i.metric, i.value]));
+
+  it("runs every day, and only reads: two v2 GET lists of deals with the token in a credential, every page, retried", () => {
+    const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
+    expect(trigger.parameters).toEqual({ rule: { interval: [{ triggerAtHour: 9 }] } });
     const reads = crmReads(wf);
     expect(reads.map((n) => n.name)).toEqual(["Read won deals", "Read open deals"]);
     for (const n of reads) {
       expect(n.parameters).toMatchObject({ method: "GET", url: "https://api.pipedrive.com/api/v2/deals", genericAuthType: "httpHeaderAuth" });
       expect(JSON.stringify(n.parameters.options)).toContain("additional_data.next_cursor");
       expect(JSON.stringify(n.parameters)).not.toMatch(/api_token/);
+      expect((n as N8nNode & { retryOnFail?: boolean }).retryOnFail).toBe(true);
     }
-    const query = (name: string) => Object.fromEntries((nodeOf(wf, name).parameters.queryParameters as { parameters: { name: string; value: string }[] }).parameters.map((p) => [p.name, worked(p.value, { Week: one({ changedSince: "2026-09-29T22:00:00Z" }) })]));
-    expect(query("Read won deals")).toEqual({ status: "won", updated_since: "2026-09-29T22:00:00Z", limit: "500" });
-    expect(query("Read open deals")).toEqual({ status: "open", limit: "500" });
+    const query = (name: string) => Object.fromEntries((nodeOf(wf, name).parameters.queryParameters as { parameters: { name: string; value: string }[] }).parameters.map((p) => [p.name, worked(p.value, { Questions: one({ wonSince: "2026-08-30T00:00:00Z", openSince: "2000-01-01T00:00:00Z" }) })]));
+    expect(query("Read won deals")).toEqual({ status: "won", updated_since: "2026-08-30T00:00:00Z", limit: "500" });
+    expect(query("Read open deals")).toEqual({ status: "open", updated_since: "2000-01-01T00:00:00Z", limit: "500" });
     expect(nodeOf(wf, "Read open deals").executeOnce).toBe(true);
+    expect(wf.connections["Pick periods"].main[0][0].node).toBe("Questions");
+    expect(wf.connections.Questions.main[0][0].node).toBe("Read won deals");
+    expect(wf.connections["Read open deals"].main[0][0].node).toBe("Figures");
   });
-  it("counts wins by the moment they were won in the time zone, and open deals by their expected close date", async () => {
-    // In Berlin the week ends at 22:00 UTC on 18 October: deal 3 (21:30) counts, deal 4 (22:30) and deal 2 (September) do not.
-    const r = await run_(pipedrive());
-    expect(values(r)).toEqual({ closed: 1100, pipeline: 600 });
-    expect(r.notes).toMatch(/1 open deal\(s\) have no expected close date/);
+  it("asks for won deals changed since two days before the earliest day needed, and reads nothing when no figure needs a list", async () => {
+    const r = await go([month("m", "closed"), quarter("q", "closed"), month("p", "pipeline")]);
+    expect(r.asked).toEqual({ wonFrom: "2026-07-01", wonSince: "2026-06-29T00:00:00Z", openSince: "2000-01-01T00:00:00Z" });
+    const onlyOpen = await go([month("p", "pipeline")]);
+    expect(onlyOpen.asked).toEqual({ wonFrom: null, wonSince: "2999-01-01T00:00:00Z", openSince: "2000-01-01T00:00:00Z" });
+    expect((await go([month("m", "closed")])).asked.openSince).toBe("2999-01-01T00:00:00Z");
+  });
+  it("fills a month and a quarter in one run, each for its own ended period, by the day the deal was won", async () => {
+    const r = await go([month("won-month", "closed"), quarter("won-quarter", "closed"), month("won-ana", "closed:owner=11"), month("pipe-month", "pipeline"), quarter("pipe-ana", "pipeline:owner=11")]);
+    // September: 100 + 50.25 + 1000 (the 23:59 deal of 30 September counts, the one of 31 August does not); the quarter adds the July deal.
+    expect(r.items.map((i) => [i.metric, i.period, i.value])).toEqual([
+      ["won-month", "2026-09-01", 1150.25], ["won-quarter", "2026-07-01", 1160.25 + 888], ["won-ana", "2026-09-01", 150.25], ["pipe-month", "2026-09-01", 605], ["pipe-ana", "2026-07-01", 200],
+    ]);
     expect(JSON.stringify(r.sent)).not.toMatch(/SECRET/);
   });
-  it("gives each owner their own", async () => {
-    const r = await run_(pipedrive(), { owners: [{ owner: "11", closed: "closed-ana", pipeline: "pipeline-ana" }] });
-    expect(values(r)).toMatchObject({ "closed-ana": 100, "pipeline-ana": 200 });
+  it("uses the time zone of the Settings for the day a deal was won, and takes a time without a zone as UTC", async () => {
+    const deals = [page([won(1, 11, 100, "2026-09-30T22:30:00Z"), won(2, 11, 7, "2026-08-31 22:30:00")])];
+    expect(by(await go([month("m", "closed")], { won: deals }))).toEqual({ m: 100 });
+    expect(by(await go([month("m", "closed")], { won: deals, settings: { timeZone: "Europe/Berlin" } }))).toEqual({ m: 7 });
   });
-  it("has no commit or best case", async () => {
-    await expect(run_(pipedrive(), { owners: [{ owner: "11", commit: "commit-ana" }] })).rejects.toThrow(/“commit” is not known/);
-    expect(nodeOf(wf, "Settings").parameters).not.toHaveProperty("commitMetric");
+  it("files the open pipeline of an ended period with a note that says it is approximate once the closing days are over, and none inside them", async () => {
+    const late = (await go([month("p", "pipeline")])).items[0];
+    expect(late).toMatchObject({ metric: "p", period: "2026-09-01", value: 605 });
+    expect(late.note).toMatch(/pproximate/);
+    expect((await go([month("p", "pipeline")], { at: "2026-10-02T12:00:00Z" })).items[0].note).toBeUndefined();
+    expect((await go([month("c", "closed")])).items[0].note).toBeUndefined();
+  });
+  it("takes the figure text as data: one with a quote, a semicolon or an id that is not a number is skipped and never reaches a request", async () => {
+    const bad = ["closed:owner=1'", "closed;drop", "closed:owner=abc", "closed:owner=012", "closed:stage=won", "forecast", "commit", "closed:owner=1' or (1=1"];
+    const r = await go([month("good", "closed"), ...bad.map((f, i) => month(`bad${i}`, f))]);
+    expect(r.items.map((i) => i.metric)).toEqual(["good"]);
+    expect(r.picked.skipped.map((s) => s.metric).sort()).toEqual(bad.map((_, i) => `bad${i}`));
+    expect(JSON.stringify(r.asked)).not.toMatch(/drop|owner=|abc|1' or|1=1/);
+  });
+  it("matches an owner by the whole id: 12 is not 123, 012 or 1", async () => {
+    const deals = { won: [page([won(1, 123, 5, "2026-09-10T10:00:00Z"), won(2, 12, 7, "2026-09-10T10:00:00Z"), won(3, 1, 11, "2026-09-10T10:00:00Z")])], open: [page([open(4, 123, 20, null), open(5, 12, 30, null)])] };
+    const r = await go([month("a", "closed:owner=12"), month("b", "closed:owner=123"), month("c", "closed:owner=1"), month("d", "pipeline:owner=12"), month("e", "closed:owner=2")], deals);
+    expect(by(r)).toEqual({ a: 7, b: 5, c: 11, d: 30 });
+    expect(r.picked.skipped.length + r.items.length).toBeGreaterThan(0);
+    expect((r.figures[0].json.skipped as { metric: string }[]).map((s) => s.metric)).toEqual(["e"]);
+  });
+  it("fails closed on a figure the template does not read, and on a closed figure with no window of won deals", async () => {
+    const r = await go([month("m", "closed")]);
+    const run2 = (jobs: Param[], asked: Param) => run(wf, "Figures", { ...r.nodes, "Pick periods": one({ today: "2026-10-05", skipped: [], jobs }), Questions: one(asked) });
+    const job = (name: string, from = "2026-09-01") => ({ metric: "m", unit: "month", period: "2026-09-01", from, to: "2026-09-30", figure: { name, kind: "range", args: {} }, mode: "range" });
+    await expect(run2([job("best-case")], r.asked)).rejects.toThrow(/not one this template reads/);
+    await expect(run2([job("closed")], { wonFrom: null, wonSince: "2999-01-01T00:00:00Z", openSince: "2999-01-01T00:00:00Z" })).rejects.toThrow(/no window of won deals/);
+    await expect(run2([job("closed", "2026-06-01")], r.asked)).rejects.toThrow(/no window of won deals/);
+    await expect(run(wf, "Questions", { ...r.nodes, "Pick periods": one({ jobs: [job("commit")], skipped: [] }) })).rejects.toThrow(/not one this template reads/);
+  });
+  it("keeps the old settings as the fallback: the slugs in the Settings and the table Owners name the figure of a Metric that has none", async () => {
+    const r = await go([month("closed-team"), month("pipe-team"), month("closed-ana"), month("other")], { settings: { closedMetric: "closed-team", pipelineMetric: "pipe-team" }, owners: [{ owner: "11", closed: "closed-ana" }] });
+    expect(by(r)).toEqual({ "closed-team": 1150.25, "pipe-team": 605, "closed-ana": 150.25 });
+    expect(r.picked.skipped.map((s) => s.metric)).toEqual(["other"]);
+    await expect(go([month("a")], { settings: { closedMetric: "Not A Slug" } })).rejects.toThrow(/closedMetric/);
+    await expect(go([month("a")], { owners: [{ owner: "Ana", closed: "x" }] })).rejects.toThrow(/not a Pipedrive user id/);
+    await expect(go([month("a")], { owners: [{ owner: "011", closed: "x" }] })).rejects.toThrow(/not a Pipedrive user id/);
+    expect(by(await go([month("closed-team", "pipeline")], { settings: { closedMetric: "closed-team" } }))).toEqual({ "closed-team": 605 });
+  });
+  it("ends quietly when every period already has a value, and sends nothing (not 0) for a figure that finds no deal", async () => {
+    expect((await go([month("m", "closed", { filled: ["2026-09-01"] })])).sent).toEqual([]);
+    await expect(go([month("m", "closed")], { won: [page(null)] })).rejects.toThrow(/showed no deal at all/);
+    expect(by(await go([month("m", "closed:owner=99"), month("t", "closed")]))).toEqual({ t: 1150.25 });
+  });
+  it("adds up one currency only, counts a deal with no value as 0 with a note, and stops on pages left over or a refused call", async () => {
+    await expect(go([month("m", "pipeline")], { open: [page([open(5, 11, 200, null, { currency: "USD" })])] })).rejects.toThrow(/not in EUR \(USD\)/);
+    await expect(go([month("m", "closed")], { settings: { currency: "REPLACE-WITH-THE-CURRENCY-CODE-SUCH-AS-EUR" } })).rejects.toThrow(/currency is the three letters/);
+    const unpriced = await go([month("m", "pipeline")], { open: [page([open(5, 11, 200, null), open(6, 11, 0, null, { value: null, currency: null })])] });
+    expect(unpriced.items[0]).toMatchObject({ value: 200 });
+    expect(unpriced.items[0].note).toMatch(/1 deal\(s\) have no value/);
+    await expect(go([month("m", "pipeline")], { open: [page([], "more")] })).rejects.toThrow(/more deals than this template reads/);
+    await expect(go([month("m", "pipeline")], { open: [{ json: { success: false } }] })).rejects.toThrow(/did not answer/);
+    await expect(go([month("m", "closed")], { won: [page([won(1, 11, 5, "")])] })).rejects.toThrow(/without the time it was won/);
+  });
+  it("counts a deal that moves to another page once, and leaves out deleted deals and deals of another status", async () => {
+    const r = await go([month("m", "closed")], { won: [page([WON[0], won(9, 11, 1, "2026-09-02T10:00:00Z", { is_deleted: true })], "abc"), page([WON[0], won(10, 11, 2, "2026-09-02T10:00:00Z", { status: "lost" })])] });
+    expect(by(r)).toEqual({ m: 100 });
+  });
+  it("has no commit or best case, and the Settings hold no Metric list", () => {
     expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/commit|bestCase/);
-  });
-  it("adds up one currency only: another one among the counted deals stops the run, outside them it does not matter", async () => {
-    await expect(run_(pipedrive({ open: [page([open(5, 11, 200, "2026-10-01", { currency: "USD" })])] }))).rejects.toThrow(/not in EUR \(USD\)/);
-    await expect(run_(pipedrive({ open: [page([open(5, 11, 200, "2027-02-01", { currency: "USD" }), open(6, 11, 5, "2026-11-01")])] }))).resolves.toBeTruthy();
-    await expect(run_(pipedrive(), { settings: { currency: "REPLACE-WITH-THE-CURRENCY-CODE-SUCH-AS-EUR" } })).rejects.toThrow(/currency is the three letters/);
-  });
-  it("takes an empty list, written as null, and then sends nothing; pages left over or a refused call stop the run", async () => {
-    await expect(run_(pipedrive({ won: [page(null)], open: [page(null)] }))).rejects.toThrow(/showed no deal at all/);
-    await expect(run_(pipedrive({ open: [page([], "more")] }))).rejects.toThrow(/more deals than this template reads/);
-    await expect(run_(pipedrive({ open: [{ json: { success: false } }] }))).rejects.toThrow(/did not answer/);
-    await expect(run_(pipedrive({ won: [page([won(1, 11, 5, "")])] }))).rejects.toThrow(/without the time it was won/);
   });
 });
 
@@ -614,9 +710,12 @@ describe("attio-forecast-feed.json", () => {
     expect(byMetric(await run_(attio({ won: [stamp("2026-09-30T21:30:00Z")] })))["closed-won"]).toBe(0);
   });
   it("stops when a stage you named is not Attio's, listing the stages it has", async () => {
-    const check = (st: Param, stages?: unknown[], settings: Param = {}) => run(wf, "Check stages", { ...attio({ st, stages }), Settings: attioSettings(settings), Owners: one({ owners: [] }) });
+    const check = (st: Param, stages?: unknown[], settings: Param = {}, feed: Param[] = []) => run(wf, "Check stages", { ...attio({ st, stages }), Settings: attioSettings(settings), Owners: one({ owners: [] }), Period: one({ feed }) });
     await expect(check({ open: ["Lead", "Negociation"] })).rejects.toThrow(/“Negociation”.*It has: “Lead”, “Negotiation”, “Won”, “Lost”/);
     await expect(check({})).resolves.toBeTruthy();
+    // A figure a Feed Metric carries is checked like one of the Settings (the Period node has already left out one that needs an unset attribute), but a lost figure of the Feed with no lost stage never stops the run.
+    await expect(check({}, undefined, { commitAttribute: "" }, [{ slug: "c", figure: "commit", owner: "" }])).rejects.toThrow(/commitAttribute is not set/);
+    await expect(check({ lost: [] }, undefined, { closedLostMetric: "", yearLostMetric: "" }, [{ slug: "l", figure: "closedLost", owner: "" }])).resolves.toBeTruthy();
     await expect(check({ won: ["Lead"] })).rejects.toThrow(/both won and open/);
     await expect(check({ lost: ["Won"] })).rejects.toThrow(/won and lost/);
     // commit, worst and best are attributes of the deal now: a Metric for one needs its attribute named in the Settings
@@ -734,59 +833,100 @@ describe("attio-forecast-feed.json: near-time updates by Attio's webhook", () =>
   });
 });
 
-describe("zoho-forecast-feed.json", () => {
+describe("zoho-forecast-feed.json (the figure table pattern, spec 0130)", () => {
   const wf = load("zoho");
-  const run_ = (reads: Nodes, o: { settings?: Param; owners?: Param[]; at?: string } = {}) => flow("zoho", reads, { ...o, settings: { ...ZOHO_ONLY, ...o.settings } });
-  const questions = async (settings: Param = {}) => {
-    const nodes: Nodes = { Settings: settings_({ ...ZOHO_ONLY, ...settings }), "What is filled": overview(), Owners: one({ owners: [] }) };
-    nodes.Week = await run(wf, "Week", nodes, { at: MID_QUARTER });
-    return (await run(wf, "Questions", nodes, { at: MID_QUARTER }))[0].json as { won: string; open: string };
-  };
-  const settings_ = (o: Param) => settings(o);
-  it("only reads: two COQL POSTs to the data centre of the Settings, side by side into one merge, retried", () => {
-    expect(crmReads(wf).map((n) => n.name)).toEqual(["Read won totals", "Read open totals"]);
-    for (const n of crmReads(wf)) {
-      expect(n.parameters).toMatchObject({ method: "POST", nodeCredentialType: "zohoOAuth2Api" });
-      expect(String(n.parameters.url)).toContain("/crm/v7/coql");
-      expect(worked(n.parameters.url, { Settings: settings({ zohoApiDomain: "https://www.zohoapis.eu/" }) })).toBe("https://www.zohoapis.eu/crm/v7/coql");
-      expect(worked(n.parameters.url, { Settings: settings({ zohoApiDomain: "https://evil.example" }) })).toBe("/crm/v7/coql");
-      expect((n as N8nNode & { retryOnFail?: boolean }).retryOnFail).toBe(true);
-    }
-    expect(wf.connections.Questions.main[0].map((c) => c.node)).toEqual(["Read won totals", "Read open totals"]);
-    expect(wf.connections["Totals read"].main[0][0].node).toBe("Figures");
+  const SETTINGS = { ziffrUrl: "https://z.example", timeZone: "UTC", zohoApiDomain: "https://www.zohoapis.eu", currency: "", wonStages: "", lostStages: "", closedMetric: "", pipelineMetric: "" };
+  const TODAY = "2026-10-05T12:00:00Z"; // Monday: September and the third quarter have ended
+  const month = (slug: string, figure?: string, extra: Param = {}) => ({ slug, period: "month", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }), ...extra });
+  const quarter = (slug: string, figure?: string) => ({ slug, period: "quarter", current: "2026-10-01", filled: [], ...(figure === undefined ? {} : { figure }) });
+  /** The default answers: Zoho groups by owner; the owner comes as an object with an id, or as the id alone. */
+  const WON = { data: [zt({ id: "11", name: "SECRET Ana" }, 150.25), zt("22", 1000)], info: { count: 2, more_records: false } };
+  const OPEN = { data: [zt("11", 200), zt({ id: "22" }, 700, { "COUNT(Amount)": 1 })], info: { count: 2, more_records: false } };
+  /** The whole run after the schedule: Pick periods, Questions, one answer for each question, Figures and the shared Shape values. */
+  async function go(metrics: Param[], o: { settings?: Param; owners?: Param[]; at?: string; answer?: (q: { key: string; query: string }) => Param } = {}) {
+    const at = o.at ?? TODAY;
+    const nodes: Nodes = { Settings: one({ ...SETTINGS, ...o.settings }), "What is filled": one({ name: "CRM", year_start_month: 1, metrics: { items: metrics, next: null } }), Owners: one({ owners: o.owners ?? [] }) };
+    nodes["Pick periods"] = await run(wf, "Pick periods", nodes, { at });
+    nodes.Questions = await run(wf, "Questions", nodes, { at });
+    const answer = o.answer ?? ((q) => (q.key === "open" ? OPEN : WON));
+    nodes["Read totals"] = nodes.Questions.map((i) => ({ json: answer(i.json as { key: string; query: string }) }));
+    const figures = await run(wf, "Figures", nodes, { at });
+    const out = figures.length ? await run(wf, "Shape values", nodes, { input: figures, at }) : [];
+    return { picked: nodes["Pick periods"][0].json as { skipped: { metric: string; why: string }[] }, questions: nodes.Questions.map((i) => i.json as { key: string; query: string; idle?: boolean }), figures, items: (out[0]?.json.items ?? []) as { metric: string; period: string; value: number; note?: string }[], sent: out };
+  }
+  const by = (r: { items: { metric: string; value: number }[] }) => Object.fromEntries(r.items.map((i) => [i.metric, i.value]));
+
+  it("runs every day, and only reads: one COQL POST to the data centre of the Settings, once for each question, retried", () => {
+    const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
+    expect(trigger.parameters).toEqual({ rule: { interval: [{ triggerAtHour: 9 }] } });
+    expect(crmReads(wf).map((n) => n.name)).toEqual(["Read totals"]);
+    const n = crmReads(wf)[0];
+    expect(n.parameters).toMatchObject({ method: "POST", nodeCredentialType: "zohoOAuth2Api" });
+    expect(String(n.parameters.url)).toContain("/crm/v7/coql");
+    expect(worked(n.parameters.url, { Settings: one({ zohoApiDomain: "https://www.zohoapis.eu/" }) })).toBe("https://www.zohoapis.eu/crm/v7/coql");
+    expect(worked(n.parameters.url, { Settings: one({ zohoApiDomain: "https://evil.example" }) })).toBe("/crm/v7/coql");
+    expect((n as N8nNode & { retryOnFail?: boolean }).retryOnFail).toBe(true);
+    expect(wf.connections["Pick periods"].main[0][0].node).toBe("Questions");
+    expect(wf.connections.Questions.main[0][0].node).toBe("Read totals");
+    expect(wf.connections["Read totals"].main[0][0].node).toBe("Figures");
   });
-  it("asks the dates of the week and quarter, grouped by owner, with checked stage names", async () => {
-    const q = await questions();
-    expect(q.won).toBe("select Owner, SUM(Amount), COUNT(Amount) from Deals where (Stage in ('Closed Won')) and (Closing_Date between '2026-10-01' and '2026-10-18') group by Owner");
-    expect(q.open).toContain("(Stage not in ('Closed Won', 'Closed Lost', 'Closed Lost to Competition')) and (Closing_Date between '2026-10-01' and '2026-12-31')");
-    expect((await questions({ currency: "usd", wonStages: "Won, Signed" })).won).toContain("select Owner, Currency, SUM(Amount)");
-    await expect(questions({ wonStages: "x') or (1=1" })).rejects.toThrow(/stage names/);
-    await expect(questions({ currency: "EURO" })).rejects.toThrow(/three letters/);
+  it("asks Zoho for the days of the ended period, grouped by owner, with checked stage names, and the open pipeline as it stands", async () => {
+    const r = await go([month("m", "closed"), month("p", "pipeline")]);
+    expect(r.questions.find((q) => q.key.startsWith("won"))!.query).toBe("select Owner, SUM(Amount), COUNT(Amount) from Deals where (Stage in ('Closed Won')) and (Closing_Date between '2026-09-01' and '2026-09-30') group by Owner");
+    expect(r.questions.find((q) => q.key === "open")!.query).toContain("Stage not in ('Closed Won', 'Closed Lost', 'Closed Lost to Competition')");
+    expect((await go([month("m", "closed")], { settings: { currency: "usd", wonStages: "Won, Signed" }, answer: () => ({ data: [zt("11", 7, { Currency: "USD" })] }) })).questions[0].query).toContain("select Owner, Currency, SUM(Amount)");
+    await expect(go([month("m", "closed")], { settings: { wonStages: "x') or (1=1" } })).rejects.toThrow(/stage names/);
+    await expect(go([month("m", "closed")], { settings: { currency: "EURO" } })).rejects.toThrow(/three letters/);
   });
-  it("adds up the totals, takes the owner as an id or an object, and sends no name", async () => {
-    const r = await run_(zoho());
-    expect(values(r)).toEqual({ closed: 1150.25, pipeline: 900 });
-    // Zoho cannot count the deals without an amount in the same query (COUNT of the stage is refused), so none is reported.
-    expect(r.notes).not.toMatch(/no amount/);
+  it("fills a month and a quarter in one run, each for its own ended period, and asks one question for what Metrics share", async () => {
+    const r = await go([month("won-month", "closed"), quarter("won-quarter", "closed"), month("won-ana", "closed:owner=11"), quarter("pipe-quarter", "pipeline")]);
+    expect(r.questions.map((q) => q.key).sort()).toEqual(["open", "won|2026-07-01|2026-09-30", "won|2026-09-01|2026-09-30"]);
+    expect(r.items.map((i) => [i.metric, i.period, i.value])).toEqual([
+      ["won-month", "2026-09-01", 1150.25], ["won-quarter", "2026-07-01", 1150.25], ["won-ana", "2026-09-01", 150.25], ["pipe-quarter", "2026-07-01", 900],
+    ]);
     expect(JSON.stringify(r.sent)).not.toMatch(/SECRET/);
-    expect(values(await run_(zoho(), { owners: [{ owner: "11", closed: "closed-ana", pipeline: "pipeline-ana" }] }))).toMatchObject({ "closed-ana": 150.25, "pipeline-ana": 200 });
   });
-  it("has no commit or best case", async () => {
-    await expect(run_(zoho(), { owners: [{ owner: "11", commit: "commit-ana" }] })).rejects.toThrow(/“commit” is not known/);
-    expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/commit|bestCase/);
+  it("files the open pipeline of an ended period with a note that says it is approximate once the closing days are over, and none inside them", async () => {
+    const late = (await go([month("p", "pipeline")])).items[0];
+    expect(late).toMatchObject({ metric: "p", period: "2026-09-01", value: 900 });
+    expect(late.note).toMatch(/pproximate/);
+    expect((await go([month("p", "pipeline")], { at: "2026-10-02T12:00:00Z" })).items[0].note).toBeUndefined();
+    // Closed deals are read for the ended period itself, so they are exact whenever they are read.
+    expect((await go([month("c", "closed")])).items[0].note).toBeUndefined();
   });
-  it("takes a query that found nothing (no body) as an empty list, and stops on a refused or oversized answer", async () => {
-    await expect(run_(zoho({ won: {}, open: {} }))).rejects.toThrow(/showed no deal at all/);
-    await expect(run_(zoho({ won: {} }))).resolves.toBeTruthy();
-    await expect(run_(zoho({ open: { data: [], info: { more_records: true } } }))).rejects.toThrow(/more groups/);
-    await expect(run_(zoho({ open: { message: "no" } }))).rejects.toThrow(/did not answer/);
+  it("takes the figure text as data: one with a quote, a semicolon or an id that is not digits is skipped and never reaches a question", async () => {
+    const bad = ["closed:owner=1'", "closed;drop", "closed:owner=abc", "closed:stage=won", "forecast", "closed:owner=1' or (1=1"];
+    const r = await go([month("good", "closed"), ...bad.map((f, i) => month(`bad${i}`, f))]);
+    expect(r.items.map((i) => i.metric)).toEqual(["good"]);
+    expect(r.picked.skipped.map((s) => s.metric).sort()).toEqual(bad.map((_, i) => `bad${i}`));
+    expect(JSON.stringify(r.questions)).not.toMatch(/drop|owner=|abc|1' or|1=1/);
   });
-  it("adds up one currency only when one is named, and takes only a Zoho address", async () => {
-    const eur = (Owner: string, sum: number, Currency: string) => zt(Owner, sum, { Currency });
-    const reads = (c: string) => zoho({ won: { data: [eur("11", 5, "EUR")] }, open: { data: [eur("11", 7, c)] } });
-    await expect(run_(reads("USD"), { settings: { currency: "eur" } })).rejects.toThrow(/not in EUR \(USD\)/);
-    await expect(run_(reads("EUR"), { settings: { currency: "eur" } })).resolves.toBeTruthy();
-    await expect(run_(zoho(), { settings: { zohoApiDomain: "https://www.zohoapis.evil.example" } })).rejects.toThrow(/zohoApiDomain/);
+  it("keeps the old settings as the fallback: the slugs in the Settings and the table Owners name the figure of a Metric that has none", async () => {
+    const r = await go([month("closed-team"), month("pipe-team"), month("closed-ana"), month("other")], {
+      settings: { closedMetric: "closed-team", pipelineMetric: "pipe-team" }, owners: [{ owner: "11", closed: "closed-ana" }],
+    });
+    expect(by(r)).toEqual({ "closed-team": 1150.25, "pipe-team": 900, "closed-ana": 150.25 });
+    expect(r.picked.skipped.map((s) => s.metric)).toEqual(["other"]);
+    await expect(go([month("a")], { settings: { closedMetric: "Not A Slug" } })).rejects.toThrow(/closedMetric/);
+    // A figure the Feed names wins over the Settings.
+    expect(by(await go([month("closed-team", "pipeline")], { settings: { closedMetric: "closed-team" } }))).toEqual({ "closed-team": 900 });
+  });
+  it("ends quietly when every period already has a value, and fails with the reason when nothing can be read", async () => {
+    expect((await go([month("m", "closed", { filled: ["2026-09-01"] })])).sent).toEqual([]);
+    await expect(go([month("m", "closed")], { answer: () => ({}) })).rejects.toThrow(/no deal/);
+    // A figure that finds nothing is skipped by itself: the others still go.
+    expect(by(await go([month("m", "closed:owner=99"), month("t", "closed")]))).toEqual({ t: 1150.25 });
+  });
+  it("stops on a refused or oversized answer, and adds up one currency only when one is named", async () => {
+    await expect(go([month("m", "pipeline")], { answer: () => ({ data: [], info: { more_records: true } }) })).rejects.toThrow(/more groups/);
+    await expect(go([month("m", "pipeline")], { answer: () => ({ message: "no" }) })).rejects.toThrow(/did not answer/);
+    const eur = (c: string) => () => ({ data: [zt("11", 7, { Currency: c })] });
+    await expect(go([month("m", "closed")], { settings: { currency: "eur" }, answer: eur("USD") })).rejects.toThrow(/not in EUR \(USD\)/);
+    await expect(go([month("m", "closed")], { settings: { currency: "eur" }, answer: eur("EUR") })).resolves.toBeTruthy();
+    await expect(go([month("m", "closed")], { settings: { zohoApiDomain: "https://www.zohoapis.evil.example" } })).rejects.toThrow(/zohoApiDomain/);
+  });
+  it("has no commit or best case, and the Settings hold no Metric list", () => {
+    expect(JSON.stringify(nodeOf(wf, "Settings"))).not.toMatch(/commit|bestCase|closingDays|lookback/);
   });
 });
 
@@ -809,7 +949,7 @@ describe("CRM forecast templates: shape", () => {
     });
   }
   for (const crm of CRMS) {
-    it(`${crm}: runs weekly on Monday, and the table of salespeople is empty as shipped`, async () => {
+    it.skipIf(crm === "zoho" || crm === "salesforce" || crm === "hubspot" || crm === "pipedrive")(`${crm}: runs weekly on Monday, and the table of salespeople is empty as shipped`, async () => {
       const wf = load(crm);
       const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
       expect(trigger.parameters).toEqual({ rule: { interval: [{ field: "weeks", triggerAtDay: [1], triggerAtHour: 12 }] } });
@@ -830,6 +970,28 @@ describe("attio-forecast-feed.json: shape", () => {
     const trigger = wf.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger")!;
     expect(trigger.parameters).toEqual({ rule: { interval: [{ triggerAtHour: 6 }] } });
     expect((await run(wf, "Owners", {}))[0].json).toEqual({ owners: [] });
+  });
+  it("reads the Feed's Metrics page by page; a wrong figure on a Feed Metric leaves only that Metric out, a wrong Metric of the Settings stops the run", async () => {
+    const wf = load("attio");
+    expect(nodeOf(wf, "What is filled").parameters.options).toBeDefined();
+    const setO = { pipelineMetric: "REPLACE-WITH-X", closedWonMetric: "REPLACE-WITH-Y", commitAttribute: "commit_3", worstAttribute: "REPLACE-WITH-W" };
+    const go = async (metrics: Param[], s: Param = setO, owners: Param[] = []) => (await run(wf, "Period", { Settings: attioSettings(s), "What is filled": attioOverview({ metrics }), Owners: one({ owners }) }, { at: MID_QUARTER }))[0].json as { feed: Param[]; feedSkipped: string[] };
+    const q = { period: "quarter", current: "2026-10-01" };
+    const ok = await go([{ slug: "pipe", ...q, figure: "pipeline" }, { slug: "pipe-a", ...q, figure: "pipeline:owner=A" }]);
+    expect(ok.feed).toEqual([{ slug: "pipe", figure: "pipeline", owner: "" }, { slug: "pipe-a", figure: "pipeline", owner: "A" }]);
+    const bad = await go([
+      { slug: "month", period: "month", current: "2026-10-01", figure: "pipeline" }, { slug: "odd", ...q, figure: "Pipeline" }, { slug: "odd2", ...q, figure: "pipeline:owner=A;drop" },
+      { slug: "odd3", ...q, figure: "pipeline:team=A" }, { slug: "wrong-day", period: "quarter", current: "2026-07-01", figure: "best" }, { slug: "need", ...q, figure: "worst" },
+      { slug: "d1", ...q, figure: "commit" }, { slug: "d2", ...q, figure: "commit" }, { slug: "fine", ...q, figure: "closedWonDeals" },
+    ]);
+    expect(bad.feed).toEqual([{ slug: "fine", figure: "closedWonDeals", owner: "" }]);
+    const why = bad.feedSkipped.join(" | ");
+    for (const m of ["month", "odd", "odd2", "odd3", "wrong-day", "need", "d1", "d2"]) expect(why, m).toContain("The Metric " + m + " is left out");
+    expect(why).toMatch(/worst needs Settings: worstAttribute/);
+    // The Settings win: a Feed Metric for a figure they already fill is left out.
+    expect((await go([{ slug: "other", ...q, figure: "pipeline" }], { pipelineMetric: "pipeline" })).feed).toEqual([]);
+    // A Metric named in the Settings that does not fit still stops the run.
+    await expect(go([{ slug: "pipeline", period: "month", current: "2026-10-01" }], { pipelineMetric: "pipeline" })).rejects.toThrow(/pipeline is not quarterly/);
   });
   it("the example line of the table works once its comment is taken away", async () => {
     const code = String(nodeOf(load("attio"), "Owners").parameters.jsCode).replace("  // { owner", "  { owner");

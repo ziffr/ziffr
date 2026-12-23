@@ -1,6 +1,6 @@
 # 0120: Where a Metric comes from and where it is used, as a flow
 
-**Status:** draft, 2026-12-16. Nothing is built; no tickets yet. Questions for the owner are at the end.
+**Status:** approved, 2026-12-22 (drafted 2026-12-16). The owner's answers are at the end.
 
 ## Why
 
@@ -44,8 +44,11 @@ So everyone sees the full shape of the path ("this Metric reaches a deck through
 
 Other rules:
 
-- Guests, View Links, Access Keys and Personal Webhooks get no page chart; the API and MCP answer for a person's Access Key with the same cut (`GET /api/v1/metrics/{slug}/flow`, MCP `metric_flow`).
-- Hidden Metrics (spec 0119) appear for the people who may open them or set the switch, marked "Hidden".
+- Guests, View Links, Access Keys and Personal Webhooks get no page chart; the API and MCP answer for a person's Access Key with the same cut (`GET /api/v1/metrics/{slug}/flow`, MCP `metric_flow`), except that a key is sent no Access Key names, no offered inputs and no Workspace an Offer goes to (neither on the Offer box nor on boxes in that Workspace): those are a kind and a count. Keys are paced per key, apart from their creator's page (429 `rate_limited`).
+- Hidden Metrics (spec 0119) appear only for the people who may see them; being a Workspace Owner is not enough. They are marked "Hidden".
+- Other people's analysis canvases are left out entirely. Personal Webhooks record no values and unstored Takeaways get no box.
+- A widget that draws by Tag or "all" joins only the Metrics the person sees. A Workspace is named only on what is reached through an Offer the person is told about. An Offer nobody stands behind is not shown.
+- The search stops four steps past the shown limit and says there is more (`truncated`); each person may ask 30 times a minute.
 - A static test fails if anything but `metricFlow` imports `gatherFlow`, and a test fails if the browser payload holds the name of a box the person may not see.
 
 ## How it is built
@@ -68,10 +71,22 @@ Other rules:
 2. The chart on the Metric page, desktop and phone.
 3. The `structure` view for admins; links from archive, delete and hide refusals; API and MCP; user guide chapter; release note.
 
-## Open questions for the owner
+## Decided by the owner, 2026-12-22
 
-1. **Names for the whole picture:** should the Installation Admin and the Organisation Admin see names too (that would end "admins never read content"), or only kind, Workspace and count (proposed)? A person who needs the names asks the Workspace Owner, who sees them.
-2. **A gap in the line:** is "a dashboard in another Workspace you cannot see" acceptable to show, so that the path stays whole? Offer pages already show counts.
-3. **Direction of "comes from":** show the Source column (people asked, a Feed, a Connector) as boxes, or only the Metrics a calculated Metric reads? Proposed: both.
-4. **Scope:** one Metric only (proposed), or also a whole-Workspace map later?
-5. **Name:** "Where used" for the tab, "Where it comes from and where it goes" for the chart title.
+1. **Admins:** the whole picture shows kind, Workspace name and count, never a content name.
+2. **Gaps:** a thing the person may not see stays as a grey, nameless box, so the path is whole.
+3. **Comes from:** both the ways values arrive and the Metrics a calculated Metric reads.
+4. **Scope:** one Metric only.
+5. **Names:** the tab is "Where used", the chart title "Where it comes from and where it goes".
+
+2026-12-22, later:
+
+6. **Other people's Alerts** are left out entirely, in every view: no box, no count, no line. Only your own Alerts in the Workspace you are looking from are on your chart: your own Alert in another Workspace would be a box that says an Offer went there. A grey box for them told a Workspace that offers a Metric how many Alerts the receiver had set on it. This replaces what answer 2 said of them.
+7. **Grey boxes and Offers:** a grey box is never fed both by an Offered Metric the reader is told the Offer of and by one they are not. It is split, one box for each way in, and so is what they feed, also across later Offers, so a shared box cannot show where the second was offered. A half that is then more than 4 steps on is left out: the list names its Metrics only, without a Workspace, and drops everything else uncounted, so it cannot show that a shorter way exists. Copies of one box that end up alike are one box, counted once. On the way up, a line from a Metric of your Workspace into another Workspace's Metric needs that Offer told to you; a Metric that then no longer leads to yours is left out altogether. On the way down the same holds: a way that leaves your Workspace by an Offer you are not told of does not lead back into it, so nothing of your own reached only that way is drawn, listed, counted or named among a Dashboard's widgets. Steps, up and down, and what is past 4 of them, are counted over the ways you are shown only. A grey box in another Workspace is named only when every Offer behind the lines drawn into it is one the reader is told about.
+
+## Checked against `main`, 2026-12-22
+
+- Spec 0119 (hidden from lists) is built; the "Hidden" mark applies.
+- A widget by Tag (`tag-widgets.ts`) holds no Metric ids, so `widgetMetricIds` finds nothing in it. A dashboard with a widget whose Tag the Metric carries draws the Metric and is a use.
+- Widgets added since (Ratings, Goals, streak, variance table, overdue board, what changed) count like any other; ticket 1 checks for each how it names its Metrics, including those that name none and draw all that match.
+- A person's pins on Home are their own and are not shown.

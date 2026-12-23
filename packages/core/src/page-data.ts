@@ -1,5 +1,6 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { arrivalsNaming } from "./tell-arrivals";
 import { metricRow } from "./workspace-data";
 import { checkInSteps, scaleOf } from "./rating-scale";
 import { featureAccess } from "./feature-access";
@@ -26,7 +27,7 @@ import { readRecipe, recipeMetricIds } from "./pinned-analysis";
 import { LAST_NOTE_MAX } from "./value-notes";
 import { firstSentence } from "./goal-tile";
 import { isPast, noteEntries, noteThreads } from "./value-note-store";
-import { getMetrics, getObservation, getSeriesOf, heldPeriods } from "./workspace-data";
+import { getObservation, getSeriesOf, heldPeriods, getOrdinaryMetrics, getMetrics } from "./workspace-data";
 import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
 import { peopleIn, peopleToHide } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
@@ -69,7 +70,7 @@ const isAdmin = async (actor: Actor) => actor.role === "owner" || actor.role ===
 /** The latest 80 Deliveries the person may be shown, taken per person first (their own, those they sent, those about a
  * thread), so other people's messages, such as Alerts, can never push theirs out of the 80; in the demo, anyone's. */
 async function recentDeliveries(actor: Actor) {
-  const columns = "id, connector, recipient_id, sender_id, kind, action_id, prompt_id, answer_source, alert_metric_id, heads_up_metric_a, heads_up_metric_b, total_rests, subject, body, external_ref, status, created_at, mail_state, last_error, actions(kind, status), prompts(source, answered_at, answered_source, submitter_id, metric_id)";
+  const columns = "id, connector, recipient_id, sender_id, kind, action_id, prompt_id, answer_source, tell_arrivals, alert_metric_id, heads_up_metric_a, heads_up_metric_b, total_rests, subject, body, external_ref, status, created_at, mail_state, last_error, actions(kind, status), prompts(source, answered_at, answered_source, submitter_id, metric_id)";
   const base = () => db().from("deliveries").select(columns).eq("workspace_id", actor.workspaceId).order("id", { ascending: false }).limit(80);
   if (inDemo(actor)) return base();
   const [mine, sent, threads] = await Promise.all([base().eq("recipient_id", actor.personId), base().eq("sender_id", actor.personId), base().not("action_id", "is", null)]);
@@ -104,19 +105,22 @@ export async function connectorsView(actor: Actor) {
   const opened = await openRows("deliveries", ws, deliveries);
   // An Alert message (GLOSSARY: Alert) about a Metric the person can no longer see disappears from the Outbox too:
   // its subject, its text and a "not sent" reason would each confirm the Metric (AGENTS.md rule 3).
-  const about = opened.some((d) => d.alert_metric_id || d.heads_up_metric_a) ? await getMetrics(ws) : [];
+  const about = opened.some((d) => d.alert_metric_id || d.heads_up_metric_a) ? await getOrdinaryMetrics(ws, { ids: opened.flatMap((d) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b]).filter((id): id is number => typeof id === "number") }) : [];
   const alertMetrics = about.length ? await visibleMetricIds(ws, actor.personId, about) : new Set<number>();
   // A message that quotes a Total stays listed only while they may still read what it quotes (mayReadMessage).
   const mayRead = (d: (typeof opened)[number]) => [d.alert_metric_id, d.heads_up_metric_a, d.heads_up_metric_b].every((id) => {
     const m = about.find((x) => x.id === id);
     return !m || mayReadMessage(about, m, d.total_rests, (x) => alertMetrics.has(x));
   });
+  // A message that lists several arrived values (#3510) stays listed only while they see every Metric it may name.
+  const unseen = await arrivalsNaming(ws, actor.personId, opened.filter((d) => d.tell_arrivals).map((d) => d.id as number));
   const visible = opened
+    .filter((d) => inDemo(actor) || !unseen.has(d.id as number))
     .filter((d) => !d.alert_metric_id || inDemo(actor) || alertMetrics.has(d.alert_metric_id as number))
     // A Heads-up message is listed only while the person sees both Metrics it is about, for the same reason.
     .filter((d) => !d.heads_up_metric_a || inDemo(actor) || [d.heads_up_metric_a, d.heads_up_metric_b].every((id) => id === null || alertMetrics.has(id as number)))
     .filter((d) => inDemo(actor) || mayRead(d))
-    .map((d) => ({ ...d, alert_metric_id: undefined, heads_up_metric_a: undefined, heads_up_metric_b: undefined, total_rests: undefined }))
+    .map((d) => ({ ...d, tell_arrivals: undefined, alert_metric_id: undefined, heads_up_metric_a: undefined, heads_up_metric_b: undefined, total_rests: undefined }))
     .filter((d) => (d.action_id ? can.has(d.action_id) : inDemo(actor) || d.recipient_id === actor.personId || d.sender_id === actor.personId));
   // A Token code opens someone's submission form: only their own go to the browser, also in the demo (the demo refuses
   // the submission, but must teach the real rule for the person viewed as, ticket #609).
@@ -157,7 +161,8 @@ export async function sourcesView(actor: Actor) {
   const shown = (await openRows("intake_log", ws, log)).map((l) => (!l.token_code || mine.has(l.token_code) ? l : { ...l, token_code: null, sender: viaCode(l.source) ? "" : l.sender }));
   // The names of Metrics the page shows next to a line: only Metrics this person sees (their own, Shared, through a Group),
   // never the Workspace's whole list; a line about one they cannot see, or no longer see, shows no name.
-  const all = await getMetrics(ws);
+  // Hierarchy cells only where the person submits to them (spec 0131).
+  const all = await getOrdinaryMetrics(ws, { submits: actor.personId });
   const seen = await visibleMetricIds(ws, actor.personId, all);
   const metrics = all.filter((m) => seen.has(m.id)).map((m) => ({ id: m.id, name: String(m.name), sources: m.sources as string[] }));
   return { prompts: (await openRows("prompts", ws, asked)).reverse(), log: shown.reverse(), tokens: own ?? [], metrics };
@@ -408,7 +413,7 @@ export async function actionThread(actor: Actor, id: number) {
   const hideSystem = await systemTextFor(actor);
   const [shown] = await withoutHeldFigures(ws, actor.personId, actor.role, [opened]);
   const action = { ...withoutRound(shown), question: hideSystem(shown.question, Boolean(shown.purpose)) } as Action;
-  const [groups, metrics] = await Promise.all([getGroups(ws), getMetrics(ws)]);
+  const [groups, metrics] = await Promise.all([getGroups(ws), getOrdinaryMetrics(ws, { ids: action.metric_id === null ? [] : [action.metric_id] })]);
   const visible = await visibleMetricIds(ws, actor.personId, metrics);
   const can = threadReader(actor.personId, groups, (m) => metrics.find((x) => x.id === m)?.owner_id, ws, visible, actor.role);
   if (!can(action as Action & { workspace_id: string })) return null;
@@ -450,6 +455,24 @@ export async function actionThread(actor: Actor, id: number) {
   // Security: what accepting a late addition does holds the period's total, so it is worked out for the Metric Owner alone.
   const late = actor.personId === metric.owner_id ? await lateForOwner(ws, metric, action, thread) : null;
   return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, late, chart, messages: thread, deliveries: deliveries ?? [], externalLinks };
+}
+
+/** What a list of Questions and tasks shows when one is opened in place (GLOSSARY: Action, Thread). Null when the actor may
+ * not read the Action. */
+export async function actionThreadLines(actor: Actor, id: number) {
+  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  // Security: who may read it, and what is held back from them, is exactly what the Action's page decides (actionThread);
+  // only these fields go on to the browser, none of the value, chart, Deliveries or external links.
+  const found = await actionThread(actor, id);
+  if (!found) return null;
+  const { action: a, metric } = found;
+  return {
+    status: a.status, kind: a.kind, askerId: a.asker_id, assigneeId: a.assignee_id, createdAt: a.created_at,
+    // Whether the reply field is offered, as on the Action's page; the core checks again when the reply is sent.
+    mayReply: a.status !== "closed" && [a.asker_id, a.assignee_id, metric?.owner_id].includes(actor.personId),
+    unit: metric ? { decimals: metric.decimals, unit: metric.unit, unit_position: metric.unit_position } : null,
+    messages: (found.messages as ThreadMessage[]).map((m) => ({ id: m.id, authorId: m.author_id, body: m.body, createdAt: m.created_at, via: m.via ?? null, correction: m.correction_value === null ? null : { value: Number(m.correction_value), status: m.correction_status, apply: m.correction_apply ?? null } })),
+  };
 }
 
 // A Thread's messages without the rows a late value keeps until it is accepted: no page shows them.

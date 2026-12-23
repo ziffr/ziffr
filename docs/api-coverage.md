@@ -26,6 +26,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `saveLayout` (dashboards.ts): the dashboard canvas
 - `createTotal` (total-changes.ts): a Total is made on the new-Metric page in the app (spec 0058); a program reads its values through the API
+- `setMetricCells` (metric-cells.ts): marks a Metric as a Hierarchy cell (spec 0131); the Hierarchy makes its own cells, a program never marks one by hand
+- `ordinaryTagSight` (tag-sight.ts): what a person may see of the ordinary Metrics, for the Metrics list in the app; a read, a program asks the API for its list of Metrics
 - `addTotalPart` (total-changes.ts): what a Total adds up is changed on its page in the app, where a person confirms what others learn (spec 0058)
 - `setTotalPartPeriods` (total-changes.ts): ending a Metric's counting in a Total, on its page or when it is archived in the app (spec 0058)
 - `removeTotalPart` (total-changes.ts): taking a Metric out of a Total changes past totals; a person does it at the screen (spec 0058)
@@ -444,10 +446,16 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setAutoSnapshots` (auto-snapshots.ts): Workspace settings
 - `zapierBlocksFor` (feed-template-download.ts): the Zapier copy blocks are made by an Owner or Admin at the screen, as the n8n workflow below is (it can make a Feed and its key and puts the Feed among Submitters)
 - `automationTemplateFor` (feed-template-download.ts): the n8n workflow or Make blueprint for a Feed is made by an Owner or Admin at the screen (it makes a Feed and its key, set up by a person in Settings, and puts the Feed among Submitters)
+- `checkFeedSetup` (feed-check.ts): Check my setup is run by an Owner or Admin at the screen, on a Feed; it reads no value and sends nothing, and a pasted Feed Key must never travel through an API call that could be logged
 - `createFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `revokeFeedKey` (feeds.ts): Feeds and their keys are set up by a person in Settings
 - `setFeedUpdateMode` (feeds.ts): how a Feed updates (State or Events) is set up by a person in Settings; the screen is Feed update modes ticket 8 (spec 0110)
 - `setFeedWinsOverPeople` (feeds.ts): the switch "Feed wins over other channels" is set up by a person in Settings, like the Feed's update mode
+- `setFeedFigure` (feeds.ts): the Figure field is set by the owner or an Editor of the Metric on its Feed row under Who submits; the Feed itself only reads it (spec 0130)
+- `feedSetupMetricChoices` (feed-setup.ts): the Metric checklist on the form that makes a Feed in the app; a program lists the Metrics it sees through the API (spec 0130)
+- `createFeedWithSetup` (feed-setup.ts): the one form that makes a Feed with its Metrics, schedule and key in the app; a program makes a Feed with the API's feed calls (spec 0130)
+- `feedFiguresOfMetric` (feeds.ts): reads the figures for the owner and Editors on the Metric page; a Feed reads only its own through `GET /api/v1/feed`
+- `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
 - `setYearStart` (fiscal-year.ts): Workspace settings
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
@@ -544,6 +552,15 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `removeTrialExample` (trial-example.ts): Remove on the example's dashboard, asked and answered in the app; a program deletes a Metric with `deleteMetricWithKey` (#1292)
 - `archiveMetrics` (usage-report.ts): the Usage page
 - `setMetricHidden` (hidden-metrics.ts): the switch is set in the app only; programs read `hidden` and never set it (spec 0119, decision 6)
+- `createScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `updateScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `deleteScheduledExport` (scheduled-exports.ts): Scheduled Exports are set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `runScheduledExportNow` (export-runs.ts): Run now is a button of an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `setExportDestination` (export-destinations.ts): where a Scheduled Export sends its files is set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `confirmExportHostKey` (export-destinations.ts): an Owner or Admin confirms the host key of the SFTP server in the app, never with an Access Key (spec 0132)
+- `removeExportDestination` (export-destinations.ts): where a Scheduled Export sends its files is set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `testExportDestination` (export-destinations.ts): where a Scheduled Export sends its files is set up by an Owner or Admin in the app, never with an Access Key (spec 0132)
+- `readExportRunFile` (export-runs.ts): the app's own download of a run's files; a program fetches them through `GET /exports/{id}/runs/{run}/files/{name}` with an Access Key that names the export (scope `exports:read`, spec 0132). The fetch is in the SDK (`exports.runs`, `exports.latest`, `exports.file`) and has no MCP tool: the scope is for programs only, never an assistant
 - `createWebhook` (webhooks.ts): Webhooks settings (#401)
 - `listWebhooks` (webhooks.ts): Webhooks settings (#401)
 - `tellEditorFacts` (tell.ts): what the Workflow editor shows about its Tell steps
@@ -635,6 +652,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 
 Reads for a screen that also note that something was seen or logged; the API has its own reads.
 
+- `metricFlow` (metric-flow.ts): Where used (spec 0120) for the person who is signed in; a key asks through `metricFlowWithKey`, which gives the same cut within its scopes
+- `metricFlowStructure` (metric-flow.ts): the structure view of Where used for Organisation Admins (spec 0120), which needs a sign-in from the last 10 minutes; no key may ask it
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules
@@ -659,6 +678,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `workflowAskingRun` (workflows.ts): what a page reads; a program reads period status instead
 - `teamView` (page-data.ts): what a page reads
 - `actionThread` (page-data.ts): what a page reads
+- `actionThreadLines` (page-data.ts): the same Thread cut down for a list that opens it in place
 - `periodRecord` (period-record.ts): the period page
 - `metricAbout` (metric-about.ts): the words behind the ⓘ beside a Metric being picked in the app; a program reads the same from the Metric itself and its Submitters
 - `submittersSeen` (metric-setup.ts): a part of the app's Metric screens, for a caller that has already checked the person sees the Metric
@@ -688,6 +708,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `toCloseCount` (actions-overview.ts): a number for the sidebar badge of a signed-in person (ticket #784)
 - `timelineContext` (period-timeline.ts): shared facts for building many timelines at once; internal to the pages (ticket #784)
 - `periodTimelineAbout` (period-timeline.ts): the same lines as `periodTimeline`, which the API reaches, plus the Metric ids the Timeline filters by (ticket #784)
+- `periodTimelinesAbout` (period-timeline.ts): `periodTimelineAbout` for many periods at once, read in one go for the Schedule Timeline; the same lines as `periodTimeline`, which the API reaches (ticket #3539)
+- `workflowPeriodsMany` (period-timeline.ts): `workflowPeriods` for many Workflows at once, read in one go for the Schedule Timeline; internal to the pages (ticket #3539)
 - `previewViewLink` (view-links.ts): the confirm page of a Share Proposal; reads only (ticket #538)
 - `revokeViewLinksOf` (view-links.ts): called by deleting a deck, which revokes its View Links first (ticket #2087); no route of its own
 - `revokeWorkspaceViewLink` (workspace-view-links.ts): a right of a Role, which no key gets; a signed-in Owner or Admin only

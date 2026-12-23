@@ -16,7 +16,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 
 type Template = { id: string; label: string; reads: string; needs: string; rows: boolean };
-export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[] };
+export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[]; scheduleNote: string | null; credential?: string | null };
 
 /** Hands the browser a file to save. */
 export function save(name: string, text: string | Uint8Array<ArrayBuffer>, type: string) {
@@ -54,6 +54,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
       <div className="mt-3 space-y-2 rounded-[var(--radius-control)] border border-input p-3 text-sm" aria-live="polite">
         <p className="font-medium">The n8n workflow for {chosen.label} is downloaded</p>
         <p className="text-xs text-muted-foreground">It is the Feed “{made.feed.name}” that sends the values, and it now takes values for {made.metrics.map((m) => m.name).join(", ")}.</p>
+        <p className="text-xs text-muted-foreground">{made.scheduleNote ? `It runs: ${made.scheduleNote}. Change that on the Feed’s page, then download the file again.` : "This template runs on its own timing. The Feed’s schedule applies only to templates marked as using it."}</p>
         <ol className="list-decimal space-y-1 pl-5 text-xs">
           <li>In n8n, import <code>{made.fileName}</code> (Workflows → Import from file) and fill in its <strong>Settings</strong> node{chosen.rows ? ": the sheet's id and the tab's name" : `: which Metric each figure is for (${made.metrics.map((m) => m.slug).join(", ")}) and what it asks`}. Your Ziffr&rsquo;s address is in it already.</li>
           {chosen.rows && made.startSheet && <li>Put the Metrics in your sheet. For Google Sheets: <Button type="button" variant="link" className="h-auto p-0 align-baseline text-xs font-normal text-foreground underline" onClick={() => save("ziffr-metrics.csv", csvFile(made.startSheet!), "text/csv;charset=utf-8")}>download the starter sheet</Button>, then in a new Google Sheet choose File, Import, Upload. For Excel: <Button type="button" variant="link" className="h-auto p-0 align-baseline text-xs font-normal text-foreground underline" onClick={() => save("ziffr-metrics.xlsx", starterWorkbook(made.metrics.map((m) => m.slug)) as Uint8Array<ArrayBuffer>, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}>download the starter workbook</Button> (sheet <code>{STARTER_SHEET_NAME}</code>, table <code>{STARTER_TABLE_NAME}</code>). Both have a column <code>metric</code> with these slugs, <code>value</code>, and an optional <code>period</code>. They are made here for you and kept nowhere.</li>}

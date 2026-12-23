@@ -27,6 +27,8 @@ export type DemoClass =
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
   "connector-actions:channelTestStatus",
+  // Writes a line in the Organisation Log when it answers, and it never answers in the demo.
+  "metrics/[slug]/where-used-actions:showStructure",
   "approval-hand-over-actions:approvalTakers",
   "settings/release-lists/actions:previewAddMetric",
   "settings/export/actions:checkExportSelection",
@@ -37,6 +39,7 @@ const READS: readonly string[] = [
   "actions:simulateMessage",
   "setup/actions:readSetupSteps",
   "canvas-actions:getHistory",
+  "canvas-actions:readThread",
   "canvas-actions:offeredPick",
   "canvas-actions:metricsWithBreakdown",
   "canvas-actions:peopleWhoSee",
@@ -113,6 +116,7 @@ const OUTSIDE: readonly string[] = [
   "auth-actions:signInAgainForExport",
   "auth-actions:signInAgainForMyData",
   "auth-actions:signInAgainForSecondFactor",
+  "auth-actions:signInAgainForStructure",
   "auth-actions:signInWith",
   "auth-actions:signOut",
   "auth-actions:switchWorkspace",
@@ -251,11 +255,15 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "feed-actions:addFeedToMetric",
     "feed-actions:createFeed",
     "feed-actions:createFeedKey",
+    "feed-actions:createFeedWithSetup",
     "feed-actions:deleteFeed",
     "feed-actions:removeFeedFromMetric",
     "feed-actions:renameFeed",
     "feed-actions:revokeFeedKey",
+    "feed-actions:setFeedFigure",
+    "feed-actions:setFeedSchedule",
     "feed-actions:setFeedWinsOverPeople",
+    "feed-check-actions:checkFeedSetupAction",
     "feed-template-actions:downloadFeedTemplate",
     "feed-template-actions:makeZapierBlocks",
     "feedback-actions:myFeedback",
@@ -574,6 +582,10 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     // Creating many Metrics from a file is for an Owner or Admin of one's own Workspace; the demo refuses it (spec 0115).
     "metric-file-actions:previewMetricFile",
     "metric-file-actions:createMetricsFromMetricFile",
+    // Hierarchies (spec 0131) are not part of the demo: the pages are not found there and the operations refuse it.
+    "hierarchy-actions:previewTree",
+    "hierarchy-actions:createTree",
+    "hierarchy-actions:changeTree",
     "series-actions:handOverMetricTo",
     "series-actions:setAskNoteForMetrics",
     "submitter-actions:removeSubmitter",
@@ -630,7 +642,6 @@ const OPEN: readonly string[] = [
   "version-actions:nameVersion",
   // Ticket 11: Metrics (archive and restore of a visitor's own, their details and Sources), Targets and Projections removed, Tags,
   // Groups of a visitor's own, a made-up person's preferred channel, and the Threads' status and access requests decided.
-  "actions:setActionStatus",
   "connector-actions:setPreference",
   "series-actions:archiveMetric",
   "series-actions:removeSeriesRows",
@@ -722,6 +733,7 @@ const LIMITED: Readonly<Record<string, readonly string[]>> = {
   // Ticket 11: `thread_messages`.
   thread_messages: [
     "actions:replyToAction",
+    "actions:setActionStatus",
     "canvas-actions:markTaskDone",
     "home-waiting-actions:answerOnHome",
     "connector-actions:recordSimulatedReply",

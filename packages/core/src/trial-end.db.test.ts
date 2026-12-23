@@ -9,8 +9,9 @@ import { makeActionLink } from "./action-links";
 import { createFeed } from "./feeds";
 import { closeEndedTrials, deleteExpiredTrials, endTrialNow, remindEndingTrials, trialCleanup, trialValuesCsv } from "./trial-end";
 import { forgetStoredSettings } from "./settings-in-effect";
+import { deleteWorkspaceWith } from "./unused-workspaces";
 import { keepTrial } from "./trials";
-import { opened, workspace } from "./test/db-fixtures";
+import { hostedInstallation, opened, organisationIdOf, workspace } from "./test/db-fixtures";
 import { setNumberStyle } from "./workspace-settings";
 import { destroyWorkspaceKeys, ensureWorkspaceKey, forgetWorkspaceKey, workspaceCipher } from "./workspace-keys";
 
@@ -143,6 +144,62 @@ describe("the end of a trial", () => {
   });
 });
 
+describe("a deletion whose call answers with an error", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  /** Makes the deleting call answer with an error, after the database did the work (`commits`) or without it. */
+  function failDeletion(commits: boolean) {
+    const client = db();
+    const rpc = client.rpc.bind(client) as (...a: unknown[]) => PromiseLike<unknown>;
+    vi.spyOn(client, "rpc").mockImplementation(((name: string, ...args: unknown[]) => {
+      if (name !== "delete_trial_workspace") return rpc(name, ...args);
+      const gaveUp = { data: null, error: { message: "gave up" } };
+      return commits ? rpc(name, ...args).then(() => gaveUp) : Promise.resolve(gaveUp);
+    }) as unknown as typeof client.rpc);
+  }
+
+  it("lets the claim go, so a plan bought later keeps the Workspace", async () => {
+    // Hosted, so the trial has an Organisation of its own that can hold a plan and goes with it. The implicit one is every
+    // other test's too: changing it would leave this database with an Organisation that keeps ZIFFR_HOSTED on for good.
+    const unhost = await hostedInstallation();
+    const t = await trial(48);
+    cleanups.push(unhost); // after the trial's own cleanup: the flag cannot go while the Organisation is there
+    const org = await organisationIdOf(t.id);
+    failDeletion(false);
+    await expect(endTrialNow(t.actor(t.owner))).rejects.toThrow(/could not be deleted/);
+    vi.restoreAllMocks();
+    expect((await db().rpc("organisation_paid_plan_set", { p_organisation: org, p_paid: true })).error).toBeNull();
+    await deleteExpiredTrials(new Date(Date.now() + 30 * 86_400_000));
+    const { data: kept } = await db().from("workspaces").select("trial_ends_at, deleting_at").eq("id", t.id).maybeSingle();
+    expect(kept).toEqual({ trial_ends_at: null, deleting_at: null });
+  });
+
+  it("still removes the people when the database had finished", async () => {
+    const t = await trial(48);
+    failDeletion(true);
+    await endTrialNow(t.actor(t.owner));
+    expect((await db().from("profiles").select("id").eq("id", t.owner)).data).toEqual([]);
+    expect((await db().auth.admin.getUserById(t.authId)).data.user).toBeNull();
+  });
+
+  it("is counted by the cleanup", async () => {
+    const t = await trial(-8 * 24);
+    failDeletion(false);
+    expect((await trialCleanup()).failed).toBeGreaterThanOrEqual(1);
+    expect((await db().from("workspaces").select("deleting_at").eq("id", t.id).single()).data).toEqual({ deleting_at: null });
+  });
+
+  it("is cleaned up also outside trials", async () => {
+    const t = await trial(48);
+    const gaveUp = await deleteWorkspaceWith(t.id, async () => {
+      await db().from("workspaces").delete().eq("id", t.id).throwOnError();
+      return { data: null, error: { message: "gave up" } };
+    });
+    expect(gaveUp).toBe(true);
+    expect((await db().from("profiles").select("id").eq("id", t.owner)).data).toEqual([]);
+  });
+});
+
 describe("deleting a trial's people", () => {
   it("keeps an Owner who belongs to another workspace too, with their sign-in", async () => {
     const t = await trial(-8 * 24);
@@ -209,7 +266,11 @@ describe("deleting a trial destroys its Workspace Key first (spec 0028)", () => 
     const from = client.from.bind(client);
     const rpc = client.rpc.bind(client);
     vi.spyOn(client, "rpc").mockImplementation(((name: string, ...args: unknown[]) => {
-      if (name === "destroy_workspace_keys") deleted.push("keys");
+      // Keys and rows go in one call; `failOn` "workspaces" makes it fail.
+      if (name === "delete_trial_workspace") {
+        deleted.push("keys", "workspaces");
+        if (failOn === "workspaces") return Promise.resolve({ data: null, error: { message: "down" } });
+      }
       return (rpc as (...a: unknown[]) => unknown)(name, ...args);
     }) as typeof client.rpc);
     vi.spyOn(client, "from").mockImplementation(((table: string) => {
@@ -225,7 +286,7 @@ describe("deleting a trial destroys its Workspace Key first (spec 0028)", () => 
     return deleted;
   }
 
-  it("before any of its rows, and leaves other Workspaces' keys alone", async () => {
+  it("in one step with its rows, and leaves other Workspaces' keys alone", async () => {
     const t = await trial(48);
     const other = await trial(48);
     await ensureWorkspaceKey(t.id);
@@ -235,37 +296,24 @@ describe("deleting a trial destroys its Workspace Key first (spec 0028)", () => 
     await endTrialNow(t.actor(t.owner));
     vi.restoreAllMocks();
     expect(deleted.indexOf("keys")).toBe(0);
-    expect(deleted.indexOf("workspaces")).toBeGreaterThan(0);
     expect((await db().from("workspace_keys").select("version").eq("workspace_id", t.id)).data).toEqual([]);
+    expect((await db().from("workspaces").select("id").eq("id", t.id).maybeSingle()).data).toBeNull();
     forgetWorkspaceKey(other.id);
     expect((await workspaceCipher(other.id)).open(at, sealedOther)).toBe("still ours");
   });
 
-  it("so a deletion that stops half-way leaves nothing that opens, and no new key is made", async () => {
+  it("so a deletion that fails leaves keys and rows whole, and the next try finishes it", async () => {
     const t = await trial(48);
     await ensureWorkspaceKey(t.id);
     const sealed = (await workspaceCipher(t.id)).seal(at, "the trial's words");
     watchDeletes("workspaces");
     await expect(endTrialNow(t.actor(t.owner))).rejects.toThrow(/could not be deleted/);
     vi.restoreAllMocks();
-    // The Workspace is still there, its key is not, and it cannot be given a new one.
+    forgetWorkspaceKey(t.id);
     expect((await db().from("workspaces").select("id").eq("id", t.id).maybeSingle()).data).not.toBeNull();
-    await expect(workspaceCipher(t.id)).rejects.toThrow(/key is gone/);
-    await expect(ensureWorkspaceKey(t.id)).rejects.toThrow(/key is gone/);
-    expect(sealed).not.toContain("words");
-    // The next try finishes the deletion.
+    expect((await workspaceCipher(t.id)).open(at, sealed)).toBe("the trial's words");
     await endTrialNow(t.actor(t.owner));
     expect((await db().from("workspaces").select("id").eq("id", t.id).maybeSingle()).data).toBeNull();
-  });
-
-  it("also for a trial that never had a key: none can be made for it after a deletion that stopped", async () => {
-    const t = await trial(48);
-    watchDeletes("workspaces");
-    await expect(endTrialNow(t.actor(t.owner))).rejects.toThrow(/could not be deleted/);
-    vi.restoreAllMocks();
-    await expect(ensureWorkspaceKey(t.id)).rejects.toThrow(/key is gone/);
-    await expect(workspaceCipher(t.id)).rejects.toThrow(/key is gone/);
-    expect((await db().from("workspace_keys").select("version").eq("workspace_id", t.id)).data).toEqual([]);
   });
 
   it("wins over a first key made at the same moment", async () => {

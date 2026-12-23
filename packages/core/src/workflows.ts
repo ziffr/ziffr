@@ -1,6 +1,7 @@
 // Workflows (GLOSSARY: Workflow, Stand-in, Away, Approval, Self-check, Lock): defining them, giving a Metric one,
 // running them, approving or sending back values, checking one's own, locking periods, stand-ins and away dates. Every function takes the Actor first
 // and works only inside the actor's Workspace.
+import { arrivalKind } from "./workflow-rules";
 import { openOne } from "./sealed-columns";
 import { openWorkflowRow, sealedWorkflowConfig } from "./workflow-rows";
 import { mapConfigNumbers } from "./sealed-workflow";
@@ -25,9 +26,9 @@ import type { ChecklistItem, WorkflowConfig, WorkflowStep } from "./types";
 import { audit } from "./audit-log";
 import { releaseRunningTotals, stopWaiting } from "./lock-wait";
 import { getGroups, visibilityOfMany, visibleMetricIdsStrict } from "./access";
-import { getMetrics } from "./workspace-data";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { guestWorkflowIds } from "./period-timeline";
-import { validCondition } from "./alert-rules";
+import { validCondition, type AlertCondition } from "./alert-rules";
 import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "./alert-limits";
 import { mayManageWebhooks } from "./webhooks";
 import { mayTakeSnapshot } from "./snapshots";
@@ -81,11 +82,13 @@ async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: WorkflowConf
     else if (s.type === "tell" && steps.filter((x) => x.type === "tell").length < TELL_STEPS_PER_WORKFLOW) {
       // A Tell step: a level or a share as plain text (the Alert rules decide), members and Groups of this Workspace only.
       const c = s.condition as unknown;
-      if (!validCondition(c) || c.kind === "missing_after_due") throw new Error("A Tell step needs a level or a share it can wait for.");
+      const arrival = arrivalKind(s);
+      if (!arrival && (!validCondition(c) || c.kind === "missing_after_due")) throw new Error("A Tell step needs a level or a share it can wait for.");
       const id = idOk(s.id) ? s.id : randomUUID();
       const kept = (stored?.steps ?? []).find((x): x is Extract<WorkflowStep, { type: "tell" }> => x.type === "tell" && x.id === id)?.webhooks ?? [];
       const webhooks = manages ? list(s.webhooks, (x): x is string => typeof x === "string" && hooks.has(x), TELL_WEBHOOKS_PER_STEP) : kept;
-      steps.push({ type: "tell", id, ...(webhooks.length ? { webhooks } : {}), condition: c.kind === "at_or_above" || c.kind === "below" ? { kind: c.kind, value: c.value } : { kind: c.kind, share: c.share }, people: list(s.people, (x): x is string => typeof x === "string" && ids.has(x), TELL_PEOPLE_PER_STEP), groups: list(s.groups, (x): x is number => typeof x === "number" && groupIds.has(x), TELL_GROUPS_PER_STEP) });
+      const level = c as Exclude<AlertCondition, { kind: "missing_after_due" }>;
+      steps.push({ type: "tell", id, ...(webhooks.length ? { webhooks } : {}), condition: arrival ? { kind: arrival } : level.kind === "at_or_above" || level.kind === "below" ? { kind: level.kind, value: level.value } : { kind: level.kind, share: level.share }, people: list(s.people, (x): x is string => typeof x === "string" && ids.has(x), TELL_PEOPLE_PER_STEP), groups: list(s.groups, (x): x is number => typeof x === "number" && groupIds.has(x), TELL_GROUPS_PER_STEP) });
     }
     else if (s.type === "send_snapshot" && !steps.some((x) => x.type === "send_snapshot")) steps.push(await cleanSendSnapshot(actor, s as SendSnapshot, idOk, { ids, groupIds, list, stored, today }));
     else if (s.type === "publish" && !steps.some((x) => x.type === "publish")) steps.push({ type: "publish", lock: Boolean(s.lock) });
@@ -106,7 +109,7 @@ async function cleanStandIns(approvers: string[], sent: unknown, roles: Map<stri
   if (!sent || typeof sent !== "object") return null;
   const out: [string, string][] = [];
   const asked = on.workflowId ? await metricIdsOn(on.ws, on.workflowId) : [];
-  const metrics = asked.length ? await getMetrics(on.ws) : [];
+  const metrics = asked.length ? await getOrdinaryMetrics(on.ws, { ids: asked }) : [];
   const seesAll = async (who: string) => {
     if (!asked.length) return true;
     const seen = await visibleMetricIdsStrict(on.ws, who, metrics);
@@ -144,7 +147,7 @@ export async function standInChoices(actor: Actor, workflowId: number): Promise<
   const asked = await metricIdsOn(actor.workspaceId, Number(workflowId));
   if (!asked.length) return { ids: null, unseen: {} };
   const [all, { data: members }] = await Promise.all([
-    getMetrics(actor.workspaceId),
+    getOrdinaryMetrics(actor.workspaceId, { ids: asked }),
     db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).neq("role", "guest"),
   ]);
   const sight = await visibilityOfMany(actor.workspaceId, all);

@@ -22,6 +22,11 @@ const JOINERS = /[\u200C\u200D\uFE0F]/g;
 // and unassigned code points, and blank fillers: a name must look like what it is.
 const UNSAFE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u115F\u1160\u180E\u3164\uFFA0\uFE00-\uFE0E\u{E0100}-\u{E01EF}\u2028\u2029]/u;
 
+/** Whether a name holds characters that would make it look like something else than it is. Joiners are allowed. */
+export function hasUnsafeCharacters(name: string): boolean {
+  return UNSAFE.test(name.replace(JOINERS, ""));
+}
+
 /** One name as it is stored: Unicode NFC, ends trimmed, every run of white space (line breaks too) one space. Whether
  * the result is allowed is `otherNameProblem`'s to say. */
 export function normaliseOtherName(text: string): string {
@@ -31,7 +36,7 @@ export function normaliseOtherName(text: string): string {
 /** Why a normalised name cannot be an Other Name, or null when it can. */
 export function otherNameProblem(name: string): string | null {
   if ([...name].length > OTHER_NAME_MAX) return `An other name is at most ${OTHER_NAME_MAX} characters.`;
-  if (UNSAFE.test(name.replace(JOINERS, ""))) return "An other name is plain text, without control characters.";
+  if (hasUnsafeCharacters(name)) return "An other name is plain text, without control characters.";
   if (!/[\p{L}\p{N}\p{S}]/u.test(name)) return "An other name has at least one letter, number or sign.";
   return null;
 }

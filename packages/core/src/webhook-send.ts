@@ -5,6 +5,8 @@
 // hear now (webhookMayHear: nothing, the structure, or all); the secret signs the timestamp and the body and never
 // leaves; the answer's body is read to a small size, thrown away and never stored; the log holds only a status code and
 // a word from a fixed list. A failing Webhook never fails the change that made the send: those rows were written after it.
+import { arrivalKind } from "./workflow-rules";
+import type { AlertFiredCondition } from "./webhook-messages";
 import { openWorkflowRow } from "./workflow-rows";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
@@ -13,7 +15,7 @@ import { heldBack } from "./practice";
 import { deliverNotice, linkTo, refFor } from "./deliveries";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
 import { openNames, openOne, openRows } from "./sealed-columns";
-import { metricSeenByEveryone, webhookMayHear } from "./visibility";
+import { webhookMayHear } from "./visibility";
 import { buildActionMessage, buildAlertFiredMessage, buildPingMessage, buildValueRecordedMessage, buildValueUnusualMessage, type ActionFacts, type MessageEnvelope, type PersonFacts, type WebhookMessage } from "./webhook-messages";
 import { daysStrict } from "./keep-days";
 import { WEBHOOK_DAYS_FAILING_BEFORE_OFF, WEBHOOK_FAILURES_BEFORE_OFF, PERSONAL_WEBHOOK_SENDS_PER_PERSON_PER_DAY, WEBHOOK_MESSAGE_MAX_BYTES, WEBHOOK_RETRY_AFTER_MAX_MS, WEBHOOK_RETRY_WAITS_MS, WEBHOOK_SEND_CONCURRENCY, WEBHOOK_SEND_NOW_BUDGET_MS } from "./webhook-limits";
@@ -26,6 +28,7 @@ import { offeredAlertHearing } from "./webhook-offered-alert";
 import { alertHolds, waitsForFinal } from "./alert-rules";
 import { tellCondition, type TellStep } from "./tell-firing";
 import { formatValue } from "./format";
+import { seenByEveryone, taskFacts } from "./webhook-task-facts";
 import type { DoneReason } from "./webhook-events";
 
 /** One row of `webhook_sends` as the job reads it. */
@@ -72,16 +75,6 @@ export function retryWaitMs(attempts: number, retryAfter?: string, now = Date.no
   return Math.max(base, asked);
 }
 
-/** Whether the Metric is shared with the Everyone Group now: the Groups and the Metric's Shares, as stored. */
-async function seenByEveryone(ws: string, metricId: number): Promise<boolean> {
-  const [{ data: groups }, { data: shares }] = await Promise.all([
-    db().from("groups").select("id, name, everyone").eq("workspace_id", ws).eq("everyone", true),
-    db().from("shares").select("id, object_type, object_id, user_id, role, group_id").eq("workspace_id", ws).eq("object_type", "metric").eq("object_id", metricId).not("group_id", "is", null),
-  ]);
-  const inWs = <T extends object>(rows: T[] | null) => (rows ?? []).map((r) => ({ ...r, workspace_id: ws }));
-  return metricSeenByEveryone(ws, metricId, inWs(groups as never[]).map((g) => ({ ...(g as object), members: [] })) as never, inWs(shares as never[]) as never);
-}
-
 /** An Approval or Self-check names the pending value and why it is unusual in its title, which `value.unusual` leaves out on purpose: a fixed title goes out instead. */
 const systemTitle = (purpose: unknown) => purpose === "approval" ? "Approve a value" : purpose === "self_check" ? "Check a value" : null;
 
@@ -97,21 +90,22 @@ async function alertFired(send: Send, env: Omit<MessageEnvelope, "replyText">, m
   if (owner?.role !== "owner" && owner?.role !== "admin") return null;
   const step = ((wf?.config as { steps?: TellStep[] } | null)?.steps ?? []).find((s) => s.type === "tell" && s.id === send.tell_step_id);
   const c = step ? tellCondition(step) : null;
-  if (!step || !c || c.kind === "missing_after_due" || !step.webhooks?.includes(send.webhook_id)) return null;
+  const arrival = step ? arrivalKind(step) : null;
+  if (!step || (!arrival && (!c || c.kind === "missing_after_due")) || !step.webhooks?.includes(send.webhook_id)) return null;
   const ctx = await alertContext(ws);
   const m = ctx.metrics.find((x) => x.id === metric.id);
   if (!m || m.archived_at || m.formula) return null;
   const view = await viewAt(ctx, m, period);
   // A total that is running again says nothing to a step that waits for a final one (spec 0077), nor anything at all
   // while the Workflow still checks or approves it.
-  if (!view || view.pending || view.held || view.value === null || (view.soFar && waitsForFinal(c.kind))) return null;
+  if (!view || view.pending || view.held || view.value === null || (view.soFar && (arrival === "all_values_in" || (c && waitsForFinal(c.kind))))) return null;
   // The Metric must still be on the Workflow whose step fired, and the step's condition must still be true of that value:
   // a value corrected, or a level edited, since it was queued is not announced as a crossing.
   if ((await db().from("metrics").select("workflow_id").eq("id", m.id).eq("workspace_id", ws).maybeSingle()).data?.workflow_id !== send.workflow_id) return null;
-  if (!alertHolds(c, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target })) return null;
+  if (c && !alertHolds(c, { metric: m, workspaceMethod: ctx.method, value: view.value, previous: view.previous, target: view.target })) return null;
   const at = (n: number | string | null) => (n === null ? null : formatValue(m, Number(n), ctx.style));
-  const level = c.kind === "at_or_above" || c.kind === "below" ? c.value : c.share;
-  return { full: buildAlertFiredMessage({ metric, period, value: at(view.value) ?? "", target: at(view.target.value), condition: { kind: c.kind, level }, link: linkTo(`/metrics/${metric.id}`) }, env), redacted: null };
+  const condition: AlertFiredCondition = arrival || !c || c.kind === "missing_after_due" ? { kind: arrival!, level: null } : { kind: c.kind, level: c.kind === "at_or_above" || c.kind === "below" ? c.value : c.share };
+  return { full: buildAlertFiredMessage({ metric, period, value: at(view.value) ?? "", target: at(view.target.value), condition, link: linkTo(`/metrics/${metric.id}`) }, env), redacted: null };
 }
 
 /** A Personal Webhook's person and the Metrics they picked (spec 0037): what makes a message theirs and in full. */
@@ -248,6 +242,7 @@ async function buildMessage(send: Send, webhookName: string, personal?: Personal
     ref: refFor(action.id as number), kind: action.kind as ActionFacts["kind"], status: action.status as ActionFacts["status"], title: (personal && action.assignee_id === personal.personId ? null : systemTitle(action.purpose)) ?? String(action.question ?? ""), due: (action.due_date as string | null) ?? null,
     metric: metricFacts, period, assignee: who(String(action.assignee_id)), askerName: who(String(action.asker_id)).name, link: linkTo(`/actions/${action.id}`), updatedAt: new Date(String(action.updated_at)).toISOString(),
   };
+  if (hearing === "full") facts.facts = await taskFacts(ws, { actionId: send.action_id as number, metricId: metricFacts.id, period, due: facts.due, purpose: action.purpose }, personal?.personId);
   const withReply = { ...env, replyText: typeof openedReply?.body === "string" ? openedReply.body : null };
   const type = send.type as "action.created" | "action.updated" | "action.answered" | "action.done";
   return { full: buildActionMessage(type, hearing, facts, withReply), redacted: personal ? null : buildActionMessage(type, "redacted", facts, withReply) };

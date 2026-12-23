@@ -22,7 +22,7 @@ import { isLocked, peopleToHide } from "./submissions";
 import { scrubGoalWords } from "./goal-words-scrub";
 import { restsOnTotal } from "./totals";
 import { addEntry, cleanNote, isPast, noteEntries, noteThreads, NOTES_FULL, NOTES_PER_PERIOD, wordsShown, type NoteEntry, type NoteThread, saidOfAtWrite } from "./value-note-store";
-import { allRows, getMetrics, heldPeriods, mustRead } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import type { Metric } from "./types";
 
 /** A note as it stands now, for one reader. */
@@ -67,52 +67,74 @@ export type PeriodNotes = { current: ValueNote[]; history: ValueNoteEntry[]; may
 export type ShownNote = Pick<ValueNote, "id" | "words" | "author" | "correctedBy" | "at" | "addedLater" | "writtenWhenItShowed">;
 
 type Contribution = { id: number; submitter_id: string | null; entered_by: string | null; value: number };
-type Sight = {
+type Seen = {
   metric: Metric;
-  /** Whether the actor is the Metric Owner or an Editor. */
-  editor: boolean;
   /** The values sent for the period; none for a calculated Metric. */
   contributions: Contribution[];
   /** What a calculated Metric shows this person for the period; null for a Metric that takes values. */
   calculated: number | null;
 };
+/** A period in sight, and whether the actor is the Metric Owner or an Editor (asked only where something may be written). */
+type Sight = Seen & { editor: boolean };
 
 // The most periods one list asks for: a Metric's history panel shows far fewer.
 const PERIODS_PER_LIST = 400;
 const isDay = (p: unknown): p is string => typeof p === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p) && !Number.isNaN(Date.parse(`${p}T00:00:00Z`));
 
-// What a person may see of these periods of one Metric, by period; a period whose value they may not see is not in it.
-// This is the whole rule of who reads notes: a Metric they see; for a calculated one (Derived Metric, Total) a number
+// What a person may see of these periods of some Metrics, by Metric id and period; a period whose value they may not see is
+// not in it. This is the whole rule of who reads notes: a Metric they see; for a calculated one (Derived Metric, Total) a number
 // they are shown for that period, which a Total or what reads it withholds from someone who may not see what is added up.
-async function sightsOf(actor: Actor, metricId: unknown, periods: readonly unknown[]): Promise<Map<string, Sight>> {
-  const seen = new Map<string, Sight>();
-  if (actor.key || typeof metricId !== "number" || !Number.isSafeInteger(metricId)) return seen;
+// Each read is one for all the Metrics asked, and what leaves is still cut per Metric and per period.
+async function sightsOfMany(actor: Actor, asks: readonly { metricId: unknown; periods: readonly unknown[] }[]): Promise<Map<number, Map<string, Seen>>> {
+  const out = new Map<number, Map<string, Seen>>();
+  if (actor.key) return out;
+  const wantedIds = asks.filter((a) => typeof a.metricId === "number" && Number.isSafeInteger(a.metricId));
+  if (!wantedIds.length) return out;
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
-  const metric = metrics.find((m) => m.id === metricId);
-  if (!metric) return seen;
   const [visible, yearStart] = await Promise.all([visibleMetricIds(ws, actor.personId, metrics), yearStartOf(ws)]);
-  if (!visible.has(metric.id)) return seen;
-  const asked = [...new Set(periods.filter(isDay).filter((p) => periodStart(p, metric.period, yearStart) === p))].slice(0, PERIODS_PER_LIST);
-  if (!asked.length) return seen;
-  const editor = await canEditMetric(actor, metric.id);
-  if (metric.formula) {
-    if (metric.inputs_withheld) return seen;
-    const points = (await seriesFor(ws, metrics, visible, [metric.id])).series[metric.slug] ?? [];
-    for (const point of points) if (asked.includes(point.period)) seen.set(point.period, { metric, editor, contributions: [], calculated: point.value });
-    return seen;
+  const found: { metric: Metric; asked: Set<string> }[] = [];
+  for (const a of wantedIds) {
+    const metric = metrics.find((m) => m.id === a.metricId);
+    if (!metric || !visible.has(metric.id)) continue;
+    const asked = [...new Set(a.periods.filter(isDay).filter((p) => periodStart(p, metric.period, yearStart) === p))].slice(0, PERIODS_PER_LIST);
+    if (asked.length) found.push({ metric, asked: new Set(asked) });
   }
-  const rows = await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", metric.id).in("period_start", asked).order("created_at").order("id").range(from, to), "The values could not be read."));
+  for (const x of found) out.set(x.metric.id, new Map());
+
+  const calculated = found.filter((x) => x.metric.formula && !x.metric.inputs_withheld);
+  if (calculated.length) {
+    const { series } = await seriesFor(ws, metrics, visible, calculated.map((x) => x.metric.id));
+    for (const { metric, asked } of calculated) for (const point of series[metric.slug] ?? []) if (asked.has(point.period)) out.get(metric.id)!.set(point.period, { metric, contributions: [], calculated: point.value });
+  }
+
+  const sent = new Map(found.filter((x) => !x.metric.formula).map((x) => [x.metric.id, x]));
+  if (!sent.size) return out;
+  const ids = [...sent.keys()];
+  const periods = [...new Set([...sent.values()].flatMap((x) => [...x.asked]))];
+  const rows = await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("observations").select("id, metric_id, period_start, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).in("metric_id", ids).in("period_start", periods).order("created_at").order("id").range(from, to), "The values could not be read."));
   // A Guest is never shown a value waiting for approval or rejected, nor a note's sight of it (AGENTS.md rule 3, spec 0107).
-  const held = actor.role === "guest" ? await heldPeriods(ws, metric.id) : null;
+  // The order matters: what is held is read AFTER the values, never beside them. A value sent for approval between the two reads
+  // is then already held when we ask; read first or together, it could pass as published.
+  const held = actor.role === "guest"
+    ? await allRows<Record<string, unknown>>((from, to) => mustRead<Record<string, unknown>>(db().from("period_states").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", ids).or("state.eq.approval,rejected.eq.true").order("metric_id").order("period_start").range(from, to), "The periods could not be read. Try again in a moment."))
+    : [];
+  const hidden = new Set(held.map((r) => noteKey(Number(r.metric_id), String(r.period_start))));
   for (const o of (await openRows("observations", ws, rows)) as Record<string, unknown>[]) {
-    if (typeof o.value !== "number" || held?.has(String(o.period_start))) continue;
+    const x = sent.get(Number(o.metric_id));
     const period = String(o.period_start);
-    const s = seen.get(period) ?? { metric, editor, contributions: [], calculated: null };
+    if (!x || !x.asked.has(period) || typeof o.value !== "number" || hidden.has(noteKey(x.metric.id, period))) continue;
+    const seen = out.get(x.metric.id)!;
+    const s = seen.get(period) ?? { metric: x.metric, contributions: [], calculated: null };
     s.contributions.push({ id: Number(o.id), submitter_id: o.submitter_id as string | null, entered_by: o.entered_by as string | null, value: o.value });
     seen.set(period, s);
   }
-  return seen;
+  return out;
+}
+
+// The same for one Metric.
+async function sightsOf(actor: Actor, metricId: unknown, periods: readonly unknown[]): Promise<Map<string, Seen>> {
+  return (await sightsOfMany(actor, [{ metricId, periods }])).get(metricId as number) ?? new Map();
 }
 
 /** The periods (of those asked) of one Metric whose value this person may see: the same rule as for reading a note, so what a copy kept of a
@@ -123,11 +145,12 @@ export async function periodsSeenBy(actor: Pick<Actor, "personId" | "workspaceId
 
 // What a person may see of one period, or null when they may not see its value.
 async function sightOf(actor: Actor, metricId: unknown, period: unknown): Promise<Sight | null> {
-  return isDay(period) ? (await sightsOf(actor, metricId, [period])).get(period) ?? null : null;
+  const seen = isDay(period) ? (await sightsOf(actor, metricId, [period])).get(period) : undefined;
+  return seen ? { ...seen, editor: await canEditMetric(actor, seen.metric.id) } : null;
 }
 
 // A note stands while its value does: on a calculated Metric always, else while the contribution it is about is there.
-const stands = (s: Sight, t: NoteThread) => !isPast(t) && (s.metric.formula ? true : s.contributions.some((c) => c.id === t.first.observation_id));
+const stands = (s: Seen, t: NoteThread) => !isPast(t) && (s.metric.formula ? true : s.contributions.some((c) => c.id === t.first.observation_id));
 
 // Names and words as this person reads them. A Guest is told only their own name (peopleFor), and no Feed's, neither
 // as an author nor inside the words.
@@ -152,12 +175,12 @@ async function readerOf(actor: Actor): Promise<{ me: string; admin: boolean; who
 // one) may have counted a Metric they were never shown, so there only the Metric Owner is told it.
 // Nor is anyone but an Owner, an Admin or the Metric Owner told the number of a value that is no longer a current one
 // (replaced, or never approved: a replaced value may have been held or rejected, and a note keeps what it was said of).
-const toldNumbers = (s: Sight, who: { me: string; admin: boolean }, observationId: number | null) =>
+const toldNumbers = (s: Seen, who: { me: string; admin: boolean }, observationId: number | null) =>
   (!restsOnTotal(s.metric) || s.metric.owner_id === who.me)
   && (who.admin || s.metric.owner_id === who.me || observationId === null || s.contributions.some((c) => c.id === observationId));
 
 // The part of a current note that is read, in this reader's names and words.
-const shownNote = (s: Sight, t: NoteThread, reader: Awaited<ReturnType<typeof readerOf>>): ShownNote => ({
+const shownNote = (s: Seen, t: NoteThread, reader: Awaited<ReturnType<typeof readerOf>>): ShownNote => ({
   id: t.first.id, words: reader.hide(t.latest.words ?? ""), author: reader.who(t.first.author_id), correctedBy: t.latest.id === t.first.id ? null : reader.who(t.latest.author_id),
   at: t.latest.created_at, addedLater: t.latest.added_later,
   writtenWhenItShowed: s.calculated !== null && t.first.said_of !== s.calculated && toldNumbers(s, reader, t.first.observation_id) ? t.first.said_of : null,
@@ -197,25 +220,35 @@ export async function currentValueNotes(actor: Actor, metricId: number, periods:
   return (await currentValueNotesOfMany(actor, [{ metricId, periods }]))[metricId] ?? {};
 }
 
-/** `currentValueNotes` for several Metrics at once, by Metric id, for a screen with many charts. The notes of all of them
- * are one read, and only a Metric that has a note in an asked period costs more. That first read decides nothing: what
- * leaves is still decided per Metric by `sightsOf`, for this person (AGENTS.md rule 3). */
-export async function currentValueNotesOfMany(actor: Actor, asks: readonly { metricId: number; periods: readonly string[] }[]): Promise<Record<number, Record<string, ShownNote[]>>> {
+// The notes that stand for this person in these periods, by Metric: one read of the notes of all of them, which decides
+// nothing; what is in sight is then decided by `sightsOfMany`, and only asked for periods that have a note.
+async function standingOfMany(actor: Actor, asks: readonly { metricId: number; periods: readonly string[] }[]) {
   const asked = asks.filter((a) => Number.isSafeInteger(a.metricId) && a.periods.length);
-  if (actor.key || !asked.length) return {};
+  if (actor.key || !asked.length) return [];
   const entries = await noteEntries(actor.workspaceId, [...new Set(asked.map((a) => a.metricId))]);
-  if (!entries.length) return {};
-  let reader: ReturnType<typeof readerOf> | undefined;
-  const found = await Promise.all(asked.map(async ({ metricId, periods }) => {
-    const own = entries.filter((e) => e.metric_id === metricId);
-    const noted = new Set(own.map((e) => e.period_start));
-    const sights = await sightsOf(actor, metricId, periods.filter((p) => noted.has(p)));
-    const standing = [...sights].map(([period, s]) => ({ period, s, threads: noteThreads(own.filter((e) => e.period_start === period)).filter((t) => stands(s, t)) })).filter((x) => x.threads.length);
-    if (!standing.length) return null;
-    const read = await (reader ??= readerOf(actor));
-    return [metricId, Object.fromEntries(standing.map((x) => [x.period, x.threads.map((t) => shownNote(x.s, t, read))]))] as const;
-  }));
-  return Object.fromEntries(found.filter((x) => x !== null));
+  if (!entries.length) return [];
+  const byMetric = new Map<number, typeof entries>();
+  for (const e of entries) (byMetric.get(e.metric_id) ?? byMetric.set(e.metric_id, []).get(e.metric_id)!).push(e);
+  const noted = asked.map(({ metricId, periods }) => {
+    const has = new Set((byMetric.get(metricId) ?? []).map((e) => e.period_start));
+    return { metricId, periods: periods.filter((p) => has.has(p)) };
+  }).filter((a) => a.periods.length);
+  if (!noted.length) return [];
+  const sights = await sightsOfMany(actor, noted);
+  return [...sights].map(([metricId, seen]) => ({
+    metricId,
+    standing: [...seen].map(([period, s]) => ({ period, s, threads: noteThreads((byMetric.get(metricId) ?? []).filter((e) => e.period_start === period)).filter((t) => stands(s, t)) })).filter((x) => x.threads.length),
+  })).filter((x) => x.standing.length);
+}
+
+/** `currentValueNotes` for several Metrics at once, by Metric id, for a screen with many charts. The notes, and the values
+ * they stand on, are each one read for all of them; what leaves is decided per Metric and period, for this person
+ * (AGENTS.md rule 3). */
+export async function currentValueNotesOfMany(actor: Actor, asks: readonly { metricId: number; periods: readonly string[] }[]): Promise<Record<number, Record<string, ShownNote[]>>> {
+  const found = await standingOfMany(actor, asks);
+  if (!found.length) return {};
+  const read = await readerOf(actor);
+  return Object.fromEntries(found.map(({ metricId, standing }) => [metricId, Object.fromEntries(standing.map((x) => [x.period, x.threads.map((t) => shownNote(x.s, t, read))]))] as const));
 }
 
 /** Every note of one Metric that stands for this person, as threads, each by the same sight rule as the screen (`sightsOf`
@@ -244,10 +277,8 @@ export async function periodsWithNotes(actor: Actor | KeyActor, of: readonly { m
   // Which of the Metrics have any note there at all, by ids alone, before anything is decided or opened.
   const { data, error } = await db().from("value_notes").select("metric_id").eq("workspace_id", actor.workspaceId).in("metric_id", [...new Set(of.map((x) => x.metricId))]).in("period_start", [...new Set(of.map((x) => x.period).filter(isDay))]).is("note_id", null).is("proposal", null);
   if (error) throw new Error("The notes could not be read.");
-  for (const metricId of new Set((data ?? []).map((r) => Number(r.metric_id)))) {
-    const notes = await currentValueNotes(actor, metricId, of.filter((x) => x.metricId === metricId).map((x) => x.period));
-    for (const period of Object.keys(notes)) found.add(noteKey(metricId, period));
-  }
+  const noted = [...new Set((data ?? []).map((r) => Number(r.metric_id)))].map((metricId) => ({ metricId, periods: of.filter((x) => x.metricId === metricId).map((x) => x.period) }));
+  for (const { metricId, standing } of await standingOfMany(actor, noted)) for (const x of standing) found.add(noteKey(metricId, x.period));
   return found;
 }
 

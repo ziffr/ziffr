@@ -11,19 +11,21 @@ import { archiveMetric, restoreMetric } from "@/app/series-actions";
 import { setTotalPartPeriods } from "@/app/total-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { whereUsedHref } from "@/components/depends-on-it-link";
 import type { PeriodChoice } from "../period-choices";
 
 /** A Total that counts the Metric from now on, with the periods to pick from and the last one it has a value for. */
 export type CountingTotal = { id: number; name: string; open: boolean; last: string; periods: PeriodChoice[] };
 
 /** The confirmation of "Archive…" (an entry of the Metric page's ⋯ menu): says what archiving does. */
-export function ArchiveMetric({ metricId, name, totals = [], open, onOpenChange }: { metricId: number; name: string; totals?: CountingTotal[]; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function ArchiveMetric({ metricId, slug, name, totals = [], open, onOpenChange }: { metricId: number; slug: string; name: string; totals?: CountingTotal[]; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [pending, start] = useTransition();
   // Per Total, the last period it counts the Metric in ("" keeps counting it); proposed: the last with a value.
   const [until, setUntil] = useState<Record<number, string>>(() => Object.fromEntries(totals.map((t) => [t.id, t.last])));
   const [confirmed, setConfirmed] = useState(false);
   const unconfirmed = totals.some((t) => t.open && until[t.id]) && !confirmed;
   const router = useRouter();
+  const depends = { label: "See what depends on it", onClick: () => { onOpenChange(false); router.push(whereUsedHref(slug)); } };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -53,10 +55,10 @@ export function ArchiveMetric({ metricId, name, totals = [], open, onOpenChange 
               for (const t of totals) {
                 if (!until[t.id]) continue;
                 const ended = await setTotalPartPeriods(t.id, metricId, until[t.id], confirmed);
-                if (isActionError(ended)) { toast.error("Not archived", { description: `${t.name}: ${ended.error}` }); return; }
+                if (isActionError(ended)) { toast.error("Not archived", { description: `${t.name}: ${ended.error}`, action: depends }); return; }
               }
               const r = await archiveMetric(metricId);
-              if (isActionError(r)) { toast.error("Not archived", { description: r.error }); return; }
+              if (isActionError(r)) { toast.error("Not archived", { description: r.error, action: depends }); return; }
               toast.success(`${name} archived`, { description: "Find it under Archived on the Metrics page." });
               onOpenChange(false);
               router.refresh();

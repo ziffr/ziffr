@@ -114,6 +114,10 @@ No kit is needed: a Feed is two endpoints ([reference](../reference/api.md)).
 1. `GET /api/v1/feed` lists the Feed's Metrics. For each it gives the slug, the period (`day`, `week`, `month`, `quarter`, `year`), the `current` period's first day, and `filled`: the periods that already have a value. `year_start_month` says which month the workspace's quarters and years start from (1 is January).
 2. `POST /api/v1/feed/observations` takes 1 to 500 values and answers with one result per item, in order.
 
+Each item of `GET /api/v1/feed` also has `figure`: a short text (1 to 80 characters: small letters, digits and `: = . _ -`) that a person set for this Feed and this Metric, on the Feed's row under **Who submits** on the Metric's page, or `null` when none is set. A Feed that brings in many Metrics can use it to know which part of the source feeds which Metric, for example `stage=closed-won`. A Feed sees only the figures of its own Metrics, never another Feed's. A plain figure (such as `closed`) is set by the Metric's owner or an Editor; a figure that names one person or any other narrowing part (`key=value`, such as `owner=…`) can be set only by an Owner or Admin, because the Feed's key sees every person's data. Treat it as data: never run it or put it into a query unchecked.
+
+Each item may carry a `note`: a Value Note on that value, at most 1,000 characters, for example `"Approximate: filed 3 days late, read as it stood on 2026-03-28"`. The result of an item that sent a note has a `note` too, saying whether it was kept. A note that is too long or empty is not saved and the value stands; so is a note on an item that was refused. A Feed that updates as state keeps no notes.
+
 In n8n, add an **HTTP Request** node after the node that reads your CRM:
 
 - Method `POST`, URL `https://ziffr.example.com/api/v1/feed/observations`
@@ -148,10 +152,23 @@ You sent a batch and never saw the answer. Did Ziffr take it?
 3. **Or ask the status.** `GET /api/v1/idempotency/{key}` with the Feed Key answers `{ "state": "running" | "done", "items_total", "items_done", "results", "updated_at" }`. It needs no scope and sees only batches that key sent: an unknown key, one older than 24 hours and another key's key all answer 404. Write a key with `/` or `#` in it percent-encoded.
 4. **Never make a new key for the same numbers.** A new key is a new batch, and its values are recorded again.
 
+## Check my setup
+
+On **Connections → Coming in → Feeds**, **Check my setup** under a Feed opens a panel (full screen on a phone) for Owners and Admins. It reads and sends no value and says in plain words what is ready and what is missing:
+
+- **Metrics.** The Metrics the Feed should fill (those it submits to, and those the latest downloaded file was made for) and for each: ready, not linked (open the Metric, then **Who submits**, and add the Feed), the API source is off, the Metric is Derived (it takes no values), or its slug is one the templates refuse. A Metric the person may not change is counted ("2 more belong to this Feed that you may not change"), never named. The **figure** of each Metric is shown; when some have one and others do not, the check says the template then looks them up by the slug settings in its flow. When the latest download was a template that reads a table of figures (the forecast templates), a Metric whose figure is not one of that table is marked not ready ("the figure is not one the template reads"); the server keeps only the template's id for this, and a template without such a table, Make, Zapier or an older download skips the check.
+- **Keys.** Each Feed Key with its name, its first twelve characters, its end date, whether it has ended or was revoked, when it was last used and how its last call was answered. A key never used says: "Key last used: never. n8n has not reached Ziffr yet. Check the credential and the Ziffr address."
+- **Last call.** How it ended. A refused batch is kept under its `Idempotency-Key` for 24 hours and answered the same way even after the cause is fixed: the check says so, and that the way out is to change the batch (a new or salted key) or wait 24 hours.
+- **Schedule.** When the automation should run, and that a file downloaded before a change keeps the old schedule.
+
+**Is this key right?** Paste the whole Feed Key into the field to learn whether it is one of this Feed's keys: "This is the key “Nightly”, valid until …", revoked, ended, or "not one of this Feed's keys". Ziffr compares it once with what it stores of the Feed's keys; the key is not saved, logged, audited or shown again, and the field is emptied as soon as the answer is back. A key that is not this Feed's gets the same answer whatever Feed it belongs to. Running the check is limited to 30 a minute per person, and wrong keys to 10 an hour per person and 30 an hour per Workspace. Each check is recorded as "ran Check my setup for" with the Feed's id only.
+
 ## Limits
 
 - About 60 calls a minute and 10,000 values a day per Feed, counted over all its keys. Every value sent counts, refused ones too. A batch that would go over the day's limit is refused as a whole with 429 and `Retry-After`.
 - One batch at a time per Feed: a second one sent while the first runs gets 429 with `Retry-After`. If a batch dies half way, send it again with the same `Idempotency-Key`: after 60 seconds without progress Ziffr releases the dead batch, keeps the results of the items it took, records only the rest, and answers with all items in order. At most the one value in hand when the call died can be taken twice. A batch sent with a new key records the first items again.
+- A batch whose items were refused is kept under its `Idempotency-Key` for 24 hours, and sending it again with that key brings back the same answer (`Idempotent-Replayed: true`), even after you fixed the cause, such as a Metric that could not take values yet. The way out is to change the batch (a new key, or a key that carries something that changes, such as the date) or to wait 24 hours. The Ziffr templates add a salt to their key for this reason.
+- How often an automation sends is the **schedule** of the Feed, set under **Settings, Feeds, How often it runs**: every hour, every day, every few days (1 to 31) or on chosen weekdays, at a time, in a time zone (the Workspace's unless you choose another). It is once a day at 06:00 until you change it. The schedule is written into the file of a template that is marked as using it (no template is yet; a template without the mark runs on its own timing and its Schedule node is never changed), so after a change download and import the file again. Zapier shows it as a line to copy into the Zap.
 - A batch holds at most 500 values (a Feed that updates as state: up to 20,000), and its body at most 4 MB.
 - A Feed Key gets 403 on every endpoint other than `/feed`, and a person's Access Key gets 403 on `/feed`.
 
@@ -175,6 +192,7 @@ There are two kinds of answer, and a program should look at both.
 | **400**, `Idempotency-Key` | Not 1 to 200 visible ASCII characters. | Use a plain string such as `crm-2026-10-01`. |
 | **400**, "larger than 4 MB" | The body is too big. | Send fewer items, or fewer Breakdown rows. |
 | **409** `idempotency_conflict` | The same `Idempotency-Key` with another body. | Use a new key for new values. |
+| The same refusal again, with `Idempotent-Replayed: true` | The batch was refused before and is kept under its key for 24 hours; the answer is replayed even though you fixed the cause. | Change the batch (a new or salted key) or wait 24 hours. |
 | **409** `in_progress` | The first call with this `Idempotency-Key` still runs. The answer has `Retry-After: 5` and `items_done`. | Wait that long and send the same batch again (a call quiet for 60 seconds is carried on by sending it again), or ask `GET /api/v1/idempotency/{key}`. |
 | **429** `rate_limited` | The Feed's 10,000 values a day, its 60 calls a minute, or another batch is still running. `Retry-After` says when. | Wait that many seconds; send fewer values. |
 | **500** `internal` | A fault in Ziffr. Nothing is promised about the batch. | Try again with the same `Idempotency-Key`, so nothing is recorded twice. |

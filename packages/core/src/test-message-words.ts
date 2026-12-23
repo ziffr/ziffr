@@ -25,6 +25,16 @@ export const NO_WAY_HERE = {
 
 /** The most Test Messages one person sends by one way in a window. */
 export const TEST_PER_WAY_PER_WINDOW = 3;
+/** The same for Questions, Tasks and their reminders to oneself, which come in small batches (a run reminds of every due
+ * Task at once). The day's limit is the same and shared. */
+export const SELF_ACTIONS_PER_WAY_PER_WINDOW = 10;
+/** Why a Question, Task or reminder to oneself was kept in the Outbox instead of being sent. */
+export const SELF_NOT_SENT = {
+  window: "Not sent: too many messages to yourself by this way in a few minutes.",
+  day: "Not sent: today's limit for messages to yourself is used up.",
+  unread: "Not sent: the limit for messages to yourself could not be read.",
+  way: "Not sent: a message to yourself cannot go by this way.",
+} as const;
 /** The length of that window, in minutes. */
 export const TEST_WINDOW_MINUTES = 10;
 /** The most Test Messages one person sends, by all ways together, in 24 hours. */

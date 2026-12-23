@@ -29,13 +29,21 @@ import { audit } from "./audit-log";
 import { Forbidden, type Actor } from "./actor";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, liveFeed } from "./feeds";
 import { editableMetric } from "./metrics";
+import { db } from "./db";
+import { feedScheduleOf } from "./feed-schedule";
+import { n8nScheduleRule, scheduleSentence, type FeedScheduleSetting } from "./feed-schedule-rules";
 
 /** What the picker shows of a template. */
 export type FeedTemplateInfo = { id: string; label: string; reads: string; needs: string; rows: boolean };
 
-type IndexEntry = { id: string; label: string; file: string; guide: string; reads: string; needs: string; rows?: boolean };
-type Node = { name: string; parameters: { assignments?: { assignments: { name: string; value: string }[] } } };
-type Workflow = { name: string; nodes: Node[] };
+type IndexEntry = { id: string; label: string; file: string; guide: string; reads: string; needs: string; rows?: boolean; usesFeedSchedule?: boolean };
+// usesFeedSchedule: the template was built to run on whatever schedule its Feed has (spec 0130); false or absent means it runs on its own timing and its Schedule node is never touched.
+type Node = {
+  name: string; type?: string; typeVersion?: number; position?: [number, number];
+  parameters: { assignments?: { assignments: { name: string; value: string }[] }; rule?: unknown; [key: string]: unknown };
+  credentials?: Record<string, { id: string | null; name: string }>;
+};
+type Workflow = { name: string; nodes: Node[]; connections?: Record<string, unknown>; settings?: Record<string, unknown> };
 
 /** The workflows this repository ships, by file; adding a template to the index needs a line here (a test says so). */
 const WORKFLOWS: Record<string, Workflow> = {
@@ -57,6 +65,28 @@ const WORKFLOWS: Record<string, Workflow> = {
 };
 const TEMPLATES = (index as { templates: IndexEntry[] }).templates;
 
+/** The credential name the shipped templates give the Feed Key; a node holding it talks to Ziffr (the others hold another system's login). */
+const SHIPPED_CREDENTIAL = "Ziffr Feed Key";
+
+/** The Feed's name for a credential slot: letters, digits, spaces and a few signs only, at most 60 characters. A name made
+ * of nothing else leaves the plain "Ziffr Feed Key". Never holds a key: it is made from the Feed's name alone. */
+export function feedCredentialName(feedName: string): string {
+  const clean = String(feedName).normalize("NFC").replace(/[^\p{L}\p{N} ._()&,-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60).trim();
+  return clean ? `${SHIPPED_CREDENTIAL}: ${clean}` : SHIPPED_CREDENTIAL;
+}
+
+/** The "Start here" note in the file: the three things left to do, in plain words, with no key and no address of a person. */
+export function startHereText(credential: string): string {
+  return [
+    "## Start here",
+    "Ziffr has already filled in its address, the Feed and the way it asks which Metrics to fill. Three things are left:",
+    `1. Open the credential **${credential}** on the nodes that say Ziffr. Choose Create new credential, give it the name Authorization and, as value, the word Bearer, a space and your Feed Key.`,
+    "2. Connect the other system: open its nodes and choose or create its login.",
+    "3. Press Execute workflow, then switch the workflow on. In Ziffr, open the Feed to see that its last call shows changed.",
+    "Your Feed Key is never in this file. A Metric added to the Feed later needs no new download.",
+  ].join("\n");
+}
+
 /** The most Metrics one download names. */
 export const DOWNLOAD_METRICS_MAX = 50;
 
@@ -72,6 +102,16 @@ export function makeTemplates(): MakeTemplateInfo[] { return MAKE_TEMPLATES; }
 export const TEMPLATE_TOOLS = ["n8n", "make"] as const;
 /** One of the tools a file can be made for. */
 export type TemplateTool = (typeof TEMPLATE_TOOLS)[number];
+
+/** The steps a Make scenario carries as a note (it has no credential slot of the kind n8n has). */
+function makeStartHere(feedName: string): string[] {
+  return [
+    `Start here (Feed: ${String(feedName).slice(0, 80)}). Three things are left:`,
+    "1. In the Authorization header, replace REPLACE-WITH-YOUR-FEED-KEY with your Feed Key (after the word Bearer).",
+    "2. Put the number from the module before this one where the body says REPLACE-WITH-NUMBER.",
+    "3. Run once, then switch the scenario on. In Ziffr, open the Feed to see that its last call shows changed.",
+  ];
+}
 
 /** What a person asks for. `feed` is one of the Workspace's Feeds by id, or the name of a new one. */
 export type TemplateDownloadInput = {
@@ -95,7 +135,30 @@ export type TemplateDownload = {
   feed: { id: string; name: string };
   key: { secret: string; expiresOn: string } | null;
   metrics: { slug: string; name: string }[];
+  /** For an n8n file: the name of the empty credential slot the person fills once (never the key); null for Make. */
+  credential: string | null;
+  /** The Feed's schedule in words and its time zone, for the note beside the file; null for a template that runs on its own timing (only a template marked usesFeedSchedule follows the Feed). */
+  scheduleNote: string | null;
 };
+
+/** The schedule as a sentence a person can read beside a file, with its time zone. */
+const noteOf = (s: FeedScheduleSetting) => `${scheduleSentence(s.schedule)}, ${s.timeZone}`;
+
+/** Sets the Feed's schedule in the workflow's own Schedule node, on the parsed object: its rule, its name (the name
+ * says when it runs) and the connection that starts from it, and the workflow's time zone. A second Schedule node that
+ * only keeps something alive (Airtable's webhook refresh) is left as it is. */
+function setSchedule(file: Workflow, s: FeedScheduleSetting) {
+  const node = file.nodes.find((n) => n.type === "n8n-nodes-base.scheduleTrigger" && !/alive/i.test(n.name));
+  if (!node) return;
+  const old = node.name;
+  node.parameters.rule = n8nScheduleRule(s.schedule);
+  node.name = scheduleSentence(s.schedule);
+  if (file.connections && old !== node.name && old in file.connections && !(node.name in file.connections)) {
+    file.connections[node.name] = file.connections[old];
+    delete file.connections[old];
+  }
+  file.settings = { ...(file.settings ?? {}), timezone: s.timeZone };
+}
 
 /** Whether `address` is an address a workflow may send to: http or https, no spaces, quotes or end slash. */
 const ADDRESS = /^https?:\/\/[^\s"'\\<>]+[^\s"'\\<>/]$/;
@@ -109,7 +172,7 @@ type FeedChoice = Omit<TemplateDownloadInput, "template">;
 
 /** Checks the address and the Metrics, then does what both ways need: the Feed (made if named), its place among the
  * Metrics' Submitters and, if asked, a new key. `label` names a new Feed left unnamed, `keyName` the new key. */
-async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string) {
+async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string, templateId: string | null) {
   if (!ADDRESS.test(siteUrl) || !plainHttpIsLocal(siteUrl)) throw new Error("This Ziffr cannot make this; its address is not set, or is not https (set ZIFFR_SITE_URL).");
   const asked = Array.isArray(input.metrics) ? input.metrics.map(Number) : [];
   if (!asked.length || asked.length > DOWNLOAD_METRICS_MAX || asked.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(asked).size !== asked.length) {
@@ -145,7 +208,35 @@ async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: 
     key = { secret: (await createFeedKey(actor, feed.id, { name: keyName, expiresOn })).secret, expiresOn };
   }
 
+  await rememberExpectedMetrics(actor, feed.id, metrics.map((m) => m.id), templateId);
   return { metrics, feed, key };
+}
+
+/** Keeps, on the server only, the Metrics this Feed was meant to fill when its latest download was made (spec 0130: what
+ * "Check my setup" compares against). Not in the file. The Metrics were checked as the person's to change just before. */
+async function rememberExpectedMetrics(actor: Actor, feedId: string, metricIds: number[], templateId: string | null) {
+  await db().from("feed_expected_metrics").delete().eq("workspace_id", actor.workspaceId).eq("feed_id", feedId).throwOnError();
+  await db().from("feed_expected_metrics").insert(metricIds.map((metric_id) => ({ workspace_id: actor.workspaceId, feed_id: feedId, metric_id, template_id: templateId }))).throwOnError();
+}
+
+/** The names of the figures a shipped n8n template reads, in small letters (a figure is written in small letters only): the table
+ * `const FIGURES = ...` in its Code node, the one place they are written (an object of figures, or a list of names); empty for a
+ * template that reads none, or for an id that is not one. Used by "Check my setup". */
+export function templateFigureNames(templateId: string): string[] {
+  const entry = TEMPLATES.find((t) => t.id === templateId);
+  const file = entry ? WORKFLOWS[entry.file] : undefined;
+  if (!file) return [];
+  // A template whose figures are listed in more than one node (Attio's Period node checks twelve, its Figures node knows all of them) gives every name.
+  const names = new Set<string>();
+  for (const n of file.nodes) {
+    const code = n.parameters.jsCode;
+    if (typeof code !== "string") continue;
+    const obj = /\nconst FIGURES = (\{[\s\S]*?\});\n/.exec(code);
+    if (obj) { try { return Object.keys(JSON.parse(obj[1]) as Record<string, unknown>).map((k) => k.toLowerCase()); } catch { return []; } }
+    const list = /\nconst FIGURES = \[([\s\S]*?)\];\n/.exec(code);
+    if (list) for (const x of list[1].replace(/\/\/[^\n]*/g, "").matchAll(/'([A-Za-z0-9_.-]{1,80})'/g)) names.add(x[1].toLowerCase());
+  }
+  return [...names];
 }
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
@@ -157,17 +248,17 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   if (tool === "make") {
     const t = typeof input?.template === "string" ? MAKE_TEMPLATES.find((x) => x.id === input.template) : undefined;
     if (!t) throw new Error("Pick one of the templates offered.");
-    const { metrics, feed, key } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`);
+    const { metrics, feed, key } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`, null);
     // The address is checked by feedFor; the slugs by the slug rule; the key is never part of the file.
-    const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug) });
+    const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug), steps: makeStartHere(feed.name) });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
-    return { fileName: `ziffr-make-${t.id}.blueprint.json`, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })) };
+    return { fileName: `ziffr-make-${t.id}.blueprint.json`, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), scheduleNote: null, credential: null };
   }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
   const workflow = WORKFLOWS[template.file];
   if (!workflow) throw new Error("This Ziffr cannot make the file.");
-  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`);
+  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`, template.id);
 
   // The file: the template as shipped, with this Ziffr's address in its Settings node. Nothing else is changed, and
   // nothing the browser sent is written into it.
@@ -175,10 +266,26 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const url = file.nodes.find((n) => n.name === "Settings")?.parameters.assignments?.assignments.find((a) => a.name === "ziffrUrl");
   if (!url) throw new Error("The template has no place for the address.");
   url.value = siteUrl;
+  // The credential slot: a named, empty one on each node that talks to Ziffr (id null: n8n asks the person to create it).
+  // The Metric list is not in the file: the flow asks Ziffr which Metrics the Feed fills.
+  const credential = feedCredentialName(feed.name);
+  for (const n of file.nodes) {
+    if (n.credentials?.httpHeaderAuth?.name === SHIPPED_CREDENTIAL && JSON.stringify(n.parameters).includes("ziffrUrl")) n.credentials.httpHeaderAuth = { id: null, name: credential };
+  }
+  const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
+  file.nodes.push({
+    name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1,
+    position: [Math.min(...xs) - 620, Math.min(...ys)],
+    parameters: { content: startHereText(credential), height: 320, width: 560, color: 4 },
+  });
+
+  // Only a template that opted in follows the Feed's schedule; the others keep the timing they were made for.
+  const schedule = template.usesFeedSchedule === true ? await feedScheduleOf(actor, feed.id) : null;
+  if (schedule) setSchedule(file, schedule);
 
   const startSheet = template.rows === true ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
-  return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })) };
+  return { fileName: `ziffr-${template.id}.json`, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), scheduleNote: schedule && noteOf(schedule), credential };
 }
 
 /** The text to paste into a **Webhooks by Zapier**, **Custom Request** step (docs/guides/zapier.md). */
@@ -190,13 +297,15 @@ export type ZapierBlocks = {
   feed: { id: string; name: string };
   key: { expiresOn: string } | null;
   metrics: { slug: string; name: string }[];
+  /** How often the Feed's Zap should run, in words with the time zone: Zapier's own schedule is set in Zapier. */
+  scheduleNote: string;
 };
 
 /** Zapier has no file to import, so the same choices as a download give filled-in copy blocks (Owners and Admins). A new
  * Feed Key, if asked for, is in the Authorization block and nowhere else: it is shown this once. */
 export async function zapierBlocksFor(actor: Actor, siteUrl: string, input: FeedChoice): Promise<ZapierBlocks> {
   assertManagesFeeds(actor);
-  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, "Zapier", "Zapier");
+  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, "Zapier", "Zapier", null);
   const entries = metrics.map((m) => `  { "metric": "${m.slug}", "value": [number for ${m.slug}] }`);
   await audit(actor, { kind: "feed.zapier_blocks_made", object: { type: "feed", id: feed.id, name: feed.name }, details: { metrics: metrics.length, key: key !== null } });
   return {
@@ -208,5 +317,6 @@ export async function zapierBlocksFor(actor: Actor, siteUrl: string, input: Feed
     ],
     data: `{ "items": [\n${entries.join(",\n")}\n] }`,
     feed, key: key && { expiresOn: key.expiresOn }, metrics: metrics.map(({ slug, name }) => ({ slug, name })),
+    scheduleNote: noteOf(await feedScheduleOf(actor, feed.id)),
   };
 }

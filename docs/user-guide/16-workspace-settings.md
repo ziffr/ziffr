@@ -35,7 +35,7 @@ Choose **Workspace** in the sidebar to open its pages. They are:
 | **Audit log** | Owners and Admins | Below |
 | **Workspace Export** | The Owner | Below |
 
-**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connections](#connections). Your own Access Keys are under **Your settings**. Each Feed has a checkbox, **Feed wins over other channels**, on by default: see [When a person and a Feed disagree](04-connecting.md#feeds-numbers-from-other-systems).
+**Feeds**, **Webhooks**, **Release Lists** and the Workspace's **Access Keys** are under [Connections](#connections). **New Feed** on the Feeds page is one form with one **Create Feed** button: name, what sends the numbers, the Metrics with their figures, how often it runs and a key, see [Making a Feed in one go](04-connecting.md#feeds-numbers-from-other-systems). Your own Access Keys are under **Your settings**. Each Feed has a field, **How often it runs** (every hour, every day, every few days or on chosen weekdays, at a time and in a time zone; once a day at 06:00 until you change it), and a checkbox, **Feed wins over other channels**, on by default: see [When a person and a Feed disagree](04-connecting.md#feeds-numbers-from-other-systems).
 
 On a phone these pages are listed under **More** in the bar at the bottom, and the Ziffr wordmark at the top leads home.
 
@@ -807,6 +807,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Approve values** | It may approve a value waiting for you, or send it back, as you. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants, and never for your own values. |
 | **Manage View Links** | It may make, list and revoke View Links to the dashboards you own, which show them to people outside the Workspace. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants or Guests. The address of a new link is shown once, to the program that made it. |
 | **Read usage figures** | Only for Owners and Admins. It may read counts of how the Workspace is used: views of dashboards, decks and Metrics per day, values by Source, and how many Metrics, dashboards and Submitters go unused. Never a name, an id or a value, and never who looked. Not offered to assistants. The [Usage Feed](#usage) can send them into the Workspace as Metrics. |
+| **Fetch a Scheduled Export** | Only for Owners and Admins, only for a program's key, never for an assistant. It may fetch the files of **one** Scheduled Export, which you choose under **Which Scheduled Export**; make another key for another export. The box shows once the Workspace has a Scheduled Export. A file holds what every Member may see. The key stops working when you are no longer an Owner or Admin, and the export being deleted ends it too. Every file fetched is written in the Audit Log. See [Fetching by API](../guides/api.md#scheduled-exports). |
 | **Build workflows** | It may make, change and delete **your own Workflows** and their steps (reminders, escalation, the Unusual Value check, publishing, the asking schedule). Needs Read metrics too. |
 | **Name who approves and who is told** | On top of Build workflows: it may choose the Approvers of a Workflow and who a Tell step tells. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants. |
 | **Share and answer access requests** | It may share what you own with people and Groups, take Shares away, and answer requests for access to your things. Not offered to Guests. |
@@ -881,7 +882,7 @@ To make a key, type a **Key name** (such as "Nightly run"; if you leave it empty
 
 Only Owners and Admins see Feed Keys and their Access Logs.
 
-To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** on the page after [Choose parts yourself](19-starter-kits.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow.
+To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** on the page after [Choose parts yourself](19-starter-kits.md#set-up-with-positions): it makes the Feed and its key for you and downloads the n8n workflow. The file arrives preconfigured: Ziffr's address and, on each step that talks to Ziffr, an empty credential named for the Feed (**Ziffr Feed Key:** and the Feed's name), plus a note called **Start here** with the three things left (paste the Feed Key into that credential once, connect the other system, press **Execute workflow**). It holds no list of Metrics and never the key.
 
 ## Webhooks
 
@@ -889,7 +890,7 @@ To fill Metrics from a sheet or another system without writing a Feed, use **Fil
 
 In the app this list is headed **Workspace Webhooks**. A **Webhook** is an address outside Ziffr that gets a signed message when something happens here, such as a task given or done. A program at that address, such as n8n, passes it on to another system. It belongs to the Workspace and keeps working when the person who set it up leaves. A Workspace can have five Webhooks and they send at most 10,000 messages a day, unless the person who runs this Ziffr has set other numbers under **Sending limits** in the [Installation settings](18-installation-settings.md); the page shows the numbers in force. Lowering them never removes a Webhook that exists.
 
-Messages leave Ziffr in **clear text over TLS**. Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption, and the page says so above the list. A message holds only what everyone in the Workspace may see; other things reach the Webhook with their words left out.
+Messages leave Ziffr in **clear text over TLS**. Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption, and the page says so above the list. A message holds only what everyone in the Workspace may see; other things reach the Webhook with their words left out. A task or question it hears in full also names the value and Target of its period, the periods before it, the latest comment in its Thread with its author's name, and the Workspace.
 
 ### Adding a Webhook
 
@@ -902,6 +903,7 @@ The **secret** appears once, in a box above the list. Copy it before you choose 
 | What you see | What it means |
 | --- | --- |
 | The name and the address | The address is shown as its start only, since many tools put a secret in its path |
+| **Webhook id** | Names this Webhook when the receiver sends something back, as the [Automation Templates](../automations/README.md) ask. **Copy** takes it. It is not a secret. |
 | **Gets** | The events it receives. **Name and events** changes them. |
 | **Send test event** | Sends a `ping` with nothing of the Workspace in it, at most once a minute |
 | **Replace secret** | Makes a new secret, shown once. The old one keeps signing for 24 hours, so the receiver can switch without a gap. |

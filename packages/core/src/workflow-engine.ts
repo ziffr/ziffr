@@ -145,7 +145,7 @@ async function latestValue(ws: string, metricId: number, period: string) {
 /** Whether a period with no state and no value was over before anyone could be asked for it: its Due Date is before the
  * day, in the Workspace's time zone, on which the Metric was made or last began following a Workflow. Such a period gets
  * nothing: no Prompt, reminder, Escalation or missing-value Alert. One somebody was asked for anyway ("ask now") is not. */
-async function dueBeforeFollowing(metric: { id: number; created_at: string }, period: string, due: string, timeZone: string): Promise<boolean> {
+export async function dueBeforeFollowing(metric: { id: number; created_at: string }, period: string, due: string, timeZone: string): Promise<boolean> {
   const dayOf = (at: string) => localTime(new Date(at), timeZone).day;
   if (due >= dayOf(metric.created_at)) {
     // Made before the Due Date, so only a later start with the Workflow can count. The Audit Log keeps when that was
@@ -476,7 +476,7 @@ async function beforeWorkingPeriod(ctx: Ctx, period: string): Promise<boolean> {
 }
 
 /** The Workspace's own time zone. */
-async function timeZoneOf(ws: string): Promise<string> {
+export async function timeZoneOf(ws: string): Promise<string> {
   const { data } = await db().from("workspaces").select("time_zone").eq("id", ws).maybeSingle();
   return String(data?.time_zone ?? "UTC");
 }
@@ -893,6 +893,9 @@ export async function confirmSelfCheck(ws: string, actionId: number, by: string,
   if (!published) throw new Error("A newer value came in: it is checked instead.");
   await insertSealed("thread_messages", ws, [{ action_id: actionId, author_id: by, body: "Confirmed by the submitter." }]);
   await recordAudit(ws, by, { kind: "self_check.confirmed", object: { type: "metric", id: a.metric_id, name: ctx.m.name }, details: { period: a.period_start, entered_by: latest?.entered_by ?? null } });
+  // The value counts from now on, as after an Approval: Alerts and the Workflow's Tell steps look at it here.
+  await checkAlerts(a.metric_id, { period: a.period_start });
+  await checkTells(a.metric_id, { period: a.period_start });
   return `Confirmed by you; ${published}.`;
 }
 
@@ -1105,7 +1108,7 @@ export async function moveApproval(ws: string, actionId: number, to: string, why
   // The race with a decision: both close the task in one conditional update, so only one of them happens. The new task
   // and the state follow while it is held; if they fail, the old task is open again.
   const { changed } = await changeActionState(ws, actionId, {
-    to: "closed", from: ["open"], reason: "closed", guard: { purpose: "approval", assigneeId: previous },
+    to: "closed", from: ["open"], reason: "closed", guard: { purpose: "approval", assigneeId: previous }, line: by ? { by } : undefined,
     whileHeld: async () => {
       const next = await requestApproval(ctx, to, about, (state.note ?? "").split("; ").filter(Boolean), value, a.asker_id !== about, {
         row: { earlier_approvers: round.earlier, moved_from: previous, moved_by: by, moved_from_action: actionId },

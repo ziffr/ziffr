@@ -80,7 +80,8 @@ export async function byRecency(ws: string, metrics: Metric[]): Promise<Metric[]
 export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   if ((actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
   const ws = actor.workspaceId;
-  const { metrics } = await allSeriesFor(actor, { points: 30 });
+  const pinned = actor.key ? [] : await storedMetricPins(actor);
+  const { metrics } = await allSeriesFor(actor, { points: 30, ids: pinned });
   const seen = await visibleMetricIds(ws, actor.personId, metrics);
   const inUse = metrics.filter((m) => seen.has(m.id) && !isArchived(m));
   // Without a pin only numbers are picked; a Rating is a Key number when the person pinned it. A pinned Rating stays after a
@@ -89,7 +90,7 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   // Pins are filtered through the same sight as everything else here, so a Metric no longer shared drops out. A Guest
   // or key without pins reads an empty list.
   const byId = new Map(inUse.map((m) => [m.id, m]));
-  const pins = actor.key ? [] : (await storedMetricPins(actor)).flatMap((id) => byId.get(id) ?? []);
+  const pins = pinned.flatMap((id) => byId.get(id) ?? []);
   const mine = usable.filter((m) => m.owner_id === actor.personId);
   // Cards are counted, not pins: the first Rating checked in weekly and the next Rating share one card (below).
   const pool = pins.length ? pins : (await byRecency(ws, mine.length ? mine : usable)).slice(0, KEY_NUMBERS_MOST);

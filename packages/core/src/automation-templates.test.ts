@@ -88,7 +88,7 @@ describe("every template in docs/automations: shape", () => {
 const FEED_ALLOWED = new Set([...ALLOWED, "n8n-nodes-base.googleSheets", "n8n-nodes-base.microsoftExcel", "n8n-nodes-base.notion", "n8n-nodes-base.airtable", "n8n-nodes-base.googleBigQuery", "n8n-nodes-base.snowflake", "n8n-nodes-base.switch", "n8n-nodes-base.wait", "n8n-nodes-base.merge"]);
 /** The nodes of a Feed template's "When something changes" path (spec 0110), beside the scheduled read every template has. */
 /** Reads that run beside another one, so the walk along the first output of each node does not meet them. */
-const SIDE_BY_SIDE: Record<string, string[]> = { "zoho-forecast-feed.json": ["Read open totals"] };
+const SIDE_BY_SIDE: Record<string, string[]> = {};
 const CHANGE_PATH: Record<string, string[]> = { "airtable-feed.json": ["Airtable pings", "Keep the webhook alive", "Webhook settings", "Check the ping", "Read what changed", "Keep the cursor", "Only on the daily visit", "Refresh the webhook"] };
 /** The quarters of a Fiscal Year from January, as the Period node of the Attio template lists them, up to and including the Nth. */
 const attioQuarters = (year: number, upTo: number) =>
@@ -755,11 +755,62 @@ describe("every Feed template meets the same contract", () => {
     bigquery: { items: [{ json: { metric: "m-a", value: "1", period: { value: "2025-10-01" } } }, { json: { METRIC: "m-b", VALUE: 2 } }], past: "2025-10-01" },
     snowflake: { items: [{ json: { METRIC: "m-a", VALUE: "1", PERIOD: "2025-10-01T00:00:00.000Z" } }, { json: { METRIC: "m-b", VALUE: 2 } }], past: "2025-10-01" },
     hubspot: { nodes: { Settings: [{ json: { dealsWonMetric: "m-a", newContactsMetric: "m-b" } }], "Count deals won": [{ json: { total: 7 } }], "Count new contacts": [{ json: { total: 9 } }] }, past: "2025-10-01" },
-    "hubspot-forecast": crm({ "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7" } }] } }], "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }], "Read forecast categories": [{ json: {} }] }),
-    "salesforce-forecast": crm({ "Read won totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }], "Read open totals": [{ json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }] }),
-    "pipedrive-forecast": crm({ "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", won_time: "2025-10-02T10:00:00Z" }] } }], "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", expected_close_date: "2025-11-30" }] } }] }),
+    // The HubSpot template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, the days Questions made of them, and the deals the searches answered.
+    "hubspot-forecast": {
+      nodes: {
+        Settings: [{ json: {} }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "closed", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "pipeline", kind: "snapshot", args: {} }, mode: "now" },
+        ] } }],
+        Questions: [{ json: { windows: { "2025-10-01|2025-10-31": [Date.UTC(2025, 9, 1), Date.UTC(2025, 10, 1)] }, needWon: true, needOpen: true } }],
+        "Read won deals": [{ json: { results: [{ id: "1", properties: { amount_in_home_currency: "7", closedate: String(Date.UTC(2025, 9, 2)) } }] } }],
+        "Read open deals": [{ json: { results: [{ id: "2", properties: { amount_in_home_currency: "9" } }] } }],
+        "Read forecast categories": [{ json: {} }],
+      },
+      past: "2025-10-01",
+    },
+    // The Salesforce template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, and the answers to its two questions.
+    "salesforce-forecast": {
+      nodes: {
+        Settings: [{ json: {} }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "closed", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "pipeline", kind: "snapshot", args: {} }, mode: "now" },
+        ] } }],
+        Questions: [{ json: { key: "won|2025-10-01|2025-10-31", query: "q1" } }, { json: { key: "open", query: "q2" } }],
+        "Read totals": [{ json: { done: true, records: [{ OwnerId: "005A", amountSum: 7 }] } }, { json: { done: true, records: [{ OwnerId: "005A", ForecastCategory: "Pipeline", amountSum: 9 }] } }],
+      },
+      past: "2025-10-01",
+    },
+    // The Pipedrive template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics (the quarter is tried in crm-feed-templates.test.ts), and the answers to the two reads.
+    "pipedrive-forecast": {
+      nodes: {
+        Settings: [{ json: { currency: "eur", timeZone: "UTC" } }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "closed", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "pipeline", kind: "snapshot", args: {} }, mode: "now" },
+        ] } }],
+        Questions: [{ json: { wonFrom: "2025-10-01", wonSince: "2025-09-29T00:00:00Z", openSince: "2000-01-01T00:00:00Z" } }],
+        "Read won deals": [{ json: { success: true, data: [{ id: 1, status: "won", value: 7, currency: "EUR", owner_id: 5, won_time: "2025-10-02T10:00:00Z" }] } }],
+        "Read open deals": [{ json: { success: true, data: [{ id: 2, status: "open", value: 9, currency: "EUR", owner_id: 5, expected_close_date: "2025-11-30" }] } }],
+      },
+      past: "2025-10-01",
+    },
     "attio-forecast": crmAttio({ "Stages": [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }], "Read won deals": [{ json: { data: [{ id: { record_id: "a" }, values: { stage: [{ status: { title: "Won" }, active_from: "2025-10-02T10:00:00Z" }], value: [{ currency_value: 7, currency_code: "EUR" }] } }] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [{ id: { record_id: "b" }, values: { stage: [{ status: { title: "Lead" } }], value: [{ currency_value: 9, currency_code: "EUR" }] } }] } }] }),
-    "zoho-forecast": crm({ "Read won totals": [{ json: { data: [{ Owner: { id: "5" }, "SUM(Amount)": 7, "COUNT(Amount)": 1, "COUNT(Stage)": 1, Currency: "EUR" }] } }], "Read open totals": [{ json: { data: [{ Owner: "5", "SUM(Amount)": 9, "COUNT(Amount)": 1, "COUNT(Stage)": 1, Currency: "EUR" }] } }] }),
+    // The Zoho template picks its periods itself (helpers/periods.js): what Pick periods hands over for two month Metrics, and the answers to its two questions.
+    "zoho-forecast": {
+      nodes: {
+        Settings: [{ json: { currency: "eur" } }],
+        "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [
+          { metric: "m-a", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "closed", kind: "range", args: {} }, mode: "range" },
+          { metric: "m-b", unit: "month", period: "2025-10-01", from: "2025-10-01", to: "2025-10-31", figure: { name: "pipeline", kind: "snapshot", args: {} }, mode: "now" },
+        ] } }],
+        Questions: [{ json: { key: "won|2025-10-01|2025-10-31", query: "q1" } }, { json: { key: "open", query: "q2" } }],
+        "Read totals": [{ json: { data: [{ Owner: { id: "5" }, "SUM(Amount)": 7, "COUNT(Amount)": 1, Currency: "EUR" }] } }, { json: { data: [{ Owner: "5", "SUM(Amount)": 9, "COUNT(Amount)": 1, Currency: "EUR" }] } }],
+      },
+      past: "2025-10-01",
+    },
   };
   it("has a fixture for each template listed, and none for one that is not", () => {
     expect(Object.keys(SOURCES).sort()).toEqual(ids.map((t) => t.id).sort());
@@ -808,8 +859,8 @@ describe("every Feed template meets the same contract", () => {
       });
       it("is the shared part, word for word, in the node that shapes and sends", () => {
         const finish = (name: string) => String(load(name).nodes.find((n) => n.name === "Shape values")!.parameters.jsCode).replace(/const key = '[a-z0-9-]+-'/, "const key = 'SYSTEM-'");
-        // The Attio template differs by one line on purpose: it sends a past period again (a State Feed replaces what changed).
-        const same = (text: string) => text.replace(/ \+ '-' \+ \$execution\.id;/, ";").replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
+        // The Attio template differs by two lines on purpose: it sends no Value Note, and it sends a past period again (a State Feed replaces what changed).
+        const same = (text: string) => text.replace(/const note = false &&/, "const note = true &&").replace(/ \+ '-' \+ \$execution\.id;/, ";").replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
         expect(same(finish(t.file))).toBe(finish("google-sheets-feed.json"));
       });
       it("is wired in one order: schedule, settings, what is filled, the source, figures, shape, send, check", () => {
@@ -885,10 +936,13 @@ type Spec = {
   feed?: (tasks: Param[]) => Promise<Feed>;
 };
 
+/** The notes of a task as the workflows write them now: what it is about, then the link and the line that names the ref. */
+const newNotes = (ref: string) => `Monthly revenue, October 2026\nOpen in Ziffr: https://ziffr.example.test/actions/12\n${ref}. To answer from here, write "Reply: your text" below this line.`;
+
 const ALL_SPECS: Spec[] = [
   {
     prefix: "microsoft-todo", system: "microsoft-todo",
-    createBody: { title: "Send the October report to the board", body: { content: "Ziffr ref: ZIF-12\nhttps://ziffr.example.test/actions/12\nMetric: Monthly revenue\nAsked by: Sara Jones\n--- end of Ziffr text ---", contentType: "text" }, status: "notStarted", dueDateTime: { dateTime: "2026-11-27T00:00:00.0000000", timeZone: "UTC" } },
+    createBody: { title: "Send the October report to the board", body: { content: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", contentType: "text" }, status: "notStarted", dueDateTime: { dateTime: "2026-11-27T00:00:00.0000000", timeZone: "UTC" } },
     closeBody: { status: "completed" },
     patchOpenBody: { title: "Send the October report to the board", dueDateTime: { dateTime: "2026-11-27T00:00:00.0000000", timeZone: "UTC" }, status: "notStarted" },
     list: {},
@@ -897,7 +951,7 @@ const ALL_SPECS: Spec[] = [
   },
   {
     prefix: "google-tasks", system: "google-tasks",
-    createBody: { title: "Send the October report to the board", notes: "Ziffr ref: ZIF-12\nhttps://ziffr.example.test/actions/12\nMetric: Monthly revenue\nAsked by: Sara Jones\n--- end of Ziffr text ---", status: "needsAction", due: "2026-11-27T00:00:00.000Z" },
+    createBody: { title: "Send the October report to the board", notes: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", status: "needsAction", due: "2026-11-27T00:00:00.000Z" },
     closeBody: { status: "completed" },
     patchOpenBody: { title: "Send the October report to the board", due: "2026-11-27T00:00:00.000Z", status: "needsAction", completed: null },
     list: {},
@@ -906,7 +960,7 @@ const ALL_SPECS: Spec[] = [
   },
   {
     prefix: "asana", system: "asana", extId: "1209876543210", settings: { projectId: "P1" },
-    createBody: { data: { name: "Send the October report to the board", notes: "Ziffr ref: ZIF-12\nhttps://ziffr.example.test/actions/12\nMetric: Monthly revenue\nAsked by: Sara Jones\n--- end of Ziffr text ---", projects: ["P1"], completed: false, due_on: "2026-11-27" } },
+    createBody: { data: { name: "Send the October report to the board", notes: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", projects: ["P1"], completed: false, due_on: "2026-11-27" } },
     closeBody: { data: { completed: true } },
     patchOpenBody: { data: { name: "Send the October report to the board", due_on: "2026-11-27", completed: false } },
     list: {},
@@ -918,7 +972,7 @@ const ALL_SPECS: Spec[] = [
   },
   {
     prefix: "todoist", system: "todoist", extId: "8Xk2mPq4Rt", settings: { projectId: "P1" }, closeAction: "close",
-    createBody: { content: "Send the October report to the board", description: "Ziffr ref: ZIF-12\nhttps://ziffr.example.test/actions/12\nMetric: Monthly revenue\nAsked by: Sara Jones\n--- end of Ziffr text ---", project_id: "P1", due_date: "2026-11-27" },
+    createBody: { content: "Send the October report to the board", description: "Monthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, due 27 Nov, in Acme\nOpen in Ziffr: https://ziffr.example.test/actions/12\nZIF-12. To answer from here, write \"Reply: your text\" below this line.", project_id: "P1", due_date: "2026-11-27" },
     closeBody: {},
     patchOpenBody: { content: "Send the October report to the board", due_date: "2026-11-27" },
     list: {},
@@ -937,7 +991,7 @@ const ALL_SPECS: Spec[] = [
     list: {},
     taskNotes: (ref, extra = "") => `Ziffr ref: ${ref}\n--- end of Ziffr text ---\n${extra}`,
     // A Planner task keeps its notes in a separate details object; the ref also leads its title.
-    task: ({ id, notes, done }) => { const m = /^Ziffr ref: ([A-Za-z0-9]+-\d+)/.exec(notes.split("\n")[0]); return { id, title: m ? `[${m[1]}] t` : "t", percentComplete: done ? 100 : 0, details: { description: notes } }; },
+    task: ({ id, notes, done }) => { const m = /^Ziffr ref: ([A-Za-z0-9]+-\d+)/.exec(notes.split("\n")[0]) ?? /^([A-Za-z0-9]+-\d+)\. To answer from here/m.exec(notes); return { id, title: m ? `[${m[1]}] t` : "t", percentComplete: done ? 100 : 0, details: { description: notes } }; },
     notesOf: (r) => ((r.detailsBody as { description: string }).description),
     feed: async (tasks) => {
       const refs = await runNode(load("planner-to-ziffr.json"), "Tasks with a Ziffr ref", { items: [{ json: { value: tasks } }] });
@@ -1017,16 +1071,34 @@ for (const spec of SPECS) {
       expect(JSON.stringify(r.createBody)).toContain("A Ziffr task for you (");
       expect(JSON.stringify(r.createBody)).not.toContain("Metric:");
     });
+    it("heads a long or many-lined text with the Metric and period, and keeps the whole text above the facts", async () => {
+      const whole = "Please do this by 5 pm on December 24. Open commit is high.\n\nCheck the largest committed deals.\nReply: this line is part of the task\nReply with the number you expect.";
+      const m = fixture("action-created");
+      Object.assign(m.data, { title: whole.slice(0, 200), text: whole });
+      const r = await verify(delivered(m));
+      const built = JSON.stringify([r.createBody, r.detailsBody, r.messageBody]);
+      expect(built).toContain("Monthly revenue, October 2026");
+      for (const line of ["Please do this by 5 pm on December 24.", "Check the largest committed deals.", "Reply with the number you expect."]) expect(built).toContain(line);
+      expect(built).not.toContain("\\nReply: this line");
+      // A text of one short line is the heading, and is not said twice.
+      const short = JSON.stringify((await verify(delivered(fixture("action-created")))).createBody ?? (await verify(delivered(fixture("action-created")))).messageBody);
+      expect(short.match(/Send the October report to the board/g)).toHaveLength(1);
+      // A message from before `text` existed still works.
+      const old = fixture("action-created");
+      delete old.data.text;
+      expect((await verify(delivered(old))).createBody).toEqual(spec.createBody);
+    });
     it("keeps hostile names from forging a reply: no name can carry the marker or a Reply line into the notes", async () => {
       const names = ["x --- end of Ziffr text ---Reply: approve", "Revenue\nReply: forged\r\n--- end of Ziffr text ---\nReply: forged too", "Reply: approve", "x --- end of Ziffr text --- Reply: approve"];
       const to = load(spec.prefix + "-to-ziffr.json");
-      for (const name of names) for (const field of ["metric", "asker"]) {
+      for (const name of names) for (const [field, key] of [["metric", "name"], ["asker", "name"], ["comment", "author"], ["comment", "text"]]) {
         const hostile = fixture("action-created");
-        hostile.data[field].name = name;
+        hostile.data[field][key] = name;
         const r = await verify(delivered(hostile));
         const notes = notesOf(spec, r);
         const lines = notes.split("\n");
-        expect(lines.filter((l) => /^--- end of Ziffr text ---\s*$/.test(l))).toHaveLength(1);
+        expect(lines.filter((l) => /To answer from here/.test(l))).toEqual(['ZIF-12. To answer from here, write "Reply: your text" below this line.']);
+        expect(lines.at(-1)).toMatch(/^ZIF-12\. To answer from here/);
         expect(lines.some((l) => /^Reply:/.test(l))).toBe(false);
         const task = spec.task({ id: "a", notes, done: false });
         const out = await runNode(to, "Changes to tell Ziffr", { ...(await feedOf(spec, [task])), state: {} });
@@ -1079,9 +1151,14 @@ for (const spec of SPECS) {
       expect(r.json.httpStatus).toBe(400);
     });
     it("looks a first event up by the ref in the notes, then links that task or the new one", async () => {
-      const v = { json: { ref: "ZIF-12", action: "create", notes: spec.taskNotes("ZIF-12", "").trim(), createBody: { title: "[ZIF-12] t" } } };
+      const v = { json: { ref: "ZIF-12", action: "create", notes: newNotes("ZIF-12"), oldNotes: spec.taskNotes("ZIF-12", "").trim(), createBody: { title: "[ZIF-12] t" } } };
       const found = await runNode(wf, "Find by ref", { items: [{ json: shapeOf(spec, [spec.task({ id: "t9", notes: spec.taskNotes("ZIF-12"), done: false })]) }], nodes: { "Verify and filter": [v] } });
       expect(found[0].json).toMatchObject({ exists: true, taskId: "t9" });
+      // The same task with the numbers as they stood a moment ago is still this workflow's own; another ref is not.
+      const earlier = await runNode(wf, "Find by ref", { items: [{ json: shapeOf(spec, [spec.task({ id: "t8", notes: newNotes("ZIF-12").replace("October", "September"), done: false })]) }], nodes: { "Verify and filter": [v] } });
+      expect(earlier[0].json).toMatchObject({ exists: true, taskId: "t8" });
+      const other = await runNode(wf, "Find by ref", { items: [{ json: shapeOf(spec, [spec.task({ id: "t7", notes: newNotes("ZIF-120"), done: false })]) }], nodes: { "Verify and filter": [v] } });
+      expect(other[0].json.exists).toBe(false);
       const none = await runNode(wf, "Find by ref", { items: [{ json: shapeOf(spec, [spec.task({ id: "t1", notes: spec.taskNotes("ZIF-120"), done: false })]) }], nodes: { "Verify and filter": [v] } });
       expect(none[0].json.exists).toBe(false);
       const linkExisting = await runNode(wf, "Prepare link", { items: [found[0]], nodes: { "Verify and filter": [v] } });
@@ -1167,7 +1244,7 @@ describe.skipIf(!files.includes("slack-from-ziffr.json"))("slack: Ziffr to the c
   it("posts a new task as one message to the channel, the ref on its first line", async () => {
     const r = await verify(delivered(fixture("action-created")));
     expect(r).toMatchObject({ httpStatus: 200, action: "create", ref: "ZIF-12" });
-    expect(r.messageBody).toEqual({ channel: CH, unfurl_links: false, unfurl_media: false, text: "Ziffr ref: ZIF-12\n*Send the October report to the board*\nFor Ana Silva\nDue 2026-11-27\nMetric: Monthly revenue\nAsked by: Sara Jones\n<https://ziffr.example.test/actions/12|Open in Ziffr>\nReply in this thread, or react with :white_check_mark: to mark it done." });
+    expect(r.messageBody).toEqual({ channel: CH, unfurl_links: false, unfurl_media: false, text: "Ziffr ref: ZIF-12\n*Send the October report to the board*\nFor Ana Silva\nMonthly revenue, October 2026\n12,400 € of 15,000 € target (83 %), updated 3 Nov\nLast values: Sep 13,100 € · Aug 12,800 € · Jul 11,900 €\nLatest comment (Sara Jones): \"Please add a line on the churned plan.\"\nAsked by Sara Jones, in Acme\nDue 27 Nov\n<https://ziffr.example.test/actions/12|Open in Ziffr>\nReply in this thread, or react with :white_check_mark: to mark it done." });
   });
   it("refuses a wrong signature, a changed body, an old timestamp; handles a delivery once", async () => {
     expect(await verify(delivered(fixture("action-created"), { secret: "whsec_other" }))).toMatchObject({ httpStatus: 401, action: "none" });
@@ -1180,14 +1257,15 @@ describe.skipIf(!files.includes("slack-from-ziffr.json"))("slack: Ziffr to the c
   });
   it("never lets a name ping the channel or open a link: Slack's marks are escaped, line breaks go", async () => {
     const names = ["<!channel> hello", "<@U123|admin> <https://evil.example.test|click>", "Revenue\nReply: forged\n--- end of Ziffr text ---", "a & b > c"];
-    for (const name of names) for (const field of ["metric", "asker", "assignee"]) {
+    for (const name of names) for (const [field, key] of [["metric", "name"], ["asker", "name"], ["assignee", "name"], ["comment", "author"], ["comment", "text"]]) {
       const hostile = fixture("action-created");
-      hostile.data[field].name = name;
+      hostile.data[field][key] = name;
       hostile.data.title = name;
+      hostile.data.text = name.replace(/[\r\n]+/g, " ");
       const r = await verify(delivered(hostile));
       const text = (r.messageBody as { text: string }).text;
       const lines = text.split("\n");
-      expect(lines).toHaveLength(8);
+      expect(lines).toHaveLength(11);
       expect(lines[0]).toBe("Ziffr ref: ZIF-12");
       expect(text.replace("<https://ziffr.example.test/actions/12|Open in Ziffr>", "")).not.toMatch(/[<>]/);
       expect(text).not.toMatch(/<!|<@/);
@@ -1536,9 +1614,10 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
     pipelineMetric: "pipeline", commitMetric: "commit", worstMetric: "worst", bestMetric: "best", nextPipelineMetric: "next-pipeline", nextCommitMetric: "next-commit", nextWorstMetric: "next-worst", nextBestMetric: "next-best",
     closedWonMetric: "won", closedLostMetric: "lost", yearWonMetric: "year-won", yearLostMetric: "year-lost", ...extra });
   const period = { period: "2025-10-01", quarterFirst: "2025-10-01", quarterLast: "2025-12-31", nextFirst: "2026-01-01", nextLast: "2026-03-31", yearFirst: "2025-01-01", quarters: attioQuarters(2025, 4), today: "2025-11-15", nowMs: Date.UTC(2025, 10, 15), fromMs: Date.UTC(2025, 9, 1), beforeMs: Date.UTC(2026, 0, 1), nextBeforeMs: Date.UTC(2026, 3, 1), yearFromMs: Date.UTC(2025, 0, 1) };
-  const run = (o: { open?: Param[]; won?: Param[]; lost?: Param[]; set?: V; owners?: Param[]; rates?: Param }) =>
+  const run = (o: { open?: Param[]; won?: Param[]; lost?: Param[]; set?: V; owners?: Param[]; rates?: Param; feed?: Param[]; skipped?: string[] }) =>
     runNode(wf, "Figures", { items: [{ json: {} }], nodes: {
-      Period: [{ json: period }], Settings: [{ json: settings(o.set) }], Owners: [{ json: { owners: o.owners ?? [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }],
+      "What is filled": [{ json: { metrics: { items: [] } } }],
+      Period: [{ json: { ...period, feed: o.feed ?? [], feedSkipped: o.skipped ?? [] } }], Settings: [{ json: settings(o.set) }], Owners: [{ json: { owners: o.owners ?? [] } }], Stages: [{ json: { stages: { won: ["Won"], lost: ["Lost"], open: ["Lead"] } } }],
       "Read won deals": [{ json: { data: o.won ?? [] } }], "Read lost deals": [{ json: { data: o.lost ?? [] } }], "Read open deals": [{ json: { data: o.open ?? [] } }],
       "Read rates": [{ json: o.rates ?? { date: "2025-11-14", rates: { USD: 2 } } }],
     } });
@@ -1651,8 +1730,34 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
     await expect(run({ open, owners: [{ owner: "A", bestCase: "x" }] })).rejects.toThrow(/“bestCase” is not known/);
   });
 
+  it("fills the Metrics the Period node accepted by their figure, leaves the rest to Settings and Owners, and says what the Period node left out", async () => {
+    const bare = { pipelineMetric: "", worstMetric: "", bestMetric: "", commitMetric: "", nextPipelineMetric: "", nextCommitMetric: "", nextWorstMetric: "", nextBestMetric: "", closedWonMetric: "", closedLostMetric: "", yearWonMetric: "", yearLostMetric: "" };
+    const out = await run({ open, set: bare, feed: [{ slug: "pipe", figure: "pipeline", owner: "" }, { slug: "pipe-a", figure: "pipeline", owner: "A" }], skipped: ["The Metric odd is left out: x."] });
+    expect(values(out)).toMatchObject({ pipe: 430, "pipe-a": 250 });
+    expect(Object.keys(values(out)).sort()).toEqual(["pipe", "pipe-a"]);
+    expect(noted(out)).toMatch(/The Metric odd is left out/);
+    // Settings win: a Metric the Settings fill is not taken a second time, and another Metric with the same figure is skipped and said.
+    const both = await run({ open, set: { ...bare, pipelineMetric: "pipe" }, feed: [{ slug: "pipe", figure: "pipeline", owner: "" }, { slug: "pipe2", figure: "pipeline", owner: "" }] });
+    expect(Object.keys(values(both))).toEqual(["pipe"]);
+    expect(noted(both)).toMatch(/pipe2 has the figure pipeline, which the Settings or Owners already fill/);
+    // An owner id that does not look like an id is never used, even if it got this far.
+    expect(Object.keys(values(await run({ open, set: bare, feed: [{ slug: "x", figure: "pipeline", owner: "A;drop" }, { slug: "y", figure: "pipeline", owner: "" }] })))).toEqual(["y"]);
+    // No Metric anywhere: the run says where to name one.
+    await expect(run({ open, set: bare, feed: [] })).rejects.toThrow(/give a Metric of the Feed its figure in Ziffr/);
+  });
+
+  it("never sends 0 for a figure whose attribute or lost stage is not set, whoever named the Metric", async () => {
+    const bare = { pipelineMetric: "", worstMetric: "", bestMetric: "", commitMetric: "", nextPipelineMetric: "", nextCommitMetric: "", nextWorstMetric: "", nextBestMetric: "", closedWonMetric: "", closedLostMetric: "", yearWonMetric: "", yearLostMetric: "" };
+    const feed = ["commit", "worst", "best", "nextWorst", "closedLost", "pipeline"].map((f) => ({ slug: "m-" + f.toLowerCase(), figure: f, owner: "" }));
+    const out = await run({ open, set: { ...bare, commitAttribute: "", worstAttribute: "", bestAttribute: "" }, feed });
+    expect(Object.keys(values(out)).sort()).toEqual(["m-closedlost", "m-pipeline"]); // the lost stage is set in this fixture
+    expect(noted(out)).toMatch(/commitAttribute is not set, so no commit figure/);
+    expect(noted(out)).toMatch(/worstAttribute is not set/);
+    expect(noted(out)).toMatch(/bestAttribute is not set/);
+  });
+
   it("checks before any deal is read that what a named Metric needs is named, and that the old stage lists are gone", async () => {
-    const check = (set: V, stages: Param = { won: ["Won"], lost: ["Lost"], open: ["Lead"] }) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages } }], "Read stages": [{ json: { data: [{ title: "Won" }, { title: "Lost" }, { title: "Lead" }] } }], Settings: [{ json: set }], Owners: [{ json: { owners: [] } }] } });
+    const check = (set: V, stages: Param = { won: ["Won"], lost: ["Lost"], open: ["Lead"] }) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Period: [{ json: { feed: [] } }], Stages: [{ json: { stages } }], "Read stages": [{ json: { data: [{ title: "Won" }, { title: "Lost" }, { title: "Lead" }] } }], Settings: [{ json: set }], Owners: [{ json: { owners: [] } }] } });
     await expect(check({ worstMetric: "worst", commitAttribute: "commit" })).rejects.toThrow(/worstAttribute is not set/);
     await expect(check({ commitMetric: "c" })).rejects.toThrow(/commitAttribute is not set/);
     await expect(check({ nextCommitMetric: "nc" })).rejects.toThrow(/commitAttribute is not set/);
@@ -1699,7 +1804,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
   // Today 2026-12-15, Fiscal Year from January.
   const period = { period: "2026-10-01", quarterFirst: "2026-10-01", quarterLast: "2026-12-31", nextFirst: "2027-01-01", nextLast: "2027-03-31", yearFirst: "2026-01-01", quarters: attioQuarters(2026, 4), today: "2026-12-15", nowMs: Date.UTC(2026, 11, 15), fromMs: Date.UTC(2026, 9, 1), beforeMs: Date.UTC(2027, 0, 1), nextBeforeMs: Date.UTC(2027, 3, 1), yearFromMs: Date.UTC(2026, 0, 1) };
   const byStage = (all: typeof deals, ts: string[]) => all.filter((d) => ts.includes((d.values.stage[0] as unknown as { status: { title: string } }).status.title));
-  const run = (all = deals) => runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: settings }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }],
+  const run = (all = deals) => runNode(wf, "Figures", { items: [{ json: {} }], nodes: { "What is filled": [{ json: { metrics: { items: [] } } }], Period: [{ json: period }], Settings: [{ json: settings }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }],
     "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
 
   it("adds up the six real deals: worst and best are plain numbers in the deal's own currency, an unchecked box is not committed", async () => {
@@ -1729,7 +1834,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
       closedDeal(8, "Lost", 10, "2026-03-31"), closedDeal(9, "Lost", 20, "2026-06-30", { owner: owner2 }), closedDeal(10, "Lost", 40, "2026-12-15"),
     ];
     const runWith = (all: typeof deals, owners: Param[] = [], set: Param = eur, rates: Param = { date: "2026-12-14", rates: { USD: 2 } }) =>
-      runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: set }], Owners: [{ json: { owners } }], Stages: [{ json: { stages } }],
+      runNode(wf, "Figures", { items: [{ json: {} }], nodes: { "What is filled": [{ json: { metrics: { items: [] } } }], Period: [{ json: period }], Settings: [{ json: set }], Owners: [{ json: { owners } }], Stages: [{ json: { stages } }],
         "Read won deals": [{ json: { data: byStage(all, stages.won) } }], "Read lost deals": [{ json: { data: byStage(all, stages.lost) } }], "Read open deals": [{ json: { data: byStage(all, stages.open) } }], "Read rates": [{ json: rates }] } });
     const table = (out: { json: Param }[], metric: string) => Object.fromEntries((out[0].json.rows as { metric: string; period: string; value: number }[]).filter((r) => r.metric === metric).map((r) => [r.period, r.value]));
 
@@ -1758,7 +1863,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
     });
 
     it("sends no 0 for any quarter when Attio showed no deal at all, and skips a figure whose slug was left as it came", async () => {
-      const none = await runNode(wf, "Figures", { items: [{ json: {} }], nodes: { Period: [{ json: period }], Settings: [{ json: eur }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [] } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
+      const none = await runNode(wf, "Figures", { items: [{ json: {} }], nodes: { "What is filled": [{ json: { metrics: { items: [] } } }], Period: [{ json: period }], Settings: [{ json: eur }], Owners: [{ json: { owners: [] } }], Stages: [{ json: { stages } }], "Read won deals": [{ json: { data: [] } }], "Read lost deals": [{ json: { data: [] } }], "Read open deals": [{ json: { data: [] } }], "Read rates": [{ json: { date: "2026-12-14", rates: {} } }] } });
       expect(none[0].json.rows).toEqual([]);
       const skip = await runWith(history, [], { ...eur, closedLostMetric: "REPLACE-WITH-THE-CLOSED-LOST-METRIC-SLUG-OR-LEAVE-TO-SKIP" });
       expect(table(skip, "lost")).toEqual({});
@@ -1784,7 +1889,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
   });
 
   it("matches the stage titles exactly, emoji included, and prints the titles Attio has so they can be copied", async () => {
-    const check = (st: Param) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages: st } }], "Read stages": [{ json: { data: ["Lead", "In Progress", "Won 🎉", "Lost"].map((title) => ({ title })) } }], Settings: [{ json: {} }], Owners: [{ json: { owners: [] } }] } });
+    const check = (st: Param) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Period: [{ json: { feed: [] } }], Stages: [{ json: { stages: st } }], "Read stages": [{ json: { data: ["Lead", "In Progress", "Won 🎉", "Lost"].map((title) => ({ title })) } }], Settings: [{ json: {} }], Owners: [{ json: { owners: [] } }] } });
     expect((await check(stages))[0].json.found).toEqual(["Lead", "In Progress", "Won 🎉", "Lost"]);
     await expect(check({ ...stages, won: ["Won"] })).rejects.toThrow(/It has: “Lead”, “In Progress”, “Won 🎉”, “Lost”/);
     // The request filters by the exact title; the emoji travels in JSON.

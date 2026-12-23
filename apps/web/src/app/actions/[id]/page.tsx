@@ -64,7 +64,7 @@ async function addAsNoteFor(actor: Actor, m: { id: number; name: string; period:
   if (!notes?.mayWrite) return none;
   const periodName = periodLabel(a.period_start, m.period, yearStart);
   return function addAsNote(reply: ThreadMessage) {
-    return replyMayBecomeNote(reply) ? <AddAsNote metricId={m.id} metricName={m.name} period={a.period_start} periodName={periodName} reply={reply.body} limited={a.read_group_id != null} /> : null;
+    return replyMayBecomeNote(reply) ? <AddAsNote metricId={m.id} metricName={m.name} period={a.period_start} periodName={periodName} reply={reply.body.replace(/^Marked done: /, "")} limited={a.read_group_id != null} /> : null;
   };
 }
 

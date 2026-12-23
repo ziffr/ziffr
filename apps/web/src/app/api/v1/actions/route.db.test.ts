@@ -67,7 +67,7 @@ describe("Actions over HTTP", () => {
     expect((await done(k.req("POST", `/actions/${first}/done`, { note: "x".repeat(2001) }), k.params(first))).status).toBe(400);
     expect((await done(k.req("POST", `/actions/${first}/done`, { note: "Sent it." }), k.params(first))).status).toBe(200);
     const thread = await actionThread(w.actor(ann, "member"), first);
-    expect(thread!.messages.map((m) => [m.author_id, m.body])).toEqual([[ann, "Sent it."]]);
+    expect(thread!.messages.map((m) => [m.author_id, m.body])).toEqual([[ann, "Marked done: Sent it."]]);
     const second = await make();
     expect((await done(k.req("POST", `/actions/${second}/done`), k.params(second))).status).toBe(200);
   });

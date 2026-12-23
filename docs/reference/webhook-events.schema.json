@@ -190,6 +190,10 @@
                   "type": "string",
                   "maxLength": 200
                 },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2500
+                },
                 "metric": {
                   "type": "object",
                   "required": [
@@ -217,6 +221,82 @@
                   "properties": {
                     "name": {
                       "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "due_label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "value_updated": {
+                  "type": "string"
+                },
+                "value_updated_label": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "label",
+                      "value",
+                      "target"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "comment": {
+                  "type": "object",
+                  "required": [
+                    "author",
+                    "text"
+                  ],
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500
                     }
                   },
                   "additionalProperties": false
@@ -581,6 +661,10 @@
                   "type": "string",
                   "maxLength": 200
                 },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2500
+                },
                 "metric": {
                   "type": "object",
                   "required": [
@@ -608,6 +692,82 @@
                   "properties": {
                     "name": {
                       "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "due_label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "value_updated": {
+                  "type": "string"
+                },
+                "value_updated_label": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "label",
+                      "value",
+                      "target"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "comment": {
+                  "type": "object",
+                  "required": [
+                    "author",
+                    "text"
+                  ],
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500
                     }
                   },
                   "additionalProperties": false
@@ -972,6 +1132,10 @@
                   "type": "string",
                   "maxLength": 200
                 },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2500
+                },
                 "metric": {
                   "type": "object",
                   "required": [
@@ -999,6 +1163,82 @@
                   "properties": {
                     "name": {
                       "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "due_label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "value_updated": {
+                  "type": "string"
+                },
+                "value_updated_label": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "label",
+                      "value",
+                      "target"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "comment": {
+                  "type": "object",
+                  "required": [
+                    "author",
+                    "text"
+                  ],
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500
                     }
                   },
                   "additionalProperties": false
@@ -1363,6 +1603,10 @@
                   "type": "string",
                   "maxLength": 200
                 },
+                "text": {
+                  "type": "string",
+                  "maxLength": 2500
+                },
                 "metric": {
                   "type": "object",
                   "required": [
@@ -1390,6 +1634,82 @@
                   "properties": {
                     "name": {
                       "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "workspace_name": {
+                  "type": "string"
+                },
+                "period_label": {
+                  "type": "string"
+                },
+                "due_label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                },
+                "value_updated": {
+                  "type": "string"
+                },
+                "value_updated_label": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": "string"
+                },
+                "figures": {
+                  "type": "string"
+                },
+                "history": {
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "period",
+                      "label",
+                      "value",
+                      "target"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "comment": {
+                  "type": "object",
+                  "required": [
+                    "author",
+                    "text"
+                  ],
+                  "properties": {
+                    "author": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 500
                     }
                   },
                   "additionalProperties": false
@@ -1808,11 +2128,20 @@
                     "share_of_target",
                     "at_or_above",
                     "below",
-                    "changed_more"
+                    "changed_more",
+                    "value_arrives",
+                    "all_values_in"
                   ]
                 },
                 "level": {
-                  "type": "string"
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "additionalProperties": false

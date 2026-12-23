@@ -9,8 +9,8 @@
 import { db } from "./db";
 import type { Actor } from "./actor";
 import { readableActions, systemTextFor, visibleMetricIds } from "./access";
-import { getMetrics, getSeriesOf } from "./workspace-data";
-import { listWorkflowNames, periodTimelineAbout, workflowPeriods, timelineContext, inZone, firstWords, type TimelineContext, type TimelineEventAbout, type TimelineKind } from "./period-timeline";
+import { getSeriesOf, getOrdinaryMetrics } from "./workspace-data";
+import { listWorkflowNames, periodTimelinesAbout, workflowPeriodsMany, timelineContext, inZone, firstWords, type TimelineContext, type TimelineEventAbout, type TimelineKind } from "./period-timeline";
 import { periodLabel, type YearStart } from "./periods";
 import { checklistAbout } from "./checklist-about";
 import { yearStartOf } from "./fiscal-year";
@@ -58,7 +58,8 @@ export function askedGroup(a: Pick<Action, "status">): AskedGroup {
 export async function actionsAskedByMe(actor: Actor): Promise<AskedRow[]> {
   const ws = actor.workspaceId;
   const viewer = actor.personId;
-  const [readable, metrics, hideSystem, yearStart, numberStyle] = await Promise.all([readableActions(ws, viewer), getMetrics(ws), systemTextFor(actor), yearStartOf(ws), numberStyleOf(ws)]);
+  const [readable, hideSystem, yearStart, numberStyle] = await Promise.all([readableActions(ws, viewer), systemTextFor(actor), yearStartOf(ws), numberStyleOf(ws)]);
+  const metrics = await getOrdinaryMetrics(ws, { ids: readable.flatMap((a) => a.metric_id ?? []) });
   const picked = readable.filter((a) => a.asker_id === viewer);
   const about = await checklistAbout(ws, picked);
   const visible = await visibleMetricIds(ws, viewer, metrics);
@@ -175,14 +176,15 @@ export async function actionsTimeline(actor: Actor, filter: TimelineFilter = {})
   // One Workflow asked for by id is opened if it is one the actor knows; the rest are the most recently active.
   const open = filter.workflowId ? (known.has(filter.workflowId) ? [filter.workflowId] : []) : (await byRecentActivity(ws, ctx, [...known.keys()])).slice(0, MOST_ACTIVE_WORKFLOWS);
   const items: TimelineItem[] = [];
-  for (const id of open) {
-    const periods = filter.period ? [filter.period] : await workflowPeriods(actor, id, PERIODS_PER_WORKFLOW, ctx);
-    for (const period of periods) {
-      const t = await periodTimelineAbout(actor, id, period, ctx);
-      const settled = new Set(t.events.filter((e) => (e.kind === "approved" || e.kind === "sent_back") && e.path).map((e) => e.path!));
-      for (const e of t.events) items.push({ ...e, workflowId: id, workflowName: known.get(id)!, period, periodLabel: t.label, tone: timelineTone(e, settled) });
-    }
-  }
+  // Which periods, then all of their timelines from one set of reads: not one set per Workflow period.
+  const periodsOf = filter.period ? null : await workflowPeriodsMany(actor, open, PERIODS_PER_WORKFLOW, ctx);
+  const pairs = open.flatMap((id) => (periodsOf ? periodsOf.get(id)! : [filter.period!]).map((period) => ({ workflowId: id, period })));
+  const timelines = await periodTimelinesAbout(actor, pairs, ctx);
+  timelines.forEach((t, i) => {
+    const { workflowId: id, period } = pairs[i];
+    const settled = new Set(t.events.filter((e) => (e.kind === "approved" || e.kind === "sent_back") && e.path).map((e) => e.path!));
+    for (const e of t.events) items.push({ ...e, workflowId: id, workflowName: known.get(id)!, period, periodLabel: t.label, tone: timelineTone(e, settled) });
+  });
   // Actions on Metrics no Workflow asks for: only ones the actor may read about a Metric they see.
   if (!filter.workflowId) {
     const [readable, hideSystem] = await Promise.all([readableActions(ws, actor.personId), systemTextFor(actor)]);

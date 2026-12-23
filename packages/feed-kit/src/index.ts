@@ -17,7 +17,7 @@ export type FetchContext = { slug: string; period: string; periodEnd: string; cu
 
 /** What a fetch gives back: a number, a value with its Breakdown (GLOSSARY: Breakdown), or null when the other system
  * has no value for the period yet (nothing is sent). */
-export type FetchResult = number | { value: number; breakdown?: BreakdownRow[] } | null | undefined;
+export type FetchResult = number | { value: number; breakdown?: BreakdownRow[]; /** A Value Note sent with the value, at most 1,000 characters, such as a late figure's "Approximate: filed 3 days late". */ note?: string } | null | undefined;
 
 /** How one Metric's values are fetched from the other system. */
 export type MetricSource = { fetch: (ctx: FetchContext) => FetchResult | Promise<FetchResult> };
@@ -169,7 +169,8 @@ function toItem(ctx: FetchContext, got: FetchResult): FeedItem | null {
   const breakdown = typeof got === "object" && Array.isArray(got.breakdown) && got.breakdown.length
     ? got.breakdown.map((r) => ({ label: String(r.label).trim().slice(0, 200), value: Number(r.value) })).filter((r) => r.label && Number.isFinite(r.value))
     : undefined;
-  return { metric: ctx.slug, period: ctx.period, value, ...(breakdown?.length ? { breakdown } : {}) };
+  const note = typeof got === "object" && typeof got.note === "string" && got.note.trim() ? got.note : undefined;
+  return { metric: ctx.slug, period: ctx.period, value, ...(breakdown?.length ? { breakdown } : {}), ...(note ? { note } : {}) };
 }
 
 /** The same Feed and values always make the same key; any other value makes another. */

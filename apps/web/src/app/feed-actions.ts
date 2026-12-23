@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as feeds from "@ziffr/core/feeds";
+import * as feedSchedule from "@ziffr/core/feed-schedule";
+import * as feedSetup from "@ziffr/core/feed-setup";
 
 /** Creates a Feed (Owners and Admins). */
 export async function createFeed(name: string) {
@@ -27,6 +29,14 @@ export async function renameFeed(feedId: string, name: string) {
 export async function setFeedWinsOverPeople(feedId: string, on: boolean) {
   return attempt(async () => {
     await feeds.setFeedWinsOverPeople(await currentActor(), String(feedId), on === true);
+    revalidatePath("/connectors/coming-in/feeds");
+  });
+}
+
+/** Sets how often a Feed's automation runs (Owners and Admins); the core checks the shape and who may. */
+export async function setFeedSchedule(feedId: string, schedule: unknown, timeZone: string | null) {
+  return attempt(async () => {
+    await feedSchedule.setFeedSchedule(await currentActor(), String(feedId), { schedule, timeZone: timeZone === null ? null : String(timeZone) });
     revalidatePath("/connectors/coming-in/feeds");
   });
 }
@@ -64,10 +74,31 @@ export async function addFeedToMetric(metricId: number, feedId: string) {
   });
 }
 
+/** Sets or clears the figure a Feed brings in for a Metric (its owner and Editors); the core checks the text and who may. */
+export async function setFeedFigure(metricId: number, feedId: string, figure: string) {
+  return attempt(async () => feeds.setFeedFigure(await currentActor(), Number(metricId), String(feedId), String(figure ?? "")));
+}
+
 /** Stops a Feed submitting to a Metric (its owner and Editors). */
 export async function removeFeedFromMetric(metricId: number, feedId: string) {
   return attempt(async () => {
     await feeds.removeFeedFromMetric(await currentActor(), Number(metricId), String(feedId));
     revalidatePath("/metrics/[slug]", "page");
+  });
+}
+
+/** Makes a Feed with its Metrics, figures, schedule and key in one Save (Owners and Admins); the core checks everything first and returns the key's secret this once. */
+export async function createFeedWithSetup(input: { name: string; metrics: { metricId: number; figure?: string | null }[]; schedule?: { schedule: unknown; timeZone: string | null } | null; key?: { name: string; expiresOn: string } | null }) {
+  return attempt(async () => {
+    // Rebuilt field by field: nothing from the browser goes to the core as it came.
+    const r = await feedSetup.createFeedWithSetup(await currentActor(), {
+      name: String(input?.name ?? ""),
+      metrics: Array.isArray(input?.metrics) ? input.metrics.map((m) => ({ metricId: Number(m?.metricId), figure: m?.figure == null ? null : String(m.figure) })) : [],
+      schedule: input?.schedule ? { schedule: input.schedule.schedule, timeZone: input.schedule.timeZone === null ? null : String(input.schedule.timeZone) } : null,
+      key: input?.key ? { name: String(input.key.name ?? ""), expiresOn: String(input.key.expiresOn ?? "") } : null,
+    });
+    revalidatePath("/connectors/coming-in/feeds");
+    revalidatePath("/metrics/[slug]", "page");
+    return r;
   });
 }

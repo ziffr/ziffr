@@ -149,7 +149,7 @@ export async function setActionStatus(actor: Actor, actionId: number, status: "o
     // A Checklist Task is closed by ticking it off (finishTask), which is the Assignee's; the asker may reopen it, not close it.
     if (a?.purpose === "checklist") throw new Error("A checklist task is closed by its Assignee ticking it off.");
   }
-  const r = await changeActionState(actor.workspaceId, Number(actionId), { to: status, from: status === "closed" ? ["open", "answered"] : ["answered", "closed"], guard: { askerId: actor.personId, purpose: "not_self_check" } }, source);
+  const r = await changeActionState(actor.workspaceId, Number(actionId), { to: status, from: status === "closed" ? ["open", "answered"] : ["answered", "closed"], line: { by: actor.personId, via: actor.viaKey ? actor.viaLabel ?? "an assistant" : undefined, limited: actor.viaKey }, guard: { askerId: actor.personId, purpose: "not_self_check" } }, source);
   if (r.refused) throw new Forbidden();
   if (!r.changed) return;
   if (status === "closed") {

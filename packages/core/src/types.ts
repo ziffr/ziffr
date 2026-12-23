@@ -89,6 +89,8 @@ export type Metric = MetricDescription & {
   archived_at?: string | null;
   /** Hidden Metric (spec 0119): left out of lists and pickers, still calculated and asked for. */
   hidden_from_lists?: boolean | null;
+  /** The Metric is a Hierarchy cell (spec 0131). */
+  hierarchy_cell?: boolean;
   /** The Retention in force and one confirmed but not yet started, as stored (GLOSSARY: Retention). Only rows read from
    * the database whole carry them; `normalizeMetric` drops them, and `retentionFor` (retention-setting.ts) reads them. */
   retention?: unknown;
@@ -215,6 +217,8 @@ export type ThreadMessage = {
   body: string;
   correction_value: number | null;
   correction_status: "proposed" | "accepted" | "declined" | null;
+  /** A line saying who changed the Action's state, not a reply. */
+  status_line?: boolean;
   /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
   correction_apply?: "add" | "keep_both" | null;
   created_at: string;
@@ -611,7 +615,7 @@ export type ChecklistItem = { type: "checklist"; id: string; text: string; readG
   | { kind: "tick"; assignee: string | null; standIn?: string | null; dueWorkingDays: number }
 );
 /** What a Tell step waits for: an Alert's conditions without "not in by its Due Date", which is Escalate's. */
-export type TellCondition = { kind: "share_of_target" | "changed_more"; share: string } | { kind: "at_or_above" | "below"; value: string };
+export type TellCondition = { kind: "share_of_target" | "changed_more"; share: string } | { kind: "at_or_above" | "below"; value: string } | { kind: "value_arrives" | "all_values_in" };
 /** Which values an Approve step holds back for Approval: only Unusual Values, or every value. */
 export type ApprovalScope = "unusual" | "every";
 /** What an Approve step does with a value nobody but its submitter could approve (GLOSSARY: Self-check). */

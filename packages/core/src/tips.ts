@@ -275,7 +275,7 @@ const RULES: Record<TipId, Rule> = {
   history: {
     // A Question of their own (not one a Workflow's step made, which has a purpose) or a message in any Thread.
     used: async (c) => (await has(db().from("actions").select("id").in("workspace_id", c.ids).eq("asker_id", c.personId).eq("kind", "question").is("purpose", null).limit(1)))
-      || has(db().from("thread_messages").select("id").in("workspace_id", c.ids).eq("author_id", c.personId).limit(1)),
+      || has(db().from("thread_messages").select("id").in("workspace_id", c.ids).eq("author_id", c.personId).eq("status_line", false).limit(1)),
     can: seesAMetric,
   },
   spreadsheet: {

@@ -13,6 +13,7 @@ import { db } from "./db";
 import { isPracticeWorkspace, practiceFor } from "./practice";
 import { numberIsIn } from "./period-still-asked";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { SELF_ACTIONS_PER_WAY_PER_WINDOW, SELF_NOT_SENT } from "./test-message-words";
 import { insertSealed, openNames, openOne, openRows } from "./sealed-columns";
 import { CONNECTORS, PREFERENCE_KIND, choosable, type ConnectorId, type DeliveryKind } from "./connectors/index";
 import { FORM_LINK, inboundEnabled, initialMailState } from "./mail";
@@ -135,11 +136,16 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   if (input.kind === "question" || input.kind === "task") await announceNewAction(input.actionId, input.source ?? FROM_APP);
   const { data: found } = await db().from("actions").select("id, kind, question, period_start, due_date, workspace_id, metric_id, workflow_id, purpose, assignee_id").eq("id", input.actionId).single();
   if (!found) return;
-  // Nobody gets a message about their own doing. The one exception: a Question or Task the person asks of themself in their
-  // own Practice Workspace, where asking oneself is how they try the whole flow (owner decision 2026-12-21). It counts
-  // against the limit for messages to oneself, below. A reply, a reminder or anything else to oneself is still not sent.
+  // Nobody gets a message about their own doing, with one exception: a Question or Task the person gives themself, and its
+  // reminders, are sent like any other (owner decision 2026-12-22). "Gives themself" is an Action a person made (no purpose)
+  // or a Checklist Task; the ones Ziffr makes of one's own doing (Self-check, Approval, escalation) stay unsent, except in
+  // one's own Practice Workspace, where asking oneself is how the whole flow is tried. Replies and the rest are never sent.
   const toSelf = input.senderId === input.recipientId;
-  if (toSelf && !((input.kind === "question" || input.kind === "task") && (await practiceFor(found.workspace_id as string)) === input.recipientId)) return;
+  if (toSelf) {
+    const given = found.purpose === null || found.purpose === "checklist";
+    const asked = input.kind === "question" || input.kind === "task" || (input.kind === "reminder" && given);
+    if (!asked || (!given && (await practiceFor(found.workspace_id as string)) !== input.recipientId)) return;
+  }
   const [a] = await openRows("actions", found.workspace_id, [found]);
   // A question that does not open (changed in the database, or under a destroyed key) is not sent at all.
   if (a.question === null) return;
@@ -152,13 +158,6 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", a.workspace_id).eq("user_id", recipient.id).maybeSingle();
   const sender: Profile = member?.role === "guest" ? { ...named, name: "Someone" } : named;
   const via = input.via && (a.workspace_id === DEMO_WORKSPACE_ID || choosable(input.via)) ? input.via : await connectorFor(a.workspace_id, recipient.id, input.kind, a.id);
-  if (toSelf) {
-    if (via !== "email" && via !== "slack" && via !== "telegram") return;
-    // Loaded here: self-send reads ask-now, which reads this file.
-    const { claimSelfSend } = await import("./internal/self-send");
-    const claim = await claimSelfSend(a.workspace_id, recipient.id, via, "Not sent.").catch(() => null);
-    if (!claim?.ok) return;
-  }
   const c = CONNECTORS[via];
   // The Metric's name is sealed, so it is read on its own and opened rather than embedded in the Action. A Checklist Task
   // (spec 0045) has no Metric: it is about its Workflow and period, and the message says so where a Metric's name would be.
@@ -182,13 +181,29 @@ export async function deliver(input: { kind: DeliveryKind; actionId: number; sen
     link: linkTo(`/actions/${a.id}${a.purpose === "approval" && input.kind === "task" && a.assignee_id === recipient.id ? "?do=approve" : ""}`), ref, repliesReturn: repliesReturn(via, a.workspace_id, await settingsInEffect()),
     approval: a.purpose !== "approval" ? undefined : asksToDecide ? "decide" : "about",
   });
+  const row = { connector: via, recipient_id: recipient.id, sender_id: sender.id, kind: input.kind, action_id: a.id, subject, body, external_ref: via === "tickets" ? ref : null };
+  // Messages to oneself are limited, so that an assistant or a key cannot flood. One held back is kept in the Outbox with
+  // why, never dropped silently.
+  const heldBack = toSelf ? await selfHeldBack(a.workspace_id, recipient.id, via) : null;
+  if (heldBack) {
+    await insertSealed("deliveries", a.workspace_id, [{ ...row, mail_state: "outbox", last_error: heldBack }]);
+    return;
+  }
   const mail_state = await initialDeliveryState(via, a.workspace_id, recipient.id);
-  const d = await insertDelivery(a.workspace_id, {
-    connector: via, recipient_id: recipient.id, sender_id: sender.id, kind: input.kind, action_id: a.id,
-    subject, body, external_ref: via === "tickets" ? ref : null, mail_state,
-  });
+  const d = await insertDelivery(a.workspace_id, { ...row, mail_state });
   // A queued one waits for the deliveries job (sendWaiting): a run that sends many must not wait on the mail server.
   if (!input.queue && !d.held) await sendQueuedNow(d.id, mail_state, via);
+}
+
+/** Claims a place under the limit for messages to oneself; null when this one may go, else why it is not sent. */
+async function selfHeldBack(ws: string, personId: string, via: ConnectorId): Promise<string | null> {
+  if (via !== "email" && via !== "slack" && via !== "telegram" && via !== "teams" && via !== "whatsapp") return SELF_NOT_SENT.way;
+  // Loaded here: self-send reads ask-now, which reads this file.
+  const { claimSelfSend } = await import("./internal/self-send");
+  const claim = await claimSelfSend(ws, personId, via, "", SELF_ACTIONS_PER_WAY_PER_WINDOW).catch(() => null);
+  if (claim?.ok) return null;
+  if (!claim) return SELF_NOT_SENT.unread;
+  return claim.limit === "day" ? SELF_NOT_SENT.day : SELF_NOT_SENT.window;
 }
 
 /** What became of a Prompt: the Connector it went through, and whether it left Ziffr (sent), waits to (queued), or
@@ -346,7 +361,7 @@ export async function deliverEmailNotice(ws: string, input: { recipientId: strin
  * that nothing can answer it. It has no Action, no Prompt and no reference, and the email carries no reply address
  * (mail.ts), so a reply to it records nothing (reply-routing.ts). Returns the Delivery's id. The caller has checked, a
  * moment before, that the person may still see the Metric; `text` holds nothing of any other Metric. */
-export async function deliverAlert(ws: string, input: { recipientId: string; subject: string; text: string; link: string; via?: ConnectorId; metricId: number | null; alertId: number | null; tellWorkflowId?: number; /** What a quoted Total counted (restsOfMessage). */ totalRests?: unknown }): Promise<number | null> {
+export async function deliverAlert(ws: string, input: { recipientId: string; subject: string; text: string; link: string; via?: ConnectorId; metricId: number | null; alertId: number | null; tellWorkflowId?: number; /** A Tell message of arrived values (#3510): its kind, and the moment it may leave at the earliest. */ tellArrivals?: "arrives" | "all_in"; tellNamed?: number[]; notBefore?: Date; /** What a quoted Total counted (restsOfMessage). */ totalRests?: unknown }): Promise<number | null> {
   return deliverPlain(ws, "alert", { ...input, senderId: null, alertMetricId: input.metricId, alertId: input.alertId, tellWorkflowId: input.tellWorkflowId, queue: true });
 }
 
@@ -410,7 +425,7 @@ export function plainBody(via: ConnectorId, text: string, link: string | null): 
 }
 
 /** One plain message of a kind that is not about an Action: a notice, an Alert, a Heads-up, a Checklist Item, a Filled-in Value or a Test Message. */
-async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; snapshotDashboardId?: number; totalRests?: unknown; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number }): Promise<number | null> {
+async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; tellArrivals?: "arrives" | "all_in"; tellNamed?: number[]; notBefore?: Date; snapshotDashboardId?: number; totalRests?: unknown; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number }): Promise<number | null> {
   const via = input.via ?? await connectorFor(ws, input.recipientId, "reply", null);
   // A Guest does not see who else is in the Workspace: a notice's text names no one else to them.
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", input.recipientId).maybeSingle();
@@ -423,7 +438,7 @@ async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | 
   const d = await insertDelivery(ws, {
     last_error: input.keep ?? null, external_ref: input.ref ?? null,
     connector: via, recipient_id: input.recipientId, sender_id: input.senderId, kind,
-    subject: input.subject, body: plainBody(via, input.text, input.link), mail_state, form_token_id: input.formTokenId ?? null, filled_in_observation_id: input.filledInObservationId ?? null, alert_metric_id: input.alertMetricId ?? null, alert_id: input.alertId ?? null, tell_workflow_id: input.tellWorkflowId ?? null, snapshot_dashboard_id: input.snapshotDashboardId ?? null,
+    subject: input.subject, body: plainBody(via, input.text, input.link), mail_state, form_token_id: input.formTokenId ?? null, filled_in_observation_id: input.filledInObservationId ?? null, alert_metric_id: input.alertMetricId ?? null, alert_id: input.alertId ?? null, tell_workflow_id: input.tellWorkflowId ?? null, ...(input.tellArrivals ? { tell_arrivals: input.tellArrivals, tell_named: input.tellNamed ?? null } : {}), ...(input.notBefore ? { not_before: input.notBefore.toISOString() } : {}), snapshot_dashboard_id: input.snapshotDashboardId ?? null,
     total_rests: input.totalRests ?? null,
     heads_up_metric_a: input.headsUpMetrics?.[0] ?? null, heads_up_metric_b: input.headsUpMetrics?.[1] ?? null, heads_up_key: input.headsUpKey ?? null, heads_up_told_id: input.headsUpToldId ?? null,
   }, input.quiet ? "reminder" : kind);

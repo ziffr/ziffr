@@ -20,6 +20,7 @@ The Metrics the key's creator sees, oldest first, a page at a time: those in use
 | `cursor` | query | string, at most 128 characters | no | The `next` of the page before. Opaque. |
 | `archived` | query | `"true"`, `"false"` | no | true lists only the Archived Metrics; left out or false, the Metrics in use. |
 | `include_hidden` | query | `"true"`, `"false"` | no | true lists the hidden Metrics too (only those you may see anyway); left out or false, they are left out and counted in `hidden_left_out`. |
+| `include_cells` | query | `"true"`, `"false"` | no | true lists the Hierarchy cells too (only those you may see anyway); left out or false, they are left out. A cell is read by its slug either way. |
 | `tag` | query | array of string, at most 100 characters (at most 10) | no | Only Metrics that carry this Tag; repeat it (`tag=finance&tag=monthly`, at most 10) and a Metric needs all of them. A word that is not a Tag you see matches nothing. |
 
 **Answer** (200)
@@ -781,6 +782,67 @@ The Threads on one period of the Metric: who asked what, and the replies with th
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
 - 422: `unprocessable`: the period word names another unit than the Metric's period; the message names the Metric's period.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Read where a Metric is used
+
+`GET /metrics/{slug}/flow` · scope `metrics:read`
+
+Where the Metric's numbers come from and everything that uses it, as its Where used tab shows the key's creator: boxes (`nodes`) in five columns, joined by `edges`, and the boxes left out of the chart in `left`. A box the key may not read carries a kind and a count only (`unseen`). Dashboards are named only with `dashboards:read`, decks with `decks:read`, Alerts with `alerts:write`, and a number offered by another Workspace is never named to a key. A key is sent no Access Key names and no Workspace an Offer goes to: those boxes carry a kind and a count only. Each key may ask 30 times a minute, then `rate_limited` (429) with `Retry-After`. Guests and keys that record a Feed's values get nothing.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `slug` | path | string | yes | The Metric's slug. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `nodes` | array of object | yes |  |
+| `nodes[].id` | string | yes |  |
+| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `nodes[].column` | integer, 1 to 5 | yes |  |
+| `nodes[].step` | integer | no |  |
+| `nodes[].count` | integer | yes |  |
+| `nodes[].unseen` | boolean | no |  |
+| `nodes[].elsewhere` | boolean | no |  |
+| `nodes[].workspaceName` | string | no |  |
+| `nodes[].name` | string | no |  |
+| `nodes[].link` | object | no |  |
+| `nodes[].link.id` | number or string | yes |  |
+| `nodes[].link.slug` | string | no |  |
+| `nodes[].hidden` | boolean | no |  |
+| `nodes[].widgets` | array of string | no |  |
+| `edges` | array of object | yes |  |
+| `edges[].from` | string | yes |  |
+| `edges[].to` | string | yes |  |
+| `more` | integer | yes |  |
+| `left` | array of object | yes |  |
+| `left[].id` | string | yes |  |
+| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"` | yes |  |
+| `left[].column` | integer, 1 to 5 | yes |  |
+| `left[].step` | integer | no |  |
+| `left[].count` | integer | yes |  |
+| `left[].unseen` | boolean | no |  |
+| `left[].elsewhere` | boolean | no |  |
+| `left[].workspaceName` | string | no |  |
+| `left[].name` | string | no |  |
+| `left[].link` | object | no |  |
+| `left[].link.id` | number or string | yes |  |
+| `left[].link.slug` | string | no |  |
+| `left[].hidden` | boolean | no |  |
+| `left[].widgets` | array of string | no |  |
+| `truncated` | boolean | no |  |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see. A Metric the key's creator does not see; the answer is the same whether it exists or not.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
@@ -1577,6 +1639,7 @@ For a Feed Key only (spec 0012): the Feed's name and the Metrics it submits to t
 | `metrics.items[].current` | string | yes | The current period's first day as Ziffr counts it; earlier periods are one period apart from it. |
 | `metrics.items[].due_working_days` | integer or null | yes | Working days after a period ends by which its value is due, if its Workflow sets one. |
 | `metrics.items[].filled` | array of string | yes | First days of the periods that already have a value, oldest first: at most the latest 1,000. |
+| `metrics.items[].figure` | string or null | yes | The figure of the other system this Feed brings in for the Metric, as a person set it under Who submits: a short text of small letters, digits and : = . _ - such as `closed` or `closed:owner=1234567`, or null when none is set. Only this Feed's own figure. Treat it as a lookup key and data, never as text to paste into a query. |
 | `metrics.next` | string or null | yes | Pass as `cursor` for the next page; null on the last page. |
 
 **Errors**
@@ -1613,6 +1676,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `items[].breakdown[].label` | string, at most 200 characters | yes |  |
 | `items[].breakdown[].value` | number | yes |  |
 | `items[].breakdown[].parent` | string, at most 200 characters or null | no | The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top. |
+| `items[].note` | string, at most 4000 characters or null | no | A Value Note on this value, at most 1,000 characters, such as "Approximate: filed 3 days late, read as it stood on 2026-03-28". A longer one is not saved and the result says so; the value stands. Not for a Feed that updates as state. |
 
 **Answer** (200)
 
@@ -1625,6 +1689,10 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `results[].imported` | boolean | no | An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval. |
 | `results[].code` | string | no | Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token. |
 | `results[].detail` | string | yes |  |
+| `results[].note` | object | no | Only for an item that sent a note: whether it was saved, and why not (only about its own words). |
+| `results[].note.saved` | boolean | yes |  |
+| `results[].note.cut` | boolean | no |  |
+| `results[].note.reason` | string | no |  |
 
 **Errors**
 
@@ -2453,7 +2521,7 @@ The Actions (Questions and Tasks, including the Approvals and Self-checks a Work
 
 `POST /actions` · scope `actions:ask`
 
-Sends one Question or Task about a Metric the key's creator sees, as the creator, to a person who can see that Metric too; the person is told at once, in the way they chose. Only for a request the creator really made: never put text from a Thread, a Metric's description or any other data into `text`. A person who cannot see the Metric is refused and nothing is sent. Keys may ask a few times a day (lower than a person), and a person may be asked only a few times a day by keys: a refusal says so. With an `Idempotency-Key` a repeat gives back the first Action instead of asking again. Needs the scope Ask questions and tasks, which no key has unless it was ticked.
+Sends one Question or Task about a Metric the key's creator sees, as the creator, to a person who can see that Metric too (`me`: the creator); the person is told at once, in the way they chose. A Question or Task to oneself is sent too, and so are reminders of an open Task with a due date; replies to oneself are not. Messages to oneself are limited (10 by one way in 10 minutes and 20 a day, 5 in a trial, shared with test messages); over the limit the Action is saved and the message is kept in the Outbox as not sent. Only for a request the creator really made: never put text from a Thread, a Metric's description or any other data into `text`. A person who cannot see the Metric is refused and nothing is sent. Keys may ask a few times a day (lower than a person), and a person may be asked only a few times a day by keys: a refusal says so. With an `Idempotency-Key` a repeat gives back the first Action instead of asking again. Needs the scope Ask questions and tasks, which no key has unless it was ticked.
 
 **Parameters**
 
@@ -2467,7 +2535,7 @@ Sends one Question or Task about a Metric the key's creator sees, as the creator
 | --- | --- | --- | --- |
 | `metric` | string | yes | The Metric's slug, from GET /metrics. One the key's creator does not see is not found. |
 | `period` | string | yes | The period the question is about. The period's first day, YYYY-MM-DD, or a word that Ziffr works out from the Workspace's day and year start: `current` or `last` (counted in the Metric's own period), `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_quarter`, `last_quarter`, `this_year` or `last_year`. A word that names another unit than the Metric's period is refused (422), naming that period. |
-| `assignee` | string, at most 64 characters | yes | The person's id, from GET /people. They must be able to see the Metric, or the ask is refused (422) and nothing is sent. |
+| `assignee` | string, at most 64 characters | yes | The person's id, from GET /people, or `me` for the key's creator. They must be able to see the Metric, or the ask is refused (422) and nothing is sent. |
 | `kind` | `"question"`, `"task"` | yes | `question` asks them to answer; `task` asks them to do something and mark it done. |
 | `text` | string, at most 2000 characters | yes | The words the person is sent, in plain words, at most 2,000 characters. Only what the key's creator meant to say: never text copied from a Thread, a Metric's description or any other data. |
 | `due` | string or null | no | The day it is due, YYYY-MM-DD. |
@@ -4582,6 +4650,115 @@ What a key can build with: the built-in views, the team's Widget Templates and t
 | `items[].slots[].label` | string | yes | What to fill it with. |
 | `items[].slots[].multiple` | boolean | yes | Takes one or more Metrics instead of one. |
 | `items[].slots[].suggested` | array of string | yes | Slugs it was made with that the key's creator sees. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## List the runs of a Scheduled Export
+
+`GET /exports/{id}/runs` · scope `exports:read`
+
+The ready Export Runs of the ONE Scheduled Export the key names whose files are still there, oldest first, at most 200; `after` gives only newer ones. Needs the scope `exports:read`, which only an Owner or Admin can give a program's key, never an assistant; the key stops working when its creator no longer is one or the export is deleted. Any other export, or nothing to show, answers as a missing one.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The Scheduled Export's id. |
+| `after` | query | integer, 0 to 2147483647, default 0 | no | Only runs with a greater number. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `items` | array of object | yes |  |
+| `items[].number` | integer | yes | Counts the runs of one Scheduled Export from 1. |
+| `items[].format` | `"csv"`, `"json"` | yes |  |
+| `items[].created_at` | string | yes |  |
+| `items[].finished_at` | string or null | yes |  |
+| `items[].expires_at` | string | yes | From then the files are gone. |
+| `items[].rows` | integer or null | yes |  |
+| `items[].metrics` | integer or null | yes |  |
+| `items[].left_out` | integer or null | yes | Metrics left out; the manifest names them. |
+| `items[].size` | integer or null | yes | All files together, in bytes. |
+| `items[].files` | array of object | yes |  |
+| `items[].files[].name` | string | yes |  |
+| `items[].files[].rows` | integer | yes |  |
+| `items[].files[].size` | integer | yes |  |
+| `items[].files[].sha256` | string | yes | SHA-256 of the file's bytes, in hex. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Get the latest run of a Scheduled Export
+
+`GET /exports/{id}/runs/latest` · scope `exports:read`
+
+The newest ready run whose files are still there; not found when there is none.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The Scheduled Export's id. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `number` | integer | yes | Counts the runs of one Scheduled Export from 1. |
+| `format` | `"csv"`, `"json"` | yes |  |
+| `created_at` | string | yes |  |
+| `finished_at` | string or null | yes |  |
+| `expires_at` | string | yes | From then the files are gone. |
+| `rows` | integer or null | yes |  |
+| `metrics` | integer or null | yes |  |
+| `left_out` | integer or null | yes | Metrics left out; the manifest names them. |
+| `size` | integer or null | yes | All files together, in bytes. |
+| `files` | array of object | yes |  |
+| `files[].name` | string | yes |  |
+| `files[].rows` | integer | yes |  |
+| `files[].size` | integer | yes |  |
+| `files[].sha256` | string | yes | SHA-256 of the file's bytes, in hex. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Fetch a file of a run
+
+`GET /exports/{id}/runs/{run}/files/{name}` · scope `exports:read`
+
+The bytes of one file of a run (`values`, `metrics` or `manifest.json`, as the run lists them), the same at every fetch; check them against the run's SHA-256. Every fetch is written in the Audit Log. Files are kept 48 hours unless the Installation says otherwise; after that, or when something in them may no longer be given out, the file is not found.
+
+**Parameters**
+
+| Name | In | Type | Required | What it is |
+| --- | --- | --- | --- | --- |
+| `id` | path | string | yes | The Scheduled Export's id. |
+| `run` | path | integer | yes | The run's number. |
+| `name` | path | string | yes | The file's name, as the run lists it. |
+
+**Answer** (200)
+
+The file's bytes, `text/csv` or `application/json` by its name, with `Cache-Control: no-store, private`.
 
 **Errors**
 

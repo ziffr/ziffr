@@ -326,6 +326,8 @@ export type FeedMetric = {
   due_working_days: number | null;
   /** First days of the periods that already have a value, oldest first. */
   filled: string[];
+  /** The figure of the other system this Feed brings in for the Metric, as set under Who submits, or null. A lookup key and data: never paste it into a query. */
+  figure: string | null;
 };
 
 /** The Feed a Feed Key acts for, the month the workspace's year starts in, and its Metrics. */
@@ -347,6 +349,13 @@ export type WorkspaceUsageDay = { day: string } & Partial<Record<
 
 /** What GET /usage answers: the days asked for, the state as of the call, and the names of figures left out. */
 export type WorkspaceUsage = { days: WorkspaceUsageDay[]; state: WorkspaceUsageDay; withheld: string[] };
+
+/** One run of a Scheduled Export: facts about its files, no Metric's name and no value. */
+export type ExportRun = {
+  number: number; format: "csv" | "json"; created_at: string; finished_at: string | null; expires_at: string;
+  rows: number | null; metrics: number | null; left_out: number | null; size: number | null;
+  files: { name: string; rows: number; size: number; sha256: string }[];
+};
 
 /** One day of the Installation's Usage figures (GET /installation/usage): whole counts, never a name, person or value. */
 export type InstallationUsageDay = { day: string; packs?: { id: string; installs: number }[]; /** The same as `packs`, under the public name (Starter Kits). */ starter_kits?: { id: string; installs: number }[]; /** The same as `packs_installed`. */ starter_kits_installed?: number; withheld: string[] } & Partial<Record<
@@ -416,7 +425,7 @@ export type WorkflowStep =
   | { type: "check"; change_pct: number; outside_target: boolean }
   | { type: "approve"; approvers: string[]; values: "unusual" | "every"; nobody_else: "self-check" | "count" }
   | { type: "publish"; lock: boolean }
-  | { type: "tell"; id?: string; condition: { kind: "share_of_target" | "changed_more"; share: string } | { kind: "at_or_above" | "below"; value: string }; people: string[]; groups: number[] }
+  | { type: "tell"; id?: string; condition: { kind: "share_of_target" | "changed_more"; share: string } | { kind: "at_or_above" | "below"; value: string } | { kind: "value_arrives" | "all_values_in" }; people: string[]; groups: number[] }
   /** A Checklist Item: `kind` "info" goes to `people` and `groups` on its `day` (working days after the period ends); "tick" is a Task for `assignee`. Names people, so without workflows:people send it back as read. */
   | { type: "checklist"; id?: string; kind: "info" | "tick"; text: string; day?: number; people?: string[]; groups?: number[]; assignee?: string | null; stand_in?: string | null; due_working_days?: number; read_group?: number | null };
 
@@ -480,11 +489,11 @@ export type PeriodStatus = {
 };
 
 /** One value in a Feed's batch; `period` is the period's first day, the current period if left out. */
-export type FeedItem = { metric: string; period?: string; value: number; breakdown?: BreakdownRow[] };
+export type FeedItem = { metric: string; period?: string; value: number; breakdown?: BreakdownRow[]; /** A Value Note on the value, at most 1,000 characters; not for a Feed that updates as state. A longer one is not saved and the result says so; the value stands. */ note?: string | null };
 
 /** What became of one item of a batch. `imported` marks an Import: a past period that had no value, recorded
  * without the Unusual Value check. `code` says why an item was refused. */
-export type FeedItemResult = { metric: string; period: string | null; status: "recorded" | "awaiting_approval" | "locked" | "refused"; imported?: boolean; code?: string; detail: string };
+export type FeedItemResult = { metric: string; period: string | null; status: "recorded" | "awaiting_approval" | "locked" | "refused"; imported?: boolean; code?: string; detail: string; /** Only for an item that sent a note: whether it was kept, and why not. */ note?: { saved: boolean; cut?: boolean; reason?: string } };
 
 /** At most this many items in one batch. */
 export const FEED_BATCH_MAX = 500;
@@ -706,7 +715,7 @@ export type PageOptions = { limit?: number; cursor?: string };
 
 /** Options of the Metrics list: with `archived`, only the Archived Metrics instead of those in use. */
 /** `tag` keeps only Metrics that carry every one of these Tags (at most 10). */
-export type MetricListOptions = PageOptions & { archived?: boolean; tag?: string[]; includeHidden?: boolean };
+export type MetricListOptions = PageOptions & { archived?: boolean; tag?: string[]; includeHidden?: boolean; includeCells?: boolean };
 
 /** A page of Metrics: `hidden_left_out` counts the hidden Metrics you may see that this list left out (0 with `includeHidden`). */
 export type MetricPage = Page<Metric> & { hidden_left_out: number };
@@ -759,6 +768,12 @@ const jitter = () => Math.random() * 250;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
+/** One box of Where used. `unseen`: something the key may not read, with a kind and a count only. */
+export type MetricFlowNode = { id: string; kind: string; column: 1 | 2 | 3 | 4 | 5; step?: number; count: number; unseen?: true; elsewhere?: true; workspaceName?: string; name?: string; link?: { id: number | string; slug?: string }; hidden?: true; widgets?: string[] };
+
+/** Where a Metric's numbers come from and everything that uses it: boxes, lines, and the boxes left out of the chart. */
+export type MetricFlow = { nodes: MetricFlowNode[]; edges: { from: string; to: string }[]; more: number; left: MetricFlowNode[]; truncated?: true };
+
 /** A client for one Ziffr and one Access Key. */
 export class Ziffr {
   private readonly base: string;
@@ -780,9 +795,9 @@ export class Ziffr {
   /** The Metrics the key's creator sees. */
   readonly metrics = {
     /** One page of Metrics: those in use, or with `archived` only the Archived Metrics. */
-    list: ({ archived, includeHidden, ...options }: MetricListOptions = {}) => this.get<MetricPage>("/metrics", { ...options, archived: archived ? "true" : undefined, include_hidden: includeHidden ? "true" : undefined }),
+    list: ({ archived, includeHidden, includeCells, ...options }: MetricListOptions = {}) => this.get<MetricPage>("/metrics", { ...options, archived: archived ? "true" : undefined, include_hidden: includeHidden ? "true" : undefined, include_cells: includeCells ? "true" : undefined }),
     /** Every Metric in use, or with `archived` every Archived Metric, page by page; with `tag`, only those carrying all of them. */
-    all: (options: { archived?: boolean; tag?: string[]; includeHidden?: boolean } = {}) => this.every<Metric>((cursor) => this.metrics.list({ cursor, limit: 100, archived: options.archived, tag: options.tag, includeHidden: options.includeHidden })),
+    all: (options: { archived?: boolean; tag?: string[]; includeHidden?: boolean; includeCells?: boolean } = {}) => this.every<Metric>((cursor) => this.metrics.list({ cursor, limit: 100, archived: options.archived, tag: options.tag, includeHidden: options.includeHidden, includeCells: options.includeCells })),
     /** One Metric's description. */
     get: (slug: string) => this.get<MetricDetail>(`/metrics/${encodeURIComponent(slug)}`),
     /** Creates a Metric owned by the key's creator (scope metrics:write). A fresh idempotency key is sent unless one is
@@ -801,6 +816,8 @@ export class Ziffr {
       (await this.request<{ deleted: string; values: number }>("DELETE", `/metrics/${encodeURIComponent(slug)}`, { confirm: confirmName })).body,
     /** Archives a Metric (scope metrics:write), when the key's creator is an Owner or Admin or owns it: its values and
      * history stay, it is asked for nothing and takes no values. Answers the Metric as it is now. */
+    /** Where the Metric's numbers come from and everything that uses it (Where used), cut to what the key may read. */
+    flow: async (slug: string): Promise<MetricFlow> => this.get(`/metrics/${encodeURIComponent(slug)}/flow`),
     archive: async (slug: string): Promise<Metric> => (await this.request<Metric>("POST", `/metrics/${encodeURIComponent(slug)}/archive`)).body,
     /** Brings an Archived Metric back (scope metrics:write), under the same rule. Answers the Metric as it is now. */
     restore: async (slug: string): Promise<Metric> => (await this.request<Metric>("POST", `/metrics/${encodeURIComponent(slug)}/restore`)).body,
@@ -1143,6 +1160,18 @@ export class Ziffr {
     updateFinding: async (dashboardId: number, findingId: number, words: FindingWords): Promise<Widget> => (await this.request<Widget>("PATCH", `/dashboards/${dashboardId}/findings/${findingId}`, undefined, words)).body,
   };
 
+  /** Runs of a Scheduled Export (spec 0132), behind the scope exports:read: a program's key names the one export it may
+   * read; any other is a ZiffrError 404. */
+  readonly exports = {
+    /** The ready runs whose files are still there, oldest first; `after` (a run number) gives only newer ones. */
+    runs: async (id: string, options: { after?: number } = {}): Promise<ExportRun[]> => (await this.get<{ items: ExportRun[] }>(`/exports/${encodeURIComponent(id)}/runs`, options)).items,
+    /** The newest ready run; a ZiffrError 404 when there is none. */
+    latest: (id: string) => this.get<ExportRun>(`/exports/${encodeURIComponent(id)}/runs/latest`),
+    /** One file of a run as text, the same bytes at every fetch; check it against the run's SHA-256. Every fetch is written
+     * in the Audit Log. */
+    file: async (id: string, run: number, name: string): Promise<string> => (await this.request<string>("GET", `/exports/${encodeURIComponent(id)}/runs/${run}/files/${encodeURIComponent(name)}`, undefined, undefined, undefined, true)).body,
+  };
+
   /** Decks (ticket #2732), all behind the scope decks:read: the decks Ziffr made that the key's creator may open, their
    * slides' words and their PowerPoint or PDF file. Read only. */
   readonly decks = {
@@ -1224,7 +1253,7 @@ export class Ziffr {
     } while (cursor);
   }
 
-  private async request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, query?: Record<string, string | number | string[] | undefined>, body?: unknown, idempotencyKey?: string): Promise<{ body: T; headers: Headers }> {
+  private async request<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, query?: Record<string, string | number | string[] | undefined>, body?: unknown, idempotencyKey?: string, asText = false): Promise<{ body: T; headers: Headers }> {
     const url = new URL(this.base + path);
     for (const [k, v] of Object.entries(query ?? {})) {
       if (Array.isArray(v)) for (const item of v) url.searchParams.append(k, item);
@@ -1245,7 +1274,7 @@ export class Ziffr {
         await sleep(wait * 1000 + jitter());
         continue;
       }
-      if (res.ok) return { body: (await res.json()) as T, headers: res.headers };
+      if (res.ok) return { body: (await (asText ? res.text() : res.json())) as T, headers: res.headers };
       const err = await res.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
       const retryAfter = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
       const error = new ZiffrError(res.status, err?.error?.code ?? "unknown", err?.error?.message ?? `Ziffr answered ${res.status}.`, retryAfter);

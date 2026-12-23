@@ -10,6 +10,7 @@ import { SCROLLING_DIALOG, SCROLLING_DIALOG_BODY, SCROLLING_DIALOG_TITLE } from 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DependsOnItLink } from "@/components/depends-on-it-link";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { downloadRecord, RecordDeleteSteps } from "@/components/record-delete-steps";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
@@ -37,7 +38,7 @@ function Tick({ label, note, lines, on, onChange, disabled }: { label: string; n
 }
 
 /** Which Metrics can go and which stay, with why. */
-function Preview({ plan }: { plan: DeletePlan }) {
+function Preview({ plan, onFollow }: { plan: DeletePlan; onFollow: () => void }) {
   const going = plan.metrics.filter((m) => m.deletable);
   const staying = plan.metrics.filter((m) => !m.deletable);
   return (
@@ -56,6 +57,7 @@ function Preview({ plan }: { plan: DeletePlan }) {
               <li key={m.id}>
                 <span className="font-medium">{m.name}</span>
                 {m.reasons.map((r) => <span key={r} className="block text-muted-foreground">{r}</span>)}
+                {m.reasons.length > 0 && <DependsOnItLink slug={m.slug} onFollow={onFollow} />}
               </li>
             ))}
           </ul>
@@ -174,7 +176,7 @@ function Flow({ ids, onOpenChange, onDeleted, onArchive }: Omit<Props, "open">) 
         {!plan && !problem && <p role="status" className="text-muted-foreground">Looking at what uses {ids.length === 1 ? "it" : "them"}…</p>}
         {plan && (
           <>
-            <Preview plan={plan} />
+            <Preview plan={plan} onFollow={() => onOpenChange(false)} />
             <Tick label="Take them off dashboards" lines={plan.dashboards} on={choices.dashboards} onChange={tick("dashboards")} disabled={pending} />
             <Tick label="Take them out of decks" lines={plan.decks} on={choices.decks} onChange={tick("decks")} disabled={pending} />
             <Tick label="Revoke these View Links" note="A revoked link stops working as a whole." lines={plan.viewLinks} on={choices.viewLinks} onChange={tick("viewLinks")} disabled={pending} />

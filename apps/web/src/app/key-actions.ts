@@ -7,9 +7,9 @@ import * as keys from "@ziffr/core/access-keys";
 import type { Scope } from "@ziffr/core/actor";
 
 /** Creates a key; the secret is returned this once and never shown again. */
-export async function createKey(input: { name: string; scopes: Scope[]; expiresOn: string }) {
+export async function createKey(input: { name: string; scopes: Scope[]; expiresOn: string; exportId?: string }) {
   return attempt(async () => {
-    const r = await keys.createAccessKey(await currentActor(), { name: String(input?.name ?? ""), scopes: input?.scopes ?? [], expiresOn: String(input?.expiresOn ?? "") });
+    const r = await keys.createAccessKey(await currentActor(), { name: String(input?.name ?? ""), scopes: input?.scopes ?? [], expiresOn: String(input?.expiresOn ?? ""), exportId: input?.exportId === undefined ? undefined : String(input.exportId) });
     revalidatePath("/settings/keys");
     revalidatePath("/connectors/going-out", "layout");
     return r.secret;

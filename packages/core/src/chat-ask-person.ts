@@ -15,7 +15,7 @@ import { peopleFor, visibleMetricIds } from "./access";
 import { contextOf } from "./capture";
 import type { CaptureReply } from "./capture-chat";
 import { figuresMentioned, periodsNamed } from "./capture-reading";
-import { ASK_PERSON_CHARS, confirmCode, dueOf, namesAtStart, readAskPersonCommand, type AskPersonCommand } from "./chat-ask-person-read";
+import { ASK_PERSON_CHARS, confirmCode, dueOf, asksSomething, namesAtStart, selfWords, readAskPersonCommand, type AskPersonCommand } from "./chat-ask-person-read";
 import { escapeForChannel } from "./chat-proposal-summary";
 import { visibleFigures } from "./chat-answers";
 import { db } from "./db";
@@ -155,15 +155,21 @@ async function settle(actor: Actor, app: AskChatApp, language: Language, p: Part
 const tryAgain = (language: Language): string => say(language, "That crossed another request. Please try again.", "Das hat sich mit einer anderen Anfrage überschnitten. Bitte versuche es noch einmal.");
 const tooMany = (language: Language): string => say(language, "You have prepared many requests in the last hour. Try again later.", "Du hast in der letzten Stunde viele Anfragen vorbereitet. Versuche es später noch einmal.");
 
-/** The people the asker may ask: those they may see, not themself, not a Contact (who only submits values). */
+/** The people the asker may ask: those they may see, themself included, not a Contact (who only submits values). */
 async function asked(actor: Actor) {
-  return (await peopleFor(actor)).filter((p) => p.id !== actor.personId && !p.contact);
+  return (await peopleFor(actor)).filter((p) => !p.contact);
 }
 
 /** A typed request, read: the people and Metrics are looked up for the asker and the reply is a choice, a refusal or the summary to confirm. Null where the words only look like a request (no such person for a Question): the caller goes on. */
 async function begin(actor: Actor, app: AskChatApp, language: Language, c: Extract<AskPersonCommand, { op: "ask" }>): Promise<CaptureReply[] | null> {
   const people = await asked(actor);
-  const named = namesAtStart(c.lead, people);
+  let named = namesAtStart(c.lead, people);
+  // "give me a task", "ask me why ...", "frag mich ...": oneself, where no name opens the words.
+  if (!named.found.length) {
+    const self = people.filter((p) => p.id === actor.personId);
+    const rest = selfWords(c.lead);
+    if (rest !== null && self.length && (c.kind === "task" || asksSomething(rest))) named = { found: self, rest, whole: true };
+  }
   if (!named.found.length) {
     // "ask how revenue is" is for the model; "give Anna a task" with an unknown Anna is an answer of its own.
     if (c.kind === "question") return null;

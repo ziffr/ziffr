@@ -25,7 +25,7 @@ const SHARED = ["metric", "dashboard", "deck"] as const;
 /** The MCP Server's tools, as `registerTool` names them in packages/mcp/src/server.ts (a test keeps the two equal); any other word is sent as "other". */
 export const MCP_TOOLS = [
   "create_metric", "update_metric", "set_metric_workflow", "get_starter", "propose_share", "list_workflows", "get_workflow", "create_workflow", "update_workflow", "delete_workflow",
-  "list_analyses", "run_analysis", "list_takeaways", "list_heads_ups", "list_alerts", "create_alert", "update_alert", "delete_alert", "list_snapshots", "get_snapshot", "take_snapshot",
+  "list_analyses", "run_analysis", "list_takeaways", "metric_flow", "list_heads_ups", "list_alerts", "create_alert", "update_alert", "delete_alert", "list_snapshots", "get_snapshot", "take_snapshot",
   "list_actions", "ask_person", "reply_to_action", "set_action_status", "mark_task_done", "self_check", "submit_value", "submit_values", "submit_values_table", "undo_value", "list_metrics", "list_tags", "rename_tag",
   "merge_tags", "find", "get_metric", "get_thread", "delete_metric", "archive_metric", "restore_metric", "list_submitters", "set_submitters", "list_feeds", "list_target_series",
   "set_target_series", "list_projections", "set_projections", "get_unusual_value_check", "set_unusual_value_check", "get_workspace", "list_workspaces", "set_workspace", "my_schedule", "get_away", "set_away", "clear_away", "period_status", "list_people",

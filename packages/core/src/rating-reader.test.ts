@@ -48,7 +48,7 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/demo-role-packs.ts", "packages/core/src/feed-state.ts", "packages/core/src/feeds.ts", "packages/core/src/fill-in-check.ts", "packages/core/src/first-metric-loop.ts",
   "packages/core/src/first-steps-providers.ts", "packages/core/src/first-steps-value.ts", "packages/core/src/fiscal-year.ts", "packages/core/src/held-value-notes.ts", "packages/core/src/held-approvals.ts", // compares a held value with the stored one (currentValue), a Rating never holds
   "packages/core/src/home-key-numbers.ts",
-  "packages/core/src/internal/delivery-send.ts", "packages/core/src/invite-gate.ts", "packages/core/src/late-values.ts", "packages/core/src/metric-delete.ts", "packages/core/src/metric-values-export.ts",
+  "packages/core/src/internal/delivery-send.ts", "packages/core/src/invite-gate.ts", "packages/core/src/late-values.ts", "packages/core/src/metric-delete.ts", "packages/core/src/metric-flow-gather.ts", "packages/core/src/metric-values-export.ts",
   "packages/core/src/note-question.ts", "packages/core/src/operations-figures.ts", "packages/core/src/observation-details.ts", "packages/core/src/owned-data-download.ts", "packages/core/src/pack-after-invite.ts", "packages/core/src/pack-waiting.ts",
   "packages/core/src/page-data.ts", "packages/core/src/paste-template.ts", "packages/core/src/paste-values.ts", "packages/core/src/period-record.ts", "packages/core/src/period-still-asked.ts",
   "packages/core/src/period-timeline.ts", "packages/core/src/practice-fill.ts", "packages/core/src/practice-show.ts", "packages/core/src/practice-workspace.ts", "packages/core/src/prompt-reply.ts", "packages/core/src/questions.ts",
@@ -56,6 +56,7 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/retention-setting.ts", "packages/core/src/schedule.ts", "packages/core/src/setup-first-metric.ts", "packages/core/src/showcase-history.ts", "packages/core/src/tips.ts",
   "packages/core/src/total-page.ts", "packages/core/src/trial-end.ts", "packages/core/src/undo-offer.ts", "packages/core/src/undo-recheck.ts", "packages/core/src/undo-value.ts", "packages/core/src/usage-report.ts",
   "packages/core/src/usage-set-up.ts", "packages/core/src/value-notes.ts", "packages/core/src/webhook-send.ts", "packages/core/src/what-works-here.ts", "packages/core/src/workspace-import-after.ts",
+  "packages/core/src/webhook-task-facts.ts", // reads only the day a value was recorded; its numbers come from getSeriesOf
   // Loaders that hand the observations to buildSeries (and to nothing that calculates on its own).
   "packages/core/src/workspace-data.ts",
   // Files that refuse or guard a Rating but also read: workflow-engine reads the value to compare (guarded, see UNUSUAL_CHECK_GUARDS).

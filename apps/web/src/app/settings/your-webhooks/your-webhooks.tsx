@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/confirm-dialog";
+import { CopyButton } from "@/components/copy-button";
 import { shown, unwrap } from "@/lib/action-error";
 import { Events, Log, OFF, type Run } from "@/app/settings/webhooks/webhooks";
 import { createPersonalWebhook, deletePersonalWebhook, forgetHiddenPersonalMetrics, replacePersonalWebhookSecret, sendTestPersonalWebhook, setPersonalWebhookEnabled, updatePersonalWebhook } from "@/app/personal-webhook-actions";
@@ -119,6 +120,7 @@ function Hook({ hook: w, log, metrics, names, max, pending, run, onSecret }: { h
         {!w.enabled && <span className="text-destructive">{OFF[w.disabledReason ?? "owner"]}</span>}
         <Button type="button" variant="ghost" size="icon" className="ml-auto text-muted-foreground max-md:size-11" disabled={pending} aria-label={`Delete ${w.name}`} onClick={async () => { if (await confirm({ title: `Delete the Webhook “${w.name}”?`, description: "Nothing more is sent to it.", confirmLabel: "Delete" })) run(async () => unwrap(await deletePersonalWebhook(w.id)), "Webhook deleted"); }}><Trash2 aria-hidden className="size-3.5" /></Button>
       </div>
+      <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">Webhook id <code className="font-mono text-xs [overflow-wrap:anywhere]">{w.id}</code><CopyButton text={w.id} what={`the id of ${w.name}`} variant="ghost" className="max-md:h-11" /></p>
       {editing ? (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await updatePersonalWebhook(w.id, { name, ...(url.trim() ? { url } : {}), events, metricIds: events.some((x) => VALUE_EVENTS.includes(x)) ? picked : [] })); reset(); }, "Saved"); }}>
           <Field><FieldLabel htmlFor={`name-${w.id}`}>Name</FieldLabel><Input id={`name-${w.id}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>

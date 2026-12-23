@@ -143,6 +143,7 @@ export const DEMO_CREATES: Readonly<Record<string, keyof typeof DEMO_ROW_CAPS>> 
   "metrics/new/rating/actions:copyRatingWithScaleAction": "metrics",
   "actions:createDerivedMetric": "derived_metrics",
   "actions:replyToAction": "thread_messages",
+  "actions:setActionStatus": "thread_messages",
   "canvas-actions:markTaskDone": "thread_messages",
   "canvas-actions:setShare": "shares",
   "canvas-actions:setGroupShare": "shares",

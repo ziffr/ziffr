@@ -45,6 +45,8 @@ const seenUpdate = isAlert ? null : state.latest[d.ref];
 if (seenUpdate && Date.parse(d.updated_at) < Date.parse(seenUpdate.u)) return out(200, { why: 'older' });
 if (!isAlert) state.latest[d.ref] = { u: d.updated_at, t: now };
 
+@@HEADING@@
+
 // 4. What to do. Slack's own marks (& < >) are escaped, so no name can ping @channel or open a link; line breaks go.
 const esc = (s) => String(s).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').trim();
 const url = (u) => (/^https:\/\/\S+$/.test(String(u)) ? '<' + String(u).replace(/[<>|]/g, (c) => encodeURIComponent(c)).replace(/&/g, '&amp;') + '|Open in Ziffr>' : null);
@@ -64,8 +66,10 @@ if (event.type === 'action.done') {
 }
 if (event.type === 'action.created') {
   if (slackLink || d.status !== 'open') return out(200, { why: slackLink ? 'already linked' : 'closed and not linked' });
-  const title = d.redacted ? 'A Ziffr task for you (' + esc(d.ref) + ')' : esc(d.title || d.ref);
-  const text = ['Ziffr ref: ' + esc(d.ref), '*' + title + '*', !d.redacted && d.assignee ? 'For ' + esc(d.assignee.name) : null, d.due ? 'Due ' + esc(d.due) : null, !d.redacted && d.metric ? 'Metric: ' + esc(d.metric.name) : null, !d.redacted && d.asker ? 'Asked by: ' + esc(d.asker.name) : null, url(d.link), 'Reply in this thread, or react with :white_check_mark: to mark it done.'].filter(Boolean).join('\n');
+  const title = d.redacted ? 'A Ziffr task for you (' + esc(d.ref) + ')' : esc(headingOf(d));
+  // The whole text under the heading, line by line, then a blank line.
+  const body = d.redacted ? [] : bodyOf(d).map(esc);
+  const text = ['Ziffr ref: ' + esc(d.ref), '*' + title + '*', body.length ? body.join('\n') + '\n' : null, !d.redacted && d.assignee ? 'For ' + esc(d.assignee.name) : null, !d.redacted && d.metric ? esc(d.metric.name) + (d.period_label ? ', ' + esc(d.period_label) : '') : null, !d.redacted && d.figures ? esc(d.figures) + (d.value_updated_label ? ', updated ' + esc(d.value_updated_label) : '') : null, !d.redacted && d.history && d.history.length ? 'Last values: ' + d.history.map((h) => esc(h.label) + ' ' + esc(h.value)).join(' · ') : null, !d.redacted && d.comment ? 'Latest comment (' + esc(d.comment.author) + '): "' + esc(d.comment.text) + '"' : null, !d.redacted && d.asker ? 'Asked by ' + esc(d.asker.name) + (d.workspace_name ? ', in ' + esc(d.workspace_name) : '') : null, d.due ? 'Due ' + esc(d.due_label || d.due) : null, url(d.link), 'Reply in this thread, or react with :white_check_mark: to mark it done.'].filter(Boolean).join('\n');
   return out(200, { ...base, action: 'create', messageBody: post(text) });
 }
 return out(200, { why: 'nothing to do' });

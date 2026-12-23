@@ -19,6 +19,8 @@ import { sendingLimit } from "./sending-limit";
 import { alertHolds, alertStep, isPerPeriod, validCondition, waitsForFinal, type AlertCondition } from "./alert-rules";
 import { alertContext, alertText, countedView, finalView, latestView, ALERT_LIMIT_NOTE, type Ctx, type View } from "./alert-firing";
 import { db } from "./db";
+import { checkArrivals } from "./tell-arrivals";
+import { arrivalKind } from "./workflow-rules";
 import { mayPeekWaitingValue } from "./personal-webhook-hearing";
 import { deliverAlert } from "./deliveries";
 import { queueAlertFired } from "./webhook-events";
@@ -32,6 +34,8 @@ export type TellStep = Extract<WorkflowStep, { type: "tell" }>;
 /** Whether a stored Tell condition is one the rules can read (a level or a share; never "not in by its Due Date"). */
 export function tellCondition(s: TellStep): AlertCondition | null {
   const c = s.condition as unknown;
+  // "A value arrives" and "all values are in" are no Alert rule: tell-arrivals.ts fires them.
+  if (arrivalKind(s)) return null;
   return validCondition(c) && c.kind !== "missing_after_due" ? c : null;
 }
 
@@ -71,6 +75,7 @@ export async function checkTells(metricId: number, opts: { imported?: boolean; p
     if (!m) return;
     const latest = await latestView(ctx, m);
     if (!latest) return;
+    await checkArrivals(ctx, m, Number(wf.id), wf.config as { steps?: WorkflowStep[] }, steps, opts.period ?? latest.period, !!opts.imported);
     // While the latest total is still running, "falls below" and "changes by" look at the last final one (spec 0077).
     const final = latest.soFar ? await finalView(ctx, m, opts.period) : latest;
     const { data: states } = await db().from("tell_states").select("step_id, state, fired_period").eq("workflow_id", wf.id).eq("metric_id", metricId);
@@ -115,7 +120,7 @@ async function handle(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, v
 /** Whether everyone a step would reach may have a value that waits for Approval: each person it names who sees the
  * Metric, and no Webhook, which never gets one. A step has one state for all it names, so it cannot tell some now and
  * the others later. */
-async function allMayHearEarly(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, period: string): Promise<boolean> {
+export async function allMayHearEarly(ctx: Ctx, m: Metric, workflowId: number, step: TellStep, period: string): Promise<boolean> {
   if (step.webhooks?.length) return false;
   for (const person of await tellRecipients(ctx.ws, workflowId, step)) {
     if (!(await visibleMetricIds(ctx.ws, person, ctx.metrics)).has(m.id)) continue;

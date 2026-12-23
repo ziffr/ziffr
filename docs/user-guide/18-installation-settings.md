@@ -14,7 +14,7 @@ A list on the left of every page, in groups, leads to the others. On a phone it 
 - **Overview** (`/installation`): **Needs you**, a list of what wants attention (mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed, which open the matching filter of Workspaces or Users), each item opening the exact field or page, then headline numbers (Users, Workspaces, active Workspaces, trials running, values of the day) with a small trend each, from the [Usage](#usage) totals and a line on [Health](#health).
 - People: [**Users**](#users), everyone who signed up, [**Workspaces**](#workspaces), with giving a trial more days, and [**Deletions**](#deletions).
 - Money: **Trials and limits** (Trial Limits, [Trials](#trials) and [Workspace Limits](#workspace-limits)) and [**Usage**](#usage).
-- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Marketplace](#marketplace), [Check against bots](#check-against-bots), the [Demo](#demo), [Tips](#tips) and the Feedback prompt.
+- Configure: **Connections** ([Mail](#mail), [Replies by email](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams)), **Messaging limits** ([Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept)), [**Announcements**](#announcements) and [**Feature access**](#feature-access), which also holds the small switches: the [Marketplace](#marketplace), [Check against bots](#check-against-bots), [Scheduled Exports](#scheduled-exports), the [Demo](#demo), [Tips](#tips) and the Feedback prompt.
 - Security: **Administrators** ([Other Installation Admins](#other-installation-admins)), **Second factor** ([Second factor](#second-factor)), **Encryption and keys** ([Encryption](#encryption)) and the [**Practice Workspace**](#practice-workspace).
 - [**Audit**](#changes) (the Changes list), [**Health**](#health) and, only in the central version (ziffr.net), [**Feedback**](#feedback), the review queue.
 
@@ -143,6 +143,16 @@ Everything works as in any Workspace, with these differences:
 Where the demo has no numbers from the start of the previous Fiscal Year, or a Metric where a target makes sense has no Target Series, the copy gets made-up ones, so progress over the year and the year before can be looked at; the demo itself is not changed. After setting up a Starter Kit there you can [fill its Metrics with made-up numbers](19-starter-kits.md#made-up-numbers-in-a-practice-workspace).
 
 What the copy does not carry: images in Themes and decks, Questions, Tasks and Findings, and pinned dashboards. The dashboards, decks and Workflows are yours; the Metrics belong to whom they belong to in the demo. The numbers reach up to today as the demo's do. Where the demo is switched off here, nothing refreshes it, and the page says on which day its numbers end.
+
+### Try "All values are in"
+
+The Workflow **Monthly finance close** tells you when the month's last number is in (a [Tell step](11-workflows.md)). In it you are the only Approver, since the made-up people cannot act. To see the message:
+
+1. In your Practice Workspace, open **Revenue**, choose **Record a value**, type a number for this month and save it. Do the same for **Orders** and **Cost**.
+2. A number that is off its Target, or far from last month's, is checked first: open **Connections**, then **Inbox**, and reply `confirm` to each message that starts with "Check your value" ([Checking your own value](11-workflows.md#checking-your-own-value)).
+3. About a minute after the last of the three counts, the message **All values are in for <month>** is in the **Inbox**. It is also listed in the [Outbox](app:/connectors/outbox).
+
+A Practice Workspace made before this example came has none of it: **Start over** gets it.
 
 **Start over** deletes your Practice Workspace with everything you made or changed in it, destroys its Workspace Key and makes a fresh copy. **Delete** removes it for good and no new one is made unless you choose **Make a Practice Workspace**. Both ask you to confirm, and they can delete nothing but your own.
 
@@ -451,6 +461,15 @@ Tips are short emails about one thing Ziffr can do that a person has not used ye
 ## Ask Ziffr
 
 **Ask Ziffr** (`ZIFFR_ASK_ZIFFR`, on unless you choose **Off for the whole Installation**) is the one switch for answers to open questions in the chat apps. Off, no Workspace gets such an answer, whatever its key and plan, and the chat apps give their usual reply. Nothing is deleted: Workspaces keep their keys and limits, and the questions of the last 30 days stay until their own day. Use it when a provider or a bill goes wrong.
+
+## Scheduled Exports
+
+The limits for **Scheduled Exports**, the files a Workspace writes on a schedule, under **Feature access**:
+
+- **Pushing files to a team's storage**: **Allowed** (also when empty) or **Not allowed**.
+- **Hours the files are kept**: 1 to 720, empty means 48.
+- **Largest file, in MB**: 1 to 500, empty means 50.
+- **Private hosts a destination may name**: exact host names, separated by commas, inside this server's network that may still receive files. Empty means none.
 
 ## Demo
 

@@ -28,6 +28,8 @@ import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { getBreakdowns, getMetrics, getSeriesOf, withInputs, getSeriesValues } from "./workspace-data";
 import { NOT_FINAL_STATES } from "./value-state";
+import { lastChanged } from "./export-changed";
+import { offersAreOn } from "./accepts-offers";
 import type { BreakdownRow, Format, Metric, Period, Point, Polarity, UnitPosition } from "./types";
 
 /** Most Metric ids one call may name, as the other readers that take ids from a browser. */
@@ -113,39 +115,7 @@ async function readServed<T>(actor: Actor | KeyActor, ids: unknown, audience: Of
   if (!role || !["owner", "admin", "member", "guest"].includes(role)) return out;
   if (!beyond && role === "guest") return out;
 
-  // 5. Live Offers of these Metrics to this target.
-  const offers = await db().from("offers").select("metric_id, source_workspace_id, beyond_members, created_by").eq("target_workspace_id", target).in("metric_id", wanted).is("withdrawn_at", null);
-  if (offers.error) throw new Error(READ_FAILED);
-  const live = (offers.data ?? []).filter((o) => !beyond || o.beyond_members === true);
-  if (!live.length) return out;
-
-  // 6. and 7. The source Workspaces and the Metrics as stored (raw columns that decide; nothing is opened yet).
-  const sources = await workspaceRows([...new Set(live.map((o) => o.source_workspace_id as string))]);
-  const metricRows = await db().from("metrics").select("id, workspace_id, owner_id, archived_at").in("id", live.map((o) => o.metric_id as number));
-  if (metricRows.error) throw new Error(READ_FAILED);
-  const stored = new Map((metricRows.data ?? []).map((m) => [m.id as number, m as Row]));
-  const standing = live.filter((o) => offerHolds(o.source_workspace_id as string, sources.get(o.source_workspace_id as string), targetRow, stored.get(o.metric_id as number)));
-
-  // 8. and 9. Per source Workspace: whether its maker still stands behind each Offer, then the data, opened with that Workspace's key.
-  for (const sourceId of [...new Set(standing.map((o) => o.source_workspace_id as string))]) {
-    const offered = standing.filter((o) => o.source_workspace_id === sourceId);
-    const metrics = await getMetrics(sourceId); // opened with the source Workspace's key
-    const seen = new Map<string, Promise<Set<number>>>();
-    const sees = (person: string) => seen.get(person) ?? seen.set(person, visibleMetricIds(sourceId, person, metrics)).get(person)!;
-    const members = await memberRoles(sourceId, offered.map((o) => o.created_by as string | null));
-    const served: Metric[] = [];
-    for (const o of offered) {
-      const m = metrics.find((x) => x.id === o.metric_id);
-      // A Total's numbers depend on who reads; a Derived Metric whose owner may no longer share an input, or that reads a
-      // Total, shows no values: none of them can be carried by an Offer.
-      if (!m || !carriesInOffer(m) || m.archived_at) continue;
-      if (await standsBehind(m, o.created_by as string | null, members, sees)) served.push(m);
-    }
-    if (!served.length) continue;
-    const opened = await open(sourceId, sources.get(sourceId)!.name as string, metrics, served, !beyond);
-    for (const [id, data] of opened) out[id] = data;
-  }
-  return out;
+  return serve(target, targetRow, wanted, beyond, out, open);
 }
 
 /** The Workspace columns that decide, as stored; null when it is gone. */
@@ -240,4 +210,66 @@ async function ownerNames(people: string[]): Promise<Map<string, string>> {
   const { data, error } = await db().from("profiles").select("id, name").in("id", [...new Set(people)]);
   if (error) throw new Error(READ_FAILED);
   return new Map((data ?? []).map((p) => [p.id as string, String(p.name)]));
+}
+
+/** Steps 5 to 9 of the checks: the live Offers of these Metrics to a target that takes them, and what still stands behind each. */
+async function serve<T>(target: string, targetRow: Row, wanted: number[], beyond: boolean, out: Record<number, T | null>, open: (sourceId: string, sourceName: string, all: Metric[], served: Metric[], withOwner: boolean) => Promise<Map<number, T>>): Promise<Record<number, T | null>> {
+  // 5. Live Offers of these Metrics to this target.
+  const offers = await db().from("offers").select("metric_id, source_workspace_id, beyond_members, created_by").eq("target_workspace_id", target).in("metric_id", wanted).is("withdrawn_at", null);
+  if (offers.error) throw new Error(READ_FAILED);
+  const live = (offers.data ?? []).filter((o) => !beyond || o.beyond_members === true);
+  if (!live.length) return out;
+
+  // 6. and 7. The source Workspaces and the Metrics as stored (raw columns that decide; nothing is opened yet).
+  const sources = await workspaceRows([...new Set(live.map((o) => o.source_workspace_id as string))]);
+  const metricRows = await db().from("metrics").select("id, workspace_id, owner_id, archived_at").in("id", live.map((o) => o.metric_id as number));
+  if (metricRows.error) throw new Error(READ_FAILED);
+  const stored = new Map((metricRows.data ?? []).map((m) => [m.id as number, m as Row]));
+  const standing = live.filter((o) => offerHolds(o.source_workspace_id as string, sources.get(o.source_workspace_id as string), targetRow, stored.get(o.metric_id as number)));
+
+  // 8. and 9. Per source Workspace: whether its maker still stands behind each Offer, then the data, opened with that Workspace's key.
+  for (const sourceId of [...new Set(standing.map((o) => o.source_workspace_id as string))]) {
+    const offered = standing.filter((o) => o.source_workspace_id === sourceId);
+    const metrics = await getMetrics(sourceId); // opened with the source Workspace's key
+    const seen = new Map<string, Promise<Set<number>>>();
+    const sees = (person: string) => seen.get(person) ?? seen.set(person, visibleMetricIds(sourceId, person, metrics)).get(person)!;
+    const members = await memberRoles(sourceId, offered.map((o) => o.created_by as string | null));
+    const served: Metric[] = [];
+    for (const o of offered) {
+      const m = metrics.find((x) => x.id === o.metric_id);
+      // A Total's numbers depend on who reads; a Derived Metric whose owner may no longer share an input, or that reads a
+      // Total, shows no values: none of them can be carried by an Offer.
+      if (!m || !carriesInOffer(m) || m.archived_at) continue;
+      if (await standsBehind(m, o.created_by as string | null, members, sees)) served.push(m);
+    }
+    if (!served.length) continue;
+    const opened = await open(sourceId, sources.get(sourceId)!.name as string, metrics, served, !beyond);
+    for (const [id, data] of opened) out[id] = data;
+  }
+  return out;
+}
+
+/** An Offered Metric as an Export Run writes it (spec 0132), with when each period's value last changed. */
+export type ExportedOffer = OfferedMetric & { changed: Record<string, string> };
+
+/** For an Export Run, which no person asks for (spec 0132): the Offers to this Workspace that reach beyond its members, judged
+ * with every check `readOfferedMetrics` makes for that audience and nobody's rights. Without `values` only names are read. */
+export async function offeredBeyondMembers(targetWorkspaceId: string, ids: number[], values: boolean): Promise<Record<number, ExportedOffer | { name: string } | null>> {
+  const wanted = [...new Set(ids.filter(isId))];
+  const out: Record<number, ExportedOffer | { name: string } | null> = Object.fromEntries(wanted.map((id) => [id, null]));
+  if (!wanted.length || !(await offersAreOn())) return out;
+  const targetRow = await workspaceRow(targetWorkspaceId);
+  if (!targetRow || targetRow.accepts_offers !== true || !ordinary(targetRow)) return out;
+  for (let at = 0; at < wanted.length; at += MAX_OFFERED_METRICS) {
+    await serve<ExportedOffer | { name: string }>(targetWorkspaceId, targetRow, wanted.slice(at, at + MAX_OFFERED_METRICS), true, out, async (sourceId, sourceName, all, served) => {
+      if (!values) return new Map(served.map((m) => [m.id, { name: m.name }]));
+      const [carried, changed] = await Promise.all([carry(sourceId, sourceName, all, served, false), lastChanged(sourceId, withInputs(all, served.map((m) => m.id)))]);
+      return new Map([...carried].map(([id, m]) => {
+        const times: Record<string, string> = {};
+        for (const input of withInputs(all, [id])) for (const [period, at] of Object.entries(changed[input] ?? {})) if (!times[period] || at > times[period]) times[period] = at;
+        return [id, { ...m, changed: times }];
+      }));
+    });
+  }
+  return out;
 }
