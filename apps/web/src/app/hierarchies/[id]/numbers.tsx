@@ -88,7 +88,7 @@ function NumberRow({ hierarchyId, number: n, canChange, rolls }: { hierarchyId: 
               <Input id={`unit-${n.id}`} value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
             </div>
           )}
-          <Choice id={`rule-${n.id}`} label="Up the tree" value={rule} set={setRule} options={Object.entries(RULES)} />
+          <Choice id={`rule-${n.id}`} label="Levels above" value={rule} set={setRule} options={Object.entries(RULES)} />
           <Choice id={`period-${n.id}`} label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
           <p className="text-muted-foreground">The period can only change while nothing is recorded for this number.</p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
@@ -159,7 +159,7 @@ export function NumbersCard({ hierarchyId, numbers, removed, canAdd, rolls }: { 
               <Label htmlFor="number-unit">Unit (optional)</Label>
               <Input id="number-unit" value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
             </div>
-            <Choice id="number-rule" label="Up the tree" value={rule} set={setRule} options={Object.entries(RULES)} />
+            <Choice id="number-rule" label="Levels above" value={rule} set={setRule} options={Object.entries(RULES)} />
             <Choice id="number-period" label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
             <Choice id="number-time" label="Over several periods" value={aggregation} set={setAggregation} options={Object.entries(OVER_TIME)} />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

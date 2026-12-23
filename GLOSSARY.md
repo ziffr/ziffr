@@ -10,15 +10,17 @@ The record of your numbers. Define any number you care about. Ziffr asks people 
 A named, fully described number tracked over time. It must be defined before any value can be recorded for it.
 _Avoid_: Number, KPI, measure, series
 
-**Hierarchy**: A named tree of Hierarchy Items, such as a sales organisation by region or a product range, that changes from a month on while earlier months keep their place (spec 0131). It knows nothing about what is counted. Until access on items exists, only Owners and Admins see or change it. A Business feature.
+**Hierarchy**: A named tree of Hierarchy Items, such as a sales organisation by region or a product range, that changes from a month on while earlier months keep their place (spec 0131). It knows nothing about what is counted. Owners and Admins see and change it; others see the items they have Item Access on. A Business feature.
 _Avoid_: tree (as the name of the object), org chart, taxonomy, dimension
 
 **Hierarchy Item**: One entry of a Hierarchy, with a name, one Owner (its lead when it has items below) and, in any month, at most one parent item. It is added, moved or ended from a month on.
 _Avoid_: node, level, branch, child
 
-**Hierarchy Number**: A number attached to a Hierarchy (at most 10), with its unit, period and rule: added up from the items below, or each item's own value only. An added-up number also says, from a period on, which figure the level above adds up: what is below (default), or each item's own figure where given (stored beside the added-up one, never in its place).
- The added-up figure is stored per upper item and period with how many of the items at the bottom are in it, is shown only to someone who may see all of them, and reads as updating until a change has been worked in.
-**Item Access**: Access given to a person or Group on a Hierarchy Item. It shows every number at that item and below, nothing above or beside it, and follows the tree as it stands this month.
+**Hierarchy Number**: A number attached to a Hierarchy (at most 10), with its unit, period and rule: added up from the items below, or each item's own value only. An added-up number also says, from a period on, which figure the level above adds up: what is below (default), or each item's own figure where given (stored beside the added-up one, never in its place). The added-up figure is stored per upper item and period with how many of the items at the bottom are in it, is shown only to someone who may see all of them, and reads as updating until a change has been worked in.
+_Avoid_: rollup metric, KPI, measure
+
+**Item Access**: Access given to a person or Group on a Hierarchy Item. It shows every number at that item and below, nothing above or beside it, and follows the Hierarchy as it stands this month.
+_Avoid_: Share (of a cell), row-level access, subtree permission
 
 **Hierarchy cell**:
 A Metric that is one number of one Hierarchy Item (spec 0131). It has the item's owner, counts against no Metric limit and is shared only through the Hierarchy. Lists, Search, Home and programs leave it out unless asked for; loaded by its id or name it is a Metric like any other.

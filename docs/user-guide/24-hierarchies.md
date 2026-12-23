@@ -3,7 +3,7 @@
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
-A **Hierarchy** is a tree, such as your sales organisation by region and country, or your product range. Each entry is a **Hierarchy Item** with a name and an owner, and it sits under one other item or at the top.
+A **Hierarchy** is how something breaks down level by level, such as your sales organisation by region and country, or your product range. Each entry is a **Hierarchy Item** with a name and an owner, and it sits under one other item or at the top.
 
 Owners and Admins of a Workspace can see and change Hierarchies. Other people see the items they have access on (see [Let people see part of it](#let-people-see-part-of-it)). Making and changing them needs a paid plan; what you already have stays readable.
 
@@ -13,7 +13,7 @@ On **Metrics**, choose **Hierarchies**, then **New Hierarchy from a file**.
 
 1. Prepare a CSV file with one row per item and the columns **Item**, **Parent** and **Owner email**. Leave **Parent** empty for a top item. **Download an example** gives you a file to fill in.
 2. Give the Hierarchy a name, say which month it starts, and choose your file.
-3. Choose **Show the tree**. Nothing is made yet. Look at it, then choose **Make this Hierarchy**. You get exactly what you saw.
+3. Choose **Show the preview**. Nothing is made yet. Look at it, then choose **Make this Hierarchy**. You get exactly what you saw.
 
 If an owner's email is empty, or belongs to no Member of the Workspace, you own the item. The preview says so for each unknown email.
 
@@ -21,7 +21,7 @@ Ziffr refuses a file in which an item has two parents or appears twice, items fo
 
 ## Change it from a month on
 
-Open a Hierarchy and pick a month under **As it stands in** to see the tree as it was or will be. Under **Change the tree** you can:
+Open a Hierarchy and pick a month under **As it stands in** to see the Hierarchy as it was or will be. Under **Change the items** you can:
 
 - **Add an item** under another one, from a month on.
 - **Move an item**, with everything below it, from a month on.
@@ -31,7 +31,7 @@ A change never touches earlier months: a country that moves to another region in
 
 ## Put numbers on it
 
-Open a Hierarchy and go to **Numbers**. Give the number a name, a unit if it has one, say what one value stands for (a day, a week, a month, a quarter or a year) and how it behaves up the tree:
+Open a Hierarchy and go to **Numbers**. Give the number a name, a unit if it has one, say what one value stands for (a day, a week, a month, a quarter or a year) and how it behaves on the levels above (**Levels above**):
 
 - **Added up from the items below**, such as revenue.
 - **Each item's own value only**, such as a satisfaction score.
@@ -42,7 +42,7 @@ Every item gets its own copy of each number, called a **Hierarchy cell**: a Metr
 
 ## Change or remove a number
 
-Next to each number are **Change** and **Remove**. You can change its name, unit and how it behaves up the tree, and the change reaches every item's copy. The period can only change while nothing is recorded for the number, no values, targets or projections.
+Next to each number are **Change** and **Remove**. You can change its name, unit and how it behaves on the levels above, and the change reaches every item's copy. The period can only change while nothing is recorded for the number, no values, targets or projections.
 
 **Remove** asks you first. The number then leaves every item: its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. To undo it, choose **Bring back** under **Removed numbers**: every item gets its number again, with the values it had. You can't bring one back while the Hierarchy has 10 numbers or another number has its name. While a number is removed, no single item's copy of it can be deleted or brought back on its own.
 
@@ -59,7 +59,7 @@ For many cells at once, open **Hierarchies** and choose **Send values from a fil
 3. Read the preview. Each row says what it would do, or why not: the item or number is not known, the item takes no such number, you are not named to send it, the period is locked or not a period.
 4. Choose **Record**. Approval, locked periods and notes work as they do for any value.
 
-An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.
+Only Submitters send values, Owners and Admins included: to upload for a cell, first add yourself under **Who submits** on each such cell. An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.
 
 ## Choose which figure counts above
 
@@ -76,7 +76,7 @@ Where own figures count above, a person sees a sum only if they may see every fi
 
 ## Look at an item and what is below it
 
-On **Metrics**, choose **Hierarchies**, then an item. An Owner or Admin can also tap an item's name in the tree. Every item has a page with a link of its own, which you can keep or send to someone who may see it.
+On **Metrics**, choose **Hierarchies**, then an item. An Owner or Admin can also tap an item's name in the list of items on the Hierarchy. Every item has a page with a link of its own, which you can keep or send to someone who may see it.
 
 The page shows the item's figures, then one table with the items directly below it:
 
@@ -96,13 +96,13 @@ While figures are still missing, press the count, such as **231 of 250**. The li
 
 ## Read it from a program or an assistant
 
-An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr does the same with `list_hierarchies` and `get_hierarchy_item`.
+An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr over MCP does the same with `list_hierarchies` and `get_hierarchy_item`. These two lookups are there in MCP and the API only: Ask Ziffr in the app and in chat apps cannot look up Hierarchies yet.
 
 ## Ask a lead for their number
 
 The owner of an item with items below it is its lead. When their own figure of an added-up number is asked by a Workflow, the question says what is below, such as **DACH, March 2026: what is below adds up to €1.11m (3 of 3 in).** They answer as they answer any question, and only their answer is recorded. Ziffr never fills in the sum as their figure.
 
-- The question goes out when everything below is in, or on the Due Date at the latest, then with the count of what is still missing.
+- The question waits until everything below is in, on the Due Date at the latest, then with the count of what is still missing. It can only wait while Ziffr has another day to ask on, on or before the Due Date and while the same period is still being worked on. A daily number has none, and neither has an Asking Schedule with no further day until then, such as one that asks once a month: the lead is then asked at once, with the count of what is missing.
 - The sum is worked out for the person at the moment the message is sent, by email, Slack, Teams, Telegram or WhatsApp. Someone who may not see every figure in it is asked without it. The Outbox shows the question without the sum.
 - A question with a sum is sent by itself, not gathered with others into one message.
 - A WhatsApp message outside the 24-hour chat uses an approved template, which has no room for the sum.

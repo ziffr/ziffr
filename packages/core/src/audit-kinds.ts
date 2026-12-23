@@ -109,7 +109,7 @@ export const AUDIT_KINDS = {
   "content.deleted": "deleted a deck or deck template from Content",
   "metric.created": "created the Metric",
   "metrics.created_from_file": "made Metrics from a Metric File",
-  "hierarchy.created": "made a Hierarchy from a tree file",
+  "hierarchy.created": "made a Hierarchy from a file",
   "hierarchy.item_added": "added a Hierarchy Item",
   "hierarchy.item_moved": "moved a Hierarchy Item",
   "hierarchy.item_ended": "ended a Hierarchy Item",
