@@ -200,8 +200,9 @@ export async function workspaceAssistantsActAfterYes(actor: Pick<Actor, "workspa
 /** Switches "Assistants act after a yes" (spec 0134) for everyone's connections, for Owners and Admins, never a key; audited.
  * Refused while the switch is off. */
 export async function setAssistantsActAfterYes(actor: Actor, on: unknown): Promise<boolean> {
-  if (!AFTER_A_YES_OFFERED) throw new Forbidden("Assistants cannot act after a yes yet.");
   await assertManages(actor, "\u201cAssistants act after a yes\u201d setting");
+  // After the manage check, so the demo and a Member get their own refusal first.
+  if (!AFTER_A_YES_OFFERED) throw new Forbidden("Assistants cannot act after a yes yet.");
   if (typeof on !== "boolean") throw new Error("Switch it on or off.");
   const before = await assistantsActAfterYes(actor.workspaceId);
   if (before === on) return on;

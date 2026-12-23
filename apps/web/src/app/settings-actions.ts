@@ -149,7 +149,10 @@ export async function setQuickAdd(on: boolean) {
 /** Switches "Assistants act after a yes" (spec 0134) for the Workspace; the core allows Owners and Admins only. */
 export async function setAssistantsActAfterYes(on: boolean) {
   return attempt(async () => {
-    await workspace.setAssistantsActAfterYes(await currentActor(), on);
+    const actor = await currentActor();
+    // The demo's one sentence comes first: a visitor never meets the switch's words.
+    refuseInDemo(actor, "settings-actions:setAssistantsActAfterYes");
+    await workspace.setAssistantsActAfterYes(actor, on);
     revalidatePath("/settings/workspace");
   });
 }
