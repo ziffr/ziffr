@@ -125,8 +125,11 @@ function pickPeriods(metrics, o) {
 /** The run's report: one line for each Metric filed, late or skipped. Fails when the run neither sent nor skipped a Metric with a known reason. */
 function runReport(picked, sent) {
   const lines = [];
-  for (const j of picked.jobs) lines.push((j.mode === 'late' ? 'Late: ' : 'Filed: ') + j.metric + ' for ' + j.period + (j.note ? ' (' + j.note + ')' : ''));
+  // A job a source node could not fill is skipped with its reason (it names the metric and the period): it is listed as skipped only, never as filed.
+  const failed = (j) => picked.skipped.some((s) => s.metric === j.metric && (s.period === undefined || s.period === j.period));
+  const done = picked.jobs.filter((j) => !failed(j));
+  for (const j of done) lines.push((j.mode === 'late' ? 'Late: ' : 'Filed: ') + j.metric + ' for ' + j.period + (j.note ? ' (' + j.note + ')' : ''));
   for (const s of picked.skipped) lines.push('Skipped: ' + s.metric + ': ' + s.why);
   if (sent === 0 && picked.skipped.length === 0) throw new Error('This run sent nothing and skipped no Metric with a reason: the Feed lists no Metric, or the figures could not be read.');
-  return { sent, skipped: picked.skipped.length, late: picked.jobs.filter((j) => j.mode === 'late').length, lines, text: lines.join('\n') };
+  return { sent, skipped: picked.skipped.length, late: done.filter((j) => j.mode === 'late').length, lines, text: lines.join('\n') };
 }

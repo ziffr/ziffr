@@ -63,6 +63,8 @@ describe("TemplatesPanel", () => {
     expect(text).toContain("Next steps");
     expect(text).toContain("https://ziffr.example.org");
     expect(text).toContain("The run ends green.");
+    // The steps sit under the Download buttons, not above them, so they are on screen after a download (#3576).
+    expect(text.indexOf("Next steps")).toBeGreaterThan(text.indexOf("Download"));
     const link = [...document.body.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/connectors/coming-in/feeds");
     expect(link).toBeTruthy();
     expect(emailTemplateSteps).not.toHaveBeenCalled(); // nothing is mailed by a download

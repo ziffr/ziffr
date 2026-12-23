@@ -7,6 +7,7 @@
 //    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;
 //  - the key is made from the figures alone, so a retried run records nothing twice.
 // Only { metric, period, value, note } leaves: no other field of a row is read.
+@@REFUSAL@@
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const NUMBER = /^-?\d+(\.\d+)?$/;
@@ -15,6 +16,7 @@ const given = $input.first().json;
 const rows = Array.isArray(given.rows) ? given.rows : [];
 const skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];
 const overview = $('What is filled').first().json;
+checkFeedAnswer([overview]);
 const listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];
 if (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');
 const metricOf = new Map(listed.map((m) => [m.slug, m]));

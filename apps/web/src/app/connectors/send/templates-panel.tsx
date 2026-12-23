@@ -3,7 +3,7 @@
 // listing the ready n8n workflows and the Make blueprint, each with a Download button, plus the Zapier copy blocks (a switch picks the tool). The person picks the Metrics
 // and the Feed by name here; the download itself is the existing server action (the core checks who may and that the
 // Metrics are theirs to change). A new Feed Key made on the way is shown once, never written into the file. Owners and Admins only.
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -42,6 +42,9 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   const [done, setDone] = useState<(Made & { template: string; tool: Tool; metricIds: number[] }) | null>(null);
   const [pending, start] = useTransition();
   const [tool, setTool] = useState<Tool>("n8n");
+  // The Next steps sit under the Download buttons, and are brought into view when a download is done (they were off screen above the list).
+  const stepsRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { if (done) stepsRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); }, [done]);
   // A fast start: until the person ticks, the page's Metric (else the first one) is ticked.
   const first = metrics.find((m) => m.id === currentMetricId)?.id ?? metrics[0]?.id;
   const ids = ticked ?? (first === undefined ? [] : [first]);
@@ -75,7 +78,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             <fieldset className="space-y-1 text-sm">
               <legend className="mb-1 text-xs font-medium">Metrics</legend>
               {metrics.length === 0 && <p className="text-muted-foreground">You have no Metric yet to send values to. <Link href="/metrics/new" className={buttonVariants({ variant: "link", size: "sm" })}>Create one</Link>, then download.</p>}
-              <ul className="max-h-48 space-y-1 overflow-y-auto">
+              <ul className="space-y-1">
                 {metrics.map((m) => (
                   <li key={m.id}><label className="flex min-h-11 items-center gap-2"><Checkbox checked={ids.includes(m.id)} onCheckedChange={(v) => toggle(m.id, v === true)} /> <span className="min-w-0 break-words">{m.name}</span></label></li>
                 ))}
@@ -90,8 +93,22 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             </label>
             {!feed && <Input value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={120} placeholder="Name of the new Feed" aria-label="Name of the new Feed" className="h-11 text-base md:h-9 md:text-sm" />}
             <label className="flex min-h-11 items-start gap-2 text-sm"><Checkbox checked={makeKey} onCheckedChange={(v) => setMakeKey(v === true)} className="mt-0.5" /> Make a new Feed Key and show it once</label>
+            {tool !== "zapier" && (
+              <>
+            <ul className="divide-y divide-border">
+              {list.map((t) => (
+                <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
+                  <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending || blocker !== null} onClick={() => download(t.id)} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>
+                </li>
+              ))}
+            </ul>
+              {blocker && metrics.length > 0 && <p className="text-xs text-muted-foreground" role="status">{blocker} Then download.</p>}
+              </>
+            )}
+            {tool === "zapier" && <FillFromZapier metrics={chosen} feeds={feeds} />}
             {done && (
-              <div className="space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
+              <div ref={stepsRef} className="scroll-mt-2 space-y-2 rounded-[var(--radius-control)] bg-muted p-3 text-xs" aria-live="polite">
                 <p className="font-medium">Downloaded <code>{done.fileName}</code> for the Feed &ldquo;{done.feed.name}&rdquo;.</p>
                 <TemplateNextSteps next={done.next} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id }} />
                 {tool !== "make" && done.credential && (
@@ -110,20 +127,6 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
                 )}
               </div>
             )}
-            {tool !== "zapier" && (
-              <>
-            <ul className="divide-y divide-border">
-              {list.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1"><span className="font-medium">{t.label}</span><span className="block text-xs text-muted-foreground">{t.reads}</span></span>
-                  <Button size="sm" variant="outline" className="max-md:h-11" disabled={pending || blocker !== null} onClick={() => download(t.id)} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>
-                </li>
-              ))}
-            </ul>
-              {blocker && metrics.length > 0 && <p className="text-xs text-muted-foreground" role="status">{blocker} Then download.</p>}
-              </>
-            )}
-            {tool === "zapier" && <FillFromZapier metrics={chosen} feeds={feeds} />}
           </>
         )}
       </SheetContent>

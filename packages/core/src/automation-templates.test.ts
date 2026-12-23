@@ -859,6 +859,9 @@ describe("every Feed template meets the same contract", () => {
         const many = Array.from({ length: 502 }, (_, i) => ({ metric: `m-${i}`, value: i }));
         expect(((await runNode(wf, "Shape values", { items: [{ json: { rows: many } }], nodes: { "What is filled": [{ json: overview([]) }] } }))[0].json.items as Param[]).length).toBe(500);
       });
+      it("says a refused Feed Key was refused when the Feed's answer is Ziffr's error (#3574)", async () => {
+        await expect(runNode(wf, "Shape values", { items: [{ json: { rows: [{ metric: "ok", value: 1 }] } }], nodes: { "What is filled": [{ json: { error: { code: "unauthorized", message: "Send a valid Access Key." } } }] } })).rejects.toThrow(/^Ziffr refused the key: .*Check my setup/);
+      });
       it("is the shared part, word for word, in the node that shapes and sends", () => {
         const finish = (name: string) => String(load(name).nodes.find((n) => n.name === "Shape values")!.parameters.jsCode).replace(/const key = '[a-z0-9-]+-'/, "const key = 'SYSTEM-'");
         // The Attio template differs by two lines on purpose: it sends no Value Note, and it sends a past period again (a State Feed replaces what changed).
