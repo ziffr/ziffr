@@ -496,7 +496,7 @@ async function openOffer(r: Run): Promise<{ figure: number; value: number; words
   const figure = r.figures.findIndex((f) => f.prompt?.id === stored.prompt_id);
   const f = r.figures[figure];
   if (!f || f.closedWhy) return null;
-  const held = await offeredValue(r.d.workspace_id, stored, f.prompt!.period_start, f.metric!.submission_rule, r.context);
+  const held = await offeredValue(r.d.workspace_id, stored, f.prompt!.period_start, f.metric!.submission_rule, f.metric!.unit ?? "", r.context);
   return held ? { figure, ...held, stale: other(stored) } : null;
 }
 
@@ -520,7 +520,7 @@ async function report(r: Run): Promise<PromptReplyReport> {
       // Only a greeting or a signature (a bare "Sent from my iPhone"): the person wrote nothing of their own.
       const langs = r.context.languages ?? ["en"];
       if (r.from.source === "mail" && r.text.split("\n").every((l) => !l.trim() || isGreeting(l.trim(), langs) || isSignature(l.trim(), langs))) return noWords(r.d, r.from, r.mode.dry);
-      const result = await intake(r, r.figures[reading.figure], { text: r.text, unread: reading.reading });
+      const result = await intake(r, r.figures[reading.figure], { text: reading.logged ?? r.text, unread: reading.reading });
       // `invites`: the answer asks for a better reply, so the mail carries the same reply address; without it the person's
       // second try went to Ziffr's own sending address and nowhere.
       // A number Ziffr was not sure of is offered, so that "yes" records it. Only for a reply that is acted on, and only
@@ -548,7 +548,7 @@ async function report(r: Run): Promise<PromptReplyReport> {
       if (!r.mode.dry) await closeQuestions(r.d.workspace_id, r.d.id);
       return nothing("closed");
     }
-    case "nothing": return reading.yes ? nothing("empty", "Nothing was changed", "Nothing was changed: there is no open offer to say yes to.") : noWords(r.d, r.from, r.mode.dry);
+    case "nothing": return reading.yes ? { ...nothing("empty", "Nothing was changed", "Nothing was changed: there is no open offer to say yes to. To give a value, send the number alone."), invites: true } : noWords(r.d, r.from, r.mode.dry);
   }
 }
 

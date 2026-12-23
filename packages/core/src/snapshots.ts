@@ -55,6 +55,7 @@ import { demoCount, demoData } from "./demo-query";
 import type { DemoTextKind } from "./demo-text";
 import { demoKindOfWord, inDemoVisit, visitorOptionalText } from "./demo-visitor-words";
 import { cleanNoteText, NOTE_TEXT_MAX } from "./note-widget";
+import { withoutLineage } from "./lineage-strip";
 
 /** The words of a widget a Snapshot keeps editable: its title and a Finding's kicker, headline, subline, footnote
  * and source. Everything else about it is frozen. */
@@ -139,7 +140,7 @@ async function snapshotWidgets(actor: Actor, dashboardId: number): Promise<{ wid
   // Nothing in a free layout may load from another site when shown (spec 0009).
   // A widget of "all Metrics tagged X" is kept with the Metrics the person taking it sees now, and follows the Tag no more (spec 0038).
   // An "all Ratings I may see" Goals overview is left out: a copy can only hold the Ratings it carries, so it would show a partial count (spec 0124).
-  const widgets = (await recordedWidgets(actor, ((await openRows("widgets", ws, rows)) as Widget[]).map((w) => widgetWithoutOutside({ ...w, settings: settingsWithoutNamers(w.settings) })))).filter((w) => !readsAllRatings(w.template, w.settings) && !readsAllSeen(w.template, w.settings));
+  const widgets = (await recordedWidgets(actor, ((await openRows("widgets", ws, rows)) as Widget[]).map((w) => widgetWithoutOutside(withoutLineage({ ...w, settings: settingsWithoutNamers(w.settings) }))))).filter((w) => !readsAllRatings(w.template, w.settings) && !readsAllSeen(w.template, w.settings));
   return { widgets, metricIds: [...new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings)))] };
 }
 

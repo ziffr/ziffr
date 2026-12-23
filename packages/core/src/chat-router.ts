@@ -93,7 +93,7 @@ const WORKSPACE = /^\/?workspace(?:@\w{1,64})?(?:\s+([\s\S]*))?$/i;
 const STOP = /^\/?stop(?:@\w{1,64})?(?:\s+all)?[\s!.]*$/i;
 
 const SHAPES: [ChatShape, RegExp][] = [
-  ["home", /\b(?:how are we doing|how(?:'s| is) it going|how are things|how are we|how we (?:are )?doing|how we doing|wie wir stehen|wie l(?:ä|ae)uft(?:'s| es)?|wie geht(?:'s| es)|wie stehen wir|wie sieht es aus)\b/i],
+  ["home", /\b(?:how are we doing|how(?:'s| is) it going|how are things|how are we|how we (?:are )?(?:doing|going)|how we doing|how are we going|wie wir stehen|wie l(?:ä|ae)uft(?:'s| es)?|wie geht(?:'s| es)|wie stehen wir|wie sieht es aus)\b/i],
   ["my_week", /\b(?:what(?:'s| is) due|what do i (?:owe|have to)|what is open for me|was ist f(?:ä|ae)llig|was muss ich|was ist offen)\b/i],
   ["who_not_answered", /\bwho (?:has|have|hasn't|haven't)(?: not|n't)? (?:answered|replied|submitted|sent|responded)\b|\bwer hat (?:noch )?(?:nicht )?(?:geantwortet|geliefert|abgegeben|eingetragen)\b/i],
 ];
@@ -102,7 +102,7 @@ const ONE = /^(?:how(?:'s| is| are)|what(?:'s| is| are)|wie (?:ist|steht|sind)|w
 
 // A greeting in front of a request, to be taken off; and the whole request "how are we doing" in the word orders people use.
 const GREETING_FIRST = /^(?:hi|hello|hey|hallo|moin|good (?:morning|afternoon|evening)|guten (?:morgen|tag|abend))(?![\p{L}\p{Nd}])(?:[\s,]+(?:there|ziffr)(?![\p{L}\p{Nd}]))?[\s,!.:–-]*/iu;
-const HOME_WHOLE = /^(?:how (?:are we(?: doing)?|we are doing|we doing|are things|(?:is|'s) it going)|how's it going|wie (?:l(?:ä|ae)uft(?:'s| es)|stehen wir|wir stehen|sieht es aus))$/i;
+const HOME_WHOLE = /^(?:how (?:are we(?: doing| going)?|we are (?:doing|going)|we (?:doing|going)|are things|(?:is|'s) it going)|how's it going|wie (?:l(?:ä|ae)uft(?:'s| es)|stehen wir|wir stehen|sieht es aus))$/i;
 
 /** A request that only reads (what works, my Metrics, how are we doing) with a greeting in front, punctuation, or two of
  * them in one message ("which numbers I have? And what you can do?"). Every part must be such a request, and a message
