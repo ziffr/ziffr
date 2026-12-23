@@ -43,6 +43,7 @@ const KEEPS_AND_ASKS = [
   "ee/hierarchies/src/missing.ts", // only asks whether this period already has a value; calculates nothing
   "ee/hierarchies/src/sums.ts", // adds up, but never a Rating: a Rating number cannot be "added up" (numbers.ts refuses it); here it reads period starts
   "packages/core/src/forecast-values.ts", // only asks whether a period already has an actual value; calculates nothing
+  "packages/core/src/api-metric-workflow.ts", // only asks whether a period already has a value; calculates nothing
   "packages/core/src/practice-involve.ts", // only asks whether this period already has a value; calculates nothing
   "packages/core/src/practice-copy.ts", // keeps a value as recorded in a copied Value Note's "said of", Not applicable (-1) too, as the demo's seed does
   "ee/release-lists/src/release-lists.ts", "ee/release-lists/src/release-reminders.ts",
