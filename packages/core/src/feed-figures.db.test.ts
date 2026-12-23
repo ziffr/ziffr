@@ -85,13 +85,13 @@ describe("setting a Feed figure", () => {
     const theirs = await w.metric(adm, { sources: ["web_form", "api"] });
     await addFeedToMetric(w.actor(adm, "admin"), theirs.id, feedId);
     expect(await setFeedFigure(w.actor(adm, "admin"), theirs.id, feedId, "pipeline:owner=7654321")).toBe("pipeline:owner=7654321");
+    // A figure stored earlier is still read by the Feed.
+    expect(await figureOf(feed)).toContain("pipeline:owner=1234567");
     // A figure that names a question of a source (Google Forms) picks what is read: Owner or Admin only, plain `count` stays open.
     for (const q of ["avg:salary", "sum:salary", "share:health=yes", "count:salary"]) await expect(setFeedFigure(w.actor(ed, "member"), mine.id, feedId, q)).rejects.toThrow(Forbidden);
     expect(await setFeedFigure(w.actor(ed, "member"), mine.id, feedId, "count")).toBe("count");
     expect(await setFeedFigure(w.actor(adm, "admin"), theirs.id, feedId, "avg:satisfaction-score")).toBe("avg:satisfaction-score");
     expect(await setFeedFigure(w.actor(sara), m.id, feedId, "share:would-you-recommend-us=yes")).toBe("share:would-you-recommend-us=yes");
-    // A figure stored earlier is still read by the Feed.
-    expect(await figureOf(feed)).toContain("pipeline:owner=1234567");
   });
 
   it("needs the Feed to be a Submitter of the Metric, and a Feed of this Workspace", async () => {

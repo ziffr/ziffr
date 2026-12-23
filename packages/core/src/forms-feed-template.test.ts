@@ -39,7 +39,7 @@ async function go(metrics: Metric[], rows: Param[], o: Param = {}) {
   const out = await run("Figures", { ...base, "Pick periods": pick, "Read the form answers": sheet(rows) });
   return out.length === 0 ? null : (out[0].json as { rows: { metric: string; period: string; value: number; note?: string }[]; skipped: { metric: string; why: string }[]; none: string });
 }
-const month = (slug: string, figure: string, extra: Partial<Metric> = {}): Metric => ({ slug, period: "month", figure, ...extra });
+const month = (slug: string, figure: string | null, extra: Partial<Metric> = {}): Metric => ({ slug, period: "month", figure, ...extra });
 const value = (r: Awaited<ReturnType<typeof go>>, slug: string) => r!.rows.find((x) => x.metric === slug)?.value;
 
 // November 2026: five responses, as Google Forms keeps them (US timestamps). Row 4 skipped a question; one answer is written with "1,250".
