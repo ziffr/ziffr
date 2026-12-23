@@ -6,3 +6,4 @@ export * from "./sums";
 export * from "./tree";
 export * from "./tree-file";
 export * from "./table";
+export * from "./missing";
