@@ -32,7 +32,7 @@ export async function trialUsage(actor: Actor): Promise<TrialUsageRow[] | null> 
     trialPeople(actor.workspaceId),
     db().from("invitation_emails").select("sent_at").eq("workspace_id", actor.workspaceId).gt("sent_at", since).order("sent_at").limit(100),
     db().from("trial_spent").select("spent_at").eq("trial", trial).eq("kind", "invitation").gt("spent_at", since).order("spent_at").limit(100),
-    db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId),
+    db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).is("hierarchy_item_id", null),
   ]);
   const sent = [...((sends.data ?? []) as { sent_at: string }[]).map((s) => s.sent_at), ...((spent.data ?? []) as { spent_at: string }[]).map((s) => s.spent_at)]
     .map((at) => new Date(at).getTime()).sort((a, b) => a - b);

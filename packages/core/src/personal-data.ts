@@ -256,6 +256,9 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const seesHierarchies = sight?.role === "owner" || sight?.role === "admin";
   const items = await rows(budget, "Hierarchy Items", mine("hierarchy_items", "owner_id", "id, name, created_at"));
   const openItems = new Map((seesHierarchies ? await opened("hierarchy_items", ws, items) ?? [] : []).map((r) => [r.id, r]));
+  const itemAccess = await rows(budget, "Item Access", mine("hierarchy_access", "user_id", "id, created_at"));
+  const accessGiven = await rows(budget, "Item Access given", mine("hierarchy_access", "created_by", "id, created_at"));
+  const numbersMade = await rows(budget, "Hierarchy Numbers", mine("hierarchy_numbers", "created_by", "id, created_at"));
   const trees = await rows(budget, "Hierarchies", mine("hierarchies", "created_by", "id, name, created_at"));
   const openTrees = new Map((seesHierarchies ? await opened("hierarchies", ws, trees) ?? [] : []).map((r) => [r.id, r]));
 
@@ -327,6 +330,9 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
     askZiffrMemory: memoryRows.map((r) => (openMemory.has(r.id) ? { app: r.app, date: r.created_at, deletedAfter: r.delete_after, question: memoryQuestion(r.id) } : { app: r.app, date: r.created_at, hidden: true })),
     askZiffrCounts: askCounts.map((r) => ({ day: r.day, questions: r.questions, inputTokens: r.input_tokens, outputTokens: r.output_tokens, refusals: r.refusals })),
     hierarchyItemsYouOwn: items.map((i) => ({ ...(openItems.get(i.id)?.name ? { name: openItems.get(i.id)!.name } : {}), since: i.created_at })),
+    itemAccessYouHave: itemAccess.map((a) => ({ since: a.created_at })),
+    itemAccessYouGave: accessGiven.map((a) => ({ date: a.created_at })),
+    hierarchyNumbersYouAdded: numbersMade.map((n) => ({ made: n.created_at })),
     hierarchiesYouMade: trees.map((h) => ({ ...(openTrees.get(h.id)?.name ? { name: openTrees.get(h.id)!.name } : {}), made: h.created_at })),
     powerPointFiles: files.map((f) => ({ ...(openFiles.get(f.id)?.name ? { name: openFiles.get(f.id)!.name } : {}), uploaded: f.created_at, replaced: f.updated_at })),
     accessKeys: keys.map((k) => ({ ...(sight ? { name: k.name, may: ((k.scopes ?? []) as Scope[]).map((s) => SCOPE_LABEL[s] ?? s) } : {}), kind: k.kind, created: k.created_at, expires: k.expires_on, revoked: k.revoked_at, lastUsed: k.last_used_at })),

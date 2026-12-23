@@ -1,5 +1,6 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { cellValueHidden } from "./cell-sight";
 import { arrivalsNaming } from "./tell-arrivals";
 import { metricRow } from "./workspace-data";
 import { checkInSteps, scaleOf } from "./rating-scale";
@@ -446,12 +447,17 @@ export async function actionThread(actor: Actor, id: number) {
   // A Guest is shown no figure of a period waiting for approval or rejected (rule 3), except the one their own Self-check
   // asks them to confirm.
   const hideValues = actor.role === "guest" && !(action.purpose === "self_check" && action.assignee_id === actor.personId) && (await heldPeriods(ws, metric.id)).has(action.period_start);
-  const value = !hideValues && observation && observation.metric_id === metric.id ? observation : null;
+  // A Hierarchy cell (spec 0131): whoever does not see it gets neither the value this Action is about nor another's
+  // proposal; their own proposed figure stays.
+  const blindCell = !seesMetric && Boolean(metric.hierarchy_item_id);
+  const value = !hideValues && !blindCell && observation && observation.metric_id === metric.id ? observation : null;
   // Security: someone on the Action who does not see its Metric gets only these few fields of it, never its
   // description, settings or Workflow; the whole Metric, for the chart, only goes to a viewer who sees it.
   const named: ActionMetric = { id: metric.id, name: metric.name, slug: metric.slug, period: metric.period, owner_id: metric.owner_id, decimals: metric.decimals, unit: metric.unit, unit_position: metric.unit_position };
   const everyMessage = withoutKeptRows(await openRows("thread_messages", ws, messages));
-  const thread = hideValues || forecastApprovalThreads(actor.role, [opened]).size ? everyMessage.map((m) => ({ ...m, correction_value: null })) : everyMessage;
+  // Another's Correction to a blind reader: its words state figures too, so neither goes. A Guest is shown no figure of a held forecast's Approval either.
+  const noCorrections = hideValues || forecastApprovalThreads(actor.role, [opened]).size > 0;
+  const thread = everyMessage.map((m) => (blindCell && m.author_id !== actor.personId && m.correction_value !== null ? { ...m, body: "A correction was proposed.", correction_value: null } : noCorrections ? { ...m, correction_value: null } : m));
   // Security: what accepting a late addition does holds the period's total, so it is worked out for the Metric Owner alone.
   const late = actor.personId === metric.owner_id ? await lateForOwner(ws, metric, action, thread) : null;
   return { action, metric: named, about: null, chartMetric: seesMetric ? seenOnly(metrics, visible).find((m) => m.id === metric.id)! : null, seesMetric, observation: value, late, chart, messages: thread, deliveries: deliveries ?? [], externalLinks };
@@ -550,6 +556,8 @@ export async function submissionForm(code: string, demoVisit = false) {
   const period = periodStart(await workspaceToday(String(token.workspace_id)), metric.period, yearStart);
   const { data: existingRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", String(token.workspace_id)).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   const [existing] = await openRows("observations", String(token.workspace_id), (existingRows ?? []) as Record<string, unknown>[]);
+  // On a Hierarchy cell the link's holder is told only that a value is there, unless they sent it or see the number (spec 0131).
+  const currentHidden = typeof existing?.value === "number" && (await cellValueHidden(String(token.workspace_id), metric, token.submitter_id as string));
   const [person] = await openNames(String(token.workspace_id), [token.profiles as { id: string; name: string }]);
   // A Rating's form shows the Step answered before, to answer relative to it. Only the link holder's own answers count (never another Submitter's), a period whose
   // value is held back (waiting for Approval, locked) is left out, and a value that cannot be opened is no answer: the link holder never learns more than they sent.
@@ -566,7 +574,7 @@ export async function submissionForm(code: string, demoVisit = false) {
   // The page wears the Workspace's Theme (ticket #542): only its look (name, logo, colours, fonts) goes to the browser.
   const look = publicLook(String(token.workspace_id), await workspaceLook(String(token.workspace_id)));
   const asked = (await askedPeriods(String(token.workspace_id), metric, token as Token, period, yearStart)).map((start) => ({ start, label: periodLabel(start, metric.period, yearStart) }));
-  return { metric, person, period, yearStart, numberStyle, current: typeof existing?.value === "number" ? existing.value : null, asked, answeredOn: answered?.[0] ? String(answered[0].answered_source) : null, look, standingInFor, notes: noteFieldsOn(String(token.workspace_id)), steps: await checkInStepsOf(metric, String(token.workspace_id)), last };
+  return { metric, person, period, yearStart, numberStyle, current: typeof existing?.value === "number" && !currentHidden ? existing.value : null, currentHidden, asked, answeredOn: answered?.[0] ? String(answered[0].answered_source) : null, look, standingInFor, notes: noteFieldsOn(String(token.workspace_id)), steps: await checkInStepsOf(metric, String(token.workspace_id)), last };
 }
 
 /** The Steps a Rating's form link offers (Goal check-in), or null for a Number Metric and for a Rating whose plan has lapsed (it takes no new value then).

@@ -62,7 +62,7 @@ export async function packAfter(actor: Actor, installId: number): Promise<PackAf
     return !seenThings.has(one) && Boolean(seenThings.add(one));
   });
   const all = await getMetrics(ws);
-  const [seen, shares] = await Promise.all([visibleMetricIds(ws, actor.personId, all), getShares(ws)]);
+  const [seen, shares] = await Promise.all([visibleMetricIds(ws, actor.personId, all), getShares(ws, false, actor.personId)]);
   const byId = new Map(all.map((m) => [m.id, m]));
   const editor = new Set(shares.filter((s) => s.object_type === "metric" && s.user_id === actor.personId && s.role === "editor").map((s) => s.object_id));
   const entries = new Map(source.declarations.metrics.map((m) => [m.key, m]));

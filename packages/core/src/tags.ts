@@ -41,7 +41,7 @@ export async function mayTag(actor: Actor, metricId: number): Promise<boolean> {
   const { data: m } = await metricRow(actor.workspaceId, metricId);
   if (!m) return false;
   if (m.owner_id === actor.personId) return true;
-  return (await getShares(actor.workspaceId)).some((s) =>
+  return (await getShares(actor.workspaceId, false, actor.personId)).some((s) =>
     s.workspace_id === actor.workspaceId && s.object_type === "metric" && s.object_id === metricId && s.user_id === actor.personId && s.role === "editor");
 }
 

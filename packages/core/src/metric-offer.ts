@@ -81,7 +81,7 @@ async function creatorRole(actor: Actor): Promise<WorkspaceRoleName | null> {
   if (trialEnds) {
     if (trialEnds.getTime() <= Date.now()) return null;
     // Counted as the database counts for the trial: every Metric, archived ones too.
-    const [{ count, error: uncounted }, most] = await Promise.all([db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", ws), trialLimitsInEffect()]);
+    const [{ count, error: uncounted }, most] = await Promise.all([db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", ws).is("hierarchy_item_id", null), trialLimitsInEffect()]);
     if (uncounted) throw new Error("The Workspace's Metrics could not be counted.");
     if ((count ?? 0) >= most.metrics) return null;
   }

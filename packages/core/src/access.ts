@@ -3,6 +3,7 @@
 import { withoutAllowedRange } from "./outsider-cut";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
+import { cellsAmong, getItemShares } from "./hierarchy-access";
 import { checkViewDesignValue } from "./view-design";
 import { tokenValid } from "./tokens";
 import { widgetMetricIds } from "./widget-metrics";
@@ -59,8 +60,17 @@ export async function getRawShares(ws: string, strict = false): Promise<(Share &
   });
 }
 
-/** Shares per person: a share with a Group counts for each of its members (the stronger role wins). */
-export async function getShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
+/** Shares per person: a share with a Group counts for each of its members (the stronger role wins). Item Access on
+ * Hierarchy cells counts here as viewer Shares (hierarchy-access.ts). A caller that asks about one `person` says so:
+ * Item Access is then worked out for them alone, and the result holds no other person's Item Access. */
+export async function getShares(ws: string, strict = false, person?: string): Promise<(Share & { workspace_id: string })[]> {
+  const groups = getGroups(ws, strict);
+  const [raw, byItem, members] = await Promise.all([getRawShares(ws, strict), getItemShares(ws, strict, person === undefined ? undefined : { person, groups }), groups]);
+  return expandGroupShares(ws, [...raw, ...byItem], members);
+}
+
+/** `getShares` for a question about dashboards and decks only: Item Access gives neither, so it is not worked out. */
+export async function getBoardShares(ws: string, strict = false): Promise<(Share & { workspace_id: string })[]> {
   const [raw, groups] = await Promise.all([getRawShares(ws, strict), getGroups(ws, strict)]);
   return expandGroupShares(ws, raw, groups);
 }
@@ -100,14 +110,19 @@ export const namesForecastFigure = (question: string | null): boolean => Boolean
 export const forecastApprovalThreads = (role: string | undefined, actions: readonly Pick<Action, "id" | "purpose" | "question">[]): Set<number> =>
   new Set(role === "guest" ? actions.filter((a) => a.purpose === "approval" && namesForecastFigure(a.question)).map((a) => a.id) : []);
 
-/** A Guest is shown no figure of a period waiting for approval or rejected (spec 0107). Ziffr's own question of an
- * Approval or Self-check states one, so it is said without it (a forecast's Approval always); a Guest's own Self-check keeps it, since they are asked to
- * confirm that value. Anyone else gets the list unchanged. */
+/** Ziffr's own question of an Approval or Self-check states a figure, so it is said without it to whoever may not have it:
+ * a Guest while the period waits for approval or is rejected (spec 0107; their own Self-check keeps it, since they are
+ * asked to confirm that value; a held forecast's Approval always), and anyone who does not see the Hierarchy cell it is about (spec 0131). */
 export async function withoutHeldFigures<T extends Pick<Action, "metric_id" | "period_start" | "purpose" | "question" | "assignee_id">>(ws: string, viewer: string, role: string | undefined, actions: T[]): Promise<T[]> {
-  if (role !== "guest") return actions;
-  const stated = (a: T) => a.metric_id !== null && (a.purpose === "approval" || (a.purpose === "self_check" && a.assignee_id !== viewer));
-  const held = new Map(await Promise.all([...new Set(actions.filter(stated).map((a) => a.metric_id!))].map(async (id) => [id, await heldPeriods(ws, id)] as const)));
-  return actions.map((a) => (stated(a) && (held.get(a.metric_id!)!.has(a.period_start) || namesForecastFigure(a.question)) ? { ...a, question: a.purpose === "approval" ? "A value to approve." : "A value to check." } : a));
+  const decides = (a: T) => a.metric_id !== null && (a.purpose === "approval" || a.purpose === "self_check");
+  const ids = [...new Set(actions.filter(decides).map((a) => a.metric_id!))];
+  if (!ids.length) return actions;
+  const cells = (await getOrdinaryMetrics(ws, { ids })).filter((m) => m.hierarchy_item_id);
+  const seen = cells.length ? await visibleMetricIds(ws, viewer, cells) : new Set<number>();
+  const blind = new Set(cells.filter((m) => !seen.has(m.id)).map((m) => m.id));
+  const guestStated = (a: T) => role === "guest" && decides(a) && (a.purpose === "approval" || a.assignee_id !== viewer);
+  const held = new Map(await Promise.all([...new Set(actions.filter(guestStated).map((a) => a.metric_id!))].map(async (id) => [id, await heldPeriods(ws, id)] as const)));
+  return actions.map((a) => (decides(a) && (blind.has(a.metric_id!) || (guestStated(a) && (held.get(a.metric_id!)!.has(a.period_start) || namesForecastFigure(a.question)))) ? { ...a, question: a.purpose === "approval" ? "A value to approve." : "A value to check." } : a));
 }
 
 /** The Actions this viewer may read. */
@@ -132,7 +147,7 @@ export async function visibleDashboards(ws: string, viewer: string, shares?: Exp
   // Read page by page: above 1,000 dashboards a dropped row would hide one the viewer sees. `strict`: a failed page throws.
   const [dashboards, all] = await Promise.all([
     allRows<Dashboard & { workspace_id: string }>((from, to) => { const q = db().from("dashboards").select("*").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
-    shares ?? getShares(ws, strict),
+    shares ?? getBoardShares(ws, strict),
   ]);
   const roles = objectRoles(ws, viewer, "dashboard", dashboards, all);
   // Only the introductions of dashboards the viewer sees are opened (they are sealed with the Workspace Key, spec 0028).
@@ -149,7 +164,7 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
   // updated_at would move a deck between pages), then newest first in memory; `strict`: a failed page throws.
   const [decks, all] = await Promise.all([
     allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; }),
-    shares ?? getShares(ws, strict),
+    shares ?? getBoardShares(ws, strict),
   ]);
   const roles = objectRoles(ws, viewer, "deck", decks, all);
   // Newest first; the id breaks a tie so the order is the same on every read.
@@ -187,7 +202,7 @@ export async function visibleSight(ws: string, viewer: string, metrics: Metric[]
 
 async function sightRead(ws: string, viewer: string, metrics: Metric[], strict: boolean): Promise<{ seen: Set<number>; dashboards: DashboardAccess[]; decks: DeckAccess[] }> {
   // Shares are read, and Groups expanded, once for the Metrics, dashboards and decks alike.
-  const [tokens, shares] = await Promise.all([tokenFacts(ws, strict), getShares(ws, strict)]);
+  const [tokens, shares] = await Promise.all([tokenFacts(ws, strict), getShares(ws, strict, viewer)]);
   const [dashboards, decks] = await Promise.all([visibleDashboards(ws, viewer, shares, strict), visibleDecks(ws, viewer, shares, strict)]);
   // Owned and shared alike: an owner sees every Metric on their own dashboard or deck (#2949).
   const sharedDash = dashboards.map((d) => d.id);
@@ -547,7 +562,8 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
   const table = type === "metric" ? "metrics" : type === "deck" ? "decks" : "dashboards";
   const { data: obj } = await db().from(table).select("owner_id").eq("workspace_id", ws).eq("id", id).maybeSingle();
   if (!obj) return null;
-  const [people, groups, raw, tokens] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), tokenFacts(ws)]);
+  const [people, groups, stored, byItem, tokens] = await Promise.all([peopleIn(ws), getGroups(ws), getRawShares(ws), type === "metric" ? getItemShares(ws, false, { metricId: id }) : [], tokenFacts(ws)]);
+  const raw = [...stored, ...byItem];
   const how = new Map<string, string[]>(people.map((p) => [p.id, []]));
   const add = (person: string, why: string) => how.get(person)?.push(why);
   add(obj.owner_id, "owner");
@@ -560,7 +576,8 @@ export async function audience(ws: string, type: ObjectType, id: number, viewer:
       for (const u of g?.members ?? []) add(u, `${roleWord(s.role)} through ${g!.name}`);
     }
   }
-  if (type === "metric") {
+  // A Token, a dashboard or a deck gives no sight of a Hierarchy cell (visibility.ts), so none of them is named for one.
+  if (type === "metric" && !(await cellsAmong(ws, [id])).has(id)) {
     for (const t of tokens ?? []) if (t.metric_id === id && tokenValid(t, tokens ?? [])) add(t.submitter_id, t.stands_in_for ? "stand-in" : "submits values");
     // Dashboards and decks that show it, and whoever they are shared with.
     // Page by page in id order: a plain read stops at 1,000 rows, and a missing row would make a person look as if they had less access.

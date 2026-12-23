@@ -357,7 +357,10 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4H1` | This Hierarchy changed meanwhile |
 | `ZF4H2` | Too many Hierarchies |
 | `ZF4H3` | Too many items |
-| `ZF4H4` | Too many places |
+| `ZF4H4` | No such Hierarchy; Too many places |
+| `ZF4H5` | A Hierarchy takes at most 10 numbers |
+| `ZF4H6` | A number of a Hierarchy is shared only through the Hierarchy |
+| `ZF4H7` | A formula cannot read a number of a Hierarchy |
 | `ZF4P0` | practice_mark_is_fixed |
 | `ZF4P1` | practice_sends_nothing |
 | `ZF4P2` | practice_refused:; practice_refused:memberships; practice_refused:practice_replies; practice_refused:practice_ways; practice_refused:profiles |

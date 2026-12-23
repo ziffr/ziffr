@@ -1,6 +1,7 @@
 // Creating Metrics and uploading their Target Series and Projections (GLOSSARY: Metric, Token, Target Series,
 // Projection). Every function takes the Actor first and works only inside the actor's Workspace.
 import { deleteForecasts } from "./forecast-values";
+import { REMOVED_NUMBER_CELL, cellsOfRemovedNumbers } from "./archived-metrics";
 import { personBlockedIn } from "./user-block";
 import { track } from "./analytics";
 import { closeForSystem } from "./system-closes";
@@ -350,6 +351,7 @@ export async function deleteMetric(actor: Actor, metricId: number, confirmName: 
   const m = await openOne("metrics", ws, (await db().from("metrics").select("id, slug, name, owner_id, total_opened_at").eq("id", metricId).eq("workspace_id", ws).maybeSingle()).data);
   if (!m || m.owner_id !== actor.personId) throw new Forbidden("Only the Metric's owner deletes it.");
   if (String(confirmName ?? "").trim() !== m.name) throw new MetricKept("Type the Metric's name to delete it.");
+  if ((await cellsOfRemovedNumbers(ws, [metricId])).size) throw new MetricKept(REMOVED_NUMBER_CELL);
   const today = new Date().toISOString().slice(0, 10);
   const [{ data: derived }, { data: widgets }, { data: decks }, { data: links }] = await Promise.all([
     db().from("metrics").select("id, name, formula").eq("workspace_id", ws).not("formula", "is", null),
@@ -475,7 +477,7 @@ export async function editableMetric(actor: Actor, metricId: number, what = "it"
   const m = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
   if (!m) throw new Forbidden();
   if (m.owner_id === actor.personId) return m;
-  const editor = actor.role !== "guest" && (await getShares(actor.workspaceId)).some((s) =>
+  const editor = actor.role !== "guest" && (await getShares(actor.workspaceId, false, actor.personId)).some((s) =>
     s.workspace_id === actor.workspaceId && s.object_type === "metric" && s.object_id === metricId && s.user_id === actor.personId && s.role === "editor");
   if (!editor) throw new Forbidden(`Only the Metric's owner and its Editors change ${what}.`);
   return m;

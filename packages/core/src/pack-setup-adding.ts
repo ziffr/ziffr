@@ -51,7 +51,7 @@ export async function addingTo(actor: Actor, installId: number, repeat: string, 
   const given = new Map<string, Metric>();
   // The latest one still there wins.
   for (const t of record.made) if (t.kind === "metric" && t.line === null && active.has(t.id) && seen.has(t.id)) given.set(t.key, active.get(t.id)!);
-  const edits = new Set((await getShares(actor.workspaceId)).filter((s) => s.object_type === "metric" && s.user_id === actor.personId && s.role === "editor").map((s) => s.object_id));
+  const edits = new Set((await getShares(actor.workspaceId, false, actor.personId)).filter((s) => s.object_type === "metric" && s.user_id === actor.personId && s.role === "editor").map((s) => s.object_id));
   const mayCompute = new Set([...given].filter(([, m]) => m.owner_id === actor.personId || edits.has(m.id)).map(([k]) => k));
   return { repeat, taken: record.lines, given, mayCompute, edits, made: record.made, active, seen };
 }

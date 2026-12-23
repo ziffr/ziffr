@@ -6,7 +6,7 @@
 // only among the items the actor may already see, so it says nothing of a parent or part they may not see.
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
-import { getShares } from "./access";
+import { getBoardShares } from "./access";
 import { objectRoles } from "./visibility";
 import { openRows } from "./sealed-columns";
 import { TEMPLATES } from "./widget-templates";
@@ -117,7 +117,7 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
     return d;
   };
   const [shares, dashRows, deckRows] = await Promise.all([
-    getShares(ws),
+    getBoardShares(ws),
     db().from("dashboards").select("id, name, owner_id, kind, created_at, workspace_id").eq("workspace_id", ws).order("id").limit(READ_MAX),
     db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").limit(READ_MAX),
   ]);

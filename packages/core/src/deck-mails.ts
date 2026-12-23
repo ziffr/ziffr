@@ -21,6 +21,7 @@ import { db } from "./db";
 import { DECK_PDF_NOT_AVAILABLE, deckPdf, deckPdfAvailable, DeckPdfBusy, DeckPdfFailed } from "./deck-pdf";
 import { readDeck, type ReadDeck } from "./deck-read";
 import { refuseInDemo } from "./demo";
+import { cellsAmong } from "./hierarchy-access";
 import { hostedByCloud } from "./installation-days";
 import { linkTo } from "./deliveries";
 import { MADE_DECKS_ON } from "./made-decks-on";
@@ -195,6 +196,12 @@ async function deckSender(): Promise<{ from?: string; sesConfigurationSet?: stri
   return { ...(from ? { from } : {}), ...(SES_CONFIGURATION_SET.test(set) ? { sesConfigurationSet: set } : {}) };
 }
 
+// A Hierarchy cell is shared only through its Hierarchy (spec 0131): no file holding one is mailed, to anyone.
+async function assertNoCells(workspaceId: string, read: ReadDeck): Promise<void> {
+  const ids = [read.data, ...Object.values(read.kept ?? {}).map((k) => k.data)].flatMap((d) => d.metrics.map((m) => m.id));
+  if ((await cellsAmong(workspaceId, ids)).size) throw new Refused("This deck shows a number of a Hierarchy, which is not sent by mail.");
+}
+
 /** Writes a Deck Mail for a key's creator to send. Nothing is mailed. `deck` is a deck the person may open and Ziffr made. */
 export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; format?: unknown; email: unknown }): Promise<{ id: number; url: string; deck: { id: number; name: string }; format: DeckMailFormat; recipient: string; approved: boolean; expiresAt: string }> {
   assertKeySendsDecks(actor);
@@ -209,6 +216,7 @@ export async function prepareDeckMail(actor: KeyActor, input: { deck: unknown; f
   if (!PRINTABLE_ASCII.test(given) || !isAddress(email)) throw new Refused("Enter one valid email address, in plain letters, digits and signs, with no spaces or hidden characters.");
   await deckSender();
   const read = await readDeck(person, Number(input.deck), { forFile: true });
+  await assertNoCells(person.workspaceId, read);
   const expiresAt = new Date(Date.now() + DECK_MAIL_HOURS * 3_600_000).toISOString();
   const { data: made, error } = await db().from("deck_mails").insert({ workspace_id: actor.workspaceId, sender_id: actor.personId, access_key_id: Number(actor.key.id), deck_id: read.deck.id, format, recipient_email: email, recipient_key: mailboxKey(email), expires_at: expiresAt }).select("id").single();
   if (error?.code === "ZFD01") throw new Refused("Ten Deck Mails of yours wait already. Send or decline some in Ziffr first.");
@@ -286,6 +294,7 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
   const sender = await deckSender();
   // Read for this person, now: a deck they may no longer open, or a slide with a Metric they no longer see, stays behind.
   const read = await readDeck(person, row.deck_id, { forFile: true });
+  await assertNoCells(person.workspaceId, read);
   const today = await workspaceToday(person.workspaceId);
   const { data: claimed, error } = await db().rpc("claim_deck_mail", { p_id: row.id, p_workspace: person.workspaceId, p_person: person.personId, p_access_key: accessKeyId, p_per_person: DECK_MAILS_PER_PERSON, p_per_workspace: DECK_MAILS_PER_WORKSPACE, p_per_address: DECK_MAILS_PER_ADDRESS });
   if (error) throw new Error("The Deck Mail could not be sent. Try again in a moment.");

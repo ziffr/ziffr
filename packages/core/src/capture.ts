@@ -16,6 +16,7 @@
 // Security: the message and the pick are untrusted. The message's length is bounded before anything reads it, the
 // values in it are counted before any is recorded, and neither is ever part of a query.
 import { latestPeriodTaken } from "./forecasts";
+import { cellValueHidden } from "./cell-sight";
 import { parseISO } from "date-fns";
 import { visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
@@ -275,6 +276,8 @@ export async function captureHeld(actor: Actor, input: CaptureInput, effects: Su
       if (waiting) return ask("last_missing", [waiting, current]);
     }
     const period = fit.period ?? chosen ?? current;
+    // A cell's number is not said to whoever only may send it.
+    const unseen = await cellValueHidden(ws, metric, actor.personId);
 
     const { result, standIn, recorded } = await submitCaptured({
       source,
@@ -286,7 +289,7 @@ export async function captureHeld(actor: Actor, input: CaptureInput, effects: Su
       period,
       workspaceId: ws,
     }, metric.id, effects, actor.personId);
-    const mayRead = reads && !standIn;
+    const mayRead = reads && !standIn && !unseen;
     const about = { metric: named(metric), period: labelled(metric, period), value: fit.value };
     if (result.outcome === "proposed_locked")
       return { kind: "proposed", ...about, detail: mayRead ? result.detail : "The period is locked; the value went to the Metric’s owner as a proposed correction." };
