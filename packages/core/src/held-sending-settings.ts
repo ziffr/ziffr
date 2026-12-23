@@ -110,7 +110,7 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
   const made_ = [...made.values()].reduce((a, b) => a + b, 0);
   const of = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
   return [
-    `New email and chat messages (requests, reminders, approvals, Alerts) to all ${everyone.length} Members and to Contacts.`,
+    `New email and chat messages (requests, reminders, approvals, Alerts) to ${everyone.length === 1 ? "the one Member" : `all ${everyone.length} Members`} and to Contacts.`,
     ...of(webhooks, "Webhook sends again to another system.", "Webhooks send again to other systems."),
     ...of(exports, "scheduled export sends its files to storage again.", "scheduled exports send their files to storage again."),
     ...of(viewLinks, "View Link opens again for anyone who has it.", "View Links open again for anyone who has them."),
