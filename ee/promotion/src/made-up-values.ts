@@ -10,8 +10,11 @@ import { holdOf } from "@ziffr/core/held-sending";
 import { assertHoldOwner } from "@ziffr/core/held-sending-settings";
 import { seenMetrics } from "@ziffr/core/pack-export";
 import { periodStart, shiftPeriod } from "@ziffr/core/periods";
+import { written } from "@ziffr/core/record-value";
+import { reserveIds } from "@ziffr/core/sealed-columns";
 import type { Metric } from "@ziffr/core/types";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
+import { workspaceCipher } from "@ziffr/core/workspace-keys";
 
 /** How many periods back are filled. */
 export const MADE_UP_PERIODS = 12;
@@ -51,7 +54,15 @@ export async function fillMadeUpValues(actor: Actor, metricIds: unknown, now = n
       value = Math.min(99, Math.max(10, value + randomInt(-6, 9)));
       return { metric_id: metric.id, period_start, value, submitter_id: actor.personId, source: "web_form", made_up: true };
     });
-    if (rows.length) await db().from("observations").insert(rows).throwOnError();
+    if (rows.length) {
+      // Sealed as any value taken in is (replace-value.ts).
+      const cipher = await workspaceCipher(actor.workspaceId);
+      const ids = await reserveIds("observations", rows.length);
+      await db().from("observations").insert(rows.map((r, i) => {
+        const sealed = written(cipher, "observations", ids[i]!, r.value);
+        return { ...r, id: ids[i]!, value: sealed.value, value_sealed: sealed.value_sealed };
+      })).throwOnError();
+    }
     made += rows.length;
   }
   if (made) await audit(actor, { kind: "workspace.made_up_filled", object: { type: "workspace", id: actor.workspaceId }, details: { values: made, metrics: chosen.length } });

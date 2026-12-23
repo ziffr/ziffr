@@ -96,8 +96,9 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
     if (error) throw new Error("What would be sent could not be read.");
     return n ?? 0;
   };
-  const [everyone, webhooks, exports, viewLinks, calendars, sheets, lists, made, offers] = await Promise.all([
+  const [everyone, invitations, webhooks, exports, viewLinks, calendars, sheets, lists, made, offers] = await Promise.all([
     members(actor),
+    count("invitations", (q) => q.is("revoked_at", null).is("accepted_at", null).is("held_at", null).gt("expires_at", new Date().toISOString())),
     count("webhooks", (q) => q.is("disabled_at", null)),
     count("export_destinations"),
     count("view_links", (q) => q.is("revoked_at", null).gte("expires_at", today)),
@@ -111,6 +112,7 @@ export async function wouldBeSent(actor: Actor): Promise<string[]> {
   const of = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
   return [
     `New email and chat messages (requests, reminders, approvals, Alerts) to ${everyone.length === 1 ? "the one Member" : `all ${everyone.length} Members`} and to Contacts.`,
+    ...of(invitations, "open invitation can be accepted again.", "open invitations can be accepted again."),
     ...of(webhooks, "Webhook sends again to another system.", "Webhooks send again to other systems."),
     ...of(exports, "scheduled export sends its files to storage again.", "scheduled exports send their files to storage again."),
     ...of(viewLinks, "View Link opens again for anyone who has it.", "View Links open again for anyone who has them."),
