@@ -358,6 +358,20 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   }
   (f.schedules ?? []).forEach((s, i) => (s.metrics ?? []).forEach((r, k) => metric(r, `schedules[${i}].metrics[${k}]`)));
 
+  await limitsOf(actor, f, out, plan, { newMetrics, contacts, invitations, members, ends });
+
+  permissions(actorIn, f, out);
+  rounds(f, source, out);
+  leftForYou(f, source, out);
+  return done();
+}
+
+/** The limits a set-up would hit, and the guided set-up's own problems once the room is counted for what is really new. */
+async function limitsOf(
+  actor: Actor, f: SetupFile, out: Check, plan: StartPlan | null,
+  { newMetrics, contacts, invitations, members, ends }: { newMetrics: number; contacts: number; invitations: number; members: number; ends: Awaited<ReturnType<typeof trialEndsAt>> },
+): Promise<void> {
+  const ws = actor.workspaceId;
   // ---- The guided set-up's problems, once the room is counted for what is really new ----
   const room = newMetrics ? await roomFor(actor, newMetrics) : null;
   const kitRoom = plan?.metrics.length ? await roomFor(actor, plan.metrics.length) : null;
@@ -382,11 +396,6 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   }
   const perPerson = await sendingLimit("valuesPerPerson");
   if (out.counts.history > perPerson) out.limits.push({ path: "history", message: `A person records at most ${perPerson} values a day; this file has ${out.counts.history}.` });
-
-  permissions(actorIn, f, out);
-  rounds(f, source, out);
-  leftForYou(f, source, out);
-  return done();
 }
 
 /** The scopes an assistant could be given that parts of the file need and this key lacks. */
