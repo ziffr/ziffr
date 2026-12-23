@@ -11,6 +11,7 @@ import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { setActionStatus } from "./questions";
 import { openRows } from "./sealed-columns";
 import { finishTask, postReply } from "./threads";
+import { makeCell } from "./test/db-cells";
 import { opened, workspace } from "./test/db-fixtures";
 import { approve, claimTask, closePeriod, confirmSelfCheck, correctSelfCheck, getState, onValue, setLock } from "./workflow-engine";
 import { confirmOwnValue, saveWorkflow, setMetricWorkflow } from "./workflows";
@@ -56,6 +57,24 @@ async function alone(nobodyElse?: NobodyElse, opts: { values?: "every" | "unusua
 }
 
 describe("the Self-check", () => {
+  it("is decided by no one who has stopped seeing the Hierarchy cell it is about (spec 0131)", async () => {
+    const { w, sara, m } = await alone("self-check");
+    await w.value(m.id, thisMonth(), 100, sara);
+    await onValue(m.id, thisMonth(), sara);
+    const check = await openCheck(m.id);
+    // The Metric becomes a cell of someone else's, and she holds no Item Access on it.
+    const other = await w.person("owner");
+    await db().from("metrics").update({ owner_id: other }).eq("id", m.id);
+    await makeCell(w.id, m.id);
+    // As a Workspace Owner she would still see every number.
+    await w.setRole(sara, "member");
+    await expect(confirmSelfCheck(w.id, check.id, sara)).rejects.toThrow(/do not see this number any more/);
+    await expect(correctSelfCheck(w.id, check.id, sara, 90)).rejects.toThrow(/do not see this number any more/);
+    expect((await openCheck(m.id)).id).toBe(check.id);
+    expect(await getState(m.id, thisMonth())).toMatchObject({ state: "approval", approval_action_id: check.id });
+    expect(await thread(check.id)).toEqual([]);
+  });
+
   it("is what a step stored without the choice does: a task for the submitter, never an Approval", async () => {
     const { w, sara, m } = await alone();
     await w.value(m.id, thisMonth(), 100, sara);
