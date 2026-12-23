@@ -1278,6 +1278,10 @@ _Avoid_: Public link, guest access, embed
 A sharing an assistant or program only prepares, which waits in the person's Actions for 7 days until they confirm it in Ziffr with their own sign-in. It names a dashboard the person owns (or one of its shown Snapshots) and either a View Link to an email address with an end date and an optional message, or a Share to a Member or a Group. It shows what the recipient would see, with the address and message in plain words. Only on confirming does Ziffr make the View Link or give the Share, and email the link and message to the address; declining or letting it run out shares and sends nothing. Never confirmed through an assistant's token, and never for people or Approvals. Not a Share, which already gives access, nor a Correction, which proposes a value.
 _Avoid_: Draft share, pending share
 
+**Set-up File**:
+Proposed (spec 0135). One document that says everything about setting up a Workspace: a Starter Kit for its structure, and what a Starter Kit cannot hold, such as people by address, Groups, past values and Shares. An assistant or program writes it, Ziffr checks it, and nothing in it happens until the person confirms.
+_Avoid_: Set-up plan, setup script, import file
+
 **Deck Mail**:
 One Deck Ziffr made, mailed by Ziffr as a file (PowerPoint or PDF, chosen when it is prepared) to one address, with fixed words, the sending person's name and their address for replies. An assistant or program only prepares it, with the permission "Send decks" (never for a Guest); nothing is sent until the person presses Send in Ziffr with their own sign-in, or, for an Approved Address, the assistant sends it after their spoken yes. Bound to its deck, format, address and person, it is sent at most once and only within 24 hours, holds what that person may see at the moment of sending, and afterwards Ziffr tells them what went to whom. Not a Delivery, which Ziffr sends to a person about a Metric, and not a Share, which gives access.
 _Avoid_: Deck email, emailed share, send-out
