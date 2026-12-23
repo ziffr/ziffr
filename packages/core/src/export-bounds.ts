@@ -16,7 +16,8 @@ export class TooMuch extends Error {
 
 const CHUNK = 100;
 
-async function count(table: "observations" | "breakdown_rows", ids: number[]): Promise<number> {
+/** How many recorded values or Breakdown rows these Metrics hold, counted by the database. */
+export async function count(table: "observations" | "breakdown_rows", ids: number[]): Promise<number> {
   // A Breakdown row knows its value, not its Metric.
   const [columns, metric] = table === "observations" ? ["id", "metric_id"] : ["id, observations!inner(metric_id)", "observations.metric_id"];
   let sum = 0;

@@ -1,0 +1,98 @@
+// What the screens of Scheduled Exports need before one is saved (GLOSSARY: Scheduled Export; spec 0132, ticket #3520): what can
+// be chosen, about how large a run would be, and whether files may be sent to storage on this Installation.
+// SECURITY: Owners and Admins only, checked first. Only Metrics every Member sees and Offered Metrics whose Offer reaches beyond
+// members are named or counted, the same rule an Export Run applies; anything else is a number without a name. No value is read.
+import { offersAreOn } from "./accepts-offers";
+import type { Actor } from "./actor";
+import { db } from "./db";
+import { count } from "./export-bounds";
+import { EXPORT_VALUE_ROWS } from "./metric-values-export";
+import { MAX_OFFERED_METRICS, readOfferedMetrics } from "./offered-metrics";
+import { assertMayLeave } from "./practice";
+import { assertManagesExports, METRICS_PER_EXPORT, seenByEveryMember } from "./scheduled-exports";
+import { EXPORT_MAX_MB, exportNumber, exportPushAllowed } from "./scheduled-export-settings";
+import { settingsInEffect } from "./settings-in-effect";
+import { readLinks } from "./tag-rows";
+import { visibleTags } from "./tag-sight";
+import type { Metric } from "./types";
+import { getMetrics, withInputs } from "./workspace-data";
+
+/** What an Owner or Admin can put into a Scheduled Export. */
+export type ExportChoices = {
+  metrics: { id: number; name: string; from: string | null }[];
+  tags: { id: string; name: string }[];
+};
+
+/** About how large one run of this choice would be. */
+export type ExportEstimate = { metrics: number; leftOut: number; rows: number; bytes: number; maxMb: number; tooMuch: boolean };
+
+/** Rough bytes of one `values` line, one `metrics` line and the manifest. */
+const BYTES = { csv: 80, json: 170, metric: 150, manifest: 800 };
+
+async function offeredChoices(actor: Actor, only?: number[]): Promise<Map<number, { name: string; from: string }>> {
+  const out = new Map<number, { name: string; from: string }>();
+  if (!(await offersAreOn())) return out;
+  const offers = await db().from("offers").select("metric_id").eq("target_workspace_id", actor.workspaceId).is("withdrawn_at", null).order("created_at", { ascending: false }).limit(MAX_OFFERED_METRICS);
+  if (offers.error) throw new Error("Offered Metrics could not be read. Try again in a moment.");
+  const ids = [...new Set((offers.data ?? []).map((o) => o.metric_id as number))].filter((id) => !only || only.includes(id));
+  const read = ids.length ? await readOfferedMetrics(actor, ids, "beyond") : {};
+  for (const id of ids) {
+    const o = read[id];
+    if (o) out.set(id, { name: o.name, from: o.source_workspace_name });
+  }
+  return out;
+}
+
+/** The Metrics and Tags a Scheduled Export can choose, each by name. */
+export async function exportChoices(actor: Actor): Promise<ExportChoices> {
+  assertManagesExports(actor);
+  const own = await getMetrics(actor.workspaceId);
+  const seen = await seenByEveryMember(actor.workspaceId, own);
+  const offered = await offeredChoices(actor);
+  // Only Tags the person sees through a Metric, so a name never tells that a private Metric exists.
+  const tags = await visibleTags(actor);
+  return {
+    metrics: [
+      ...own.filter((m) => seen.has(m.id)).map((m) => ({ id: m.id, name: m.name, from: null })),
+      ...[...offered].map(([id, o]) => ({ id, name: o.name, from: o.from })),
+    ].sort((a, b) => (a.from ?? "").localeCompare(b.from ?? "") || a.name.localeCompare(b.name)),
+    tags: tags.map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/** About how many Metrics, lines and bytes a run of this choice would hold, from counts alone. Input is untrusted: anything
+ * that is not an id of the right shape is ignored. */
+export async function estimateExport(actor: Actor, input: { metricIds?: unknown; tagIds?: unknown; format?: unknown }): Promise<ExportEstimate> {
+  assertManagesExports(actor);
+  const ws = actor.workspaceId;
+  const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, METRICS_PER_EXPORT) : []);
+  const ids = new Set(list(input?.metricIds).filter((v): v is number => Number.isSafeInteger(v) && (v as number) > 0));
+  const tags = new Set(list(input?.tagIds).filter((v): v is string => typeof v === "string"));
+  if (tags.size) for (const link of await readLinks(ws)) if (tags.has(link.tag_id)) ids.add(link.metric_id);
+  const all: Metric[] = await getMetrics(ws);
+  const own = all.filter((m) => ids.has(m.id));
+  const seen = await seenByEveryMember(ws, own);
+  const shown = own.filter((m) => seen.has(m.id));
+  const foreign = [...ids].filter((id) => !all.some((m) => m.id === id));
+  const offered = foreign.length ? [...(await offeredChoices(actor, foreign)).keys()] : [];
+  const recorded = [...shown.filter((m) => !m.formula).map((m) => m.id), ...offered];
+  let rows = recorded.length ? (await count("observations", recorded)) + (await count("breakdown_rows", recorded)) : 0;
+  // A calculated Metric has no recorded values: about as many as one of its inputs.
+  for (const m of shown.filter((m) => m.formula)) {
+    const inputs = withInputs(all, [m.id]).filter((id) => id !== m.id);
+    if (inputs.length) rows += Math.round((await count("observations", inputs)) / inputs.length);
+  }
+  const metrics = shown.length + offered.length;
+  const bytes = rows * (input?.format === "json" ? BYTES.json : BYTES.csv) + metrics * BYTES.metric + BYTES.manifest;
+  const maxMb = exportNumber(EXPORT_MAX_MB, await settingsInEffect());
+  return { metrics, leftOut: ids.size - metrics, rows, bytes, maxMb, tooMuch: ids.size > METRICS_PER_EXPORT || rows > EXPORT_VALUE_ROWS || bytes > maxMb * 1024 * 1024 };
+}
+
+/** What the screens may offer in this Workspace: whether files may go to storage, and why nothing can be set up here (the
+ * Practice Workspace), if so. */
+export async function exportScreenRules(actor: Actor): Promise<{ push: boolean; why: string | null }> {
+  assertManagesExports(actor);
+  let why: string | null = null;
+  try { await assertMayLeave(actor.workspaceId, "webhook"); } catch (e) { why = (e as Error).message; }
+  return { push: exportPushAllowed(await settingsInEffect()), why };
+}
