@@ -1,6 +1,7 @@
 // The check behind every act a connected assistant does after its person's yes (GLOSSARY: Assistants act after a yes,
 // Access Key; spec 0134, ticket #3598). The later tools call it when proposing, when confirming and again before anything
 // held leaves. Read straight from the database each time, so a change takes effect at once.
+import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
 import { AFTER_YES_SCOPES, assertScope, can, creatorOf, Forbidden, Refused, type KeyActor, type Scope } from "./actor";
 import { db } from "./db";
 
@@ -12,9 +13,9 @@ export async function assistantsActAfterYes(workspaceId: string): Promise<boolea
 }
 
 /** Refuses unless the connection holds this permission, its person's Workspace Role still allows the act and the
- * Workspace lets assistants act. The role is the one the actor was just made with (actorOfKey reads it on every call). */
+ * Workspace lets assistants act, and always while the switch is off. The role is the one the actor was just made with (actorOfKey reads it on every call). */
 export async function assertMayActAfterYes(actor: KeyActor, scope: Scope): Promise<void> {
-  if (!actor.key || !AFTER_YES_SCOPES.includes(scope)) throw new Forbidden();
+  if (!AFTER_A_YES_OFFERED || !actor.key || !AFTER_YES_SCOPES.includes(scope)) throw new Forbidden();
   assertScope(actor, scope);
   const person = creatorOf(actor);
   const roleAllows = person.role !== "guest"

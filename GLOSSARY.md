@@ -1167,7 +1167,7 @@ A secret a person creates so a program can use the API on their behalf, limited 
 _Avoid_: API token, personal access token, credential
 
 **Assistants act after a yes**:
-The Workspace setting that lets connected assistants do the few things their person has allowed them to do after that person says yes: create a Workspace, invite a Member or Guest, share, send figures, or send to a new address. Each needs a permission the person ticks themselves, never set by "Select all". An Owner or Admin switches the setting; it is on in new Workspaces and off in those that existed before it.
+The Workspace setting that lets connected assistants do the few things their person has allowed them to do after that person says yes: create a Workspace, invite a Member or Guest, share, send figures, or send to a new address. Each needs a permission the person ticks themselves, never set by "Select all". An Owner or Admin switches the setting; it is off in every Workspace until this is offered.
 _Avoid_: Auto-approve, voice mode, headless setting
 
 **Assistant Connection**:

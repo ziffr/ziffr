@@ -5,6 +5,7 @@
 import { Forbidden, type Actor } from "./actor";
 import { DEFAULT_ATTAINMENT_METHOD, isAttainmentMethod, type AttainmentMethod } from "./attainment-method";
 import { assistantsActAfterYes } from "./after-a-yes";
+import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
@@ -196,8 +197,10 @@ export async function workspaceAssistantsActAfterYes(actor: Pick<Actor, "workspa
   return assistantsActAfterYes(actor.workspaceId);
 }
 
-/** Switches "Assistants act after a yes" (spec 0134) for everyone's connections, for Owners and Admins, never a key; audited. */
+/** Switches "Assistants act after a yes" (spec 0134) for everyone's connections, for Owners and Admins, never a key; audited.
+ * Refused while the switch is off. */
 export async function setAssistantsActAfterYes(actor: Actor, on: unknown): Promise<boolean> {
+  if (!AFTER_A_YES_OFFERED) throw new Forbidden("Assistants cannot act after a yes yet.");
   await assertManages(actor, "\u201cAssistants act after a yes\u201d setting");
   if (typeof on !== "boolean") throw new Error("Switch it on or off.");
   const before = await assistantsActAfterYes(actor.workspaceId);

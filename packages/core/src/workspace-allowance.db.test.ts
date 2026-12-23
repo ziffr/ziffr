@@ -164,6 +164,8 @@ describe("the creation paths of an Installation", () => {
     made.push(id);
     const place = await createPlace(person, { workspace: { name: "Imported" } } as never);
     made.push(place);
+    // A file never switches "Assistants act after a yes" on (spec 0134).
+    expect((await db().from("workspaces").select("assistants_act_after_yes").eq("id", place).single()).data?.assistants_act_after_yes).toBe(false);
     expect(await stored(org)).toBeNull();
   });
 });

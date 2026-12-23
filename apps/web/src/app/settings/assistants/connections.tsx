@@ -17,6 +17,7 @@ import { SCOPE_HINT, SCOPE_LABEL, summary } from "@/lib/assistant-scopes";
 import type { AssistantCard, AssistantRow } from "@ziffr/core/assistant-connections";
 import { ASSISTANT_SCOPES, CREATING_SCOPES, type Scope } from "@ziffr/core/actor";
 import { formatDate } from "@ziffr/core/format";
+import { stillOffered } from "@/app/oauth/authorize/consent-choice";
 
 /** A workspace the person belongs to; a guest there cannot let an assistant create anything. */
 export type MyWorkspace = { id: string; name: string; canCreate: boolean; canInvite?: boolean };
@@ -44,7 +45,7 @@ function ScopeBoxes({ scopes, onChange, canCreate, canInvite }: { scopes: Scope[
 
 /** Change what the assistant may do in one workspace, or take that workspace away from it. */
 function RowSheet({ card, row, canCreate, canInvite, onClose }: { card: AssistantCard; row: AssistantRow; canCreate: boolean; canInvite: boolean; onClose: () => void }) {
-  const [scopes, setScopes] = useState<Scope[]>(row.scopes as Scope[]);
+  const [scopes, setScopes] = useState<Scope[]>(() => stillOffered({ id: row.workspaceId, name: row.workspaceName, canCreate, canInvite }, row.scopes as Scope[]));
   // The core refuses this too: with two or more other Workspaces the person picks the new default first.
   const mustChooseDefault = row.isDefault && card.rows.filter((r) => r.keyId !== row.keyId && !r.ended).length > 1;
   const [pending, start] = useTransition();

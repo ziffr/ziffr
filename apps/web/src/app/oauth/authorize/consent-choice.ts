@@ -14,6 +14,9 @@ export type Choice = { workspaces: string[]; scopes: Scope[]; only: Partial<Reco
 /** Whether this Workspace offers this permission to the person. */
 export const offers = (w: ConsentWorkspace, s: Scope) => ASSISTANT_SCOPES.includes(s) && (w.canCreate || !CREATING_SCOPES.includes(s)) && (s !== "people:invite" || w.canInvite === true);
 
+/** The held permissions that are still offered here. A box that is not shown cannot be unticked, so saving drops it. */
+export const stillOffered = (w: ConsentWorkspace, held: Scope[]) => held.filter((s) => offers(w, s));
+
 /** The permissions at least one of the listed Workspaces offers, in their usual order. */
 export const offeredScopes = (all: ConsentWorkspace[]) => ASSISTANT_SCOPES.filter((s) => all.some((w) => offers(w, s)));
 

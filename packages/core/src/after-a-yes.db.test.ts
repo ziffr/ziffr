@@ -1,5 +1,6 @@
 // Acting after a yes against the database, with the switch on (spec 0134, ticket #3598; GLOSSARY: Assistants act after a
 // yes): who may be given each permission, the Workspace setting and the check the later tools call.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("./after-a-yes-switch", () => ({ AFTER_A_YES_OFFERED: true }));
@@ -46,9 +47,18 @@ describe("the permissions, offered", () => {
   });
 });
 
+describe("the database", () => {
+  it("lets only an assistant's key hold a permission for acting after a yes", async () => {
+    const key = (kind: string) => ({ workspace_id: owner.workspaceId, created_by: owner.personId, name: "k", prefix: randomUUID().slice(0, 12), secret_hash: randomUUID(), scopes: ["figures:send"], expires_on: later, kind });
+    const { error } = await db().from("access_keys").insert(key("program"));
+    expect(error?.message).toContain("access_keys_after_a_yes_assistant_only");
+  });
+});
+
 describe("the Workspace setting", () => {
-  it("is on for a new Workspace, changed by Owners and Admins only, and audited", async () => {
-    expect(await workspaceAssistantsActAfterYes(member)).toBe(true);
+  it("is off for a new Workspace, changed by Owners and Admins only, and audited", async () => {
+    expect(await workspaceAssistantsActAfterYes(member)).toBe(false);
+    await setAssistantsActAfterYes(owner, true);
     await expect(setAssistantsActAfterYes(member, false)).rejects.toThrow("Only Owners and Admins");
     await expect(setAssistantsActAfterYes(connection(owner) as unknown as Actor, false)).rejects.toThrow("Only Owners and Admins");
     await expect(setAssistantsActAfterYes(owner, "off")).rejects.toThrow("on or off");
@@ -62,6 +72,7 @@ describe("the Workspace setting", () => {
 
 describe("assertMayActAfterYes", () => {
   it("lets a connection act with its permission and the setting on", async () => {
+    await setAssistantsActAfterYes(owner, true);
     await expect(assertMayActAfterYes(connection(owner, "people:invite"), "people:invite")).resolves.toBeUndefined();
   });
 
