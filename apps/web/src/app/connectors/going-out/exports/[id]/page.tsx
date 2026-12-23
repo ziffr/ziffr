@@ -17,6 +17,7 @@ import { ExportForm } from "../export-form";
 import { exportsGate } from "../gate";
 import { DeleteExport, RunNow } from "../run-actions";
 import { Runs } from "../runs";
+import { webhookChoices } from "../webhook-choices";
 import { unfetched } from "../words";
 
 export default async function ScheduledExportPage({ params }: { params: Promise<{ id: string }> }) {
@@ -25,7 +26,7 @@ export default async function ScheduledExportPage({ params }: { params: Promise<
   const { actor, rules } = gate;
   const { id } = await params;
   const found = await getScheduledExport(actor, id).catch((e) => { if (e instanceof Forbidden) notFound(); throw e; });
-  const [choices, destination, runs, missed] = await Promise.all([exportChoices(actor), getExportDestination(actor, found.id), listExportRuns(actor, found.id), listUnfetchedExports(actor)]);
+  const [choices, webhooks, destination, runs, missed] = await Promise.all([exportChoices(actor), webhookChoices(actor), getExportDestination(actor, found.id), listExportRuns(actor, found.id), listUnfetchedExports(actor)]);
   const late = missed.find((m) => m.exportId === found.id);
   return (
     <SubPage tab="exports">
@@ -35,7 +36,7 @@ export default async function ScheduledExportPage({ params }: { params: Promise<
       {late && <Alert><AlertDescription>{unfetched(late.number, late.expiredAt, found.timeZone)}</AlertDescription></Alert>}
       {!rules.why && <RunNow id={found.id} />}
       <Runs runs={runs} timeZone={found.timeZone} />
-      {!rules.why && <ExportForm key={found.updatedAt} choices={choices} saved={found} />}
+      {!rules.why && <ExportForm key={found.updatedAt} choices={choices} webhooks={webhooks} saved={found} />}
       <SettingsSection title="Fetching with a program" description="A program asks for the newest run and downloads its files. It needs an Access Key that may only fetch this Scheduled Export.">
         <p className="text-sm">Create a key in Access Keys: choose “Fetch a Scheduled Export” and pick “{found.name}”.</p>
         <Link href="/settings/keys" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">Open Access Keys</Link>

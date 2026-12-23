@@ -76,6 +76,7 @@ The new Workspace has its own key: everything private in it is sealed again unde
 - **Workflows** ask the Owner to approve until people join, since the file holds how many Approvers there are, never who.
 - **Decks** are laid out when you first open each one, from today's values, as a deck made from a Deck Template. A Deck Template for each also appears in the Workspace.
 - **Computed Metrics** (Derived Metrics) arrive with their formulas but no values: Ziffr computes them again.
+- **Forecasts** (see [Forecasts](10-metrics.md#forecasts-values-for-periods-still-to-come)) arrive as forecasts. Any other value of a period that has not begun is left out and counted.
 - **Who sent a value** stays as a name and shows in the history as "Ana (imported)".
 
 An Installation can lower or raise the size the import accepts with `ZIFFR_IMPORT_MAX_FILE_MB` (200 by default, the size of the file) and `ZIFFR_IMPORT_MAX_TEXT_MB` (1,024 by default, the size once unpacked).
@@ -698,6 +699,7 @@ How to connect an AI assistant through the **MCP Server** is on **Connected assi
 - **Metrics** and **Tags**. Only Metrics every Member sees are offered: share a Metric with Everyone to have it here. A chosen Tag takes the Metrics that carry it at the time of each run. A Metric that not every Member sees any more, or that is archived, is left out of the run and named in its manifest.
 - **Format**: CSV or JSON.
 - **Runs**, **At** and **Time zone**: every hour, every day, every few days or on chosen weekdays.
+- **Webhook**, optional: one of the Workspace's [Webhooks](#webhooks), told when a run is ready or failed. The message holds ids, counts, sizes and the address to fetch from, never a value or a name. Tick **An export is ready** and **An export failed** on that Webhook; the form says when it lacks them.
 
 Below the Metrics the page estimates how large one run is, and says when it is more than one run may hold. Such a run fails; nothing is cut short.
 

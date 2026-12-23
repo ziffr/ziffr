@@ -36,13 +36,23 @@ const BYTES = { csv: 80, json: 170, metric: 150, manifest: 800 };
 async function offeredChoices(actor: Actor, only?: number[]): Promise<Map<number, OfferedMetric>> {
   const out = new Map<number, OfferedMetric>();
   if (!(await offersAreOn())) return out;
-  const offers = await db().from("offers").select("metric_id").eq("target_workspace_id", actor.workspaceId).is("withdrawn_at", null).order("created_at", { ascending: false }).limit(MAX_OFFERED_METRICS);
-  if (offers.error) throw new Error("Offered Metrics could not be read. Try again in a moment.");
-  const ids = [...new Set((offers.data ?? []).map((o) => o.metric_id as number))].filter((id) => !only || only.includes(id));
-  const read = ids.length ? await readOfferedMetrics(actor, ids, "beyond") : {};
-  for (const id of ids) {
-    const o = read[id];
-    if (o) out.set(id, o);
+  // Every Offer, page by page: a run takes an Offered Metric however long ago it was offered, so this does too.
+  const offered: number[] = [];
+  for (let at = 0; ; at += 1000) {
+    const offers = await db().from("offers").select("metric_id").eq("target_workspace_id", actor.workspaceId).is("withdrawn_at", null).order("id").range(at, at + 999);
+    if (offers.error) throw new Error("Offered Metrics could not be read. Try again in a moment.");
+    offered.push(...(offers.data ?? []).map((o) => o.metric_id as number));
+    if ((offers.data ?? []).length < 1000) break;
+  }
+  const wanted = only && new Set(only);
+  const ids = [...new Set(offered)].filter((id) => !wanted || wanted.has(id));
+  for (let at = 0; at < ids.length; at += MAX_OFFERED_METRICS) {
+    const some = ids.slice(at, at + MAX_OFFERED_METRICS);
+    const read = await readOfferedMetrics(actor, some, "beyond");
+    for (const id of some) {
+      const o = read[id];
+      if (o) out.set(id, o);
+    }
   }
   return out;
 }

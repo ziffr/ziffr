@@ -6,7 +6,7 @@ import { db } from "./db";
 import { ask, askForMissingValues, whoCanBeAsked, markTaskDone, reply, sendDueReminders, setActionStatus, setPreference } from "./questions";
 import { simulateMessage, simulateReply } from "./demo-channels";
 import { approveValue, lockPeriod, saveWorkflow, setAway, setMetricWorkflow, setStandIn, closeWorkflowPeriod } from "./workflows";
-import { submitValue } from "./submissions";
+import { decideCorrection, submitValue } from "./submissions";
 import { SELF_ACTIONS_PER_WAY_PER_WINDOW, SELF_NOT_SENT } from "./test-message-words";
 import { rowsOf, workspace } from "./test/db-fixtures";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
@@ -95,6 +95,28 @@ describe("questions and tasks", () => {
     await w.share(m.id, ben); await w.share(m.id, gus);
     expect((await whoCanBeAsked(w.actor(sara), m.id, [ben, ann, ben, gus])).sort()).toEqual([ben, gus].sort());
     expect(await whoCanBeAsked(w.actor(gus, "guest"), m.id, [sara, ben, gus])).toEqual([gus]);
+  });
+  it("takes a Task about a period far ahead, and no Question about it", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara); await w.share(m.id, ben);
+    const ask2099 = (kind: "task" | "question") => ask(w.actor(sara), { metricId: m.id, period: "2099-01-01", assigneeId: ben, text: "Plan it", kind });
+    expect(await ask2099("task")).toBeGreaterThan(0);
+    await expect(ask2099("question")).rejects.toThrow(/has not begun/);
+  });
+  it("reads a later day of the running period as that period, also for a Correction (no forecasts)", async () => {
+    const w = await ws(); const sara = await w.person("member"), ben = await w.person("member"); const m = await w.metric(sara); await w.share(m.id, ben);
+    const lastDay = new Date(Date.parse(shiftPeriod(month, "month", 1)) - 86_400_000).toISOString().slice(0, 10);
+    const id = await ask(w.actor(ben), { metricId: m.id, period: lastDay, assigneeId: sara, text: "Is this right?" });
+    const action = async () => (await db().from("actions").select("period_start").eq("id", id).single()).data?.period_start;
+    expect(await action()).toBe(month);
+    // An Action saved before this rule keeps its own day.
+    await db().from("actions").update({ period_start: lastDay }).eq("id", id);
+    await reply(w.actor(ben), id, "I make it this.", 7);
+    const { data: msg } = await db().from("thread_messages").select("id").eq("action_id", id).eq("correction_status", "proposed").single();
+    await decideCorrection(w.actor(sara), Number(msg!.id), true);
+    const { data: values } = await db().from("observations").select("period_start").eq("metric_id", m.id);
+    expect(values).toEqual([{ period_start: month }]);
+    expect((await db().from("forecasts").select("id").eq("metric_id", m.id)).data).toEqual([]);
   });
   it("lets only the people on a Thread reply, only the asker close, only the assignee finish", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");

@@ -117,6 +117,10 @@ A Metric that adds up (its Aggregation is sum) added up from the start of its Fi
 A value for a future period, from an outside forecast or Ziffr's own, uploaded like an observation and always shown as a projection, never as an observation. On screen it is called **Planned values** ("use this for numbers you expect for future periods"), a section of the Targets tab apart from the targets, and drawn on the Metric's Overview chart as a dashed line after the last actual value, with the legend entry "Planned values". It is never judged green or red.
 _Avoid_: Forecast value, estimate, prediction
 
+**Forecast** (a given value):
+A Metric's own value for a period that had not begun when it was given, which only a Metric set to **accept future periods** takes, up to 8 periods ahead. It is stored like any value, can be replaced, and is marked "Forecast" until an actual value replaces it, also once its period is over: it is no actual, so it is not judged against the target, starts no Workflow, check or Alert (only one outside the Allowed range waits for Approval), goes into no dashboard figure or Derived Metric, and the period is still asked for. A **Projection** is a different thing: Planned values kept beside the Metric, which never become its values. The **Forecast** Ziffr calculates from the history, on a Metric's chart, is a third: nobody gives it, and it is not stored.
+_Avoid_: Estimate, prediction
+
 **Polarity**:
 Which direction is good for a metric: higher is better, lower is better, or closer to target is better.
 _Avoid_: Direction, trend preference
@@ -771,7 +775,7 @@ The CSV file of the values of the Metrics a person ticked in the Metrics list (o
 _Avoid_: Bulk export, data dump
 
 **Scheduled Export**:
-A Workspace's standing instruction, set by an Owner or Admin, to write chosen Metrics and their values to files on a schedule, push them to the team's own storage and offer them to a program through the API. It holds only what every Member may see. Not a Feed (values coming in), a Values Download (by hand) or a Workspace Export.
+A Workspace's standing instruction, set by an Owner or Admin, to write chosen Metrics and their values to files on a schedule, push them to the team's own storage, offer them to a program through the API and tell a Webhook when a run is ready or failed. It holds only what every Member may see. Not a Feed (values coming in), a Values Download (by hand) or a Workspace Export.
 _Avoid_: Sync, pipeline, BI feed, outbound feed
 
 **Export Run**:
@@ -1096,7 +1100,7 @@ What a Marketplace's window gives back for one Hand-over, so that Ziffr can ask 
 _Avoid_: Token, API key, publisher key, session
 
 **Webhook**:
-An address that a Workspace's Owner or Admin sets so that Ziffr sends it signed messages about what happens there, such as a task given, a task done or a value recorded, for a program to pass on to another system. It belongs to the Workspace, like a Feed, and sees only what every Member sees; other things reach it with their words left out. It can mark a task done, reply to a thread or answer a question, as the Webhook, but only for tasks that were sent to it, and it can say which task in the other system an Action is (an _external id_, kept per Webhook, with an optional link shown on the Action as "Also in"). Not a Connection, which reaches a person. The app heads these **Workspace Webhooks** where it also lists Personal Webhooks; "Webhook" alone means this kind.
+An address that a Workspace's Owner or Admin sets so that Ziffr sends it signed messages about what happens there, such as a task given, a task done, a value recorded or an Export Run ready, for a program to pass on to another system. It belongs to the Workspace, like a Feed, and sees only what every Member sees; other things reach it with their words left out. It can mark a task done, reply to a thread or answer a question, as the Webhook, but only for tasks that were sent to it, and it can say which task in the other system an Action is (an _external id_, kept per Webhook, with an optional link shown on the Action as "Also in"). Not a Connection, which reaches a person. The app heads these **Workspace Webhooks** where it also lists Personal Webhooks; "Webhook" alone means this kind.
 _Avoid_: Callback, trigger, integration, subscription
 
 **Personal Webhook**:

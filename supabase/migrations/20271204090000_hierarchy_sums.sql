@@ -337,6 +337,7 @@ begin
     -- An imported value keeps who sent it, and who entered it for them, as sealed names (spec 0040, ticket 9; spec 0046).
     when 'observations' then key := 'id'; cols := array['submitted_by_name', 'entered_by_name']; ncols := array['value', 'original_value']; scope := 'workspace_id = $1';
     -- A history entry's number is sealed for the observation it was a value of.
+    when 'forecasts' then key := 'id'; cols := array['breakdown', 'note', 'submitted_by_name', 'entered_by_name']; ncols := array['value']; scope := 'workspace_id = $1';
     when 'observation_history' then key := 'id'; cols := array[]::text[]; ncols := array['value']; extra := array['observation_id']; scope := 'workspace_id = $1';
     when 'series_values' then key := 'id'; cols := array[]::text[]; ncols := array['value']; extra := array['metric_id', 'kind', 'period_start']; scope := 'workspace_id = $1';
     -- A period's note, named by its Metric and period through the generated row_key.
@@ -384,7 +385,7 @@ begin
     when 'hierarchies' then key := 'id'; cols := array['name']; scope := 'workspace_id = $1';
     when 'hierarchy_items' then key := 'id'; cols := array['name']; scope := 'workspace_id = $1';
     when 'hierarchy_numbers' then key := 'id'; cols := array['name']; scope := 'workspace_id = $1';
-    -- A stored sum (spec 0131), named by its item, number and period.
+    -- A stored sum of a Hierarchy (spec 0131).
     when 'hierarchy_sums' then key := 'id'; cols := array[]::text[]; ncols := array['value']; extra := array['item_id', 'number_id', 'period_start']; scope := 'workspace_id = $1';
     -- A Scheduled Export's storage login (spec 0132), named by the export.
     when 'export_destinations' then key := 'export_id'; cols := array['access_key_id', 'secret_key', 'sftp_account', 'sftp_password', 'sftp_key', 'sftp_passphrase']; scope := 'workspace_id = $1';
@@ -403,7 +404,7 @@ declare
   extra text;
 begin
   foreach tbl in array array['thread_messages', 'actions', 'contacts', 'profiles', 'deliveries', 'prompts', 'intake_log', 'audit_events', 'alerts', 'webhooks', 'webhook_external_ids', 'dashboards', 'widgets', 'metrics', 'condensed_values', 'breakdown_rows', 'breakdown_history',
-    'observations', 'observation_history', 'series_values', 'period_states', 'slack_installations', 'tags', 'pack_setup_lines', 'value_notes', 'pack_drafts', 'remembered_choices', 'kept_messages', 'release_lists', 'release_list_recipients', 'releases', 'publisher_domains', 'whatsapp_connections', 'whatsapp_links', 'whatsapp_link_codes', 'raw_records', 'own_powerpoints', 'workspace_model_keys', 'ask_log', 'chat_proposals', 'ask_dialog_turns', 'practice_inbox', 'hierarchies', 'hierarchy_items', 'hierarchy_numbers', 'hierarchy_sums', 'export_destinations'] loop
+    'observations', 'observation_history', 'forecasts', 'series_values', 'period_states', 'slack_installations', 'tags', 'pack_setup_lines', 'value_notes', 'pack_drafts', 'remembered_choices', 'kept_messages', 'release_lists', 'release_list_recipients', 'releases', 'publisher_domains', 'whatsapp_connections', 'whatsapp_links', 'whatsapp_link_codes', 'raw_records', 'own_powerpoints', 'workspace_model_keys', 'ask_log', 'chat_proposals', 'ask_dialog_turns', 'practice_inbox', 'hierarchies', 'hierarchy_items', 'hierarchy_numbers', 'hierarchy_sums', 'export_destinations'] loop
     select * into t from seal_table(tbl);
     foreach c in array t.cols loop
       table_name := tbl; column_name := c;

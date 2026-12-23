@@ -13,7 +13,7 @@ import { RecordValue, type RecordOffer } from "./record-value";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
-const base: RecordOffer = { metricId: 7, name: "Delivery", rule: "A newer value replaces the older", placeholder: "Value", numberStyle: "1,234.5" as never, periods: [{ start: "2026-12-01", label: "December 2026", has: null }, { start: "2026-11-01", label: "November 2026", has: "3" }], asked: null };
+const base: RecordOffer = { metricId: 7, name: "Delivery", rule: "A newer value replaces the older", placeholder: "Value", numberStyle: "1,234.5" as never, periods: [{ start: "2026-12-01", label: "December 2026", has: null }, { start: "2026-11-01", label: "November 2026", has: "3" }], current: "2026-12-01", asked: null };
 async function mount(offer: RecordOffer) {
   const host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
   await act(async () => { root.render(<RecordValue offer={offer} />); });

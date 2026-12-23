@@ -9,6 +9,7 @@
 // rows, so no database or sign-in id is in the file; secrets, keys, Connector links and Webhooks have no record kind, and
 // each record is held to the format's closed schema by the writer. What does not fit the format is left out and said,
 // never cut short; the Audit Log records that it started and how it ended, never what it held.
+import { currentForecasts } from "./forecast-values";
 import { readParts } from "./total-parts";
 import { isHidden } from "./hidden-filter";
 import { can, Forbidden, type Actor } from "./actor";
@@ -806,6 +807,19 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
     else yield record;
   }
   if (m.derived) return;
+  // Forecasts (spec 0131), asked for by name: written as values marked `forecast`, which an import puts back into their own place.
+  const given = await currentForecasts(ws, [m.id], {}, { held: true });
+  const givenBy = await names([...new Set(given.flatMap((f) => [f.submitterId, f.enteredBy, f.approvedBy]).filter((x): x is string => typeof x === "string"))]);
+  for (const f of given) {
+    if (typeof f.value !== "number" || !Number.isFinite(f.value)) { tally.leftOut++; continue; }
+    const submittedBy = f.submitterId ? givenBy.get(f.submitterId) : undefined;
+    const at = new Date(f.createdAt);
+    const record: ValueRecord = { kind: "value", metric: m.label, period: f.period, value: f.value, forecast: true, ...(Number.isNaN(at.getTime()) ? {} : { recordedAt: at.toISOString() }), ...(SOURCES.has(f.source) ? { source: f.source as ValueRecord["source"] } : {}), ...(submittedBy ? { submittedBy } : {}), ...(f.note ? { note: f.note } : {}), ...(f.held ? { waitsForApproval: true } : {}), ...(f.approvedBy ? { approvedBy: givenBy.get(f.approvedBy) ?? "A former member" } : {}) };
+    const parts = (f.breakdown ?? []).map((b) => ({ label: b.label, value: b.value, ...(b.parent ? { parent: b.parent } : {}) }));
+    const full: ValueRecord = parts.length && parts.length <= WORKSPACE_EXPORT_LIMITS.breakdown ? { ...record, breakdown: parts } : record;
+    if (!exportNumbersProblem(full, m.period, yearStart)) { tally.values++; yield full; }
+    else tally.leftOut++;
+  }
   // Values, in the order they were recorded; a Breakdown with each, its labels opened.
   for (let after = 0; ; ) {
     const { data } = await db().from("observations").select("id, period_start, value, value_sealed, submitter_id, entered_by, submitted_by_name, entered_by_name, source, imported, created_at").eq("workspace_id", ws).eq("metric_id", m.id).gt("id", after).order("id").limit(BATCH);

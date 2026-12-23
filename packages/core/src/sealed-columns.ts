@@ -45,6 +45,7 @@ export const SEALED_COLUMNS = {
   widgets: ["title"],
   // Who sent an imported value, and who entered it for them (spec 0046), as names (spec 0040, ticket 9), sealed for the value's row; its number is in SEALED_NUMBERS.
   observations: ["submitted_by_name", "entered_by_name"],
+  forecasts: ["breakdown", "submitted_by_name", "entered_by_name", "note"],
   // Step 2 (ticket #248): a Metric's name is sealed beside its description, bound to its row; its Calculation Note too
   // (spec 0060), which is null where there is none.
   metrics: ["description", "name", "calculation_note", "other_names"],
@@ -113,6 +114,7 @@ export const INDEXED_COLUMNS = { breakdown_rows: ["label"], breakdown_history: [
  * value as it was stored, sealed for the row it was a value of. */
 export const SEALED_NUMBERS = {
   observations: ["value", "original_value"],
+  forecasts: ["value"],
   observation_history: ["value"],
   breakdown_rows: ["value"],
   breakdown_history: ["value"],
@@ -164,7 +166,7 @@ const COLUMNS: Record<string, readonly string[]> = ALL_SEALED_COLUMNS;
 const NUMBERS: Record<string, readonly string[] | undefined> = SEALED_NUMBERS;
 
 /** The column that names a row of each table, which a sealed value is bound to. */
-export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", publisher_domains: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", whatsapp_connections: "workspace_id", workspace_model_keys: "workspace_id", ask_log: "id", ask_dialog_turns: "id", practice_inbox: "id", chat_proposals: "id", whatsapp_links: "id", whatsapp_link_codes: "code_hash", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id", raw_records: "id", own_powerpoints: "id", hierarchies: "id", hierarchy_items: "id", hierarchy_numbers: "id", hierarchy_sums: "id", export_destinations: "export_id" };
+export const ROW_KEY: Record<OpenedTable, string> = { thread_messages: "id", actions: "id", contacts: "person_id", profiles: "id", forecasts: "id", deliveries: "id", prompts: "id", intake_log: "id", audit_events: "id", alerts: "id", tags: "id", remembered_choices: "id", kept_messages: "id", release_lists: "id", release_list_recipients: "id", releases: "id", publisher_domains: "id", pack_setup_lines: "id", value_notes: "id", pack_drafts: "id", webhooks: "id", webhook_external_ids: "id", condensed_values: "id", period_states: "row_key", slack_installations: "workspace_id", whatsapp_connections: "workspace_id", workspace_model_keys: "workspace_id", ask_log: "id", ask_dialog_turns: "id", practice_inbox: "id", chat_proposals: "id", whatsapp_links: "id", whatsapp_link_codes: "code_hash", breakdown_rows: "id", breakdown_history: "id", dashboards: "id", widgets: "id", metrics: "id", observations: "id", observation_history: "id", series_values: "id", raw_records: "id", own_powerpoints: "id", hierarchies: "id", hierarchy_items: "id", hierarchy_numbers: "id", hierarchy_sums: "id", export_destinations: "export_id" };
 
 /** The name of a row that its sealed values are bound to: the row's key column, which a period's state has only as the
  * generated `row_key`, made here from its Metric and period when the row is not read from the table yet; a Slack

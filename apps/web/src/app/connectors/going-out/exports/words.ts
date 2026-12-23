@@ -9,4 +9,4 @@ export const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Mat
 
 /** What the never-fetched warning says. */
 export const unfetched = (number: number, expiredAt: string, timeZone: string) =>
-  `Run ${number} was never fetched: its files were deleted on ${at(expiredAt, timeZone)}. Check the program that fetches them.`;
+  `Run ${number} was never fetched: its files could only be fetched until ${at(expiredAt, timeZone)}. Check the program that fetches them.`;

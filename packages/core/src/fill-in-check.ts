@@ -3,6 +3,7 @@
 // Metric's owner and the Workflow's owner, and the submission path (submissions.ts) for a Stand-in answering a Prompt.
 // Internal to the core: it checks no Actor; the callers have established who `by` is. Everything is read inside the
 // Workspace of the Metric.
+import { currentForecasts } from "./forecast-values";
 import { db } from "./db";
 import { visibleMetricIds } from "./access";
 import { awayAmong } from "./away-counts";
@@ -62,7 +63,8 @@ export async function fillInVerdict(ws: string, metric: Metric, period: string, 
     today,
     submitterAway: away.has(submitterId),
     awaySetBy: away.get(submitterId) ?? null,
-    periodHasValue: (values ?? 0) > 0,
+    // A forecast waiting or standing counts as the period's value (spec 0131).
+    periodHasValue: (values ?? 0) > 0 || (await currentForecasts(ws, [metric.id], { from: period, to: period }, { held: true })).length > 0,
     periodLocked: state?.state === "locked",
     periodCondensed: condensed !== null,
     demo,

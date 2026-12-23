@@ -1,6 +1,6 @@
 # 0132 Scheduled Exports: a selection of Metrics, written as files and sent to a BI system
 
-**Status:** in progress. **Ticket:** tracking issue #3514.
+**Status:** done. **Ticket:** tracking issue #3514.
 
 ## Problem Statement
 

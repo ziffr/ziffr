@@ -8,7 +8,7 @@ import { format } from "date-fns";
 import { currentActor } from "@/lib/viewer";
 import { getNumberStyle, getYearStart } from "@/lib/data";
 import { periodRecord, type PeriodStep } from "@ziffr/core/period-record";
-import { periodValueNotes } from "@ziffr/core/value-notes";
+import { forecastLines, periodValueNotes } from "@ziffr/core/value-notes";
 import { handOverOffer } from "@ziffr/core/approval-hand-over";
 import { HandOverApproval } from "@/components/hand-over-approval";
 import { PeriodValueNotes } from "@/components/period-value-notes";
@@ -61,6 +61,8 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
   // Not shared with this person is the same as not there: nothing is said of a Metric they may not see.
   if (!record) notFound();
   const { metric: m } = record;
+  // A forecast's note, and one that waits for Approval (spec 0131); the core decides who reads either.
+  const forecast = (await forecastLines(actor, m.id)).find((f) => f.period === record.period);
   // Its Value Notes as the core gives them to this person (spec 0064): null where they are not shown the value.
   const notes = await periodValueNotes(actor, m.id, record.period);
   // The button shows only to those who may move the waiting Approval; the core decides (approval-hand-over.ts).
@@ -80,6 +82,7 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <Link href={`/metrics/${m.slug}`} className="font-medium text-foreground hover:underline max-md:-my-3 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center">{m.name}</Link>
           <span>{periodLabel(record.period, m.period, yearStart)}</span>
+          {record.forecast && <span className="rounded-[var(--radius-control)] border border-dashed px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Forecast</span>}
           {record.state && <span className={record.state === "locked" ? "pressed text-xs" : "rounded-[var(--radius-control)] border border-[var(--border)] px-1.5 py-0.5 text-xs font-medium text-foreground"}>{record.soFar ? "So far, not final yet" : STATE[record.state]}</span>}
         </div>
         <h1 className="fig mt-2 text-4xl font-semibold">
@@ -87,6 +90,8 @@ export default async function PeriodRecordPage({ params, searchParams }: { param
           {record.originalValue !== null && <span className="ml-3 align-middle text-lg font-normal text-muted-foreground line-through">{write(record.originalValue)}</span>}
         </h1>
         {record.note && <p className="mt-2 text-xs text-muted-foreground">{record.note}</p>}
+        {forecast?.waiting != null && <p className="mt-2 text-sm">A forecast of <span className="fig">{write(forecast.waiting)}</span> waits for approval.</p>}
+        {forecast?.note && <p className="mt-2 text-sm whitespace-pre-wrap break-words">{forecast.note}</p>}
         {handOver && <HandOverApproval key={handOver} actionId={handOver} className="mt-4" />}
         {/* Only for the Metric's owner, its Workflow's owner and a Stand-in who may fill in (the core decides, fill-in-offer.ts). */}
         {record.fillIn && (

@@ -21,6 +21,7 @@ import { askForMissingValues } from "@ziffr/core/questions";
 import { assertOutsidersMayReceive } from "@ziffr/core/derived-offered";
 import { share, shareWithGroup } from "@ziffr/core/sharing";
 import { submitValue } from "@ziffr/core/submissions";
+import { JANUARY, periodStart, shiftPeriod } from "@ziffr/core/periods";
 import { opened, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { visibleMetricIdsFrom } from "@ziffr/core/visibility";
 import { getMetrics } from "@ziffr/core/workspace-data";
@@ -165,6 +166,21 @@ describe("what a cell gives away", () => {
     expect(await cellValueHidden(ws.id, metric, owner.personId)).toBe(false);
   });
 
+  it("does not tell a blind sender another's forecast either", async () => {
+    const cell = await cellOf("DACH");
+    await db().from("metrics").update({ accepts_future: true }).eq("id", cell).throwOnError();
+    const submitter = ws.actor(await ws.person("member"), "member");
+    const code = await ws.token(cell, submitter.personId!);
+    const ownerCode = await ws.token(cell, owner.personId!);
+    const quiet = { notifyCorrection: async () => {}, afterValue: async () => [] };
+    const period = shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", 1);
+    expect(await submitValue({ source: "api", sender: ownerCode, text: "", value: { value: 41 }, period }, quiet)).toMatchObject({ ok: true });
+    const answer = await submitValue({ source: "api", sender: code, text: "", value: { value: 43 }, period }, quiet);
+    expect(answer).toMatchObject({ ok: true });
+    const { detail } = answer as { detail: string };
+    expect(detail).toContain("(a forecast)");
+    expect(detail).not.toContain("41");
+  });
   it("answers for one person's access the same as for everyone's", async () => {
     await giveItemAccess(owner, { itemId: items.get("DACH"), personId: member.personId });
     const mine = (await getShares(ws.id, false, member.personId!)).filter((s) => s.user_id === member.personId).map((s) => s.object_id).sort();

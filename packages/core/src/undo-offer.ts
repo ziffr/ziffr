@@ -7,6 +7,7 @@ import { visibleMetricIds } from "./access";
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { formatValue } from "./format";
+import { latestForecast } from "./forecast-values";
 import { JANUARY, periodLabel, type YearStart } from "./periods";
 import { openRows } from "./sealed-columns";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -48,12 +49,28 @@ function rows({ data, error }: { data: unknown; error: unknown }): Row[] {
   return (data ?? []) as Row[];
 }
 
+/** The forecast of one period that the person may undo now, or null: the same checks as `undoValue` makes for one. */
+async function forecastOffer(ws: string, person: string, metric: Metric, period: string, now: Date): Promise<{ recording: number; value: number; until: string; recordedAt: string } | null> {
+  const f = await latestForecast(ws, metric.id, period);
+  if (!f || f.submitterId !== person || (f.enteredBy && f.enteredBy !== person) || f.approvedBy) return null;
+  const until = Date.parse(f.createdAt) + WINDOW_MS;
+  if (until <= now.getTime()) return null;
+  const [state, corrections] = await Promise.all([
+    db().from("period_states").select("state").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).then(rows),
+    db().from("thread_messages").select("id, actions!inner(metric_id, period_start)").eq("workspace_id", ws).eq("correction_status", "accepted").eq("actions.metric_id", metric.id).eq("actions.period_start", period).limit(1).then(rows),
+  ]);
+  if (state[0]?.state === "locked" || corrections.length) return null;
+  return { recording: f.seq, value: f.value, until: new Date(until).toISOString(), recordedAt: new Date(f.createdAt).toISOString() };
+}
+
 /** The value of one period that the person may undo now, or null. */
 async function offerFor(ws: string, person: string, metric: Metric, period: string, now: Date): Promise<{ recording: number; value: number | null; until: string; recordedAt: string } | null> {
   const [r] = rows(await db().from("value_recordings")
     .select("id, observation_id, op, sender_id, refusal, history_mark, value_count, value_created_at, approved_at, created_at, undone_at, raw_condensed, raw_write_id")
     .eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id", { ascending: false }).limit(1));
-  if (!r || r.sender_id !== person || r.undone_at || r.refusal || r.approved_at) return null;
+  // Nothing recorded: what may stand there is a forecast (spec 0131).
+  if (!r) return forecastOffer(ws, person, metric, period, now);
+  if (r.sender_id !== person || r.undone_at || r.refusal || r.approved_at) return null;
   // The same two refusals as undo_value: the Raw Records this write replaced were condensed by a Lock (#2849), or were folded / made the fold.
   if (r.raw_condensed) return null;
   if (r.raw_write_id !== null && r.raw_write_id !== undefined) {
@@ -126,6 +143,8 @@ export async function undoOfferList(actor: Actor, metricId: number, period?: str
   const recent = db().from("value_recordings").select("id, period_start").eq("workspace_id", ws).eq("metric_id", metric.id).eq("sender_id", person)
     .is("undone_at", null).is("refusal", null).gt("created_at", since);
   const mine = rows(await (period === undefined ? recent : recent.eq("period_start", period)).order("id", { ascending: false }).limit(MOST_READ));
+  const ahead = db().from("forecasts").select("period_start").eq("workspace_id", ws).eq("metric_id", metric.id).eq("submitter_id", person).gt("created_at", since);
+  mine.push(...rows(await (period === undefined ? ahead : ahead.eq("period_start", period)).limit(MOST_READ)));
   // Newest period first, so a bulk upload reads in the page's own order whatever order it was sent in.
   const all = [...new Set(mine.map((r) => String(r.period_start)))].sort().reverse();
   const periods = all.slice(0, MOST_OFFERS);

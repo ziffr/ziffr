@@ -1038,6 +1038,28 @@ export function generateFixtures() { return { "fixtures/period-test-flow.json": 
 
 const FEED_TEMPLATES = [SHEETS, EXCEL, NOTION, STRIPE, SHOPIFY, HUBSPOT, BIGQUERY, SNOWFLAKE, AIRTABLE, HUBSPOT_FORECAST, SALESFORCE_FORECAST, PIPEDRIVE_FORECAST, ATTIO_FORECAST, ZOHO_FORECAST, ANY];
 
+/** Fetching a Scheduled Export when it is ready (spec 0132): verify, list the runs with an `exports:read` key, fetch and check each file. */
+function exportsFrom() {
+  const w = new WF("exports-from", "Fetch a Ziffr Scheduled Export");
+  w.note("Fetch a Ziffr Scheduled Export\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's signing secret and the id of the Scheduled Export.\n2. Make an Access Key that may only fetch this Scheduled Export and add it to the two HTTP Request nodes as a Header Auth credential (name Authorization; the value is the word Bearer, a space and the key).\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr (events: export.ready, export.failed). Choose that Webhook on the Scheduled Export.\n4. Put your own step after Your step.\n\n" + SELF_HOSTED + " Details: docs/automations/exports.md", 340);
+  w.copy(BASE.hook, 0, 360);
+  w.settings([["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["secret", "REPLACE-WITH-THE-WEBHOOK-SECRET"], ["exportId", "REPLACE-WITH-THE-SCHEDULED-EXPORT-ID"]], 220, 360);
+  w.code("Verify and filter", code("export-verify"), 440, 360);
+  w.copy(BASE.answer, 660, 360);
+  const is = (name, value, x, y) => w.add(name, "n8n-nodes-base.if", { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 }, conditions: [{ id: nid(w.key, "is" + value), leftValue: "={{ $('Verify and filter').first().json.action }}", rightValue: value, operator: { type: "string", operation: "equals" } }], combinator: "and" }, options: {} }, x, y, 2.2);
+  is("A run is ready?", "fetch", 880, 360);
+  const key = ["generic", "httpHeaderAuth", "Ziffr export key"];
+  w.http("List runs", "GET", "={{ String($('Settings').first().json.ziffrUrl).replace(/\\/+$/, '') }}/api/v1/exports/{{ encodeURIComponent($json.exportId) }}/runs", key, 1100, 260, { query: [["after", "={{ $json.after }}"]] });
+  w.code("Files to fetch", code("export-files"), 1320, 260);
+  w.http("Fetch file", "GET", "={{ $json.url }}", key, 1540, 260).parameters.options = { response: { response: { responseFormat: "file" } } };
+  w.code("Check files", code("export-check"), 1760, 260);
+  w.add("Your step: load the files", "n8n-nodes-base.noOp", {}, 1980, 260);
+  is("A run failed?", "failed", 1100, 480);
+  w.add("Your step: a run failed", "n8n-nodes-base.noOp", {}, 1320, 480);
+  for (const [a, b, o] of [["Ziffr event", "Settings"], ["Settings", "Verify and filter"], ["Verify and filter", "Answer Ziffr"], ["Answer Ziffr", "A run is ready?"], ["A run is ready?", "List runs"], ["List runs", "Files to fetch"], ["Files to fetch", "Fetch file"], ["Fetch file", "Check files"], ["Check files", "Your step: load the files"], ["A run is ready?", "A run failed?", 1], ["A run failed?", "Your step: a run failed"]]) w.link(a, b, o ?? 0);
+  return w;
+}
+
 export function generate() {
   const [todo, google, asana] = SYSTEMS_LIST;
   const all = {
@@ -1047,6 +1069,7 @@ export function generate() {
     "todoist-from-ziffr.json": todoistFrom(), "todoist-to-ziffr.json": todoistTo(),
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "slack-from-ziffr.json": slackFrom(), "slack-to-ziffr.json": slackTo(),
+    "exports-from-ziffr.json": exportsFrom(),
   };
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "any-feed.json": anyFeed() };
   const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));

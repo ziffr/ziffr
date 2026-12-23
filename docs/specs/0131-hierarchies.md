@@ -35,7 +35,9 @@ The lead of an upper item can be asked for their own figure, and the question sa
 
 ### Future periods
 
-A number may be set to **accept future periods** (a forecast). People and programs can then give a value for a period that has not begun, up to 8 periods ahead, and replace it later; earlier ones stay in its history. Such a value is marked as a forecast wherever it shows and is never judged against the target until its period is over. Sums work per period as for any value. Off by default; every other number keeps refusing future periods. This changes the value intake itself, so it works for a Metric outside a Hierarchy too.
+A number may be set to **accept future periods** (a forecast). People and programs can then give a value for a period that has not begun, up to 8 periods ahead, and replace it later; earlier ones stay in its history. Such a value is marked as a forecast wherever it shows and is never counted as an actual value or judged against the target, also after its period has ended; only a real value does that. Sums work per period as for any value. Off by default; every other number keeps refusing future periods. This changes the value intake itself, so it works for a Metric outside a Hierarchy too.
+
+Forecasts are stored apart from actual values, in their own table: `observations` holds no forecast and no flag, so code that reads actual values cannot see one unless it asks for forecasts by name. A forecast is refused outside the Allowed range, keeps no Value Note and cannot be entered for someone else. Once an actual value exists the forecast is no longer shown.
 
 ### How a number reaches the next level
 

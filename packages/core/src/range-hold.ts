@@ -17,6 +17,7 @@ import { yearStartFor } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
 import type { Metric } from "./types";
+import { recheckHeldForecasts } from "./forecast-values";
 
 /** What the write step passes to the database: hold the period (the sealed note, who sent it), or say the value fits. */
 export type RangeCheck = { hold: { approval_for: string | null; note: string } | null; fits: boolean };
@@ -43,7 +44,7 @@ export async function checkAgainstRange(ws: string, at: { metricId: number; peri
 }
 
 /** Whether a person may be asked: a member (never a Guest) who sees the Metric now, not the sender or whoever entered it. */
-async function mayDecide(ws: string, metric: Metric, person: string, sender: string | null, enteredBy: string | null): Promise<boolean> {
+export async function mayDecide(ws: string, metric: Metric, person: string, sender: string | null, enteredBy: string | null): Promise<boolean> {
   if (person === sender || person === enteredBy) return false;
   const [{ data: member }, { data: feed }] = await Promise.all([
     db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle(),
@@ -225,7 +226,7 @@ export async function recheckHeldPeriods(ws: string, metricId: number): Promise<
     after = String(held[held.length - 1].period_start);
     if (held.length < RECHECK_PAGE) break;
   }
-  return made;
+  return made + (await recheckHeldForecasts(ws, metricId));
 }
 
 /** The marker of every period of a Metric whose value was approved outside the allowed range, for one viewer: "approved
@@ -251,6 +252,9 @@ export async function approvedOutsideMarkers(ws: string, viewer: string, metricI
   return out;
 }
 
+/** What the sender of a value that waits is told: never the range, which they may not see. */
+export const HELD_WORDS = " It lies outside what this Metric allows, so it waits for approval and is left out of the numbers until then.";
+
 /** What follows a recorded value: a fitting one closes the open range task of its period; one outside the range gets its task
  * (asked of someone who sees the Metric). Returns the words for the sender, who is told only that the value waits, never the
  * range (they may not see the Metric). None of it can fail the value. */
@@ -263,7 +267,7 @@ export async function afterRecording(ws: string, metricId: number, period: strin
   } catch (e) {
     console.error("The approval of a value outside the range could not be settled:", e instanceof Error ? e.message : e);
   }
-  return data.heldOutsideRange ? " It lies outside what this Metric allows, so it waits for approval and is left out of the numbers until then." : "";
+  return data.heldOutsideRange ? HELD_WORDS : "";
 }
 
 /** Held periods of every Metric in the Workspace without an open task get one now: someone joined a Group, or the nightly pass
@@ -280,6 +284,10 @@ export async function recheckWorkspaceHeld(ws: string): Promise<number> {
     }
     after = Math.max(...data.map((r) => Number(r.metric_id)));
     if (data.length < RECHECK_PAGE) break;
+  }
+  const { data: ahead } = await db().from("forecasts").select("metric_id").eq("workspace_id", ws).eq("held", true).is("approval_action_id", null).order("metric_id").limit(1000);
+  for (const id of new Set((ahead ?? []).map((r) => Number(r.metric_id)))) {
+    try { made += await recheckHeldForecasts(ws, id); } catch (e) { console.error("A held forecast could not be asked for approval:", e instanceof Error ? e.message : e); }
   }
   return made;
 }

@@ -16,7 +16,7 @@ import { daysNow } from "./keep-days";
 export type WebhookLogEntry = {
   id: string;
   type: string;
-  /** The Action's reference, or "Metric 12", or null (a test). */
+  /** The Action's reference, "Metric 12", "Export run 3", or null (a test). */
   about: string | null;
   at: string;
   state: "queued" | "sending" | "retrying" | "delivered" | "failed" | "dropped";
@@ -57,11 +57,11 @@ export async function webhookLog(actor: Actor, webhookId: string, limit = 50): P
   const hook = await ownWebhook(actor, webhookId);
   const n = Number.isInteger(limit) ? Math.min(Math.max(limit, 1), 200) : 50;
   const since = new Date(Date.now() - (await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS")) * 86_400_000).toISOString();
-  const { data } = await db().from("webhook_sends").select("id, type, action_id, metric_id, created_at, state, status_code, failure, attempts").eq("webhook_id", hook.id).eq("workspace_id", actor.workspaceId).gte("created_at", since).order("created_at", { ascending: false }).limit(n);
+  const { data } = await db().from("webhook_sends").select("id, type, action_id, metric_id, export_runs(number), created_at, state, status_code, failure, attempts").eq("webhook_id", hook.id).eq("workspace_id", actor.workspaceId).gte("created_at", since).order("created_at", { ascending: false }).limit(n);
   return (data ?? []).map((r) => ({
     id: String(r.id), type: String(r.type), at: String(r.created_at), state: r.state as WebhookLogEntry["state"], statusCode: (r.status_code as number | null) ?? null,
     failure: (r.failure as string | null) ?? null, attempts: Number(r.attempts),
-    about: r.action_id !== null ? refFor(Number(r.action_id)) : r.metric_id !== null ? `Metric ${r.metric_id}` : null,
+    about: r.action_id !== null ? refFor(Number(r.action_id)) : r.metric_id !== null ? `Metric ${r.metric_id}` : r.export_runs ? `Export run ${(r.export_runs as unknown as { number: number }).number}` : null,
   }));
 }
 

@@ -100,6 +100,12 @@ export function buildAlertFiredMessage(f: { metric: { id: number; name: string }
   return { id: env.eventId, type: "alert.fired", created_at: env.createdAt, workspace: { id: env.workspaceId }, data: { metric: f.metric, period: f.period, value: f.value, target: f.target, condition: { kind: f.condition.kind, level: f.condition.level }, link: f.link } };
 }
 
+/** `export.ready` and `export.failed` (spec 0132): ids, counts, sizes and the API address. No values, no names of the
+ * export, its Metrics or its files, and nothing about a destination. A failed run has no counts. */
+export function buildExportMessage(type: "export.ready" | "export.failed", f: { exportId: string; run: number; counts: { rows: number; metrics: number; left_out: number; files: number; size_bytes: number } | null; apiUrl: string }, env: Pick<MessageEnvelope, "eventId" | "createdAt" | "workspaceId">): WebhookMessage {
+  return { id: env.eventId, type, created_at: env.createdAt, workspace: { id: env.workspaceId }, data: { export: { id: f.exportId }, run: f.run, ...f.counts, api_url: f.apiUrl } };
+}
+
 /** `ping`, for the test button: the Webhook's name and nothing of the Workspace. */
 export function buildPingMessage(webhookName: string, env: Pick<MessageEnvelope, "eventId" | "createdAt">): WebhookMessage {
   return { id: env.eventId, type: "ping", created_at: env.createdAt, data: { webhook: { name: webhookName } } };
@@ -109,6 +115,8 @@ const str = { type: "string" } as const;
 const nullable = (s: object) => ({ anyOf: [s, { type: "null" }] });
 const person_ = { type: "object", required: ["id", "name", "email"], properties: { id: str, name: str, email: nullable(str) }, additionalProperties: false } as const;
 const metric_ = { type: "object", required: ["id", "name"], properties: { id: { type: "integer" }, name: str }, additionalProperties: false } as const;
+const int_ = { type: "integer" } as const;
+const export_ = { type: "object", required: ["id"], properties: { id: str }, additionalProperties: false } as const;
 const source_ = { type: "object", required: ["type"], properties: { type: { enum: [...SOURCE_TYPES] }, webhook_id: str }, additionalProperties: false } as const;
 const external_ = { type: "object", required: ["system", "external_id", "url"], properties: { system: str, external_id: str, url: nullable(str) }, additionalProperties: false } as const;
 
@@ -145,6 +153,8 @@ export const WEBHOOK_EVENTS_SCHEMA = {
     envelope("value.recorded", { type: "object", required: ["metric", "period", "value", "target", "link"], properties: { metric: metric_, period: str, value: str, target: nullable(str), link: str }, additionalProperties: false }),
     envelope("value.unusual", { type: "object", required: ["metric", "period", "link"], properties: { metric: metric_, period: str, value: str, link: str }, additionalProperties: false }),
     envelope("alert.fired", { type: "object", required: ["metric", "period", "value", "target", "condition", "link"], properties: { metric: metric_, period: str, value: str, target: nullable(str), condition: { type: "object", required: ["kind", "level"], properties: { kind: { enum: ["share_of_target", "at_or_above", "below", "changed_more", "value_arrives", "all_values_in"] }, level: nullable(str) }, additionalProperties: false }, link: str }, additionalProperties: false }),
+    envelope("export.ready", { type: "object", required: ["export", "run", "rows", "metrics", "left_out", "files", "size_bytes", "api_url"], properties: { export: export_, run: int_, rows: int_, metrics: int_, left_out: int_, files: int_, size_bytes: int_, api_url: str }, additionalProperties: false }),
+    envelope("export.failed", { type: "object", required: ["export", "run", "api_url"], properties: { export: export_, run: int_, api_url: str }, additionalProperties: false }),
     envelope("ping", { type: "object", required: ["webhook"], properties: { webhook: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false } }, additionalProperties: false }, false),
   ],
 } as const;

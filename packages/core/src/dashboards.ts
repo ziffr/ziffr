@@ -3,6 +3,7 @@
 // a dashboard, saved widgets are their owner's, and every Metric a widget draws must be one the actor sees. A Note
 // Widget draws none: it keeps only its words, checked here. A Free Layout is made or changed only where the slide
 // editor that draws it has its key.
+import { currentForecasts } from "./forecast-values";
 import { assertNoRatingAdded, assertNoRatingOnWidget, ratingIdsAmong, readsAllRatings } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { track } from "./analytics";
@@ -669,7 +670,9 @@ export async function metricHistory(actor: Actor, metricId: number) {
   // approval or rejected, and their superseded values, stay out of what is sent to them. Members see the whole record.
   const held = actor.role === "guest" ? await heldPeriods(ws, metricId) : null;
   const notHeld = <T extends Record<string, unknown>>(rows: T[]) => (held ? rows.filter((r) => !held.has(String(r.period_start))) : rows);
-  const observations = notHeld(openedObs);
+  // Forecasts (spec 0131), asked for by name: listed with the values, each marked. They are never held or approved.
+  const given = (await currentForecasts(ws, [metricId])).reverse().map((f) => ({ id: -f.seq, metric_id: f.metricId, period_start: f.period, value: f.value, submitter_id: f.submitterId, entered_by: f.enteredBy, source: f.source, created_at: f.createdAt, forecast: true }));
+  const observations: Record<string, unknown>[] = [...given, ...notHeld(openedObs)];
   const history = notHeld(openedHistory);
   // A Guest does not see who submitted a value or who entered it for them (GLOSSARY: Guest): both ids go together.
   const forGuest = <T extends Record<string, unknown>>(rows: T[]) => (actor.role === "guest" ? rows.map(({ submitter_id: _s, entered_by: _e, ...rest }) => rest as unknown as T) : rows); // eslint-disable-line @typescript-eslint/no-unused-vars

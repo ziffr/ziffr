@@ -465,6 +465,18 @@ describe("a file with a Rating", () => {
     expect(status).toMatchObject({ status: "done", problem: null });
     expect(status.counts).toMatchObject({ metrics: 2, values: 1, ratingValuesSkipped: 1 });
   });
+  it("leaves out a value of a period that has not begun, says so, and still adds up (spec 0131)", async () => {
+    const { person, email } = await importer();
+    const status = await run(person, [
+      { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.40.0", exportedAt: "2026-11-22T10:00:00Z", workspace: { name: "Ahead", timeZone: "Europe/Berlin", yearStart: 1 } },
+      { kind: "person", id: "me", name: "The importer", email, role: "admin" },
+      { kind: "metric", id: "m1", key: "orders", metric: metricDoc },
+      { kind: "value", metric: "m1", period: "2026-04-01", value: 2 },
+      { kind: "value", metric: "m1", period: "2199-01-01", value: 3 },
+    ]);
+    expect(status).toMatchObject({ status: "done", problem: null });
+    expect(status.counts).toMatchObject({ values: 1, futureValuesSkipped: 1 });
+  });
 });
 
 describe("a formula over a Rating (spec 0122)", () => {

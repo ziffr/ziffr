@@ -88,7 +88,7 @@ function FeedRow({ feed: f, logs, pending, run, guided, onKeyMade }: { feed: Fee
     <li className="space-y-3 py-4 text-sm first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {renaming === null ? (
-          <Button type="button" variant="link" size="text" className="font-medium text-foreground [overflow-wrap:anywhere]" onClick={() => setRenaming(f.name)} aria-label={`Rename ${f.name}`}>{f.name}</Button>
+          <Button type="button" variant="link" size="text" className="h-auto min-w-0 max-w-full whitespace-normal text-left font-medium text-foreground [overflow-wrap:anywhere]" onClick={() => setRenaming(f.name)} aria-label={`Rename ${f.name}`}>{f.name}</Button>
         ) : (
           <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await renameFeed(f.id, renaming)); setRenaming(null); }, "Renamed"); }}>
             <Input value={renaming} onChange={(e) => setRenaming(e.target.value)} maxLength={80} aria-label="Feed name" className="w-48" autoFocus />
