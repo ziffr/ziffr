@@ -30,7 +30,8 @@ import { grantedShares, applicableShareIds, dropExpiredPendingShares, finishGues
 import { assertMayShareWithInvitee } from "./sharing";
 import type { ObjectType } from "./access";
 import type { ShareRole } from "./types";
-import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage } from "./trials";
+import { assertNotTrial, trialEnded, trialEndsAt, trialInvitationMessage, trialLimitMessage, trialThen } from "./trials";
+import { settingsInEffect } from "./settings-in-effect";
 import { trialInvitedWords } from "./trial-words";
 import { signInvitationStopToken } from "./invitation-stop";
 import { refuseInDemo } from "./demo";
@@ -136,7 +137,7 @@ async function emailInvitation(id: number, sender: string, transport?: MailTrans
   try {
     const words = [
         "Hi,", "",
-        trialEnds ? `${trialInvitedWords(`“${inviter}”`, trialEnds.toISOString())} You are invited to join it as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}.`
+        trialEnds ? `${trialInvitedWords(`“${inviter}”`, trialEnds.toISOString(), trialThen(await settingsInEffect()) === "keep")} You are invited to join it as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}.`
           : `You are invited to join the workspace “${workspace}” on Ziffr as ${ROLE_LABEL[inv.role as WorkspaceRoleName] ?? "a Member"}, by “${inviter}”.`, "",
         ...(sharedLine ? [sharedLine, ""] : []),
         `Join here: ${join}`, "",
@@ -341,7 +342,7 @@ export async function invitationFor(t: string, viewerEmail?: string | null) {
   const inviter = forViewer ? await nameOf(inv.workspace_id as string, inv.created_by as string) : null;
   const invitedBy = inviter ? named(inviter) : null;
   const asked = forViewer ? await askedCount(inv.workspace_id as string, inv.contact_person_id as string | null) : null;
-  return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, asked, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString()) } : null };
+  return { workspace: (inv.workspaces as unknown as { name: string }).name, role: inv.role as WorkspaceRoleName, forEmail: inv.email as string | null, usable, invitedBy, asked, trial: ends && ends.getTime() > Date.now() ? { words: trialInvitedWords(invitedBy, ends.toISOString(), trialThen(await settingsInEffect()) === "keep") } : null };
 }
 
 /** The signed-in person accepts an invitation and becomes a member with its role (one already a member keeps their

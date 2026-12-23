@@ -27,13 +27,13 @@ import { PHONE_BUTTON } from "@/app/setup/phone";
 export type PasteChoice = { id: number; name: string };
 
 const OUTCOME_WORD: Record<PasteOutcome, string> = {
-  recorded: "recorded", history: "as history", replaces: "replaces", adds_up: "adds up", kept_beside: "kept beside",
+  recorded: "recorded", history: "as history", replaces: "replaces", adds_up: "adds up", kept_beside: "kept beside", unchanged: "unchanged",
   locked: "locked", duplicate: "duplicate", skipped: "skipped", refused: "refused",
 };
 // The colour only stands beside the word, never instead of it.
 const OUTCOME_TONE: Record<PasteOutcome, string> = {
   recorded: "bg-good", history: "bg-good", replaces: "bg-foreground", adds_up: "bg-foreground",
-  kept_beside: "bg-foreground", locked: "bg-ring", duplicate: "bg-bad", skipped: "bg-muted-foreground", refused: "bg-bad",
+  kept_beside: "bg-foreground", unchanged: "bg-muted-foreground", locked: "bg-ring", duplicate: "bg-bad", skipped: "bg-muted-foreground", refused: "bg-bad",
 };
 const LAYOUT_WORDS: Record<PasteLayout, string> = {
   wide: "Metrics as rows, periods as columns",
@@ -61,6 +61,7 @@ function summary(rep: PasteReport, done: boolean): string {
   const parts = [
     recorded ? `${n(recorded)} ${done ? "recorded" : "to record"}${unusual ? ` (${unusual === recorded ? (recorded === 1 ? "unusual" : "all unusual") : `${n(unusual)} of them unusual`})` : ""}` : "",
     c.history ? `${n(c.history)} as history` : "",
+    c.unchanged ? `${n(c.unchanged)} unchanged` : "",
     c.locked ? `${n(c.locked)} locked` : "",
     c.duplicate ? `${n(c.duplicate)} duplicate` : "",
     c.skipped ? `${n(c.skipped)} skipped as ${c.skipped === 1 ? "a total" : "totals"}` : "",

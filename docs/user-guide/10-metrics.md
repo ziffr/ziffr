@@ -138,6 +138,7 @@ The preview lists every value, grouped by Metric: its cell (such as C7), the per
 | --- | --- |
 | **to record** | The value will be recorded as it stands. The result then says **recorded**. |
 | **replaces** | The Metric adds the newer value over the one there (Last); the value there now is shown. |
+| **unchanged** | You sent this number yourself, on the web form or by pasting, and the period (Last) already holds it, so nothing is written. Uploading the same file again changes nothing, and **Undo all** of the first upload stays. |
 | **adds up**, **kept beside** | The Metric adds it to the value there (Sum), or keeps both (Last, every value kept). |
 | **unusual** | It is recorded, and the Metric's Workflow asks for **Approval**, with the reasons. **needs approval** means the Workflow approves every value. |
 | **locked** | The period is Locked, so the value goes to the Metric Owner as a proposed Correction. |
