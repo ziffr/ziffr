@@ -6,7 +6,7 @@
 // of chat writes is recording values and undoing them; everything else is listed under MCP_WRITE_TOOLS_NOT_IN_CHAT.
 // GLOSSARY terms: Metric, Undo, Task, Question, Access Key.
 
-import type { ToolSchema } from "./read-tools";
+import type { ToolSchema } from "./read-tools.js";
 
 /** How much harm a write tool can do, the classes of spec 0123 section 2: what decides whether the chat may ever offer it. */
 export type WriteRisk = "undoable" | "reaches_people" | "destructive" | "access_or_settings" | "builds";

@@ -1337,5 +1337,5 @@ export class Ziffr {
     }
   }
 }
-export * from "./read-tools";
-export * from "./write-tools";
+export * from "./read-tools.js";
+export * from "./write-tools.js";
