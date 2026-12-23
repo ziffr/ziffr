@@ -1757,7 +1757,7 @@ describe("attio-forecast: commit, worst and best case from the deals' own attrib
   });
 
   it("checks before any deal is read that what a named Metric needs is named, and that the old stage lists are gone", async () => {
-    const check = (set: V, stages: Param = { won: ["Won"], lost: ["Lost"], open: ["Lead"] }) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages } }], "Read stages": [{ json: { data: [{ title: "Won" }, { title: "Lost" }, { title: "Lead" }] } }], Settings: [{ json: set }], Owners: [{ json: { owners: [] } }] } });
+    const check = (set: V, stages: Param = { won: ["Won"], lost: ["Lost"], open: ["Lead"] }) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Period: [{ json: { feed: [] } }], Stages: [{ json: { stages } }], "Read stages": [{ json: { data: [{ title: "Won" }, { title: "Lost" }, { title: "Lead" }] } }], Settings: [{ json: set }], Owners: [{ json: { owners: [] } }] } });
     await expect(check({ worstMetric: "worst", commitAttribute: "commit" })).rejects.toThrow(/worstAttribute is not set/);
     await expect(check({ commitMetric: "c" })).rejects.toThrow(/commitAttribute is not set/);
     await expect(check({ nextCommitMetric: "nc" })).rejects.toThrow(/commitAttribute is not set/);
@@ -1889,7 +1889,7 @@ describe("attio-forecast: deals as a real Attio workspace sends them", () => {
   });
 
   it("matches the stage titles exactly, emoji included, and prints the titles Attio has so they can be copied", async () => {
-    const check = (st: Param) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Stages: [{ json: { stages: st } }], "Read stages": [{ json: { data: ["Lead", "In Progress", "Won 🎉", "Lost"].map((title) => ({ title })) } }], Settings: [{ json: {} }], Owners: [{ json: { owners: [] } }] } });
+    const check = (st: Param) => runNode(wf, "Check stages", { items: [{ json: {} }], nodes: { Period: [{ json: { feed: [] } }], Stages: [{ json: { stages: st } }], "Read stages": [{ json: { data: ["Lead", "In Progress", "Won 🎉", "Lost"].map((title) => ({ title })) } }], Settings: [{ json: {} }], Owners: [{ json: { owners: [] } }] } });
     expect((await check(stages))[0].json.found).toEqual(["Lead", "In Progress", "Won 🎉", "Lost"]);
     await expect(check({ ...stages, won: ["Won"] })).rejects.toThrow(/It has: “Lead”, “In Progress”, “Won 🎉”, “Lost”/);
     // The request filters by the exact title; the emoji travels in JSON.
