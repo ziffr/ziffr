@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
 import { createTree, previewTree } from "@/app/hierarchy-actions";
 import { readFile } from "@/app/paste-values/read-file";
 import { PHONE_BUTTON, PHONE_BUTTON_SM } from "@/app/setup/phone";
@@ -49,7 +50,7 @@ export function TreeFileScreen({ thisYear }: { thisYear: string }) {
     if (!preview) return;
     const answer = await createTree({ name, from, file: file?.text, previewKey: preview.previewKey });
     if (isActionError(answer)) setError(answer.error);
-    else router.push(`/hierarchies/${(answer as { id: string }).id}`);
+    else { toast.success("Hierarchy created."); router.push(`/hierarchies/${(answer as { id: string }).id}`); }
   });
 
   return (

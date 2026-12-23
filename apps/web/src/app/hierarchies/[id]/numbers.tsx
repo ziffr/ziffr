@@ -2,6 +2,7 @@
 // The numbers on a Hierarchy and Item Access (spec 0131; GLOSSARY: Hierarchy Number, Item Access). The core decides who
 // may add a number or give access; this only offers the forms.
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,15 +31,15 @@ function Choice({ id, label, value, set, options }: { id: string; label: string;
   );
 }
 
-/** Runs one change and keeps its refusal to show. */
+/** Runs one change, confirms it, and keeps its refusal to show. */
 function useChange() {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const run = (change: () => Promise<unknown>, done?: () => void) => start(async () => {
+  const run = (said: string, change: () => Promise<unknown>, done?: () => void) => start(async () => {
     setError(null);
     const answer = await change();
     if (isActionError(answer)) setError(answer.error);
-    else done?.();
+    else { toast.success(said); done?.(); }
   });
   return { error, pending, run };
 }
@@ -79,7 +80,7 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
           <Choice id={`period-${n.id}`} label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
           <p className="text-muted-foreground">The period can only change while nothing is recorded for this number.</p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
-          <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run(() => changeNumber({ hierarchyId, numberId: n.id, name, rule, period, unit }), () => setOpen(null))}>Save the change</Button>
+          <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run("Number changed.", () => changeNumber({ hierarchyId, numberId: n.id, name, rule, period, unit }), () => setOpen(null))}>Save the change</Button>
         </div>
       )}
       {open === "remove" && (
@@ -87,7 +88,7 @@ function NumberRow({ hierarchyId, number: n, canChange }: { hierarchyId: string;
           <p>Remove {n.name} from every item? Its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. You can bring it back later.</p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="destructive" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(() => dropNumber({ hierarchyId, numberId: n.id }), () => setOpen(null))}>Remove the number</Button>
+            <Button type="button" variant="destructive" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run("Number removed.", () => dropNumber({ hierarchyId, numberId: n.id }), () => setOpen(null))}>Remove the number</Button>
             <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => show(null)}>Keep it</Button>
           </div>
         </div>
@@ -107,7 +108,7 @@ function Removed({ hierarchyId, removed, canRestore }: { hierarchyId: string; re
         {removed.map((n) => (
           <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span className="min-w-0 break-words">{n.name}</span>
-            {canRestore && <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} aria-label={`Bring back ${n.name}`} onClick={() => run(() => bringBackNumber({ hierarchyId, numberId: n.id }))}>Bring back</Button>}
+            {canRestore && <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} aria-label={`Bring back ${n.name}`} onClick={() => run("Number brought back.", () => bringBackNumber({ hierarchyId, numberId: n.id }))}>Bring back</Button>}
           </li>
         ))}
       </ul>
@@ -150,7 +151,7 @@ export function NumbersCard({ hierarchyId, numbers, removed, canAdd }: { hierarc
             <Choice id="number-period" label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
             <Choice id="number-time" label="Over several periods" value={aggregation} set={setAggregation} options={Object.entries(OVER_TIME)} />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run(() => addNumber({ hierarchyId, name, rule, period, aggregation, unit }), () => { setName(""); setUnit(""); })}>Add the number</Button>
+            <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run("Number added.", () => addNumber({ hierarchyId, name, rule, period, aggregation, unit }), () => { setName(""); setUnit(""); })}>Add the number</Button>
           </>
         )}
       </CardContent>
@@ -176,7 +177,7 @@ export function AccessCard({ hierarchyId, items, grants, people, groups, canGive
             {grants.map((g) => (
               <li key={`${g.itemId} ${g.personId ?? g.groupId}`} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 break-words"><span className="font-medium">{nameOf(g)}</span> <span className="text-muted-foreground">{itemName.get(g.itemId)}</span></span>
-                <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(() => changeItemAccess({ hierarchyId, itemId: g.itemId, ...(g.personId ? { personId: g.personId } : { groupId: g.groupId! }), remove: true }))}>Remove</Button>
+                <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run("Access removed.", () => changeItemAccess({ hierarchyId, itemId: g.itemId, ...(g.personId ? { personId: g.personId } : { groupId: g.groupId! }), remove: true }))}>Remove</Button>
               </li>
             ))}
           </ul>
@@ -186,7 +187,7 @@ export function AccessCard({ hierarchyId, items, grants, people, groups, canGive
             <Choice id="access-who" label="Person or Group" value={who} set={setWho} options={[["", "Choose"], ...people.map((p): [string, string] => [`p:${p.id}`, p.name]), ...groups.map((g): [string, string] => [`g:${g.id}`, `Group ${g.name}`])]} />
             <Choice id="access-item" label="Item" value={itemId} set={setItemId} options={items.map((i) => [i.id, i.name])} />
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button type="button" className={PHONE_BUTTON} disabled={pending || !who || !itemId} onClick={() => run(() => changeItemAccess({ hierarchyId, itemId, ...grantee(who) }), () => setWho(""))}>Give access</Button>
+            <Button type="button" className={PHONE_BUTTON} disabled={pending || !who || !itemId} onClick={() => run("Access given.", () => changeItemAccess({ hierarchyId, itemId, ...grantee(who) }), () => setWho(""))}>Give access</Button>
           </>
         )}
       </CardContent>

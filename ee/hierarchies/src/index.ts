@@ -5,3 +5,4 @@ export * from "./numbers";
 export * from "./sums";
 export * from "./tree";
 export * from "./tree-file";
+export * from "./table";
