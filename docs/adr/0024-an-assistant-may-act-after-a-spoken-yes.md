@@ -12,6 +12,7 @@ Ziffr cannot know that the person said yes: it sees a call from a program with a
 
 ## Consequences
 
+- A set-up from a file (spec 0135) may start its run through a key after the yes, as the person. This loosens the rule of spec 0068 that setting up is never done through a key.
 - The permissions are off by default, and only the signed-in person can tick them.
 - One Assistant Proposal holds the exact change; a one-time id confirms it, and everything is checked again.
 - Limits per person, a 5-minute hold on anything leaving the Workspace, a notice that cannot be switched off, and undo.
