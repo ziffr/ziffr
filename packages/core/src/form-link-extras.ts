@@ -4,8 +4,9 @@
 // signed-in person gets nothing from here.
 import type { Actor } from "./actor";
 import { db } from "./db";
-import { recordingOffer, recordingOffers } from "./record-own-value";
+import { recordingOffer, recordingOffers, recordingToken } from "./record-own-value";
 import { schedule } from "./schedule";
+import type { TokenRow } from "./tokens";
 
 /** A value the person still owes and can record: no Token code, only what leads to it through a signed-in address. */
 export type NextValueDue = { slug: string; name: string; period: string; periodLabel: string };
@@ -45,9 +46,12 @@ export async function formLinkExtras(actor: Actor, code: unknown, period?: unkno
   const offer = await recordingOffer(actor, metricId);
   if (!offer) return null;
   const current = offer.periods.find((p) => p.start === offer.current)!;
-  // Security: a named period is saved by Record a value, which looks the Token up itself. A person holds one Token per
-  // Metric (unique in the database), so that is this link's, and the value goes in for whom the page says.
-  const named = offer.periods.find((p) => p.start === period && p.start !== current.start) ?? null;
+  // Security: a named period is saved by Record a value, which picks a Token itself. A person may hold several on one Metric
+  // (their own, and one for each person they stand in for), so it is offered only when the Token picked is this link's;
+  // else the link's own submission records, under the name the page says.
+  const { data: held } = await db().from("tokens").select("code, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", actor.workspaceId).eq("metric_id", metricId);
+  const recordsByThisLink = recordingToken((held ?? []) as (TokenRow & { code: string })[], actor.personId)?.code === code;
+  const named = recordsByThisLink ? (offer.periods.find((p) => p.start === period && p.start !== current.start) ?? null) : null;
   const recent = offer.periods.flatMap((p) => (p.has === null ? [] : [{ start: p.start, value: p.has, periodLabel: p.label }]));
   return { metricId, named, running: period === current.start, recent, next: await nextValueDue(actor, metricId, (named ?? current).start) };
 }

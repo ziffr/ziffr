@@ -180,8 +180,8 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
 
 /** Every Token of a workspace with what decides whether a Stand-in's is still valid. */
 export function tokenFacts(ws: string, strict = false) {
-  return allRows<{ metric_id: number; submitter_id: string; stand_in_id: string | null; stands_in_for: string | null; expires_at: string | null; created_at: string; workspace_id: string }>((from, to) => {
-    const q = db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at, created_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to);
+  return allRows<{ id: number; metric_id: number; submitter_id: string; stand_in_id: string | null; stands_in_for: string | null; expires_at: string | null; created_at: string; workspace_id: string }>((from, to) => {
+    const q = db().from("tokens").select("id, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at, created_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to);
     return strict ? mustRead(q, STRICT_WORDS) : q;
   });
 }
@@ -497,7 +497,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     plan: await (await import("./analyses-plan")).analysesPlanOf(ws),
     ...(goals ? { goals: opts.keepNoteId ? goals : Object.fromEntries(Object.entries(goals).map(([id, g]) => { const rest = { ...g }; delete rest.noteId; return [id, rest]; })) } : {}), // the note id only for what makes a copy (Snapshot, frozen View Link): a page never gets it. lazy: Feature Access reaches the Prompt code, and a static import would load that too early
     // Who submits, only for the Metrics the viewer sees: another Metric's id and its people are not theirs to know, and a Guest sees only themselves.
-    submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => ((acc[t.metric_id] ??= []).push(t.submitter_id), acc), {}),
+    submitters: (tokens ?? []).filter((t) => ids.has(t.metric_id) && (!guest || t.submitter_id === viewer)).reduce<Record<number, string[]>>((acc, t) => (((acc[t.metric_id] ??= []).includes(t.submitter_id) || acc[t.metric_id].push(t.submitter_id)), acc), {}),
   };
 }
 

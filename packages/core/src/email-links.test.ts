@@ -265,6 +265,7 @@ async function answered() {
   // The answer mail says what it is about, so the Metric's name is in it: here the hostile name of the test that asks.
   fake.rows.metrics = { id: 9, name: fake.workspace, unit: "", period: "month" };
   fake.rows.inbound_emails = { id: 1 };
+  fake.rows.tokens = { code: CODE, metric_id: 9, submitter_id: "p1", stand_in_id: null, stands_in_for: null, expires_at: null };
   expect(await receiveEmail({ automatic: false, verified: true, failed: false, from: "ann@example.test", tokens: ["t".repeat(32)], messageId: "<r@test>", text: "42" }, { transport })).toBe("form_link");
   return sent[0];
 }

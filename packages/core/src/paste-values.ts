@@ -18,7 +18,7 @@ import { openRows } from "./sealed-columns";
 import { peopleIn, submissionEffects, submitValue, type SubmissionEffects, type SubmissionResult } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { tokenValid, type TokenRow } from "./tokens";
+import { oneToken, tokenValid, type TokenRow } from "./tokens";
 import type { Metric, SourceId } from "./types";
 import { valueOutlook, type ValueOutlook } from "./workflow-engine";
 import { unusualReasons } from "./workflow-rules";
@@ -173,9 +173,10 @@ async function settingFor(actor: Actor): Promise<Setting> {
     : { data: [] };
   const all = [...held, ...((others ?? []) as TokenRow[])];
   const tokens = new Map<number, string>();
-  // Their own Token first: a Stand-in's is used only for a Metric they hold no Token of their own for.
-  for (const t of [...held].sort((a, b) => Number(Boolean(a.stands_in_for)) - Number(Boolean(b.stands_in_for)))) {
-    if (!tokens.has(t.metric_id) && tokenValid(t, all)) tokens.set(t.metric_id, t.code);
+  // Their own Token first: a Stand-in's is used only for a Metric they hold no Token of their own for, and stand in on for one person.
+  for (const id of new Set(held.map((t) => t.metric_id))) {
+    const token = oneToken(held.filter((t) => t.metric_id === id && tokenValid(t, all)));
+    if (token) tokens.set(id, token.code);
   }
   const elevated = actor.role === "owner" || actor.role === "admin";
   const history = new Set([...tokens.keys()].filter((id) => elevated || visible.get(id)!.owner_id === actor.personId));

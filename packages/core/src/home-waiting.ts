@@ -50,8 +50,8 @@ async function dueValues(actor: Actor) {
   const last = format(addDays(parseISO(today), WAITING_DAYS_AHEAD - 1), "yyyy-MM-dd");
   const s = await schedule(actor, calendarSpan(today, weekStart), now);
   const entries = [...s.overdue, ...s.days.filter((d) => d.date <= last).flatMap((d) => d.entries), ...s.undated];
-  const due = new Map<string, NonNullable<(typeof entries)[number]["metric"]> & { label: string }>();
-  for (const e of entries) if (e.kind === "value_due" && e.metric) due.set(`${e.metric.slug}|${e.period.start}`, { ...e.metric, label: e.period.label });
+  const due = new Map<string, NonNullable<(typeof entries)[number]["metric"]> & { label: string; forToken: string | null }>();
+  for (const e of entries) if (e.kind === "value_due" && e.metric) due.set(`${e.metric.slug}|${e.period.start}`, { ...e.metric, label: e.period.label, forToken: new URLSearchParams(e.path.split("?")[1]).get("for") });
   return due;
 }
 
@@ -96,7 +96,7 @@ export async function giveAll(actor: Actor, entries: unknown, effects: Submissio
   const rows: GiveAllRow[] = [];
   for (const t of typed) {
     // Only what this person is asked for; the same words for a number that does not exist, is not theirs or is not due.
-    const code = due.has(`${t.slug}|${t.period}`) ? await ownFormCode(actor, t.slug) : null;
+    const code = due.has(`${t.slug}|${t.period}`) ? await ownFormCode(actor, t.slug, due.get(`${t.slug}|${t.period}`)!.forToken) : null;
     if (!code) { rows.push({ slug: t.slug, period: t.period, ok: false, detail: "This number is not asked of you now." }); continue; }
     const r = await submitFormLink(code, { value: t.value, period: t.period }, effects);
     // The form link's period refusal speaks of a link; here the row is the form, so it says what the form says elsewhere.
