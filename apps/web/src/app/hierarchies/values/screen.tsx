@@ -2,6 +2,7 @@
 // The value file of a Hierarchy (spec 0131; GLOSSARY: Hierarchy cell): pick a file, preview each row, record. One card
 // per row, so nothing scrolls sideways on a phone.
 import { Download } from "lucide-react";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,11 +22,12 @@ const WORDS: Record<ValueFileRow["outcome"], [string, string]> = {
   kept_beside: ["Kept beside the value there", "Kept beside"],
   locked: ["Locked: sends a Correction", "Correction sent"],
   duplicate: ["Twice in the file", "Twice in the file"],
+  skipped: ["Skipped: a total", "Skipped: a total"],
   refused: ["Not recorded", "Not recorded"],
 };
 const GOES: ValueFileRow["outcome"][] = ["recorded", "history", "replaces", "adds_up", "kept_beside", "locked"];
 
-export function ValueFileScreen({ hierarchyId }: { hierarchyId: string }) {
+export function ValueFileScreen({ hierarchyId, canName }: { hierarchyId: string; canName: boolean }) {
   const [file, setFile] = useState<string | null>(null);
   const [report, setReport] = useState<ValueFileReport | null>(null);
   const [done, setDone] = useState(false);
@@ -69,6 +71,7 @@ export function ValueFileScreen({ hierarchyId }: { hierarchyId: string }) {
       <Card>
         <CardContent className="space-y-4">
           <p className="text-sm">One row per item and number, with the columns Item, Number, Period and Value. You can send values for the items you are named to send them for.</p>
+          {canName && <p className="text-sm"><Link href={`/hierarchies/${hierarchyId}#who-submits`} className="inline-flex min-h-11 items-center underline underline-offset-4">Name yourself or others on many items at once</Link></p>}
           <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={template}><Download aria-hidden /> Download a file to fill in</Button>
           <div className="space-y-1">
             <Label htmlFor="values-file">File (CSV or workbook)</Label>

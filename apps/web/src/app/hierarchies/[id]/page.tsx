@@ -14,14 +14,15 @@ import { Refused } from "@ziffr/core/actor";
 import { featureAccess } from "@ziffr/core/feature-access";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
 import { workspaceToday } from "@ziffr/core/workspace-clock";
-import { accessChoices, getHierarchy, hierarchyPeople, listItemAccess, listNumbers, listRemovedNumbers, listRollUps, mayUseHierarchies, monthOf, treeIn } from "@ziffr/ee-hierarchies";
+import { accessChoices, getHierarchy, hierarchyPeople, listItemAccess, listNumbers, listRemovedNumbers, listRollUps, mayUseHierarchies, monthOf, submitterPicks, treeIn } from "@ziffr/ee-hierarchies";
 import { ChangeTree } from "./change";
 import { AccessCard, NumbersCard } from "./numbers";
+import { SubmittersCard } from "./submitters";
 
 export default async function HierarchyPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ month?: string }> }) {
   const [demo, actor, { id }, query] = await Promise.all([isDemo(), currentActor(), params, searchParams]);
   if (demo || !mayUseHierarchies(actor)) notFound();
-  const [h, people, access, numbers, removed, grants, choices] = await Promise.all([
+  const [h, people, access, numbers, removed, grants, choices, picks] = await Promise.all([
     getHierarchy(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     hierarchyPeople(actor),
     featureAccess(actor, "hierarchies"),
@@ -29,6 +30,7 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
     listRemovedNumbers(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     listItemAccess(actor, id).catch((e) => { if (e instanceof Refused) notFound(); throw e; }),
     accessChoices(actor),
+    submitterPicks(actor),
   ]);
   const [rollUps, today, yearStart] = await Promise.all([
     listRollUps(actor, id, numbers.filter((n) => n.rule === "added_up").map((n) => n.id)),
@@ -40,6 +42,8 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
   const now = new Date().toISOString().slice(0, 8) + "01";
   const month = monthOf(query.month) ?? (first && first > now ? first : now);
   const rows = treeIn(h, month);
+  // Who submits reaches what is below an item today, whatever month is shown.
+  const current = treeIn(h, now).map((r) => ({ id: r.item.id, name: r.item.name }));
   return (
     <FormPage title={h.name} keepOnPhone sub="Its items and their owners, month by month.">
       <Card>
@@ -66,6 +70,7 @@ export default async function HierarchyPage({ params, searchParams }: { params: 
       </Card>
       <NumbersCard hierarchyId={h.id} numbers={numbers} removed={removed} canAdd={access.value !== false} rolls={{ changes: rollUps, today, yearStart }} />
       <AccessCard hierarchyId={h.id} items={h.items.map((i) => ({ id: i.id, name: i.name }))} grants={grants} people={choices.people} groups={choices.groups} canGive={access.value !== false} />
+      {numbers.length > 0 && current.length > 0 && <SubmittersCard hierarchyId={h.id} items={current} numbers={numbers.map((n) => ({ id: n.id, name: n.name }))} people={picks} canAdd={access.value !== false} />}
       {access.value !== false && (
         <ChangeTree
           key={`${h.version}-${month}`}

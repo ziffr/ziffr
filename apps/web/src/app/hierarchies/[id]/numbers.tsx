@@ -24,7 +24,7 @@ const PERIODS = { day: "Day", week: "Week", month: "Month", quarter: "Quarter", 
 const OVER_TIME = { sum: "Add them up", average: "Take the average", last: "Take the latest", none: "Never sum them" } as const;
 
 /** One labelled choice from a list of values and words. */
-function Choice({ id, label, value, set, options }: { id: string; label: string; value: string; set: (v: string) => void; options: [string, string][] }) {
+export function Choice({ id, label, value, set, options }: { id: string; label: string; value: string; set: (v: string) => void; options: [string, string][] }) {
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
@@ -36,7 +36,7 @@ function Choice({ id, label, value, set, options }: { id: string; label: string;
 }
 
 /** Runs one change, confirms it, and keeps its refusal to show. */
-function useChange() {
+export function useChange() {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const run = (said: string, change: () => Promise<unknown>, done?: () => void) => start(async () => {

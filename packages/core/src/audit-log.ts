@@ -43,23 +43,33 @@ export type AuditEvent = {
   objectType: AuditObjectType | null; objectId: string | null; objectName: string | null; hidden: boolean; details: AuditDetails;
 };
 
-/** The row an event is stored as, before sealing: who did it (a Contact's sealed name opened, so the log never keeps its
- * ciphertext), the key's name when a program acted, the cleaned details. Shared by recordAudit and sealedAuditRow. */
-async function auditRowOf(workspaceId: string, by: string | null, event: AuditInput, system = "Ziffr"): Promise<Record<string, unknown>> {
+/** Who a row is by: their name (a Contact's sealed name opened, so the log never keeps its ciphertext), and the key's
+ * name when a program acted. */
+async function authorOf(workspaceId: string, by: string | null, accessKeyId: number | null | undefined, system: string) {
   const [{ data: person }, { data: key }] = await Promise.all([
     by ? db().from("profiles").select("id, name").eq("id", by).maybeSingle().then(async (r) => ({ data: r.data ? (await openNames(workspaceId, [r.data]))[0] : null })) : Promise.resolve({ data: null }),
-    event.accessKeyId ? db().from("access_keys").select("name").eq("id", event.accessKeyId).eq("workspace_id", workspaceId).maybeSingle() : Promise.resolve({ data: null }),
+    accessKeyId ? db().from("access_keys").select("name").eq("id", accessKeyId).eq("workspace_id", workspaceId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  return { name: String(person?.name ?? (by ? "A former member" : system)).trim().slice(0, 120) || "Someone", keyName: (key?.name as string | undefined) ?? null };
+}
+
+/** The row an event is stored as, before sealing: who did it, the key's name when a program acted, the cleaned details. */
+function eventRow(by: string | null, event: AuditInput, author: { name: string; keyName: string | null }): Record<string, unknown> {
   return {
     actor_id: by ? String(by).slice(0, 64) : null,
-    actor_name: String(person?.name ?? (by ? "A former member" : system)).trim().slice(0, 120) || "Someone",
+    actor_name: author.name,
     access_key_id: event.accessKeyId ?? null,
     kind: event.kind,
     object_type: event.object?.type ?? null,
     object_id: event.object ? String(event.object.id).slice(0, 64) : null,
     object_name: event.object?.name ? String(event.object.name).slice(0, 120) : null,
-    details: cleanDetails({ ...event.details, ...(key ? { key_name: key.name as string } : {}) }),
+    details: cleanDetails({ ...event.details, ...(author.keyName ? { key_name: author.keyName } : {}) }),
   };
+}
+
+/** `eventRow` for one event. Shared by recordAudit and sealedAuditRow. */
+async function auditRowOf(workspaceId: string, by: string | null, event: AuditInput, system = "Ziffr"): Promise<Record<string, unknown>> {
+  return eventRow(by, event, await authorOf(workspaceId, by, event.accessKeyId, system));
 }
 
 /** An event ready to be written by a database function in the same transaction as the change it records (a role change
@@ -83,14 +93,19 @@ export async function sealedAuditRowIn(workspaceId: string, by: string | null, e
  * describes has already happened, so a failure here is logged with its kind and never undoes or fails the action
  * (spec 0008). The demo is not recorded: its made-up people are anyone. Never pass a value or a message body. */
 export async function recordAudit(workspaceId: string, by: string | null, event: AuditInput, system = "Ziffr"): Promise<boolean> {
+  return writeAudit(workspaceId, event.kind, async () => [await auditRowOf(workspaceId, by, event, system)]);
+}
+
+async function writeAudit(workspaceId: string, kind: string, rows: () => Promise<Record<string, unknown>[]>): Promise<boolean> {
   if (workspaceId === DEMO_WORKSPACE_ID) return true;
   try {
     // The object's name and the details are sealed with the Workspace Key (spec 0028); the kind, the object's type
     // and id and who did it stay readable, so the log can be filtered. The details are kept as {"sealed": "w1..."}.
-    await insertSealed("audit_events", workspaceId, [await auditRowOf(workspaceId, by, event, system)], "id", sealDetails);
+    const all = await rows();
+    for (let i = 0; i < all.length; i += 500) await insertSealed("audit_events", workspaceId, all.slice(i, i + 500), "id", sealDetails);
   } catch (e) {
     // Only the kind and the error's code: the details may name people.
-    console.error(`Audit Log: could not record ${event.kind} (${(e as { code?: string }).code ?? "error"})`);
+    console.error(`Audit Log: could not record ${kind} (${(e as { code?: string }).code ?? "error"})`);
     return false;
   }
   // Older events go once they pass the days the Installation keeps them (never fewer than a Retention or an Approval
@@ -118,6 +133,16 @@ export const auditedAsActor = <T>(actor: { key?: { id: string | number } }, work
 /** recordAudit for an Actor in their workspace. */
 export async function audit(actor: Actor, event: AuditInput): Promise<void> {
   await recordAudit(actor.workspaceId, actor.personId, { ...event, accessKeyId: event.accessKeyId ?? viaKey.getStore() ?? null });
+}
+
+/** `audit` for many events of one change, such as Submitters set on many Hierarchy cells: written in batches. */
+export async function auditMany(actor: Actor, events: AuditInput[]): Promise<void> {
+  if (!events.length) return;
+  const accessKeyId = viaKey.getStore() ?? null;
+  await writeAudit(actor.workspaceId, events[0].kind, async () => {
+    const author = await authorOf(actor.workspaceId, actor.personId, accessKeyId, "Ziffr");
+    return events.map((e) => eventRow(actor.personId, { ...e, accessKeyId }, author));
+  });
 }
 
 /** Records an event, or throws when it could not be recorded: for an action that must not happen unrecorded (a Workspace

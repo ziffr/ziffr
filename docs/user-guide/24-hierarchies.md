@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- covers: ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts, ee/hierarchies/src/value-file.ts, ee/hierarchies/src/sums.ts, ee/hierarchies/src/lead.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
+<!-- covers: ee/hierarchies/src/submitters.ts, ee/hierarchies/src/hierarchies.ts, ee/hierarchies/src/tree-file.ts, ee/hierarchies/src/tree.ts, ee/hierarchies/src/numbers.ts, ee/hierarchies/src/rollup.ts, ee/hierarchies/src/table.ts, ee/hierarchies/src/value-file.ts, ee/hierarchies/src/sums.ts, ee/hierarchies/src/lead.ts; terms: Hierarchy, Hierarchy Item, Hierarchy Number, Hierarchy cell, Item Access -->
 <!-- screens: apps/web/src/app/hierarchies/** -->
 # Hierarchies
 
@@ -59,7 +59,19 @@ For many cells at once, open **Hierarchies** and choose **Send values from a fil
 3. Read the preview. Each row says what it would do, or why not: the item or number is not known, the item takes no such number, you are not named to send it, the period is locked or not a period.
 4. Choose **Record**. Approval, locked periods and notes work as they do for any value.
 
-Only Submitters send values, Owners and Admins included: to upload for a cell, first add yourself under **Who submits** on each such cell. An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.
+Only Submitters send values, Owners and Admins included: to upload for a cell, first add yourself, for many items at once, as described in [Name Submitters for many items](#name-submitters-for-many-items) (or under **Who submits** on a single cell). An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.
+
+## Name Submitters for many items
+
+Only Submitters send values, so a new Hierarchy has nobody who can. Owners and Admins name them for many items at once: open the Hierarchy and go to **Who submits**.
+
+1. Choose **Add people** or **Remove people**.
+2. Choose an item. The change covers it and everything below it, as the tree stands today.
+3. Choose one number, or **All numbers**.
+4. Pick up to 20 people: Members, Guests or Contacts, yourself included.
+5. Press **Preview** to see how many numbers change, then confirm.
+
+Nothing is sent to anyone when you do this: no first request goes out, as it would when you add a Submitter to a single Metric. Removing someone works as it does there: their form links stop, messages still waiting to go out to them are not sent, and the values they sent stay. Each change is in the Audit Log. Items added or moved under the item later are not covered until you run it again. Adding needs a paid plan; removing does not.
 
 ## Choose which figure counts above
 
