@@ -77,7 +77,8 @@ export type ReplyReading =
    * numbers that cannot be told apart by their order, so nothing of it is taken and Ziffr asks which is which. */
   | { kind: "values"; values: ReplyValue[]; notes: { figure: number; note: ReplyNote; holdsNumber: boolean }[]; unread: { figure: number; reading: Unread; answer: string }[]; closed: number[]; open: number[]; skipped?: number[]; unplaced?: boolean }
   /** One figure: nothing is recorded, and `reading` says what to answer or ask back. */
-  | { kind: "not_read"; figure: number; reading: Unread }
+  // `logged` is the reply as the intake log may keep it, where a note on the value line was cut off.
+  | { kind: "not_read"; figure: number; reading: Unread; logged?: string }
   /** A note for a value that is in. `holdsNumber` says whether its words hold any number; `sendAlone` asks for the
    * number alone, where they hold several. */
   | { kind: "note"; figure: number; note: ReplyNote; offer: ReplyOffer | null; holdsNumber: boolean; sendAlone: boolean }
@@ -134,6 +135,8 @@ type Line = {
   /** The line with those words blanked out. */
   rest: string;
   numbers: NumberInText[];
+  /** Whether a number on it was left out as no value: a telephone extension or a duration. */
+  setAside: boolean;
 };
 
 /** A number Ziffr asks back about, written with the Number Style's decimal mark. */
@@ -180,8 +183,26 @@ function reader(ctx: ReplyContext) {
       const words = named ? found.filter((w) => !lone(w)) : found;
       let rest = text;
       for (const w of words) rest = rest.slice(0, w.from) + " ".repeat(w.to - w.from) + rest.slice(w.to);
-      return { text, words, rest, numbers: numbersIn(rest, ctx.style) };
+      const all = numbersIn(rest, ctx.style);
+      const numbers = all.filter((n) => !noValue(rest, n));
+      for (const n of all) if (!numbers.includes(n)) rest = rest.slice(0, n.from) + " ".repeat(n.to - n.from) + rest.slice(n.to);
+      return { text, words, rest, numbers, setAside: numbers.length < all.length };
     });
+  };
+
+  // A number that says something else than a value: a telephone extension, or a duration ("in 2 weeks"). A duration
+  // is left a value where a figure is itself counted in that time unit.
+  const list = (name: "extension" | "delay" | "timeUnits") => replyWords(languages, name);
+  const ends = (head: string, word: string) => head === word || (head.endsWith(word) && !/[\p{L}\p{N}]/u.test(head.charAt(head.length - word.length - 1)));
+  const inTime = ctx.figures.some((f) => list("timeUnits").includes(lowered(f.unit ?? "")));
+  // A Metric may be named with an extension's word ("Kosten pro Apparat"): after its name the number is its value.
+  const named = ctx.figures.flatMap((f) => [f.name, ...(f.otherNames ?? [])]).map(lowered).filter(Boolean);
+  const reach = named.reduce((max, name) => Math.max(max, name.length + 5), 40);
+  const noValue = (line: string, n: NumberInText): boolean => {
+    const head = lowered(line.slice(Math.max(0, n.from - reach), n.from)).replace(/[ .:\-]+$/, "");
+    if (list("extension").some((w) => ends(head, w)) && !named.some((name) => ends(head, name))) return true;
+    const unit = /^ ?(\p{L}+)/u.exec(line.slice(n.to, n.to + 20))?.[1].toLowerCase();
+    return !inTime && unit !== undefined && list("timeUnits").includes(unit) && list("delay").some((w) => ends(head, w));
   };
 
   const answerFor = (figure: ReplyFigure, text: string): AnswerReading => {
@@ -356,16 +377,35 @@ function secondNumber(first: Line, after: Line[], r: Reader, units: readonly str
 }
 
 /** The note under a value; a question is never one, and is answered instead. */
-function noteBeside(under: string[], r: Reader): { note: ReplyNote | null; asked?: true } {
-  const note = noteFrom(noteUnder(under, r.ctx, r.languages));
+function noteBeside(under: string[], r: Reader, inline?: string): { note: ReplyNote | null; asked?: true } {
+  // A note begun on the value line is in its paragraph already: in an email it ends at the first empty line.
+  const rest = !inline ? noteUnder(under, r.ctx, r.languages) : r.ctx.email ? paragraph(under, r.ctx, r.languages) : under;
+  const note = noteFrom([...(inline ? [inline] : []), ...rest]);
   return note && asks(note.text) ? { note: null, asked: true } : { note };
 }
 
+/** A label for a note, after the punctuation that ends what stands before it. */
+const NOTE_LABEL = /[.,;!()\-–—] ?((?:note|notiz|hinweis|anmerkung|comment|kommentar) ?: ?(\S.*))$/iu;
+
+/** A note said on the value line itself, labelled as one ("42 EUR. Note: includes 3 big orders"): the line without it,
+ * and the note's words. Only right after a number, with at most its unit or a currency between; other words there are
+ * not taken for a note. */
+function inlineNote(text: string, unit: string | undefined): { said: string; note: string } | null {
+  const m = NOTE_LABEL.exec(text);
+  if (!m) return null;
+  let before = text.slice(0, m.index).trimEnd().toLowerCase();
+  const beside = [unit?.trim().toLowerCase() ?? "", ...ownUnit(unit), "euro", "euros", "dollar", "dollars", ...[...CURRENCIES].map((c) => c.toLowerCase())];
+  const hit = beside.find((w) => w !== "" && before.endsWith(w) && !/\p{L}/u.test(before.charAt(before.length - w.length - 1)));
+  if (hit) before = before.slice(0, -hit.length);
+  if (!/\p{N}[^\p{L}\p{N}]{0,8}$/u.test(before)) return null;
+  return { said: text.slice(0, text.length - m[1].length).trimEnd(), note: m[2] };
+}
+
 /** A value as one figure's first or new value, read from line `at` on, or why it records nothing. */
-function valueAt(lines: Line[], at: number, figure: number, r: Reader, head: string): ReplyValue | Unread {
+function valueAt(lines: Line[], at: number, figure: number, r: Reader, head: string, inline?: string): ReplyValue | Unread {
   const f = r.ctx.figures[figure];
   const units = unitsOf([f]);
-  const value = (x: Omit<ReplyValue, "figure" | "note">, under: string[]): ReplyValue => ({ figure, ...x, ...noteBeside(under, r) });
+  const value = (x: Omit<ReplyValue, "figure" | "note">, under: string[]): ReplyValue => ({ figure, ...x, ...noteBeside(under, r, inline) });
   const rows = breakdownAt(lines, at, r, units);
   if (rows) {
     // A Breakdown is for the period asked for, as it is today.
@@ -373,6 +413,7 @@ function valueAt(lines: Line[], at: number, figure: number, r: Reader, head: str
     return value({ value: rows.value, period, named: null, answer: rows.answer, rows: rows.rows }, rows.after);
   }
   // Everything down to the value line is read as today, so period words on it or above it name the period.
+  // `head` comes without a note said on it: `answer` is kept in the intake log, which never holds a note's words.
   const answer = [...lines.slice(0, at).map((l) => l.text), head].join("\n");
   const reading = r.answerFor(f, answer);
   if (!reading.ok) return reading;
@@ -394,22 +435,33 @@ function firstValue(lines: Line[], r: Reader): ReplyReading {
   if (at < 0 && asks(wordsOf(lines.map((l) => l.text), r).join("\n"))) return { kind: "question", figure: 0 };
   if (at >= 0) {
     // In a message that numbered its only figure, "1:" says which one is meant and is no part of the value.
-    const head = (r.ctx.numbered ? numbered(lines[at].text, 1)?.rest : undefined) ?? lines[at].text;
-    const read = head === lines[at].text ? lines : [...lines.slice(0, at), ...r.analyse([head]), ...lines.slice(at + 1)];
-    const v = valueAt(read, at, 0, r, head);
-    if (!("figure" in v)) return { kind: "not_read", figure: 0, reading: v };
+    const whole = (r.ctx.numbered ? numbered(lines[at].text, 1)?.rest : undefined) ?? lines[at].text;
+    // A note said on the value line is cut off first, so that its words decide nothing about the value.
+    const inline = inlineNote(whole, r.ctx.figures[0].unit);
+    const head = inline?.said ?? whole;
+    const read = head === lines[at].text ? lines : r.analyse(lines.map((l, i) => (i === at ? head : l.text)));
+    // What the intake log gets instead of the whole reply where a note was cut off.
+    const logged = inline ? { logged: [...lines.slice(0, at).map((l) => l.text), head].join("\n") } : {};
+    const v = valueAt(read, at, 0, r, head, inline?.note);
+    if (!("figure" in v)) return { kind: "not_read", figure: 0, reading: v, ...logged };
     // What is said with the number, in its paragraph: a Breakdown's own rows aside.
     const texts = read.map((l) => l.text);
     const stop = texts.findIndex((l, i) => i > at && (l === "" || (r.ctx.email && isSignature(l, r.languages, r.ctx.senderName))));
-    const said = v.rows === null ? texts.slice(0, stop < 0 ? undefined : stop) : texts.slice(0, at);
+    // Under a note begun on the value line, the lines are the note's.
+    const said = v.rows === null ? texts.slice(0, inline ? at + 1 : stop < 0 ? undefined : stop) : texts.slice(0, at);
     const open = hedged(said.join("\n"), r) || (v.rows === null && asks(texts[at]));
-    if (open || (v.rows === null && !givesValue(read[at], r, r.ctx.figures[0]))) return { kind: "not_read", figure: 0, reading: unclear(v.value, r.ctx.style) };
+    if (open || (v.rows === null && !givesValue(read[at], r, r.ctx.figures[0]))) return { kind: "not_read", figure: 0, reading: unclear(v.value, r.ctx.style), ...logged };
     return oneValue(v);
   }
+  const nothing: ReplyReading = { kind: "not_read", figure: 0, reading: { ok: false, reason: "no_number" } };
+  if (lines.some((l) => l.setAside)) return nothing;
   // No line holds a number: read as a whole, as today ("2026" alone is a value; "Q3" alone has no number).
   const answer = lines.map((l) => l.text).join("\n").trim();
   const reading = r.answerFor(r.ctx.figures[0], answer);
-  if (!reading.ok) return { kind: "not_read", figure: 0, reading };
+  // A sentence that merely holds a date ("Out of office until 5 January.") is not a reply about another period.
+  const beside = new Set([...replyWords(r.languages, "beforePeriod"), ...replyWords(r.languages, "filler")]);
+  const sentence = lines.flatMap((l) => l.rest.match(/\p{L}+/gu) ?? []).filter((w) => !beside.has(w.toLowerCase())).length > 1;
+  if (!reading.ok) return sentence ? nothing : { kind: "not_read", figure: 0, reading };
   return oneValue({ figure: 0, value: reading.value, period: reading.period, named: reading.named, answer, rows: null, note: null });
 }
 
@@ -439,8 +491,10 @@ const numbersOfNote = (note: ReplyNote, r: Reader) => r.analyse(note.text.split(
 
 /** The one number a note's words hold, period words not counted; null when they hold none or several. What an offer
  * made from those words offered, read again when "yes" takes it. */
-export function loneNumber(words: string, ctx: Pick<ReplyContext, "style" | "today" | "yearStart" | "languages" | "monthFirst">): number | null {
-  const numbers = numbersOfNote({ text: words.slice(0, REPLY_CHARS), cut: false }, reader({ ...ctx, figures: [], email: false }));
+export function loneNumber(words: string, ctx: Pick<ReplyContext, "style" | "today" | "yearStart" | "languages" | "monthFirst">, unit?: string): number | null {
+  // The Metric's unit counts as it did when the offer was made: a duration is a value of a Metric counted in time.
+  const figures: ReplyFigure[] = [{ name: "", unit, period: "month", value: null, rule: "reject" }];
+  const numbers = numbersOfNote({ text: words.slice(0, REPLY_CHARS), cut: false }, reader({ ...ctx, figures, email: false }));
   return numbers.length === 1 ? numbers[0].value : null;
 }
 
@@ -518,7 +572,7 @@ function labelledFigures(texts: string[], labels: ({ figure: number; rest: strin
       if (f.value === null) {
         // Words are no value: the figure stays open, with the reason where the number reader has one.
         const reading = r.answerFor(f, own[0].rest);
-        if (!reading.ok) unread.push({ figure, reading, answer: own[0].rest });
+        if (!reading.ok) unread.push({ figure, reading, answer: inlineNote(own[0].rest, f.unit)?.said ?? own[0].rest });
         continue;
       }
       const lines = own.flatMap((p) => (r.ctx.email ? [p.rest, ...paragraph(p.under, r.ctx, r.languages)] : [p.rest, ...p.under]));
@@ -613,9 +667,9 @@ export function readReply(text: string, ctx: ReplyContext): ReplyReading {
   const offer = ctx.openOffer;
   const yes = saysOnly(texts, replyWords(r.languages, "yes"), r);
   if (yes && offer && nothingFollows(texts, r)) return { kind: "accept_offer", figure: offer.figure, value: offer.value };
+  // "Yes" with no open offer saves nothing: it never approves, sends back or confirms anything.
+  if (yes && !offer && nothingFollows(texts, r)) return { kind: "nothing", yes: true };
   if (ctx.figures.some((f) => f.value !== null)) {
-    // "Yes" with no open offer saves nothing: it never approves, sends back or confirms anything.
-    if (yes && !offer) return { kind: "nothing", yes: true };
     if (saysOnly(texts, ["-", ...replyWords(r.languages, "no")], r)) return { kind: "closed" };
   }
   const lines = r.analyse(texts);
