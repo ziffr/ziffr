@@ -1767,7 +1767,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `items` | array of object (at most 20000) | yes | 1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole. |
+| `items` | array of object (at most 20000) | yes | 1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole, and a call holds at most 2,000 sets. |
 | `items[].metric` | string | yes | The Metric's slug, as GET /feed lists it. |
 | `items[].period` | string | no | The period's first day, YYYY-MM-DD; the current period if left out. |
 | `items[].value` | number | no | The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true. |

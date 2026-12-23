@@ -22,6 +22,23 @@ export const SET_NOT_REPLACEABLE_CODE = "SET_NOT_REPLACEABLE";
 /** The most values one State call may hold (all sets of the call together): a set is one write, so it may be larger than an Events batch. */
 export const FEED_STATE_MAX = 20_000;
 
+/** The most sets (distinct Metric and period) one State call may hold: each set is one write, and the call has to end
+ * well within the ten minutes its batch holds the Feed, or a later call's newer set could be overwritten. */
+export const FEED_STATE_SETS_MAX = 2_000;
+
+/** What a call with more sets than FEED_STATE_SETS_MAX is told. */
+export const FEED_STATE_SETS_WORDS = `items: a State call holds at most ${FEED_STATE_SETS_MAX} sets (one set is one Metric and period). Send the rest in another call.`;
+
+/** Which set an item of a State call belongs to: its Metric and period as written. */
+export function feedSetKey(item: { metric?: unknown; period?: unknown } | null | undefined): string {
+  return `${String(item?.metric ?? "")}\0${item?.period ? String(item.period) : ""}`;
+}
+
+/** How many sets the items of a State call make. */
+export function feedSetCount(items: readonly { metric?: unknown; period?: unknown }[]): number {
+  return new Set(items.map(feedSetKey)).size;
+}
+
 /** A Feed's way of updating: State (its newest set replaces its earlier set) or Events (every value stays). New Feeds are State; Feeds that existed stay Events. */
 export type FeedUpdateMode = "state" | "events";
 
@@ -131,7 +148,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       // value somebody filled in for this Feed). Said here in words; the database would refuse it as a fault. The words hold no value.
       const own = latest as { entered_by?: string | null; submitter_id?: string | null } | null;
       if (own && metric.submission_rule !== "overwrite" && !(own.entered_by != null && own.submitter_id === row.submitter_id)) {
-        return { data: null, error: { code: SET_NOT_REPLACEABLE_CODE, message: `${metric.name} already has a value for ${period}, and its "How a period's value is made" setting does not let a Feed that updates as state replace it. Set it to "${RULE_LABEL.overwrite}" on the Metric's page, or stop sending this Metric from this Feed.` } };
+        return { data: null, error: { code: SET_NOT_REPLACEABLE_CODE, message: `This Metric already has a value for ${period}, and its "How a period's value is made" setting does not let a Feed that updates as state replace it. Set it to "${RULE_LABEL.overwrite}" on the Metric's page, or stop sending this Metric from this Feed.` } };
       }
       const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source, write_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
       const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null; write_id: number | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, mixed: isRolledUp(r), person: r.feed_id === null && !isRolledUp(r) && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));

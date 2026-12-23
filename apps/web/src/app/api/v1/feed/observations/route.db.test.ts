@@ -183,6 +183,14 @@ describe("a State Feed's call over 500 items (spec 0110: up to 20,000)", () => {
     expect((await plain.json()).results.every((r: { status: string }) => r.status === "unchanged")).toBe(true);
   });
 
+  it("over 2,000 sets is a 400 that says so, and takes nothing", async () => {
+    const { secret } = await stateSetup();
+    const res = await call(secret, { items: Array.from({ length: 2001 }, (_, i) => ({ metric: `nope-${i}`, value: 1 })) }, { "idempotency-key": "sets-1" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toContain("at most 2000 sets");
+    expect(res.headers.get("x-ziffr-submitted")).toBeNull();
+  });
+
   it("over 20,000 items is a 400 that names the field, and over the day's limit a 429 that says so", async () => {
     const { m, secret } = await stateSetup();
     const many = (n: number) => ({ items: Array.from({ length: n }, () => ({ metric: m.slug, value: 1 })) });

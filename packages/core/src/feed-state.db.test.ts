@@ -6,6 +6,7 @@ import type { FeedActor } from "./actor";
 import { actorForSecret } from "./access-keys";
 import { db } from "./db";
 import { addFeedToMetric, createFeed, createFeedKey, feedUpdateMode, feedWinsOverPeople, listFeeds, setFeedUpdateMode, setFeedWinsOverPeople, submitFeedObservations, type FeedItem } from "./feeds";
+import { FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS } from "./feed-state";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { opened, workspace } from "./test/db-fixtures";
@@ -484,6 +485,52 @@ describe("a Rating (spec 0122)", () => {
   });
 });
 
+describe("the progress of a State call", () => {
+  /** Items of Metrics the Feed does not have: one set each, refused without a write. */
+  const unknown = (n: number): FeedItem[] => Array.from({ length: n }, (_, i) => ({ metric: `nope-${i}`, value: 1 }));
+  const counting = (alive: () => void = () => {}) => {
+    const stored: number[] = [];
+    return { stored, progress: { done: [], record: async () => { stored.push(1); }, recordMany: async (r: unknown[]) => { stored.push(r.length); }, alive: async () => alive() } };
+  };
+
+  it("is stored in stretches, not once for each set", async () => {
+    const { feed } = await feedOn("state");
+    const { stored, progress } = counting();
+    await submitFeedObservations(feed, unknown(1200), quiet(), progress);
+    expect(stored).toEqual([500, 500, 200]);
+  });
+
+  it("is stored again after some seconds, so the call is not taken over", async () => {
+    const { feed } = await feedOn("state");
+    const real = Date.now.bind(Date);
+    let later = 0;
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => real() + later);
+    try {
+      const { stored, progress } = counting(() => { later += 11_000; });
+      await submitFeedObservations(feed, unknown(3), quiet(), progress);
+      expect(stored).toEqual([1, 1, 1]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("gives a set the stored answer for its later items when a call carries on", async () => {
+    const { m, feed } = await feedOn("state", { name: "Carried on", submission_rule: "overwrite" });
+    const other = shiftPeriod(period, -1);
+    const items: FeedItem[] = [{ metric: m.slug, period, value: 1 }, { metric: m.slug, period: other, value: 2 }, { metric: m.slug, period, value: 3 }];
+    const first = await submitFeedObservations(feed, items, quiet());
+    const again = await submitFeedObservations(feed, items, quiet(), { done: first.slice(0, 2), record: async () => {} });
+    expect(again).toEqual(first);
+  });
+
+  it(`refuses more than ${FEED_STATE_SETS_MAX} sets before any work`, async () => {
+    const { feed } = await feedOn("state");
+    const { stored, progress } = counting();
+    await expect(submitFeedObservations(feed, unknown(FEED_STATE_SETS_MAX + 1), quiet(), progress)).rejects.toThrow(FEED_STATE_SETS_WORDS);
+    expect(stored).toEqual([]);
+  });
+});
+
 describe("a State Feed on a Metric whose value may not be replaced", () => {
   for (const rule of ["reject", "add", "keep_both"] as const) {
     it(`${rule}: the changed set is refused in words, and nothing changes`, async () => {
@@ -492,7 +539,7 @@ describe("a State Feed on a Metric whose value may not be replaced", () => {
       for (const items of [set(m.slug, [6]), empty(m.slug)]) {
         const [r] = await submitFeedObservations(feed, items, quiet());
         expect(r).toMatchObject({ status: "refused", code: items[0].empty ? expect.any(String) : "not_replaceable" });
-        if (!items[0].empty) expect(r.status === "refused" && r.detail).toContain(`Held ${rule}`);
+        if (!items[0].empty) expect(r.status === "refused" && r.detail).toMatch(/^This Metric already has/);
         if (!items[0].empty) expect(r.status === "refused" && r.detail).toContain("Last: the newer value replaces the older");
       }
       expect(await figure(w, m.id)).toBe(5);

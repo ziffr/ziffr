@@ -4,6 +4,7 @@
 // One batch runs at a time per Feed; the claim is one locked database step, so parallel requests cannot pass it.
 import { once, type BatchRun, type StoredAnswer } from "@ziffr/core/api-submissions";
 import { callOutcome, claimFeedBatch, FEED_BATCH_MAX, feedUpdateMode, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "@ziffr/core/feeds";
+import { FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS, feedSetCount } from "@ziffr/core/feed-state";
 import { ApiError, errorBody, feedRoute, jsonBody } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
 import { FeedBatch, FeedBatchAnswer } from "../../schemas";
@@ -17,7 +18,11 @@ export const POST = feedRoute(async (feed, req) => {
   const idem = idempotencyKey(req);
   const { items } = FeedBatch.parse(await jsonBody(req, MAX_BATCH_BODY));
   // A Feed that updates as events takes 500 items a call; one that updates as state takes a whole set, up to the schema's limit (spec 0110).
-  if (items.length > FEED_BATCH_MAX && (await feedUpdateMode(feed.workspaceId, feed.feedId)) === "events") throw new ApiError("invalid_request", `This Feed takes at most ${FEED_BATCH_MAX} items in a call; a Feed that updates as state takes more.`);
+  if (items.length > FEED_BATCH_MAX) {
+    if ((await feedUpdateMode(feed.workspaceId, feed.feedId)) === "events") throw new ApiError("invalid_request", `This Feed takes at most ${FEED_BATCH_MAX} items in a call; a Feed that updates as state takes more.`);
+    // Refused before anything is claimed or written (spec 0110).
+    if (feedSetCount(items) > FEED_STATE_SETS_MAX) throw new ApiError("invalid_request", FEED_STATE_SETS_WORDS);
+  }
   let retryAfter: number | null = null;
   let taken = 0;
   const answer = async (run?: BatchRun): Promise<StoredAnswer> => {
