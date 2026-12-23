@@ -189,9 +189,9 @@ export const CreateMetric = z.object({
   attainment_method: z.enum(["ratio", "distance"]).nullable().optional().describe("ratio or distance for an Attainment method of its own; left out or null, it follows the workspace's default."),
   ask_for_note: z.enum(["always", "off_target_or_unusual", "never"]).optional().describe(`${ASK_FOR_NOTE_TEXT} Left out, always.`),
   accepts_future_periods: z.boolean().optional().describe("People and programs may give a value for a period not yet begun (a forecast), up to 8 periods ahead, and replace it later. Default false."),
-  submit: z.boolean().optional().describe("Make the key's creator its Submitter, so the key can submit values to it at once."),
+  submit: z.boolean().optional().describe("Make the key's creator its Submitter, so the key can submit values to it at once. Without a workflow the creator is sent no message."),
   sources: z.array(SourceId).min(1).max(7).optional().describe("Its Sources, the ways values may arrive; left out, every one."),
-  submitters: submitterIds.optional().describe("Who submits: ids from GET /people (people, Contacts) and GET /feeds (Feeds), at most 20. Each gets a first Prompt. Needs metrics:edit as well."),
+  submitters: submitterIds.optional().describe("Who submits: ids from GET /people (people, Contacts) and GET /feeds (Feeds), at most 20. Each gets a first Prompt (the key's own creator only with a workflow). Needs metrics:edit as well."),
   workflow: workflowRef.nullable().optional().describe("One of your own Workflows, by id or exact name (GET /workflows), so the Metric is asked for on its schedule at once. Needs metrics:edit as well. A Workflow with an Approve or Tell step only with workflows:people on a program's key."),
   tags: tagWords.optional().describe(TAGS_TEXT),
   formula: z.string().min(1).max(500).optional().describe("Makes a Derived Metric: computed from other Metrics you own or edit, by their slugs, such as {revenue} / {orders} or ({revenue} - {cost}) / {revenue} * 100. + - * /, brackets and numbers; change({odometer}) is this period's value minus the previous period's and prev({odometer}) the previous period's (a Derived Metric with these is shown by its own period only); target({commit}) is that Metric's target for the period (its Target Series value, else its Target Range when it has one bound; otherwise no value). Its period is its inputs' own unless given, its unit their unit for sums and differences. It takes no values, so submit, submitters, sources, aggregation, submission_rule and workflow are refused with it. Needs metrics:read as well."),
@@ -271,7 +271,7 @@ export const SubmitterList = z.object({ items: z.array(ApiSubmitter) });
 
 /** POST /api/v1/metrics/{slug}/submitters takes this: ids to add and to remove, at most 20 each. */
 export const ChangeSubmitters = z.object({
-  add: submitterIds.optional().describe("Ids from GET /people or GET /feeds. Each person or Contact added gets a first Prompt; a Feed turns the API Source on."),
+  add: submitterIds.optional().describe("Ids from GET /people or GET /feeds. Each person or Contact added gets a first Prompt (the key's own creator only if the Metric has a Workflow); a Feed turns the API Source on."),
   remove: submitterIds.optional().describe("Ids of current Submitters. Their earlier values stay."),
 }).strict().refine((c) => (c.add?.length ?? 0) + (c.remove?.length ?? 0) > 0, "Name Submitters to add or remove.");
 
@@ -873,7 +873,7 @@ const NewMetricOfferShape = z.object({
     period: z.literal("day"),
     submission_rule: z.literal("overwrite"),
     submit: z.literal(true),
-  }).describe("The body to send to POST /metrics, only after the person said yes to the question; then send their value for today. The new Metric's Submitter normally gets a first message, as for any Metric made through the API."),
+  }).describe("The body to send to POST /metrics, only after the person said yes to the question; then send their value for today. It has no schedule, so creating it sends no message."),
 });
 
 /** POST /api/v1/metric-matches answers this. */
