@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
 import { db } from "./db";
+import { STARTER_THEME } from "./standard-themes";
 import { checkSetup } from "./setup-check";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
@@ -302,5 +303,94 @@ describe("checkSetup", () => {
     expect(all.res.problems).toHaveLength(2 * theirs.length);
     expect(all.reads).toBe(few.reads);
     spies.forEach((x) => x.mockRestore());
+  });
+});
+
+const FLOW = KIT.contents.workflows[0]!;
+const REVENUE = { key: "revenue", submitters: ["finance"], metric: { format: "ziffr.metric/1", name: "Revenue", period: "month", aggregation: "sum", polarity: "higher" } };
+/** The Kit of the spec's example: a weekly number per site, Revenue beside it and a Workflow "approved" for Revenue. */
+const SPEC_KIT = {
+  ...KIT,
+  positions: [...KIT.positions, { key: "finance", name: "Finance", people: "one" }],
+  contents: {
+    metrics: [{ ...KIT.contents.metrics[0]!, metric: { ...KIT.contents.metrics[0]!.metric, period: "week" } }, REVENUE],
+    workflows: [
+      { key: "weekly", per: "site", template: FLOW.template },
+      { key: "approved", template: { ...FLOW.template, name: "Approved" } },
+    ],
+  },
+};
+
+/** The spec's example file as it is written, with the Workspace holding its Dashboard Template and Theme. */
+async function specSpace() {
+  const s = await space();
+  const template = await db().from("team_templates").insert({ workspace_id: s.id, owner_id: s.owner, kind: "dashboard", view: "dashboard", name: "Site overview", description: "", slots: [{ label: "Visits", multiple: true }], body: { widgets: [] }, w: 0, h: 0 }).select("id").single();
+  if (template.error) throw new Error(template.error.message);
+  const theme = await db().from("themes").insert({ ...STARTER_THEME, name: "Company", workspace_id: s.id, owner_id: s.owner, is_default: false });
+  if (theme.error) throw new Error(theme.error.message);
+  const base = example();
+  const file = {
+    ...base,
+    kit: { file: SPEC_KIT as Record<string, unknown> },
+    choices: { ...base.choices, who: [{ position: "finance", person: "me" }] },
+    history: [{ metric: "visits", line: "Berlin", period: "2026-11-30", value: 412 }],
+    workflows: [{ workflow: "approved", metrics: ["revenue"] }],
+    dashboards: [{ template: "Site overview", fills: [["visits"]], theme: "Company" }],
+    brief: {
+      sentences: ["Each site sends its visits.", "Revenue is approved.", "I hold the weekly meeting.", "Visits come from the till."],
+      coverage: [
+        { ref: "S1", results: ["kit.contents.metrics[0]", "choices.lines"] },
+        { ref: "S2", results: ["workflows[0]"] },
+        { ref: "S3", yours: "Hold the meeting." },
+        { ref: "S4", gap: "A till link is not part of the file." },
+      ],
+    },
+  };
+  return { ...s, file };
+}
+
+describe("checkSetup: workflows, dashboards and the brief's coverage", () => {
+  it("passes the spec's example, says what it would make, and writes nothing", async () => {
+    const s = await specSpace();
+    const before = await counts(s.id);
+    const res = await checkSetup(s.by, s.file);
+    expect(res.problems).toEqual([]);
+    expect(res.ok).toBe(true);
+    expect(res.will_make.filter((t) => t.kind === "workflow").map((t) => t.name)).toEqual(["Month, Berlin", "Month, Hamburg", "Approved"]);
+    expect(res.will_make.filter((t) => t.kind === "dashboard")).toEqual([{ path: "dashboards[0]", kind: "dashboard", name: "Site overview" }]);
+    expect(res.rounds.voice.map((r) => r.what)).toContain("Dashboards from a Dashboard Template");
+    expect(await counts(s.id)).toEqual(before);
+  });
+
+  it("names each mistake with its path", async () => {
+    const s = await specSpace();
+    const before = await counts(s.id);
+    const paths = async (change: object) => (await checkSetup(s.by, { ...s.file, brief: undefined, ...change })).problems.map((p) => p.path);
+    const flow = (workflow: string, ...metrics: string[]) => ({ workflow, metrics });
+
+    expect(await paths({ workflows: [flow("nothing", "revenue")] })).toContain("workflows[0].workflow");
+    expect(await paths({ workflows: [flow("approved", "nothing")] })).toContain("workflows[0].metrics[0]");
+    expect(await paths({ workflows: [flow("approved", "visits")] })).toContain("workflows[0].metrics[0]");
+    // Every Workflow outside the Repeats has an entry, and none names Costs.
+    const two = { ...SPEC_KIT, contents: { ...SPEC_KIT.contents, metrics: [...SPEC_KIT.contents.metrics, { ...REVENUE, key: "costs", metric: { ...REVENUE.metric, name: "Costs" } }] } };
+    expect(await paths({ kit: { file: two }, workflows: [flow("approved", "revenue")] })).toContain("workflows");
+
+    const board = (more: object) => ({ dashboards: [{ template: "Site overview", fills: [["visits"]], ...more }] });
+    expect(await paths(board({ template: "nothing" }))).toEqual(["dashboards[0].template"]);
+    expect(await paths(board({ theme: "nothing" }))).toEqual(["dashboards[0].theme"]);
+    expect(await paths(board({ fills: [["visits"], ["revenue"]] }))).toEqual(["dashboards[0].fills"]);
+    expect(await paths(board({ fills: [["nothing"]] }))).toEqual(["dashboards[0].fills[0][0]"]);
+
+    const brief = { sentences: ["One.", "Two."], coverage: [{ ref: "S1", results: ["kit.contents.metrics[9]"] }] };
+    expect(await paths({ brief })).toEqual(["brief.coverage[0].results[0]", "brief.sentences[1]"]);
+    expect(await counts(s.id)).toEqual(before);
+  });
+
+  it("answers a Dashboard Template and a Theme of another Workspace like missing ones", async () => {
+    const theirs = await specSpace();
+    const s = await space();
+    const res = await checkSetup(s.by, { format: "ziffr.setup/1", metrics: [{ key: "a", name: "A" }], dashboards: [{ template: "Site overview", fills: [["a"]], theme: "Company" }] });
+    expect(res.problems.map((p) => p.path)).toEqual(["dashboards[0].template", "dashboards[0].theme"]);
+    expect(JSON.stringify(res)).not.toContain(theirs.id);
   });
 });

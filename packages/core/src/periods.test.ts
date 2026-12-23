@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPeriodStart, isYearStart, JANUARY, monthName, periodEnd, periodLabel, periodsBetween, periodStart, periodStartsIn, shiftPeriod, toYearStart, type YearStart } from "./periods";
+import { isPeriodStart, isYearStart, JANUARY, monthName, outsideSeriesDays, periodEnd, periodLabel, periodsBetween, periodStart, periodStartsIn, projectionOver, shiftPeriod, toYearStart, type YearStart } from "./periods";
 
 const APRIL: YearStart = 4;
 const OCTOBER: YearStart = 10;
@@ -123,5 +123,14 @@ describe("month names", () => {
   it("names the month a year starts in", () => {
     expect(monthName(1)).toBe("January");
     expect(monthName(4)).toBe("April");
+  });
+});
+
+describe("the days of a Target Series and a Projection", () => {
+  it("takes 1900 to 2199", () => {
+    expect(["1899-12-31", "1900-01-01", "2199-12-31", "2200-01-01"].map(outsideSeriesDays)).toEqual([true, false, false, true]);
+  });
+  it("calls a period before the current one over", () => {
+    expect(["2026-11-01", "2026-12-01", "2027-01-01"].map((day) => projectionOver(day, "2026-12-23", "month", JANUARY))).toEqual([true, false, false]);
   });
 });

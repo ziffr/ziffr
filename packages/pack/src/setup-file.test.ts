@@ -52,6 +52,22 @@ describe("ziffr.setup/1", () => {
     expect(paths(f({ alerts: [{ metric: "a", condition: { kind: "below" } }] }))).toEqual(["alerts[0].condition.value"]);
   });
 
+  it("takes workflows, dashboards and a covered brief, and names each mistake in them", () => {
+    const kit = { file: { contents: { metrics: [{ key: "revenue" }] } } };
+    const brief = { sentences: ["Revenue is approved.", "I hold the meeting.", "Costs come from our system."], coverage: [{ ref: "S1", results: ["kit.contents.metrics[0]"] }, { ref: "S2", yours: "Hold the meeting." }, { ref: "S3", gap: "No link to that system." }] };
+    expect(paths(f({ kit, brief, workflows: [{ workflow: "approved", metrics: ["revenue"] }], dashboards: [{ template: "Site overview", fills: [["visits"]], theme: "Company" }] }))).toEqual([]);
+    expect(paths(f({ workflows: [{ workflow: "a", metrics: ["revenue"] }] }))).toEqual(["workflows"]);
+    expect(paths(f({ kit, workflows: [{ workflow: "a", metrics: ["revenue"] }, { workflow: "a", metrics: ["revenue"] }] }))).toEqual(["workflows[1].workflow", "workflows[1].metrics[0]"]);
+    expect(paths(f({ kit, workflows: [{ workflow: "a", metrics: [] }] }))).toEqual(["workflows[0].metrics"]);
+    expect(paths(f({ dashboards: [{ template: "x" }] }))).toEqual(["dashboards[0]"]);
+    expect(paths(f({ brief: { sentences: ["a", "b"], coverage: [{ ref: "S1", yours: "x" }] } }))).toEqual(["brief.sentences[1]"]);
+    expect(paths(f({ brief: { sentences: ["a"], coverage: [{ ref: "S1", yours: "x" }, { ref: "S1", gap: "y" }, { ref: "S2", gap: "y" }] } }))).toEqual(["brief.coverage[1].ref", "brief.coverage[2].ref"]);
+    expect(paths(f({ brief: { sentences: ["a"], coverage: [{ ref: "S1", yours: "x", gap: "y" }] } }))).toEqual(["brief.coverage[0]"]);
+    for (const place of ["kit.contents.metrics[1]", "constructor", "kit.__proto__", "brief.sentences[0]", "history[0]"]) {
+      expect(paths(f({ kit, brief: { sentences: ["a"], coverage: [{ ref: "S1", results: [place] }] } })).length, place).toBe(1);
+    }
+  });
+
   it("keeps a key such as __proto__ as data, and refuses it", () => {
     expect(paths('{"format":"ziffr.setup/1","__proto__":{"a":1}}')).toEqual(["__proto__"]);
     expect(paths('{"format":"ziffr.setup/1","people":[{"key":"constructor","name":"C","email":"c@example.com","as":"contact"}],"groups":[{"name":"g","people":["toString"]}]}')).toEqual(["groups[0].people[0]"]);

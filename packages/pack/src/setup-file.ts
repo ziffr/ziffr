@@ -29,6 +29,14 @@ const METRIC_REF = text(120, "A Metric: its key in the Starter Kit or in “metr
 const PERIOD_DAY: Schema = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "a day written YYYY-MM-DD: the period's first day (a week starts on Monday; quarters and years follow the business year)" };
 const PERIODS = ["day", "week", "month", "quarter", "year"];
 const ROLES = ["viewer", "editor"];
+/** A place in the file as a coverage line names it, such as kit.contents.metrics[0]. */
+const PLACE = "^[A-Za-z][A-Za-z_]*(\\[\\d{1,4}\\])?(\\.[A-Za-z][A-Za-z_0-9]*(\\[\\d{1,4}\\])?)*$";
+const COVERAGE = object({
+  ref: { type: "string", pattern: "^S[1-9]\\d{0,2}$", description: "a sentence by its place in “sentences”, from S1" },
+  results: { type: "array", items: { type: "string", maxLength: 120, pattern: PLACE }, minItems: 1, maxItems: 20, description: "Where the file sets it up." },
+  yours: text(1000, "A step the person takes."),
+  gap: text(1000, "Why it cannot be set up."),
+}, ["ref"], "One sentence: “results”, “yours” or “gap”.");
 const SOURCES = ["web_form", "mail", "slack", "teams", "telegram", "whatsapp", "api"];
 
 const WORKSPACE = object({
@@ -88,13 +96,20 @@ export const SETUP_SCHEMA: Schema = {
   description: "Everything about setting up a Workspace in one file of at most 1 MiB. Every section is optional; an unknown field is refused.",
   ...object({
     format: { const: SETUP_FORMAT, description: "The format and its version." },
-    brief: object({ sentences: list(text(1000), SETUP_LIMITS.requirements, "Requirements, numbered by their place."), openQuestions: list(text(1000), SETUP_LIMITS.requirements) }, [], "What was meant, for a later session. Ziffr keeps it and does nothing with it."),
+    brief: object({ sentences: list(text(1000), SETUP_LIMITS.requirements, "Requirements, numbered by their place."), openQuestions: list(text(1000), SETUP_LIMITS.requirements), coverage: list(COVERAGE, SETUP_LIMITS.requirements, "Ties each sentence to the file.") }, [], "What was meant, for a later session. Ziffr keeps it and does nothing with it."),
     workspace: WORKSPACE,
     kit: KIT,
     metrics: list(METRIC, SETUP_LIMITS.metrics),
     existing: list(object({ metric: METRIC_REF, use: text(120, "The slug of the Metric to use."), make: { type: "boolean", const: true } }, ["metric"]), SETUP_LIMITS.metrics, "What to do where a Metric with the same name exists: “use” it or “make” a new one."),
     people: list(object({ key: PERSON_KEY, name: text(80), email: { type: "string", minLength: 3, maxLength: 254 }, as: one(["member", "guest", "contact"]) }, ["key", "name", "email", "as"]), SETUP_LIMITS.people),
     choices: CHOICES,
+    workflows: list(object({ workflow: KIT_KEY, metrics: { type: "array", items: KIT_KEY, minItems: 1, maxItems: SETUP_LIMITS.metrics } }, ["workflow", "metrics"]), 50, "Which Workflow of the Starter Kit takes which of its Metrics; a Metric of a Repeat means all its lines."),
+    dashboards: list(object({
+      template: text(120, "A Dashboard Template you may use: its id or name."),
+      fills: { type: "array", items: { type: "array", items: METRIC_REF, minItems: 1, maxItems: 50 }, minItems: 1, maxItems: 20, description: "One entry per Slot, in order." },
+      name: text(120),
+      theme: text(120, "A Theme of the Workspace or one the Starter Kit brings, by name."),
+    }, ["template", "fills"]), 20, "Dashboards made from a Dashboard Template."),
     groups: list(object({ name: text(40), people: list(PERSON_REF, SETUP_LIMITS.people) }, ["name"]), SETUP_LIMITS.groups),
     submitters: list(object({ metric: METRIC_REF, line: text(80), people: list(PERSON_REF, 20) }, ["metric", "people"]), SETUP_LIMITS.list),
     standIns: list(object({ metric: METRIC_REF, line: text(80), person: PERSON_REF, standIn: PERSON_REF }, ["metric", "person", "standIn"]), SETUP_LIMITS.list),
@@ -137,7 +152,9 @@ export type SetupPoint = { metric: string; line?: string; period: string; value:
 /** A Set-up File that passed the checks of this module. */
 export type SetupFile = {
   format: typeof SETUP_FORMAT;
-  brief?: { sentences?: string[]; openQuestions?: string[] };
+  brief?: { sentences?: string[]; openQuestions?: string[]; coverage?: { ref: string; results?: string[]; yours?: string; gap?: string }[] };
+  workflows?: { workflow: string; metrics: string[] }[];
+  dashboards?: { template: string; fills: string[][]; name?: string; theme?: string }[];
   workspace?: { timeZone?: string; weekStart?: "monday" | "sunday"; yearStartMonth?: number; askingHour?: number; numberStyle?: string; answerLanguages?: string[]; quickAdd?: boolean; profile?: Record<string, string> };
   kit?: { file?: Record<string, unknown>; ref?: { included?: string; marketplace?: string; version?: string; install?: number } };
   metrics?: { key: string; name: string; kind?: "number" | "rating"; scale?: unknown; formula?: string }[];
@@ -177,6 +194,38 @@ function isTimeZone(zone: string): boolean {
 const realDay = (day: string) => new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) === day;
 const isDay = (day: string) => !Number.isNaN(Date.parse(`${day}T00:00:00Z`)) && realDay(day);
 
+/** What the file holds at a place, or undefined. Only own fields and list entries are followed. "kit.contents" means
+ * the contents of the Starter Kit in the file. */
+function placeAt(f: SetupFile, place: string): unknown {
+  let at: unknown = f;
+  for (const part of place.replace(/^kit\.contents(?=[.[]|$)/, "kit.file.contents").match(/[^.[\]]+/g) ?? []) {
+    if (typeof at !== "object" || at === null || !Object.hasOwn(at, part)) return undefined;
+    at = (at as Record<string, unknown>)[part];
+  }
+  return at;
+}
+
+/** Each sentence of the brief has one line, and each line points at something. The contents of a Starter Kit named by
+ * reference are not in the file: the check in the Workspace looks there. */
+function coverage(f: SetupFile, at: (path: string, message: string) => void) {
+  const sentences = f.brief?.sentences ?? [];
+  const covered = new Set<string>();
+  (f.brief?.coverage ?? []).forEach((c, i) => {
+    const here = `brief.coverage[${i}]`;
+    if (Number(c.ref.slice(1)) > sentences.length) at(`${here}.ref`, `names ${c.ref}, and the brief has no such sentence.`);
+    else if (covered.has(c.ref)) at(`${here}.ref`, `${c.ref} has a line already.`);
+    covered.add(c.ref);
+    if ([c.results, c.yours, c.gap].filter((x) => x !== undefined).length !== 1) at(here, "says one of “results”, “yours” or “gap”.");
+    (c.results ?? []).forEach((place, k) => {
+      if (f.kit?.ref && /^kit\.contents[.[]/.test(place)) return;
+      if (place === "brief" || place.startsWith("brief.") || placeAt(f, place) === undefined) at(`${here}.results[${k}]`, "points at nothing in the file.");
+    });
+  });
+  sentences.forEach((_, i) => {
+    if (!covered.has(`S${i + 1}`)) at(`brief.sentences[${i}]`, `S${i + 1} has no line in “brief.coverage”: say its results, a step of yours or a gap.`);
+  });
+}
+
 /** What the schema cannot say: keys unique, people named only where listed, exactly-one rules and real days. */
 function meaning(f: SetupFile, at: (path: string, message: string) => void) {
   const keys = new Set<string>();
@@ -210,6 +259,19 @@ function meaning(f: SetupFile, at: (path: string, message: string) => void) {
   });
   (f.choices?.who ?? []).forEach((w, i) => person(`choices.who[${i}].person`, w.person));
   (f.choices?.providers ?? []).forEach((p, i) => person(`choices.providers[${i}]`, p));
+
+  if (f.workflows?.length && !f.kit) at("workflows", "names Workflows of a Starter Kit, and the file has none.");
+  const flows = new Set<string>();
+  const taken = new Set<string>();
+  (f.workflows ?? []).forEach((w, i) => {
+    if (flows.has(w.workflow)) at(`workflows[${i}].workflow`, `“${w.workflow}” is listed twice.`);
+    flows.add(w.workflow);
+    w.metrics.forEach((m, j) => {
+      if (taken.has(m)) at(`workflows[${i}].metrics[${j}]`, `“${m}” is named already: a Metric goes to one Workflow.`);
+      taken.add(m);
+    });
+  });
+  coverage(f, at);
 
   const own = new Set<string>();
   (f.metrics ?? []).forEach((m, i) => {

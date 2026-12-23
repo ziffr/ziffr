@@ -16,6 +16,7 @@ import { validCondition, type AlertCondition } from "./alert-rules";
 import { AlertRefused, checkPossible, checkReachable, type AlertDelivery } from "./alerts";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, type Scope, ASSISTANT_SCOPES, SCOPE_LABEL } from "./actor";
 import { issuer } from "./assistant-connections";
+import { listDashboardTemplates } from "./dashboard-templates";
 import { db } from "./db";
 import { featureAccess } from "./feature-access";
 import { yearStartOf } from "./fiscal-year";
@@ -165,10 +166,57 @@ function unknownAnswers(f: SetupFile, source: Source, out: Check) {
   (f.choices?.numbers ?? []).forEach((n, i) => { if (!metrics.has(n.metric)) out.problem(`choices.numbers[${i}].metric`, `“${n.metric}” is not a Metric of this Starter Kit.`); });
 }
 
+/** Which Workflow of the Starter Kit takes each Metric a person is asked for, as "workflows" says it; a Metric named
+ * nowhere goes to the first Workflow of its Repeat (or of those outside) that has no entry there. */
+function assigned(f: SetupFile, d: Source["declarations"], out: Check): Map<string, string> {
+  const flows = new Map((d.workflows ?? []).map((w) => [w.key, w]));
+  const metrics = new Map(d.metrics.map((m) => [m.key, m]));
+  const listed = new Set((f.workflows ?? []).map((w) => w.workflow));
+  const takes = new Map<string, string>();
+  const askedOf = (m: (typeof d.metrics)[number]) => m.takesValues && m.comesFrom !== "target";
+  (f.workflows ?? []).forEach((entry, i) => {
+    const w = flows.get(entry.workflow);
+    if (!w) out.problem(`workflows[${i}].workflow`, `“${entry.workflow}” is not a Workflow of this Starter Kit.`);
+    entry.metrics.forEach((key, j) => {
+      const path = `workflows[${i}].metrics[${j}]`;
+      const m = metrics.get(key);
+      if (!m) out.problem(path, `“${key}” is not a Metric of this Starter Kit.`);
+      else if (!askedOf(m)) out.problem(path, `Nobody is asked for “${m.name}”, so no Workflow takes it.`);
+      else if (w && w.per !== m.per) out.problem(path, `“${m.name}” and the Workflow “${w.name}” are not of the same Repeat.`);
+      else if (w) takes.set(key, w.key);
+    });
+  });
+  for (const m of d.metrics) {
+    if (!askedOf(m) || takes.has(m.key)) continue;
+    const scope = (d.workflows ?? []).filter((w) => w.per === m.per);
+    const first = scope.find((w) => !listed.has(w.key));
+    if (first) takes.set(m.key, first.key);
+    else if (scope.length && !(f.workflows ?? []).some((w) => w.metrics.includes(m.key))) out.problem("workflows", `No Workflow takes “${m.name}”: name it in one of them.`);
+  }
+  return takes;
+}
+
+/** What a set-up makes of the Starter Kit beside its Metrics. */
+function madeByKit(f: SetupFile, source: Source | null, plan: StartPlan | null, takes: Map<string, string>, out: Check) {
+  const path = f.kit?.ref ? "kit.ref" : "kit.file";
+  for (const kind of ["dashboard", "workflow", "deck"] as const) {
+    if (kind === "workflow" && f.workflows) continue;
+    for (const x of plan?.[`${kind}s`] ?? []) out.will_make.push({ path, kind, name: x.name });
+  }
+  if (!f.workflows) return;
+  const used = new Set(takes.values());
+  for (const w of source?.declarations.workflows ?? []) {
+    if (!used.has(w.key)) continue;
+    // Once, or once for each line of its Repeat.
+    const names = w.per === undefined ? [w.name] : (plan?.lines ?? []).filter((l) => l.repeat === w.per).map((l) => `${w.name}, ${l.name}`);
+    for (const name of names) out.will_make.push({ path, kind: "workflow", name });
+  }
+}
+
 /** The guided set-up uses one Workflow and one dashboard of a Starter Kit for the Metrics outside Repeats and one for
  * each Repeat, no dashboard or Deck whose Slots it cannot fill and, where some Deck Templates list Slide Types, only
  * those: names what it leaves. In the author's own Kit that is a problem; in a Kit named by reference it is only said. */
-function unusedTemplates(f: SetupFile, source: Source, out: Check) {
+function unusedTemplates(f: SetupFile, source: Source, out: Check, takes: Map<string, string>) {
   const d = source.declarations;
   const selection = startSelection(d);
   const contents = (f.kit?.file as { contents?: Record<"dashboards" | "workflows" | "decks", { key?: unknown }[] | undefined> } | undefined)?.contents;
@@ -194,6 +242,13 @@ function unusedTemplates(f: SetupFile, source: Source, out: Check) {
     say("decks", t.key, `The Deck “${t.name}” is not made: ${why}.`);
   }
   for (const w of d.workflows ?? []) {
+    if (f.workflows) {
+      // Every Workflow that takes a Metric is made; where nobody is asked for anything, the set-up's usual one.
+      const scoped = [...takes.values()].some((key) => d.workflows!.find((x) => x.key === key)?.per === w.per);
+      if ([...takes.values()].includes(w.key) || (!scoped && selection.workflows.includes(w))) continue;
+      say("workflows", w.key, `The Workflow “${w.name}” is not used: it takes no Metric. Name the ones it takes in “workflows”.`);
+      continue;
+    }
     if (selection.workflows.includes(w)) continue;
     say("workflows", w.key, `The Workflow “${w.name}” is not used: a set-up uses one Workflow for ${scope(w.per)}, and that is “${selection.workflows.find((x) => x.per === w.per)!.name}”.`);
   }
@@ -262,9 +317,11 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   // ---- The Starter Kit, by checkPack and the guided set-up's own check ----
   const source = f.kit ? await sourceOfKit(actor, f.kit, out) : null;
   let plan: StartPlan | null = null;
+  let takes = new Map<string, string>();
   if (source) {
     unknownAnswers(f, source, out);
-    unusedTemplates(f, source, out);
+    if (f.workflows) takes = assigned(f, source.declarations, out);
+    unusedTemplates(f, source, out, takes);
     plan = await checkStartOf(actor, source, startChoices(f), { asTyped: true, matchAddresses: checksPeople });
   }
   const planned = plannedMetrics(f, source, plan);
@@ -308,9 +365,7 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     newMetrics++;
     out.will_make.push({ path: t.path, kind: "metric", name: t.name });
   }
-  for (const kind of ["dashboard", "workflow", "deck"] as const) {
-    for (const x of plan?.[`${kind}s`] ?? []) out.will_make.push({ path: f.kit?.ref ? "kit.ref" : "kit.file", kind, name: x.name });
-  }
+  madeByKit(f, source, plan, takes, out);
 
   // ---- Metrics the file writes itself ----
   const inputs: FormulaInput[] = [
@@ -511,6 +566,8 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
     if (!seeDashboards) out.permissions.push({ scope: "dashboards:read", label: SCOPE_LABEL["dashboards:read"], path });
     out.problem(path, seeDashboards ? "Names no dashboard of the Starter Kit and none that you can see." : "Names no dashboard of the Starter Kit, and this connection may not read dashboards.");
   };
+  await templateDashboards(actor, f, out, { source, visible, dashboards, seeDashboards, unread, lines: (ref) => (planned.keys.get(ref)?.per ? Math.max(1, planned.keys.get(ref)!.lines.size) : 1), metric, inUse });
+  coverageInKit(f, source, out);
   if (f.home?.dashboard !== undefined) dashboard(f.home.dashboard, "home.dashboard");
   (f.shares ?? []).forEach((s, i) => {
     const share = (type: "metric" | "dashboard", id: number, path: string) => may(["share", type, id, s.as], path, `Only the owner shares this ${type === "metric" ? "Metric" : "dashboard"}.`, () => ownedForSharing(actor, type, id, s.as));
@@ -568,6 +625,69 @@ export async function checkSetup(actorIn: Actor | KeyActor, input: unknown): Pro
   return done();
 }
 
+/** Dashboards from a Dashboard Template, with a Theme. A template or Theme the person may not see answers like a
+ * missing one. */
+async function templateDashboards(actor: Actor, f: SetupFile, out: Check, at_: {
+  source: Source | null; visible: ReadonlySet<number>; dashboards: { name: string }[]; seeDashboards: boolean; unread: boolean;
+  /** How many Metrics one name of the file stands for: a Metric of a Repeat is one per line. */
+  lines: (ref: string) => number;
+  metric: (ref: string, path: string) => Named | undefined; inUse: (m: Named | undefined, path: string) => void;
+}): Promise<void> {
+  const { source, visible, dashboards, seeDashboards, unread, lines, metric, inUse } = at_;
+  const ws = actor.workspaceId;
+  if (!f.dashboards?.length) return;
+  // Both lists are what the person picks from by hand; a key without "dashboards:read" is told neither.
+  const templates = seeDashboards ? await listDashboardTemplates(actor, visible) : [];
+  const themes = new Set((source?.view?.items ?? []).flatMap((i) => (i.kind === "theme" ? [norm(i.name)] : [])));
+  if (seeDashboards && f.dashboards.some((d) => d.theme !== undefined)) {
+    const { data, error } = await db().from("themes").select("name").eq("workspace_id", ws);
+    if (error) throw new Error("The Themes could not be read.");
+    for (const t of data ?? []) themes.add(norm(String(t.name)));
+  }
+  const names = new Set(seeDashboards ? dashboards.map((d) => norm(d.name)) : []);
+  f.dashboards.forEach((d, i) => {
+    const at = `dashboards[${i}]`;
+    if (!seeDashboards) {
+      out.permissions.push({ scope: "dashboards:read", label: SCOPE_LABEL["dashboards:read"], path: at });
+      out.problem(`${at}.template`, "This connection may not read dashboards, so the Dashboard Template and Theme were not checked.");
+    }
+    const byTemplateId = templates.find((t) => String(t.id) === d.template);
+    const named = byTemplateId ? [byTemplateId] : templates.filter((t) => norm(t.name) === norm(d.template));
+    const t = named.length === 1 ? named[0]! : null;
+    if (!t && seeDashboards) out.problem(`${at}.template`, named.length ? "Several Dashboard Templates have this name: use the id." : "Names no Dashboard Template that you can use.");
+    if (d.theme !== undefined && seeDashboards && !unread && !themes.has(norm(d.theme))) out.problem(`${at}.theme`, "Names no Theme of this Workspace or of the Starter Kit.");
+    if (t && t.slots.length !== d.fills.length) out.problem(`${at}.fills`, `Fill each of the template's ${t.slots.length} Slots in order.`);
+    d.fills.forEach((fill, s) => {
+      let shown = 0;
+      fill.forEach((ref, k) => {
+        const path = `${at}.fills[${s}][${k}]`;
+        const m = metric(ref, path);
+        shown += lines(ref);
+        if (m?.rating) out.problem(path, "A Rating fills no Slot.");
+        inUse(m, path);
+      });
+      const slot = t?.slots[s];
+      if (slot && !slot.multiple && shown !== 1) out.problem(`${at}.fills[${s}]`, `The Slot “${slot.label}” takes one Metric.`);
+    });
+    if (!t) return;
+    const name = d.name ?? t.name;
+    const there = names.has(norm(name));
+    (there ? out.exists_already : out.will_make).push({ path: at, kind: "dashboard", name });
+  });
+}
+
+/** The brief's lines that point into a Starter Kit named by reference, whose contents are not in the file. */
+function coverageInKit(f: SetupFile, source: Source | null, out: Check) {
+  if (!f.kit?.ref) return;
+  (f.brief?.coverage ?? []).forEach((c, i) => (c.results ?? []).forEach((place, k) => {
+    if (!/^kit\.contents[.[]/.test(place)) return;
+    const path = `brief.coverage[${i}].results[${k}]`;
+    const found = /^kit\.contents\.(metrics|dashboards|workflows|decks)\[(\d+)\]/.exec(place);
+    if (!found || !source) out.not_checked.push({ path, message: "This place in a Starter Kit named by reference was not looked up." });
+    else if (Number(found[2]) >= (source.declarations[found[1] as "metrics"]?.length ?? 0)) out.problem(path, "points at nothing in the Starter Kit.");
+  }));
+}
+
 /** The limits a set-up would hit, and the guided set-up's own problems once the room is counted for what is really new. */
 async function limitsOf(
   actor: Actor, f: SetupFile, out: Check, plan: StartPlan | null,
@@ -615,6 +735,7 @@ function permissions(actor: Actor | KeyActor, f: SetupFile, out: SetupCheck) {
     [Boolean(f.projections?.length), "metrics:edit", "projections"],
     [Boolean(f.schedules?.length), "workflows:write", "schedules"],
     [Boolean(contents?.workflows?.length), "workflows:write", "kit"],
+    [Boolean(f.dashboards?.length), "dashboards:write", "dashboards"],
     [Boolean(f.history?.length), "values:submit", "history"],
     [Boolean(contents?.dashboards?.length), "dashboards:write", "kit"],
     [Boolean(f.alerts?.length), "alerts:write", "alerts"],
@@ -636,6 +757,7 @@ function rounds(f: SetupFile, source: Source | null, out: SetupCheck) {
   for (let i = 0; i < metrics.length; i += ROUND_METRICS) {
     add(`Metrics ${i + 1} to ${Math.min(i + ROUND_METRICS, metrics.length)}, with their dashboard and Workflow`, [...new Set(metrics.slice(i, i + ROUND_METRICS).map((t) => t.path))]);
   }
+  add("Dashboards from a Dashboard Template", (f.dashboards ?? []).map((_, i) => `dashboards[${i}]`));
   const people = f.people ?? [];
   const made = new Set(out.will_make.map((t) => `${t.kind} ${t.path}`));
   const at = (kind: string) => people.flatMap((p, i) => (made.has(`${kind} people[${i}]`) && /^[\x21-\x7e]+$/.test(p.email.trim()) ? [`people[${i}]`] : []));
