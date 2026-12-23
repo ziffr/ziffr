@@ -62,7 +62,7 @@ function Below({ rows, number: n, style, period }: { rows: TableRow[]; number: S
         const w = words(row, n, style);
         const cells = [...(n.addedUp ? [w.added] : []), w.own, w.target, w.gap, ...(n.addedUp ? [w.count] : [])];
         return (
-          <div key={row.itemId} role="row" className={cn("relative border-t py-3 max-md:nth-2:border-t-0 hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-ring", COLUMNS, !n.addedUp && "md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]")}>
+          <div key={row.itemId} role="row" className={cn("relative border-t py-3 max-md:nth-2:border-t-0 max-md:nth-2:pt-0 hover:bg-muted/50 has-focus-visible:ring-2 has-focus-visible:ring-ring", COLUMNS, !n.addedUp && "md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]")}>
             <span role="rowheader" className="block min-w-0 font-medium break-words">
               <Link href={itemHref(row.itemId, n.id, period)} className="flex min-h-11 items-center outline-none after:absolute after:inset-0">{row.name}{row.hasBelow && <span aria-hidden className="ml-1">›</span>}</Link>
             </span>

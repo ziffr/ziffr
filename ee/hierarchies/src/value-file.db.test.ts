@@ -38,6 +38,9 @@ describe("the value file", () => {
     expect(p.rows[2].detail).toContain('no item called "Norway"');
     expect(p.rows[3].detail).toContain("not a number");
     expect(p.empty).toBe(1);
+    // The period and value the one way; a row that could not be read keeps the file's words.
+    expect(p.rows[0]).toMatchObject({ period: "March 2026", value: "100" });
+    expect(p.rows[4].period).toBe("sometime");
     const done = await recordValueFile(owner, { hierarchyId: hierarchy, file, expected: p.expected });
     expect(done.rows.filter((r) => r.outcome === "recorded").map((r) => r.item)).toEqual(["Germany"]);
     const { data } = await db().from("observations").select("metric_id").eq("workspace_id", ws.id).throwOnError();
