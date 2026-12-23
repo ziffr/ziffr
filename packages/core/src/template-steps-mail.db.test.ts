@@ -94,12 +94,21 @@ describe("emailing the steps of a template", () => {
     expect(o.sent).toHaveLength(TEMPLATE_STEPS_MAILS_PER_HOUR);
   });
 
+  it("counts the hourly limit per person and keeps only the steps key in the audit event", async () => {
+    const s = await setup(); const o = outbox();
+    const z = { tool: "zapier" as const, template: "<b>anything the browser sends</b>", metrics: [s.metric.id], feedId: s.feedId };
+    await mailTemplateSteps(s.actor, SITE, z, o.transport);
+    const rows = await opened("audit_events", s.w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", s.w.id).eq("kind", "feed.template_steps_mailed")).data);
+    expect(JSON.stringify(rows)).not.toContain("anything the browser sends");
+    expect(JSON.stringify(rows)).toContain("zapier/custom-request");
+  });
+
   it("records an audit event with the template and counts, not the address or the text", async () => {
     const s = await setup(); const o = outbox();
     await mailTemplateSteps(s.actor, SITE, s.input, o.transport);
     const events = await opened("audit_events", s.w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", s.w.id).eq("kind", "feed.template_steps_mailed")).data);
     expect(events).toHaveLength(1);
-    expect(events[0].details).toEqual({ template: "google-sheets", tool: "n8n", metrics: 1 });
+    expect(events[0].details).toEqual({ template: "n8n/google-sheets", tool: "n8n", metrics: 1 });
     expect(JSON.stringify(events)).not.toContain(s.email);
   });
 });

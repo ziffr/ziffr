@@ -14,7 +14,7 @@ import { checkedMetrics, assertSiteAddress } from "./feed-template-download";
 import { headerSafe, mailOn, sendMail, type MailTransport } from "./mail";
 import { unlinked } from "./mail-links";
 import { plain } from "./template-steps";
-import { downloadFileName, nextStepsFor } from "./template-steps-data";
+import { downloadFileName, nextStepsFor, stepsKey } from "./template-steps-data";
 
 /** How many times an hour one person may have these steps mailed. */
 export const TEMPLATE_STEPS_MAILS_PER_HOUR = 3;
@@ -42,9 +42,11 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
   const { data: me } = await db().from("profiles").select("email").eq("id", actor.personId).maybeSingle();
   const to = (me?.email as string | null) || "";
   if (!to) throw new Refused("There is no email address on your profile.");
+  // The limit is per person (not per Workspace), so being in several Workspaces gives no more mails. Two presses at the very same
+  // moment may both pass the count: accepted, because the mail only ever goes to the person's own address.
   // Counted, then the audit event that is the slot is written BEFORE the send (a count that cannot be read refuses, it
   // never lets the mail through); a press that then fails to send still uses its slot, which is the safe side.
-  const { count, error: countError } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("actor_id", actor.personId).eq("kind", "feed.template_steps_mailed").gte("at", new Date(Date.now() - 3_600_000).toISOString());
+  const { count, error: countError } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("actor_id", actor.personId).eq("kind", "feed.template_steps_mailed").gte("at", new Date(Date.now() - 3_600_000).toISOString());
   if (countError || count === null) throw new Refused("These steps cannot be emailed just now. Please try again a little later, or copy them from the screen.");
   if (count >= TEMPLATE_STEPS_MAILS_PER_HOUR) throw new TemplateStepsMailLimit();
 
@@ -59,6 +61,6 @@ export async function mailTemplateSteps(actor: Actor, siteUrl: string, input: Te
     "Your Feed Key is not in this email, so that nobody else can use it. Make a new one with the button below and paste it into your tool.",
   ];
   const text = [...paragraphs, `<${button.url}>`].join("\n\n");
-  await auditOrRefuse(actor, { kind: "feed.template_steps_mailed", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { template: String(input.template), tool: input.tool, metrics: metrics.length } });
+  await auditOrRefuse(actor, { kind: "feed.template_steps_mailed", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { template: stepsKey(input.tool, String(input.template)), tool: input.tool, metrics: metrics.length } });
   await sendMail({ to, subject: "Your Ziffr steps for connecting your tool", text, html: ziffrEmailHtml({ text, action: button, preheader: paragraphs[0], sentBy: "Sent by Ziffr because you asked for these steps." }), action: button }, actor.workspaceId, transport);
 }
