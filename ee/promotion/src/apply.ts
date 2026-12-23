@@ -72,7 +72,7 @@ const SEALED = new Set(["name", "description", "calculation_note", "other_names"
 const CHANNELS: Record<string, [string, string]> = { slack: ["slack_installations", "Slack"], teams: ["teams_connections", "Teams"], whatsapp: ["whatsapp_connections", "WhatsApp"] };
 
 /** A part that is written: from the source, onto the existing one where there is one. */
-export type Writing = { ref: string; shown: PreviewPart; from: Part; onto: Part | undefined; take: Set<string>; id: string; owner: string };
+type Writing = { ref: string; shown: PreviewPart; from: Part; onto: Part | undefined; take: Set<string>; id: string; owner: string };
 
 /** What every step of preparing needs. */
 export type Plan = {
