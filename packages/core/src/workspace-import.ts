@@ -39,6 +39,8 @@ import { setYearStart } from "./fiscal-year";
 import { featureAccess } from "./feature-access";
 import { setAttainmentMethod, setWorkspaceStage } from "./workspace-settings";
 import { STARTER_THEME } from "./standard-themes";
+import { addAppLook, applyAppLook } from "./app-look-choice";
+import { validateAppLook } from "./app-look";
 import { addThemeFromFile, MAX_WORKSPACE_THEMES, setDefaultFontSet } from "./workspace-themes";
 import { createGroup, setGroupMember } from "./team";
 import { cleanAllowedRange, hasRange, judgeAgainstRange, type AllowedRange } from "./allowed-range";
@@ -139,7 +141,7 @@ export function importLimits(env: Record<string, string | undefined> = process.e
 export const importOffered = (env: Record<string, string | undefined> = process.env): boolean => !hostedByCloud(env);
 
 /** What an import did, as counts the progress page shows. Never a name or a number from the file. */
-export type ImportCounts = Partial<Record<"groups" | "themes" | "people" | "metrics" | "totals" | "dashboards" | "decks" | "workflows" | "shares" | "targets" | "projections" | "values", number>> & {
+export type ImportCounts = Partial<Record<"groups" | "themes" | "looks" | "people" | "metrics" | "totals" | "dashboards" | "decks" | "workflows" | "shares" | "targets" | "projections" | "values", number>> & {
   /** Values of a period that has not begun that are no forecast, or further ahead than a forecast is taken (spec 0131). */
   futureValuesSkipped?: number;
   /** Values of Derived Metrics, which are computed and take none. */
@@ -637,6 +639,7 @@ async function checkPass(path: string, limits: WorkspaceExportReaderLimits, job:
     else if (record.kind === "person") counts.persons++;
     else if (record.kind === "metric") counts.metrics++;
     else if (record.kind === "theme") counts.themes++;
+    else if (record.kind === "app_look" && !validateAppLook(record.look).ok) throw new ImportProblem("The file holds an App Look this Ziffr does not accept.", line);
     else if (record.kind === "total") totals.add(record.metric);
     await job.write({ records_done: line }, true);
   }
@@ -938,6 +941,11 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         themes.set(r.id, (await addThemeFromFile(actor, r.theme, "Imported from a Workspace Export")).id);
         await keepLineage("themes", workspaceId, themes.need(r.id), salt, r.lineage);
         return bump("themes");
+      case "app_look": {
+        const look = await addAppLook(actor, r.name, r.look);
+        if (r.applied) await applyAppLook(actor, look.id);
+        return bump("looks");
+      }
       case "person": {
         // The person who writes is the Owner already: never invited, they own what the records say they owned.
         people.set(r.id, { label: r.id, self: source.isSelf(r), role: r.role, email: r.email, plan: emptyPlan(r.name), groups: r.groups ?? [] });
@@ -1179,7 +1187,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
 
 /** The words of the step a kind of record belongs to, for the progress page. */
 const stepOf = (kind: WorkspaceExportRecord["kind"]): string =>
-  ({ header: "Reading the file", group: "Groups", theme: "Themes", person: "People", metric: "Metrics", total: "Totals", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", share: "Shares", offer: "Offers", note: "Notes", lock: "Locks", approval: "Approvals", decision: "Decisions", thread: "Threads", snapshot: "Snapshots", alert: "Alerts", retention: "Retentions", contact: "Contacts", standin: "Stand-ins", target: "Targets", projection: "Projections", value: "Values", end: "Finishing" })[kind];
+  ({ header: "Reading the file", group: "Groups", theme: "Themes", app_look: "App Looks", person: "People", metric: "Metrics", total: "Totals", dashboard: "Dashboards", deck: "Decks", workflow: "Workflows", share: "Shares", offer: "Offers", note: "Notes", lock: "Locks", approval: "Approvals", decision: "Decisions", thread: "Threads", snapshot: "Snapshots", alert: "Alerts", retention: "Retentions", contact: "Contacts", standin: "Stand-ins", target: "Targets", projection: "Projections", value: "Values", end: "Finishing" })[kind];
 
 /** Target Series or Projection points of one Metric, held until a call can take them, in rising order as the file lists them. */
 class SeriesBuffer {

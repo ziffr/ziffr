@@ -36,6 +36,22 @@ An **App Look** is a set of Tailwind theme variables (`--color-*`, `--font-*`, `
 - **A person's Appearance stays theirs.** It still chooses light, dark or high contrast; the App Look supplies the colours of whichever is chosen.
 - A file form (`.css` with only an `@theme` block, or JSON) can be downloaded and uploaded, read back through the same validation.
 
+### Saved looks (decided with ticket #3704)
+
+A Workspace holding one App Look meant that loading another one replaced it. It now keeps a list.
+
+- At most 20 **saved looks** per Workspace, each with a name. **Load a look file** adds to the list and replaces nothing. A look can be applied, edited, renamed, downloaded and deleted.
+- One look is **applied**, or none (Ziffr's own). Loading or editing a look that is not applied changes nothing for anyone until **Apply**. Saving the applied one changes what people see.
+- Owners and Admins manage the list; Access Keys cannot.
+- The look a Workspace had becomes the first saved look and stays applied.
+- The applied look cannot be deleted: apply another or go back to Ziffr's first.
+- On the User tab each person chooses, per Workspace, the applied look, Ziffr's or any saved look. A choice whose look is deleted falls back to the applied one.
+- Every look is validated on write and on read.
+- A Workspace Export carries the saved looks and which one is applied (format version 7); people's choices stay behind.
+- A Starter Kit that carries several looks adds them to this list and applies none (ticket #3230).
+
+The screens read a copy of the applied look kept on the Workspace, so no page needs a further query.
+
 ## Safe by construction
 
 Only validated variables reach the browser, as inline custom properties on the body, as now. Nothing is built from strings into selectors or filters. Fonts come only from the fixed Font Set list. The logo stays an address from the existing logo path.

@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DashboardTemplateFile } from "@ziffr/pack/dashboard-template-file";
 import type { DeckTemplateFile } from "@ziffr/pack/deck-template-file";
@@ -18,8 +19,10 @@ import { writeFormula } from "./pack-setup";
 import { openRows } from "./sealed-columns";
 import { metricHistory } from "./dashboards";
 import { workspaceCipher } from "./workspace-keys";
-import { writeWorkspaceExportAll } from "./workspace-export-file";
-import { beginImport, claimUpload, importLimits, importStatus, ImportProblem, Labels, startWorkspaceImport, STALE_SECONDS, touchUpload } from "./workspace-import";
+import { readWorkspaceExportAll, writeWorkspaceExportAll } from "./workspace-export-file";
+import { exportWorkspace } from "./workspace-export";
+import { workspaceAppLook } from "./app-look-choice";
+import { beginImport, claimUpload, importLimits, importStatus, ImportProblem, Labels, previewWorkspaceImport, startWorkspaceImport, STALE_SECONDS, touchUpload } from "./workspace-import";
 import { acceptInvitation, inviteEveryone, invitationFor, openInvitations, setHeldRole } from "./invitations";
 import { workspace } from "./test/db-fixtures";
 
@@ -222,6 +225,50 @@ describe("a file that carries a Stage", () => {
     const status = await run(person, [{ ...head, workspace: { ...head.workspace, stage: "test" } }, ...rest]);
     expect(status).toMatchObject({ status: "done", problem: null });
     expect((await db().from("workspaces").select("stage").eq("id", status.workspaceId!).single()).data?.stage).toBe("test");
+  });
+});
+
+describe("a file with saved App Looks (spec 0121)", () => {
+  const look = (colour: string) => ({ light: { "--color-primary": colour, "--color-primary-foreground": "#FFFFFF" } });
+  const withLooks = (email: string, red: Record<string, unknown>): WorkspaceExportRecord[] => {
+    const [header, ...rest] = records(email);
+    const head = header as Extract<WorkspaceExportRecord, { kind: "header" }>;
+    return [{ ...head, format: "ziffr.workspace-export/7" }, { kind: "app_look", id: "al1", name: "Red", look: red, applied: true }, { kind: "app_look", id: "al2", name: "Blue", look: look("#1B4D8A") }, ...rest];
+  };
+
+  it("adds them to the new Workspace, applies the marked one, and an export carries them again", async () => {
+    const { person, email } = await importer();
+    const rs = withLooks(email, look("#8A1538"));
+    const report = await previewWorkspaceImport(person, await claimUpload(person), await fileOf(rs));
+    const { id, done } = await startWorkspaceImport(person, await fileOf(rs), { confirmation: report.confirmation });
+    await done;
+    const status = (await importStatus(person, id))!;
+    if (status.workspaceId) made.push(status.workspaceId);
+    expect(status).toMatchObject({ status: "done", problem: null });
+    const ws = status.workspaceId!;
+    const { data } = await db().from("app_looks").select("name, applied").eq("workspace_id", ws).order("created_at");
+    expect(data).toEqual([{ name: "Red", applied: true }, { name: "Blue", applied: false }]);
+    expect(await workspaceAppLook({ personId: person, workspaceId: ws, role: "owner" })).toMatchObject(look("#8A1538"));
+    // A download asks for a real, recent sign-in.
+    const password = `pw-${randomUUID()}`;
+    const address = `auth-${randomUUID().slice(0, 8)}@example.test`;
+    const { data: user } = await db().auth.admin.createUser({ email: address, password, email_confirm: true });
+    cleanups.push(async () => { await db().auth.admin.deleteUser(user.user!.id); });
+    await db().from("profiles").update({ auth_user_id: user.user!.id }).eq("id", person);
+    await createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } }).auth.signInWithPassword({ email: address, password });
+    const download = await exportWorkspace({ personId: person, workspaceId: ws, role: "owner" }, { gzip: false });
+    const chunks: Uint8Array[] = [];
+    for await (const c of download.stream) chunks.push(c);
+    const out = (await readWorkspaceExportAll(Buffer.concat(chunks))).map((r) => r.record);
+    expect(out[0]).toMatchObject({ format: "ziffr.workspace-export/7" });
+    expect(out.filter((r) => r.kind === "app_look")).toMatchObject([{ kind: "app_look", id: "al1", name: "Red", look: look("#8A1538"), applied: true }, { kind: "app_look", id: "al2", name: "Blue", look: look("#1B4D8A") }]);
+  });
+
+  it("is refused whole when a look is not accepted", async () => {
+    const { person, email } = await importer();
+    const status = await run(person, withLooks(email, { light: { "--evil": "#000000" } }));
+    expect(status.status).not.toBe("done");
+    expect(status.workspaceId).toBeFalsy();
   });
 });
 
