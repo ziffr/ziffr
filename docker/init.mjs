@@ -188,6 +188,8 @@ const files = {
     SUPABASE_URL: "http://proxy:8000",
     SUPABASE_SERVICE_ROLE_KEY: kept.serviceRoleKey,
     ZIFFR_DEMO: demo,
+    // The job that fills the demo must know that nothing may fill it here.
+    ...(showcaseOnly ? { ZIFFR_SHOWCASE_ONLY: "1" } : {}),
     // Only what is to be applied; docker/migrate.mjs renames the Organisation while it is still called "Installation".
     ...(organisation.name ? { ZIFFR_ORGANISATION_NAME: organisation.name } : {}),
   },

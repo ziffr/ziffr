@@ -16,6 +16,7 @@ import { JANUARY } from "./periods";
 import { getMetrics } from "./workspace-data";
 import { deletePracticeWorkspace, makePracticeWorkspace, offerPracticeWorkspaceAtSignIn, practiceWorkspaceState, practiceWorkspaceStatus, startOverPracticeWorkspace } from "./practice-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { createPlace } from "./workspace-import";
 import { workspace } from "./test/db-fixtures";
 import { keyNumbers } from "./home-key-numbers";
 import { openRows } from "./sealed-columns";
@@ -459,5 +460,87 @@ describe("practiceWorkspaceStatus", () => {
     expect(await practiceWorkspaceStatus(id)).toEqual({ id: made, ready: false, stale: true });
     expect(await practiceWorkspaceStatus(other.id)).toBeNull();
     await db().from("workspaces").update({ importing_at: null }).eq("id", made).throwOnError();
+  });
+});
+
+describe("a server that does not offer the demo, whose demo was never filled", () => {
+  const demoMetrics = () => count("metrics", DEMO_WORKSPACE_ID);
+  const emptyDemo = async () => {
+    await seedingDemo(async () => { await db().from("workspaces").delete().eq("id", DEMO_WORKSPACE_ID).throwOnError(); });
+    expect(await demoMetrics()).toBe(0);
+  };
+  const practiceOf = async (id: string) => (await db().from("workspaces").select("id, organisation_id").eq("practice_for", id).maybeSingle()).data;
+  /** A Practice Workspace as it was left when the demo held nothing: what making one writes, and no more. */
+  const emptyPractice = async (id: string) => {
+    const made = await createPlace(id, { kind: "header", format: "ziffr.workspace-export/1", ziffr: "0.0.0", exportedAt: "2026-01-01T00:00:00Z", workspace: { name: "Nordwind Demo" } }, id);
+    await db().from("workspaces").update({ importing_at: null }).eq("id", made).throwOnError();
+    return made;
+  };
+
+  it("is filled at sign-in, once for two at once, and stays closed to visitors", async () => {
+    await emptyDemo();
+    const [a, b] = [await person(), await person()];
+    await Promise.all([offerPracticeWorkspaceAtSignIn(a.actor), offerPracticeWorkspaceAtSignIn(b.actor)]);
+    expect(await demoMetrics()).toBeGreaterThan(0);
+    for (const p of [a, b]) expect(await count("metrics", (await practiceOf(p.id))!.id)).toBeGreaterThan(0);
+    expect((await db().from("demo_state").select("open_to_visitors").single()).data?.open_to_visitors).toBe(false);
+  });
+
+  it("replaces a Practice Workspace made while the demo was empty at the next sign-in, and only such a one", async () => {
+    const p = await person();
+    const empty = { id: await emptyPractice(p.id) };
+    await offerPracticeWorkspaceAtSignIn(p.actor);
+    const filled = (await practiceOf(p.id))!.id;
+    expect(filled).not.toBe(empty!.id);
+    expect(await count("metrics", filled)).toBeGreaterThan(0);
+    await offerPracticeWorkspaceAtSignIn(p.actor);
+    expect((await practiceOf(p.id))!.id).toBe(filled);
+    const events = await db().from("installation_audit_events").select("actor_id").eq("kind", "practice_workspace.removed").eq("subject", empty.id);
+    expect(events.data).toEqual([{ actor_id: p.id }]);
+  });
+
+  it("keeps an empty one that anything was put into", async () => {
+    await emptyDemo();
+    const p = await person();
+    const kept = await emptyPractice(p.id);
+    const about = { p_workspace: kept, p_person: p.id, p_name: "Nordwind Demo" };
+    const untouched = async () => (await db().rpc("practice_workspace_untouched", about).throwOnError()).data;
+    expect(await untouched()).toBe(true);
+    const theme = (await db().from("themes").select("id, name").eq("workspace_id", kept).single()).data!;
+    const additions: [string, () => PromiseLike<unknown>, () => PromiseLike<unknown>][] = [
+      ["a saved Theme", () => db().from("themes").update({ updated_at: new Date(Date.now() + 1000).toISOString() }).eq("id", theme.id).throwOnError(), async () => {
+        const made = (await db().from("themes").select("created_at").eq("id", theme.id).single()).data!.created_at;
+        await db().from("themes").update({ updated_at: made }).eq("id", theme.id).throwOnError();
+      }],
+      ["a Group", () => db().from("groups").insert({ workspace_id: kept, name: "Sales" }).throwOnError(), () => db().from("groups").delete().eq("workspace_id", kept).eq("everyone", false).throwOnError()],
+      ["a Workflow", () => db().from("workflows").insert({ workspace_id: kept, owner_id: p.id, name: "Monthly", config: {} }).throwOnError(), () => db().from("workflows").delete().eq("workspace_id", kept).throwOnError()],
+      ["a Feed", () => db().from("feeds").insert({ workspace_id: kept, person_id: p.id, name: "Shop" }).throwOnError(), () => db().from("feeds").delete().eq("workspace_id", kept).throwOnError()],
+      ["a name of its own", () => db().from("workspaces").update({ name: "Mine" }).eq("id", kept).throwOnError(), () => db().from("workspaces").update({ name: "Nordwind Demo" }).eq("id", kept).throwOnError()],
+    ];
+    for (const [what, add, takeBack] of additions) {
+      await add();
+      expect(await untouched(), what).toBe(false);
+      expect((await db().rpc("remove_untouched_practice_workspace", about).throwOnError()).data, what).toBe(false);
+      await takeBack();
+      expect(await untouched(), `${what} taken back`).toBe(true);
+    }
+    await db().from("groups").insert({ workspace_id: kept, name: "Sales" }).throwOnError();
+    await db().from("profiles").update({ practice_offered_at: new Date().toISOString() }).eq("id", p.id).throwOnError();
+    await offerPracticeWorkspaceAtSignIn(p.actor);
+    expect((await practiceOf(p.id))!.id).toBe(kept);
+  });
+
+  it("counts towards no allowance of the Organisation it lands in", async () => {
+    const p = await person();
+    const home = (await db().from("workspaces").select("organisation_id").eq("id", p.w.id).single()).data!.organisation_id as string;
+    const counts = async (org: string) => Promise.all(["organisation_workspace_count", "organisation_people_count", "organisation_guest_count"].map(async (fn) => (await db().rpc(fn, { p_org: org })).data));
+    const before = await counts(home);
+    const id = await makePracticeWorkspace(p.actor);
+    expect(await counts(home)).toEqual(before);
+    const landed = (await practiceOf(p.id))!.organisation_id as string;
+    expect((await db().rpc("people_workspace_org", { p_workspace: id })).data).toBeNull();
+    if (landed !== home) expect((await counts(landed))[0]).toBe((await db().from("workspaces").select("id", { count: "exact", head: true }).eq("organisation_id", landed).is("practice_for", null).is("trial_ends_at", null).neq("id", DEMO_WORKSPACE_ID)).count);
+    const [limit] = (await db().rpc("workspace_limit_of", { p_workspace: id })).data as { metrics: number | null }[] | [];
+    expect(limit?.metrics ?? null).toBeNull();
   });
 });

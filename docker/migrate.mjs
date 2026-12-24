@@ -3,11 +3,13 @@
 // the same command and the same history table as with a Supabase project of one's own, so an Installation can move
 // between the two. Migrations only add (AGENTS.md), so the app of the version before keeps working meanwhile.
 // The first time, and after an upgrade that changes the demo's seed, it also fills in the demo's made-up company,
-// unless ZIFFR_DEMO=0.
+// also with ZIFFR_DEMO=0 (closed to visitors, it is what Practice Workspaces are copied from), except where only
+// Showcases live.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { currentSeed, demoNeedsFilling, markerText } from "./demo-seed.mjs";
 import { INITIAL_NAME, organisationAction } from "./organisation-name.mjs";
+import { showcaseOnlyOn } from "./showcase-only.mjs";
 
 const env = process.env;
 const DIR = env.ZIFFR_KEYS_DIR || "/keys";
@@ -28,7 +30,7 @@ if (push.status !== 0) {
 const demoDone = `${DIR}/state/demo-filled`;
 const seed = currentSeed("/app/supabase/migrations");
 const marker = existsSync(demoDone) ? readFileSync(demoDone, "utf8") : null;
-if (env.ZIFFR_DEMO !== "0" && demoNeedsFilling(marker, seed)) {
+if ((env.ZIFFR_DEMO !== "0" || !showcaseOnlyOn(env)) && demoNeedsFilling(marker, seed)) {
   // Through PostgREST with the service role, as the nightly job does: demo_reset is granted to nothing else.
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/demo_reset`, {
     method: "POST",
