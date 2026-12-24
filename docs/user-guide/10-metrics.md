@@ -35,7 +35,7 @@ The panel also shows the newest [Value Note](#value-notes), **How it is defined*
 ### Download values
 
 1. Tick the Metrics you want in the list (on a phone, the box at the top right of a card). The box at the head of the table (on a phone, **Select all**) ticks every Metric the list shows.
-2. In the bar at the foot of the screen, press **Download values**.
+2. In the bar at the foot of the screen, press **Download values**. The same bar has **Change…** (see [Change many Metrics at once](#change-many-metrics-at-once)).
 
 You get one CSV file with every value of those Metrics, one row per value, oldest first for each Metric.
 
@@ -51,6 +51,17 @@ The bar also has **Use in a spreadsheet**, **Ask for a note…** (see [Asking fo
 - Where a Metric keeps both values of a period, both are rows. A corrected value shows only the corrected number. A Derived Metric has no values of its own and adds no rows.
 
 The History tab of a Metric has its own **Download values**. Each download is written in the [Audit Log](26-members-and-access.md#audit-log) as a count, never names or numbers. The demo does not offer downloads; programs read values through the API.
+
+### Change many Metrics at once
+
+Tick the Metrics, press **Change…** in the bar and pick what to change. A sheet opens on the right (on a phone it fills the screen), and your ticks stay. Guests have no **Change…**, and the demo does not offer it.
+
+- **Tags…**: add Tags to all of them, or take Tags off. Their other Tags stay. You need the same right as on a Metric's page: its owner or an Editor.
+- **Archive…**: as on the Metric's page, for Owners, Admins and the Metric's owner. Under **Archived**, **Change…** offers only **Restore…**.
+
+Before you press **Apply to … Metrics**, **What happens** says how many will change, how many already have it, and which cannot and why. Those that cannot are left as they are; the others change. One go takes at most 200 Metrics.
+
+A message then says what happened, with **See which** for the skipped ones and **Undo** (or ⌘Z, Ctrl+Z). After an Undo it offers **Redo** (⇧⌘Z or Ctrl+Y). Only your last change can be undone, once, until you close the message, make another change, leave the list or reload. Undo leaves a Metric alone that was changed since. Archiving and restoring are in the Audit Log, with a number that joins the Metrics of one change; Tag changes show in each Metric's versions.
 
 ### Use in a spreadsheet
 
