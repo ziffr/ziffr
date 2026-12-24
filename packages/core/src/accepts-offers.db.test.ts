@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Actor, KeyActor } from "./actor";
-import { Forbidden } from "./actor";
+import { Forbidden, Refused } from "./actor";
 import { offersAreOn, setAcceptsOffers, workspaceAcceptsOffers } from "./accepts-offers";
 import { db } from "./db";
 import { readOfferedMetrics } from "./offered-metrics";
@@ -13,8 +13,12 @@ import { opened, organisationIdOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
 const saved = process.env.ZIFFR_SECRETS_KEY;
-beforeEach(() => { process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 91).toString("base64"); });
+beforeEach(async () => {
+  process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 91).toString("base64");
+  await db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }).throwOnError();
+});
 afterEach(async () => {
+  await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS").throwOnError();
   for (const c of cleanups.splice(0).reverse()) await c();
   if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
 });
@@ -48,6 +52,14 @@ async function setup(accepts = true) {
 }
 
 describe("setAcceptsOffers", () => {
+  it("is not switched on while Offers are off, not even as a check, and can always be switched off", async () => {
+    const s = await setup(true);
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS").throwOnError();
+    await expect(setAcceptsOffers({ ...s.me, checkOnly: true }, true)).rejects.toThrow(Refused);
+    await expect(setAcceptsOffers(s.me, true)).rejects.toThrow("not available");
+    expect(await setAcceptsOffers(s.me, false)).toMatchObject({ on: false });
+  });
+
   it("lets the Owner switch it on and off, and refuses everyone else", async () => {
     const s = await setup(false);
     expect(await workspaceAcceptsOffers(s.me)).toBe(false);

@@ -6,7 +6,7 @@
 // PATCH (#3710; scope workspace:write) changes the settings, for Owners and Admins, all or nothing.
 import { Forbidden, Refused, type KeyActor } from "@ziffr/core/actor";
 import { once, type StoredAnswer } from "@ziffr/core/api-submissions";
-import { changeWorkspaceSettingsWithKey } from "@ziffr/core/api-workspace-write";
+import { changeWorkspaceSettingsWithKey, ConfirmSendingNeeded } from "@ziffr/core/api-workspace-write";
 import { LimitRefused } from "@ziffr/core/limits";
 import { TrialRefused } from "@ziffr/core/trials";
 import { workspaceYearStart } from "@ziffr/core/fiscal-year";
@@ -38,6 +38,11 @@ export const PATCH = keyRoute("workspace:write", async (actor, req) => {
     try {
       await changeWorkspaceSettingsWithKey(actor, input);
     } catch (e) {
+      if (e instanceof ConfirmSendingNeeded) {
+        const no = errorBody("unprocessable", e.message);
+        // Not kept: a repeat under the same Idempotency-Key gets a fresh token, never an expired one.
+        return { status: no.status, body: { error: { ...no.body.error, would_be_sent: e.wouldBeSent, confirm_token: e.token } }, keep: false };
+      }
       if (e instanceof Forbidden) return errorBody("forbidden", e.message);
       // Exactly Error: the core's own words for what a person can act on, never a provider's or a programming error.
       if (e instanceof Refused || e instanceof LimitRefused || e instanceof TrialRefused || (e instanceof Error && Object.getPrototypeOf(e) === Error.prototype && e.message)) return errorBody("unprocessable", (e as Error).message);

@@ -6,6 +6,7 @@ import { setRole } from "@ziffr/core/invitations";
 import { setYearStart } from "@ziffr/core/fiscal-year";
 import { workspaceName } from "@ziffr/core/workspace-settings";
 import { workspace } from "@ziffr/core/test/db-fixtures";
+import { setHoldWhatGoesOut } from "@ziffr/core/held-sending-settings";
 import { GET, PATCH } from "./route";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -70,5 +71,17 @@ describe("PATCH /api/v1/workspace", () => {
     const { secret } = await createAccessKey(w.actor(ada, "admin"), { name: "Settings", scopes: ["workspace:write"], expiresOn: inDays(30) });
     expect((await patch(secret, { accepts_offers: true })).status).toBe(403);
     expect((await patch(secret, { quick_add: false })).status).toBe(200);
+  });
+  it("answers ending the hold with what would be sent and a token, and ends it when the token comes back", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    await setHoldWhatGoesOut(w.actor(sara), true);
+    const { secret } = await createAccessKey(w.actor(sara), { name: "Settings", scopes: ["workspace:write"], expiresOn: inDays(30) });
+    const res = await patch(secret, { holds_what_goes_out: false }, "hold");
+    expect(res.status).toBe(422);
+    const { error } = await res.json();
+    expect(error).toMatchObject({ code: "unprocessable", would_be_sent: expect.any(Array), confirm_token: expect.any(String) });
+    expect((await patch(secret, { holds_what_goes_out: false }, "hold")).headers.get("idempotent-replayed")).toBeNull();
+    expect(await (await patch(secret, { holds_what_goes_out: false, confirm_token: error.confirm_token })).json()).toMatchObject({ settings: { holds_what_goes_out: false } });
   });
 });

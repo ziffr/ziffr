@@ -3,7 +3,7 @@
 // to the Workspace (withdrawn_at, final: switching on again never brings one back), in the same transaction as the switch.
 // The read function for Offered Metrics refuses a target that does not accept on every read anyway (offered-metrics.ts);
 // ending the rows makes the record say so too.
-import { Forbidden, type Actor, type KeyActor } from "./actor";
+import { Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { openNames } from "./sealed-columns";
 import { db } from "./db";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -26,7 +26,7 @@ export async function workspaceAcceptsOffers(actor: Pick<Actor, "workspaceId">):
 
 /** Switches Accepts Offers on or off for the actor's Workspace, for its Owner only (never a key); audited (by the database, in the same step). Off ends every
  * live Offer to the Workspace and the Audit Log says how many (a count only: no Metric and no source Workspace is named,
- * as this Workspace reads the log). On is refused in the demo, a Practice Workspace and a Trial Workspace. Already as
+ * as this Workspace reads the log). On is refused while Offers are off for the Installation, and in the demo, a Practice Workspace and a Trial Workspace. Already as
  * asked: nothing changes and nothing is written. Answers the number of Offers ended (0 when switched on or unchanged). */
 export async function setAcceptsOffers(actor: Actor | KeyActor, on: unknown): Promise<{ on: boolean; ended: number }> {
   if (actor.key || actor.role !== "owner") throw new Forbidden("Only an Owner of the Workspace switches Accepts Offers.");
@@ -37,6 +37,8 @@ export async function setAcceptsOffers(actor: Actor | KeyActor, on: unknown): Pr
     if (actor.workspaceId === DEMO_WORKSPACE_ID || data.practice_for !== null || data.trial_ends_at !== null) {
       throw new Forbidden("A demo, Practice or trial Workspace cannot accept Offers.");
     }
+    // Here and not only on the screen, so no caller switches it on early. Switching off is always allowed.
+    if (!(await offersAreOn())) throw new Refused("Offers are not available yet.");
   }
   if (actor.checkOnly) return { on, ended: 0 };
   // The Audit Log entry is written by the function itself, in the same transaction as the switch, so the switch cannot

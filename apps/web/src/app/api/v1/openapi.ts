@@ -310,11 +310,11 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "patch", path: "/workspace", scope: "workspace:write", body: S.ChangeWorkspace, idempotent: true, ok: { status: 200, name: "Workspace", schema: S.ApiWorkspace },
     summary: "Change the workspace's settings",
-    description: "Changes what the Workspace settings screens change, as the key's creator, who must be an Owner or Admin at the time of the call; some settings need an Owner. Send only what changes. Every value is checked as on the screens and all before the first is saved, so a refused call changes nothing. The Audit Log names the key. Not here: \"Assistants act after a yes\", anything about Ask Ziffr, deleting the Workspace, and applying a Retention to existing Metrics.",
+    description: "Changes what the Workspace settings screens change, as the key's creator, who must be an Owner or Admin at the time of the call; some settings need an Owner. Send only what changes. A connected assistant's sign-in changes only name, time_zone, run_hour, week_start, year_start_month, number_style, attainment_method, profile, app_look, font_set and default_theme. Ending `holds_what_goes_out` takes two calls (`confirm_token`). Every value is checked as on the screens and all before the first is saved, so a refused call changes nothing. The Audit Log names the key. Not here: \"Assistants act after a yes\", anything about Ask Ziffr, deleting the Workspace, and applying a Retention to existing Metrics.",
     errors: [
-      { status: 403, description: "The key's creator is not an Owner or Admin, or a setting needs an Owner." },
+      { status: 403, description: "The key's creator is not an Owner or Admin, a setting needs an Owner, or an assistant's sign-in sent a field it may not change." },
       { status: 409, description: "`idempotency_conflict`: the Idempotency-Key was used with another body. `in_progress`: its first call is still running." },
-      { status: 422, description: "A value or a change the app refuses too, in its words; nothing was changed." },
+      { status: 422, description: "A value or a change the app refuses too, in its words; or ending the hold without a fitting `confirm_token` (the error then holds `would_be_sent` and `confirm_token`). Nothing was changed." },
     ],
   },
   {

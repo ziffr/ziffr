@@ -46,6 +46,10 @@ curl -X PATCH https://your-ziffr.example/api/v1/workspace \
 
 The answer is the Workspace as `GET` gives it. All or nothing: an unknown field, a value the screens would refuse or a setting your role may not change (400, 403, 422) leaves everything as it was. The Audit Log names the key. Some settings need an Owner: `stage`, `holds_what_goes_out`, `testers`, `spreadsheet_links_on`, `default_retention`, `accepts_offers`, `domain_joining`, `add_without_asking`. `announcements` takes `add`, `change` (each the whole Announcement, with its `id`) and `remove`. The [reference](../reference/api.md) lists every field.
 
+An assistant's own sign-in (a connected assistant, not a key you made) changes only `name`, `time_zone`, `run_hour`, `week_start`, `year_start_month`, `number_style`, `attainment_method`, `profile`, `app_look`, `font_set` and `default_theme`; any other field is refused (403).
+
+Ending the hold on what goes out takes two calls. The first, `{"holds_what_goes_out": false}`, changes nothing and answers 422 with `error.would_be_sent` and `error.confirm_token`. Send the same change again with `confirm_token` within 10 minutes.
+
 Only in the app: letting assistants act after a yes, anything about Ask Ziffr (on or off, its key, its limits), deleting the Workspace, renaming the Organisation, and applying a Retention to Metrics that exist.
 
 ## Submitting values

@@ -1,14 +1,16 @@
 // Changing a Workspace's settings with an Access Key (GLOSSARY: Access Key, Workspace; issue #3710): the settings of
 // the Workspace settings screens, several at once. Every value and every role is checked by the same core setter the
 // app's screens call; here is only who may use a key for it, the fields' names, and "all or nothing".
-import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { setAcceptsOffers } from "./accepts-offers";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { setWorkspaceAppLook } from "./app-look-choice";
 import { announcementState, keepingSwitch, workspaceAnnouncementFields, WORKSPACE_ANNOUNCEMENTS_ACTIVE_MAX, WORKSPACE_ANNOUNCEMENTS_TOTAL_MAX } from "./announcement-rules";
 import { auditedAsKey } from "./audit-log";
+import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { setYearStart } from "./fiscal-year";
-import { setHoldWhatGoesOut, setTesters } from "./held-sending-settings";
+import { holdsWhatGoesOut, setHoldWhatGoesOut, setTesters, wouldBeSent } from "./held-sending-settings";
 import { setJoinDomain } from "./invitations";
 import { setWorkspaceSettableLimit } from "./limits";
 import { setAddWithoutAsking } from "./organisation-auto-approval";
@@ -16,6 +18,7 @@ import { setPersonalWebhooksAllowed } from "./personal-webhooks";
 import { verifiedSignInAddress } from "./practice";
 import { setWorkspaceQuietHours } from "./quiet-hours";
 import { setDefaultRetention } from "./retention-setting";
+import { secretsKey } from "./secrets";
 import { setSpreadsheetLinks } from "./spreadsheet-links";
 import { createWorkspaceAnnouncement, deleteWorkspaceAnnouncement, updateWorkspaceAnnouncement, workspaceAnnouncements } from "./workspace-announcements";
 import { setWorkspaceClock, workspaceClock } from "./workspace-clock";
@@ -38,8 +41,8 @@ export type WorkspaceSettingsChange = {
   app_look?: unknown;
   stage?: unknown;
   holds_what_goes_out?: unknown;
-  /** Needed, and true, to stop holding: what waited is sent from then on. */
-  confirm_sending?: boolean;
+  /** Needed to stop holding: the token a first call without it was refused with (ConfirmSendingNeeded). */
+  confirm_token?: string;
   testers?: unknown;
   profile?: { industry?: unknown; segment?: unknown; country?: unknown; currency?: unknown; employee_band?: unknown; revenue_band?: unknown };
   quiet_hours?: { from_hour?: unknown; to_hour?: unknown; days?: unknown } | null;
@@ -59,6 +62,54 @@ export type WorkspaceSettingsChange = {
 };
 
 type Step = (as: Actor) => Promise<unknown>;
+
+/** All an assistant's sign-in may change: how the Workspace is named, dated, counted and looks. Everything else can send,
+ * open access, delete or end something, and text an assistant reads could talk it into that. */
+const ASSISTANT_FIELDS: ReadonlySet<string> = new Set<keyof WorkspaceSettingsChange>([
+  "name", "time_zone", "run_hour", "week_start", "year_start_month", "number_style", "attainment_method", "profile", "app_look", "font_set", "default_theme",
+]);
+
+/** Refuses any other field to a key that is not a program's. The kind is read from the key's own row, whatever the Actor
+ * says, and a missing or unreadable row is refused like an assistant's. */
+async function assertAssistantFields(actor: KeyActor, input: WorkspaceSettingsChange): Promise<void> {
+  const other = Object.entries(input).filter(([field, value]) => value !== undefined && !ASSISTANT_FIELDS.has(field)).map(([field]) => field);
+  if (!other.length) return;
+  const { data } = await db().from("access_keys").select("kind").eq("id", Number(actor.key.id)).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (data?.kind !== "program") throw new Forbidden(`An assistant's sign-in does not change ${other.join(", ")}: do that in Ziffr, under Workspace settings.`);
+}
+
+const CONFIRM_MINUTES = 10;
+
+/** Ending Hold what goes out was asked for without a token that fits: nothing was changed. Carries what would be sent
+ * (counts only, no names) and the token the second call sends back. */
+export class ConfirmSendingNeeded extends Refused {
+  constructor(readonly wouldBeSent: string[], readonly token: string) {
+    super(`Nothing was changed. Ending the hold does this:\n${wouldBeSent.map((line) => `- ${line}`).join("\n")}\nTell the user. To go on, send the same change again with confirm_token "${token}" within ${CONFIRM_MINUTES} minutes.`);
+  }
+}
+
+/** Signs what was shown, for one key of one Workspace until `expires`; keyed by the Installation's secret, set apart by a label. */
+function confirmation(actor: KeyActor, lines: string[], expires: number): string {
+  const base = secretsKey() ?? Buffer.from(process.env.SUPABASE_SERVICE_ROLE_KEY ?? "", "utf8");
+  if (base.length === 0) throw new Error("No secret to sign the confirmation with.");
+  const key = createHmac("sha256", base).update("ziffr-hold-end").digest();
+  return `${expires}.${createHmac("sha256", key).update(JSON.stringify([actor.workspaceId, actor.key.id, lines, expires])).digest("base64url")}`;
+}
+
+/** Passes only with a token signed here for this Workspace, key and the list as it is now, not yet expired. */
+async function assertConfirmed(actor: KeyActor, as: Actor, token: unknown): Promise<void> {
+  const lines = await wouldBeSent(as);
+  const now = Date.now();
+  if (typeof token === "string") {
+    const expires = Number(token.split(".")[0]);
+    if (Number.isSafeInteger(expires) && expires > now && expires <= now + CONFIRM_MINUTES * 60_000) {
+      const given = Buffer.from(token);
+      const right = Buffer.from(confirmation(actor, lines, expires));
+      if (given.length === right.length && timingSafeEqual(given, right)) return;
+    }
+  }
+  throw new ConfirmSendingNeeded(lines, confirmation(actor, lines, now + CONFIRM_MINUTES * 60_000));
+}
 
 const announcement = ({ starts_at, ends_at, ...rest }: AnnouncementChange) => ({ ...rest, startsAt: starts_at, endsAt: ends_at });
 
@@ -88,7 +139,7 @@ async function countAnnouncements(actor: Actor, add: AnnouncementChange[], chang
 
 /** The setter calls a change stands for, in the order they are written: Announcements first, because the database may still
  * refuse one (another write at the same moment), and then nothing else has been written yet. */
-async function stepsFor(actor: Actor, input: WorkspaceSettingsChange): Promise<Step[]> {
+async function stepsFor(actor: Actor, input: WorkspaceSettingsChange, confirm: (as: Actor) => Promise<void>): Promise<Step[]> {
   const steps: Step[] = [];
   const on = <K extends keyof WorkspaceSettingsChange>(field: K, run: (as: Actor, value: Exclude<WorkspaceSettingsChange[K], undefined>) => Promise<unknown>) => {
     const value = input[field];
@@ -133,8 +184,6 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange): Promise<S
   on("personal_webhooks_allowed", setPersonalWebhooksAllowed);
   on("default_retention", setDefaultRetention);
   for (const [key, value] of Object.entries(input.limits ?? {})) steps.push((as) => setWorkspaceSettableLimit(as, key, value));
-  // The screen's own gate: the core setter does not know whether Offers exist on this Installation yet.
-  if (input.accepts_offers === true && actor.role === "owner" && !(await offersAreOn())) throw new Refused("Offers are not available yet.");
   on("accepts_offers", setAcceptsOffers);
   if (input.domain_joining !== undefined) {
     // The domain is the creator's own verified one, as on the screen: a call can never name a domain.
@@ -143,20 +192,26 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange): Promise<S
   }
   on("add_without_asking", setAddWithoutAsking);
   on("testers", setTesters);
-  on("holds_what_goes_out", (as, v) => setHoldWhatGoesOut(as, v, { confirmed: input.confirm_sending === true }));
+  // Asked only while checking, before anything is written: what the call itself writes must not undo its own confirmation.
+  on("holds_what_goes_out", async (as, v) => {
+    if (v === false && as.checkOnly && (await holdsWhatGoesOut(as))) await confirm(as);
+    return setHoldWhatGoesOut(as, v, { confirmed: true });
+  });
   return steps;
 }
 
 /** Changes the settings of the key's Workspace as its creator (scope workspace:write). The creator must be an Owner or Admin now,
- * and each setting asks for the role it asks for in the app. All settings are checked before the first is written, so a
+ * and each setting asks for the role it asks for in the app. An assistant's sign-in changes only ASSISTANT_FIELDS, and ending
+ * Hold what goes out takes two calls (ConfirmSendingNeeded). All settings are checked before the first is written, so a
  * refused call changes nothing; the Audit Log names the key. */
 export async function changeWorkspaceSettingsWithKey(actor: KeyActor, input: WorkspaceSettingsChange): Promise<void> {
   assertScope(actor, "workspace:write");
   if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden("Only Owners and Admins change the Workspace's settings.");
   const creator = creatorOf(actor);
   refuseInDemo(creator);
+  await assertAssistantFields(actor, input);
   await auditedAsKey(Number(actor.key.id), async () => {
-    const steps = await stepsFor(creator, input);
+    const steps = await stepsFor(creator, input, (as) => assertConfirmed(actor, as, input.confirm_token));
     if (!steps.length) throw new Refused("Send at least one setting to change.");
     for (const step of steps) await step({ ...creator, checkOnly: true });
     for (const step of steps) await step(creator);

@@ -443,7 +443,9 @@ export type WorkspaceAnnouncement = { text: string; link?: { href: string; label
 /** What PATCH /workspace takes: only the settings to change. See the API guide for who may change which. */
 export type WorkspaceChange = Partial<{
   name: string; time_zone: string; run_hour: number; week_start: "monday" | "sunday"; year_start_month: number; number_style: Workspace["number_style"];
-  app_look: Workspace["app_look"]; stage: "build" | "test" | "live" | null; holds_what_goes_out: boolean; confirm_sending: boolean; testers: string[];
+  app_look: Workspace["app_look"]; stage: "build" | "test" | "live" | null; holds_what_goes_out: boolean;
+  /** To stop holding: the token from the 422 a first call without it gets (its message names it and what is sent again). */
+  confirm_token: string; testers: string[];
   profile: Partial<NonNullable<Workspace["settings"]>["profile"]>; quiet_hours: { from_hour: number; to_hour: number; days: number[] } | null;
   answer_languages: string[]; attainment_method: "ratio" | "distance"; quick_add: boolean; font_set: string | null; default_theme: string;
   spreadsheet_links_on: boolean; personal_webhooks_allowed: boolean; default_retention: { keep_months: number; then: "condense" | "delete"; into?: "week" | "month" | "quarter" | "year" } | null;

@@ -2,10 +2,11 @@
 // the creator's role checked at use, and the Audit Log.
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "./access-keys";
-import { assertScope, Forbidden, type KeyActor } from "./actor";
+import { assertScope, Forbidden, Refused, type KeyActor } from "./actor";
 import { workspaceSettings } from "./api-workspace";
-import { changeWorkspaceSettingsWithKey } from "./api-workspace-write";
+import { changeWorkspaceSettingsWithKey, ConfirmSendingNeeded } from "./api-workspace-write";
 import { auditLog } from "./audit-log";
+import { db } from "./db";
 import { setRole } from "./invitations";
 import { workspace } from "./test/db-fixtures";
 import { workspaceName } from "./workspace-settings";
@@ -96,5 +97,42 @@ describe("changeWorkspaceSettingsWithKey", () => {
     const reader = { ...w.actor(owner, "owner"), key: { id: "1", name: "Read", scopes: ["metrics:read", "metrics:edit"] } } as KeyActor;
     await expect(changeWorkspaceSettingsWithKey(reader, { quick_add: false })).rejects.toThrow();
     expect(() => assertScope(reader, "workspace:write")).toThrow();
+  });
+
+  it("lets an assistant's sign-in change only names, dates, numbers and looks", async () => {
+    const { w, owner, key } = await setup();
+    const actor = await key(owner, "owner");
+    const client = "zc_" + "W".repeat(22);
+    await db().from("oauth_clients").insert({ id: client, name: "Assistant", redirect_uris: ["http://127.0.0.1/cb"] }).throwOnError();
+    cleanups.push(async () => { await db().from("access_keys").delete().eq("id", Number(actor.key.id)); await db().from("oauth_clients").delete().eq("id", client); });
+    await db().from("access_keys").update({ kind: "assistant", oauth_client_id: client }).eq("id", Number(actor.key.id)).throwOnError();
+    await changeWorkspaceSettingsWithKey(actor, { name: "Renamed", time_zone: "Europe/Berlin", profile: { currency: null } });
+    for (const other of [{ quick_add: true }, { holds_what_goes_out: false }, { accepts_offers: false }, { testers: [] }, { domain_joining: true }, { spreadsheet_links_on: false }, { announcements: {} }, { limits: {} }, { stage: null }, { default_retention: null }]) {
+      await expect(changeWorkspaceSettingsWithKey(actor, { name: "Not this", ...other })).rejects.toThrow("assistant's sign-in does not change");
+    }
+    expect(await workspaceName(w.actor(owner, "owner"))).toBe("Renamed");
+  });
+
+  it("ends Hold what goes out only with the token of a first call, for that key and that list", async () => {
+    const { w, owner, key } = await setup();
+    const actor = await key(owner, "owner");
+    await db().from("workspaces").update({ hold_sending: true }).eq("id", w.id).throwOnError();
+    const holds = async () => (await db().from("workspaces").select("hold_sending").eq("id", w.id).single().throwOnError()).data!.hold_sending;
+    const refused = async (as: KeyActor, token?: string) => {
+      const e = await changeWorkspaceSettingsWithKey(as, { name: "Renamed", holds_what_goes_out: false, confirm_token: token }).then(() => null, (x: unknown) => x);
+      expect(e).toBeInstanceOf(ConfirmSendingNeeded);
+      return e as ConfirmSendingNeeded;
+    };
+    const first = await refused(actor);
+    expect(first).toBeInstanceOf(Refused);
+    expect(first.wouldBeSent.join(" ")).toContain("New email and chat messages");
+    await refused(actor, "true");
+    await refused(actor, `${Date.now() - 1}.${first.token.split(".")[1]}`);
+    await refused(await key(owner, "owner"), first.token);
+    await w.person("member"); // the list changes
+    const again = await refused(actor, first.token);
+    expect(await holds()).toBe(true);
+    await changeWorkspaceSettingsWithKey(actor, { holds_what_goes_out: false, confirm_token: again.token });
+    expect(await holds()).toBe(false);
   });
 });
