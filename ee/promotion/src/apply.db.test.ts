@@ -8,6 +8,7 @@ import type { Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
 import { createDerivedMetric, setMetricFormula } from "@ziffr/core/derived-metrics";
 import { createMetric, updateMetricDetails } from "@ziffr/core/metrics";
+import { setMetricTags } from "@ziffr/core/tags";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { attachNumber, createHierarchy, previewHierarchy } from "@ziffr/ee-hierarchies";
 import { applyPromotion, type ApplyInput } from "./apply";
@@ -407,5 +408,27 @@ describe("applyPromotion", () => {
     const preview = await previewPromotion(test, to);
     expect(preview.parts.find((p) => p.name === "Fill")!.refusals[0]).toMatch(/above/);
     await expect(applyPromotion(test, { ...to, ...all(preview) })).rejects.toThrow(/above/);
+  });
+
+  it("archives and brings back in the same write, uses the Tag that already has a name", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Old" }, hooks);
+    await promote(test, to);
+    const there = (await named(live, "Old"))!.id;
+    await db().from("metrics").delete().eq("id", a.id).throwOnError();
+    const preview = await previewPromotion(test, to);
+    const done = await applyPromotion(test, { ...to, ...all(preview), archive: preview.noLongerInSource.map((p) => ({ kind: p.kind, id: p.targetId })) });
+    const archivedAt = async () => (await db().from("metrics").select("archived_at").eq("id", there).single().throwOnError()).data!.archived_at;
+    expect(await archivedAt()).not.toBeNull();
+    expect((await undoPromotion(live, done.id)).skipped).toEqual([]);
+    expect(await archivedAt()).toBeNull();
+
+    const b = await createMetric(test, { name: "Tagged" }, hooks);
+    await setMetricTags(test, b.id, ["Core"]);
+    const c = await createMetric(live, { name: "Elsewhere" }, hooks);
+    await setMetricTags(live, c.id, ["core"]);
+    const next = await previewPromotion(test, to);
+    await applyPromotion(test, { ...to, ...all(next) });
+    expect((await db().from("tags").select("id").eq("workspace_id", live.workspaceId).throwOnError()).data).toHaveLength(1);
   });
 });

@@ -3,7 +3,7 @@
 // archived rather than deleted; values, Value Notes and approvals always stay. It needs no plan.
 import { isDeepStrictEqual } from "node:util";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
-import { restoreMetric } from "@ziffr/core/archived-metrics";
+import { afterArchived, afterRestored, archivableMetric, beforeRestore, cellsOfRemovedNumbers } from "@ziffr/core/archived-metrics";
 import { keepForSnapshots, readersNow } from "@ziffr/core/deleted-metrics";
 import { formulaInputs } from "@ziffr/core/formula";
 import { allDeckMetricIds } from "@ziffr/core/visibility";
@@ -245,6 +245,10 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     if (j.table === "metrics" && j.op === "update" && !(await rangeAllows(ws, j, mine))) skipped.add(j.part);
   }
   await refuseRestores(actor, journal, metrics, skipped);
+  // A cell of a removed number stays archived, as on its own page.
+  const back = journal.filter((j) => j.table === "metrics" && j.op === "update" && j.before && "archived_at" in j.before && !j.before.archived_at);
+  const gone = await cellsOfRemovedNumbers(ws, back.map((j) => Number(j.key.id)));
+  for (const j of back) if (gone.has(Number(j.key.id))) skipped.add(j.part);
   for (const j of inserted) {
     if (j.table === "workflows") {
       const owner = (await db().from("workflows").select("owner_id").eq("workspace_id", ws).eq("id", j.key.id as number).maybeSingle().throwOnError()).data?.owner_id;
@@ -293,7 +297,7 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     const version = j.table === "hierarchies" ? trees.versions.get(String(j.key.id)) : undefined;
     const expect: Record<string, unknown> = { ...(now ? held(now, ["owner_id", "total_opened_at", "offered_inputs"]) : {}), ...without(j.after), ...(version === undefined ? {} : { version }) };
     if (kept.has(j.part)) {
-      if (j.table === "metrics" && j.op === "insert") ops.push({ part: j.part, table: "metrics", op: "update", key: j.key, values: { archived_at: new Date().toISOString() }, expect });
+      if (j.table === "metrics" && j.op === "insert") ops.push({ part: j.part, table: "metrics", op: "update", key: j.key, values: { archived_at: new Date().toISOString(), archived_by: actor.personId }, expect });
       continue;
     }
     if (j.op === "insert") ops.push({ part: j.part, table: j.table, op: "delete", key: j.key, expect });
@@ -366,8 +370,21 @@ export async function undoPromotion(actor: Actor, promotionId: string, opts: { c
     const { ops, kept } = await inverse(actor, record.journal, refused, opts.confirmOpen === true);
     // As a deletion on the Metric's page does: who sees a Metric now keeps it in past Snapshots (spec 0065).
     await keepDeleted(ws, ops);
+    // Archiving and bringing back are part of the write, so an undo is all or nothing and can be tried again.
+    const restoring = ops.filter((o) => o.table === "metrics" && o.op === "update" && o.values && "archived_at" in o.values && !o.values.archived_at);
+    const archiving = ops.filter((o) => o.table === "metrics" && o.op === "update" && o.values?.archived_at);
+    const changed: { id: number; name: string }[] = [];
+    for (const o of [...restoring, ...archiving]) changed.push(await archivableMetric(actor, Number(o.key!.id)));
+    if (restoring.length) await beforeRestore(ws);
+    await stopWaiting(archiving.map((o) => Number(o.key!.id)));
     const done = await write(ws, ops, { undo: record.id, by: actor.personId });
     const skipped = new Set([...refused, ...done.skipped]);
+
+    for (const o of [...restoring, ...archiving]) {
+      const m = changed.find((x) => x.id === Number(o.key!.id));
+      if (!m || skipped.has(o.part)) continue;
+      await (o.values!.archived_at ? afterArchived : afterRestored)(actor, m);
+    }
 
     for (const p of record.parts) {
       const key = partKey(p.kind, p.lineage);
@@ -375,11 +392,7 @@ export async function undoPromotion(actor: Actor, promotionId: string, opts: { c
       // The next preview compares these as if they had not been promoted.
       if (record.source_workspace_id) await dropBase(record.source_workspace_id, ws, p.kind, p.lineage);
       const entry = record.journal.find((j) => j.part === key && ["metrics", "workflows", "hierarchies"].includes(j.table));
-      if (p.action === "archived") {
-        const m = (await db().from("metrics").select("id").eq("workspace_id", ws).eq("lineage_id", p.lineage).maybeSingle().throwOnError()).data;
-        if (m) await restoreMetric(actor, Number(m.id));
-      }
-      if (!entry || entry.op !== "update") continue;
+      if (p.action === "archived" || !entry || entry.op !== "update") continue;
       const id = entry.key.id as string;
       if (p.kind === "metric") {
         if (entry.before && "workflow_id" in entry.before) {

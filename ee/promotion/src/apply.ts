@@ -4,7 +4,9 @@
 // the fields of its definition. Values, people and whatever sends stay as they are in each Workspace.
 import { randomBytes, randomUUID } from "node:crypto";
 import { Refused, type Actor } from "@ziffr/core/actor";
-import { archivableMetric, archiveMetric } from "@ziffr/core/archived-metrics";
+import { afterArchived, archivableMetric } from "@ziffr/core/archived-metrics";
+import { TAGS_PER_WORKSPACE } from "@ziffr/core/tag-names";
+import { personBlockedIn } from "@ziffr/core/user-block";
 import { audit } from "@ziffr/core/audit-log";
 import { db } from "@ziffr/core/db";
 import { refuseInDemo } from "@ziffr/core/demo";
@@ -126,6 +128,9 @@ async function owners(actor: Actor, target: Actor, asked: unknown): Promise<(sou
   const chosen = (typeof asked === "object" && asked !== null ? asked : {}) as Record<string, unknown>;
   const members = (await db().from("memberships").select("user_id, role").eq("workspace_id", target.workspaceId).throwOnError()).data ?? [];
   const may = new Set(members.filter((m) => m.role !== "guest").map((m) => m.user_id as string));
+  for (const person of new Set([actor.personId, ...Object.values(chosen)])) {
+    if (typeof person === "string" && may.has(person) && await personBlockedIn(person, target.workspaceId)) may.delete(person);
+  }
   return (sourceId) => {
     const owner = chosen[sourceId] ?? actor.personId;
     if (typeof owner !== "string" || !may.has(owner)) throw new Refused("Only a Member of this Workspace can own a new part.");
@@ -136,11 +141,23 @@ async function owners(actor: Actor, target: Actor, asked: unknown): Promise<(sou
 async function tagOps(plan: Plan): Promise<void> {
   const ws = plan.target.workspaceId;
   const cipher = await workspaceCipher(ws);
-  for (const w of plan.writing.filter((x) => x.shown.kind === "tag")) {
+  const tags = plan.writing.filter((x) => x.shown.kind === "tag");
+  if (!tags.length) return;
+  const stored = (await db().from("tags").select("id, name_index").eq("workspace_id", ws).throwOnError()).data ?? [];
+  let count = stored.length;
+  for (const w of tags) {
     const name = String(w.from.fields.name);
-    const name_index = tagIndexes(cipher, name).current;
+    const indexes = tagIndexes(cipher, name);
+    const name_index = indexes.current;
     const part = partKey("tag", w.from.lineage);
+    const holder = stored.find((t) => String(t.id) !== w.id && indexes.all.includes(t.name_index as string));
+    // As adding the word to a Metric does: the Tag that has this name is used. A refusal would tell of one not seen.
+    if (holder) {
+      if (!w.onto) w.id = String(holder.id);
+      continue;
+    }
     if (!w.onto) {
+      if (++count > TAGS_PER_WORKSPACE) throw new Refused(`This Workspace can have ${TAGS_PER_WORKSPACE} Tags, so nothing was promoted. Merge or delete Tags that are not needed.`);
       const row = await sealRow("tags", ws, { id: w.id, name });
       plan.ops.push({ part, table: "tags", op: "insert", values: { ...row, name_index, lineage_id: w.from.lineage, created_by: plan.actor.personId } });
     } else {
@@ -170,11 +187,11 @@ function sameSteps(source: Step[], ids: (string | undefined)[], stored: Step[]):
 
 /** A Workflow's steps with the people each Workspace names: those of the target's same step stay. An item only a Group
  * may read is written only onto one that has a reading Group here, so its words are never opened to more people. */
-function withPeopleOf(name: string, steps: Step[], ids: (string | undefined)[], stored: WorkflowStep[], dashboard: (ref: string) => number): WorkflowStep[] {
+function withPeopleOf(name: string, steps: Step[], ids: (string | undefined)[], stored: WorkflowStep[], dashboard: (ref: string) => number, groups: Set<number>): WorkflowStep[] {
   const same = sameSteps(steps, ids, stored as unknown as Step[]);
   return steps.map(({ restricted, ...step }, i) => {
     const was = same[i];
-    if (restricted && !was?.readGroup) throw new Refused(`${name} has a Checklist Item that only a Group may read. Make that item here with its Group first, then promote.`);
+    if (restricted && !(was?.readGroup && groups.has(Number(was.readGroup)))) throw new Refused(`${name} has a Checklist Item that only a Group may read. Make that item here with its Group first, then promote.`);
     const kept = Object.fromEntries(PEOPLE.flatMap((k) => (was && was[k] !== undefined ? [[k, was[k]]] : [])));
     const to = typeof step.dashboardId === "string" ? { dashboardId: dashboard(step.dashboardId) } : {};
     // A new step keeps the source's id, so the next Promotion finds it.
@@ -183,6 +200,7 @@ function withPeopleOf(name: string, steps: Step[], ids: (string | undefined)[], 
 }
 
 async function workflowOps(plan: Plan): Promise<void> {
+  const groups = new Set(((await db().from("groups").select("id").eq("workspace_id", plan.target.workspaceId).throwOnError()).data ?? []).map((g) => Number(g.id)));
   const ws = plan.target.workspaceId;
   for (const w of plan.writing.filter((x) => x.shown.kind === "workflow")) {
     const id = Number(w.id);
@@ -193,7 +211,7 @@ async function workflowOps(plan: Plan): Promise<void> {
     const { steps, ...rest } = fields as { steps?: Record<string, unknown>[] } & Record<string, unknown>;
     const next = { ...(stored ?? {}), ...rest } as unknown as WorkflowConfig;
     for (const [k, v] of Object.entries(rest)) if (v === null) delete (next as unknown as Record<string, unknown>)[k];
-    if (steps) next.steps = withPeopleOf(String(w.from.fields.name), steps, w.from.stepIds ?? [], stored?.steps ?? [], (ref) => Number(plan.idOf(ref) ?? 0));
+    if (steps) next.steps = withPeopleOf(String(w.from.fields.name), steps, w.from.stepIds ?? [], stored?.steps ?? [], (ref) => Number(plan.idOf(ref) ?? 0), groups);
     next.steps ??= [];
     const config = await cleanConfig(plan.target, next, stored, true, w.onto ? id : null);
     const name = !w.onto || w.take.has("name") ? String(w.from.fields.name).slice(0, 80) : String(row!.name);
@@ -459,13 +477,13 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
     const offered = new Set((Array.isArray(input.archive) ? input.archive : []).map((a) => idKey(a?.kind, a?.id)));
     const archive = c.view.noLongerInSource.filter((p) => offered.has(idKey(p.kind, p.targetId)));
     if (archive.length !== offered.size || archive.some((p) => p.kind !== "metric")) throw new Refused("Only a Metric that is no longer in the source can be archived.");
-    for (const p of archive) await archivableMetric(c.ends.target, Number(p.targetId));
+    const archiving: { id: number; name: string; archived_at: string | null }[] = [];
+    for (const p of archive) archiving.push(await archivableMetric(c.ends.target, Number(p.targetId)));
 
     const writing = await withIds(actor, c, chosen, await owners(actor, c.ends.target, input.owners));
-    const fresh = new Map(writing.map((w) => [w.ref, w.id]));
     const plan: Plan = {
       actor, target: c.ends.target, c, writing, ops: [], todo: [],
-      idOf: (ref) => c.target.parts.get(ref)?.id ?? fresh.get(ref),
+      idOf: (ref) => c.target.parts.get(ref)?.id ?? writing.find((w) => w.ref === ref)?.id,
       confirmedOpen: refsIn(input.confirmOpen, c), takes: (w, field) => (w.onto ? w.take.has(field) : w.from.fields[field] !== undefined),
     };
     if (!writing.length && !archive.length) throw new Refused("There is nothing to promote.");
@@ -482,12 +500,19 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
       ...writing.map((w) => ({ kind: w.shown.kind, lineage: w.from.lineage, action: w.onto ? "updated" as const : "created" as const })),
       ...archive.map((p) => ({ kind: p.kind, lineage: [...c.target.parts.values()].find((t) => t.kind === p.kind && t.id === p.targetId)!.lineage, action: "archived" as const })),
     ];
+    // Archived in the same write, so a Promotion is all or nothing.
+    const archived = archiving.filter((m) => !m.archived_at);
+    for (const [i, p] of archive.entries()) {
+      if (archiving[i].archived_at) continue;
+      plan.ops.push({ part: partKey("metric", parts[writing.length + i].lineage), table: "metrics", op: "update", key: { id: Number(p.targetId) }, values: { archived_at: new Date().toISOString(), archived_by: actor.personId }, expect: { archived_at: null } });
+    }
+    await stopWaiting(archived.map((m) => m.id));
     const { id } = await write(plan.target.workspaceId, plan.ops, { source: actor.workspaceId, by: actor.personId, parts });
 
     await recordPromoted(actor, { targetWorkspaceId: input.targetWorkspaceId, parts: writing.map((w) => ({ kind: w.shown.kind, id: w.shown.sourceId })) });
     await after(plan, c.ends.names.source);
     await hierarchies.after();
-    for (const p of archive) await archiveMetric(c.ends.target, Number(p.targetId));
+    for (const m of archived) await afterArchived(c.ends.target, m);
     const details = { parts: parts.length, from: c.ends.names.source, to: c.ends.names.target };
     await audit(c.ends.source, { kind: "promotion.applied", object: { type: "workspace", id: actor.workspaceId, name: c.ends.names.source }, details });
     await audit(c.ends.target, { kind: "promotion.applied", object: { type: "workspace", id: plan.target.workspaceId, name: c.ends.names.target }, details });

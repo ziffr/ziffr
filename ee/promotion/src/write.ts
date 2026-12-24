@@ -33,7 +33,7 @@ export async function write(targetWorkspaceId: string, ops: Op[], record: Record
   const { data, error } = await db().rpc("promotion_write", { p_workspace: targetWorkspaceId, p_ops: ops, p_record: record });
   if (!error) return data as { id: string; skipped: string[] };
   if (error.code === "ZF409") throw new Refused(error.message);
-  if (error.code === "ZF429" || error.code === "ZF430") throw new Refused("The plan's Metric limit would be passed, so nothing was promoted.");
+  if (error.code === "ZF429" || error.code === "ZF430") throw new Refused(`The plan's Metric limit would be passed, so nothing was ${"undo" in record ? "undone" : "promoted"}.`);
   const reached = await limitReachedFrom(error, targetWorkspaceId);
   if (reached) throw reached;
   if (error.code === "23505") throw new Refused("This Workspace already has a part with the same name or identity. Look at the preview again and confirm the pairs first.");
