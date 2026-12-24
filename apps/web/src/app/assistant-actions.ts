@@ -61,7 +61,7 @@ export async function undoAssistantChange(id: string) {
   return attempt(async () => {
     const done = await undoAssistantAction(await currentActor(), String(id));
     refresh();
-    return { outcome: done.outcome, words: done.words };
+    return { outcome: done.outcome, words: done.words, joined: Boolean(done.who) };
   });
 }
 

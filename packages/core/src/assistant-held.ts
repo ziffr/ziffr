@@ -8,7 +8,7 @@ import { db } from "./db";
 import type { MailTransport } from "./mail";
 import { sendNotSentNotice } from "./assistant-notices";
 import {
-  asNow, cancelRequested, fingerprintOf, noteMade, refuse, seal, sha256, unseal,
+  asNow, cancelRequested, finishProposal, fingerprintOf, noteMade, refuse, sha256, unseal,
   type AssistantProposalHandler, type AssistantProposalKind, type Envelope,
 } from "./assistant-proposals";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
@@ -23,7 +23,7 @@ const UNDO_FOR = 86_400_000;
 /** How long past its hold a change may still leave: later than this the yes is too old (a release job that stood still). */
 const LATE = 3_600_000;
 const at = (r: Pick<Row, "id" | "workspace_id">) => ({ id: r.id, workspaceId: r.workspace_id });
-const envelope = async (r: Row) => ((await unseal(at(r), "result", r.result).catch(() => null)) as (Envelope & { refusal?: string }) | null);
+const envelope = async (r: Row) => ((await unseal(at(r), "result", r.result).catch(() => null)) as (Envelope & { refusal?: string; ran?: boolean }) | null);
 const handlerOf = (handlers: Handlers, kind: AssistantProposalKind) => handlers[kind] as AssistantProposalHandler<unknown, unknown> | undefined;
 
 /** The release job: runs what was held and is now due, each checked again as the person and the key are now. What is refused is not
@@ -58,22 +58,18 @@ export async function releaseHeldProposals(handlers: Handlers = ASSISTANT_PROPOS
       why = e instanceof Refused || e instanceof Forbidden ? e.message : ran ? "It is not certain whether this was done. Check in Ziffr." : "It could not be done.";
     }
     if (cancelled) {
-      // Stopped by the person before anything was made.
-      const { error: e } = await db().from("assistant_proposals").update({ state: "stopped", decided_at: new Date().toISOString() }).eq("id", row.id).eq("state", "confirmed");
-      if (e) console.error("Assistant Proposals: a stop could not be written.");
-      await dropLeft(row, handlers);
+      // Stopped by the person before anything was made. It reads as stopped only once nothing of it waits.
+      if (await dropLeft(row, handlers)) await finishProposal(at(row), "stopped", { a: null, w: kept?.w });
+      else await finishProposal(at(row), "failed", { refusal: STILL_WAITING, ran: false, w: kept?.w });
       continue;
     }
-    const stored = await seal(at(row), "result", JSON.stringify(why ? { refusal: why, ran, w: kept?.w } : { a: answer, w: kept?.w })).catch(() => null);
-    await db().rpc("assistant_proposal_finish", { p_id: row.id, p_state: why ? "failed" : "done", p_result: stored });
+    await finishProposal(at(row), why ? "failed" : "done", why ? { refusal: why, ran, w: kept?.w } : { a: answer, w: kept?.w });
     if (why) {
       counts.refused++;
       if (row.workspace_id) await sendNotSentNotice(row.person_id, row.workspace_id, kept?.w ?? "a change", why, transport);
     } else counts.sent++;
     // Read only after the row has left "confirmed": a later stop finds it done and undoes it itself.
-    if (await cancelRequested(row.id).catch(() => false)) {
-      await undoCancelled(row.id, handlers).catch(() => console.error("Assistant Proposals: one could not be taken back after its run."));
-    }
+    if (await cancelRequested(row.id).catch(() => false)) await takeBackAfterRun(row.id, handlers, { ran, answer });
   }
   return counts;
 }
@@ -81,9 +77,17 @@ export async function releaseHeldProposals(handlers: Handlers = ASSISTANT_PROPOS
 /** What became of one action that was stopped or undone. "stays": someone came in through it and is still in (`who`). */
 export type Undone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string; who?: string };
 
-const PENDING = "It is being done right now, so it is not undone yet. Ziffr takes it back as soon as it has run; check again in a moment.";
+const PENDING = "It is being done right now, so it is not undone yet. Check again in a moment, and undo it if it is still listed as done.";
+const NOTHING = "There is nothing to undo here.";
+const NOT_CERTAIN = "It is not certain how far this got, so it cannot be taken back from here. Check in Ziffr.";
+const NO_WAY_BACK = "This cannot be taken back. It stays as it is.";
+const TOO_OLD = "It was done more than a day ago, so it can no longer be taken back from here. Look in Ziffr.";
+const NOT_TAKEN_BACK = "You asked to stop this while it was being done. It was not taken back.";
+const STILL_WAITING = "Stopped, so it was not sent. What it left waiting in Ziffr could not be removed. Decline it there.";
 
 const NOT_ALL = "Not everything could be taken back. Try again.";
+/** Said where trying the same again is not possible. */
+export const NOT_ALL_LOOK = "Not everything could be taken back. Look in Ziffr.";
 
 /** What dropping needs to know of a row. */
 type Left = Pick<Row, "id" | "person_id" | "workspace_id" | "kind" | "args">;
@@ -101,59 +105,88 @@ async function dropLeft(row: Left, handlers: Handlers): Promise<boolean> {
   return true;
 }
 
-/** Stops a held one and drops what it left waiting. Answers what the stop found; throws when either did not work. */
-export async function stopAndDrop(row: Left, handlers: Handlers, stopped?: () => Promise<void>): Promise<string> {
+/** Stops a held one and drops what it left waiting, whatever else it has become meanwhile. Answers what the stop found:
+ * "stopped", "confirmed" (being run: the run is asked to take it back) or null. Throws when the stop or the drop did not work. */
+export async function stopAndDrop(row: Left, handlers: Handlers, stopped?: () => Promise<void>): Promise<string | null> {
   const { data, error } = await db().rpc("assistant_proposal_stop", { p_id: row.id });
   if (error) throw new Error("It could not be stopped. Try again.");
-  if (data === "stopped") {
-    await stopped?.();
-    if (!(await dropLeft(row, handlers))) throw new Error(NOT_ALL);
+  if (data === "stopped") await stopped?.();
+  if (data !== "confirmed" && !(await dropLeft(row, handlers))) throw new Error(NOT_ALL);
+  return data as string | null;
+}
+
+/** What the run that holds the claim knows once it is over, also where the row could not be written. */
+type Over = { ran: boolean; answer?: unknown };
+
+/** Carries out a stop asked for while it was being run, now that the run is over. Answers what became of it, or null when it
+ * could not be taken back: the caller never reports that as done with. */
+export async function takeBackAfterRun(rowId: string, handlers: Handlers, over: Over): Promise<Undone | null> {
+  try {
+    const { data, error } = await db().from("assistant_proposals").select("*").eq("id", rowId).single();
+    if (error) throw new Error("It could not be read.");
+    return await undoRow(data as Row, handlers, (data as Row).access_key_id, over);
+  } catch {
+    console.error("Assistant Proposals: one could not be taken back after its run.");
+    return null;
   }
-  return data as string;
 }
 
-/** Takes back one that was stopped while it was being run, now that the run is over. */
-export async function undoCancelled(rowId: string, handlers: Handlers = ASSISTANT_PROPOSAL_HANDLERS): Promise<void> {
-  const { data, error } = await db().from("assistant_proposals").select("*").eq("id", rowId).single();
-  if (error) throw new Error("It could not be read.");
-  await undoRow(data as Row, handlers, (data as Row).access_key_id);
-}
-
-/** Stops a held action, or takes back a done one of the last 24 hours. Claimed once, so two presses undo once. */
-async function undoRow(row: Row, handlers: Handlers, accessKeyId: number): Promise<Undone> {
+/** Stops a held action, or takes back a done one of the last 24 hours. Claimed once, so two presses undo once. `over`: the
+ * caller ran it and the run has ended, so a row that still reads "confirmed" is not being run. */
+async function undoRow(row: Row, handlers: Handlers, accessKeyId: number, over?: Over): Promise<Undone> {
   const log = async (kind: "assistant_proposal.stopped" | "assistant_proposal.undone") => {
     if (!row.workspace_id) return;
     await recordAudit(row.workspace_id, row.person_id, { kind, details: { change: row.kind }, accessKeyId }).catch(() => {});
   };
-  if (row.state === "held" || row.state === "confirmed") {
+  const pending: Undone = { outcome: "pending", words: PENDING };
+  if (row.state === "held" || (row.state === "confirmed" && !over)) {
     const stop = await stopAndDrop(row, handlers, () => log("assistant_proposal.stopped"));
     if (stop === "stopped") return { outcome: "stopped", words: "Stopped. Nothing was sent." };
     // Being run right now: the same statement asked the run to take it back.
-    if (stop === "confirmed") return { outcome: "pending", words: PENDING };
+    if (stop === "confirmed") return pending;
   }
   const { data: fresh, error } = await db().from("assistant_proposals").select("*").eq("id", row.id).maybeSingle();
   if (error) throw new Error("It could not be read. Try again.");
   const r = fresh as Row | null;
-  const nothing: Undone = { outcome: "nothing", words: "There is nothing to undo here." };
-  // One that was stopped may still have something waiting (a drop that did not work): it is dropped again.
-  if (r && (r.state === "stopped" || (r.state === "failed" && r.cancel_requested_at)) && !(await dropLeft(r, handlers))) throw new Error(NOT_ALL);
-  const handler = r && handlerOf(handlers, r.kind);
-  if (!r || !(r.state === "done" || (r.state === "failed" && r.made)) || r.undone_at || !handler?.undo || !r.confirmed_at || Date.parse(r.confirmed_at) < Date.now() - UNDO_FOR) return nothing;
-  const { data: claimed, error: claimError } = await db().from("assistant_proposals").update({ undone_at: new Date().toISOString() }).eq("id", r.id).is("undone_at", null).select("id");
-  if (claimError) throw new Error("It could not be undone. Try again.");
-  if (!claimed?.length) return nothing;
+  const nothing: Undone = { outcome: "nothing", words: NOTHING };
+  // Never confirmed: nothing of it was done.
+  if (!r || r.state === "open" || r.state === "checking" || r.state === "expired") return nothing;
+  if (r.state === "held" || (r.state === "confirmed" && !over)) return pending;
+  // Whatever became of it, what it left waiting goes. A drop that fails does not keep what was made from being taken back.
+  const dropped = await dropLeft(r, handlers);
+  const out = await takeBack(r, handlers, over);
+  if (out.outcome === "undone") await log("assistant_proposal.undone");
+  if (!dropped) throw new Error(NOT_ALL);
+  return out;
+}
+
+/** Takes back what a run that is over made. Answers "nothing" only when nothing was made, or it is taken back already. */
+async function takeBack(r: Row, handlers: Handlers, over?: Over): Promise<Undone> {
+  const kept = await envelope(r);
+  const answer = kept?.a ?? over?.answer ?? r.made ?? null;
+  // A failed one without its own words is one the clean-up gave up on: it may have run.
+  const ran = over ? over.ran : r.state === "failed" && (kept?.refusal ? Boolean(kept.ran) : true);
+  const nothing: Undone = { outcome: "nothing", words: NOTHING };
+  if (r.undone_at || (r.state !== "done" && answer === null && !ran)) return nothing;
+  if (r.state !== "done" && answer === null) return { outcome: "stays", words: NOT_CERTAIN };
+  const handler = handlerOf(handlers, r.kind);
+  if (!handler?.undo) return { outcome: "stays", words: NO_WAY_BACK };
+  if (!r.confirmed_at || Date.parse(r.confirmed_at) < Date.now() - UNDO_FOR) return { outcome: "stays", words: TOO_OLD };
+  const { data: claimed, error } = await db().from("assistant_proposals").update({ undone_at: new Date().toISOString() }).eq("id", r.id).is("undone_at", null).select("id");
+  if (error) throw new Error("It could not be undone. Try again.");
+  if (!claimed?.length) return { outcome: "pending", words: "It is being taken back right now. Check again in a moment." };
+  // Not undone does not read as undone.
+  const unmark = async () => {
+    const { error: e } = await db().from("assistant_proposals").update({ undone_at: null }).eq("id", r.id);
+    if (e) console.error("Assistant Proposals: an undo that did not happen is still marked.");
+  };
   try {
-    const back = await handler.undo({ personId: r.person_id, workspaceId: r.workspace_id }, await unseal(at(r), "args", r.args), (await envelope(r))?.a ?? r.made);
-    if (back.stays) {
-      // Not undone, so it does not read as undone.
-      const { error: e } = await db().from("assistant_proposals").update({ undone_at: null }).eq("id", r.id);
-      if (e) console.error("Assistant Proposals: an undo that did not happen is still marked.");
-      return { outcome: "stays", words: back.words, who: back.stays };
-    }
-    await log("assistant_proposal.undone");
-    return { outcome: "undone", words: back.words };
+    const back = await handler.undo({ personId: r.person_id, workspaceId: r.workspace_id }, await unseal(at(r), "args", r.args), answer);
+    if (!back.stays) return { outcome: "undone", words: back.words };
+    await unmark();
+    return { outcome: "stays", words: back.words, who: back.stays };
   } catch (e) {
-    await db().from("assistant_proposals").update({ undone_at: null }).eq("id", r.id);
+    await unmark();
     throw e;
   }
 }
@@ -184,7 +217,8 @@ export async function assistantActions(actor: Actor, handlers: Handlers = ASSIST
     const recent = Date.parse(r.confirmed_at!) > Date.now() - UNDO_FOR;
     return {
       id: r.id, what: kept?.w ?? "A change", assistant: r.access_keys?.name ?? "An assistant", at: r.confirmed_at!, state,
-      heldUntil: state === "held" ? r.hold_until : null, why: kept?.refusal ?? null,
+      heldUntil: state === "held" ? r.hold_until : null,
+      why: kept?.refusal ?? (r.cancel_requested_at && !r.undone_at && (r.state === "done" || Boolean(r.made)) ? NOT_TAKEN_BACK : null),
       canUndo: state === "held" || ((state === "done" || (state === "failed" && Boolean(r.made))) && recent && Boolean(handlerOf(handlers, r.kind)?.undo)),
     };
   }));
@@ -203,7 +237,8 @@ export async function undoAssistantAction(actor: Actor, rowId: unknown, handlers
   return undoRow(row, handlers, row.access_key_id);
 }
 
-/** What "This was not me" did: `stillIn` names who came in through it and stays, `failed` what could not be taken back. */
+/** What "This was not me" did: `stays` counts what cannot be taken back, `stillIn` names who came in through it and is still
+ * in, `failed` counts what could not be taken back and may work on a second try. */
 export type NotMe = { stopped: number; undone: number; pending: number; stays: number; failed: number; stillIn: string[] };
 
 /** "This was not me": stops everything held from that connection, undoes what can be undone of its last 24 hours, ends its open
@@ -233,9 +268,11 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
   const running = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "confirmed").select("id");
   const { data: rows, error: readError } = await db().from("assistant_proposals").select("*").eq("person_id", actor.personId).in("access_key_id", ids)
     .gt("confirmed_at", new Date(Date.now() - UNDO_FOR).toISOString()).in("state", ["held", "confirmed", "done", "failed", "stopped"]);
-  if (dropped.error || mails.error || expired.error || running.error || readError) throw new Error(NOT_ALL);
+  if (running.error || readError) throw new Error(NOT_ALL);
   const waiting = new Set((running.data ?? []).map((r) => r.id as string));
   const counts: NotMe = { stopped: 0, undone: 0, pending: waiting.size, stays: 0, failed: 0, stillIn: [] };
+  // What still waits or stays open is counted, and does not keep the rest from being taken back.
+  counts.failed = [dropped, mails, expired].filter((q) => q.error).length;
   for (const r of (rows ?? []) as Row[]) {
     if (waiting.has(r.id)) continue;
     // One that cannot be taken back does not keep the others from being taken back.
