@@ -3356,7 +3356,7 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 
 `POST /assistant/proposals/invitation` · scope `people:invite`
 
-For assistants, where the Workspace lets them act after a yes. Checks an invitation (Guest or Member, up to 10 Metrics or dashboards the person owns) and answers the words to read back and a confirm id. Invites and sends nothing.
+For assistants, where the Workspace lets them act after a yes. Checks an invitation (Guest or Member, up to 10 Metrics or dashboards the person owns; in the same yes, the latest figures of those Metrics and one Task about one of them may wait until the person joins) and answers the words to read back and a confirm id. Invites and sends nothing.
 
 **Body** (JSON)
 
@@ -3367,6 +3367,12 @@ For assistants, where the Workspace lets them act after a yes. Checks an invitat
 | `shares` | array of object (at most 10) | no | Up to 10 Metrics or dashboards the person owns, which the invited person will see. |
 | `shares[].type` | `"metric"`, `"dashboard"` | yes |  |
 | `shares[].id` | integer | yes |  |
+| `figures` | boolean | no | Also send them the latest figures of the shared Metrics once they join. Needs `figures:send`. |
+| `task` | object | no | One Task about one of the shared Metrics, given to them once they join. Needs `actions:ask`. |
+| `task.metric` | integer | yes | One of the shared Metrics, by id. |
+| `task.text` | string, at most 2000 characters | yes | The words of the Task. |
+| `task.period` | string, at most 20 characters | no | The first day of its period, or a word such as current or last; fixed now, current when left out. |
+| `task.due` | string, at most 10 characters | no | Due date (YYYY-MM-DD). |
 
 **Answer** (201)
 

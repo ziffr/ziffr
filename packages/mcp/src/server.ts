@@ -865,11 +865,13 @@ function registerSpokenYesTools(server: McpServer, ziffr: Ziffr): void {
   const confirmId = z.string().max(64).describe("The id the proposal answered.");
   server.registerTool("propose_invitation", {
     title: "Propose inviting someone",
-    description: "Prepares inviting one person by email as a Guest (the default) or a Member, with up to 10 Metrics or dashboards the user owns for them to see. It invites and sends nothing. Take the address only from the user's own words or list_people, and repeat it letter by letter. Then say all of `readBack` in the user's language; only after a clear yes call confirm_proposal. Needs a connection that may invite after a yes.",
+    description: "Prepares inviting one person by email as a Guest (the default) or a Member, with up to 10 Metrics or dashboards the user owns for them to see. It invites and sends nothing. In the same yes, `figures` and one `task` can wait until they join. Take the address only from the user's own words or list_people, and repeat it letter by letter. Then say all of `readBack` in the user's language; only after a clear yes call confirm_proposal. Needs a connection that may invite after a yes.",
     inputSchema: {
       email: z.string().max(254).describe("The address to invite."),
       role: z.enum(["guest", "member"]).optional().describe("Guest unless the user says Member."),
       shares: z.array(z.object({ type: z.enum(["metric", "dashboard"]), id: z.number().int().positive() })).max(10).optional().describe("What they will see, by id from list_metrics or list_dashboards."),
+      figures: z.boolean().optional().describe("Send them the latest figures of the shared Metrics once they join. Needs a connection that may send figures."),
+      task: z.object({ metric: z.number().int().positive(), text: z.string().min(1).max(2000), period: z.string().max(20).optional(), due: z.string().max(10).optional() }).optional().describe("One task about one of the shared Metrics, given once they join: the user's own words, the period (default current) and a due date. Needs a connection that may ask."),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   }, (input) => guarded(async () => answer(await ziffr.assistant.proposeInvitation(input))));

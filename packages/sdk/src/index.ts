@@ -637,7 +637,7 @@ export type AnalysisRequest = { method: string; slots?: Record<string, string[]>
 export type HeadsUp = { key: string; kind: "moving-together" | "stopped-moving-together" | "direction-change" | "target-out-of-reach" | "unusual-for-season"; metrics: { slug: string; name: string }[]; span: string; through: string; takeaway: Takeaway };
 
 /** What an Invitation Proposal asks for: the email, the role and any Shares that come with it. */
-export type NewInvitationProposal = { email: string; role?: "guest" | "member"; shares?: { type: "metric" | "dashboard"; id: number }[] };
+export type NewInvitationProposal = { email: string; role?: "guest" | "member"; shares?: { type: "metric" | "dashboard"; id: number }[]; figures?: boolean; task?: { metric: number; text: string; period?: string; due?: string } };
 /** A change as proposed: nothing happens until the person says yes to the read-back. */
 export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
 /** What came of confirming a proposal; `repeated` means it had been confirmed before. */
