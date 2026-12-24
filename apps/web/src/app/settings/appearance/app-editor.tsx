@@ -43,7 +43,7 @@ const SECTIONS = GROUP_ORDER.map((id) => ({ id, label: LABELS[id], icon: ICONS[i
 const MENU_LABELS: Record<string, string> = { "--color-sidebar": "Menu colour", "--color-sidebar-foreground": "Menu text", "--color-sidebar-primary": "Marked item", "--color-sidebar-primary-foreground": "Text on marked", "--color-sidebar-accent": "Hovered item", "--color-sidebar-accent-foreground": "Text on hovered", "--color-sidebar-border": "Menu lines", "--color-sidebar-ring": "Focus in menu" };
 
 /** A look file's name as the name of the saved look. */
-const nameOfFile = (file: string) => file.replace(/\.json$/i, "").replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 60).trim() || "Loaded look";
+const nameOfFile = (file: string) => file.replace(/(\.app-look)?\.json$/i, "").replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 60).trim() || "Loaded look";
 
 /** The editor for Ziffr's own screens and the Workspace's saved looks. `mayEdit` is Owners and Admins; others see it read-only. `theme` is the team default
  * App Content, which holds the logo (null: the Workspace has none). */

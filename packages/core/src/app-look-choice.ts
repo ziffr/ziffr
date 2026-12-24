@@ -178,17 +178,19 @@ export async function renameAppLook(actor: Actor, id: unknown, name: unknown): P
 /** Applies a saved look for the whole Workspace; null goes back to Ziffr's own look and keeps the list. */
 export async function applyAppLook(actor: Actor, id: unknown): Promise<void> {
   await assertManages(actor);
+  let name: string | null = null;
   if (id !== null) {
     if (!isId(id)) throw noSuchLook();
-    const { data } = await db().from("app_looks").select("look").eq("workspace_id", actor.workspaceId).eq("id", id).maybeSingle();
+    const { data } = await db().from("app_looks").select("name, look").eq("workspace_id", actor.workspaceId).eq("id", id).maybeSingle();
     if (!data) throw noSuchLook();
     checkAppLook(data.look);
+    name = data.name as string;
   }
   const { data, error } = await db().rpc("app_look_apply", { p_workspace: actor.workspaceId, p_id: id });
   settingsChanged();
   if (error) throw new Error("The App Look could not be applied.");
   if (!data) throw noSuchLook();
-  await logged(actor, "changed", { reset: id === null });
+  await logged(actor, "changed", name === null ? { reset: true } : { name, reset: false });
 }
 
 /** Deletes a saved look. The applied one is refused until another is applied or the Workspace is back on Ziffr's look;

@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, type Actor, type KeyActor } from "./actor";
 import { addAppLook, AppLookRefused, appLookFor, appLookOffers, applyAppLook, deleteAppLook, myAppLookChoice, renameAppLook, saveAppLook, setMyAppLookChoice, workspaceAppLook } from "./app-look-choice";
+import { auditLog } from "./audit-log";
 import { db } from "./db";
 import { workspace } from "./test/db-fixtures";
 
@@ -39,6 +40,8 @@ describe("saved App Looks", () => {
     await applyAppLook(s.me, b.id);
     expect(await worn(s.me)).toBe("#0B3D0B");
     expect((await rows(s.id)).filter((r) => r.applied)).toHaveLength(1);
+    const { events } = await auditLog(s.me, { kind: "workspace.app_look_changed" });
+    expect(events.map((e) => (e.details as { name?: string }).name)).toContain("Green");
     await deleteAppLook(s.me, a.id);
     await applyAppLook(s.me, null);
     expect(await worn(s.me)).toBeNull();

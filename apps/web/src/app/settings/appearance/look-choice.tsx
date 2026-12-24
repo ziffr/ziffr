@@ -15,10 +15,10 @@ import { cn } from "@/lib/utils";
 
 /** The choice of App Look as a radio group of previews; `workspace` is the applied look, null where none is applied. */
 export function AppLookChoiceSection({ workspace, looks, choice, demo }: { workspace: AppLook | null; looks: SavedAppLook[]; choice: AppLookChoice; demo: boolean }) {
-  const [chosen, setChosen] = useState(choice);
+  const [picked, setChosen] = useState(choice);
   const [pending, start] = useTransition();
   const pick = (next: AppLookChoice) => {
-    const before = chosen;
+    const before = picked;
     setChosen(next);
     start(async () => {
       try { unwrap(await setAppLookChoice(next)); } catch (err) { setChosen(before); toast.error("Not saved", { description: shown(err) }); }
@@ -30,6 +30,8 @@ export function AppLookChoiceSection({ workspace, looks, choice, demo }: { works
     { id: "ziffr", label: "Ziffr's look", hint: "Ziffr's own colours and fonts.", look: null },
     ...looks.filter((l) => l.look).map((l) => ({ id: l.id, label: l.name, hint: l.applied ? "A saved look, applied now." : "A saved look.", look: l.look })),
   ];
+  // A chosen look that is deleted meanwhile reads as the Workspace's, as the core reads it.
+  const chosen = options.some((o) => o.id === picked) ? picked : "workspace";
   return (
     <SettingsSection
       id="app-look"

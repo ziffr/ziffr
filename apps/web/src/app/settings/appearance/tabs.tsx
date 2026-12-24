@@ -1,7 +1,7 @@
 "use client";
 // The three tabs of Appearance: User, App and Content. The tab is in the address (`?tab=`), so a link and a reload keep it.
 // Every panel stays mounted, so switching tabs loses no unsaved change.
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export type AppearanceTab = "user" | "app" | "content";
@@ -34,7 +34,8 @@ export function AppearanceTabs({ initial, panels }: { initial: AppearanceTab; pa
       {ids.map((t) => (
         <TabsContent key={t} value={t} keepMounted className="flex min-w-0 flex-col gap-3 data-[hidden]:hidden [&[hidden]]:hidden">
           <p className="text-sm text-muted-foreground">This changes: {panels[t]!.changes}</p>
-          {panels[t]!.body}
+          {/* A key of its own: React asks one of an element that the server hands over beside another child. */}
+          <Fragment key="body">{panels[t]!.body}</Fragment>
         </TabsContent>
       ))}
     </Tabs>

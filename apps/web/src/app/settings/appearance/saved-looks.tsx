@@ -35,7 +35,7 @@ export function SavedLooks({ looks, selected, can, busy, max, onSelect, onNew, o
   return (
     <section aria-label="Saved looks" className="mb-3 rounded-[var(--radius-card)] border border-border bg-card">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <h2 className="min-w-0 flex-1 text-sm font-medium">Saved looks <span className="font-normal text-muted-foreground">{looks.length} of {max}</span></h2>
+        <h2 className="flex-auto whitespace-nowrap text-sm font-medium">Saved looks <span className="font-normal text-muted-foreground">{looks.length} of {max}</span></h2>
         {can && <>
           <Button type="button" variant="outline" size="sm" disabled={full || busy} onClick={onNew} className="max-lg:min-h-11"><Plus aria-hidden />New look</Button>
           <Button type="button" variant="outline" size="sm" disabled={full || busy} onClick={onLoad} className="max-lg:min-h-11"><Upload aria-hidden />Load a look file</Button>
@@ -49,29 +49,31 @@ export function SavedLooks({ looks, selected, can, busy, max, onSelect, onNew, o
               <li key={l.id} className={cn("flex min-w-0 flex-wrap items-center gap-2 px-3 py-1.5", l.id === selected && "bg-accent")}>
                 {renaming?.id === l.id ? (
                   <form className="flex min-w-0 flex-1 flex-wrap items-center gap-2" onSubmit={async (e) => { e.preventDefault(); if (await onRename(l, renaming.name)) setRenaming(null); }}>
-                    <Input autoFocus aria-label="Name of the look" value={renaming.name} maxLength={60} onChange={(e) => setRenaming({ id: l.id, name: e.target.value })} className="h-11 min-w-0 flex-1 max-lg:text-base lg:h-8" />
+                    <Input autoFocus aria-label="Name of the look" value={renaming.name} maxLength={60} onChange={(e) => setRenaming({ id: l.id, name: e.target.value })} className="h-11 min-w-0 flex-1 max-sm:basis-full max-lg:text-base lg:h-8" />
                     <Button type="submit" size="sm" disabled={busy || !renaming.name.trim()} className="max-lg:min-h-11">Save name</Button>
                     <Button type="button" variant="ghost" size="sm" onClick={() => setRenaming(null)} className="max-lg:min-h-11">Cancel</Button>
                   </form>
                 ) : <>
-                  <Button type="button" variant="ghost" aria-current={l.id === selected ? "true" : undefined} onClick={() => onSelect(l.id)} className="h-auto min-h-11 min-w-0 flex-1 justify-start gap-2 px-1 text-left font-normal lg:min-h-9">
+                  <Button type="button" variant="ghost" aria-current={l.id === selected ? "true" : undefined} onClick={() => onSelect(l.id)} className="h-auto min-h-11 min-w-0 flex-1 justify-start gap-2 px-1 text-left font-normal max-sm:basis-full lg:min-h-9">
                     <span aria-hidden className="flex shrink-0 overflow-hidden rounded-[var(--radius-control)] border border-border">
                       {SWATCHES.map((n) => <span key={n} className="h-5 w-3" style={{ background: colours[n] }} />)}
                     </span>
-                    <span className="min-w-0 truncate">{l.name}</span>
+                    <span className="min-w-0 truncate max-sm:whitespace-normal max-sm:break-words">{l.name}</span>
                     {l.applied && <Badge variant="secondary">Applied</Badge>}
                     {!l.look && <span className="shrink-0 text-xs text-destructive">Cannot be read</span>}
                   </Button>
-                  {can && !l.applied && <Button type="button" variant="outline" size="sm" disabled={busy || !l.look} onClick={() => onApply(l)} className="max-lg:min-h-11">Apply<span className="sr-only"> {l.name}</span></Button>}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button type="button" variant="ghost" className="size-11 p-0 lg:size-8" />}><Ellipsis aria-hidden /><span className="sr-only">More for {l.name}</span></DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-52">
-                      <DropdownMenuItem onClick={() => onSelect(l.id)} className="max-lg:min-h-11"><Pencil aria-hidden />{can ? "Edit" : "Show"}</DropdownMenuItem>
-                      {can && <DropdownMenuItem onClick={() => setRenaming({ id: l.id, name: l.name })} className="max-lg:min-h-11"><Type aria-hidden />Rename</DropdownMenuItem>}
-                      <DropdownMenuItem disabled={!l.look} onClick={() => l.look && downloadLook(l.look, l.name)} className="max-lg:min-h-11"><FileDown aria-hidden />Download</DropdownMenuItem>
-                      {can && <DropdownMenuItem disabled={l.applied || busy} onClick={() => onDelete(l)} className="max-lg:min-h-11"><Trash2 aria-hidden />{l.applied ? "Delete (applied)" : "Delete"}</DropdownMenuItem>}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <div className="ml-auto flex items-center gap-2">
+                    {can && !l.applied && <Button type="button" variant="outline" size="sm" disabled={busy || !l.look} onClick={() => onApply(l)} className="max-lg:min-h-11">Apply<span className="sr-only"> {l.name}</span></Button>}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger render={<Button type="button" variant="ghost" className="size-11 p-0 lg:size-8" />}><Ellipsis aria-hidden /><span className="sr-only">More for {l.name}</span></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="min-w-52">
+                        <DropdownMenuItem onClick={() => onSelect(l.id)} className="max-lg:min-h-11"><Pencil aria-hidden />{can ? "Edit" : "Show"}</DropdownMenuItem>
+                        {can && <DropdownMenuItem onClick={() => setRenaming({ id: l.id, name: l.name })} className="max-lg:min-h-11"><Type aria-hidden />Rename</DropdownMenuItem>}
+                        <DropdownMenuItem disabled={!l.look} onClick={() => l.look && downloadLook(l.look, l.name)} className="max-lg:min-h-11"><FileDown aria-hidden />Download</DropdownMenuItem>
+                        {can && <DropdownMenuItem disabled={l.applied || busy} onClick={() => onDelete(l)} className="max-lg:min-h-11"><Trash2 aria-hidden />{l.applied ? "Delete (applied)" : "Delete"}</DropdownMenuItem>}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </>}
               </li>
             );
