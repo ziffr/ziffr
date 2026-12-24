@@ -63,7 +63,7 @@ function eventRow(by: string | null, event: AuditInput, author: { name: string; 
     object_type: event.object?.type ?? null,
     object_id: event.object ? String(event.object.id).slice(0, 64) : null,
     object_name: event.object?.name ? String(event.object.name).slice(0, 120) : null,
-    details: cleanDetails({ ...event.details, ...(author.keyName ? { key_name: author.keyName } : {}) }),
+    details: cleanDetails({ ...event.details, ...(inBatch.getStore() ? { batch: inBatch.getStore()! } : {}), ...(author.keyName ? { key_name: author.keyName } : {}) }),
   };
 }
 
@@ -128,6 +128,10 @@ async function writeAudit(workspaceId: string, kind: string, rows: () => Promise
 }
 
 const viaKey = new AsyncLocalStorage<number>();
+const inBatch = new AsyncLocalStorage<number>();
+
+/** Runs a change of many Metrics at once (spec 0138): every event recorded inside carries its batch number. */
+export const auditedInBatch = <T>(batch: number, work: () => Promise<T>): Promise<T> => inBatch.run(batch, work);
 
 /** Runs work that a program does as its key's creator through the app's own functions: every event they record names
  * the key (`accessKeyId`), so the Audit Log tells a person's change from their key's. */

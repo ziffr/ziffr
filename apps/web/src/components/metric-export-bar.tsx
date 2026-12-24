@@ -3,12 +3,14 @@
 // they ask for a note (spec 0064; GLOSSARY: Metric), or to read them in a spreadsheet (spec 0092; GLOSSARY: Spreadsheet Link). The checkboxes belong to the bar's form through their `form` attribute, so the page stays a server page and
 // the download is a plain GET to /metric-values, which the core checks. Only slugs and ids are sent; the server decides
 // what is in the file and what may be deleted.
-import { Download, MessageSquarePlus, Sheet, Trash2 } from "lucide-react";
+import { ChevronDown, Download, MessageSquarePlus, Sheet, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AskNoteMetrics } from "@/components/ask-note-metrics";
+import { openMetricChange } from "@/components/metric-changes";
 import { DeleteMetrics } from "@/components/delete-metrics";
 import { SpreadsheetLinkDialog } from "@/components/spreadsheet-link-dialog";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { ASK_NOTE_MANY } from "@ziffr/core/ask-note";
 
@@ -64,7 +66,7 @@ export function SelectAllMetrics({ list }: { list: string }) {
 /** What the bar says: how many are selected, whether that is too many for one file, and which add no values. */
 function words(picked: number, derived: string[], max: number) {
   if (picked === 0) return { count: "", note: "" };
-  const count = picked > max ? `${picked} selected. One download or deletion holds at most ${max} Metrics: untick some and do it in parts.` : `${picked} selected`;
+  const count = picked > max ? `${picked} selected. One download, change or deletion holds at most ${max} Metrics: untick some and do it in parts.` : `${picked} selected`;
   if (!derived.length) return { count, note: "" };
   const note = derived.length === 1 ? `${derived[0]} is worked out from other Metrics and has no values of its own.` : `${derived.length} of them are worked out from other Metrics and have no values of their own.`;
   return { count, note };
@@ -74,8 +76,10 @@ function words(picked: number, derived: string[], max: number) {
  * (for who may create, so never a Guest), "Download values" and "Clear"; `max` is the most one download or deletion
  * holds. **Use in a spreadsheet** is
  * there when `spreadsheetMax` says a Spreadsheet Link may be made, and takes at most that many. Its form and its
- * status line are always there, only out of sight, so a screen reader hears the count when the first Metric is ticked. */
-export function MetricExportBar({ max, list, canDelete, spreadsheetMax }: { max: number; list: string; canDelete: boolean; spreadsheetMax: number | null }) {
+ * status line are always there, only out of sight, so a screen reader hears the count when the first Metric is ticked.
+ * **Change…** (spec 0138) is there when `change` says who is looking may change many Metrics, at most `change.max` of
+ * them; under Archived it offers only Restore. */
+export function MetricExportBar({ max, list, canDelete, spreadsheetMax, change = null }: { max: number; list: string; canDelete: boolean; spreadsheetMax: number | null; change?: { max: number; archived: boolean } | null }) {
   const { picked, shown, ids, derived } = useTicks(list);
   // The Metrics the dialog is about: taken when it opens, so the list changing under it does not change them.
   const [deleting, setDeleting] = useState<number[] | null>(null);
@@ -99,6 +103,20 @@ export function MetricExportBar({ max, list, canDelete, spreadsheetMax }: { max:
           {picked > 0 && picked < shown && <Button type="button" variant="ghost" className="min-h-11 sm:hidden" onClick={() => tickAll(true)}>Select all</Button>}
           {picked > 0 && <Button type="button" variant="ghost" className="min-h-11 min-w-11 sm:min-h-9" onClick={() => { tickAll(false); boxes()[0]?.focus(); }}>Clear</Button>}
         </span>
+        {picked > 0 && change && (
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button type="button" className="min-h-11 max-md:order-3 sm:min-h-9" disabled={picked > change.max} />}>
+              Change… <ChevronDown aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" className="w-48">
+              {(change.archived ? (["restore"] as const) : (["tags", "archive"] as const)).map((k) => (
+                <DropdownMenuItem key={k} className="min-h-11 sm:min-h-8" onClick={() => openMetricChange(k, ids)}>
+                  {k === "tags" ? "Tags…" : k === "archive" ? "Archive…" : "Restore…"}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
         {picked > 0 && canDelete && (
           <Button type="button" variant="outline" className="min-h-11 max-md:order-4 sm:min-h-9" disabled={picked > ASK_NOTE_MANY} onClick={() => setAsking(ids)}>
             <MessageSquarePlus aria-hidden /> Ask for a note…
@@ -115,7 +133,7 @@ export function MetricExportBar({ max, list, canDelete, spreadsheetMax }: { max:
           </Button>
         )}
         {/* Always the form's button, also while disabled: Enter on a checkbox never sends an empty or too long list. */}
-        <Button type="submit" className="min-h-11 max-md:order-3 max-md:col-span-2 sm:min-h-9" disabled={picked === 0 || picked > max}>
+        <Button type="submit" variant={change && picked > 0 ? "outline" : "default"} className={change && picked > 0 ? "min-h-11 max-md:order-3 max-[359px]:col-span-2 sm:min-h-9" : "min-h-11 max-md:order-3 max-md:col-span-2 sm:min-h-9"} disabled={picked === 0 || picked > max}>
           <Download aria-hidden /> Download values
         </Button>
       </span>

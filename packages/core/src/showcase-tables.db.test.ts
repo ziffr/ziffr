@@ -7,6 +7,8 @@ import { db } from "./db";
 
 /** The tables a Showcase Workspace may hold rows in: its own records, nothing that reaches outside or lets anyone in. */
 const SHOWCASE_MAY_HOLD: string[] = [
+  // A sealed Undo record only its own person reads; it reaches nothing outside and lets nobody in (spec 0138).
+  "metric_change_batches",
   "access_requests", "actions", "alert_day_counts",
   "alerts", "analysis_canvas", "ask_again_claims", "audit_events",
   "breakdown_history", "breakdown_rows", "business_functions",
