@@ -6,12 +6,12 @@ import type { Actor } from "./actor";
 import { Refused } from "./actor";
 import { actorForSecret } from "./access-keys";
 import { db } from "./db";
-import { createFeed, createFeedKey, listFeeds, revokeFeedKey } from "./feeds";
+import { createFeed, createFeedKey, listFeeds, revokeFeedKey, type FeedInfo } from "./feeds";
 import { createMetric, deleteMetric } from "./metrics";
 import { createWorkspace } from "./page-data";
 import { personByAddress } from "./showcase-operator";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { createWebhook, listWebhooks, replaceWebhookSecret, updateWebhook, type WebhookEvent } from "./webhooks";
+import { createWebhook, findWebhook, listWebhooks, replaceWebhookSecret, updateWebhook, type WebhookEvent, type WebhookInfo } from "./webhooks";
 
 /** The events the Automation Templates that hear from Ziffr need (docs/automations/*-from-ziffr.json). */
 export const TEMPLATE_EVENTS: WebhookEvent[] = ["action.created", "action.updated", "action.done", "alert.fired", "export.ready", "export.failed"];
@@ -54,11 +54,13 @@ async function managedWorkspaces(personId: string): Promise<{ id: string; name: 
 
 /** The acting person for the command: the one with this address, in the Workspace named or their oldest managed one, made if they have none. */
 async function setUpActor(req: AutomationRequest, out: AutomationResult): Promise<Actor> {
-  const personId = await personByAddress(req.admin, true);
+  // --rotate replaces what exists: it makes no person and no Workspace.
+  const personId = await personByAddress(req.admin, !req.rotate);
   const mine = await managedWorkspaces(personId);
   let found = req.workspaceId ? mine.find((w) => w.id === req.workspaceId) : mine[0];
   if (req.workspaceId && !found) throw new Refused("That person is not an Owner or Admin of that Workspace.");
   const created = !found;
+  if (!found && req.rotate) throw new Refused("There is nothing to rotate: run without --rotate first.");
   if (!found) {
     const name = req.workspaceName?.trim() || "My Workspace";
     found = { id: await createWorkspace(personId, name), name, role: "owner" };
@@ -67,9 +69,25 @@ async function setUpActor(req: AutomationRequest, out: AutomationResult): Promis
   return { personId, workspaceId: found.id, role: found.role };
 }
 
-async function setUpFeed(actor: Actor, req: AutomationRequest, out: AutomationResult): Promise<void> {
-  const today = new Date().toISOString().slice(0, 10);
+// The Feed and Webhook this run is about, looked up and judged before anything in the Workspace changes.
+async function existing(actor: Actor, req: AutomationRequest): Promise<{ feed?: FeedInfo; hook?: WebhookInfo }> {
   const feed = (await listFeeds(actor)).find((f) => f.name === req.name);
+  if (req.rotate && !feed?.keys.length) throw new Refused(`There is no Feed Key of a Feed named ${req.name} to rotate: check --name.`);
+  if (!req.webhookUrl) return { feed };
+  const hook = (await listWebhooks(actor)).find((w) => w.name === req.name);
+  if (req.rotate && !hook) throw new Refused(`There is no Webhook named ${req.name} to rotate: run without --rotate first.`);
+  if (hook) {
+    // The stored address is compared, never printed: data must not keep going to an address the operator did not name now.
+    const stored = String((await findWebhook(actor, hook.id)).row.url);
+    if (stored !== new URL(req.webhookUrl.trim()).toString()) {
+      throw new Refused(`The Webhook named ${req.name} sends to another address. Delete it in the app, or use another --name.`);
+    }
+  }
+  return { feed, hook };
+}
+
+async function setUpFeed(actor: Actor, req: AutomationRequest, feed: FeedInfo | undefined, out: AutomationResult): Promise<void> {
+  const today = new Date().toISOString().slice(0, 10);
   const id = feed?.id ?? (await createFeed(actor, req.name)).id;
   out.feed = { id, name: req.name, created: !feed };
   const live = (feed?.keys ?? []).filter((k) => !k.revoked && k.expires_on >= today);
@@ -86,27 +104,28 @@ async function setUpFeed(actor: Actor, req: AutomationRequest, out: AutomationRe
   for (const k of live) await revokeFeedKey(actor, k.id);
 }
 
-async function setUpWebhook(actor: Actor, req: AutomationRequest, out: AutomationResult): Promise<void> {
+async function setUpWebhook(actor: Actor, req: AutomationRequest, hook: WebhookInfo | undefined, out: AutomationResult): Promise<void> {
   if (!req.webhookUrl) return;
-  const events = req.events ?? TEMPLATE_EVENTS;
-  const hook = (await listWebhooks(actor)).find((w) => w.name === req.name);
   if (!hook) {
-    out.webhook = await createWebhook(actor, { name: req.name, url: req.webhookUrl, events });
-  } else if (req.rotate) {
-    await updateWebhook(actor, hook.id, { events });
-    out.webhook = { id: hook.id, secret: (await replaceWebhookSecret(actor, hook.id)).secret };
-  } else {
-    out.webhook = { id: hook.id, exists: true };
+    out.webhook = await createWebhook(actor, { name: req.name, url: req.webhookUrl, events: req.events ?? TEMPLATE_EVENTS });
+    return;
   }
+  // The events a person chose in the app stay unless --events names others.
+  if (req.events) await updateWebhook(actor, hook.id, { events: req.events });
+  out.webhook = req.rotate ? { id: hook.id, secret: (await replaceWebhookSecret(actor, hook.id)).secret } : { id: hook.id, exists: true };
 }
 
 /** Makes what is missing (Workspace, Feed, Feed Key, and a Webhook when a URL is given), filling `out` step by step so that a
  * secret already made is still printed when a later step fails. Returns the acting person. */
-export async function setUpAutomation(req: AutomationRequest, out: AutomationResult): Promise<Actor> {
+export async function setUpAutomation(request: AutomationRequest, out: AutomationResult): Promise<Actor> {
+  // The name exactly as a Feed and a Webhook store it, so a later run finds them again.
+  const req = { ...request, name: request.name.replace(/\s+/g, " ").trim().slice(0, 80).trim() };
+  if (!req.name) throw new Refused("--name must not be empty.");
   if (req.webhookUrl && !/^https:\/\//i.test(req.webhookUrl)) throw new Refused("The Webhook address must start with https://.");
   const actor = await setUpActor(req, out);
-  await setUpFeed(actor, req, out);
-  await setUpWebhook(actor, req, out);
+  const { feed, hook } = await existing(actor, req);
+  await setUpFeed(actor, req, feed, out);
+  await setUpWebhook(actor, req, hook, out);
   return actor;
 }
 

@@ -75,6 +75,28 @@ describe("automation set-up", () => {
     expect(rotated.out.webhook?.secret).not.toBe(first.out.webhook?.secret);
   });
 
+  it("finds the Feed again under a name with odd spaces, and --rotate never makes one", async () => {
+    const admin = address();
+    const first = await setUp(["--admin", admin, "--name", "  my   n8n "]);
+    const rotated = await setUp(["--admin", admin, "--name", "my n8n", "--rotate"]);
+    expect(rotated.out.feed).toMatchObject({ id: first.out.feed!.id, created: false });
+    expect(await actorForSecret(first.out.feedKey!)).toBeNull();
+    await expect(setUp(["--admin", admin, "--name", "typo", "--rotate"])).rejects.toThrow("to rotate");
+    await expect(setUp(["--admin", address(), "--rotate"])).rejects.toThrow();
+    const { data } = await db().from("feeds").select("person_id").eq("workspace_id", first.out.workspace!.id);
+    expect(data).toHaveLength(1);
+  });
+
+  it("refuses another Webhook address and keeps chosen events", async () => {
+    const admin = address();
+    const first = await setUp(["--admin", admin, "--webhook-url", "https://example.com/hook", "--events", "alert.fired"]);
+    await expect(setUp(["--admin", admin, "--webhook-url", "https://example.com/other", "--rotate"])).rejects.toThrow("another address");
+    expect(await actorForSecret(first.out.feedKey!)).not.toBeNull();
+    await setUp(["--admin", admin, "--webhook-url", "https://example.com/hook"]);
+    const { data } = await db().from("webhooks").select("events").eq("workspace_id", first.out.workspace!.id);
+    expect(data).toEqual([{ events: ["alert.fired"] }]);
+  });
+
   it("refuses wrong arguments and a plain-http Webhook address before making anything", async () => {
     expect(() => parseArgs([])).toThrow();
     expect(() => parseArgs(["--admin", "a@b.de", "--events", "nope"])).toThrow();
