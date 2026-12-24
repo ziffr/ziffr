@@ -30,7 +30,7 @@ const EACH_AND_BELOW = /(?<!\p{L})(?:each|every|jede[rmns]?)(?!\p{L})[^.?!]{1,60
 const COUNTS: Record<string, number> = { two: 2, "2": 2, zwei: 2, three: 3, "3": 3, drei: 3, four: 4, "4": 4, vier: 4 };
 
 /** The levels below an item the question asks for; 1 where it asks no further than the items directly below. */
-export function levelsAsked(question: string): number {
+function levelsAsked(question: string): number {
   const count = LEVEL_COUNT.exec(question)?.[1]?.toLowerCase();
   if (count) return COUNTS[count] ?? CAPS.steps;
   if (ALL_DOWN.test(question)) return CAPS.steps;
