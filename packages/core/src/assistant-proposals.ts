@@ -7,7 +7,7 @@ import { creatorOf, Forbidden, Refused, type KeyActor } from "./actor";
 import { actorOfKey, KEY_ROW } from "./access-keys";
 import { audit, auditedAsActor } from "./audit-log";
 import { db } from "./db";
-import { dropLeft, stopAndDrop, undoCancelled } from "./assistant-held";
+import { stopAndDrop, undoCancelled } from "./assistant-held";
 import { sendActionNotice } from "./assistant-notices";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { sendingLimit } from "./sending-limit";
@@ -280,8 +280,10 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
     const refusal = ran ? (words ? `${words} ${WORDS.unsure}` : WORDS.unsure) : (words ?? WORDS.failed);
     await finish("failed", { refusal, ran, w: note?.what } satisfies Kept);
     await record("assistant_proposal.failed", { outcome: ran ? "unknown" : "refused" });
-    // Stopped meanwhile: what it left waiting goes too.
-    if ((await cancelRequested(row.id).catch(() => false)) && !(await dropLeft({ ...row, person_id: now.actor.personId }, handlers))) throw new Error("Not everything could be taken back. Try again.");
+    // Stopped meanwhile: what it left waiting goes, and what a half-done run made is taken back.
+    if (await cancelRequested(row.id).catch(() => false)) {
+      await undoCancelled(row.id, handlers).catch(() => { throw new Error("Not everything could be taken back. Try again."); });
+    }
     if (!ran) throw e;
     const unsure = refuse("unsure", refusal);
     unsure.cause = e;

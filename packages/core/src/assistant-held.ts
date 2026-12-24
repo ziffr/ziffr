@@ -89,7 +89,7 @@ const NOT_ALL = "Not everything could be taken back. Try again.";
 type Left = Pick<Row, "id" | "person_id" | "workspace_id" | "kind" | "args">;
 
 /** Drops what a stopped one left waiting elsewhere; false when that did not work. Harmless to do twice. */
-export async function dropLeft(row: Left, handlers: Handlers): Promise<boolean> {
+async function dropLeft(row: Left, handlers: Handlers): Promise<boolean> {
   const handler = handlerOf(handlers, row.kind);
   if (!handler?.drop) return true;
   try {

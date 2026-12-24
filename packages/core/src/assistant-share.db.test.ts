@@ -316,6 +316,22 @@ describe("when something fails", () => {
     expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("declined");
   });
 
+  it("takes back what a half-done run made when a stop arrived during it", async () => {
+    const { w, me, ben, m, key } = await world();
+    const p = await proposeShareWithKey(key, { metrics: [m.id], person: ben, role: "viewer" });
+    await age(me);
+    let given = 0;
+    const handlers = { ...ASSISTANT_PROPOSAL_HANDLERS, share: { ...shareHandler, run: async (...of: Parameters<typeof shareHandler.run>) => {
+      await shareHandler.run(...of);
+      given = (await shares(w.id)).length;
+      await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", me);
+      throw new Refused("It broke off.");
+    } } };
+    await expect(confirmAssistantProposal(key, p.confirm!.id, handlers)).rejects.toThrow("It broke off.");
+    expect(given).toBe(1);
+    expect(await shares(w.id)).toHaveLength(0);
+  });
+
   it("declines the proposal when a stop arrives while the held one is being released", async () => {
     const { w, me, dash, key } = await world();
     const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
