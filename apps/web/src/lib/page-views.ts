@@ -86,9 +86,11 @@ export function maskedPath(pathname: string): string {
   const path = pathname.replace(/\/{2,}/g, "/").replace(/(.)\/$/, "$1");
   if (FIXED_PAGES.has(path)) return path;
   const parts = path.split("/");
+  const unknown = SECTIONS.has(parts[1]) ? `/${parts[1]}/:other` : "/:other";
+  if (path === unknown) return path; // already masked
   const pattern = PATTERNS.find((p) => p.length === parts.length && p.every((part, i) => part.startsWith(":") || part === parts[i]));
   if (pattern) return pattern.join("/");
-  return SECTIONS.has(parts[1]) ? `/${parts[1]}/:other` : "/:other";
+  return unknown;
 }
 
 /** The address of a page as it may be reported: origin and masked path only; null for an uncounted page. */
