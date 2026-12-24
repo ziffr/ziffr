@@ -720,8 +720,9 @@ export type MetricDetails = {
 
 /** Changes a Metric's description, for its owner and its Editors: name, description, Calculation Note, Other Names, unit and its side, format, decimals, Polarity, Submission
  * Rule, Aggregation, the target range, the Attainment method, and the period while it has no values yet (later its values would sit in the
- * wrong periods). The slug stays, so links and programs keep finding it. Each change is a Version. */
-export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails): Promise<void> {
+ * wrong periods). The slug stays, so links and programs keep finding it. Each change is a Version. `dryRun` runs every
+ * check and writes nothing, so a preview gives the reasons a save would (metric-bulk). */
+export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails, opts: { dryRun?: boolean } = {}): Promise<void> {
   const ws = actor.workspaceId;
   const m = await editableMetric(actor, metricId, "its description");
   const p = (patch && typeof patch === "object" ? patch : {}) as MetricDetails;
@@ -811,6 +812,7 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   // against the final values, after the period above is settled.
   assertRetentionFits(m, { period: (update.period ?? m.period) as Period, aggregation: (update.aggregation ?? m.aggregation) as Aggregation });
   await assertKeepsTotals(ws, m, update);
+  if (opts.dryRun) return;
   // Name, description, Calculation Note, Other Names and Target Range are sealed for the row; a Target set to null clears both its columns.
   const { error } = await db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
   if (error) throw new Error("The change could not be saved.");
