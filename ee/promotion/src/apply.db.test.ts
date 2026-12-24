@@ -349,5 +349,20 @@ describe("applyPromotion", () => {
     const planned = (await named(live, "Visitors"))!;
     await expect(write(live.workspaceId, [{ part: "x", table: "metrics", op: "delete", key: { id: planned.id }, expect: { id: planned.id } }], { source: test.workspaceId, by: live.personId, parts: [] })).rejects.toThrow(/arrived/);
   });
-});
 
+  it("undo keeps the inputs of a calculation that stays, with a value or changed since", async () => {
+    const { test, live, to } = await setup();
+    for (const [input, sum] of [["Leads", "Lead sum"], ["Calls", "Call sum"]]) {
+      const a = await createMetric(test, { name: input }, hooks);
+      await createDerivedMetric(test, { name: sum, formula: `{${a.slug}} * 2` }, hooks);
+    }
+    const done = await promote(test, to);
+    await db().from("series_values").insert({ workspace_id: live.workspaceId, metric_id: (await named(live, "Lead sum"))!.id, kind: "target", period_start: "2026-01-01", value: 1 }).throwOnError();
+    await db().from("metrics").update({ unit: "calls" }).eq("id", (await named(live, "Call sum"))!.id).throwOnError();
+
+    const undone = await undoPromotion(live, done.id);
+    expect(undone.archived.sort()).toEqual(["Calls", "Lead sum", "Leads"]);
+    expect(undone.skipped).toContain("Call sum");
+    expect(await named(live, "Calls")).toBeDefined();
+  });
+});
