@@ -227,35 +227,42 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
     ...(hiddenMetrics.length ? [{ key: "hidden-block", label: "Hidden", n: hiddenMetrics.length, on: showHidden, href: `${href()}${href().includes("?") ? "&" : "?"}hidden=1#hidden-metrics` }] : []),
   ];
   const hasFilters = offered.length > 0 || hiddenMetrics.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || updatedChoices.length > 0;
-  return (
-      <ListPage
-      wide
-      title="Metrics"
-      actions={creates ? (
-        // Three ways to make a Metric, each its own page; under 640 px only the icons show.
+  // Three ways to make a Metric, each its own page; where there is little room only the icons show.
+  const createMetric = creates ? (
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Create metric</span>
+          <span className="text-sm text-muted-foreground md:@max-[52rem]:sr-only">Create metric</span>
           <ButtonGroup aria-label="Create metric">
-            <PhoneAwareLink href="/metrics/new" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
-              <CircleDot aria-hidden /> <span className="max-sm:sr-only">Singular</span>
+            <PhoneAwareLink href="/metrics/new" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
+              <CircleDot aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Singular</span>
             </PhoneAwareLink>
-            <PhoneAwareLink href="/metrics/new?derived=1" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
-              <Sigma aria-hidden /> <span className="max-sm:sr-only">Calculated</span>
+            <PhoneAwareLink href="/metrics/new?derived=1" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
+              <Sigma aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Calculated</span>
             </PhoneAwareLink>
             {hierarchies && (
-              <PhoneAwareLink href="/hierarchies" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
-                <Network aria-hidden /> <span className="max-sm:sr-only">Hierarchies</span>
+              <PhoneAwareLink href="/hierarchies" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
+                <Network aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Hierarchies</span>
               </PhoneAwareLink>
             )}
             {fromFile && (
-              <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0") })}>
-                <FileUp aria-hidden /> <span className="max-sm:sr-only">Import</span>
+              <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
+                <FileUp aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Import</span>
               </PhoneAwareLink>
             )}
           </ButtonGroup>
         </div>
-      ) : undefined}
+  ) : null;
+  // The demo does not offer the download (spec 0056), so it has no bar. A Guest's bar stays at the foot of the screen.
+  const topBar = !demo && actor.role !== "guest" && metrics.length > 0;
+  const bar = !demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} change={actor.role === "guest" ? null : { max: METRIC_BULK_MAX, archived: showArchived }} top={topBar} create={createMetric} />;
+  return (
+      <ListPage
+      wide
+      title="Metrics"
+      actions={createMetric ? <div className={cn(topBar && "md:hidden")}>{createMetric}</div> : undefined}
     >
+      {/* From 768 px the one bar: the create buttons, or what to do with the ticked Metrics. A direct child, so it sticks. */}
+      {topBar && bar}
+
       {/* The company's own look at an anonymous view its fund published to it (spec 0097 Part B); nothing for anyone without one. */}
       {!demo && <Suspense fallback={null}><AnonymousStandingCards /></Suspense>}
 
@@ -402,8 +409,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
             </TableBody>
           </Table>
         </div>
-        {/* The demo does not offer the download (spec 0056). */}
-        {!demo && <MetricExportBar max={EXPORT_METRICS} list={listed} canDelete={creates} spreadsheetMax={spreadsheet ? SPREADSHEET_METRICS : null} change={actor.role === "guest" ? null : { max: METRIC_BULK_MAX, archived: showArchived }} />}
+        {!topBar && bar}
         </>
       )}
       {!demo && actor.role !== "guest" && <MetricChanges />}

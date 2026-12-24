@@ -35,7 +35,7 @@ The panel also shows the newest [Value Note](#value-notes), **How it is defined*
 ### Download values
 
 1. Tick the Metrics you want in the list (on a phone, the box at the top right of a card). The box at the head of the table (on a phone, **Select all**) ticks every Metric the list shows.
-2. In the bar at the foot of the screen, press **Download values**. The same bar has **Change…** (see [Change many Metrics at once](#change-many-metrics-at-once)).
+2. In the bar above the list, press **Download values**. It takes the place of the **Create metric** buttons and stays at the top while you scroll; on a phone, and for a Guest, it is at the foot of the screen. The same bar has **Change…** (see [Change many Metrics at once](#change-many-metrics-at-once)).
 
 You get one CSV file with every value of those Metrics, one row per value, oldest first for each Metric.
 
@@ -54,7 +54,7 @@ The History tab of a Metric has its own **Download values**. Each download is wr
 
 ### Change many Metrics at once
 
-Tick the Metrics and press **Change…** in the bar. Guests and the demo have no **Change…**.
+Tick the Metrics and press **Change…** in the bar above the list (on a phone, at the foot of the screen). Guests and the demo have no **Change…**.
 
 - **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
 - **Owner…** hands them to another member. You stay on as Editor. The new owner is told once, and the confirmation names the Metrics they do not see yet. Unless you are an Owner or Admin, you cannot undo giving away your own Metric.
