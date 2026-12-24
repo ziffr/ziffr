@@ -1,6 +1,7 @@
 "use client";
 // The rest of what a Metric's page offers, set while the Metric is made (GLOSSARY: Metric, Allowed range, Tag, Workflow,
-// Stand-in, Feed figure, Retention, Target Series, Projection, Share, Offer, Metric Owner, Pinned Metric, Alert). All of
+// Stand-in, Feed figure, Retention, Target Series, Projection, Share, Offer, Metric Owner, Pinned Metric, Alert, Source,
+// Calculation Note, Other Names, Attainment). All of
 // it is posted as one JSON field, "settings"; the core checks every value and creates all of it or nothing
 // (core new-metric-settings.ts). The lists passed in hold only names and ids the person may already see.
 import { useEffect, useId, useRef, useState } from "react";
@@ -11,6 +12,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { draftOf, RetentionFields, settingOf, type Draft } from "@/components/retention-form";
 import { DELIVERY_WORDS } from "@/lib/alert-words";
+import { PERIOD_VALUE_LABEL, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
+import { ASK_NOTE, ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, ASK_NOTE_SETTING } from "@ziffr/core/ask-note";
+import { ATTAINMENT_METHODS, ATTAINMENT_METHOD_LABEL } from "@ziffr/core/attainment-method";
+import { RULE_LABEL } from "@ziffr/core/format";
 
 /** Which form asks: a Rating, a calculated Metric and a Total take fewer settings than a Metric people send values for. */
 export type ExtraKind = "metric" | "rating" | "calculated" | "total";
@@ -25,6 +30,7 @@ export type ExtraChoices = {
   dashboards: { id: number; name: string }[];
   feeds: { id: string; name: string }[];
   allowedRange: boolean;
+  sources: { id: string; label: string; offered: boolean }[];
 };
 
 type Role = "" | "viewer" | "editor";
@@ -35,7 +41,8 @@ const some = <T extends object>(o: T) => (Object.values(o).some(Boolean) ? o : u
 export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind: ExtraKind; choices: ExtraChoices; copiedWorkflow?: boolean }) {
   const id = useId();
   const ref = useRef<HTMLInputElement>(null);
-  const [v, setV] = useState({ targetValue: "", allowedMin: "", allowedMax: "", future: false, tags: "", workflowId: "", targets: "", projections: "", ownerId: "", pin: false, dashboardId: "", alert: "", level: "", delivery: "usual", typed: "" });
+  const [v, setV] = useState({ calculationNote: "", otherNames: "", format: "", unitPosition: "", decimals: "", polarity: "", aggregation: "", attainmentMethod: "", submissionRule: "", askNote: "", hidden: false, targetValue: "", allowedMin: "", allowedMax: "", future: false, tags: "", workflowId: "", targets: "", projections: "", ownerId: "", pin: false, dashboardId: "", alert: "", level: "", delivery: "usual", typed: "" });
+  const [off, setOff] = useState<string[]>([]);
   const [people, setPeople] = useState<Record<string, Role>>({});
   const [groups, setGroups] = useState<Record<string, Role>>({});
   const [standIns, setStandIns] = useState<Record<string, string>>({});
@@ -66,6 +73,13 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
   const keptFigures = Object.fromEntries(Object.entries(figures).filter(([f, text]) => text.trim() && sent.feeds.includes(f)));
   const shared = (o: Record<string, Role>) => Object.entries(o).filter(([, role]) => role);
   const settings = some({
+    calculationNote: v.calculationNote.trim() || undefined,
+    otherNames: v.otherNames.trim() ? v.otherNames.split("\n").map((n) => n.trim()).filter(Boolean) : undefined,
+    format: v.format || undefined, unitPosition: v.unitPosition || undefined, decimals: num(v.decimals), polarity: v.polarity || undefined,
+    aggregation: v.aggregation || undefined, attainmentMethod: v.attainmentMethod || undefined,
+    submissionRule: v.submissionRule || undefined, askNote: v.askNote || undefined,
+    sources: off.length ? choices.sources.map((s) => s.id).filter((s) => !off.includes(s)) : undefined,
+    hidden: v.hidden || undefined,
     targetValue: num(v.targetValue), allowedMin: num(v.allowedMin), allowedMax: num(v.allowedMax),
     acceptsFuture: v.future || undefined,
     tags: v.tags.trim() ? v.tags.split(",").map((t) => t.trim()).filter(Boolean) : undefined,
@@ -91,6 +105,13 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
   const field = (label: string, key: "targetValue" | "allowedMin" | "allowedMax") => (
     <div><Label htmlFor={`${id}-${key}`} className="mb-1.5 block">{label}</Label><Input id={`${id}-${key}`} type="number" step="any" value={v[key]} onChange={(e) => set({ [key]: e.target.value })} /></div>
   );
+  const pick = (label: string, key: "format" | "unitPosition" | "polarity" | "aggregation" | "attainmentMethod" | "submissionRule" | "askNote", unset: string, options: readonly (readonly [string, string])[]) => (
+    <div><Label htmlFor={`${id}-${key}`} className="mb-1.5 block">{label}</Label>
+      <NativeSelect id={`${id}-${key}`} className="w-full" value={v[key]} onChange={(e) => set({ [key]: e.target.value })}>
+        {unset && <option value="">{unset}</option>}{options.map(([value, words]) => <option key={value} value={value}>{words}</option>)}
+      </NativeSelect>
+    </div>
+  );
   const lines = (label: string, key: "targets" | "projections") => (
     <div><Label htmlFor={`${id}-${key}`} className="mb-1.5 block">{label}</Label><Textarea id={`${id}-${key}`} rows={2} placeholder={"2027-01 500\n2027-02 550"} value={v[key]} onChange={(e) => set({ [key]: e.target.value })} /><p className="mt-1 text-xs text-muted-foreground">One period and number on each line.</p></div>
   );
@@ -112,6 +133,35 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <input ref={ref} type="hidden" name="settings" value={json} readOnly />
+      {kind === "rating" && (
+        <>
+          <div className="sm:col-span-2"><Label htmlFor={`${id}-note`} className="mb-1.5 block">Calculation Note</Label><Textarea id={`${id}-note`} rows={2} value={v.calculationNote} onChange={(e) => set({ calculationNote: e.target.value })} placeholder="How is it calculated?" /></div>
+          <div className="sm:col-span-2"><Label htmlFor={`${id}-names`} className="mb-1.5 block">Other names</Label><Textarea id={`${id}-names`} rows={2} value={v.otherNames} onChange={(e) => set({ otherNames: e.target.value })} placeholder="One per line" /></div>
+          <fieldset className="sm:col-span-2">
+            <legend className="mb-1.5 text-sm font-medium">Values arrive by</legend>
+            <div className="flex flex-wrap gap-x-4">
+              {choices.sources.filter((s) => s.offered).map((s) => <div key={s.id}>{check(s.label, !off.includes(s.id), (on) => setOff(on ? off.filter((x) => x !== s.id) : [...off, s.id]))}</div>)}
+            </div>
+          </fieldset>
+          {pick(PERIOD_VALUE_LABEL, "submissionRule", "", (["overwrite", "reject"] as const).map((r) => [r, RULE_LABEL[r]] as const))}
+          {pick(ASK_NOTE_SETTING, "askNote", "", [ASK_NOTE_DEFAULT, ...ASK_NOTE.filter((a) => a !== ASK_NOTE_DEFAULT)].map((a) => [a, ASK_NOTE_LABEL[a]] as const))}
+        </>
+      )}
+      {kind === "calculated" && (
+        <>
+          {pick("Format", "format", "As its Metrics", [["number", "Number"], ["currency", "Money"], ["percent", "Percent"]])}
+          {pick("Unit goes", "unitPosition", "As its Metrics", [["after", "after"], ["before", "before"]])}
+          {pick(PERIODS_ADD_UP_LABEL, "aggregation", "As it is calculated", [["sum", "Sum"], ["average", "Average"], ["last", "Last value"], ["none", "Does not combine"]])}
+        </>
+      )}
+      {kind === "total" && (
+        <>
+          {pick("Which way is good", "polarity", "As the first Metric added up", [["higher", "Higher is better"], ["lower", "Lower is better"], ["target", "On target is best"]])}
+          <div><Label htmlFor={`${id}-decimals`} className="mb-1.5 block">Decimals</Label><Input id={`${id}-decimals`} type="number" min={0} max={6} step={1} value={v.decimals} onChange={(e) => set({ decimals: e.target.value })} placeholder="automatic" /></div>
+        </>
+      )}
+      {(kind === "calculated" || kind === "total") && <div className="sm:col-span-2">{pick("Attainment", "attainmentMethod", "As the Workspace", ATTAINMENT_METHODS.map((m) => [m, ATTAINMENT_METHOD_LABEL[m]] as const))}</div>}
+      {(kind === "total" || kind === "rating") && <div className="sm:col-span-2">{check("Hide from lists", v.hidden, (hidden) => set({ hidden }))}</div>}
       {kind !== "rating" && <div>{field("Target value (exact)", "targetValue")}<p className="mt-1 text-xs text-muted-foreground">Fill in this or Target from and to, not both.</p></div>}
       {kind === "metric" && choices.allowedRange && (
         <div className="grid grid-cols-2 gap-2 sm:col-span-2">

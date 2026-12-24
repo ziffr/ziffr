@@ -417,7 +417,15 @@ Defaults: the unit stands where its sign suggests (before a "$", after a "%" or 
 | **For you** | **Pin to Home**, **Add to dashboard** and **Alert me**. |
 | **Owner** | Hand the new Metric to someone else; you stay on as Editor. |
 
-It is all or nothing: if one of these is refused, the form says why, keeps what you typed, and no Metric is created and nobody is asked for a value. Everything is in place before the first request for a value goes out. **Calculated**, **Total** and **Rating** forms have their own **More options** with the settings that apply to them: nobody sends values to a Calculated Metric or a Total, so they have no Workflow, Stand-in, Feed figure, Allowed range or forecasts, and a Rating has no exact target, offers or Alert.
+It is all or nothing: if one of these is refused, the form says why, keeps what you typed, and no Metric is created and nobody is asked for a value. Everything is in place before the first request for a value goes out.
+
+The **Calculated**, **Total** and **Rating** forms have their own **More options** with the settings that apply to them:
+
+- **Calculated**: also **Format**, **Unit goes**, **How periods add up** and **Attainment**.
+- **Total**: also **Which way is good**, **Decimals**, **Attainment** and **Hide from lists**. Its unit, format and **How periods add up** come from the Metrics it adds up.
+- **Rating**: also **Calculation Note**, **Other names**, **Values arrive by**, **How a period's value is made**, **Ask for a note** and **Hide from lists**.
+
+Nobody sends values to a Calculated Metric or a Total, so they have no Workflow, Stand-in, Feed figure, Allowed range or forecasts. A Rating has no exact target, offers or Alert.
 
 #### Two different questions
 

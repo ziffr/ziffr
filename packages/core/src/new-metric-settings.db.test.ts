@@ -7,6 +7,7 @@ import { db } from "./db";
 import { createMetric } from "./metrics";
 import { applyNewMetricSettings, parseNewMetricSettings, type NewMetricSettings } from "./new-metric-settings";
 import { opened, workspace } from "./test/db-fixtures";
+import { createTotal } from "./total-changes";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -55,6 +56,21 @@ describe("settings sent with a new Metric", () => {
     expect(await rows()).toEqual([]);
     for (const t of ["shares", "alerts", "widgets"]) expect((await db().from(t).select("*").eq("workspace_id", w.id)).data, t).toEqual([]);
     expect((await db().from("offers").select("*").eq("source_workspace_id", w.id)).data).toEqual([]);
+  });
+
+  it("cover what the Rating and Total forms do not ask themselves", async () => {
+    const { w, sara, make, rows } = await setup();
+    const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
+    await createMetric(w.actor(sara), { name: "Mood", kind: "rating", scalePreset: "1-5", submitters: [sara], settings: { calculationNote: "Asked on Friday", otherNames: ["Morale"], sources: ["web_form"], submissionRule: "reject", askNote: "never", hidden: true } } as never, effects);
+    const part = await make("Ana", {});
+    await createTotal(w.actor(sara), { name: "All", parts: [part.id], settings: { polarity: "lower", decimals: 3, attainmentMethod: "distance", hidden: true } }, effects);
+    const by = new Map((await rows()).map((m) => [m.name, m]));
+    const mood = by.get("Mood")!;
+    expect([mood.calculation_note, mood.sources, mood.submission_rule, mood.ask_note, mood.hidden_from_lists]).toEqual(["Asked on Friday", ["web_form"], "reject", "never", true]);
+    const all = by.get("All")!;
+    expect([all.polarity, all.decimals, all.attainment_method, all.hidden_from_lists]).toEqual(["lower", 3, "distance", true]);
+    await expect(make("Bad source", { sources: [] })).rejects.toThrow();
+    expect((await rows()).map((m) => m.name)).not.toContain("Bad source");
   });
 
   it("are applied only by the Metric's Owner", async () => {

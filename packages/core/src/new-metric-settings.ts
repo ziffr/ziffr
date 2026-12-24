@@ -1,6 +1,6 @@
 // What a new Metric may be given beyond its description (GLOSSARY: Metric, Allowed range, Tag, Workflow, Stand-in, Feed
-// figure, Retention, Target Series, Projection, Share, Offer, Metric Owner, Pinned Metric, Alert): the same settings its
-// page offers, set while it is made. Every one goes through the operation the page uses, with its rules and permissions;
+// figure, Retention, Target Series, Projection, Share, Offer, Metric Owner, Pinned Metric, Alert, Source, Calculation
+// Note, Other Names): the same settings its page offers, set while it is made. Every one goes through the operation the page uses, with its rules and permissions;
 // when one is refused the new Metric is deleted again, so creating is all or nothing. Called before the first Prompt.
 import { visibleMetricIds } from "./access";
 import { can, Forbidden, Refused, type Actor } from "./actor";
@@ -14,7 +14,8 @@ import { db } from "./db";
 import { withheldDerived } from "./derived-owner";
 import { addFeedToMetric, setFeedFigure } from "./feeds";
 import { yearStartOf } from "./fiscal-year";
-import { deleteMetric, saveSeriesRows, updateMetricDetails } from "./metrics";
+import { setMetricHidden } from "./hidden-metrics";
+import { deleteMetric, saveSeriesRows, setMetricSources, updateMetricDetails } from "./metrics";
 import { handOverMetric } from "./metric-owner";
 import type { NumberStyle } from "./number-style";
 import { makeOffer, setOfferAllowCalculations, setOfferAnonymousStanding, setOfferBeyondMembers } from "./offers";
@@ -37,6 +38,20 @@ export type NewMetricSettings = {
   allowedMax?: number;
   acceptsFuture?: boolean;
   tags?: string[];
+  /** What the Rating, calculated or Total form does not ask itself; each is stored as the Metric's page stores it. */
+  calculationNote?: string;
+  otherNames?: string[];
+  format?: string;
+  unitPosition?: string;
+  decimals?: number;
+  polarity?: string;
+  aggregation?: string;
+  attainmentMethod?: string;
+  submissionRule?: string;
+  askNote?: string;
+  sources?: string[];
+  /** Hide from lists. */
+  hidden?: boolean;
   workflowId?: number;
   /** Submitter id to the Stand-in's id. */
   standIns?: Record<string, string>;
@@ -58,6 +73,7 @@ export type NewMetricSettings = {
 };
 
 const MAX_ENTRIES = 200;
+const TEXTS = ["calculationNote", "format", "unitPosition", "polarity", "aggregation", "attainmentMethod", "submissionRule", "askNote"] as const;
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Reads the settings a browser sent as JSON text: the shape and sizes only; each value is checked again by the
@@ -70,22 +86,26 @@ export function parseNewMetricSettings(text: unknown): NewMetricSettings | undef
   try { raw = JSON.parse(text); } catch { throw bad(); }
   if (!record(raw)) throw bad();
   const out: NewMetricSettings = {};
-  const num = (k: "targetValue" | "allowedMin" | "allowedMax" | "workflowId" | "dashboardId") => {
+  const num = (k: "targetValue" | "allowedMin" | "allowedMax" | "workflowId" | "dashboardId" | "decimals") => {
     if (raw[k] === undefined) return;
     if (typeof raw[k] !== "number" || !Number.isFinite(raw[k])) throw bad();
     out[k] = raw[k];
   };
-  const str = (k: "retentionTyped" | "targets" | "projections" | "ownerId") => {
+  const str = (k: (typeof TEXTS)[number] | "retentionTyped" | "targets" | "projections" | "ownerId") => {
     if (raw[k] === undefined) return;
     if (typeof raw[k] !== "string") throw bad();
     if (raw[k].trim()) out[k] = raw[k];
   };
-  num("targetValue"); num("allowedMin"); num("allowedMax"); num("workflowId"); num("dashboardId");
+  num("targetValue"); num("allowedMin"); num("allowedMax"); num("workflowId"); num("dashboardId"); num("decimals");
   str("retentionTyped"); str("targets"); str("projections"); str("ownerId");
+  for (const k of TEXTS) str(k);
   if (raw.acceptsFuture !== undefined) { if (typeof raw.acceptsFuture !== "boolean") throw bad(); out.acceptsFuture = raw.acceptsFuture; }
   if (raw.pin === true) out.pin = true;
+  if (raw.hidden === true) out.hidden = true;
   const list = (v: unknown) => { if (!Array.isArray(v) || v.length > MAX_ENTRIES) throw bad(); return v as unknown[]; };
   if (raw.tags !== undefined) out.tags = list(raw.tags).map(String);
+  if (raw.otherNames !== undefined) out.otherNames = list(raw.otherNames).map(String);
+  if (raw.sources !== undefined) out.sources = list(raw.sources).map(String);
   for (const k of ["standIns", "feedFigures"] as const) {
     const v = raw[k];
     if (v === undefined) continue;
@@ -152,8 +172,16 @@ async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetr
     ...(s.allowedMax !== undefined ? { allowedMax: s.allowedMax } : {}),
     ...(s.acceptsFuture !== undefined ? { acceptsFuture: s.acceptsFuture } : {}),
   };
-  if (Object.keys(details).length) await updateMetricDetails(actor, m.id, details);
+  const words = {
+    calculationNote: s.calculationNote, otherNames: s.otherNames, format: s.format, unitPosition: s.unitPosition, decimals: s.decimals,
+    polarity: s.polarity, aggregation: s.aggregation, attainmentMethod: s.attainmentMethod, submissionRule: s.submissionRule, askNote: s.askNote,
+  };
+  const all = { ...details, ...Object.fromEntries(Object.entries(words).filter(([, v]) => v !== undefined)) };
+  if (Object.keys(all).length) await updateMetricDetails(actor, m.id, all);
+  if (s.sources) await setMetricSources(actor, m.id, s.sources);
   if (s.tags?.length) await changeMetricTags(actor, m.id, "set", s.tags);
+  // Before a dashboard is chosen: a hidden Metric is in no list, and the dashboard says so itself.
+  if (s.hidden) await setMetricHidden(actor, m.id, true);
   await preflight(actor, m.id, s);
   for (const p of s.people ?? []) await share(actor, "metric", m.id, p.id, p.role);
   for (const g of s.groups ?? []) await shareWithGroup(actor, "metric", m.id, g.id, g.role);
