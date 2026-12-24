@@ -19,9 +19,10 @@
             "ziffr.workspace-export/3",
             "ziffr.workspace-export/4",
             "ziffr.workspace-export/5",
-            "ziffr.workspace-export/6"
+            "ziffr.workspace-export/6",
+            "ziffr.workspace-export/7"
           ],
-          "description": "The format and its version: version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
+          "description": "The format and its version: version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
         },
         "ziffr": {
           "type": "string",
@@ -171,6 +172,43 @@
         "kind",
         "id",
         "theme"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "description": "A saved App Look of the Workspace: the colours, fonts and corners of Ziffr's own screens.",
+      "properties": {
+        "kind": {
+          "const": "app_look",
+          "description": "Which record this line is."
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "description": "this App Look: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+          "description": "text without control characters, line breaks or characters that reverse its direction",
+          "minLength": 1
+        },
+        "look": {
+          "type": "object",
+          "description": "An App Look document, checked again by the importing Ziffr."
+        },
+        "applied": {
+          "type": "boolean",
+          "description": "The Workspace wears this look. At most one of a file does."
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "name",
+        "look"
       ],
       "additionalProperties": false
     },
@@ -1594,6 +1632,11 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 200
+            },
+            "app_look": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
             },
             "person": {
               "type": "integer",
