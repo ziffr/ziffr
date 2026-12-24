@@ -245,14 +245,23 @@ describe("/mcp", () => {
     const get = await GET(new Request(MCP, { headers: auth }));
     expect(get.status).toBe(405);
     expect(get.headers.get("allow")).toBe("POST");
+    // One check_setup call alone may carry a Set-up File of up to 1 MiB (spec 0135); nothing else may.
+    const call = (name: string) => POST(new Request(MCP, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { file: { pad: "x".repeat(400_000) } } } }), headers: { authorization: `Bearer ${key.secret}`, "content-type": "application/json", accept: "application/json, text/event-stream" } }));
+    expect((await call("check_setup")).status).toBe(200);
+    expect((await call("list_metrics")).status).toBe(413);
+    // Without "metrics:read" the larger room is not given, and a refused request counts against the key's limit.
+    const other = await setup(["values:submit"]);
+    const refused = await POST(new Request(MCP, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_setup", arguments: { file: { pad: "x".repeat(400_000) } } } }), headers: { authorization: `Bearer ${other.key.secret}`, "content-type": "application/json", accept: "application/json, text/event-stream" } }));
+    expect(refused.status).toBe(413);
+    expect((await accessLogOf(other.key.id)).map((c) => c.status)).toContain(413);
     // A declared length over the limit, and a chunked body without one that passes it.
     const declared = await POST(new Request(MCP, { method: "POST", body: "x".repeat(300 * 1024), headers: { ...auth, "content-type": "application/json", "content-length": String(300 * 1024) } }));
     expect(declared.status).toBe(413);
     let sent = 0;
-    const stream = new ReadableStream<Uint8Array>({ pull(c) { if (sent++ > 1000) return c.close(); c.enqueue(new Uint8Array(1024).fill(32)); } });
+    const stream = new ReadableStream<Uint8Array>({ pull(c) { if (sent++ > 4000) return c.close(); c.enqueue(new Uint8Array(1024).fill(32)); } });
     const big = await POST(new Request(MCP, { method: "POST", body: stream, duplex: "half", headers: { ...auth, "content-type": "application/json" } } as RequestInit));
     expect(big.status).toBe(413);
-    expect(sent).toBeLessThan(300);
+    expect(sent).toBeLessThan(1400); // never more than a set-up check's room is read
     process.env.ZIFFR_REMOTE_MCP = "0";
     try {
       expect((await post(initialize, auth)).status).toBe(404);

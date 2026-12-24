@@ -241,7 +241,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/feeds", scope: "feeds:write", body: S.CreateFeed, ok: { status: 201, name: "CreatedFeed", schema: S.CreatedFeed },
     summary: "Create a Feed",
-    description: "Makes a Feed (an intake point that sends values with its own Feed Key), owned by the key's creator, as in Settings: only for a program's key whose creator is an Owner or Admin; never for an assistant. The Feed has NO key: a key cannot make keys, so a person makes its Feed Key in Ziffr, on the Team page. The answer says so. The Audit Log records it.",
+    description: "Makes a Feed (an intake point that sends values with its own Feed Key), owned by the key's creator, as in Settings: only for a program's key whose creator is an Owner or Admin; never for an assistant. The Feed has NO key: a key cannot make keys, so a person makes its Feed Key in Ziffr, under Connections → Coming in → Feeds. The answer says so. The Audit Log records it.",
     errors: [{ status: 403, description: "The key's creator is not an Owner or Admin, or this is the demo." }, { status: 422, description: "No name, or a limit of the plan (a Trial) is reached." }],
   },
   {
@@ -343,6 +343,12 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "get", path: "/find", scope: "metrics:read", query: S.findQuery, ok: { status: 200, name: "FindAnswer", schema: S.FindAnswer },
     summary: "Find a Metric and period by name", description: "Finds Metrics by name, and \"Metric + period\" when the words include a period (\"churn march 2026\", \"revenue Q3\", \"besuche KW 46\"), read in the workspace's Answer Languages and Fiscal Year. Only Metrics the key's creator sees, Archived Metrics after those in use and marked; period results first. A period is named only where the words name one of the Metric's own periods (not \"2026\" for a monthly Metric) and it has begun. Dashboards and decks are not searched here.",
+  },
+  {
+    method: "post", path: "/setups/check", scope: "metrics:read", body: S.CheckSetup, ok: { status: 200, name: "SetupCheck", schema: S.SetupCheckAnswer },
+    summary: "Check a Set-up File",
+    description: "Checks a Set-up File (ziffr.setup/1) against the key's Workspace and changes nothing: every problem with its path, what a set-up would make and what exists already, the limits it would hit, the permissions the key lacks, how it could be confirmed and what only a person can do. Its Starter Kit is checked like an upload and like the guided set-up. Only for a key whose creator is an Owner or Admin, never in the demo. It reads only what the creator may see; of a person who is here already it says so in the file's own words and nothing else. A Set-up File cannot be run yet.",
+    errors: [{ status: 403, description: "Or the key's creator is not an Owner or Admin, or this is the demo." }],
   },
   {
     method: "post", path: "/metric-matches", scope: "metrics:read", body: S.FindMetricsByWords, ok: { status: 200, name: "MetricMatchAnswer", schema: S.MetricMatchAnswer },

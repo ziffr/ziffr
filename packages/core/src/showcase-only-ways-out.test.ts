@@ -120,6 +120,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/showcase-cli.ts": via("a local server on this machine for the Runner's one-time link; it calls nobody"),
   // Programs and scripts outside the app: they run beside Ziffr, not in it, and the stack never starts them with Showcase-only on.
   "docker/clock.mjs": via("calls only its own app (ZIFFR_APP_URL); the Usage Feed child is not started when ZIFFR_SHOWCASE_ONLY is on, and docker/init.mjs refuses its keys"),
+  "packages/core/src/automation-setup-cli.ts": via("the server operator's --check calls only its own app on 127.0.0.1; a Webhook it makes is sent by outboundRequest, which refuses here"),
   "docker/showcase-admin.mjs": via("the operator's command: it calls only its own app (ZIFFR_APP_URL, else 127.0.0.1) with the job secret"),
   "docker/pdf-render.mjs": via("the optional PDF service: its browser loads only its own app, and core asks it for nothing on a Showcase-only Installation (deck-pdf.ts)"),
   "docker/pdf-render.test.mjs": via("the service's own test, on this machine alone; not part of the running stack"),

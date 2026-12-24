@@ -1,31 +1,45 @@
 # The personal form link
 
-The simplest way in: a person opens a link, types one number and presses a button. No account, no password, no app. It is the way to reach people who are not in your Workspace, such as an outside bookkeeper, a shop manager or a freelancer (a Contact in Ziffr's words).
+A form link lets a person send a number with no account, password or app: they open the link, type the number and press **Submit**. Use it for people who are not in your Workspace, such as an outside bookkeeper or a shop manager (a Contact in Ziffr's words).
 
-In the app it is **Connections → Coming in → Your form links**, and the link itself comes with every Prompt.
+In the app your own links are under **Connections → Coming in → [Your form links](https://app.ziffr.net/connectors/coming-in/form-links)**. A person you ask by email or chat also gets their link with the Prompt.
 
-## What it does
+## Ask a person who has no account
 
-- Every Submitter of a Metric has a personal link for that Metric. It opens a small form for that one Metric.
-- It records the current period, or an earlier one Ziffr asked for. It cannot send values for a Metric the person does not submit, and it shows nothing else of your Workspace.
-- The value goes through the same checks as any other way: the In-period Aggregation, Locks and Approval of Unusual Values.
-- Ziffr reads the number the same way as in a reply: `1,5` and `1.5` both work. The rules are in [How Ziffr reads a number you send](../user-guide/04-connecting.md#how-ziffr-reads-a-number-you-send).
+Example: Greta Lund keeps the books for Northwind and reports Revenue.
 
-## Set it up
+1. Open **[Members and Groups](https://app.ziffr.net/team)**, choose **Contacts**, fill in **Name** and **Email** (or **Slack handle**, or **Phone**) and press **Add contact**.
+2. Open the Metric, choose the **Settings** tab and go to **Who submits**.
+3. Under **Add a person**, choose her in **Who?** (she shows as "Greta Lund (Contact)") and press **Add…**.
+4. Read the question and press **Add as Submitter**. **Ask them for the current value now** is ticked; untick it if she should not be asked at once.
 
-1. Open the Metric and, under **Who submits**, add the person. Tick the **Web form** Source if the Metric does not have it yet.
-2. Ziffr sends the person a first request with their link. Nothing more to do.
-3. To send the link yourself, use **Copy a link to send …** under the person on the Metric. Owners, Admins and the Metric's owner can do this.
-4. Each person finds their own links under **Connections → Coming in → Your form links**.
+She now appears under **Who submits** with **Open form link**. A request goes by a way that reaches her; if none does, it waits in the Outbox.
 
-## Limits and care
+The form names the Metric, shows its description and the current value, and has a field for the number and an optional **Note**. After **Submit** it says "Thank you" and what was recorded. **Change it** goes back to the form.
 
-- The link is the permission. Anyone who has it can send values for that Metric, so send it to the person only, not to a group chat. If it gets out, remove the person from **Who submits** and add them again to get a new one.
-- A Metric that has turned the Web form off has no link.
-- In the demo, only the Metrics the demo came with open a form.
+## Send someone the link yourself
+
+When Ziffr cannot reach a person, for example because their emails stopped, their row under **Who submits** offers **Copy a link to send …**. Owners, Admins and the Metric's owner can do this.
+
+## Find your own links
+
+Open **[Your form links](https://app.ziffr.net/connectors/coming-in/form-links)**. There is one link for each Metric you submit.
+
+## Rules
+
+| Topic | Rule |
+| --- | --- |
+| Who it is for | One person and one Metric. |
+| Which period | The current one, or an earlier one Ziffr asked for. |
+| Checks | The same as any other way in: In-period Aggregation, Locks and Approval of Unusual Values. |
+| Reading numbers | As in a reply: `1,5` and `1.5` both work. See [How Ziffr reads a number you send](../user-guide/06-connecting.md#how-ziffr-reads-a-number-you-send). |
+| Web form off | A Metric that does not tick **Web form** under **Values arrive by** has no link. |
+| Demo | Only the Metrics the demo came with open a form. |
+
+The link is the permission. Anyone who has it can send values for that Metric, so send it to that person only, never to a group chat. If it gets out, remove the person from **Who submits** and add them again to get a new link.
 
 ## Related
 
-- The steps for the Metric screen: [The Metrics screens](../user-guide/10-metrics.md).
+- On the Metric screen: [The personal form link](../user-guide/11-adding-values.md#the-personal-form-link).
 - Replies by email or chat: [Email](email.md), [Chat apps](chat-apps.md).
 - All the ways in: [Ways in and out](ways-in-and-out.md).

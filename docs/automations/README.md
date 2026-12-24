@@ -1,7 +1,55 @@
 # Automation Templates
 
-The n8n workflows in this folder (`*-from-ziffr.json`, `*-to-ziffr.json`) are **generated**: `node scripts/automation-templates/generate.mjs` writes them from the shared code in `scripts/automation-templates/`, so a fix to the signature check, the reply rules or the id checks reaches every template at once. Never edit a `.json` here by hand; a test fails when a file differs from the generator's output. The Feed templates (`*-feed.json`, spec 0043) go the other way: they read figures from another system and send them to Ziffr through a Feed, and are generated the same way; `feed-templates.json` lists them. Every Feed template carries yellow notes over the parts they share (Settings, What is filled, Shape values, Send to Ziffr with its retry loop, and where a failed delivery ends) and one over what it reads; none holds a Feed Key or an address. Each system has its guide next to its files: [Microsoft To Do](microsoft-todo.md), [Google Tasks](google-tasks.md), [Slack](slack.md), [Asana](asana.md), [Todoist](todoist.md), [Planner](planner.md). To fetch a Scheduled Export when it is ready: [Scheduled Exports](exports.md). For Feeds: [Google Sheets](google-sheets-feed.md), [Microsoft Excel](excel-feed.md), [Notion](notion-feed.md), [Stripe](stripe-feed.md), [Shopify](shopify-feed.md), [HubSpot](hubspot-feed.md), [BigQuery](bigquery-feed.md), [Snowflake](snowflake-feed.md), [Airtable](airtable-feed.md), and [Forms to Ziffr](forms-feed.md) for a Google Form or Microsoft Form that fills Metrics through the Google Sheets and Excel templates; for the weekly sales forecast from a CRM ([what they have in common](crm-forecast-feeds.md)): [HubSpot forecast](hubspot-forecast-feed.md), [Salesforce forecast](salesforce-forecast-feed.md), [Pipedrive forecast](pipedrive-forecast-feed.md), [Attio forecast](attio-forecast-feed.md), [Zoho CRM forecast](zoho-forecast-feed.md); survey answers from a Google Form, added up for each period, in [Google Forms](google-forms-feed.md); and for any other system, [Any system to Ziffr](any-feed.md), where only the step that reads your system is yours to fill in. The messages are in the [Webhooks guide](../guides/webhooks.md).
+With an Automation Template you connect Ziffr to another tool without writing code: you import a ready file into n8n or Make. Use one when your numbers already live in another system, or when you want Ziffr's messages in your task list or chat.
 
-The **Set up** steps of every Feed template guide (and of [Make](make-feed.md) and the [Zapier guide](../guides/zapier.md)) are written once in `template-steps.json`: the app shows them with your own values after a download, emails them on request, and `node scripts/automation-templates/steps-docs.mjs` writes them between the marker lines of each guide (`--check` reports a guide that differs; a core test does the same). Change the steps in that file, never between the markers.
+## Set up a Feed in Ziffr
 
-**Tried against a real account.** Each template says honestly whether it ever ran for real. What was tried is written in `scripts/automation-templates/trials.json` (`null`: never; or the day, the system, the version of the file, the result and what was found); `node scripts/automation-templates/generate.mjs` copies it into `feed-templates.json` together with the hash of the template file as shipped (the first 12 characters of its sha256), and `steps-docs.mjs` writes the one sentence between the `tried:` marker lines of each guide; the screen after a download and the email carry the same sentence. A trial counts only for the file it was run on: when the template changes, the hash no longer matches and the sentence becomes "An earlier version was tried on … This version has not been." Only Zoho CRM has had a real run so far (2026-12-22, its first run failed and was fixed; the version without a date in the open-pipeline query has not run for real), and Airtable's reading half. Salesforce, HubSpot, Pipedrive, Attio, Make and Zapier are not tried. `pnpm precheck` fails when a template page claims a trial outside the generated lines, or when a hash or a claim in the index has a shape that is not known.
+A template that sends numbers into Ziffr needs a [Feed](../guides/feeds.md) and its Feed Key. You need to be an Owner or Admin.
+
+1. Make the Metrics first, or pick ones you have.
+2. Open https://app.ziffr.net/connectors/coming-in/feeds (**Connections → Coming in → Feeds**). With no Feed yet the form is open; otherwise press **New Feed**.
+3. Fill in **Name** and keep **What sends the numbers** on **An automation tool (n8n, Make, Zapier)**.
+4. Tick the Metrics under **Metrics it may fill (who submits)**. Where your template's guide asks for one, add the **Figure** for a Metric.
+5. Under **How often it runs**, choose how often, the time and the **Time zone**.
+6. Leave **Create a key now and show it once** ticked and press **Create Feed**.
+7. You see the Feed Key. It is shown only once: press **Copy** and keep it secret.
+8. Under **Download the file for your tool**, pick your template and import the file (in n8n: **Workflows, Import from file**).
+9. In n8n, open the credential named **Ziffr Feed Key: <Feed name>** and paste `Bearer`, a space and the key.
+
+Northwind example: a Feed "Northwind n8n" fills `revenue` and `orders` once a day at 06:00.
+
+### Check the set-up
+
+1. On the Feeds page, press **Check my setup** under the Feed.
+2. Read what is ready and what is missing: Metrics the Feed does not submit to yet, the Feed Keys and when each was last used, how the last call ended and when the automation should run.
+
+If you change the schedule later, download the file again and import it: the schedule is written into the file.
+
+## Templates that send numbers to Ziffr
+
+| Your numbers are in | Guide |
+|---|---|
+| A spreadsheet | [Google Sheets](google-sheets-feed.md), [Microsoft Excel](excel-feed.md), [Airtable](airtable-feed.md), [Notion](notion-feed.md) |
+| A form | [Forms to Ziffr](forms-feed.md), [Google Forms](google-forms-feed.md) |
+| Payments and shop | [Stripe](stripe-feed.md), [Shopify](shopify-feed.md) |
+| A data warehouse | [BigQuery](bigquery-feed.md), [Snowflake](snowflake-feed.md) |
+| A CRM | [HubSpot](hubspot-feed.md) |
+| A CRM, sales forecast | [What they share](crm-forecast-feeds.md): [HubSpot](hubspot-forecast-feed.md), [Salesforce](salesforce-forecast-feed.md), [Pipedrive](pipedrive-forecast-feed.md), [Attio](attio-forecast-feed.md), [Zoho CRM](zoho-forecast-feed.md) |
+| Make or Zapier | [Make](make-feed.md), [Zapier](../guides/zapier.md) |
+| Anything else | [Any system to Ziffr](any-feed.md) |
+
+## Templates that work with tasks and messages
+
+[Microsoft To Do](microsoft-todo.md), [Google Tasks](google-tasks.md), [Planner](planner.md), [Asana](asana.md), [Todoist](todoist.md), [Slack](slack.md). The messages they use are described in the [Webhooks guide](../guides/webhooks.md).
+
+To fetch a Scheduled Export as soon as it is ready, see [Scheduled Exports](exports.md).
+
+## Was a template tried for real?
+
+Each guide says whether the template ran against a real account. A trial counts only for the version of the file that was tried.
+
+## For contributors
+
+- The files `*-from-ziffr.json`, `*-to-ziffr.json` and `*-feed.json` are written by `node scripts/automation-templates/generate.mjs`. Do not edit them by hand: a test fails when a file differs.
+- The **Set up** steps of the Feed guides are written in `template-steps.json`; `node scripts/automation-templates/steps-docs.mjs` puts them between the marker lines of each guide (`--check` reports a difference).
+- Real trials are recorded in `scripts/automation-templates/trials.json`; `pnpm precheck` fails when a guide claims a trial outside the generated lines.

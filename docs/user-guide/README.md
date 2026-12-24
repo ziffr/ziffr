@@ -6,19 +6,32 @@ The chapters in this folder are Ziffr's user guide, written for the people who u
 
 Editing the guide needs no change to the app. Each chapter is a plain Markdown file, and the app reads the files each time someone opens the guide.
 
-- **One file per chapter**, named with a number and an address: `02-concepts.md` is chapter 2 and opens at `/guide/concepts`. The numbers set the order; leave gaps (`25-…`) if you like.
+- **One file per chapter**, named with a number and an address: `04-concepts.md` is chapter 4 and opens at `/guide/concepts`. The numbers set the order. The address is the name without the number, so a chapter can move without breaking links.
 - **The first `# Heading` is the chapter's title** in the guide's list of chapters.
 - **To add a chapter**, add a file with a new number. **To remove one**, delete its file. Files without a number, such as this one, are not shown.
-- **Link to another chapter by its file name**, `[Connecting](04-connecting.md)` or `[Feeds](04-connecting.md#feeds-numbers-from-other-systems)`. The link works both here and in the app.
+- **Link to another chapter by its file name**, `[Connecting](06-connecting.md)` or `[Feeds](06-connecting.md#feeds-numbers-from-other-systems)`. The link works both here and in the app.
 - **Plain Markdown only**: headings, paragraphs, lists, tables, bold and italic, links, quotes and code blocks. HTML is shown as text, comments are not shown, and pictures are not shown yet.
 - **Use the words of [GLOSSARY.md](../../GLOSSARY.md)**, with their capital letters, and never its _Avoid_ words. Write for someone who has never used a business intelligence tool.
+
+## How the guide is grouped
+
+The chapters are in four parts, one per thing a reader wants to do (spec 0137), followed by the glossary chapter:
+
+| Part | Chapters |
+| --- | --- |
+| Start here | 01 to 08: what Ziffr is, getting started, [How do I …](03-how-do-i.md) and the ideas behind it |
+| Numbers | 09 to 16: giving and managing numbers, Workflows, Actions, Hierarchies, Offered Metrics |
+| Present and understand | 17 to 22: Dashboards, Findings, Analyses, Decks, Release Lists, questions |
+| Run your Workspace | 23 to 32: Starter Kits, settings, members, Connections, moving, how numbers are kept, Promotions |
+
+A new task also gets a row in `03-how-do-i.md`. The docs site puts these chapters into its **Start here** and **User guide** sets (`apps/docs/scripts/sync.mjs`); guides for other readers are in [`docs/guides`](../guides/).
 
 ## Parts, and the screens a chapter describes
 
 A chapter may start with two lines that readers never see:
 
 ```md
-<!-- part: Screen by screen -->
+<!-- part: Numbers -->
 <!-- screens: apps/web/src/app/metrics/**, apps/web/src/components/target-chip.tsx -->
 ```
 

@@ -53,7 +53,7 @@ const EXEMPT = new Set([
   "packages/core/src/calculated-stop.ts", // the stop of a calculated Metric: only the ordinary-Workspace helpers, no Offered Metric value is read
   "apps/web/src/app/offer-actions.ts",
   // The Sales Agent (spec 0099) is a separate service that imports nothing from the core; its digest builder only lists the user-guide page
-  // docs/user-guide/21-offered-metrics.md by name, as text to read, so the file name matches the pattern without any reader involved.
+  // docs/user-guide/16-offered-metrics.md by name, as text to read, so the file name matches the pattern without any reader involved.
   "apps/agent/src/digest.ts",
 ]);
 function walk(dir: string, out: string[] = []): string[] {

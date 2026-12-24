@@ -1,12 +1,12 @@
 # Adding an Answer Language
 
-People answer Prompts in sentences: "we had 2 signups last week", "KW 46: 2", "la semaine dernière 2". Ziffr reads the words that name a period as the period and the one number left as the value (spec 0022, "Values in sentences"). The rules never depend on a language. Only the words do. Each language is one file, so adding one is a small, reviewable change:
+Here you add a language Ziffr can read numbers in, so that answers like "la semaine dernière 2" are understood. Do this when your team answers Prompts in a language that has no word file yet.
 
-1. one word file in `packages/core/src/numbers/words/<code>.ts`;
-2. its line in `ANSWER_LANGUAGES` (and, if a country speaks it, in `COUNTRY_LANGUAGES`) in `packages/core/src/numbers/languages.ts`;
+Ziffr reads the words that name a period as the period and the one number left as the value (spec 0022, Values in sentences). The rules are the same for every language; only the words differ. Adding a language changes three places and needs no database migration:
+
+1. a word file, `packages/core/src/numbers/words/<code>.ts`;
+2. its line in `ANSWER_LANGUAGES` (and in `COUNTRY_LANGUAGES` if a country speaks it) in `packages/core/src/numbers/languages.ts`;
 3. its rows in the sentence table in `packages/core/src/numbers.test.ts`.
-
-No migration is needed: the database stores a Workspace's Answer Languages as codes and the core keeps only codes it has a file for.
 
 ## 1. Start the file
 
@@ -50,7 +50,7 @@ Each row in `SENTENCES` is an answer with what `readAnswer` must find for a week
 
 Each row is read in English, German and its own language together, as a Workspace in a country that speaks it would read it.
 
-## What the tests check
+## 4. Run the tests
 
 `pnpm --filter @ziffr/core test` fails when:
 

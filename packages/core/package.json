@@ -16,7 +16,8 @@
     "test:mutation": "NUMBERS_RUNS=${NUMBERS_RUNS:-30} stryker run --incremental --force",
     "lint": "eslint",
     "test:db": "vitest run --config vitest.db.config.ts",
-    "test:soak": "vitest run --config vitest.soak.config.ts"
+    "test:soak": "vitest run --config vitest.soak.config.ts",
+    "bundle:automation-setup": "esbuild src/automation-setup-cli.ts --bundle --platform=node --target=node22 --format=esm --external:*.node --external:cpu-features \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --outfile=../../dist/automation-setup.mjs"
   },
   "devDependencies": {
     "@stryker-mutator/api": "10.1.1",

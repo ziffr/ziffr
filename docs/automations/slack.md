@@ -1,51 +1,66 @@
 # Slack channel (Automation Template)
 
-Two n8n workflows that put Ziffr's Tasks and Alerts into one Slack channel, and bring a tick or a reply back. They are an [Automation Template](../../GLOSSARY.md): files in this repository that you import into your own n8n. Ziffr never runs them and never holds your Slack token. Ziffr does not support Slack through them; if Slack changes something and a template breaks, it is fixed by a pull request. The messages and the endpoint they use are in the [Webhooks guide](../guides/webhooks.md).
+Here you can have Ziffr's Tasks and Alerts posted to one Slack channel, and bring a tick or a reply back. Use it when a team works its open Tasks in a channel.
 
-This is for **a channel**. It does not replace the Slack Connector, which reaches one person by direct message, matches them by their proven address, takes a number as the answer to a Prompt and has buttons for Approval.
+This is an [Automation Template](../../GLOSSARY.md): two n8n workflow files that you import into your own n8n. Ziffr never runs them and never holds your Slack token. Ziffr does not support Slack through them; if Slack changes something and a template breaks, it is fixed by a pull request. It does not replace the Slack Connector, which reaches one person by direct message, matches people by their proven address, takes a number as the answer to a Prompt and has Approval buttons. The messages and the endpoint are in the [Webhooks guide](../guides/webhooks.md).
 
-**Tried against a real n8n and Slack:** not yet — owner to try.
+**Tried against a real n8n and Slack:** not yet tried against a real account.
 
 | File | Direction | What it does |
 |---|---|---|
-| [`slack-from-ziffr.json`](slack-from-ziffr.json) | Ziffr to Slack | A Task given to someone is posted to the channel; a Task done in Ziffr gets a note in the message's thread and a :white_check_mark:; an Alert that fired is posted. |
-| [`slack-to-ziffr.json`](slack-to-ziffr.json) | Slack to Ziffr | A :white_check_mark: on the message marks the Task done (removing it reopens), and each reply in the **message's own thread** becomes a message in the Thread. |
+| [`slack-from-ziffr.json`](slack-from-ziffr.json) | Ziffr to Slack | Posts a Task given to someone, adds a note and a :white_check_mark: when it is done in Ziffr, and posts an Alert that fired. |
+| [`slack-to-ziffr.json`](slack-to-ziffr.json) | Slack to Ziffr | A :white_check_mark: marks the Task done (removing it reopens), and each reply in **that message's thread** becomes a message in the Ziffr Thread. |
 
-## Set up
+## Set up the two workflows
 
-1. In Slack, create an app with a bot token and the scopes `chat:write`, `reactions:write`, `reactions:read`, `channels:history` (and `groups:history` for a private channel). Invite the bot to the channel. Note the channel's id and the bot's user id (Slack: `auth.test`).
-2. In Ziffr, **Connectors → Going out → Webhooks**: add a Webhook with the events `action.created`, `action.done` and `alert.fired`. Copy its **id** and its **secret** (shown once). The address comes in step 6. A Workspace Webhook is the right one for a channel: it names only what everyone may see, and sends the rest bare. A **Personal Webhook** (**You → Your Webhooks**) works too, but then whatever only you may see is posted into the channel.
-3. In n8n, import both files (**Workflows → Import from file**).
-4. In each workflow open the **Settings** node and fill in your Ziffr address, the Webhook's id and secret, the channel id and the bot's user id. In *Slack to Ziffr* also fill in **allowedUsers**: the Slack user ids (comma separated) of the people whose reaction or reply counts, or `ANYONE` to let everyone in the channel answer.
-5. Add the credential **Slack API** (the bot token) in n8n and choose it in the HTTP Request nodes.
-6. In *Ziffr to Slack*, replace the Webhook path with a long random string, activate the workflow, and put its **production URL** into the Webhook in Ziffr. Use **Send test event**: the log shows `200`.
-7. Activate *Slack to Ziffr*.
+You need your own n8n with an `https` address that Ziffr can reach. A self-hosted n8n also needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`. To add a Workspace Webhook you must be an Owner or Admin.
 
-The secret sits in the Settings node of your n8n, so only people who may edit workflows there can read it. On a self-hosted n8n the Code nodes need `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
+1. In Slack, create an app with a bot token and the scopes `chat:write`, `reactions:write`, `reactions:read` and `channels:history` (also `groups:history` for a private channel). Invite the bot to the channel. Note the channel's id and the bot's user id (Slack: `auth.test`).
+2. In n8n, import both files (**Workflows → Import from file**).
+3. Add the credential **Slack API** (the bot token) and choose it in the HTTP Request nodes.
+4. In *Ziffr to Slack*, open **Ziffr event**, replace the path with a long random text, turn the workflow on (**Publish**, or **Activate**) and copy its production URL.
+5. In Ziffr, open **Connections → Going out → Webhooks**. Add a Webhook with that address and tick **A task or question is given**, **A task is done or closed**. For Alerts, also tick **A Tell step fires** and choose this Webhook on the **Tell** step of a Workflow. Press **Add Webhook**, copy the **Webhook secret**, press **I have copied it** and copy the **Webhook id** from the row.
+6. In both workflows, open **Settings** and fill in your Ziffr address, the Webhook id, the secret, the channel id and the bot's user id. In *Slack to Ziffr* also fill in **allowedUsers**: the Slack user ids (comma separated) of the people whose tick or reply counts, or `ANYONE` for everyone in the channel.
+7. Press **Send test event** on the Webhook. Its log shows `200`.
+8. Turn on *Slack to Ziffr*.
 
-## What the workflows do
+Use a Workspace Webhook for a channel: it names only what everyone may see and sends the rest bare. A personal Webhook (**Your settings → Webhooks**) works too, but then things only you may see are posted into the channel.
 
-**Heading.** A text of one line of at most 100 characters is the heading. A longer or many-lined one is headed by its Metric and period (without a Metric, its first line, cut).
+## Work on a Task in Slack
 
-Ziffr to Slack: the Webhook node keeps the **raw body**; a Code node checks the signature and the five-minute window, drops a delivery it has handled (the message `id` in the signed body, one day; the `X-Ziffr-Delivery` header carries the same value but is not signed), and an event older than the last it saw for that ref. It answers `200` at once. A new Task is posted as one message (first line `Ziffr ref: ZIF-12`, then the heading, the whole Task text where the heading does not already say it, who it is for, the Metric and period, the value and Target, the last values, the latest comment in its Thread, who asked in which Workspace, the Due Date, a link and where to answer); a first event reads the channel for a message of the bot with that ref before posting, so a retry does not post twice, and then calls `link` with `<channel>:<message time>` as the external id. A Task done adds a short note to the message's thread and a :white_check_mark: to the message. An `alert.fired` is posted as a message of its own and is not linked to anything. Everything Ziffr sends has its line breaks removed (the Task's text keeps its own lines) and `&`, `<` and `>` escaped, so no name can ping `@channel`, mention a person or build a link.
+Example: in the Northwind Workspace the Task "Check the late deliveries" is given to Ana.
 
-Slack to Ziffr: every five minutes the newest 40 top-level messages of the bot that start with a ref are read. For each, its reactions say whether a person ticked it, and **only the replies in that message's thread** are sent, once each and in order, as `reply`. Nothing in the channel at large is ever read as a reply, and the text of the message itself is never read for one. A reply that failed is tried again before any later one is recorded.
+1. Within about five minutes the bot posts a message starting `Ziffr ref: ZIF-12`, with the heading, the whole Task text where the heading does not already say it, who it is for, the Metric and period, the value and Target, the last values, the latest comment in the Thread, who asked in which Workspace, the Due Date, a link and where to answer.
 
-## Why a reaction and not a button
+   The heading is the Task's text if it is one line of at most 100 characters. Otherwise it is the Metric and period (or the first line, cut short).
+2. To answer, reply in **that message's thread**. The reply appears in the Task's Thread in Ziffr, marked as coming through the Webhook.
+3. To finish, react with :white_check_mark: on the message. Ziffr marks the Task done, and removing the reaction reopens it.
 
-A button needs Slack to call a public address of yours and a second signature, Slack's own, to check. A reaction needs only the bot token and the five-minute read, so the template stays two files with one secret.
+When the Task is done in Ziffr, the bot writes "Done in Ziffr." in the thread and adds the :white_check_mark:. An Alert that fired is posted as a message of its own.
 
-## Limits
+## What the workflows check
 
-- **Up to five minutes** out of Ziffr: messages are sent by the deliveries job.
-- **Tasks only.** A Question is not posted: it is answered in Ziffr, not ticked off. A redacted message (a Metric not shared with Everyone) becomes a message "A Ziffr task for you (ZIF-12)" with a link, and nothing else. An update to a Task does not edit the posted message.
-- **Anyone you name can answer.** Slack does not tell the workflow who in Ziffr a person is, so a tick or a reply by someone in **allowedUsers** counts as the assignee's, shown in Ziffr as "via" the Webhook. Until you fill the setting in, nobody can answer. The bot's own reactions and messages, other apps' messages and messages that are not plain replies (joins, edits) never count.
-- **One channel, the newest 40.** The workflow reads the channel's latest 100 messages and the newest 40 tasks among them; older tasks can no longer be ticked from Slack. For several channels, import the pair once per channel.
-- **Five minutes** until a tick or a reply reaches Ziffr (the workflow reads, Slack does not push).
-- **Replies are plain text**, up to 1,000 characters, with line breaks turned into spaces. Slack's markup (`<@U123>`) comes through as written.
-- **Memory is n8n's static data**, which holds only while the workflow is active. The worst case after losing it is a `done` sent twice, which Ziffr takes as `changed: false`, or a reply sent again.
-- **Ziffr allows 60 requests a minute** per Webhook; a run sends at most 30.
-- **A task speaks only for its own Action.** Ticks and replies name the Action by the message's `<channel>:<time>` (the link made when it was posted), never by a ref written in a message, and only messages of the bot count, so no one can act on another Action by typing a ref.
-- Ziffr's rules win: a Task Ziffr closed itself cannot be reopened from Slack, and the answer `409` is written down. The first change wins.
-- **The secret is in n8n's saved runs.** The Settings node's output is stored with each execution. In the workflow's settings, set **Save successful production executions** to *Do not save* (and failed ones too, if you can spare them), and keep who may open executions small.
-- **A step that fails after Ziffr was answered is not tried again.** The workflow answers `200` first so Ziffr does not wait for Slack; if Slack then refuses (a busy moment), that message or tick is lost, and a Task done in Ziffr may stay without its :white_check_mark:.
+- A message from Ziffr must have a correct signature and be at most five minutes old. A repeated or outdated message is dropped.
+- Before posting, the workflow looks in the channel for the bot's message with the same ref, so a retry does not post twice.
+- Only replies in the thread of the bot's message are read. Nothing else in the channel is read, and never the text of the message itself. Each reply is sent once, in order; a reply that failed is tried again before later ones.
+- A tick or reply that Ziffr accepted, or refused because the first change wins, is not sent again.
+
+## Rules and limits
+
+- **Tasks only.** A Question is not posted. A Task on a Metric not everyone may see is posted as "A Ziffr task for you (ZIF-12)" with a link. A changed Task does not edit the message.
+- **Anyone you name can answer.** A tick or reply by someone in **allowedUsers** counts as the assignee's. Until you fill the setting in, nobody can answer. The bot's own reactions and messages, other apps' messages, joins and edits never count. In Ziffr an answer is shown as coming "via" the Webhook.
+- **One channel, the newest 40 tasks** among the latest 100 messages. Older ones can no longer be ticked from Slack. For several channels, import the pair once for each.
+- **Five minutes** each way. Slack is read every five minutes; Ziffr sends on a schedule.
+- **Replies** are plain text of up to 1,000 characters, with line breaks turned into spaces. Slack's markup (such as `<@U123>`) comes through as written.
+- Names and texts from Ziffr are cleaned before posting, so nobody can ping `@channel` or build a link through them.
+- A tick or reply acts only on the Task of the bot's own message. Typing a ref into another message does nothing.
+- A Task Ziffr closed itself cannot be reopened from Slack. The first change wins.
+- Ziffr allows 60 requests a minute for each Webhook; a run sends at most 30.
+- The workflows remember what they sent only while they are on. If that memory is lost, a "done" or a reply may be sent again.
+- If Slack refuses a message or a tick (a busy moment), it is lost, and a Task done in Ziffr may stay without its :white_check_mark:.
+- **Keep the secret private.** It sits in the Settings node, where people who may edit your n8n workflows can read it, and in n8n's saved runs. Set **Save successful production executions** to *Do not save* (and failed ones too, if you can), and keep the number of people who can open executions small.
+- A reaction is used instead of a button because a button needs Slack to call your own public address and a second signature to check.
+
+## Related
+
+- [Webhooks guide](../guides/webhooks.md)

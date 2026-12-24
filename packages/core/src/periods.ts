@@ -140,3 +140,11 @@ export function ownedStarts(start: string, own: Span, span: Span, yearStart: Yea
   }
   return out;
 }
+
+/** Whether a day lies outside what a Target Series or a Projection takes: before 1900 or after 2199. Entry
+ * (api-metrics.ts `setSeriesWithKey`) and the check of a Set-up File (setup-check.ts) share it. */
+export const outsideSeriesDays = (day: string) => day < "1900-01-01" || day > "2199-12-31";
+
+/** Whether a day lies before the current period, for which no Projection is taken: it is a value for a period not over
+ * yet. Shared as {@link outsideSeriesDays}. */
+export const projectionOver = (day: string, today: string, span: Span, yearStart: YearStart) => day < periodStart(today, span, yearStart);

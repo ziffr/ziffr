@@ -1,82 +1,102 @@
-<!-- part: Understanding Ziffr -->
+<!-- part: Numbers -->
 <!-- covers: packages/core/src/visibility.ts, packages/core/src/sharing.ts, packages/core/src/dashboards.ts; terms: Share, Viewer, Editor, Group, Metric Owner, Derived Metric, Correction -->
 # Working together
 
-Several people can work in one Workspace. Each person brings their own Metrics, and each person owns what they create. Nobody sees anything of anyone else's until it is shared.
+Here you learn how several people work in one Workspace without seeing each other's numbers by accident. Read it when you share a number or a dashboard for the first time, or when someone sees more or less than you expected.
 
-This chapter shows how that works with an example, then lists the ways to bring Metrics together, who may change what, and what to check when something looks wrong. The exact rules for who sees a Metric are in [Who sees a Metric: all the ways](10-metrics.md#who-sees-a-metric-all-the-ways); this chapter does not repeat them.
+Each person brings their own Metrics and owns what they create. Being a Member gives nobody a single Metric. The exact rules are in [Who sees a Metric: all the ways](12-managing-metrics.md#who-sees-a-metric-all-the-ways).
 
-## An example
+## Share one Metric
 
-Three people, A, B and C, work in one Workspace.
+1. Open the Metric, for example "Revenue", and choose **Share**.
+2. Next to a person or a [Group](26-members-and-access.md#groups-and-away-dates), choose **Viewer** or **Editor**.
+3. Close the window. They now see the Metric.
 
-- A owns the Metrics M1 and M2.
-- B owns M3 and M4.
-- C owns M5 and M6.
+A **Viewer** reads it. An **Editor** also changes its description, Sources, Target Series, Projections and who submits it.
 
-| Step | What happens | A sees | B sees | C sees |
+To bring in someone new, Owners and Admins can use **Invite and share** in the same window: enter the email address, choose Member or Guest, and Viewer or Editor. They see the Metric only once they accept.
+
+## Share with the whole team
+
+1. Open the Metric and choose **Share**.
+2. Under "Share with a Group", choose **Everyone in the workspace** and give it a role.
+
+This Group holds every Member, now and later, but never a Guest. Use it for numbers the whole team should see.
+
+## Share numbers on a dashboard or deck
+
+Everyone you share a dashboard or deck with sees every Metric on it.
+
+1. Open the dashboard, for example "Weekly numbers", and choose **Share**.
+2. Pick people or Groups as **Viewer** or **Editor**. Read the line under each name: if sharing would show them a Metric they could not see, it says so, for example "They will also see Cost, Margin and 2 more".
+
+See [Sharing](18-findings-and-sharing.md#sharing) and [Sharing a deck](20-decks-and-themes.md#sharing-a-deck).
+
+To check who sees a dashboard, open the dashboard's **⋯** menu and choose **Who can see this**. It lists every person and why they have access.
+
+## Work on one dashboard together
+
+A dashboard Editor arranges and changes widgets and Findings, changes the name, introduction and Theme, and takes Snapshots. Sharing, View Links and deleting stay with the dashboard's owner. An Editor can add only Metrics they see, and being an Editor of the dashboard does not make them an Editor of those Metrics.
+
+When you add a Metric that others on the dashboard cannot see yet, Ziffr asks first, for example "2 people will also see this Metric". The question names the people you may see and says how many more there are. Only a yes adds it.
+
+### Example: what each person sees
+
+Mia (Finance lead), Jonas (Support lead) and Priya (Head of People) work in one Workspace. Mia owns Revenue and Operating costs, Jonas owns Open tickets and First response time, and Priya owns Headcount and Sick days.
+
+| Step | What happens | Mia sees | Jonas sees | Priya sees |
 | --- | --- | --- | --- | --- |
-| 1 | They all join. Nothing is shared. | M1, M2 | M3, M4 | M5, M6 |
-| 2 | A makes the dashboard D with M1 and M2. | M1, M2 | M3, M4 | M5, M6 |
-| 3 | A shares D with B and C as **Editor**. | M1, M2 | M3, M4, and M1, M2 on D | M5, M6, and M1, M2 on D |
-| 4 | B adds M4 to D. Ziffr first asks B: "2 people will also see this Metric", and B says yes. | M1, M2, and M4 on D | M3, M4, and M1, M2 on D | M5, M6, and M1, M2, M4 on D |
-| 5 | C adds M5 to D, after the same question. | M1, M2, and M4, M5 on D | M3, M4, and M1, M2, M5 on D | M5, M6, and M1, M2, M4 on D |
-| 6 | B takes M4 off D again. | M1, M2, and M5 on D | M3, M4, and M1, M2, M5 on D | M5, M6, and M1, M2 on D |
+| 1 | Nothing is shared | Her two | His two | Her two |
+| 2 | Mia makes a dashboard with Revenue and Operating costs | Her two | His two | Her two |
+| 3 | Mia shares it with Jonas and Priya as **Editor** | Her two | His two, and Mia's on the dashboard | Her two, and Mia's on the dashboard |
+| 4 | Jonas adds First response time, after the question | Her two and his on the dashboard | His two and Mia's | Her two, Mia's and First response time |
+| 5 | Priya adds Headcount, after the question | Hers, plus First response time and Headcount | His two, Mia's and Headcount | Her two, Mia's and First response time |
+| 6 | Jonas takes First response time off | Hers and Headcount | His two, Mia's and Headcount | Her two and Mia's |
 
-Points to notice:
+What to notice:
 
-- **Step 2 changes nothing for B and C.** A dashboard nobody has been given is seen by its owner only, and A already sees M1 and M2.
-- **Step 3 gives B and C the Metrics on D**, not A's other Metrics, and not each other's. They see M1 and M2 because they are on D.
-- **A Metric you add stays yours.** In step 4, B still owns M4. C sees it only through D. The Metric Owner decides who else sees it, and B can change its Share any time.
-- **Step 6 takes the view away again.** C no longer sees M4, unless another way remains open: a Share of M4 that names C, or another dashboard or deck shared with C that shows it.
-- **A dashboard gives its owner every Metric on it, also those others add.** A sees M4 and M5 through her own D, for as long as they are on it. That is why B is asked before adding M4: A and C would newly see it. Only a yes adds it; the question names the people B may see and says how many more there are.
-
-An Editor may add only a Metric they see themselves, and arranging the widgets is all they change: sharing the dashboard stays with A.
-
-## Three ways to bring Metrics together
-
-1. **Share one Metric** with a person or with a [Group](16-workspace-settings.md#groups-and-away-dates), as **Viewer** or **Editor**. Use this when someone needs a particular Metric.
-2. **Share it with Everyone in the workspace.** This is a Group that holds every Member, now and later, but never a Guest. Use it for numbers the whole team should see.
-3. **Put Metrics on a shared dashboard or deck.** Everyone the dashboard or deck is shared with sees those Metrics through it. See [Sharing](12-dashboards.md#sharing) and [Sharing a deck](14-decks-and-themes.md#sharing-a-deck).
-
-Being a Member of the Workspace gives you no Metric by itself. For the exact rule, and what stays open when you remove one way, see [Who sees a Metric: all the ways](10-metrics.md#who-sees-a-metric-all-the-ways).
+- Making a dashboard shows nothing to anyone else until it is shared.
+- Sharing it shows the Metrics on it, not the owner's other Metrics.
+- A Metric you add stays yours. You decide who else sees it, and you can change its Share at any time.
+- Taking it off closes that way again, unless another way is open: a Share of the Metric, or another shared dashboard or deck that shows it.
+- The dashboard owner sees every Metric on it, also those others added. That is why the person adding is asked: others would newly see the Metric.
 
 ## Who may change what
 
-- **The owner changes the Metric.** The Metric Owner shares it, deletes it, chooses its Workflow and Stand-ins, locks periods and accepts Corrections. An **Editor** of the Metric may also change its description, its Sources, its Target Series and Projections, and who submits it. See [Sharing a Metric](10-metrics.md#sharing-a-metric).
-- **A dashboard Editor arranges the widgets.** An Editor of a dashboard arranges and changes widgets and Findings, changes the name, introduction and Theme, and takes Snapshots. Sharing, View Links and deleting stay with the dashboard's owner. See [Sharing](12-dashboards.md#sharing). Being an Editor of the dashboard does not make you an Editor of the Metrics on it.
-- **Correcting someone else's value.** Anyone answering a question or task about a value can propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it. A late value for a locked period is handled the same way. See [Locks and corrections on a Metric](10-metrics.md#locks-and-corrections-on-a-metric).
+| Task | Who |
+| --- | --- |
+| Share, delete or lock a Metric, choose its Workflow and Stand-ins, accept Corrections | The Metric Owner ([Sharing a Metric](12-managing-metrics.md#sharing-a-metric)) |
+| Change its description, Sources, targets, Projections and Submitters | The Metric Owner and Editors |
+| Arrange a dashboard | The owner and dashboard Editors |
+| Share or delete a dashboard | The dashboard owner |
 
-## Calculating from someone else's Metrics
+Anyone who answers a question or task about a value can propose a **Correction** in its Thread. It counts only when the Metric Owner accepts it. A late value for a locked period works the same way. See [Locks and corrections on a Metric](11-adding-values.md#locks-and-corrections-on-a-metric). Guests see only what is shared with them and can never be an Editor of a Metric.
 
-A calculated Metric (a Derived Metric) can use only Metrics of your Workspace that you own or edit, or numbers another Workspace of your Organisation offers you with calculations allowed. Being shown a Metric is not enough, because a calculated Metric shows its inputs' values to everyone it is shared with.
+## Calculate from someone else's Metrics
 
-There are three ways around it:
+A calculated Metric (a **Derived Metric**) can use only Metrics of your Workspace that you own or edit, or numbers another Workspace of your Organisation offers you with calculations allowed. Being shown a Metric is not enough, because the calculated Metric shows its inputs' values to everyone you share it with.
 
-- The owner of the input Metric makes you an Editor of it. You can then pick it.
-- The owner builds the calculation, and shares the result.
-- The other Workspace offers you the number with **Allow use in calculated Metrics** switched on. Ziffr then keeps the worked-out values as your Workspace's own. See [Offered Metrics](21-offered-metrics.md) and [Calculated from other Metrics](10-metrics.md#calculated-from-other-metrics).
+You can get there in three ways:
 
-If you later lose the right to edit one of the inputs, the calculated Metric shows no values until you may again. See [Calculated from other Metrics](10-metrics.md#calculated-from-other-metrics).
+- The owner of the input makes you its **Editor**. You can then pick it.
+- The owner builds the calculation and shares the result with you.
+- The other Workspace offers you the number with **Allow use in calculated Metrics** on. Ziffr then keeps the worked-out values as your Workspace's own. See [Offered Metrics](16-offered-metrics.md).
 
-## Privacy in practice
-
-- **Everyone on a dashboard sees everything on it.** Everyone the dashboard is shared with sees every Metric on it.
-- **The Share panel tells you first.** When sharing would show someone a Metric they could not see before, the line under their name says so, for example "They will also see Cost, Margin and 2 more". Read it before you share.
-- **Guests see only what is shared with them.** A Guest is not part of Everyone in the workspace, and a Guest can never be an Editor of a Metric.
-- **Who can see this** on a dashboard lists every person and why they have access.
+If you later lose the right to edit an input, the calculated Metric shows no values until you may again. See [Calculated from other Metrics](12-managing-metrics.md#calculated-from-other-metrics).
 
 ## Three typical setups
 
-**A family.** One person starts the Workspace and invites the others as Members. Everyone keeps their own Metrics, such as a weekly run or a monthly savings figure, and shares them one by one. One shared dashboard holds the numbers the whole household looks at together.
-
-**A small team.** Each person owns the Metrics of their own area. The team makes one dashboard for its weekly meeting and shares it with Everyone in the workspace. Members who help build it become Editors and add their own Metrics. The manager is made an Editor of the Metrics that go into a calculated margin.
-
-**An agency.** The agency keeps one Workspace with a Member for each account manager, and a Group for each client team. Each manager owns the Metrics of their clients. A client's dashboard is shared with the account manager's Group, and the client sees it as a Guest with a Share, or through a View Link. A [Starter Kit](19-starter-kits.md) sets up the same Metrics for each new client.
+- **A family.** One person starts the Workspace and invites the others as Members. Each keeps their own Metrics, such as a weekly run or monthly savings, and shares them one by one. One shared dashboard holds the numbers the household looks at together.
+- **A small team.** Each person owns the Metrics of their area. The team shares one weekly meeting dashboard with Everyone in the workspace, and those who help build it are Editors and add their own Metrics. The manager is an Editor of the Metrics behind a calculated margin.
+- **An agency.** One Workspace, a Member for each account manager and a Group for each client team. Each manager owns their clients' Metrics, and each client dashboard is shared with the manager's Group. The client sees it as a Guest with a Share, or through a View Link. A [Starter Kit](23-starter-kits.md) sets up the same Metrics for each new client.
 
 ## If something looks wrong
 
-- **"My colleague cannot see my Metric."** Membership grants nothing. Open the Metric, choose **Share**, and give the person, or a Group they are in, a role.
-- **"My colleague still sees it after I removed the Share."** Another way is still open: they submit it, they own it, or it is on a dashboard or deck shared with them, or a Group they are in still has a Share. Open **Who can see this** on the dashboard, or look at the Metric's Share, to find which one.
-- **"I cannot pick a Metric for my calculation."** You may calculate only from Metrics you own or edit. Ask the owner to make you an Editor of it.
-- **"A colleague sees a Metric I did not mean to show."** It is on a dashboard or deck shared with them. Take it off, or change the Share of the dashboard.
+| Problem | What to do |
+| --- | --- |
+| "My colleague cannot see my Metric" | Being a Member grants nothing. Open the Metric, choose **Share** and give them, or a Group they are in, a role |
+| "They still see it after I removed the Share" | Another way is open: they own or submit it, or it is on a dashboard or deck shared with them, or a Group they are in still has a Share. Check **Who can see this** on the dashboard and the Metric's Share. If the dashboard or deck is one you cannot see, the Share window tells the Metric Owner and offers **Take it off dashboards and decks I can't see** |
+| "I cannot pick a Metric for my calculation" | You may only use Metrics you own or edit. Ask the owner to make you an Editor |
+| "A colleague sees a Metric I did not mean to show" | It is on a dashboard or deck shared with them. Take it off, or change the Share of the dashboard |
+
+Related: [Members and access](26-members-and-access.md), [Managing Metrics](12-managing-metrics.md), [Dashboards](17-dashboards.md).

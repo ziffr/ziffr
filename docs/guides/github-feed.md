@@ -1,13 +1,43 @@
 # GitHub Feed: your repository's numbers in Ziffr
 
-The **GitHub Feed** (`packages/feed-github`, MIT like the other packages for programs) is a [Feed](feeds.md) that reads the numbers of a GitHub repository (downloads, stars, forks, visitors, commits, issues, pull requests, builds) and sends them to your Workspace once a day. It runs in your own repository, as a GitHub Action, and collects nothing about people. A Workspace holds one repository.
+With the GitHub Feed you can follow your repository's downloads, stars, visitors, commits, issues, pull requests and builds in Ziffr. Use it when you want to keep these numbers longer than GitHub does and see them next to your other numbers.
 
-## Set it up in four steps
+The **GitHub Feed** is a [Feed](feeds.md) (`@ziffr/feed-github`, MIT) that runs as a GitHub Action in your own repository, once a day and when you publish a release. It collects nothing about people. A Workspace holds one repository.
 
-1. **Add the GitHub Starter Kit** in Ziffr. Create a Feed in it and a Feed Key for that Feed (Connections, Coming in, Feeds). Copy the key; it is shown once. Make that Feed the **Submitter** of the Metrics, so nobody is asked for them.
-2. **Copy the workflow file into your repository.** It is one file, [`ziffr-github-feed.yml`](../../packages/feed-github/templates/ziffr-github-feed.yml); save it as `.github/workflows/ziffr-github-feed.yml`. Then, in the repository under Settings, Secrets and variables, Actions: add the secret `ZIFFR_FEED_KEY` (the key you copied) and the variable `ZIFFR_URL` (the address of your Ziffr, such as `https://app.ziffr.net`; an address is not a secret). The file asks for the version `0.34.0` of the Feed, the first release that has it; change that number when you want a newer one.
-3. **Only for visitors, clones and security: a token of your own.** GitHub shows visits and clones only to people who can push, and the token every Action gets cannot read them. Make a fine-grained token (GitHub, Settings, Developer settings) for this one repository only, with read access to Administration and nothing else, and store it as the secret `ZIFFR_TRAFFIC_TOKEN`. Without it everything else still arrives.
-4. **Run it once with history.** In the repository open Actions, choose "Ziffr GitHub Feed", Run workflow and enter 52 as the history. Your dashboard fills the same day. After that it runs by itself every day and when you publish a release.
+## Set it up with the Starter Kit
+
+The Starter Kit creates 31 Metrics, a dashboard, a slide deck and a Workflow. The Free plan holds 10 Metrics, so you need a plan with room for them.
+
+1. Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub repository** and press **Use this Starter Kit**.
+2. Under **Who provides these numbers?** choose **Nobody for now** and press **Continue**.
+3. Under **Where do the numbers come from?** choose **From our system or a spreadsheet** and press **Continue**.
+4. Press **Set it up**. You see "GitHub repository is set up", the steps to finish and the workflow file.
+5. Press **Create my Feed Key** and copy the key; it is shown once.
+6. In your repository, under Settings, Secrets and variables, Actions, add the secret `ZIFFR_FEED_KEY` (the key) and the variable `ZIFFR_URL`. Set `ZIFFR_URL` to the address of your Ziffr only, such as `https://app.ziffr.net`, with nothing after it.
+7. Save the workflow file ([`ziffr-github-feed.yml`](../../packages/feed-github/templates/ziffr-github-feed.yml)) as `.github/workflows/ziffr-github-feed.yml`. It pins the Feed's version `0.34.0`; change that number for a newer one.
+8. In Actions, choose "Ziffr GitHub Feed", press **Run workflow** and enter 52 as the history. The dashboard fills.
+
+## Add traffic figures
+
+GitHub shows visits and clones only to people who can push, and the token every Action gets cannot read them.
+
+1. In GitHub, under Settings, Developer settings, make a fine-grained token for this one repository with read access to Administration and nothing else.
+2. Store it as the Actions secret `ZIFFR_TRAFFIC_TOKEN`.
+3. Run the workflow again. Without the token, one line says why and every other figure still arrives.
+
+## Set it up without the Starter Kit
+
+1. Open [Connections → Coming in → Feeds](https://app.ziffr.net/settings/feeds) and create a Feed named "GitHub" with a key ([Set up a Feed](feeds.md#set-up-a-feed)).
+2. Create the Metrics you want from the table below (start with stars, forks, watchers, downloads and releases published), with exactly those slugs and the period day or week, and the Feed as Submitter, with its API Source on. Do not set a Due Date for the Feed's Submission.
+3. Continue with steps 6 to 8 above.
+
+## Try it on your own computer
+
+```sh skip="needs a Feed Key and reaches GitHub"
+ZIFFR_GITHUB_FEED_KEY=zk_... ZIFFR_GITHUB_FEED_URL=https://app.ziffr.net ZIFFR_GITHUB_REPO=northwind/shop ziffr-feed-github run --dry-run
+```
+
+`--dry-run` lists what would be sent and sends nothing. Without it you read "GitHub: sent 5 values: 5 recorded, …". Without a Feed Key the command says the Feed is off and exits 0. It exits 1 when GitHub could not be read or Ziffr refused a value. Inside a GitHub Action the repository is the Action's own (`GITHUB_REPOSITORY`); `GITHUB_TOKEN` is optional and lifts GitHub's limit of 60 calls an hour.
 
 ## What each group needs
 
@@ -16,8 +46,8 @@ The **GitHub Feed** (`packages/feed-github`, MIT like the other packages for pro
 | Downloads, stars, forks, watchers, releases | nothing more |
 | Commits, lines, contributors, issues, pull requests | nothing more; the history reaches back about a year |
 | Builds (workflow runs, deployments), community health, code by language | nothing more; builds reach back as far as GitHub keeps them (90 days normally) |
-| Views, visitors, clones, top sites, top pages | the token of step 3 |
-| Open dependency alerts | the token of step 3 with read access to Dependabot alerts added, and the variable `ZIFFR_SECURITY` set to `1` |
+| Views, visitors, clones, top sites, top pages | the token from "Add traffic figures" |
+| Open dependency alerts | the token from "Add traffic figures" with read access to Dependabot alerts added, and the variable `ZIFFR_SECURITY` set to `1` |
 
 ## What is absent, and why
 
@@ -75,13 +105,13 @@ Every Metric has a daily period. Downloads, stars, forks and watchers are cumula
 
 The Metric slugs are fixed, so a Workspace holds one repository. The Breakdown labels (release tags and file names, referring sites, page paths) are visible to everyone who sees the Metric, which matters because the Action may run on a private repository: a page path or a referrer can name something private. Leave the two Breakdown Metrics of traffic out when that matters. No figure is kept per person: no names, no logins; active contributors is a count.
 
-**Traffic needs a token of your own.** GitHub gives views, clones, referrers and pages only to someone who can push, and the Action's built-in token cannot read them. Make a fine-grained token limited to this one repository with read access to Administration and nothing else, store it as an Actions secret and give it to the Feed as `ZIFFR_GITHUB_TRAFFIC_TOKEN`. It is used for the traffic calls only, sent to api.github.com alone, never written to a log and never sent to Ziffr. Without it the traffic Metrics get nothing, one line says why, and every other figure still arrives. GitHub keeps 14 days of traffic: days inside that window with no visits are zero, older days cannot be filled, and the top lists have no history.
+**Traffic needs a token of your own.** GitHub gives views, clones, referrers and pages only to someone who can push, and the Action's built-in token cannot read them. Make a fine-grained token limited to this one repository with read access to Administration and nothing else, store it as an Actions secret and give it to the Feed as `ZIFFR_GITHUB_TRAFFIC_TOKEN` (in the workflow file: the secret `ZIFFR_TRAFFIC_TOKEN`). It is used for the traffic calls only, sent to api.github.com alone, never written to a log and never sent to Ziffr. Without it the traffic Metrics get nothing, one line says why, and every other figure still arrives. GitHub keeps 14 days of traffic: days inside that window with no visits are zero, older days cannot be filled, and the top lists have no history.
 
 **Code, issues and pull requests are per week.** GitHub counts its weeks from Sunday; the code figures use the Monday-to-Sunday week that holds six of the seven days. GitHub computes code statistics when asked: when it answers "still computing" (202) the Feed waits a few seconds, tries twice more, and then sends nothing for code that run, never zero. Only the 100 most active committers are in GitHub's statistics. The first-answer and first-review medians need one call per item and cover up to the 150 newest; weeks that reach past that stay empty. Issue and pull request history goes back about a year, at most 1,000 items; a week the Feed cannot see completely stays empty.
 
 **Builds, health and security.** Workflow runs and deployments are read as far back as GitHub still lists them (workflow runs are kept 90 days unless the repository keeps them longer); a week that starts before the oldest entry GitHub lists stays empty, because it may have expired rather than been quiet, and a repository with none listed sends nothing. The median minutes run from a run's start to its last update, so waiting for an approval or a re-run makes it longer. The community score, the languages and the alerts are GitHub's state now: only today's period gets them and they cannot be filled for earlier weeks. The languages are bytes of code as GitHub counts them, with the language names as Breakdown labels.
 
-**Security is off by default.** Open dependency alerts are sent only when you set `ZIFFR_GITHUB_SECURITY=1`, because a shared dashboard would show them to everyone who sees that Metric, and an open alert is a list of weak spots. Do not create the Metric in a Workspace whose dashboards are shared more widely than the people who should know. It needs the token of your own (`ZIFFR_GITHUB_TRAFFIC_TOKEN`) with read access to Dependabot alerts added (fine-grained), or the `security_events` scope (classic). Checked against GitHub's documentation, not against a live run: the Action's built-in token cannot read dependency alerts, since its permission list has no Dependabot alerts entry (its `security-events: read` covers code scanning alerts only, which this Feed does not read). Without the switch the Feed makes no alert call. With the switch but without a token that may read them, one line says why and nothing is sent, never zero. Over 1,000 open alerts the count would be wrong, so nothing is sent.
+**Security is off by default.** Open dependency alerts are sent only when you set `ZIFFR_GITHUB_SECURITY=1` (in the workflow file: the variable `ZIFFR_SECURITY`), because a shared dashboard would show them to everyone who sees that Metric, and an open alert is a list of weak spots. Do not create the Metric in a Workspace whose dashboards are shared more widely than the people who should know. It needs the token of your own (`ZIFFR_GITHUB_TRAFFIC_TOKEN`) with read access to Dependabot alerts added (fine-grained), or the `security_events` scope (classic). Checked against GitHub's documentation, not against a live run: the Action's built-in token cannot read dependency alerts, since its permission list has no Dependabot alerts entry (its `security-events: read` covers code scanning alerts only, which this Feed does not read). Without the switch the Feed makes no alert call. With the switch but without a token that may read them, one line says why and nothing is sent, never zero. Over 1,000 open alerts the count would be wrong, so nothing is sent.
 
 **Limits.** The Feed reads GitHub's rate-limit headers and stops, with one line, when few calls are left; the next run continues. It sends at most 500 values in a batch (the Feed runner splits larger runs), and a first run with `--backfill 52` for weekly figures stays far below Ziffr's 10,000 values a day.
 
@@ -93,18 +123,7 @@ Draft releases are left out. Every file of every other release is counted.
 
 Pulls of the image `ghcr.io/ziffr/ziffr` are not here. GitHub's API shows a package's pull count only to someone signed in with access to it, never publicly, so no Feed without a secret can read it. The number appears on the package's page on GitHub for people who maintain it.
 
-## Set it up, once (the owner)
+## Related
 
-1. In the Workspace that should hold the numbers, open Connections → Coming in → Feeds, create a Feed named "GitHub" and a Feed Key for it. Copy the key; it is shown once.
-2. Create the Metrics above (the first five are enough to start) with the period day, the slugs as listed, and the Feed as Submitter, with its API Source on. Do not set a Due Date for the Feed's Submission.
-3. Add the Feed Key to this repository as the Actions secret `ZIFFR_DOGFOOD_FEED_KEY` (Settings, Secrets and variables, Actions).
-
-The workflow `.github/workflows/dogfood-downloads.yml` runs daily at 05:23 UTC and can be started by hand. While the secret is missing it says so and succeeds. It has `contents: read` only and sends to https://app.ziffr.net.
-
-## Running it elsewhere
-
-```sh skip="needs a Feed Key and reaches GitHub"
-ZIFFR_GITHUB_FEED_KEY=zk_... ZIFFR_GITHUB_FEED_URL=https://ziffr.example.com ziffr-feed-github run --dry-run
-```
-
-The repository is the one a GitHub Action runs in (`GITHUB_REPOSITORY`, set by GitHub); outside an Action, `ZIFFR_GITHUB_REPO` (`owner/name`) names it, and without either the command says so. `GITHUB_TOKEN` is optional and only lifts GitHub's rate limit of 60 calls an hour without one; a run makes a few calls. The command exits with 1 when GitHub could not be read or Ziffr refused a value. Like every Feed it keeps no state and is safe to repeat.
+- [Feeds](feeds.md)
+- [Usage](usage.md): how Installations are counted

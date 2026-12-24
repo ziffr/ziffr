@@ -1,6 +1,8 @@
 # Airtable to Ziffr (Automation Template for a Feed)
 
-One n8n workflow that reads one Airtable table every morning and sends the numbers in it to Ziffr as the values of your Metrics. It is an [Automation Template](../../GLOSSARY.md): a file in this repository that you import into your own n8n. Ziffr never runs it, never reads your Airtable and never holds your Airtable login; the Feed Key it sends with lives in an n8n credential. It sends through a [Feed](../guides/feeds.md), the same way as the [Google Sheets](google-sheets-feed.md) and [Microsoft Excel](excel-feed.md) templates, and it is built on the same shared steps and tested by the same checks.
+This n8n workflow reads one Airtable table and records its numbers as the values of your Metrics. Use it when a team already keeps the numbers, or the rows behind them, in Airtable.
+
+It is an [Automation Template](../../GLOSSARY.md): a file you import into your own n8n. Ziffr never runs it, never reads your Airtable and never holds your Airtable login. It sends through a [Feed](../guides/feeds.md), with a Feed Key that stays in an n8n credential.
 
 <!-- tried:start n8n/airtable (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -10,35 +12,39 @@ An earlier version was tried on 2026-12-11 against a real Airtable base through 
 
 | File | Direction | What it does |
 |---|---|---|
-| [`airtable-feed.json`](airtable-feed.json) | Airtable to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the table, checks each row, sends the good ones to the Feed endpoint, and fails the run if Ziffr refuses a value. |
+| [`airtable-feed.json`](airtable-feed.json) | Airtable to Ziffr | Every day at 9 (UTC): asks Ziffr which periods are filled, reads the table, checks each row, sends the good ones, and fails the run if Ziffr refuses a value. |
 
 ## The table
 
-Make an Airtable table with these fields. The order does not matter, other fields are ignored and never leave Airtable, and capitals in a field name do not matter:
+The order of the fields does not matter, capitals in a field name do not matter, and other fields never leave Airtable.
 
 | Field | Type | What it holds |
 |---|---|---|
-| `metric` | Single line text, Long text or Single select | The Metric's slug, as Ziffr shows it in the Metric's address (`headcount`, `monthly-absence`): lower case letters, digits and hyphens. |
-| `value` | Number, Currency, Percent, Rating or a Formula that gives a number | A plain number: `42`, `3.5`, `-12`. A Percent field arrives as a fraction (50% is `0.5`). A field of another type (text, a lookup, a list), or an empty one, is refused. |
-| `period` | Date | Optional. The first day of the period the value is for, such as `2026-10-01`. Only the day is used. Left empty, the value is for the current period. Use it to fill past months. |
+| `metric` | Single line text, Long text or Single select | The Metric's slug, the last part of the Metric's address. |
+| `value` | Number, Currency, Percent, Rating, or a Formula that gives a number | A plain number. A Percent field arrives as a fraction (50% is `0.5`). Text, lookups, lists and empty values are refused. |
+| `period` | Date | Optional. The first day of the period. Only the day is used. Empty means the current period. |
 
-A row Ziffr would refuse (a name that is not a slug or has no entry in the Metric map, a value that is not a number, a period that is not a day or lies in the future, the same Metric and period twice, where a row without a period counts as the current period) is skipped, and the run's output says which row and why. At most 500 rows are sent in one run; the rows after the 500th are ignored.
+A row Ziffr would refuse is skipped, and the run's output says which row and why: not a slug and not in the Metric map, not a number, not a day, a day in the future, or the same Metric and period twice (a row without a period counts as the current period). At most 500 rows are sent in one run; rows after the 500th are ignored.
 
-## A table that already exists
+## Use a table you already have
 
-A CRM table, say, has its own field names and its own words for the Metrics. You do not need extra fields or a Code node: say in the **Settings** node what to read. Every entry below is optional and ships empty; empty means "as described above".
+You need no new fields and no code. In the **Settings** node say what to read. Every entry is optional; empty means the defaults above.
 
 | Setting | What it does |
 |---|---|
-| `Metric field` | The name of the field that says which Metric a row is for, such as `Phase`. Default `metric`. |
-| `Value field` | The name of the field with the number, such as `Amount`. Default `value`. |
-| `Period field` | The name of the date field, such as `Expected close`. Default `period`. |
-| `Metric map` | Turns the words in the Metric field into Metric slugs, as one JSON object: `{"Lead":"leads","Won":"deals-won"}`. A word that is not in the map is used as it is when it is already a slug; otherwise the row is skipped, and the run's output names the row's position and the word. A map that is not valid JSON stops the run with a message. |
-| `Period unit` | `day`, `week`, `month`, `quarter` or `year`. Moves each date to the first day of its week (Monday), month, quarter (1 January, April, July, October) or year, so a close date such as `2026-12-17` counts for the month `2026-12-01`. Empty uses the date as written, which must already be the first day of the period. Any other word stops the run with a message. |
+| `Metric field` | Field that says which Metric a row is for. Default `metric`. |
+| `Value field` | Field with the number. Default `value`. |
+| `Period field` | The date field. Default `period`. |
+| `Metric map` | One JSON object that turns your words into slugs: `{"Lead":"leads","Won":"deals-closed"}`. A word not in the map is used as it is if it is a slug; otherwise the row is skipped and named. Invalid JSON stops the run with a message. |
+| `Period unit` | `day`, `week`, `month`, `quarter` or `year`. Moves each date to the first day of its week (Monday), month, quarter or year, so `2026-12-17` counts for `2026-12-01`. Empty uses the date as written. Any other word stops the run. |
 
-Field names are read without regard to capitals or spaces around them. The date is taken as written, with no change of time zone: a date field gives its day, and a date-time field gives its day in UTC (the first ten characters of what Airtable returns), so a time late in the evening may fall on the next day. Rows with the same Metric and period are not added up: only the first is sent (see the limits below), so choose the Period unit and the Metric map with that in mind.
+Northwind's sales team has a table with the fields `Phase`, `Amount` and `Expected close`. Set `Metric field` to `Phase`, `Value field` to `Amount`, `Period field` to `Expected close` and `Period unit` to `month`.
+
+Field names are read without regard to capitals or spaces around them. A date is taken as written. A date with a time gives its day in UTC, so a late evening time may count for the next day. Rows are not added up: see Limits.
 
 ## Set up
+
+First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric. Then:
 
 <!-- steps:start n8n/airtable (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
@@ -63,46 +69,54 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
-## How it updates
-
-The workflow has three ways to start a run. Which are switched on is the whole choice; the mapping above is the same in every case, and nothing in the change path adds up or compares numbers (that is Ziffr's job).
+## Choose when it runs
 
 | Choice | Switch on | Switch off |
 |---|---|---|
-| **On a schedule** (as shipped) | `Every day at 9` | `Airtable pings`, `Keep the webhook alive` |
-| **When something changes** | `Airtable pings`, `Keep the webhook alive` | `Every day at 9` |
-| **Both** | all three | nothing. `Every day at 9` is the full read that catches anything a ping missed (move it to the night if you like) |
+| On a schedule (as shipped) | `Every day at 9` | `Airtable pings`, `Keep the webhook alive` |
+| When something changes | `Airtable pings`, `Keep the webhook alive` | `Every day at 9` |
+| Both | all three | nothing. The daily read catches anything a ping missed. |
 
-Two limits, in plain words:
+Two limits apply to the change path:
 
-- **Airtable ends a change webhook after 7 days without a refresh.** `Keep the webhook alive` asks Airtable for a refresh every day at 3 (UTC). If the workflow was off for more than a week, make the webhook again (step 3 below).
-- **Airtable's free plan has no outgoing webhooks.** Without a paid plan only **On a schedule** is possible; leave the other two nodes off.
+- Airtable ends a change webhook after 7 days without a refresh. `Keep the webhook alive` refreshes it every day at 3 (UTC). If the workflow was off for over a week, make the webhook again.
+- Airtable's free plan has no outgoing webhooks. There, use the schedule only.
 
-To use the change path:
+## Update on every change
 
-1. Give the access token a second scope, `webhook:manage`, beside `data.records:read`.
-2. Open the node `Airtable pings` and copy its **production** URL after you activate the workflow. Give the node a long random path first.
-3. Make the webhook once, with the token (in a terminal; the answer holds the webhook's `id` and its `macSecretBase64`, shown only once). Use your own base id, table id and URL:
-   `curl -X POST https://api.airtable.com/v0/bases/BASE_ID/webhooks -H "Authorization: Bearer $AIRTABLE_TOKEN" -H "Content-Type: application/json" -d '{"notificationUrl":"YOUR_PRODUCTION_URL","specification":{"options":{"filters":{"recordChangeScope":"TABLE_ID","dataTypes":["tableData"]}}}}'`
-4. Fill the node `Webhook settings`: the base id, the webhook `id` and the `macSecretBase64`. The secret stays in your n8n; do not share a copy of the workflow that has it in. It is not an n8n credential, because a Code node cannot read one and the Crypto node's credential takes the secret as text, while Airtable signs with the bytes behind it.
-5. Switch the nodes on or off as in the table.
+1. Give the Airtable access token a second scope, `webhook:manage`, beside `data.records:read`.
+2. Give the node `Airtable pings` a long random path, activate the workflow and copy its production URL.
+3. Make the webhook once, in a terminal. The answer holds the webhook's `id` and its `macSecretBase64`, which is shown only once. Use your own base id, table id and URL.
 
-What happens on a ping: only a ping signed with your webhook's secret is taken (the signature is checked first, in constant time); a forged, unsigned or foreign ping is ignored and nothing happens. A real ping only says that something changed. The workflow reads where it stopped last time (its cursor), and only if there is something new does it read the table again in full and send it as above. A repeated ping, or two pings for the same change, find nothing new and stop; a full read twice sends the same rows with the same key, so Ziffr records nothing twice. A ping that is not newer than the last one whose changes were read is ignored without asking Airtable anything, so someone who caught a ping cannot use up your base's request limit by sending it again. If a read fails after the cursor moved, the next ping or the daily read repairs it.
+   ```bash
+   curl -X POST https://api.airtable.com/v0/bases/BASE_ID/webhooks \
+     -H "Authorization: Bearer $AIRTABLE_TOKEN" -H "Content-Type: application/json" \
+     -d '{"notificationUrl":"YOUR_PRODUCTION_URL","specification":{"options":{"filters":{"recordChangeScope":"TABLE_ID","dataTypes":["tableData"]}}}}'
+   ```
 
-## What it does with a value
+4. Fill the node `Webhook settings`: the base id, the webhook `id` and the `macSecretBase64`. This secret is stored in the workflow itself, not in a credential, so never share a copy that holds it.
+5. Switch the nodes on or off as in the table above.
 
-- **A past period that already has a value is not sent again.** The first node asks Ziffr which periods are filled, so rerunning never overwrites or doubles what is there. A past period with no value is an **Import**, recorded without the Unusual Value check. To correct a past value, change it in Ziffr.
-- **A value for the current period** is checked as any value is: an Unusual Value waits for Approval. It is sent on every run, so under a In-period Aggregation that adds (`add`) or keeps both (`keep_both`) a row that stays in the table is counted again each day: keep only new rows there, or use a Metric that takes the latest value.
-- **Running twice records nothing twice.** The same rows send the same key, so a retried run replays Ziffr's first answer.
-- **A refused value fails the run**, so n8n shows it as failed and whoever watches it looks. The other values of the run were recorded all the same.
+After a ping the workflow checks its signature, asks Airtable what changed since last time and, if something did, reads the table again and sends it. Pings that are unsigned, forged or old do nothing. A repeated ping finds nothing new. If a read fails, the next ping or the daily read repairs it.
+
+## What happens to a value
+
+- A **past period that already has a value** is not sent again. To correct it, change it in Ziffr.
+- A **past period with no value** is an Import: recorded without the Unusual Value check.
+- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run, so for a Metric whose values add up or are all kept, keep only new rows, or use a Metric that takes the latest value.
+- Running twice records nothing twice. A **refused value** fails the run; the other values are recorded.
 
 ## Limits
 
-- **Numbers only.** Text in the `value` field is not read as a number: use a Number field, or a Formula that returns one.
-- **One row per Metric and period.** The workflow does not add rows up: if two records have the same `metric` and `period`, only the first one Airtable returns is sent (Airtable does not return records in the order you see them) and the other is reported as skipped. Sum them first, in an Airtable view or a Formula field.
-- **One table.** For several, import the workflow again for each.
-- **500 rows a run.** The node reads every record of the table, but only the first 500 are used. Keep the table short, or filter it with a view in a copy of the workflow.
-- **Ziffr allows 10,000 values a day** per Feed unless the Installation set another limit, and one batch of at most 500 at a time.
-- **The key can write values for its Feed's Metrics and nothing else.** It cannot read a value or see a person. Still, it is a secret: if it leaks, revoke it in Ziffr under **Connectors → Coming in → Feeds** and make another.
-- **The base's editors decide what is sent.** Whoever can edit the table can change a Metric's value. Share it as you would share the numbers.
-- **Airtable and n8n can change.** If the Airtable node of a newer n8n asks for other settings, import the workflow again from this repository or fix the node; a template that stops working is fixed by a pull request.
+- Numbers only. Use a Number field, or a Formula that returns a number.
+- One row per Metric and period. Two records with the same Metric and period are not added up: only the first one Airtable returns is sent (not necessarily the order you see) and the other is reported as skipped. Sum them first in Airtable.
+- One table per workflow. For more, import it again.
+- 500 rows a run. Keep the table short.
+- A Feed may record 10,000 values a day unless your Installation sets another limit.
+- The Feed Key can only write values for its Feed's Metrics. If it leaks, revoke it in Ziffr under **Connections**, **Coming in**, **Feeds**.
+- Whoever can edit the table can change a Metric's value.
+- If a newer n8n asks for other node settings, import the file again or fix the node.
+
+## Related
+
+[Feeds](../guides/feeds.md) · [Google Sheets](google-sheets-feed.md) · [All Automation Templates](README.md)

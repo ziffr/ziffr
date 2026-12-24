@@ -22,7 +22,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `resumeCalculatedMetric` (derived-metrics.ts): the Owner's "Resume" on a calculated Metric whose Offer ended, in the app only; a program has no Offer to re-make and no stopped state to read (spec 0104)
 - `formulaChoices` (derived-metrics.ts): the list in the new-Metric form that builds a formula in the app; a program lists the Metrics it sees through the API and writes the formula itself
 - `sameNamedMetrics` (metric-name-check.ts): a form hint in the app that warns before a Metric gets a name that is taken; the API's create answers with the Metric
-- `sendableMetrics` (send-values-options.ts): the picker on Connectors → Send values in the app; a program lists the Metrics it sees, and the ones it may submit to, through the API
+- `sendableMetrics` (send-values-options.ts): the picker on Connections → Send values in the app; a program lists the Metrics it sees, and the ones it may submit to, through the API
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `saveLayout` (dashboards.ts): the dashboard canvas
 - `createTotal` (total-changes.ts): a Total is made on the new-Metric page in the app (spec 0058); a program reads its values through the API
@@ -164,6 +164,11 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `startOptions` (pack-start.ts): Packs
 - `startPackStep` (pack-start.ts): Packs
 - `checkStart` (pack-start.ts): Packs
+- `checkStartOf` (pack-start.ts): Packs; the API reaches it only through `checkSetup`, which checks a Set-up File in `POST /api/v1/setups/check` and writes nothing
+- `startSource` (pack-start.ts): Packs; the API reaches it only through `checkSetup`, which checks a Set-up File in `POST /api/v1/setups/check` and writes nothing
+- `fileSource` (pack-start.ts): Packs; the API reaches it only through `checkSetup`, which checks a Set-up File in `POST /api/v1/setups/check` and writes nothing
+- `seriesOwnerMetric` (metrics.ts): the check of who writes a Target Series or Projections; it writes nothing, and `checkSetup` asks it
+- `ownedForSharing` (sharing.ts): the check of who may Share something; it writes nothing, and `checkSetup` asks it
 - `startDrawing` (pack-start.ts): Packs
 - `startScreen` (pack-start.ts): Packs
 - `packAfter` (pack-after.ts): Packs
@@ -468,6 +473,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `feedFiguresOfMetric` (feeds.ts): reads the figures for the owner and Editors on the Metric page; a Feed reads only its own through `GET /api/v1/feed`
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
 - `setYearStart` (fiscal-year.ts): Workspace settings
+- `checkFeedKey` (automation-setup.ts): the `--check` of the server operator's command `docker/automation-setup.mjs`, which makes a test Metric and removes it again; a program sends values with its Feed Key instead
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration

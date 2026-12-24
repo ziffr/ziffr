@@ -117,7 +117,7 @@ export const needsRole = (places: Iterable<Place>) => [...places].some((p) => RO
 export const askFits = (period: Period, every: PackAskEvery) => SPAN_LENGTH[period] <= SPAN_LENGTH[every];
 
 /** Whether every Slot of a template made for `scope` (a Repeat, or none) is filled by the Pack's own entries. */
-function fills(slots: StartSlot[], scope: string | undefined, entries: ReadonlyMap<string, StartMetric>): boolean {
+export function fills(slots: StartSlot[], scope: string | undefined, entries: ReadonlyMap<string, StartMetric>): boolean {
   return slots.every((s) => {
     const m = s.suggests === null ? undefined : entries.get(s.suggests);
     return Boolean(m) && (m!.per === undefined || m!.per === scope || s.multiple);
