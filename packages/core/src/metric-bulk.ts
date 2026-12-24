@@ -39,6 +39,15 @@ export type BulkResult = { batch: number | null; changed: number; already: numbe
 type AnyKind = ChangeKind<unknown, unknown, unknown>;
 type Stored = { kind: ChangeKindName; items: { id: number; record: unknown }[] };
 
+/** A program's call (api-metric-changes): the key's scope is checked there; a Guest and the demo are still refused here.
+ * It keeps no Undo record (spec 0138: there is no Undo call), so it never replaces the person's own last batch. */
+export type BulkProgram = { program: true };
+
+function assertMayProgram(actor: Actor): void {
+  refuseInDemo(actor);
+  if (actor.role === "guest") throw new Forbidden("The key's creator's role may not change Metrics.");
+}
+
 function assertMayBulk(actor: Actor): void {
   refuseInDemo(actor);
   if (actor.key || actor.viaKey || actor.role === "guest") throw new Forbidden("Guests and keys do not change many Metrics at once.");
@@ -82,8 +91,9 @@ export async function describeSelection(actor: Actor, kind: unknown, ids: unknow
 }
 
 /** "What happens": for each chosen Metric whether it will change, has it already, or cannot and why. Writes nothing. */
-export async function previewChange(actor: Actor, kind: unknown, ids: unknown, input: unknown): Promise<BulkPreviewRow[]> {
-  assertMayBulk(actor);
+export async function previewChange(actor: Actor, kind: unknown, ids: unknown, input: unknown, from?: BulkProgram): Promise<BulkPreviewRow[]> {
+  if (from?.program) assertMayProgram(actor);
+  else assertMayBulk(actor);
   const k = kindOf(kind);
   const parsed = k.parse(input);
   const wanted = cleanIds(ids);
@@ -99,8 +109,10 @@ export async function previewChange(actor: Actor, kind: unknown, ids: unknown, i
 
 /** Changes every chosen Metric that can change, one after the other, and keeps what it changed for one Undo. It replaces
  * the person's earlier batch. */
-export async function applyChange(actor: Actor, kind: unknown, ids: unknown, input: unknown): Promise<BulkResult> {
-  assertMayBulk(actor);
+export async function applyChange(actor: Actor, kind: unknown, ids: unknown, input: unknown, from?: BulkProgram): Promise<BulkResult> {
+  const undoable = !from?.program;
+  if (from?.program) assertMayProgram(actor);
+  else assertMayBulk(actor);
   const k = kindOf(kind);
   const parsed = k.parse(input);
   const wanted = cleanIds(ids);
@@ -111,7 +123,8 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
   const skipped: BulkSkipped[] = [];
   let already = 0;
   // The person's earlier batch ends here, also when this one changes nothing.
-  await start(actor, batch, stored);
+  if (undoable) await start(actor, batch, stored);
+  const save = () => (undoable ? keep(actor, batch, "applied", stored) : Promise.resolve());
   await auditedInBatch(batch, async () => {
     for (const id of wanted) {
       const m = metrics.get(id);
@@ -124,14 +137,14 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
         else {
           stored.items.push({ id, record });
           // Saved as it goes, so an Apply that is cut off keeps its Undo.
-          await keep(actor, batch, "applied", stored);
+          await save();
         }
       } catch (e) {
         const record = expected(e) ? null : await reallyChanged(actor, k, context, m, parsed);
         if (record === null) skipped.push({ id, name: m.name, reason: why(e) });
         else {
           stored.items.push({ id, record });
-          await keep(actor, batch, "applied", stored);
+          await save();
         }
       }
     }
@@ -140,7 +153,7 @@ export async function applyChange(actor: Actor, kind: unknown, ids: unknown, inp
   // The changes are saved: a notice that cannot go must not fail them.
   const note = (await k.finish?.(actor, context, stored.items).catch((e) => void why(e))) || undefined;
   if (!stored.items.length) {
-    await forget(actor, batch);
+    if (undoable) await forget(actor, batch);
     return { batch: null, changed: 0, already, skipped };
   }
   return { batch, changed: stored.items.length, already, skipped, note };

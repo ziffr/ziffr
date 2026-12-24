@@ -821,6 +821,45 @@ export type HierarchyRow = {
   gap: number | null;
 };
 
+/** One change to many Metrics (GLOSSARY: Metric): the Metrics by slug, the kind of change and that kind's fields. */
+export type MetricChanges = {
+  metrics: string[];
+  change: "tags" | "archive" | "restore" | "submitters" | "access" | "workflow" | "period" | "numbers" | "targets" | "allowed" | "collecting";
+  dry_run?: boolean;
+  confirmed?: string[];
+  mode?: "add" | "remove";
+  names?: string[];
+  person?: string;
+  group?: number;
+  role?: "viewer" | "editor";
+  ask_now?: boolean;
+  workflow?: number | null;
+  period?: "day" | "week" | "month" | "quarter" | "year";
+  unit?: string;
+  unit_position?: string;
+  format?: string;
+  decimals?: number;
+  polarity?: string;
+  aggregation?: string;
+  target_min?: number | null;
+  target_max?: number | null;
+  allowed_min?: number | null;
+  allowed_max?: number | null;
+  submission_rule?: string;
+  ask_for_note?: "always" | "off_target_or_unusual" | "never";
+  accepts_future_periods?: boolean;
+};
+
+/** What a change to many Metrics came to: a line per Metric. */
+export type MetricChangesResult = {
+  dry_run: boolean;
+  changed: number;
+  already: number;
+  cannot: number;
+  metrics: { metric: string; name: string | null; outcome: "change" | "already" | "cannot"; reason?: string; needs_confirmation?: boolean; note?: string }[];
+  note?: string;
+};
+
 /** One Hierarchy Item and the items directly below it. */
 export type HierarchyItemView = {
   hierarchy: { id: string; name: string };
@@ -928,6 +967,9 @@ export class Ziffr {
      * Editor. Each person added gets a first Prompt. Answers who submits now. */
     setSubmitters: async (slug: string, change: { add?: string[]; remove?: string[] }): Promise<{ items: Submitter[]; added: number; removed: number }> =>
       (await this.request<{ items: Submitter[]; added: number; removed: number }>("POST", `/metrics/${encodeURIComponent(slug)}/submitters`, undefined, change)).body,
+    /** Makes one change to up to 200 Metrics, or with `dry_run` says what would happen. It needs the scope of the single
+     * change; there is no Undo call. */
+    changeMany: async (change: MetricChanges): Promise<MetricChangesResult> => (await this.request<MetricChangesResult>("POST", "/metric-changes", undefined, change)).body,
     /** What makes a value unusual in the Metric's Workflow (scope metrics:read). */
     unusualValueCheck: (slug: string) => this.get<UnusualValueCheck>(`/metrics/${encodeURIComponent(slug)}/unusual-value-check`),
     /** Changes the check step of the Metric's Workflow, and so of every Metric sharing it (scope metrics:edit); only

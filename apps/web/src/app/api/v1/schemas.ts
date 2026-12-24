@@ -263,6 +263,52 @@ export const UpdateUnusualValueCheck = z.object({
   outside_target: z.boolean().optional().describe("Whether a value outside the Target Range is unusual too."),
 }).strict().refine((p) => Object.keys(p).length > 0, "Name at least one part to change.");
 
+/** POST /api/v1/metric-changes takes this: the Metrics by slug, one kind of change and the fields of that kind (spec 0138). */
+export const ChangeMetrics = z.object({
+  metrics: z.array(z.string().min(1).max(200)).min(1).max(200).describe("The Metrics by slug, at most 200."),
+  change: z.enum(["tags", "archive", "restore", "submitters", "access", "workflow", "period", "numbers", "targets", "allowed", "collecting"]).describe("The kind of change. One call makes one kind."),
+  dry_run: z.boolean().optional().describe("Only answer what would happen; nothing is written."),
+  confirmed: z.array(z.string().min(1).max(200)).max(200).optional().describe("numbers: slugs of Metrics that have values and may still change their unit, format or direction."),
+  mode: z.enum(["add", "remove"]).optional().describe("tags, submitters, access: add or remove; an add never replaces."),
+  names: z.array(z.string().min(1).max(200)).max(10).optional().describe("tags: the Tag words."),
+  person: z.string().min(1).max(64).optional().describe("submitters, access: an id from GET /people."),
+  group: z.number().int().positive().optional().describe("access: a Group's id, instead of person."),
+  role: z.enum(["viewer", "editor"]).optional().describe("access: viewer when left out. An add never lowers what someone has."),
+  ask_now: z.boolean().optional().describe("submitters add: send one message naming every number now; otherwise the next scheduled ask includes them."),
+  workflow: z.number().int().positive().nullable().optional().describe("workflow: one of your own Workflows by id, or null for none."),
+  period: z.enum(["day", "week", "month", "quarter", "year"]).optional().describe("period: how often."),
+  unit: z.string().max(200).optional().describe("numbers."),
+  unit_position: z.string().max(40).optional().describe("numbers."),
+  format: z.string().max(40).optional().describe("numbers: number, currency or percent."),
+  decimals: z.number().int().optional().describe("numbers."),
+  polarity: z.string().max(40).optional().describe("numbers: higher, lower or target."),
+  aggregation: z.string().max(40).optional().describe("numbers: how values combine."),
+  target_min: z.number().nullable().optional().describe("targets: the lower target; null removes it."),
+  target_max: z.number().nullable().optional().describe("targets: the upper target; null removes it."),
+  allowed_min: z.number().nullable().optional().describe("allowed: the lowest value it can hold; null for none."),
+  allowed_max: z.number().nullable().optional().describe("allowed: the highest value it can hold; null for none."),
+  submission_rule: z.string().max(40).optional().describe("collecting: what several values in one period mean."),
+  ask_for_note: z.enum(["always", "off_target_or_unusual", "never"]).optional().describe("collecting."),
+  accepts_future_periods: z.boolean().optional().describe("collecting."),
+}).strict();
+
+/** POST /api/v1/metric-changes answers this. */
+export const MetricsChanged = z.object({
+  dry_run: z.boolean(),
+  changed: z.number().int().nonnegative().describe("Changed, or in a dry run the number that would change."),
+  already: z.number().int().nonnegative(),
+  cannot: z.number().int().nonnegative(),
+  metrics: z.array(z.object({
+    metric: z.string(),
+    name: z.string().nullable().describe("Null for a Metric the key's creator does not see."),
+    outcome: z.enum(["change", "already", "cannot"]),
+    reason: z.string().optional(),
+    needs_confirmation: z.boolean().optional().describe("Dry run: it has values, so it changes only when named in confirmed."),
+    note: z.string().optional(),
+  })),
+  note: z.string().optional().describe("What else to know, such as that nobody was asked."),
+});
+
 /** One of a Metric's Submitters (GLOSSARY: Submitter): id, name and kind, never contact details. */
 const ApiSubmitter = z.object({ id: z.string(), name: z.string(), kind: z.enum(["person", "contact", "feed"]) });
 

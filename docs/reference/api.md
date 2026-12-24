@@ -1529,6 +1529,69 @@ Adds and removes up to 20 Submitters each, as the key's creator, only when they 
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Change many Metrics at once
+
+`POST /metric-changes` · scope `none`
+
+Makes one change to up to 200 Metrics, as the key's creator, under the same rules as changing each one, and answers per Metric: changed, already so, or cannot and why. One that cannot change never stops the others; an add or remove never replaces. `dry_run` answers the same and writes nothing. The key needs the scope of the single change: shares:write for access, metrics:write for archive and restore, metrics:edit for the rest. Handing over an owner, hiding in lists and History Retention stay with a person in Ziffr. There is no Undo call: send the opposite change.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metrics` | array of string, at most 200 characters (at most 200) | yes | The Metrics by slug, at most 200. |
+| `change` | `"tags"`, `"archive"`, `"restore"`, `"submitters"`, `"access"`, `"workflow"`, `"period"`, `"numbers"`, `"targets"`, `"allowed"`, `"collecting"` | yes | The kind of change. One call makes one kind. |
+| `dry_run` | boolean | no | Only answer what would happen; nothing is written. |
+| `confirmed` | array of string, at most 200 characters (at most 200) | no | numbers: slugs of Metrics that have values and may still change their unit, format or direction. |
+| `mode` | `"add"`, `"remove"` | no | tags, submitters, access: add or remove; an add never replaces. |
+| `names` | array of string, at most 200 characters (at most 10) | no | tags: the Tag words. |
+| `person` | string, at most 64 characters | no | submitters, access: an id from GET /people. |
+| `group` | integer | no | access: a Group's id, instead of person. |
+| `role` | `"viewer"`, `"editor"` | no | access: viewer when left out. An add never lowers what someone has. |
+| `ask_now` | boolean | no | submitters add: send one message naming every number now; otherwise the next scheduled ask includes them. |
+| `workflow` | integer or null | no | workflow: one of your own Workflows by id, or null for none. |
+| `period` | `"day"`, `"week"`, `"month"`, `"quarter"`, `"year"` | no | period: how often. |
+| `unit` | string, at most 200 characters | no | numbers. |
+| `unit_position` | string, at most 40 characters | no | numbers. |
+| `format` | string, at most 40 characters | no | numbers: number, currency or percent. |
+| `decimals` | integer | no | numbers. |
+| `polarity` | string, at most 40 characters | no | numbers: higher, lower or target. |
+| `aggregation` | string, at most 40 characters | no | numbers: how values combine. |
+| `target_min` | number or null | no | targets: the lower target; null removes it. |
+| `target_max` | number or null | no | targets: the upper target; null removes it. |
+| `allowed_min` | number or null | no | allowed: the lowest value it can hold; null for none. |
+| `allowed_max` | number or null | no | allowed: the highest value it can hold; null for none. |
+| `submission_rule` | string, at most 40 characters | no | collecting: what several values in one period mean. |
+| `ask_for_note` | `"always"`, `"off_target_or_unusual"`, `"never"` | no | collecting. |
+| `accepts_future_periods` | boolean | no | collecting. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `dry_run` | boolean | yes |  |
+| `changed` | integer | yes | Changed, or in a dry run the number that would change. |
+| `already` | integer | yes |  |
+| `cannot` | integer | yes |  |
+| `metrics` | array of object | yes |  |
+| `metrics[].metric` | string | yes |  |
+| `metrics[].name` | string or null | yes | Null for a Metric the key's creator does not see. |
+| `metrics[].outcome` | `"change"`, `"already"`, `"cannot"` | yes |  |
+| `metrics[].reason` | string | no |  |
+| `metrics[].needs_confirmation` | boolean | no | Dry run: it has values, so it changes only when named in confirmed. |
+| `metrics[].note` | string | no |  |
+| `note` | string | no | What else to know, such as that nobody was asked. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. The key lacks the scope this change needs, or its creator's role may not change Metrics (Guests).
+- 404: `not_found`: nothing here the key's creator may see.
+- 422: A change that does not exist or stays with a person, or fields that cannot be; nothing was written.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## List Feeds
 
 `GET /feeds` · scope `metrics:edit`

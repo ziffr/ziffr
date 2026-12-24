@@ -162,6 +162,8 @@ type SubmitterContext = {
   editable: (m: Metric) => boolean;
   sees: (personId: string, metricId: number) => boolean;
   run?: AskingRun | null;
+  /** "Ask them now" was wanted where Ziffr sends no combined Prompts, so nobody was asked. */
+  noCombined?: boolean;
 };
 /** `token` is the Token an add inserted: Undo takes away only that one. */
 type SubmitterRecord = { mode: "add" | "remove"; person: string; token?: number };
@@ -191,7 +193,11 @@ async function add(actor: Actor, context: SubmitterContext, m: Metric, person: s
       if (!askNow) return false;
       try {
         context.run ??= startAsking(actor.workspaceId, await workspaceToday(actor.workspaceId));
-        if (!context.run || !(await claimFirstPrompt(actor.workspaceId, metricId, submitterId, 1_000_000))) return false;
+        if (!context.run) {
+          context.noCombined = true;
+          return false;
+        }
+        if (!(await claimFirstPrompt(actor.workspaceId, metricId, submitterId, 1_000_000))) return false;
         const step = context.run.step();
         const outcome = await deliverPrompt({ metricId, submitterId, senderId: by, into: step.into, onlyCombined: () => { context.below += 1; }, tellNotSent: (n) => context.notSent.push(n) });
         await step.done(async () => {});
@@ -258,6 +264,7 @@ const submitters: ChangeKind<SubmitterInput, SubmitterContext, SubmitterRecord> 
         text: theirs.map((t) => t.text).join("\n"),
       });
     }
+    if (context.noCombined) return "Nobody was asked now: this Installation does not send one message for several numbers. The next scheduled ask includes them.";
     const n = context.below;
     if (n) return `${n} added up ${n === 1 ? "number of a Hierarchy is" : "numbers of a Hierarchy are"} not asked now; the next scheduled ask includes ${n === 1 ? "it" : "them"}.`;
   },
