@@ -760,6 +760,8 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `metricExtras` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `savedWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `createOperationsWorkspace` (page-data.ts): only the "Set up Ziffr operations" set-up calls it (the button and the server command); no API or MCP makes an Operations Workspace
+- `usageSetUpCards` (usage-set-up.ts): what the Usage page's set-up cards read; a screen with one button, not an API read
 - `pastedValueIds` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pasteMetrics` (paste-values.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `pasteReasons` (paste-values.ts): the Paste values page's Metric picker in the app; a program sends values through a Feed or its own key

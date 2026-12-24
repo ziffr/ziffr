@@ -40,6 +40,7 @@ import { normalizeMetric } from "./metric-row";
 import { tokenValid } from "./tokens";
 import { workingPeriod } from "./workflow-rules";
 import { STARTER_THEME } from "./standard-themes";
+import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { workspaceLook } from "./workspace-look";
 import { publicLook } from "./brand-logo";
 import { assertMayStart, createTrialWorkspace, trialSettingsInEffect, type WorkspaceWrite } from "./trials";
@@ -639,6 +640,34 @@ export async function createWorkspace(personId: string, name: string, organisati
     }
   }
   track({ personId, workspaceId: ws.id as string }, "workspace_created");
+  return ws.id as string;
+}
+
+/** Makes the Installation Admin's own Workspace for Ziffr operations (GLOSSARY: Operations Workspace). It carries the mark
+ * that keeps it out of the Workspace Allowance, set here and nowhere else, so the Installation Admin check is here too and
+ * no caller can leave it out. Never a Trial Workspace: it is the operator's, on an Installation that offers trials as well. */
+export async function createOperationsWorkspace(admin: InstallationActor, title: string): Promise<string> {
+  refuseNewWorkspaceInDemoOnly();
+  refuseNewWorkspaceInShowcaseOnly();
+  await assertInstallationAdmin(admin);
+  const name = String(title ?? "").trim().slice(0, 80);
+  if (!name) throw new Error("Give the workspace a name.");
+  const org = await organisationOfNewWorkspace(admin.personId);
+  if (org) await assertPeopleRoom(org, { personId: admin.personId });
+  const { data: ws, error } = await db().from("workspaces").insert({ name, operations_workspace: true, ...(org ? { organisation_id: org } : {}) }).select("id").single();
+  if (error || !ws) throw new Error("The workspace could not be created.");
+  const joined = await db().from("memberships").insert({ workspace_id: ws.id, user_id: admin.personId, role: "owner" });
+  if (joined.error) {
+    await db().from("workspaces").delete().eq("id", ws.id);
+    throw new Error("The workspace could not be created. Try again.");
+  }
+  try {
+    await ensureWorkspaceKey(ws.id as string);
+  } catch (e) {
+    console.error("The Workspace Key could not be made yet:", (e as Error).message);
+  }
+  await db().from("themes").insert({ ...STARTER_THEME, owner_id: admin.personId, is_default: true, workspace_id: ws.id });
+  track({ personId: admin.personId, workspaceId: ws.id as string }, "workspace_created");
   return ws.id as string;
 }
 

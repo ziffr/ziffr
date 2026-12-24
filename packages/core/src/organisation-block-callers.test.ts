@@ -40,14 +40,13 @@ const IN_CORE = core([
   "automation-setup",
   // Setting up a Workspace an assistant or program has just made acts as its person there: asked first, and nothing is set for a paused one.
   "assistant-workspace",
-  // The server operator's usage set-up acts as the named Installation Admin in their Workspace: a person blocked there is refused.
-  "usage-server-set-up",
 ]);
 const IN_WORKSPACE = [...IN_CORE, "ee/promotion/src/access.ts", "ee/promotion/src/apply.ts", "ee/promotion/src/targets.ts", "ee/promotion/src/undo.ts", "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/automation-setup.ts": "asks the account first, before there is a Workspace (it may have to make one), then personBlockedIn for the Workspace it acts in",
-  "packages/core/src/usage-server-set-up.ts": "asks the account first, before there is a Workspace (it may have to make one), then personBlockedIn for the Workspace it acts in",
+  "packages/core/src/usage-server-set-up.ts": "asks the account first, before there is a Workspace; it acts in one only through setUpOperations, which asks personBlockedIn for it",
+  "packages/core/src/usage-set-up.ts": "setUpOperations asks the account first, before there is a Workspace (it may have to make one), then personBlockedIn for the Workspace it takes",
   "packages/core/src/user-block.ts": "defines both answers; sendingHeldBack asks the account first",
   "packages/core/src/onboarding-reminders.ts": "asks the account-wide answer first, then personBlockedIn for the person's Workspace; a paused account gets no reminder either way",
   "packages/core/src/welcome-mail.ts": "a mail about the account, before any Workspace",
@@ -86,6 +85,7 @@ const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/slack-command.ts": "no Workspace is acted in (workspaceId empty); the Workspace list comes from chatWorkspacesOf, which asks the block",
   "packages/core/src/internal/approval-note.ts": "words the note of a message that is already being sent; the Outbox hold on a blocked recipient comes before it",
   "packages/core/src/webhook-inbound.ts": "a Personal Webhook answering as its person: personalWebhookMayHear (personal-webhook-state) asks the block before anything is read or answered",
+  "packages/core/src/usage-server-set-up.ts": "setUpOperations (usage-set-up) asks personBlockedIn for the Workspace before it says which one it is, and only then is the person acted as there",
   "packages/core/src/usage-digest.ts": "builds a notice for the owner, sent through deliverNotice, which holds a blocked recipient's message in the Outbox",
 };
 

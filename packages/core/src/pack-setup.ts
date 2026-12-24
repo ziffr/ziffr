@@ -12,6 +12,7 @@
 // sending the first requests was chosen. A Derived Metric's formula is checked like any other. A Total is made and
 // added to as by hand, never opened. Everything asked for is checked before anything is made.
 import { db } from "./db";
+import { openRows } from "./sealed-columns";
 import { packWord, track } from "./analytics";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { RevealNeedsConfirm } from "./reveal-consent";
@@ -179,7 +180,7 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
       // A Derived Metric takes no values, so no Source and no Workflow.
       // One that takes values and has no Workflow of this run may join the one ticked of what was set up before.
       sources: e.formula ? [] : planned.sources ?? e.sources, fromCatalogId: e.id, workflowId: planned.workflow ? done.workflows.get(planned.workflow)! : e.formula ? null : b.additions.join,
-    });
+    }, undefined, { installationFigures: b.uncounted === true });
     // The entry's Tags were put on it by createMetric, as this person; a limit leaves words out, never the Metric.
     if (m.tagsLeftOut.length) done.tagsLeftOut.push({ metric: planned.name, tags: m.tagsLeftOut });
     if (m.otherNamesLeftOut.length || m.otherNamesHidden) done.otherNamesLeftOut.push({ metric: planned.name, names: m.otherNamesLeftOut, hidden: m.otherNamesHidden });
@@ -192,6 +193,37 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
     done.metrics.set(planned.plan, one);
     await record.made({ kind: "metric", key: e.pack_key, line: planned.line, id: m.id });
   }
+}
+
+type Reused = { planned: PlannedMetric; archived: boolean }[];
+
+/** For the operations set-up run again (its Feed deleted, or an earlier run stopped part way): each planned Metric that
+ * is already there, marked as holding the Installation's figures, is taken as made, found by its catalog entry, else by
+ * its name; a dashboard of the planned name too. Refused when that would leave more marked Metrics than one set. */
+async function reuseOperations(ws: string, b: Blueprint, done: Progress): Promise<Reused> {
+  const { data: stored, error } = await db().from("metrics").select("id, slug, name, from_catalog_id, archived_at").eq("workspace_id", ws).eq("installation_figures", true).order("id");
+  if (error) throw new Error("The Metrics could not be read.");
+  if (!stored?.length) return [];
+  // Names are sealed in the database; opened to be compared (spec 0028).
+  const marked = await openRows("metrics", ws, stored);
+  const left = new Set(marked);
+  const reused: Reused = [];
+  for (const planned of b.metrics) {
+    const rows = [...left];
+    const found = rows.find((m) => m.from_catalog_id === planned.entry.id) ?? rows.find((m) => String(m.name).toLowerCase() === planned.name.toLowerCase());
+    if (!found) continue;
+    left.delete(found);
+    done.metrics.set(planned.plan, { id: found.id as number, slug: found.slug as string, name: found.name as string, key: planned.entry.pack_key, line: planned.line?.name ?? null, takesValues: !isComputed(planned.entry) });
+    reused.push({ planned, archived: found.archived_at !== null });
+  }
+  if (reused.length < b.metrics.length && marked.length + b.metrics.length - reused.length > b.metrics.length)
+    throw new Refused("Some Metrics of an earlier set-up could not be recognised. Give them their first names back or delete them, then set it up again.");
+  const { data: boards } = await db().from("dashboards").select("id, name").eq("workspace_id", ws).in("name", b.dashboards.map((d) => d.name)).order("id");
+  for (const d of b.dashboards) {
+    const found = boards?.find((x) => x.name === d.name);
+    if (found) done.dashboards.set(d.plan, { id: found.id as number, name: d.name });
+  }
+  return reused;
 }
 
 /** Puts the people and the Feed on the Metrics just made: Submitters, who are asked at once only when sending the
@@ -330,7 +362,7 @@ export type GuidedStep = {
  * `run`, checks everything, the Workspace Limit for the whole set included, makes the Workflows and the first Metrics;
  * each further one, with the `run` the last answered and the same choices, makes the next Metrics; the last makes the
  * dashboards and the ticked Shares. A step that stops ends the Set up and says what was made. */
-export async function setUpStep(actor: Actor, installId: number, input: PackSetupInput, run: SetupRun | null = null, size = SETUP_STEP_METRICS, guided: GuidedStep | null = null): Promise<PackSetupStep> {
+export async function setUpStep(actor: Actor, installId: number, input: PackSetupInput, run: SetupRun | null = null, size = SETUP_STEP_METRICS, guided: GuidedStep | null = null, uncounted = false): Promise<PackSetupStep> {
   assertSetsUp(actor);
   const p = await installedForSetup(actor, Number(installId));
   const mark = itemHash(input);
@@ -340,11 +372,15 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   // dashboards, Shares and the Send Snapshot step. All of it was checked; only what changed meanwhile can still refuse.
   const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, widgetsKept: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   let b: Blueprint;
+  let reused: Reused = [];
   try {
-    b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null);
+    b = await buildSetup(actor, p, input, resumed ? { record: resumed.record.id, metrics: resumed.made.filter((x) => x.kind === "metric").length } : undefined, guided !== null, uncounted);
+    b.uncounted = uncounted;
     // Taken up first, so a step that is refused still says what was made.
     if (resumed) await takeUp(actor, b, resumed.made, done);
     if (b.problems.length) throw new Error(b.problems[0]);
+    // A repeated operations set-up takes up what an earlier one made: there is never a second uncounted set.
+    if (uncounted) reused = await reuseOperations(actor.workspaceId, b, done);
     if (!resumed) record = await startSetupRecord(actor, p.install, b.lines, b.fills, mark);
     await guided?.record.layOut(b.lines, b.fills, guided.heldFor);
     // A guided set-up that stopped may not have made every Workflow.
@@ -353,7 +389,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     // Made before a guided set-up stopped, without all their people.
     const unstaffed = b.metrics.filter((m) => guided?.record.unstaffed.has(done.metrics.get(m.plan)?.id ?? 0));
     await makeMetrics(actor, b, todo, record!, done);
-    const staffing = [...unstaffed, ...todo];
+    const staffing = [...unstaffed, ...todo, ...reused.filter((r) => !r.archived).map((r) => r.planned)];
     // A guided set-up sends nothing, whatever the input says.
     await addPeople(actor, staffing, b.feed, !guided && input?.askNow === true, record!, done);
     await guided?.record.staffed(staffing.map((m) => done.metrics.get(m.plan)!.id));
@@ -365,6 +401,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     await guided?.after(b, done.metrics);
     await record!.finish(done.messages);
   } catch (e) {
+    for (const r of reused) done.metrics.delete(r.planned.plan);
     // Nothing made leaves no record; else it is ended, and what was made stays. A guided set-up's stays open, and its
     // caller lets go of it.
     const nothing = !resumed && !done.metrics.size && !done.workflows.size && !done.dashboards.size;
@@ -387,10 +424,11 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
 /** Sets up from one of the Workspace's installed Packs (Owners and Admins) in one go: the picked entries as Metrics, a
  * Derived Metric after its inputs, which are made too; the Workflows (made first, so the Metrics take them) and the
  * dashboards with their Slots filled; the people of each Position written into the ordinary places, and the Shares
- * ticked, no others. Everything is checked before anything is made, the Workspace Limit included. A record keeps what
+ * ticked, no others. Everything is checked before anything is made, the Workspace Limit included (`uncounted` is the
+ * operations set-up's own, never from a browser or a program: its Metrics count towards no limit). A record keeps what
  * was made. Audited with counts, and each thing as any other. */
-export async function setUpFromPack(actor: Actor, installId: number, input: PackSetupInput): Promise<PackSetupResult> {
-  const step = await setUpStep(actor, installId, input, null, Number.POSITIVE_INFINITY);
+export async function setUpFromPack(actor: Actor, installId: number, input: PackSetupInput, uncounted = false): Promise<PackSetupResult> {
+  const step = await setUpStep(actor, installId, input, null, Number.POSITIVE_INFINITY, null, uncounted);
   if (!step.done) throw new Error("Setting up stopped on something unexpected.");
   return step.result;
 }
