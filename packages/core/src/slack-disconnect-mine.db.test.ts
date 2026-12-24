@@ -89,7 +89,8 @@ describe("Disconnect my Slack account", () => {
     await expect(unlinkSlack({ ...s.act, viaKey: true, viaKeyName: "k" } as typeof s.act)).rejects.toBeInstanceOf(Forbidden);
     const { data: w } = await db().from("workspaces").select("organisation_id").eq("id", s.w.id).single();
     await db().from("slack_account_links").insert({ organisation_id: w!.organisation_id, person_id: s.ann, team_id: "TOTHER1", slack_user_id: "UOTHER1", matched_by: "code" }).throwOnError();
-    await db().from("slack_account_links").insert({ organisation_id: w!.organisation_id, person_id: s.ann, team_id: s.bot.teamId, slack_user_id: "UANNACC", matched_by: "code" }).throwOnError();
+    // Linking already wrote the account link of this team.
+    expect((await db().from("slack_account_links").select("team_id").eq("person_id", s.ann)).data).toHaveLength(2);
     await unlinkSlack(s.act);
     expect((await db().from("slack_account_links").select("team_id").eq("person_id", s.ann)).data).toEqual([{ team_id: "TOTHER1" }]);
   });

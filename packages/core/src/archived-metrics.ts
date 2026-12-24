@@ -52,12 +52,18 @@ export async function archiveMetric(actor: Actor, metricId: number, origin: { ac
     .eq("id", m.id).eq("workspace_id", actor.workspaceId).is("archived_at", null).select("id");
   if (error) throw new Error("The Metric could not be archived.");
   if (!data?.length) return { archived: false };
+  await afterArchived(actor, m, origin);
+  return { archived: true };
+}
+
+/** What follows once a Metric is archived, for whoever wrote it. The caller checked the right to archive it and called
+ * `stopWaiting` before the write. */
+export async function afterArchived(actor: Actor, m: { id: number; name: string }, origin: { accessKeyId?: number } = {}): Promise<void> {
   await holdQueuedPrompts(actor.workspaceId, m.id);
   // What was asked about it is closed too, so no task lingers in another system (spec 0034): each tells the Webhooks once.
   await closeActions(actor.workspaceId, { metricId: m.id, statuses: ["open", "answered"] }, { type: "system" }, "metric_archived");
   await recordVersion("metric", m.id, actor.personId, { message: "Archived", always: true });
   await audit(actor, { kind: "metric.archived", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null });
-  return { archived: true };
 }
 
 /** Archives several Metrics, each as `archiveMetric` does. One refused (gone, hidden, not the actor's to archive)
@@ -130,19 +136,28 @@ export async function restoreMetric(actor: Actor, metricId: number, origin: { ac
   await refuseSeededOne(actor, "metrics", m.id);
   if (!m.archived_at) return { restored: false };
   if ((await cellsOfRemovedNumbers(actor.workspaceId, [m.id])).size) throw new RestoreRefused(REMOVED_NUMBER_CELL);
-  // Bringing it back counts again: the trigger checks the Workspace Limit against the default in effect.
-  await syncDefaultLimit();
-  // The Organisation's granted limits are resolved again first: one that ended must not refuse what is allowed now (spec 0087 D9).
-  await refreshMetricLimitsOfWorkspace(actor.workspaceId);
+  await beforeRestore(actor.workspaceId);
   const { data, error } = await db().from("metrics").update({ archived_at: null, archived_by: null })
     .eq("id", m.id).eq("workspace_id", actor.workspaceId).not("archived_at", "is", null).select("id");
   const reached = await limitReachedFrom(error, actor.workspaceId);
   if (reached) throw reached;
   if (error) throw new RestoreRefused(restoreRefusal(error.code));
   if (!data?.length) return { restored: false };
+  await afterRestored(actor, m, origin);
+  return { restored: true };
+}
+
+/** Before a Metric is brought back: it counts again, and the database checks the Workspace Limit against what is in effect. */
+export async function beforeRestore(ws: string): Promise<void> {
+  await syncDefaultLimit();
+  // The Organisation's granted limits are resolved again first: one that ended must not refuse what is allowed now (spec 0087 D9).
+  await refreshMetricLimitsOfWorkspace(ws);
+}
+
+/** What follows once a Metric is brought back, for whoever wrote it. */
+export async function afterRestored(actor: Actor, m: { id: number; name: string }, origin: { accessKeyId?: number } = {}): Promise<void> {
   await recordVersion("metric", m.id, actor.personId, { message: "Brought back from the archive", always: true });
   await audit(actor, { kind: "metric.restored", object: { type: "metric", id: m.id, name: m.name }, accessKeyId: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null });
-  return { restored: true };
 }
 
 /** Why bringing a Metric back was refused, in words of Ziffr's own: the database's stay in the server log. */

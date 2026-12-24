@@ -757,8 +757,12 @@ A label on a Workspace that says what it is for in its Organisation's chain of s
 _Avoid_: Environment, tier, instance
 
 **Promotion**:
-Moving what changed in the set-up of one Workspace (Metric Descriptions, Workflows, dashboards, decks, templates, Themes) into another Workspace of the same Organisation, after a preview. It never moves values, people, secrets or anything that sends. Not a **Move**, which goes between Installations.
+Moving what changed in the set-up of one Workspace (Metric Descriptions, Workflows, dashboards, decks, templates, Themes) into another Workspace of the same Organisation, after a preview. It never moves values, people, secrets or anything that sends. Not a **Move**, which goes between Installations. Each one is recorded in both Workspaces, and the Owner of the Workspace it went into may undo any of the last 20; values stay.
 _Avoid_: Deployment, release, sync, transport, publish
+
+**Pair** (promotion):
+Two parts, one in each of two Workspaces, that a person has confirmed are the same one (they then share a **Lineage id**). A preview proposes pairs by kind and name; nothing is paired on the name alone, and a pair can be undone.
+_Avoid_: Mapping, link, match
 
 **Hold what goes out**:
 A Workspace setting that keeps everything the Workspace would send out from being sent, so that it can be tried without reaching anyone.
@@ -1433,6 +1437,15 @@ _Avoid_: Notification, outbox item, message
 **Inbox**:
 The page of a Practice Workspace where everything it would have sent the person arrives, email and chat apart (spec 0129). The person answers an email from within it, or writes to Ziffr in the chat, and what Ziffr says back comes into the same place. Nothing in it leaves Ziffr, and only the person the Practice Workspace was made for sees it. Not the Outbox (every Delivery of any Workspace, as sent), and not Home.
 _Avoid_: Mailbox
+**Held Sending**:
+A Workspace setting, on screen **Hold what goes out**, that an Owner turns on while building or testing (suggested for the Stages Build and Test, spec 0136). While on, messages reach only the Testers, and nothing else leaves the Workspace: no Webhook, export to storage, Release or chat Round-up is sent, no View Link, Offer or invitation can be made, and those made before serve nothing until it is turned off. Turning it off names what would be sent; nothing held is sent afterwards. Its Metrics do not count toward the Metric limit, up to the size of the plan.
+_Avoid_: Sandbox mode, test mode, mute
+**Tester**:
+A Member an Owner picks to keep receiving messages while the Workspace holds what goes out.
+**Made-up Value**:
+A value Ziffr invents for a past period that has none, in a Workspace that holds what goes out, so things can be tried. It is marked as made up and can be removed again; once someone changes it, it is a value like any other.
+_Avoid_: Fake data, dummy value
+
 **Outbox**:
 Every Delivery, newest first, with what it said and where it went. An email, Slack, Teams, Telegram or WhatsApp one also shows whether it was really sent, is waiting or failed; the other Connections only record it.
 _Avoid_: Sent items, log

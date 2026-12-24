@@ -88,6 +88,10 @@
               "pattern": "^[a-z][a-z0-9-]{0,39}$",
               "description": "The team's default Font Set, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets."
             },
+            "holdSending": {
+              "type": "boolean",
+              "description": "The Workspace holds what goes out. An import turns the hold on again, with no testers."
+            },
             "stage": {
               "enum": [
                 "build",
