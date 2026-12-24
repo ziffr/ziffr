@@ -203,6 +203,7 @@ export const MCP_WRITE_TOOLS_NOT_IN_CHAT: Readonly<Record<string, WriteException
   prepare_deck_mail: never("reaches_people", reachesPeople),
   send_prepared_deck_mail: never("reaches_people", reachesPeople),
   run_workflow: never("reaches_people", "Never in chat: a Workflow run can message people as the person."),
+  propose_promotion: never("access_or_settings", "Never in chat: a Promotion changes another Workspace; a person applies it on screen."),
   propose_share: never("access_or_settings", "Never in chat: sharing leaves Ziffr's access rules by design; the Share Proposal confirmed in the app is the one way."),
   revoke_view_link: never("access_or_settings", settings),
   delete_workflow: never("destructive", deletes),

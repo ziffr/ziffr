@@ -201,4 +201,8 @@ describe("what a Showcase visit never opens", () => {
     expect(blocked("/showcase/partner/anything")).toBe(true);
     expect(blocked("/showcase")).toBe(false);
   });
+
+  it("includes Promotions, which writes into another Workspace", () => {
+    expect(SHOWCASE_BLOCKED.some((r) => r.test("/settings/promotions"))).toBe(true);
+  });
 });

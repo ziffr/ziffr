@@ -15,6 +15,8 @@ import * as analysesRun from "@/app/api/v1/analyses/run/route";
 import * as headsUps from "@/app/api/v1/heads-ups/route";
 import * as takeaways from "@/app/api/v1/metrics/[slug]/takeaways/route";
 import * as metricFlow from "@/app/api/v1/metrics/[slug]/flow/route";
+import * as promotions from "@/app/api/v1/promotions/route";
+import * as promotionPreview from "@/app/api/v1/promotions/preview/route";
 import * as shareProposals from "@/app/api/v1/share-proposals/route";
 import * as assistantInvite from "@/app/api/v1/assistant/proposals/invitation/route";
 import * as assistantFigures from "@/app/api/v1/assistant/proposals/figures/route";
@@ -94,6 +96,8 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["heads-ups", headsUps],
   ["metrics/[slug]/takeaways", takeaways],
   ["metrics/[slug]/flow", metricFlow],
+  ["promotions", promotions],
+  ["promotions/preview", promotionPreview],
   ["share-proposals", shareProposals],
   ["assistant/proposals/invitation", assistantInvite],
   ["assistant/proposals/figures", assistantFigures],

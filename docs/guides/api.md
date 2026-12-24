@@ -292,6 +292,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `shares:confirm` | Share after my yes | assistants only | no |
 | `figures:send` | Send figures after my yes | assistants only | no |
 | `addresses:new` | Send to new addresses after my yes | assistants only | no |
+| `promotions:propose` | Prepare Promotions | keys and assistants | yes |
 <!-- /generated:scopes -->
 
 ## Refusal codes
@@ -304,7 +305,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF001` | slack match by address stopped |
 | `ZF0O1` | A Workspace never moves to another Organisation. |
 | `ZF403` | A Snapshot keeps its period and who took it.; A Snapshot's numbers never change.; A deleted Snapshot stays deleted.; The Audit Log is add-only.; The Installation's audit is add-only. |
-| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A Metric uses the Workflow now. Try again.; A row changed meanwhile.; A value arrived meanwhile. Try again.; That Promotion is already undone.; The period changed meanwhile.; The period's raw records changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This Workspace changed since the preview.; This person is the last Installation Admin. Add another Installation Admin first. |
+| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A Metric uses the Workflow now. Try again.; A row changed meanwhile.; A value arrived meanwhile. Try again.; It is in use now. Try again.; That Promotion is already undone.; The period changed meanwhile.; The period's raw records changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This Workspace changed since the preview.; This person is the last Installation Admin. Add another Installation Admin first. |
 | `ZF429` | metrics_per_day |
 | `ZF430` | metrics_per_trial |
 | `ZF431` | access_keys_per_trial |
