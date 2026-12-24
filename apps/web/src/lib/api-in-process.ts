@@ -16,6 +16,10 @@ import * as headsUps from "@/app/api/v1/heads-ups/route";
 import * as takeaways from "@/app/api/v1/metrics/[slug]/takeaways/route";
 import * as metricFlow from "@/app/api/v1/metrics/[slug]/flow/route";
 import * as shareProposals from "@/app/api/v1/share-proposals/route";
+import * as assistantInvite from "@/app/api/v1/assistant/proposals/invitation/route";
+import * as assistantConfirm from "@/app/api/v1/assistant/confirm/route";
+import * as assistantUndo from "@/app/api/v1/assistant/undo/route";
+import * as assistantInvitations from "@/app/api/v1/assistant/invitations/route";
 import * as dashboards from "@/app/api/v1/dashboards/route";
 import * as dashboard from "@/app/api/v1/dashboards/[id]/route";
 import * as decks from "@/app/api/v1/decks/route";
@@ -89,6 +93,10 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["metrics/[slug]/takeaways", takeaways],
   ["metrics/[slug]/flow", metricFlow],
   ["share-proposals", shareProposals],
+  ["assistant/proposals/invitation", assistantInvite],
+  ["assistant/confirm", assistantConfirm],
+  ["assistant/undo", assistantUndo],
+  ["assistant/invitations", assistantInvitations],
   ["dashboards", dashboards],
   ["dashboards/from-template", fromTemplate],
   ["dashboards/[id]", dashboard],

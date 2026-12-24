@@ -36,6 +36,10 @@ const REVIEW: [string, string, number, number, number][] = [
   ["valuesPerWorkspaceLinks", "ZIFFR_LIMIT_VALUES_PER_WORKSPACE_LINKS_PER_DAY", 300, 300_000, 3_000],
   ["valuesPerFormLink", "ZIFFR_LIMIT_VALUES_PER_FORM_LINK_PER_DAY", 20, 100_000, 300],
   ["formValuesPerPerson", "ZIFFR_LIMIT_FORM_VALUES_PER_PERSON_PER_MINUTE", 10, 600, 30],
+  // What assistants may do after a spoken yes (spec 0134, section 9): the maker's numbers are the most, an Operator may only lower them.
+  ["assistantInvitationsPerPerson", "ZIFFR_LIMIT_ASSISTANT_INVITATIONS_PER_PERSON_PER_DAY", 1, 5, 5],
+  ["assistantSharesPerPerson", "ZIFFR_LIMIT_ASSISTANT_SHARES_PER_PERSON_PER_DAY", 1, 20, 20],
+  ["assistantAddressesPerPerson", "ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY", 1, 5, 5],
 ];
 
 describe("the sending limits", () => {

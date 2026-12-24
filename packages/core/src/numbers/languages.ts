@@ -58,6 +58,12 @@ export type HandWords = {
     closings: string[];
     /** The line a mail app adds ("sent from my …"); "…" stands for the device's name. */
     sentFrom: string[];
+    /** Words right before a telephone extension ("ext."): the number after them is no value. */
+    extension: string[];
+    /** Words that lead into a duration ("in 2 weeks"): with a time unit after the number, it is no value. */
+    delay: string[];
+    /** The time units such a duration is written in. */
+    timeUnits: string[];
     /** Words that leave a number open (an approximation, a doubt, hearsay, a plan): it is asked back, never recorded. */
     hedge: string[];
     /** Politeness that may stand beside a value and says nothing about it ("sorry for the delay"). */

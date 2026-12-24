@@ -56,7 +56,7 @@ For many cells at once, open **Hierarchies** and choose **Send values from a fil
 
 1. Choose **Download a file to fill in**. It lists the cells you are named to send values for under **Who submits**, with the period that last ended. You can also write your own file (CSV or a workbook) with the columns **Item**, **Number**, **Period** and **Value**, one row per cell.
 2. Fill in **Value** and choose the file. Rows without a value are left out.
-3. Read the preview. Each row says what it would do, or why not: the item or number is not known, the item takes no such number, you are not named to send it, the period is locked or not a period.
+3. Read the preview. Each row says what it would do, or why not: the item or number is not known, the item takes no such number, you are not named to send it, the period is locked or not a period. A number you sent yourself, on the web form or by pasting, that the period already holds is **Unchanged** and is not written again (where a new value replaces the old one).
 4. Choose **Record**. Approval, locked periods and notes work as they do for any value.
 
 Only Submitters send values, Owners and Admins included: to upload for a cell, first add yourself, for many items at once, as described in [Name Submitters for many items](#name-submitters-for-many-items) (or under **Who submits** on a single cell). An item you may not see is answered like an item that does not exist. A file holds up to 2,000 rows and 256 KB.
@@ -108,7 +108,11 @@ While figures are still missing, press the count, such as **231 of 250**. The li
 
 ## Read it from a program or an assistant
 
-An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr over MCP does the same with `list_hierarchies` and `get_hierarchy_item`. Ask Ziffr has the same two lookups, in the chat apps and in the Practice Inbox, on a Workspace where it answers open questions ([Ask Ziffr in chat](04-connecting.md#ask-ziffr-in-chat)). Ask, for example, "how is DACH doing this month?" or "what is below Sales in March?". You get one line per item with the added-up figure and how many are in, the item's own figure, its Target and the gap, with the same numbers as on the Hierarchy page. A sum that is not complete says so. It answers from your access only: what you may not see is not named and not counted into what you are told.
+An Access Key with `metrics:read` reads a Hierarchy, its items and their sums, with the access of the person who made the key: see [the API guide](../guides/api.md#hierarchies). An AI assistant connected to Ziffr over MCP does the same with `list_hierarchies` and `get_hierarchy_item`. Ask Ziffr has the same two lookups, in the chat apps and in the Practice Inbox, on a Workspace where it answers open questions ([Ask Ziffr in chat](04-connecting.md#ask-ziffr-in-chat)). Ask, for example, "how is DACH doing this month?" or "what is below Sales in March?". You get one line per item with the added-up figure and how many are in, the item's own figure, its Target and the gap, with the same numbers as on the Hierarchy page. A sum that is not complete says so. You can also ask who has not delivered, how an item changed against the period before and which item directly below has the highest figure. Ziffr writes those lines and does the comparing itself. Who is asked for a missing figure is written into your answer only, and the model is not told. A change is given only where both periods have a complete figure.
+
+With Memory on, you can ask a follow-up such as "and which country is the biggest there?". What is remembered of such an answer is only your question and which items, number and period it was about, not its words, figures or the names of who is asked. If your access to one of those items is taken away, that part of the conversation is no longer used.
+
+It answers from your access only: what you may not see is not named and not counted into what you are told.
 
 ## Ask a lead for their number
 

@@ -199,6 +199,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setUpStep` (pack-setup.ts): Packs
 - `duplicateWorkflow` (workflows.ts): a convenience of the Workflow editor; a program reads the Workflow and saves a new one
 - `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow
+- `cleanConfig` (workflows.ts): the check of a Workflow's steps that a Promotion shares with saving one; not an operation of its own
 - `roomFor` (pack-setup-install.ts): Packs
 - `roomNow` (pack-setup-install.ts): Packs
 - `setUpFromPack` (pack-setup.ts): Packs
@@ -630,6 +631,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setAnswerLanguages` (workspace-settings.ts): Workspace settings
 - `setAttainmentMethod` (workspace-settings.ts): Workspace settings
 - `setWorkspaceStage` (workspace-settings.ts): Workspace settings, set by an Owner only; a key never says which Stage a Workspace is (spec 0136)
+- `holdSettings` (held-sending-settings.ts): what the Workspace settings page shows of the hold, for an Owner only; it lists the Members who may be chosen as testers (spec 0136)
+- `setHoldWhatGoesOut` (held-sending-settings.ts): Workspace settings, set by an Owner only; a key must not be able to start sending again (spec 0136)
+- `setTesters` (held-sending-settings.ts): Workspace settings, set by an Owner only; it decides who receives messages while sending is held (spec 0136)
+- `removeMadeUpValues` (held-sending-settings.ts): Workspace settings, done by an Owner only, next to the hold (spec 0136)
 - `setQuickAdd` (workspace-settings.ts): Workspace settings
 - `setAssistantsActAfterYes` (workspace-settings.ts): Workspace settings, set by a person only; not shown until spec 0134 ticket 4
 - `setAcceptsOffers` (accepts-offers.ts): Workspace settings, Owner only, not switched on yet (spec 0088)
@@ -817,6 +822,8 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `afterArchived` (archived-metrics.ts): what follows an archiving written elsewhere (a Promotion); the API archives through `archiveMetric`
+- `afterRestored` (archived-metrics.ts): the same for a Metric brought back; the API uses `restoreMetric`
 - `auditMany` (audit-log.ts): writes the Audit Log lines of one change made to many things at once; only the core calls it
 - `auditSubmitters` (metrics.ts): writes the Audit Log lines of Submitters added or removed; only the core calls it
 - `installationHealth` (installation-health.ts): the Installation panel's Health tab, and the job `jobs/replies` reads the Mailbox's state on its schedule; no program calls it
@@ -931,8 +938,13 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `removeModelKey` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setModelKeyEnabled` (model-key.ts): the Model Key of Ask Ziffr (spec 0119, ticket 9); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
 - `setChatWrites` (model-key.ts): the Chat writes switch of Ask Ziffr (spec 0123, ticket 6); only an Owner or Admin signed in on the settings screen sets it, an Access Key is refused, so no route reaches it
-- `proposeChange` (assistant-proposals.ts): prepares one change an assistant confirms later (spec 0134, ticket 2); the kinds of change and the tools that call it come with later tickets, so no route reaches it yet
-- `confirmAssistantProposal` (assistant-proposals.ts): runs a prepared change once, from its one-time id (spec 0134, ticket 2); the confirm tool comes with a later ticket, so no route reaches it yet
+- `proposeChange` (assistant-proposals.ts): prepares one change an assistant confirms later (spec 0134); the API reaches it through the route of each kind of change
+- `undoAssistantAction` (assistant-held.ts): the person's Stop or Undo under Connected assistants; no key may use it
+- `thisWasNotMe` (assistant-held.ts): the person's "This was not me"; no key may use it
+- `assistantActions` (assistant-held.ts): the list of what the person's assistants did, for Connected assistants; no key may read it
+- `asNow` (assistant-proposals.ts): rereads a key's row before a proposal is made or confirmed; a step inside the routes' operations, not one of its own
+- `assertMayInvite` (invitations.ts): the checks of an invitation, shared by the app's screen and the assistant's proposal
+- `inviteWithShares` (invitations.ts): runs a confirmed invitation; a key reaches it only through propose and confirm
 - `chatWritesRefusal` (model-key.ts): the check that stops a Chat Proposal from being confirmed (spec 0123, ticket 6); the chat apps reach it through the confirm step, not an API route
 - `openModelKeyForLoop` (model-key.ts): opens the sealed Model Key for one question of Ask Ziffr in a chat app (spec 0119, ticket 11); the key is never returned to a person, so no route reaches it
 - `noteModelKeyOutcome` (model-key.ts): notes in our own words that the provider refused the key or had no credit (spec 0119, ticket 11); only the model loop of a chat question calls it, so no route reaches it

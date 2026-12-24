@@ -3,6 +3,7 @@
 // Anyone with it sees what it shows, so every fetch checks again that the link stands and its person still belongs to
 // the Workspace, and builds the Schedule as that person, with what they may see now. It ends when they leave (a
 // trigger on memberships), when they or an Owner or Admin revoke it, and with the Workspace.
+import { holdsBack } from "./held-sending";
 import { createHash, randomBytes } from "node:crypto";
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
 import { audit } from "./audit-log";
@@ -113,6 +114,8 @@ export async function fetchCalendar(secret: unknown, origin: string, now = new D
   if (await personBlockedIn(link.person_id, link.workspace_id)) return { status: "not_found" };
   // An ended trial shows nothing more, as its keys do not work either.
   if ((ws.trial_ends_at && new Date(String(ws.trial_ends_at)) <= now) || ws.closed_by_admin_at) return { status: "not_found" };
+  // A held Workspace serves only the links its testers made for themselves (spec 0136).
+  if (await holdsBack(link.workspace_id, "calendar_link", { recipientId: link.person_id })) return { status: "not_found" };
   if (!link.allowed) return { status: "rate_limited" };
   const actor: Actor = { personId: link.person_id, workspaceId: link.workspace_id, role: member.role as WorkspaceRoleName };
   const { timeZone, entries } = await calendarEntries(actor, now);

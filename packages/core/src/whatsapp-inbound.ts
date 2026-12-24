@@ -17,6 +17,7 @@ import { openCredentials, whatsAppPreviewOn, type WhatsAppCredentials } from "./
 import { organisationOfWorkspace, workspacesUsingWhatsApp } from "./whatsapp-organisation";
 import { chatWorkspacesOf, currentChatWorkspace, switchChatWorkspace, whatsappKeyOf } from "./chat-current-workspace";
 import { chooseWorkspaceHint, chosenChatWorkspace } from "./chat-workspace-command";
+import { mayAnswer } from "./practice";
 
 /** The most a webhook body may hold. */
 export const WHATSAPP_BODY_BYTES = 3 * 1024 * 1024;
@@ -149,6 +150,7 @@ async function stranger(workspaceId: string, m: Msg, text: string): Promise<void
   const routed = routeWords("whatsapp", text, false);
   if (!(routed.step === 4 || (routed.step === 2 && ["help", "greeting", "round_up", "my_week", "waiting", "undo"].includes(routed.command)))) return;
   const mark = await whatsAppMarkOf(workspaceId, m.waId);
+  if (!(await mayAnswer(workspaceId, "whatsapp", mark))) return;
   await sendWhatsAppAnswer(workspaceId, { waId: m.waId, mark, lastInboundAt: m.at }, `I do not know you yet. Link your account first: ${String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "")}/connectors`, [], 1, true);
 }
 
@@ -184,7 +186,7 @@ async function handleMany(holder: string, reach: string[], m: Msg): Promise<void
   const org = await organisationOfWorkspace(holder);
   const place = { app: "whatsapp" as const, teamKey: org ? whatsappKeyOf(org.id) : undefined, workspaceIds: mine.map((l) => l.ws) };
   const actor = { personId, workspaceId: mine[0].ws, role: "member" as const };
-  const answer = async (ws: string, words: string) => { const link = await whatsAppLinkOf(ws, personId); if (link) await sendWhatsAppText(ws, link, words.slice(0, 1500)); };
+  const answer = async (ws: string, words: string) => { const link = await whatsAppLinkOf(ws, personId); if (link && (await mayAnswer(ws, "whatsapp", link.mark))) await sendWhatsAppText(ws, link, words.slice(0, 1500)); };
   const menu = MENU.exec(text);
   if (menu) {
     const list = await chatWorkspacesOf(actor, place);

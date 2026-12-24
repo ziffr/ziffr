@@ -20,6 +20,7 @@ const CALCULATES = ["packages/core/src/series.ts"];
  * file cannot stay on this list after the guard is gone (a mere mention of "rating" proves nothing). */
 const REFUSES_RATINGS: { file: string; guard: string; why: string }[] = [
   { file: "ee/hierarchies/src/where-used.ts", guard: "isNotApplicable(value)", why: "\"Not applicable\" is shown as no figure; nothing is calculated over several values" },
+  { file: "ee/promotion/src/made-up-values.ts", guard: 'm.kind !== "rating"', why: "canMakeUp(): no value is made up for a Rating; the read only asks which periods already have one" },
   { file: "ee/hierarchies/src/table.ts", guard: "isNotApplicable(recorded)", why: "\"Not applicable\" is no figure and judges no gap; nothing is calculated over several values" },
   { file: "packages/core/src/heads-ups.ts", guard: 'm.kind !== "rating"', why: "inUse(): a Rating is no Heads-up input" },
   { file: "packages/core/src/metrics.ts", guard: "ratingChangeRefusal(", why: "a Rating's description, range and formula rules" },
@@ -47,12 +48,14 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/api-metric-workflow.ts", // only asks whether a period already has a value; calculates nothing
   "packages/core/src/practice-involve.ts", // only asks whether this period already has a value; calculates nothing
   "packages/core/src/practice-copy.ts", // keeps a value as recorded in a copied Value Note's "said of", Not applicable (-1) too, as the demo's seed does
+  "ee/promotion/src/apply.ts", "ee/promotion/src/undo.ts", // only ask whether a Metric holds values, so it is not deleted or given another period; calculate nothing
   "ee/release-lists/src/release-lists.ts", "ee/release-lists/src/release-reminders.ts",
   "packages/core/src/access-keys.ts", "packages/core/src/api-submissions.ts", "packages/core/src/api.ts", "packages/core/src/approval-digest.ts", "packages/core/src/asked-periods.ts",
   "packages/core/src/calculated-stop.ts", "packages/core/src/chat-answers.ts", // shows one figure, a Rating as its Step label (shownValue); the rest of its reads are a value_recordings row and an observation's source
    "packages/core/src/calculated-values.ts", "packages/core/src/combined-form.ts", "packages/core/src/condensed-values.ts", "packages/core/src/dashboards.ts",
   "packages/core/src/demo-role-packs.ts", "packages/core/src/feed-state.ts", "packages/core/src/feeds.ts", "packages/core/src/fill-in-check.ts", "packages/core/src/first-metric-loop.ts",
   "packages/core/src/first-steps-providers.ts", "packages/core/src/first-steps-value.ts", "packages/core/src/fiscal-year.ts", "packages/core/src/held-value-notes.ts", "packages/core/src/held-approvals.ts", // compares a held value with the stored one (currentValue), a Rating never holds
+  "packages/core/src/held-sending-settings.ts", // only counts and removes made-up rows; reads no value
   "packages/core/src/home-key-numbers.ts",
   "packages/core/src/internal/delivery-send.ts", "packages/core/src/invite-gate.ts", "packages/core/src/late-values.ts", "packages/core/src/metric-delete.ts", "packages/core/src/metric-flow-gather.ts", "packages/core/src/metric-values-export.ts",
   "packages/core/src/note-question.ts", "packages/core/src/operations-figures.ts", "packages/core/src/observation-details.ts", "packages/core/src/owned-data-download.ts", "packages/core/src/pack-after-invite.ts", "packages/core/src/pack-waiting.ts",
