@@ -25,7 +25,7 @@ async function setup(rule = "overwrite") {
   await w.share(m.id, ann);
   return { w, m, owner, ann, actor: w.actor(ann, "member") as Actor };
 }
-async function shown(actor: Actor, msg: string, kind: "record_values" | "undo_value", args: unknown, before: unknown = { items: [] }) {
+async function shown(actor: Actor, msg: string, kind: "record_values" | "undo_value" | "change_metrics", args: unknown, before: unknown = { items: [] }) {
   const made = await createChatProposal(actor, { app: "slack", conversationId: "D1", sourceMessageId: `s-${msg}`, kind, args, before, values: 1 } as never);
   if (!made.ok) throw new Error(made.words);
   expect(await openChatProposal(actor, made.id, msg)).toBe(true);
@@ -297,5 +297,39 @@ describe("the executor of Chat Proposals", () => {
     expect((await valuesOf(m.id)).map((v) => Number(v.value))).toEqual([11]);
     expect((await row(uid)).state).toBe("confirmed");
     expect(await writesOf(w, ann)).toBe(before);
+  });
+});
+
+describe("the executor of a change to many Metrics (spec 0138)", () => {
+  const archive = (slug: string) => ({ change: "archive", metrics: [slug] });
+  const archived = async (id: string) => !!((await db().from("metrics").select("archived_at").eq("id", id).single()).data as { archived_at: string | null }).archived_at;
+
+  it("applies the change once after the yes, and nothing before it", async () => {
+    const { m, w, owner } = await setup();
+    const actor = w.actor(owner, "owner") as Actor;
+    const id = await shown(actor, "c1", "change_metrics", archive(m.slug), { change: [m.slug] });
+    expect(await archived(m.id)).toBe(false);
+    const a = await confirmChatProposal(actor, id, press("c1"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(true);
+    expect(await archived(m.id)).toBe(true);
+    expect((await row(id)).state).toBe("confirmed");
+  });
+
+  it("does nothing when what would change differs from what was shown", async () => {
+    const { m, w, owner } = await setup();
+    const actor = w.actor(owner, "owner") as Actor;
+    const id = await shown(actor, "c2", "change_metrics", archive(m.slug), { change: [m.slug] });
+    await w.patchMetric(m.id, { archived_at: new Date().toISOString() });
+    const a = await confirmChatProposal(actor, id, press("c2"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(false);
+    expect((await row(id)).state).toBe("refused");
+  });
+
+  it("changes nothing for a person who may not change the Metric", async () => {
+    const { m, actor } = await setup();
+    const id = await shown(actor, "c3", "change_metrics", archive(m.slug), { change: [m.slug] });
+    const a = await confirmChatProposal(actor, id, press("c3"), { executor, chatWritesOn: allow });
+    expect(a.ran).toBe(false);
+    expect(await archived(m.id)).toBe(false);
   });
 });

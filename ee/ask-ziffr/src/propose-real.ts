@@ -3,7 +3,9 @@
 // functions that make the proposal as the asker. The switch `chat_writes` is read by the core's `chatProposalRefusal`; where it is off no
 // proposal is made. Visibility: only Metrics the asker sends values to are offered; what stands there is read as the asker (chat-proposal-state.ts).
 import type { Actor } from "@ziffr/core/actor";
+import { changeMetricsWithKey } from "@ziffr/core/api-metric-changes";
 import { candidatesOf } from "@ziffr/core/capture";
+import { chatChangeTargets } from "@ziffr/core/chat-change-targets";
 import { chatPeriodsNamed, chatRecordState, chatUndoTarget, workspaceNameWhenSeveral } from "@ziffr/core/chat-proposal-state";
 import { chatProposalRefusal, createChatProposal, defaultQuickAddOn } from "@ziffr/core/chat-proposals";
 import { yearStartOf } from "@ziffr/core/fiscal-year";
@@ -52,5 +54,7 @@ export const realProposeEnv: ProposeEnv = {
   periodsNamed: (actor, metric, message) => chatPeriodsNamed(actor, metric.slug, message),
   recordState: (actor, metric, start) => chatRecordState(actor, metric.slug, start),
   undoTarget: (actor, metric, start) => chatUndoTarget(actor, metric.slug, start),
+  targets: (actor) => chatChangeTargets(actor),
+  plan: (actor, input) => changeMetricsWithKey(actor, { ...input, dry_run: true }),
   create: (actor: Actor, input) => createChatProposal(actor, input),
 };

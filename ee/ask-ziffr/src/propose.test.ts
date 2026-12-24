@@ -21,6 +21,8 @@ function env(over: Partial<ProposeEnv> = {}) {
     periodsNamed: async () => [],
     recordState: async () => ({ ok: true, addsUp: false, waits: false, before: { kind: "empty" }, mayReadBefore: false, seen: { seen: "empty" } }),
     undoTarget: async (_a, _m, start) => ({ recording: 77, period: start ?? "2026-12-01", label: "December 2026" }),
+    targets: async () => ({ people: [{ id: "p2", name: "Anna Berg" }, { id: "p3", name: "Ben Ode" }], groups: [{ id: 4, name: "Finance" }], workflows: [{ id: 9, name: "Monthly close" }] }),
+    plan: async (_a, input) => ({ dry_run: true, changed: input.metrics.length, already: 0, cannot: 0, metrics: input.metrics.map((s) => ({ metric: s, name: s === "revenue" ? "Revenue" : "Churn", outcome: "change" as const })) }),
     create: async (_a, input) => { made.push(input); return { ok: true, id: "prop-1" }; },
     ...over,
   };
@@ -247,4 +249,32 @@ describe("the period of a value comes from the person's message", () => {
 it("knows no other tool", async () => {
   const { e } = env();
   expect((await run(e, "x", "delete_metric", {})).kind).toBe("retry");
+});
+
+describe("propose_change_metrics", () => {
+  const both = ["revenue", "churn"];
+  it("lists every Metric and keeps the person's id in the arguments", async () => {
+    const { e, made } = env();
+    const out = await run(e, "add Anna as Submitter to revenue and churn", "propose_change_metrics", { change: "submitters", mode: "add", person: "Anna", metrics: both });
+    expect(out.kind).toBe("proposal");
+    if (out.kind !== "proposal") return;
+    expect(out.summary.text).toContain("Add Anna Berg as Submitter?");
+    expect(out.summary.text).toContain("- Revenue");
+    expect(out.summary.text).toContain("- Churn");
+    expect(made[0]).toMatchObject({ kind: "change_metrics", args: { change: "submitters", person: "p2", metrics: both }, before: { change: both } });
+  });
+  it.each([
+    ["a person the message does not name", { change: "access", mode: "add", person: "Ben Ode", metrics: both }],
+    ["a Tag the message does not name", { change: "tags", mode: "add", names: ["secret"], metrics: both }],
+  ])("asks instead of proposing for %s", async (_n, input) => {
+    const { e, made } = env();
+    expect((await run(e, "give Anna access", "propose_change_metrics", input)).kind).toBe("ask");
+    expect(made).toHaveLength(0);
+  });
+  it("makes nothing when nothing would change, and says why", async () => {
+    const { e, made } = env({ plan: async () => ({ dry_run: true, changed: 0, already: 0, cannot: 1, metrics: [{ metric: "revenue", name: null, outcome: "cannot", reason: "Not found, or you may not change it." }] }) });
+    const out = await run(e, "archive revenue", "propose_change_metrics", { change: "archive", metrics: ["revenue"] });
+    expect(out).toMatchObject({ kind: "ask", words: expect.stringContaining("Nothing would change.") });
+    expect(made).toHaveLength(0);
+  });
 });

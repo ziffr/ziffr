@@ -29,8 +29,15 @@ function withChatPeriod(schema: Record<string, unknown>): Record<string, unknown
   return { ...schema, properties: { ...props, ...(items ? { values: items } : {}), ...("period" in props ? { period: CHAT_PERIOD } : {}) } };
 }
 
-/** The `propose_` tools (spec 0123, ticket 7), generated from the SDK's shared write definitions: the first release only (record values, undo a value). The loop adds them to the model's list only for a question that can be proposed from (a chat message to tie it to, and the proposing code); they change nothing themselves. */
-export const PROPOSE_DEFS: ChatTool[] = proposeTools().map((t): ChatTool => ({ name: t.name, description: t.description, input_schema: withChatPeriod(t.input_schema) }));
+/** Whom a change to many names, in chat: the person's own words, which Ziffr resolves (the model never gets a list of people, spec 0119). */
+const CHAT_NAME = (what: string) => ({ type: "string", minLength: 1, maxLength: 100, description: `${what}, in the user's own words. Ziffr finds it.` });
+function chatChangeSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  const { confirmed: _confirmed, ...props } = schema.properties as Record<string, unknown>;
+  return { ...schema, properties: { ...props, person: CHAT_NAME("For submitters and access: the person's name, or \"me\""), group: CHAT_NAME("For access: a Group's name, instead of person"), workflow: { anyOf: [CHAT_NAME("For workflow: the name of one of the user's own Workflows"), { type: "null" }] } } };
+}
+
+/** The `propose_` tools (spec 0123, ticket 7; spec 0138), generated from the SDK's shared write definitions: record values, undo a value, change many Metrics. The loop adds them to the model's list only for a question that can be proposed from (a chat message to tie it to, and the proposing code); they change nothing themselves. */
+export const PROPOSE_DEFS: ChatTool[] = proposeTools().map((t): ChatTool => ({ name: t.name, description: t.description, input_schema: t.name === "propose_change_metrics" ? chatChangeSchema(t.input_schema) : withChatPeriod(t.input_schema) }));
 /** The names of the `propose_` tools. */
 export const PROPOSE_TOOLS: ReadonlySet<string> = new Set(PROPOSE_DEFS.map((t) => t.name));
 

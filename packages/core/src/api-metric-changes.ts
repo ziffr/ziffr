@@ -147,7 +147,7 @@ async function assignWorkflow(creator: Actor, plan: BulkPreviewRow[], target: nu
 }
 
 /** Changes many Metrics the same way for a key, or with `dry_run` says what would happen (the app's "What happens"). */
-export async function changeMetricsWithKey(actor: Actor | KeyActor, input: MetricChangesInput): Promise<ApiMetricChanges> {
+export async function changeMetricsWithKey(actor: Actor | KeyActor, input: MetricChangesInput, note?: string): Promise<ApiMetricChanges> {
   const p = (input ?? {}) as unknown as Record<string, unknown>;
   const kind = kindFor(p.change);
   assertScope(actor, PROGRAM_CHANGE_SCOPES[kind]);
@@ -182,7 +182,7 @@ export async function changeMetricsWithKey(actor: Actor | KeyActor, input: Metri
   const dryRun = p.dry_run === true;
   const done = dryRun || !ids.length ? null : await auditedAsActor(actor, async () => {
     const keyName = actor.key ? ((await db().from("access_keys").select("name").eq("id", actor.key.id).maybeSingle()).data?.name as string | undefined) : undefined;
-    return withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
+    return withVersionNote(note ?? (keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API"), async () => {
       // A Workflow is written here, only while the Metric still has the one just checked.
       if (kind === "workflow") return assignWorkflow(creator, plan, target, has);
       const result = await applyChange(creator, kind, ids, changeInput, from);

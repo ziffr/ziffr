@@ -65,6 +65,8 @@ function proposeEnvOf(w: AskWrites, made: NewChatProposal[]): ProposeEnv {
       return v === undefined ? { ok: true, addsUp: false, waits: false, before: { kind: "empty" }, mayReadBefore: true, seen: { seen: "empty" } } : { ok: true, addsUp: false, waits: false, before: { kind: "value", value: v }, mayReadBefore: true, seen: { seen: "value", value: v } };
     },
     undoTarget: async (_a, _m, start) => ({ recording: 77, period: start ?? "2026-11-01", label: label(start ?? "2026-11-01") }),
+    targets: async () => ({ people: [], groups: [], workflows: [] }),
+    plan: async () => ({ dry_run: true, changed: 0, already: 0, cannot: 0, metrics: [] }),
     create: async (_a, input) => { made.push(input); return { ok: true, id: `prop-${made.length}` }; },
   };
 }

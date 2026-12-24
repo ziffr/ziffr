@@ -1,5 +1,6 @@
 // The executor of Chat Proposals (GLOSSARY: Chat Proposal, Undo; spec 0123, ticket 3): what a claimed proposal DOES when its person pressed Yes.
-// It records values (up to 10) and undoes one, as the confirming person, through the SAME core functions the MCP Server reaches through the
+// It records values (up to 10), undoes one, and changes many Metrics (spec 0138, through `changeMetricsWithKey`, which checks
+// rights again), as the confirming person, through the SAME core functions the MCP Server reaches through the
 // API routes (`submitObservations` of /api/v1/observations, `undoObservation` of .../observations/undo, with the room check of the daily
 // limit), so every permission, Submission Rule, Value Note rule, Approval, lock, demo guard and Organisation Block applies unchanged: this
 // file holds no rule of its own about values. What a chat has no Access Key for, `once` (the Idempotency-Key), is the proposal's own progress
@@ -11,6 +12,7 @@
 import { Forbidden, Refused, type Actor } from "./actor";
 import { assertRoomForValues, resumedResults, submitObservations, undoObservation, type ApiItemResult, type ApiValueItem } from "./api-submissions";
 import { listObservations } from "./api";
+import { changeMetricsWithKey, type MetricChangesInput } from "./api-metric-changes";
 import { db } from "./db";
 import { escapeForChannel, type SummaryLanguage } from "./chat-proposal-summary";
 import { MAX_PROPOSAL_VALUES } from "./chat-proposal-check";
@@ -30,6 +32,11 @@ export type RecordArgs = { items: { metric: string; value: number; period?: stri
  * value recording the person was shown (set by the proposer from the database, never parsed from a message): the database refuses the undo
  * when a newer value has arrived since. */
 export type UndoArgs = { metric: string; period: string; recording: number };
+/** The typed arguments of a proposal to change many Metrics (spec 0138): exactly what `changeMetricsWithKey` takes, with ids Ziffr resolved. */
+export type ChangeArgs = Omit<MetricChangesInput, "dry_run">;
+/** What the summary showed of such a change: the slugs it said would change. */
+export type ChangeBefore = { change: string[] };
+
 /** What the summary showed for one value, as the asker may read it: `seen` "unknown" for an add-up Metric, whose total a Submitter never sees. */
 export type SeenItem = { metric: string; period?: string | null; seen: "empty" | "value" | "exists" | "unknown"; value?: number };
 /** The state before, stored with a proposal (the summary's own facts, sealed). */
@@ -48,6 +55,11 @@ const isRecordArgs = (a: unknown): a is RecordArgs => {
 const isUndoArgs = (a: unknown): a is UndoArgs => {
   const u = a as UndoArgs | null;
   return typeof u?.metric === "string" && SLUG.test(u.metric) && typeof u.period === "string" && /^\d{4}-\d{2}-\d{2}$/.test(u.period) && Number.isSafeInteger(u.recording) && u.recording >= 1;
+};
+
+const isChangeArgs = (a: unknown): a is ChangeArgs => {
+  const c = a as ChangeArgs | null;
+  return typeof c?.change === "string" && Array.isArray(c.metrics) && c.metrics.length >= 1 && c.metrics.every((m) => typeof m === "string" && SLUG.test(m));
 };
 
 /** The compact record of one item a run took, kept in chat_proposal_progress: slug, status and period, never a value or the core's words. */
@@ -79,6 +91,7 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
   
   /** Why a change is no longer what the person was shown, in words that tell only what they may read; null where it still holds. */
   async function stale(actor: Actor, args: unknown, before: unknown, skip = 0): Promise<string | null> {
+    if (isChangeArgs(args)) return skip ? null : staleChange(actor, args, (before as ChangeBefore | null)?.change ?? []);
     const seen = (before as SeenBefore | null)?.items ?? [];
     const entries: { metric: string; period?: string | null; seen?: SeenItem }[] = isRecordArgs(args)
       ? args.items.map((i, at) => ({ metric: i.metric, period: i.period, seen: seen[at] }))
@@ -115,6 +128,42 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
       }
     }
     return null;
+  }
+
+  /** A change to many holds while the same Metrics would still change; anything else (a right lost, a Metric changed) is stale. */
+  async function staleChange(actor: Actor, args: ChangeArgs, shown: string[]): Promise<string | null> {
+    const changed = say(l, "That changed in the meantime, so I did nothing. Ask me again.", "Das hat sich inzwischen geändert, deshalb habe ich nichts getan. Frag mich bitte noch einmal.");
+    try {
+      const now = (await changeMetricsWithKey(actor, { ...args, dry_run: true })).metrics.filter((m) => m.outcome === "change" && !m.needs_confirmation).map((m) => m.metric);
+      return now.length === shown.length && now.every((s) => shown.includes(s)) ? null : changed;
+    } catch (e) {
+      if (e instanceof Refused || e instanceof Forbidden) return changed;
+      throw e;
+    }
+  }
+
+  async function changeMany(actor: Actor, args: ChangeArgs, proposalId: string, started: ChatRunHandle): Promise<Ran> {
+    // A run that took over never changes a second time (a Submitter may already have been sent the message).
+    const earlier = started.done[0];
+    if (earlier) return { sentence: say(l, "I could not confirm whether all of it was changed. Please check in Ziffr.", "Ich konnte nicht bestätigen, ob alles geändert wurde. Bitte sieh in Ziffr nach."), result: { unsure: 1 }, outcome: "done" };
+    const { data: mine } = await db().rpc("chat_proposal_progress_alive", { p_id: proposalId, p_owner: started.owner, p_index: 0 });
+    if (!mine) throw new LostChatRun();
+    let done: Awaited<ReturnType<typeof changeMetricsWithKey>>;
+    try {
+      done = await changeMetricsWithKey(actor, args, "Changed through Ask Ziffr");
+    } catch (e) {
+      // Refused before anything was written: the core's own words.
+      if (!(e instanceof Refused || e instanceof Forbidden)) throw e;
+      await recordTaken(proposalId, started.owner, 0, { metric: args.metrics[0], status: "refused", code: "rule" });
+      return { sentence: say(l, `Nothing was changed. ${escapeForChannel(e.message, app, 300)}`, `Es wurde nichts geändert. ${escapeForChannel(e.message, app, 300)}`), result: { refused: args.metrics.length }, outcome: "refused" };
+    }
+    await recordTaken(proposalId, started.owner, 0, done.changed ? { metric: args.metrics[0], status: "recorded" } : { metric: args.metrics[0], status: "refused", code: "rule" });
+    const lines = [say(l, `Changed: ${done.changed}.`, `Geändert: ${done.changed}.`)];
+    if (done.already) lines.push(say(l, `Already so: ${done.already}.`, `Schon so: ${done.already}.`));
+    const not = done.metrics.filter((m) => m.outcome === "cannot");
+    if (not.length) lines.push(say(l, `Not changed: ${not.length}.`, `Nicht geändert: ${not.length}.`), ...not.slice(0, 10).map((m) => `- ${m.name === null ? say(l, "One that was not found", "Eine nicht gefundene") : nameOf(m.name)}: ${escapeForChannel(m.reason ?? "", app, 160)}`));
+    if (done.note) lines.push(escapeForChannel(done.note, app, 200));
+    return { sentence: lines.join("\n"), result: { recorded: done.changed, already: done.already, refused: done.cannot }, outcome: done.changed ? "done" : "refused" };
   }
 
   async function recordValues(actor: Actor, args: RecordArgs, proposalId: string, started: ChatRunHandle): Promise<Ran> {
@@ -211,6 +260,7 @@ export function chatProposalExecutor(opts: { app: ChatProposalApp; language: Sum
     async run(actor, args, proposalId, handle) {
       if (isRecordArgs(args)) return recordValues(actor, args, proposalId, handle);
       if (isUndoArgs(args)) return undo(actor, args, proposalId, handle);
+      if (isChangeArgs(args)) return changeMany(actor, args, proposalId, handle);
       return { sentence: CANNOT, result: { refused: 1 }, outcome: "refused" };
     },
   };

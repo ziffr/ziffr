@@ -1,4 +1,5 @@
-// The `propose_*` tools of Ask Ziffr in chat (GLOSSARY: Chat Proposal, Ask Ziffr; spec 0123, "The design" steps 1 to 3 and ticket 7).
+// The `propose_*` tools of Ask Ziffr in chat (GLOSSARY: Chat Proposal, Ask Ziffr; spec 0123, "The design" steps 1 to 3 and ticket 7;
+// spec 0138: a change to many Metrics, where the summary lists every Metric and any person, Group, Workflow or Tag must be named in the message).
 // A call by the model changes nothing: it makes at most one Chat Proposal for the person to confirm. Everything the model gives is
 // untrusted: shapes and sizes are checked here; the Metric is resolved by Ziffr from the Metrics the ASKER may write; the numbers must
 // come from ONE token of this turn's message of the person (`checkProposedNumbers`), an undo must name its Metric in that message
@@ -9,7 +10,10 @@
 import type { Actor } from "@ziffr/core/actor";
 import { isPeriodWord } from "@ziffr/core/period-words";
 import { checkNamedTarget, checkProposedNumbers, foldText, MAX_PROPOSAL_VALUES, type NumberCheckResult } from "@ziffr/core/chat-proposal-check";
-import { summariseRecord, summariseUndo, type ProposalSummary, type RecordSummaryItem, type SummaryChannel, type SummaryLanguage } from "@ziffr/core/chat-proposal-summary";
+import { Forbidden, Refused } from "@ziffr/core/actor";
+import type { ApiMetricChanges, MetricChangesInput } from "@ziffr/core/api-metric-changes";
+import type { ChatChangeTargets } from "@ziffr/core/chat-change-targets";
+import { escapeForChannel, summariseChanges, summariseRecord, summariseUndo, type BulkChangeWords, type ProposalSummary, type RecordSummaryItem, type SummaryChannel, type SummaryLanguage } from "@ziffr/core/chat-proposal-summary";
 import type { ChatRecordState } from "@ziffr/core/chat-proposal-state";
 import type { ChatProposalApp, NewChatProposal } from "@ziffr/core/chat-proposals";
 import type { ValueUnit } from "@ziffr/core/format";
@@ -40,6 +44,10 @@ export type ProposeEnv = {
   recordState(actor: Actor, metric: WritableMetric, start: string): Promise<ChatRecordState>;
   /** The recording an undo would take back, as the asker may undo it now (the latest period when `start` is null), or null where there is none. */
   undoTarget(actor: Actor, metric: WritableMetric, start: string | null): Promise<{ recording: number; period: string; label: string } | null>;
+  /** The people, Groups and own Workflows a change to many may name (never given to the model). */
+  targets(actor: Actor): Promise<ChatChangeTargets>;
+  /** What a change to many Metrics would do ("What happens"): always a dry run, so it writes nothing. */
+  plan(actor: Actor, input: MetricChangesInput): Promise<ApiMetricChanges>;
   /** Makes the proposal through the core, as the asker (caps count there). */
   create(actor: Actor, input: NewChatProposal): Promise<{ ok: true; id: string } | { ok: false; words: string }>;
 };
@@ -119,6 +127,7 @@ function resolve(writable: readonly WritableMetric[], slug: string | null, words
 export async function propose(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, language: SummaryLanguage, name: string, input: unknown): Promise<ProposeOutcome> {
   const off = await env.chatWrites(actor);
   if (off) return { kind: "ask", words: off };
+  if (name === "propose_change_metrics") return proposeChanges(env, actor, source, message, language, input);
   const [writable, ctx] = await Promise.all([env.writable(actor, source.app, { anySource: name === "propose_undo_value" }), env.context(actor)]);
   const channel: SummaryChannel = source.app;
   const summaryCtx = { language, channel, style: ctx.style, writable: writable.map((m) => ({ key: m.slug, name: m.name })), workspaceName: ctx.workspaceName };
@@ -206,6 +215,87 @@ async function proposeUndo(env: ProposeEnv, actor: Actor, source: ProposalSource
   const args = { metric: m.slug, period: target.period, recording: target.recording };
   const summary = summariseUndo({ metricKey: m.slug, metricName: m.name, periodLabel: target.label, unit: m.unit, current: { kind: "unknown" }, mayReadCurrent: false }, summaryCtx);
   const made = await env.create(actor, { app: source.app, conversationId: source.conversationId, sourceMessageId: source.messageId, kind: "undo_value", args, before: { items: [{ metric: m.slug, period: target.period, seen: "unknown" }] }, values: 1 });
+  if (!made.ok) return { kind: "ask", words: made.words };
+  return { kind: "proposal", proposalId: made.id, summary, result: PROPOSAL_PREPARED };
+}
+
+const CHANGE_FIELDS = ["mode", "names", "role", "ask_now", "period", "unit", "format", "polarity", "target_min", "target_max", "allowed_min", "allowed_max", "submission_rule", "ask_for_note", "accepts_future_periods"] as const;
+const ME = new Set(["me", "myself", "mich", "mir", "ich"]);
+const inMessage = (message: string, words: string) => foldText(message).includes(foldText(words));
+
+/** The one of `list` the typed words stand for: the whole name, else (people) the only first name; else null. */
+function named<T extends { name: string }>(list: readonly T[], words: string, firstNames = false): T | null {
+  const want = foldText(words);
+  const whole = list.filter((x) => foldText(x.name) === want);
+  if (whole.length === 1) return whole[0];
+  if (whole.length || !firstNames) return null;
+  const first = list.filter((x) => foldText(x.name.split(" ")[0] ?? "") === want);
+  return first.length === 1 ? first[0] : null;
+}
+
+/** `propose_change_metrics` (spec 0138): the same "What happens" list as the app, made by a dry run; nothing is written here. */
+async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSource, message: string, l: SummaryLanguage, input: unknown): Promise<ProposeOutcome> {
+  if (!isRecord(input) || typeof input.change !== "string" || !Array.isArray(input.metrics) || input.metrics.length < 1 || input.metrics.length > 200
+    || !input.metrics.every((s) => typeof s === "string" && SLUG.test(s))) return { kind: "retry", result: BAD_INPUT };
+  const args: Record<string, unknown> = { change: input.change, metrics: [...new Set(input.metrics as string[])] };
+  for (const f of CHANGE_FIELDS) if (input[f] !== undefined) args[f] = input[f];
+  const words: BulkChangeWords = {
+    change: input.change, mode: args.mode === "remove" ? "remove" : "add", role: args.role === "editor" ? "editor" : "viewer", askNow: args.ask_now === true,
+    period: args.period as string | undefined, unit: args.unit as string | undefined, format: args.format as string | undefined, polarity: args.polarity as string | undefined,
+    targetMin: args.target_min as number | null | undefined, targetMax: args.target_max as number | null | undefined, allowedMin: args.allowed_min as number | null | undefined, allowedMax: args.allowed_max as number | null | undefined,
+    submissionRule: args.submission_rule as string | undefined, askForNote: args.ask_for_note as string | undefined, acceptsFuture: args.accepts_future_periods as boolean | undefined,
+  };
+  // A Tag, person, Group or Workflow is taken only when the person typed it in THIS message: nothing a tool result says can choose one.
+  if (input.change === "tags") {
+    if (!Array.isArray(args.names) || !args.names.every((n) => typeof n === "string" && n.length <= 100)) return { kind: "retry", result: BAD_INPUT };
+    if (!(args.names as string[]).every((n) => inMessage(message, n))) return { kind: "ask", words: say(l, "Which Tag?", "Welches Tag?") };
+    words.names = args.names as string[];
+  }
+  if (input.change === "submitters" || input.change === "access" || input.change === "workflow") {
+    const off = input.change === "workflow" && input.workflow === null;
+    const key = input.change === "workflow" ? "workflow" : input.change === "access" && input.group !== undefined ? "group" : "person";
+    const ask = key === "workflow" ? say(l, "Which of your Workflows?", "Welcher deiner Workflows?") : key === "group" ? say(l, "Which Group?", "Welche Gruppe?") : say(l, "Which person?", "Welche Person?");
+    if (off) {
+      args.workflow = null;
+      words.workflow = null;
+    } else {
+      const typed = input[key];
+      if (typeof typed !== "string" || !typed.trim() || typed.length > 100 || !inMessage(message, typed)) return { kind: "ask", words: ask };
+      const targets = await env.targets(actor);
+      if (key === "person") {
+        const p = ME.has(foldText(typed)) ? targets.people.find((x) => x.id === actor.personId) ?? null : named(targets.people, typed, true);
+        if (!p) return { kind: "ask", words: ask };
+        args.person = p.id;
+        words.person = p.name;
+      } else {
+        const hit = named(key === "group" ? targets.groups : targets.workflows, typed);
+        if (!hit) return { kind: "ask", words: ask };
+        args[key] = hit.id;
+        words[key] = hit.name;
+      }
+    }
+  }
+  let plan: ApiMetricChanges;
+  let confirmed: string[];
+  try {
+    plan = await env.plan(actor, { ...(args as unknown as MetricChangesInput), dry_run: true });
+    // Metrics with values change only when confirmed: the summary marks them, so the person's yes covers them.
+    confirmed = plan.metrics.filter((m) => m.needs_confirmation).map((m) => m.metric);
+    if (confirmed.length) plan = await env.plan(actor, { ...(args as unknown as MetricChangesInput), confirmed, dry_run: true });
+  } catch (e) {
+    // The core's own words: what is not allowed, or what input is missing.
+    if (e instanceof Refused || e instanceof Forbidden) return { kind: "ask", words: escapeForChannel(e.message, source.app, 300) };
+    throw e;
+  }
+  const ctx = await env.context(actor);
+  const rows = plan.metrics.map((m) => ({ key: m.metric, name: m.name, outcome: m.outcome, reason: m.reason, note: m.note, hasValues: confirmed.includes(m.metric) }));
+  const summary = summariseChanges(words, rows, { language: l, channel: source.app, style: ctx.style, writable: rows.flatMap((r) => (r.name === null ? [] : [{ key: r.key, name: r.name }])), workspaceName: ctx.workspaceName });
+  const change = rows.filter((r) => r.outcome === "change").map((r) => r.key);
+  if (!change.length) {
+    const why = [...new Set(rows.flatMap((r) => (r.outcome === "cannot" && r.reason ? [r.reason] : [])))].slice(0, 3).map((r) => escapeForChannel(r, source.app, 160));
+    return { kind: "ask", words: [say(l, "Nothing would change.", "Es würde sich nichts ändern."), ...why].join(" ") };
+  }
+  const made = await env.create(actor, { app: source.app, conversationId: source.conversationId, sourceMessageId: source.messageId, kind: "change_metrics", args: { ...args, ...(confirmed.length ? { confirmed } : {}) }, before: { change }, values: 1 });
   if (!made.ok) return { kind: "ask", words: made.words };
   return { kind: "proposal", proposalId: made.id, summary, result: PROPOSAL_PREPARED };
 }

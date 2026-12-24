@@ -23,8 +23,8 @@ import { assertNotMadeUp } from "./made-up-person";
 export const CHAT_PROPOSAL_APPS = ["slack", "telegram", "teams", "whatsapp"] as const;
 /** One of the chat apps. */
 export type ChatProposalApp = (typeof CHAT_PROPOSAL_APPS)[number];
-/** What a Chat Proposal can do (spec 0123: recording values, and undoing one). */
-export const CHAT_PROPOSAL_KINDS = ["record_values", "undo_value"] as const;
+/** What a Chat Proposal can do (spec 0123: recording values and undoing one; spec 0138: changing many Metrics). */
+export const CHAT_PROPOSAL_KINDS = ["record_values", "undo_value", "change_metrics"] as const;
 /** One of the kinds of change. */
 export type ChatProposalKind = (typeof CHAT_PROPOSAL_KINDS)[number];
 
@@ -75,7 +75,7 @@ export const defaultQuickAddOn: ChatProposalGuards = async (actor) => {
 export async function chatProposalRefusal(actor: Actor, deps: { chatWritesOn?: ChatProposalGuards; extraGuard?: ChatProposalGuards } = {}): Promise<string | null> {
   if (!(await isMemberOf(actor.personId, actor.workspaceId))) return "You are not a member of this Workspace.";
   if (await personBlockedIn(actor.personId, actor.workspaceId)) return "You can't do that in this Workspace right now.";
-  if (await trialEnded(actor.workspaceId)) return "This Workspace's trial has ended, so nothing can be recorded.";
+  if (await trialEnded(actor.workspaceId)) return "This Workspace's trial has ended, so nothing can be changed.";
   if (!(await askZiffrInstallationOn())) return "Ask Ziffr is switched off.";
   const off = await (deps.chatWritesOn ?? defaultChatWritesOn)(actor);
   if (off) return off;
@@ -84,12 +84,12 @@ export async function chatProposalRefusal(actor: Actor, deps: { chatWritesOn?: C
 
 const SAID = {
   none: "I can't find that. Ask me again.",
-  expired: "That took too long, so I did not record it. Ask me again.",
+  expired: "That took too long, so I did not do it. Ask me again.",
   replaced: "That was replaced by a newer question.",
   done: "That was already done.",
   busy: "That is being done right now.",
-  failed: "That did not work. Nothing was recorded twice; check and ask again.",
-  stale: "That changed in the meantime, so I did not record it. Ask me again.",
+  failed: "That did not work. Nothing was done twice; check and ask again.",
+  stale: "That changed in the meantime, so I did nothing. Ask me again.",
 } as const;
 
 const isApp = (v: unknown): v is ChatProposalApp => typeof v === "string" && (CHAT_PROPOSAL_APPS as readonly string[]).includes(v);
@@ -191,7 +191,7 @@ export async function declineChatProposal(actor: Actor, id: string, press: ChatP
   const r = data as Claim;
   if (r.outcome === "declined") {
     await audit(actor, { kind: "ask_ziffr.proposal_declined", object: { type: "person", id: actor.personId }, details: { change: r.kind ?? "" } });
-    return { sentence: "Okay, I did not record it.", ran: false, ignored: false };
+    return { sentence: "Okay, I did not do it.", ran: false, ignored: false };
   }
   if (r.ended_now) await audit(actor, { kind: "ask_ziffr.proposal_expired", object: { type: "person", id: actor.personId }, details: { change: r.kind ?? "" } });
   return { sentence: sentenceFor(r.outcome), ran: false, ignored: r.outcome === "none" };
