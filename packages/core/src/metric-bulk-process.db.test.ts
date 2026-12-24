@@ -93,6 +93,29 @@ describe("changing how many Metrics are processed", () => {
     await expect(applyChange(t.as, "collecting", [t.a], {})).rejects.toThrow("Set at least one");
   });
 
+  it("reads, overwrites and undoes an Average Metric, and reads Ratings' refusal", async () => {
+    const t = await team();
+    const how = async (metric: number) => (await db().from("metrics").select("submission_rule, in_period_aggregation").eq("id", metric).single()).data!;
+    await updateMetricDetails(t.as, t.a, { submissionRule: "average" });
+    await updateMetricDetails(t.as, t.b, { submissionRule: "overwrite" });
+    expect(await describeSelection(t.as, "collecting", [t.a, t.b])).toMatchObject({ submissionRule: "mixed" });
+
+    const input = { submissionRule: "overwrite" };
+    expect((await previewChange(t.as, "collecting", [t.a, t.b], input)).map((r) => r.outcome)).toEqual(["change", "already"]);
+    const done = await applyChange(t.as, "collecting", [t.a, t.b], input);
+    expect(done).toMatchObject({ changed: 1, already: 1 });
+    expect(await how(t.a)).toEqual({ submission_rule: "overwrite", in_period_aggregation: "last" });
+    expect(await undoChange(t.as, done.batch)).toMatchObject({ changed: 1 });
+    expect(await how(t.a)).toEqual({ submission_rule: "overwrite", in_period_aggregation: "average" });
+  });
+
+  it("notices a change of the period choice that leaves the Submission Rule as it was", async () => {
+    const t = await team();
+    const stale = (await db().from("metrics").select("*").eq("id", t.a).single()).data as Metric;
+    await updateMetricDetails(t.as, t.a, { submissionRule: "max" });
+    await expect(PROCESS_KINDS.collecting.apply(t.as, null, stale, { submissionRule: "reject" })).rejects.toThrow("changed since");
+  });
+
   it("does not overwrite a change made between its read and its write", async () => {
     const t = await team();
     const stale = (await db().from("metrics").select("*").eq("id", t.a).single()).data as unknown as Metric;

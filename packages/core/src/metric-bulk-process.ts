@@ -7,9 +7,10 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { hasRunningTotals } from "./lock-wait";
 import type { ChangeKind, ChangePlan } from "./metric-bulk-kinds";
+import { choiceOf, PERIOD_CHOICES } from "./metric-choices";
 import { updateMetricDetails, type MetricDetails } from "./metrics";
 import { PERIODS } from "./periods";
-import type { Metric, Period, SubmissionRule } from "./types";
+import type { Metric, Period, PeriodChoice } from "./types";
 import { setMetricWorkflow, WorkflowRefused } from "./workflows";
 
 /** A value the chosen Metrics share, or "mixed" where they differ. */
@@ -111,7 +112,7 @@ type FieldRecord = { before: Fields; after: Fields };
 
 const READ: { [K in keyof Fields]-?: (m: Metric) => Fields[K] } = {
   period: (m) => m.period,
-  submissionRule: (m) => m.submission_rule,
+  submissionRule: (m) => choiceOf(m),
   askNote: (m) => m.ask_note,
   acceptsFuture: (m) => m.accepts_future === true,
 };
@@ -178,15 +179,13 @@ const period = fields(
   (metrics) => ({ period: shared(metrics.map((m) => m.period)) }),
 );
 
-const RULES: readonly SubmissionRule[] = ["overwrite", "reject", "add", "keep_both"];
-
 const collecting = fields(
   (input) => {
     const i = (input ?? {}) as { submissionRule?: unknown; askNote?: unknown; acceptsFuture?: unknown };
     const out: Fields = {};
     if (i.submissionRule !== undefined) {
-      if (!RULES.includes(i.submissionRule as SubmissionRule)) throw new Refused("Pick how a period's value is made.");
-      out.submissionRule = i.submissionRule as SubmissionRule;
+      if (!PERIOD_CHOICES.includes(i.submissionRule as PeriodChoice)) throw new Refused("Pick how a period's value is made.");
+      out.submissionRule = i.submissionRule as PeriodChoice;
     }
     if (i.askNote !== undefined) {
       if (!isAskNote(i.askNote)) throw new Refused(`${ASK_NOTE_SETTING} takes ${ASK_NOTE.join(", ")}.`);
@@ -202,7 +201,7 @@ const collecting = fields(
   (m) => (calculated(m) ? "A calculated Metric takes no values, so there is nothing to collect." : null),
   (metrics) => {
     const taking = metrics.filter((m) => !calculated(m));
-    return { submissionRule: shared(taking.map((m) => m.submission_rule)), askNote: shared(taking.map((m) => m.ask_note)), acceptsFuture: shared(taking.map((m) => m.accepts_future === true)) };
+    return { submissionRule: shared(taking.map(choiceOf)), askNote: shared(taking.map((m) => m.ask_note)), acceptsFuture: shared(taking.map((m) => m.accepts_future === true)) };
   },
 );
 

@@ -752,8 +752,12 @@ async function stillHolds(ws: string, metricId: number, from: MetricDetails): Pr
   for (const field of Object.keys(from) as (keyof MetricDetails)[]) {
     const column = DETAIL_COLUMN[field];
     if (!column || from[field] === undefined) continue;
-    if (!now || comparable(field, now[column]) !== comparable(field, from[field])) throw new Refused(CHANGED_SINCE);
+    // The choice of a period's value is kept in two columns (`storedChoice`): both are compared and both required.
+    const two = field === "submissionRule";
+    const holds = two && now ? choiceOf(now as Parameters<typeof choiceOf>[0]) : now?.[column];
+    if (!now || comparable(field, holds) !== comparable(field, from[field])) throw new Refused(CHANGED_SINCE);
     stored.push([column, raw![column]]);
+    if (two) stored.push(["in_period_aggregation", raw!.in_period_aggregation]);
     if ((SEALED_NUMBERS.metrics as readonly string[]).includes(column)) stored.push([sealedNumberColumn(column), raw![sealedNumberColumn(column)]]);
   }
   return stored;
