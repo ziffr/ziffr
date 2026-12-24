@@ -659,7 +659,7 @@ const FeedItem = z.object({
 });
 
 /** POST /api/v1/feed/observations takes this. */
-export const FeedBatch = z.object({ items: z.array(FeedItem).min(1).max(20000).describe("1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole.") }).strict();
+export const FeedBatch = z.object({ items: z.array(FeedItem).min(1).max(20000).describe("1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole, and a call holds at most 2,000 sets.") }).strict();
 
 /** What became of one item, in the order sent. Its words never hold an earlier value: a Feed may not read values. */
 const FeedItemResult = z.object({
@@ -667,7 +667,7 @@ const FeedItemResult = z.object({
   period: z.string().nullable().describe("The period it was meant for, YYYY-MM-DD; null when the Metric was not found."),
   status: z.enum(["recorded", "awaiting_approval", "locked", "unchanged", "refused"]).describe("recorded; waiting for Approval (an Unusual Value, or every value under its Workflow); locked (it went to the Metric's owner as a proposed Correction); or refused."),
   imported: z.boolean().optional().describe("An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval."),
-  code: z.string().optional().describe("Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token."),
+  code: z.string().optional().describe("Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token, not_replaceable (State mode: the Metric's value may not be replaced)."),
   detail: z.string(),
   note: z.object({ saved: z.boolean(), cut: z.boolean().optional(), reason: z.string().optional() }).optional().describe("Only for an item that sent a note: whether it was saved, and why not (only about its own words)."),
 });

@@ -165,6 +165,7 @@ const OUTCOME: Record<string, { label: string; ok: boolean }> = {
   rejected_derived: { label: "Rejected: derived metric", ok: false },
   rejected_archived: { label: "Rejected: archived metric", ok: false },
   rejected_not_a_step: { label: "Rejected: not a Step of the Scale", ok: false },
+  rejected_not_replaceable: { label: "Rejected: the value may not be replaced", ok: false },
   rejected_period_condensed: { label: "Rejected: period condensed", ok: false },
   rejected_raw_allowance: { label: "Rejected: allowance on Raw Records reached", ok: false },
   rejected_period: { label: "Rejected: no such period", ok: false },

@@ -1767,7 +1767,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 
 | Field | Type | Required | What it is |
 | --- | --- | --- | --- |
-| `items` | array of object (at most 20000) | yes | 1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole. |
+| `items` | array of object (at most 20000) | yes | 1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole, and a call holds at most 2,000 sets. |
 | `items[].metric` | string | yes | The Metric's slug, as GET /feed lists it. |
 | `items[].period` | string | no | The period's first day, YYYY-MM-DD; the current period if left out. |
 | `items[].value` | number | no | The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true. |
@@ -1787,7 +1787,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `results[].period` | string or null | yes | The period it was meant for, YYYY-MM-DD; null when the Metric was not found. |
 | `results[].status` | `"recorded"`, `"awaiting_approval"`, `"locked"`, `"unchanged"`, `"refused"` | yes | recorded; waiting for Approval (an Unusual Value, or every value under its Workflow); locked (it went to the Metric's owner as a proposed Correction); or refused. |
 | `results[].imported` | boolean | no | An Import: a past period that had no value, recorded without the Unusual Value check. Under a Workflow that approves every value, one for the period it is closing or later still waits for Approval. |
-| `results[].code` | string | no | Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token. |
+| `results[].code` | string | no | Why it was refused: not_found, duplicate, period, period_condensed, derived, archived, source, no_value, no_token, not_replaceable (State mode: the Metric's value may not be replaced). |
 | `results[].detail` | string | yes |  |
 | `results[].note` | object | no | Only for an item that sent a note: whether it was saved, and why not (only about its own words). |
 | `results[].note.saved` | boolean | yes |  |
