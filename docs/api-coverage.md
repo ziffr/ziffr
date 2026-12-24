@@ -810,6 +810,11 @@ To come through the API only, behind a scope of their own, never ticked by defau
 
 Ticketed. MCP follows where the ticket says so.
 
+- `describeSelection` (metric-bulk.ts): bulk changes to Metrics for programs are slice 5 of spec 0138 (docs/specs/0138), which is not ticketed here yet; a program changes one Metric per call today
+- `previewChange` (metric-bulk.ts): bulk changes to Metrics for programs are slice 5 of spec 0138 (docs/specs/0138), which is not ticketed here yet; a program changes one Metric per call today
+- `applyChange` (metric-bulk.ts): bulk changes to Metrics for programs are slice 5 of spec 0138 (docs/specs/0138), which is not ticketed here yet; a program changes one Metric per call today
+- `undoChange` (metric-bulk.ts): bulk changes to Metrics for programs are slice 5 of spec 0138 (docs/specs/0138), which is not ticketed here yet; a program changes one Metric per call today
+- `redoChange` (metric-bulk.ts): bulk changes to Metrics for programs are slice 5 of spec 0138 (docs/specs/0138), which is not ticketed here yet; a program changes one Metric per call today
 - `setAllowedRange` (allowed-range-set.ts): the Allowed range of a Metric for programs, #2583 (spec 0107 ticket 3)
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
 - `chartNotes` (chart-notes.ts): the marks a chart draws on the screen; Value Notes for programs, #1313
