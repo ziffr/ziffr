@@ -199,9 +199,9 @@ A held Alert says why: "you cannot see this Metric now", "the Metric is archived
 
 1. Open [Appearance](app:/settings/appearance), tab **User**.
 2. Under **Look**, choose **System** (as your device), **Light**, **Dark** or **High contrast**.
-3. Under **Colours**, choose **Your Workspace's look** or **Ziffr's look**.
+3. Under **Colours**, choose **Your Workspace's look**, **Ziffr's look** or one of the Workspace's saved looks.
 
-It is saved to you, so every device and Workspace looks the same. Dashboards and Decks keep their own look, set on the **Content** tab; a Theme shows its dark variant when your Appearance is dark unless it is "Always as designed". The **App** tab is for the Workspace: see [The App tab](20-decks-and-themes.md#the-app-tab) and [The App Content page](20-decks-and-themes.md#the-app-content-page).
+**Look** is saved to you, so every device and Workspace looks the same. **Colours** is saved for each Workspace on its own. If a saved look you chose is deleted, you see the Workspace's look again. Dashboards and Decks keep their own look, set on the **Content** tab; a Theme shows its dark variant when your Appearance is dark unless it is "Always as designed". The **App** tab is for the Workspace: see [The App tab](20-decks-and-themes.md#the-app-tab) and [The App Content page](20-decks-and-themes.md#the-app-content-page).
 
 ## Your profile
 

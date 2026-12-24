@@ -41,22 +41,24 @@ export const WORKSPACE_EXPORT_AFTER_FORMAT = "ziffr.workspace-export/4";
 export const WORKSPACE_EXPORT_ROOMY_FORMAT = "ziffr.workspace-export/5";
 /** Version 6: a file that says which parts belong together across Workspaces (a `lineage` label, spec 0136). */
 export const WORKSPACE_EXPORT_LINEAGE_FORMAT = "ziffr.workspace-export/6";
+/** Version 7: a file that holds saved App Looks (`app_look` records, spec 0121). */
+export const WORKSPACE_EXPORT_LOOKS_FORMAT = "ziffr.workspace-export/7";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
 export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
 
 /** The records of a file, in the order they must come: a record may name only records of an earlier or the same step,
  * and a file never goes back a step. This is what lets a reader check references while it streams. */
-export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "offer", "target", "projection", "value", "note", "lock", "approval", "decision", "thread", "snapshot", "alert", "retention", "contact", "standin", "end"] as const;
+export const WORKSPACE_EXPORT_KINDS = ["header", "group", "theme", "app_look", "person", "metric", "total", "dashboard", "deck", "workflow", "share", "offer", "target", "projection", "value", "note", "lock", "approval", "decision", "thread", "snapshot", "alert", "retention", "contact", "standin", "end"] as const;
 /** One of WORKSPACE_EXPORT_KINDS. */
 export type WorkspaceExportKind = (typeof WORKSPACE_EXPORT_KINDS)[number];
-const STEP: Record<WorkspaceExportKind, number> = { header: 0, group: 1, theme: 1, person: 2, metric: 3, total: 3, dashboard: 4, deck: 4, workflow: 4, share: 5, offer: 5, target: 6, projection: 6, value: 6, note: 7, lock: 7, approval: 7, decision: 7, thread: 7, snapshot: 7, alert: 7, retention: 7, contact: 7, standin: 7, end: 8 };
+const STEP: Record<WorkspaceExportKind, number> = { header: 0, group: 1, theme: 1, app_look: 1, person: 2, metric: 3, total: 3, dashboard: 4, deck: 4, workflow: 4, share: 5, offer: 5, target: 6, projection: 6, value: 6, note: 7, lock: 7, approval: 7, decision: 7, thread: 7, snapshot: 7, alert: 7, retention: 7, contact: 7, standin: 7, end: 8 };
 /** The kinds only a version 4 file holds: they come after the numbers, so a lock is written after its values. */
 export const WORKSPACE_EXPORT_AFTER_KINDS = ["note", "lock", "approval", "decision", "thread", "snapshot", "alert", "retention", "contact", "standin"] as const;
 /** The kinds an end record declares only where the file holds one, so a file without any is read by an older Ziffr too. */
-export const WORKSPACE_EXPORT_OPTIONAL_COUNTS = ["total", "offer", ...WORKSPACE_EXPORT_AFTER_KINDS] as const;
+export const WORKSPACE_EXPORT_OPTIONAL_COUNTS = ["app_look", "total", "offer", ...WORKSPACE_EXPORT_AFTER_KINDS] as const;
 
 /** The exact limits a file is held to. The two byte limits are the reader's (an Installation setting may lower or
  * raise them); the rest belong to the format. A Workspace Limit of the destination is checked by the import, not here. */
@@ -67,7 +69,7 @@ export const WORKSPACE_EXPORT_LIMITS = {
   lineBytes: 640 * 1024,
   depth: 20,
   records: 10_000_000,
-  perKind: { group: 1_000, theme: 200, person: 5_000, metric: 10_000, total: 10_000, dashboard: 2_000, deck: 2_000, workflow: 1_000, share: 100_000, offer: 20_000, target: 1_000_000, projection: 1_000_000, value: 8_000_000, note: 1_000_000, lock: 1_000_000, approval: 100_000, decision: 1_000_000, thread: 100_000, snapshot: 20_000, alert: 100_000, retention: 10_001, contact: 5_000, standin: 100_000 },
+  perKind: { group: 1_000, theme: 200, app_look: 20, person: 5_000, metric: 10_000, total: 10_000, dashboard: 2_000, deck: 2_000, workflow: 1_000, share: 100_000, offer: 20_000, target: 1_000_000, projection: 1_000_000, value: 8_000_000, note: 1_000_000, lock: 1_000_000, approval: 100_000, decision: 1_000_000, thread: 100_000, snapshot: 20_000, alert: 100_000, retention: 10_001, contact: 5_000, standin: 100_000 },
   /** What a record of version 4 holds at most. */
   noteText: 1000,
   threadText: 2000,
@@ -143,6 +145,8 @@ export type HeaderRecord = { kind: "header"; format: (typeof WORKSPACE_EXPORT_FO
 export type GroupRecord = { kind: "group"; id: string; name: string };
 /** A Theme of the Workspace, as the Theme file format. */
 export type ThemeRecord = { kind: "theme"; id: string; theme: ThemeFile; lineage?: string };
+/** A saved App Look (GLOSSARY: App Look); `applied` marks the one the Workspace wears, at most one. An import validates `look` again. Version 7. */
+export type AppLookRecord = { kind: "app_look"; id: string; name: string; look: Record<string, unknown>; applied?: boolean };
 /** A person, as an invitation: name, address, Workspace Role and Groups. Never an id, key or sign-in of the old Workspace. */
 export type PersonRecord = { kind: "person"; id: string; name: string; email: string; role: "admin" | "member" | "guest"; groups?: string[] };
 /** A Metric: its Description as the Metric file format, its key (how formulas name it), Other Names, Tags, owner and
@@ -203,7 +207,7 @@ export type StandinRecord = { kind: "standin"; metric: string; submitter: string
 /** The last line: how many records of each kind the file holds, so a cut-off file is noticed. */
 export type EndRecord = { kind: "end"; counts: Counts };
 /** One line of a Workspace Export. */
-export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | PersonRecord | MetricRecord | TotalRecord | DashboardRecord | DeckRecord | WorkflowRecord | ShareRecord | OfferRecord | TargetRecord | ProjectionRecord | ValueRecord | NoteRecord | LockRecord | ApprovalRecord | DecisionRecord | ThreadRecord | SnapshotRecord | AlertRecord | RetentionRecord | ContactRecord | StandinRecord | EndRecord;
+export type WorkspaceExportRecord = HeaderRecord | GroupRecord | ThemeRecord | AppLookRecord | PersonRecord | MetricRecord | TotalRecord | DashboardRecord | DeckRecord | WorkflowRecord | ShareRecord | OfferRecord | TargetRecord | ProjectionRecord | ValueRecord | NoteRecord | LockRecord | ApprovalRecord | DecisionRecord | ThreadRecord | SnapshotRecord | AlertRecord | RetentionRecord | ContactRecord | StandinRecord | EndRecord;
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The schema.
@@ -306,7 +310,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
   description: "One record of a Workspace Export: a file of JSON Lines that holds a whole Workspace for another Installation to import, with no secret, key, Connection link or sealed data. The first line is a header, the last an end record, and a record names only records before it.",
   oneOf: [
     record("header", "The first line: what the file is and the Workspace's own settings.", {
-      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
+      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
       ziffr: { type: "string", maxLength: 40, pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,30})?$", description: "The Ziffr release that wrote the file." },
       exportedAt: INSTANT,
       protection: { type: "string", maxLength: 32, pattern: "^[a-z][a-z0-9-]{0,31}$", description: "How the file is protected. Only `none` (not encrypted) is known today; a file whose protection this Ziffr does not know is refused, so a later version can add a passphrase without a new file version. Left out in older files, which are `none`." },
@@ -324,6 +328,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     }, ["format", "ziffr", "exportedAt", "workspace"]),
     record("group", "A Group of people.", { id: id("this Group"), name: { ...appText(80), minLength: 1 } }, ["id", "name"]),
     record("theme", "A Theme of the Workspace, as a Theme file (ziffr.theme/1 to /3).", { id: id("this Theme"), lineage: LINEAGE, theme: { type: "object", description: "A ziffr.theme/1, /2 or /3 document, checked by its own schema." } }, ["id", "theme"]),
+    record("app_look", "A saved App Look of the Workspace: the colours, fonts and corners of Ziffr's own screens.", { id: id("this App Look"), name: { ...appText(60), minLength: 1 }, look: { type: "object", description: "An App Look document, checked again by the importing Ziffr." }, applied: { type: "boolean", description: "The Workspace wears this look. At most one of a file does." } }, ["id", "name", "look"]),
     record("person", "A person, as an invitation the new Owner chooses to send. Nothing of their account travels.", {
       id: id("this person"),
       name: { ...appText(L.name), minLength: 1 },
@@ -507,13 +512,14 @@ export class WorkspaceExportChecker {
   private header: HeaderRecord | undefined;
   private ended = false;
   /** Labels by kind: the records already read that a later record may name. */
-  private readonly ids = { group: new Set<string>(), theme: new Set<string>(), person: new Set<string>(), dashboard: new Set<string>(), deck: new Set<string>(), workflow: new Set<string>() };
+  private appliedLook = false;
+  private readonly ids = { group: new Set<string>(), theme: new Set<string>(), app_look: new Set<string>(), person: new Set<string>(), dashboard: new Set<string>(), deck: new Set<string>(), workflow: new Set<string>() };
   private readonly metrics = new Map<string, MetricInfo>();
   private readonly metricKeys = new Map<string, number>();
   private readonly metricEntries = new Map<string, { entry: FormulaEntry; formula?: string; line: number }>();
   private readonly emails = new Set<string>();
   private readonly shares = new Set<string>();
-  private readonly counts: Record<Counted, number> = { group: 0, theme: 0, person: 0, metric: 0, total: 0, dashboard: 0, deck: 0, workflow: 0, share: 0, offer: 0, target: 0, projection: 0, value: 0, note: 0, lock: 0, approval: 0, decision: 0, thread: 0, snapshot: 0, alert: 0, retention: 0, contact: 0, standin: 0 };
+  private readonly counts: Record<Counted, number> = { group: 0, theme: 0, app_look: 0, person: 0, metric: 0, total: 0, dashboard: 0, deck: 0, workflow: 0, share: 0, offer: 0, target: 0, projection: 0, value: 0, note: 0, lock: 0, approval: 0, decision: 0, thread: 0, snapshot: 0, alert: 0, retention: 0, contact: 0, standin: 0 };
   /** The last target and projection read, as `metric period`: each kind is listed in strictly rising order, so a repeat is seen with no memory. */
   private last = { target: "", projection: "" };
   private declared: Counts | undefined;
@@ -651,6 +657,16 @@ export class WorkspaceExportChecker {
       case "theme": {
         fresh("theme", r.id);
         if (doc("theme", "Theme", THEME_FILE_LIMITS.bytes, r.theme)) merge("theme", checkThemeFileValue(r.theme, new Map(), "standalone", EXPORT_THEME_SCHEMAS));
+        return;
+      }
+      case "app_look": {
+        if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_LOOKS_FORMAT)) at("kind", `A file with an “app_look” record is ${WORKSPACE_EXPORT_LOOKS_FORMAT}, and its header says so.`);
+        fresh("app_look", r.id);
+        if (new TextEncoder().encode(JSON.stringify(r.look)).length > 12_000) at("look", "is larger than an App Look may be.");
+        if (r.applied) {
+          if (this.appliedLook) at("applied", "is true for another App Look too: a Workspace wears one.");
+          this.appliedLook = true;
+        }
         return;
       }
       case "person": {

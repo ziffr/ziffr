@@ -42,12 +42,12 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
             changes: "how Ziffr's screens look to you, for you alone.",
             body: <>
               <AppearanceForm current={current} demo={demo} />
-              {offers && <AppLookChoiceSection workspace={offers.workspace} choice={offers.choice} demo={demo} />}
+              {offers && <AppLookChoiceSection workspace={offers.workspace} looks={offers.looks} choice={offers.choice} demo={demo} />}
             </>,
           },
           app: offers && data ? {
             changes: `the menu, colours, fonts, corners and logo of Ziffr's screens, for everyone in ${name}.`,
-            body: <AppEditor workspace={offers.workspace} mayEdit={offers.mayEditWorkspace} demo={demo} theme={data.themes.find((t) => t.is_default) ?? null} mayEditTheme={data.canEditThemes} workspaceName={name} />,
+            body: <AppEditor looks={offers.looks} mayEdit={offers.mayEditWorkspace} demo={demo} theme={data.themes.find((t) => t.is_default) ?? null} mayEditTheme={data.canEditThemes} workspaceName={name} />,
           } : undefined,
           content: data ? {
             changes: "dashboards, decks, Snapshots, mails and View Links, for everyone who sees them.",

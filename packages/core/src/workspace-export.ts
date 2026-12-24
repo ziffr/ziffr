@@ -36,6 +36,7 @@ import { NOT_IN_DASHBOARD_TEMPLATES, toDashboardTemplate, toDeckTemplate, toWork
 import { cleanSlideShapes, storedCovers, storedSlides } from "./templates";
 import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pack-export";
 import { themeToFile } from "./theme-file";
+import { validateAppLook } from "./app-look";
 import { offerRecords } from "./workspace-export-offers";
 import { afterRecords, AFTER_LINE_BUDGET } from "./workspace-export-after";
 import { calculationSources, exportedCalculationNote } from "./calculated-sources";
@@ -43,7 +44,7 @@ import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { assertCanEditDashboard } from "./dashboards";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
 import { TEMPLATE_VIEWS } from "@ziffr/pack/kinds";
@@ -280,6 +281,17 @@ async function groupsThemesPeople(c: Ctx): Promise<void> {
     const label = `t${themeLabel.size + 1}`;
     themeLabel.set(t.id as number, label);
     records.push({ kind: "theme", id: label, theme: file, ...lineageField(c.pairs.themes.get(t.id as number)) });
+  }
+
+  // Saved App Looks, checked again as a screen would check them.
+  const { data: lookRows } = await db().from("app_looks").select("id, name, look, applied").eq("workspace_id", ws).order("created_at").order("id");
+  let looks = 0;
+  for (const l of lookRows ?? []) {
+    const name = plainOrSkip("App Look", String(l.name), String(l.name), 60);
+    if (!name) continue;
+    const checked = validateAppLook(l.look);
+    if (!checked.ok) { skip("App Look", name, "Left out: it is not a look this Ziffr accepts."); continue; }
+    records.push({ kind: "app_look", id: `al${++looks}`, name, look: checked.look as Record<string, unknown>, ...(l.applied ? { applied: true } : {}) });
   }
 
   // People, as invitations: members only; never an id, a sign-in or a Contact's details.
@@ -767,6 +779,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (records.some((r) => exportOverOlderLimits(r) !== null)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_ROOMY_FORMAT;
   // Last: one that says which parts belong together is read only by a Ziffr that knows lineage labels (spec 0136).
   if (records.some((r) => "lineage" in r)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_LINEAGE_FORMAT;
+  // And saved App Looks only by a Ziffr that keeps a list of them.
+  if (records.some((r) => r.kind === "app_look")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_LOOKS_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }

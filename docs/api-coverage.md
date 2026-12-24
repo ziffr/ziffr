@@ -368,7 +368,11 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `updateMyProfile` (profile.ts): one's own profile
 - `setMyAppearance` (profile.ts): one's own Appearance
 - `setMyAppLookChoice` (app-look-choice.ts): one's own choice of App Look
-- `setWorkspaceAppLook` (app-look-choice.ts): Workspace settings, the Workspace's App Look
+- `addAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
+- `saveAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
+- `renameAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
+- `applyAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
+- `deleteAppLook` (app-look-choice.ts): Workspace settings, the Workspace's saved App Looks
 - `setMyBusinessFunction` (business-function.ts): one's own Business Function, which no program may read or set: it is seen only by the person and the Workspace's Owners and Admins
 - `setPreference` (questions.ts): one's own reminder channel
 - `whoCanBeAsked` (questions.ts): the person picker of the app's Question forms; the API refuses an assignee who cannot see the Metric
