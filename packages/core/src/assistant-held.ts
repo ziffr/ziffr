@@ -94,6 +94,11 @@ type Left = Pick<Row, "id" | "person_id" | "workspace_id" | "kind" | "args">;
 
 /** Drops what a stopped one left waiting elsewhere; false when that did not work. Harmless to do twice. */
 async function dropLeft(row: Left, handlers: Handlers): Promise<boolean> {
+  // Figures and a Task that wait for an invitation go with every stop and undo (assistant-after-joining.ts).
+  if (row.kind === "invitation") {
+    const { error } = await db().from("assistant_proposals").update({ followed_at: new Date().toISOString() }).eq("id", row.id).is("followed_at", null);
+    if (error) return false;
+  }
   const handler = handlerOf(handlers, row.kind);
   if (!handler?.drop) return true;
   try {
@@ -266,6 +271,8 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
   const dropped = await db().from("share_proposals").update({ status: "declined", decided_at: new Date().toISOString() }).eq("proposer_id", actor.personId).in("access_key_id", ids).eq("status", "open");
   const mails = await db().from("deck_mails").update({ status: "declined", decided_at: new Date().toISOString() }).eq("sender_id", actor.personId).in("access_key_id", ids).eq("status", "open");
   const expired = await db().from("assistant_proposals").update({ state: "expired" }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "open");
+  // Figures and Tasks still waiting for an invitation go too, however long ago it was made.
+  const later = await db().from("assistant_proposals").update({ followed_at: new Date().toISOString() }).eq("person_id", actor.personId).in("access_key_id", ids).eq("kind", "invitation").is("followed_at", null);
   // Those being run right now, also before they were counted as confirmed.
   const running = await db().from("assistant_proposals").update({ cancel_requested_at: new Date().toISOString() }).eq("person_id", actor.personId).in("access_key_id", ids).eq("state", "confirmed").select("id, kind");
   const { data: rows, error: readError } = await db().from("assistant_proposals").select("*").eq("person_id", actor.personId).in("access_key_id", ids)
@@ -275,7 +282,7 @@ export async function thisWasNotMe(actor: Actor, rowId: unknown, handlers: Handl
   const counts: NotMe = { stopped: 0, undone: 0, pending: waiting.size, stays: 0, failed: 0, stillIn: [], kept: [] };
   if ((running.data ?? []).some((r) => r.kind === "workspace")) counts.kept.push(WORKSPACE_BEING_MADE);
   // What still waits or stays open is counted, and does not keep the rest from being taken back.
-  counts.failed = [dropped, mails, expired].filter((q) => q.error).length;
+  counts.failed = [dropped, mails, expired, later].filter((q) => q.error).length;
   for (const r of (rows ?? []) as Row[]) {
     if (waiting.has(r.id)) continue;
     // One that cannot be taken back does not keep the others from being taken back.

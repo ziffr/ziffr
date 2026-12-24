@@ -109,7 +109,7 @@ Promoting is yours too (Business plan). `list_promotions`, `preview_promotion` a
 
 This is not offered yet: the permissions and the Workspace setting stay switched off until the screens open (spec 0134).
 
-1. `propose_invitation` reads back one invitation: a Guest or Member, with up to 10 Metrics or dashboards you own.
+1. `propose_invitation` reads back one invitation: a Guest or Member, with up to 10 Metrics or dashboards you own. In the same yes, `figures` (the latest figures of those Metrics, needs "Send figures") and one `task` about one of them (needs "Ask questions and tasks") can wait until the person joins. Its period is fixed at your yes. When they join, both are checked again; if either cannot go, you are told. Stop, Undo and **This was not me** drop what waits.
 2. `confirm_proposal` takes only its id. An invitation to an outside address waits 5 minutes before it leaves. For sharing, `propose_share` answers `confirm` when the connection has "Share" (and, for an address, "New addresses"): the assistant reads `confirm.readBack` to you first. A Share is then given at once. A View Link (kept numbers, no message, at most 30 days, no Snapshot, no introduction, Finding or note on the dashboard) is held 5 minutes, and does not leave if the dashboard changes meanwhile.
 3. Ziffr emails you at once, and Owners for invitations.
 4. `undo_confirmed` stops or revokes within 24 hours. `list_invitations` shows your own.
