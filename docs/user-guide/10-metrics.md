@@ -62,6 +62,7 @@ Tick the Metrics and press **Change…** in the bar. Guests and the demo have no
 - **Access…** gives a person or Group access as Viewer or Editor, or takes it away (the Metric's owner). It never turns an Editor into a Viewer. Taking a Submitter off also drops their Stand-ins there, which Undo does not bring back.
 - **Workflow…** gives them one **Workflow** or takes theirs off (the Metric's owner). Taking it off publishes running totals that wait for their Due Date and ends the wait for a **Lock**; **Undo** does not bring those back.
 - **Period…** sets how often they have a value (owner or Editor). A Metric with values, or with targets or planned values by period, keeps its Period.
+- **Collecting…** sets how these Metrics take values (owner or Editor): **How a period's value is made** (First, Last, Sum, Average, Min, Max, or every value kept), **Ask for a note** (**Always**, **Only when off target or unusual**, **Never**) and **Accepts forecasts for future periods**. A calculated Metric takes no values and is left as it is.
 - **Unit and format…** (also decimals, which way is good and Aggregation), **Target…** and **Allowed range…** change only the fields you set; where the Metrics differ, a field left alone stays as each has it (owner or Editor; the Allowed range only the owner). Changing the unit, format or which way is good for Metrics with values asks for one yes.
 - **Hide or show…** does what "Hide from lists" does on the Metric's page.
 - **Retention…** sets how long values are kept. Removing values asks for one yes (for deleting, type `delete`), starts after 7 days and can be undone only until then: condensed or deleted values never come back. The sheet lists for each Metric everything that goes, with **Download these values** for a delete, and you and each Metric Owner get one notice for all of them.
@@ -74,6 +75,18 @@ A field you leave as it is stays as it is on each Metric; **Mixed** means they d
 Adding a Submitter or access asks you first and names the Metrics.
 
 Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone, as is a Submitter someone else has added again meanwhile. The Audit Log holds archiving, restoring, hiding, Retention and Allowed range changes. Undo cannot put a stricter Retention back without your yes: set it again. The same holds for a Retention that was still waiting and that your change replaced: the message names those Metrics.
+
+#### Ask an assistant to do it
+
+You can also say it in words, in [Ask Ziffr](06-connecting.md#ask-ziffr-in-chat) in chat or in [your own assistant](28-your-settings.md#connected-assistants). For example: "add Anna as Submitter to Revenue and Cost", "set the target of Revenue and Orders to at least 100" or "archive all Metrics tagged Events". It does every kind of change above except handing over an owner, and it shows the same **What happens** list first. Nothing changes until you say yes. There is no **Undo** after it: to take it back, ask for the opposite change.
+
+In Ask Ziffr:
+
+- Name each Metric in full, or say "all" or a Tag's name. The list shows every Metric by name, so check it before you say yes.
+- Name a person in full. A first name is enough only if one person has it.
+- Editor access and **Ask them now** happen only if your message asks for them.
+- A change that would start or end a Workflow's **Approve** or **Tell** step, or publish totals that wait, is left to you in Ziffr.
+- Where Ziffr is not sure what you mean, it asks and changes nothing.
 
 ### Use in a spreadsheet
 
