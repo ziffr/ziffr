@@ -10,3 +10,4 @@ export { promotionTargets, promotionOwners, type PromotionTarget } from "./targe
 export { ConfirmNeeded, type Confirm } from "./confirm";
 export { applyPromotion, type Applied, type ApplyInput } from "./apply";
 export { listPromotions, undoPromotion, type PromotionRecord } from "./undo";
+export { previewPromotionWithKey, readPromotionsWithKey, type KeyPreview, TargetLimited } from "./api";

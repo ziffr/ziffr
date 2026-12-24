@@ -7,7 +7,7 @@
 import { createHash } from "node:crypto";
 import { Refused, type Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
-import { paced, promotionEnds, type Ends } from "./access";
+import { paced, promotionEnds, type Ends, type Reading } from "./access";
 import { readBases, writeBases, type Bases } from "./bases";
 import { heldValues, metricRisks, type BreakingChange } from "./breaking";
 import { compare, type FieldChange, type PromotionStatus } from "./compare";
@@ -164,8 +164,8 @@ export type Comparison = { view: PromotionPreview; ends: Ends; source: Side; tar
 
 /** The preview with what it was made from, for applying (not exported from the package): the same reading gives the
  * token and the definitions that are written. */
-export async function comparison(actor: Actor, input: { targetWorkspaceId: string; parts?: PartRef[] }): Promise<Comparison> {
-  const ends = await promotionEnds(actor, input.targetWorkspaceId);
+export async function comparison(actor: Actor, input: { targetWorkspaceId: string; parts?: PartRef[] }, opts: Reading = {}): Promise<Comparison> {
+  const ends = await promotionEnds(actor, input.targetWorkspaceId, opts);
   const [source, target, bases, settings] = await Promise.all([readSide(ends.source), readSide(ends.target), readBases(ends.source.workspaceId, ends.target.workspaceId), settingsOf(ends)]);
   const { selected, requiredBy } = closure(source, chosen(source, input.parts));
   const [offers, channels] = await Promise.all([offerWarnings(ends, [...source.parts.values()].filter((p) => p.seen && !covers(source, p)), source.names), sourceWarnings(ends)]);

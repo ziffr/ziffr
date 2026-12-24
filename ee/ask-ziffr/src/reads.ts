@@ -32,6 +32,8 @@ const MAX_MISSING = 15;
 /** Said with a "not found", to a person who has a Hierarchy: the question may be about one of its items. */
 const HIERARCHY_HINT = "If the question is about a region, team, country or another such item, use list_hierarchies, then get_hierarchy_item.";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /** The actor the reads run as: the asker, holding the scope to read and no other, so a function that changes data refuses it. */
 const readerOf = (actor: Actor): KeyActor => ({ personId: actor.personId, workspaceId: actor.workspaceId, role: actor.role, key: { id: "ask-ziffr", scopes: ["metrics:read"] } });
 
@@ -44,6 +46,9 @@ export function toolsAs(actor: Actor): RunTool {
       return giveResult(facts, name, await run(ka, name, input ?? {}, facts, budget));
     } catch (e) {
       if (e instanceof OutOfTime) throw e;
+      // Visibility: hidden and made-up ids are marked alike. Text that is no id at all can name no item, so it is only the model's slip.
+      if (name === "get_hierarchy_item" && e instanceof Forbidden) facts.unseen ||= UUID.test(String(input?.item_id ?? ""));
+      else if (!(e instanceof Refused || e instanceof Forbidden)) facts.failed = true;
       // Only the words of a refusal Ziffr wrote (a plan sentence, "too few values") reach the model; anything else is a plain failure.
       if (e instanceof Forbidden && e.message === "Forbidden") return giveResult(facts, name, name === "get_metric" ? { ...NOT_FOUND, ...(await hint(ka)) } : NOT_FOUND);
       if (e instanceof Refused || e instanceof Forbidden) return giveResult(facts, name, { refused: text(e.message, 300) });
@@ -155,7 +160,7 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
       return { how: "These are the items where the asker's view starts: anything above or beside them is not theirs to see.", hierarchies, more };
     }
     case "get_hierarchy_item":
-      return hierarchyItem(ka, input, facts);
+      return hierarchyItem(ka, input, facts, budget);
     case "run_analysis": {
       const slotsIn = input.slots && typeof input.slots === "object" && !Array.isArray(input.slots) ? (input.slots as Record<string, unknown>) : {};
       const slots: Record<string, string[]> = {};
@@ -171,9 +176,12 @@ async function run(ka: KeyActor, name: string, input: Record<string, unknown>, f
 }
 
 /** One item with the items directly below it, the change against the period before, the highest of them and what is missing: all from reads that cut to what the asker may see. */
-async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts: Facts): Promise<unknown> {
+async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts: Facts, budget?: Budget): Promise<unknown> {
+  // Asked before every read: the wall time of the question holds here too.
+  const inTime = () => { if (budget && budget.remainingMs() <= TIME_KEPT_MS) throw new OutOfTime(); };
   // What may be seen is decided by `readItemWithKey` alone, as for the API and MCP: an item out of sight is not found.
   const ask = { itemId: text(input.item_id, 64), numberId: text(input.number, 64) || undefined, period: text(input.period, 10) || undefined };
+  inTime();
   const t = await readItemWithKey(ka, ask);
   const hierarchy = { name: safeName(t.hierarchy.name) };
   if (!t.number || !t.period) {
@@ -182,6 +190,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
   }
   const { number, period } = t;
   facts.hierarchy = true;
+  inTime();
   const style = await numberStyleOf(ka.workspaceId);
   const rows: { item_id: string; ref: string; line: string; metric: string | null; has_below: boolean }[] = [];
   const shownRows: ItemTable["below"] = [];
@@ -206,6 +215,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
   const note = (line: { en: string; de: string }): string => noteLine(facts, line.en, line.de);
 
   const changes: { ref: string; item: string }[] = [];
+  inTime();
   const before = await readItemWithKey(ka, { itemId: ask.itemId, numberId: number.id, period: period.previous }).catch(() => null);
   if (before?.number?.id === number.id && before.period) {
     const was = new Map([before.item, ...before.below].map((r) => [r.itemId, r]));
@@ -221,6 +231,7 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
   let moreMissing: string | undefined;
   const sum = t.item.sum;
   if (t.item.hasBelow && number.addedUp && sum && sum.countIn !== null && sum.countIn < sum.countOf) {
+    inTime();
     const found = await readMissingWithKey(ka, { itemId: t.item.itemId, numberId: number.id, period: period.start });
     const parent = safeName(t.item.name);
     const label = periodLabel(period.start, number.span, t.yearStart);
@@ -231,12 +242,18 @@ async function hierarchyItem(ka: KeyActor, input: Record<string, unknown>, facts
     if (found && found.cells.length > MAX_MISSING) moreMissing = noteLine(facts, `More is missing below ${parent}; open the Hierarchy in Ziffr.`, `Unter ${parent} fehlt noch mehr; öffnen Sie die Hierarchie in Ziffr.`);
   }
 
+  const highestRef = highest ? note(highest) : null;
+  facts.reads.push({
+    rows: shownRows.map((r, i) => ({ itemId: r.itemId, name: safeName(r.name), ref: rows[i]!.ref, hasBelow: r.hasBelow })),
+    notShown: more ?? null, changes: changes.map((c) => c.ref), highest: highestRef, missing: [...missing.map((m) => m.ref), ...(moreMissing ? [moreMissing] : [])],
+  });
+
   return {
     how: "Ziffr wrote each `line`. Show the ones that answer with {{takeaway:REF}} or as takeaway items of give_answer; never retype their figures. The first row is the item itself, the others are directly below it. `changes` compare with the period before, `highest` names the largest directly below, `missing` says who has not delivered.",
     hierarchy, numbers: t.numbers.slice(0, 10).map((n) => ({ id: n.id, name: safeName(n.name) })), rows,
     ...(more ? { not_shown: more } : {}),
     ...(changes.length ? { changes } : {}),
-    ...(highest ? { highest: note(highest) } : {}),
+    ...(highestRef ? { highest: highestRef } : {}),
     ...(missing.length ? { missing, ...(moreMissing ? { missing_more: moreMissing } : {}) } : {}),
   };
 }
