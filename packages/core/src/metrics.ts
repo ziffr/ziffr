@@ -16,7 +16,7 @@ import type { FirstAsk } from "./asked-message";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { parseSeriesLine } from "./series-lines";
 import { assertSeesMetrics } from "./sharing";
-import type { Aggregation, MetricDescription, Period, SourceId } from "./types";
+import type { PeriodChoice, Aggregation, MetricDescription, Period, SourceId } from "./types";
 import { recordVersion } from "./versions";
 import { tagMetricFromEntry } from "./pack-tags";
 import { deliverPrompt, type PromptOutcome } from "./deliveries";
@@ -33,7 +33,7 @@ import { feedIdsAmong } from "./feed-people";
 import { periodStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { moneyUnit, UNIT_POSITIONS } from "./units";
-import { AGGREGATIONS, FORMATS, PERIODS, POLARITIES, RULES, SOURCES } from "./metric-choices";
+import { AGGREGATIONS, FORMATS, PERIOD_CHOICES, PERIODS, POLARITIES, SOURCES, choiceOf, storedChoice } from "./metric-choices";
 import { workspaceProfile } from "./workspace-settings";
 import { isAttainmentMethod } from "./attainment-method";
 import { limitReachedFrom, syncDefaultLimit } from "./workspace-limits";
@@ -237,7 +237,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     decimals: isRating ? 0 : Math.min(6, Math.max(0, Math.round(Number(input.decimals) || 0))),
     ...(scale ? { kind: "rating", scale } : {}),
     period,
-    submission_rule: pick(input.submissionRule, RULES, "overwrite"),
+    ...storedChoice(pick(input.submissionRule, PERIOD_CHOICES, "overwrite")),
     polarity: pick(input.polarity, POLARITIES, "higher"),
     aggregation,
     target_min: words.target_min, target_max: words.target_max, target_min_sealed: words.target_min_sealed, target_max_sealed: words.target_max_sealed,
@@ -286,7 +286,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
 }
 
 /** What a duplicate of a Metric starts from (GLOSSARY: Metric Description): its description, Workflow and Submitters. */
-export type MetricDraft = MetricDescription & { kind: "number" | "rating"; scale: Scale | null; original: string; workflow: { id: number; name: string } | null; submitters: string[]; duplicateOf: number };
+export type MetricDraft = Omit<MetricDescription, "submission_rule"> & { submission_rule: PeriodChoice; kind: "number" | "rating"; scale: Scale | null; original: string; workflow: { id: number; name: string } | null; submitters: string[]; duplicateOf: number };
 
 /** The Metric to duplicate, if the actor may: someone who creates (not a Guest) and sees it. A Derived Metric's
  * formula cannot be copied into a plain Metric, so it is refused. */
@@ -314,7 +314,7 @@ export async function metricDraftFrom(actor: Actor, metricId: number): Promise<M
     kind: m.kind === "rating" ? "rating" : "number", scale: scaleOf(m.scale),
     original: m.name,
     name: `${m.name} (copy)`.slice(0, 120), description: m.description, calculation_note: m.calculation_note ?? null, unit: m.unit, unit_position: m.unit_position, format: m.format, decimals: m.decimals, period: m.period,
-    submission_rule: m.submission_rule, polarity: m.polarity, aggregation: m.aggregation,
+    submission_rule: choiceOf(m), polarity: m.polarity, aggregation: m.aggregation,
     target_min: m.target_min === null ? null : Number(m.target_min), target_max: m.target_max === null ? null : Number(m.target_max),
     attainment_method: methodOrNull(m.attainment_method), ask_note: pick(m.ask_note, ASK_NOTE, ASK_NOTE_DEFAULT), accepts_future: m.accepts_future === true,
     sources: m.sources, workflow: workflow ? { id: workflow.id as number, name: workflow.name as string } : null, submitters: [...new Set((tokens ?? []).map((t) => t.submitter_id as string))].filter((s) => !feeds.has(s)), duplicateOf: m.id,
@@ -753,7 +753,11 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   if (p.unitPosition !== undefined) update.unit_position = pick(p.unitPosition, UNIT_POSITIONS, m.unit_position);
   if (p.format !== undefined) update.format = pick(p.format, FORMATS, m.format);
   if (p.decimals !== undefined) update.decimals = Math.min(6, Math.max(0, Math.round(Number(p.decimals) || 0)));
-  if (p.submissionRule !== undefined) update.submission_rule = pick(p.submissionRule, RULES, m.submission_rule);
+  // Changing it writes both columns. Recorded figures stay: the next value is made the new way, with the figure so far as one value.
+  if (p.submissionRule !== undefined) {
+    const choice = pick(p.submissionRule, PERIOD_CHOICES, choiceOf(m));
+    if (choice !== choiceOf(m)) Object.assign(update, storedChoice(choice));
+  }
   if (p.polarity !== undefined) update.polarity = pick(p.polarity, POLARITIES, m.polarity);
   if (p.aggregation !== undefined) update.aggregation = pick(p.aggregation, AGGREGATIONS, m.aggregation);
   if (p.targetMin !== undefined) update.target_min = numOrNull(p.targetMin);

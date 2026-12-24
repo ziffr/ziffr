@@ -14,6 +14,7 @@ import type { BeforeState } from "./chat-proposal-summary";
 import { undoOffers } from "./undo-offer";
 import { getMetrics } from "./workspace-data";
 import { valueOutlook } from "./workflow-engine";
+import { combinesValues } from "./metric-choices";
 
 /** What the executor's stale check compares later: the summary's own facts, as the asker may read them. */
 export type SeenState = { seen: "empty" | "value" | "unknown"; value?: number };
@@ -48,7 +49,8 @@ export async function chatRecordState(actor: Actor, slug: string, start: string)
   const addsUp = metric.submission_rule === "add";
   let before: BeforeState = { kind: "unknown" };
   let seen: SeenState = { seen: "unknown" };
-  if (!addsUp) {
+  // A figure made from several people's values is not read: the asker may have sent only one of them.
+  if (!combinesValues(metric)) {
     // As the API shows it to the asker (visibility is listObservations' own); a refusal to read leaves the state unknown.
     try {
       const now = (await listObservations(actor, slug, { from: start, to: start, limit: 1 })).items[0];

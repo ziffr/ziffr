@@ -475,6 +475,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
 - `setYearStart` (fiscal-year.ts): Workspace settings
 - `checkFeedKey` (automation-setup.ts): the `--check` of the server operator's command `docker/automation-setup.mjs`, which makes a test Metric and removes it again; a program sends values with its Feed Key instead
+- `checkUsageFill` (usage-server-set-up.ts): the `--check` of the server operator's command `docker/usage-setup.mjs`, which runs the nightly job and reads its result; a program has no set-up of its own to check
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
@@ -814,6 +815,11 @@ To come through the API only, behind a scope of their own, never ticked by defau
 
 Ticketed. MCP follows where the ticket says so.
 
+- `describeSelection` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
+- `previewChange` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
+- `applyChange` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
+- `undoChange` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
+- `redoChange` (metric-bulk.ts): bulk changes to Metrics for programs, #3699 (spec 0138 slice 5)
 - `setAllowedRange` (allowed-range-set.ts): the Allowed range of a Metric for programs, #2583 (spec 0107 ticket 3)
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
 - `chartNotes` (chart-notes.ts): the marks a chart draws on the screen; Value Notes for programs, #1313
@@ -853,6 +859,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `keptIdOf` (kept-messages.ts): which of a person's Kept Messages holds a message's words; nothing a program asks for
 - `restoreTotal` (total-changes.ts): the Workspace import turning a Metric of the file into the Total it was, closed; no person or program asks for it
 - `changeMetricTags` (tags.ts): the one change behind setMetricTags, addMetricTags and removeMetricTags; the API reaches it through `tags` on create and update
+- `changeMetricTagsReporting` (tags.ts): changeMetricTags with what the call really added and removed, for the Undo of a bulk change
 - `resolveTagWidgets` (tag-widgets.ts): works out the Metrics of a widget of all Metrics tagged X for one viewer when a dashboard is drawn; read by the pages
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's

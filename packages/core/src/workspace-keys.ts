@@ -66,6 +66,9 @@ export function sealedVersion(stored: string | null | undefined): number | null 
   return m ? Number(m[1]) : null;
 }
 
+/** How long the Undo record of a bulk change to Metrics is kept (spec 0138); the Workspace Key job deletes older ones. */
+export const METRIC_BATCH_KEPT_MS = 86_400_000;
+
 /** A key derived from another under a label, 32 bytes (HKDF-SHA256, no salt: the input is already a random key). */
 function derive(key: Buffer, label: string, length = 32): Buffer {
   return Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), label, length));

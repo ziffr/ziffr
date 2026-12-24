@@ -3,6 +3,7 @@
  * there before is restored. The database decides and restores in one transaction (undo_value); this module checks the
  * Actor, says a refusal in plain words and does what follows.
  */
+import { combinesValues } from "./metric-choices";
 import { heldPeriods } from "./workspace-data";
 import { deleteForecast, latestForecast } from "./forecast-values";
 import { visibleMetricIds } from "./access";
@@ -147,7 +148,7 @@ export async function undoValue(actor: Actor | KeyActor, input: { metric: string
     // The value is undone whatever happens here. The period stays held as not approved and a Workflow run looks again.
     // Before the Workflow looks: a restored value outside the range is held again, and an error here is not swallowed.
     if (await holdRestoredIfOutside(ws, metric.id, period, restored.submitter_id)) return reads ? { metric: slug, period, empty: false, value: typeof restored.value === "number" ? restored.value : null } : { metric: slug, period };
-    await rejudgeRestored(metric.id, period, restored.submitter_id, { withheld: mine.op === "add" }).catch((e) => console.error("Undo: the restored value could not be checked yet:", e));
+    await rejudgeRestored(metric.id, period, restored.submitter_id, { withheld: mine.op === "add" || combinesValues(metric) }).catch((e) => console.error("Undo: the restored value could not be checked yet:", e));
   }
   if (!reads) return { metric: slug, period };
   return { metric: slug, period, empty: Boolean(answer.empty), value: typeof restored?.value === "number" ? restored.value : null };

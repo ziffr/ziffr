@@ -25,6 +25,14 @@ export const ARCHIVED_CODE = "ZF440";
 
 // Whether a Metric is archived, and the Metrics in use, are pure and live in metric-row, so browser code uses them too.
 
+/** Why a Metric the actor sees is not theirs to archive or bring back. */
+export const NOT_TO_ARCHIVE = "Only Owners, Admins and the Metric's owner archive it or bring it back.";
+
+/** The role and owner half of the right to archive or restore, for a Metric the actor is already known to see and an
+ * actor that is no key. It reads nothing, so a preview can ask it of many Metrics. */
+export const mayArchiveSeen = (actor: Actor, m: { owner_id: string }): boolean =>
+  actor.role === "owner" || actor.role === "admin" || (actor.role !== "guest" && m.owner_id === actor.personId);
+
 /** (Exported for the bulk archive of the Usage page.) The Metric, when the actor sees it and may archive it or bring it back: Owners and Admins of the workspace, and
  * the Metric's own Metric Owner. Never a Guest or a key (the API passes the key's creator), in the demo only for a Metric a visitor made (see archiveMetric). A Metric of another workspace and a missing one are refused alike. */
 export async function archivableMetric(actor: Actor, metricId: number) {
@@ -33,14 +41,13 @@ export async function archivableMetric(actor: Actor, metricId: number) {
   // Only a Metric the actor sees: an Owner or Admin does not see every Metric, and a hidden one is refused like a
   // missing one, so nobody learns which ids exist.
   if (!m || !(await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId))).has(m.id)) throw new Forbidden();
-  const may = actor.role === "owner" || actor.role === "admin" || (actor.role !== "guest" && m.owner_id === actor.personId);
-  if (!may) throw new Forbidden("Only Owners, Admins and the Metric's owner archive it or bring it back.");
+  if (!mayArchiveSeen(actor, m as { owner_id: string })) throw new Forbidden(NOT_TO_ARCHIVE);
   return m as { id: number; name: string; owner_id: string; archived_at: string | null };
 }
 
 /** Archives a Metric: its values and history stay, it asks for nothing and takes no values from then on. Archiving
  * one that is archived already changes nothing. `origin.accessKeyId` names the key a program did it with. */
-export async function archiveMetric(actor: Actor, metricId: number, origin: { accessKeyId?: number } = {}): Promise<{ archived: boolean }> {
+export async function archiveMetric(actor: Actor, metricId: number, origin: { accessKeyId?: number } = {}): Promise<{ archived: boolean; at?: string }> {
   const m = await archivableMetric(actor, metricId);
   // In the demo a visitor archives only a Metric of their own: what the seed made is everyone's (spec 0051, ticket 11).
   await refuseSeededOne(actor, "metrics", m.id);
@@ -49,11 +56,11 @@ export async function archiveMetric(actor: Actor, metricId: number, origin: { ac
   await stopWaiting([m.id]);
   // Only a Metric that is not archived yet, so two presses at once archive (and record) it once.
   const { data, error } = await db().from("metrics").update({ archived_at: new Date().toISOString(), archived_by: actor.personId })
-    .eq("id", m.id).eq("workspace_id", actor.workspaceId).is("archived_at", null).select("id");
+    .eq("id", m.id).eq("workspace_id", actor.workspaceId).is("archived_at", null).select("id, archived_at");
   if (error) throw new Error("The Metric could not be archived.");
   if (!data?.length) return { archived: false };
   await afterArchived(actor, m, origin);
-  return { archived: true };
+  return { archived: true, at: String(data[0].archived_at) };
 }
 
 /** What follows once a Metric is archived, for whoever wrote it. The caller checked the right to archive it and called

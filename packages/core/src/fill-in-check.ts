@@ -9,6 +9,7 @@ import { visibleMetricIds } from "./access";
 import { awayAmong } from "./away-counts";
 import { feedIdsAmong } from "./feed-people";
 import { condensedOn } from "./condensed-values";
+import { choiceOf } from "./metric-choices";
 import { mayFillIn, type FillInFacts, type FillInVerdict } from "./fill-in-rules";
 import { openWorkflowRow } from "./workflow-rows";
 import { dueDate } from "./workflow-rules";
@@ -55,7 +56,7 @@ export async function fillInVerdict(ws: string, metric: Metric, period: string, 
     by: { id: by.id, role: (membership?.role as FillInFacts["by"]["role"] | undefined) ?? "contact", viaKey: by.viaKey },
     submitterId,
     submitterIsFeed: feeds.has(submitterId),
-    metric: { ownerId: metric.owner_id, derived: Boolean(metric.formula), archived: isArchived(metric), rule: metric.submission_rule },
+    metric: { ownerId: metric.owner_id, derived: Boolean(metric.formula), archived: isArchived(metric), rule: choiceOf(metric) },
     workflow: workflow ? { ownerId: workflow.owner_id, dueDate: dueDate(period, metric.period, workflow.config) } : null,
     isStandIn: Boolean(standIns?.length),
     standInAsked: asked,

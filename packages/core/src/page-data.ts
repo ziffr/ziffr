@@ -29,7 +29,8 @@ import { LAST_NOTE_MAX } from "./value-notes";
 import { firstSentence } from "./goal-tile";
 import { isPast, noteEntries, noteThreads } from "./value-note-store";
 import { getObservation, getSeriesOf, heldPeriods, getOrdinaryMetrics, getMetrics } from "./workspace-data";
-import { afterAdding, LATE_BEFORE_ADDING, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply } from "./late-values";
+import { afterAdding, lateApplyOf, lateBeforeAdding, lateRuleChanged, latestOfPeriod, type LateApply, lateBeforeWords, lateFollowUp } from "./late-values";
+import { choiceOf } from "./metric-choices";
 import { peopleIn, peopleToHide } from "./submissions";
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -498,17 +499,19 @@ function withoutKeptRows<T extends object>(messages: T[]): T[] {
 
 // What the Metric Owner is shown on a Thread with a late addition: the period's value now, and for each one still open
 // what accepting it makes of that value, or why it cannot be accepted.
-async function lateForOwner(ws: string, metric: { id: number; submission_rule: Metric["submission_rule"] }, action: Action, messages: object[]) {
+async function lateForOwner(ws: string, metric: { id: number; submission_rule: Metric["submission_rule"]; in_period_aggregation?: Metric["in_period_aggregation"] }, action: Action, messages: object[]) {
+  const choice = choiceOf(metric);
   const thread = messages as ThreadMessage[];
   const first = thread.reduce<ThreadMessage | null>((f, m) => (f === null || m.id < f.id ? m : f), null);
-  const earlier = first?.correction_status === "proposed" && lateBeforeAdding(metric.submission_rule, action, first) ? first : null;
-  const open = thread.filter((m) => m.correction_apply || m === earlier);
+  const earlier = first?.correction_status === "proposed" && lateBeforeAdding(choice, action, first) ? first : null;
+  const followUp = (m: ThreadMessage) => m !== earlier && m.correction_value !== null && !m.correction_apply && lateFollowUp(choice, action);
+  const open = thread.filter((m) => m.correction_apply || m === earlier || followUp(m));
   if (!open.length) return null;
   const latest = await latestOfPeriod(ws, metric.id, action.period_start);
   const accepting = Object.fromEntries(open.filter((m) => m.correction_status === "proposed").map((m) => {
-    if (m === earlier) return [m.id, { refused: LATE_BEFORE_ADDING, change: null }];
-    const apply = m.correction_apply as LateApply;
-    const refused = lateApplyOf(metric.submission_rule) === apply ? null : lateRuleChanged(apply);
+    if (m === earlier) return [m.id, { refused: lateBeforeWords(choice), change: null }];
+    const apply = (m.correction_apply ?? "one_more") as LateApply;
+    const refused = lateApplyOf(choice) === apply ? null : lateRuleChanged(apply);
     return [m.id, { refused, change: apply === "add" ? afterAdding(latest, Number(m.correction_value), m.author_id) : null }];
   }));
   // Where all values are kept, a figure proposed in this Thread replaces none of them, so none is shown beside it.
