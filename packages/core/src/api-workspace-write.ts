@@ -164,7 +164,7 @@ async function stepsFor(actor: Actor, input: WorkspaceSettingsChange): Promise<S
   on("default_retention", setDefaultRetention);
   for (const [key, value] of Object.entries(input.limits ?? {})) steps.push((as) => setWorkspaceSettableLimit(as, key, value));
   // The screen's own gate: the core setter does not know whether Offers exist on this Installation yet.
-  if (input.accepts_offers === true && !(await offersAreOn())) throw new Refused("Offers are not available yet.");
+  if (input.accepts_offers === true && actor.role === "owner" && !(await offersAreOn())) throw new Refused("Offers are not available yet.");
   on("accepts_offers", setAcceptsOffers);
   if (input.domain_joining !== undefined) {
     // The domain is the creator's own verified one, as on the screen: a call can never name a domain.

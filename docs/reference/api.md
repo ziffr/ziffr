@@ -1978,7 +1978,7 @@ The key's own Workspace's Usage figures as counts (spec 0031), for a program's k
 
 `PATCH /workspace` · scope `workspace:write`
 
-Changes what the Workspace settings screens change, as the key's creator, who must be an Owner or Admin at the time of the call; some settings need an Owner. Send only what changes. Every value is checked as on the screens and all before the first is saved, so a refused call changes nothing. The Audit Log names the key. Not here: "Assistants act after a yes", the Ask Ziffr key itself, deleting the Workspace, and applying a Retention to existing Metrics.
+Changes what the Workspace settings screens change, as the key's creator, who must be an Owner or Admin at the time of the call; some settings need an Owner. Send only what changes. Every value is checked as on the screens and all before the first is saved, so a refused call changes nothing. The Audit Log names the key. Not here: "Assistants act after a yes", anything about Ask Ziffr, deleting the Workspace, and applying a Retention to existing Metrics.
 
 **Parameters**
 
@@ -2037,13 +2037,6 @@ Changes what the Workspace settings screens change, as the key's creator, who mu
 | `announcements.change[].active` | boolean | no |  |
 | `announcements.change[].dismissible` | boolean | no |  |
 | `announcements.remove` | array of string, at most 64 characters (at most 10) | no | Ids to delete. |
-| `ask_ziffr` | object | no | Never the key itself, which is added in the app. |
-| `ask_ziffr.enabled` | boolean | no |  |
-| `ask_ziffr.changes_from_chat` | boolean | no |  |
-| `ask_ziffr.memory` | string, at most 20 characters | no |  |
-| `ask_ziffr.quality` | string, at most 20 characters | no |  |
-| `ask_ziffr.questions_per_person_per_day` | integer | no |  |
-| `ask_ziffr.questions_per_day` | integer | no |  |
 | `accepts_offers` | boolean | no | Owner only. |
 | `domain_joining` | boolean | no | Lets people with the key creator's own verified email domain ask to join. Owner only. |
 | `add_without_asking` | boolean | no | Owner only. |

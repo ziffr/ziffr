@@ -2,6 +2,7 @@
 // the year start; a Feed Key reads it in GET /feed instead.
 import { afterEach, describe, expect, it } from "vitest";
 import { createAccessKey } from "@ziffr/core/access-keys";
+import { setRole } from "@ziffr/core/invitations";
 import { setYearStart } from "@ziffr/core/fiscal-year";
 import { workspaceName } from "@ziffr/core/workspace-settings";
 import { workspace } from "@ziffr/core/test/db-fixtures";
@@ -52,6 +53,16 @@ describe("PATCH /api/v1/workspace", () => {
     expect(await workspaceName(w.actor(sara))).toBe("Renamed");
     const { secret: reader } = await createAccessKey(w.actor(sara), { name: "Read", scopes: ["metrics:read"], expiresOn: inDays(30) });
     expect((await patch(reader, { name: "Nope" })).status).toBe(403);
+  });
+  it("answers a repeat with what the creator sees now, and not at all once they may not change settings", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner"); const ada = await w.person("owner");
+    const { secret } = await createAccessKey(w.actor(ada, "owner"), { name: "Settings", scopes: ["workspace:write"], expiresOn: inDays(30) });
+    expect(await (await patch(secret, { quick_add: false }, "once")).json()).toMatchObject({ owner_settings: expect.any(Object) });
+    await setRole(w.actor(sara), ada, "admin");
+    expect(await (await patch(secret, { quick_add: false }, "once")).json()).toMatchObject({ owner_settings: null });
+    await setRole(w.actor(sara), ada, "member");
+    expect((await patch(secret, { quick_add: false }, "once")).status).toBe(403);
   });
   it("answers 403 where an Admin's key sends an Owner's setting", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
