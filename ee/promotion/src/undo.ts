@@ -25,7 +25,7 @@ import { dropBase } from "./bases";
 import { readSide, refOf } from "./definitions";
 import type { PromotionKind } from "./kinds";
 import { assertRanges } from "./breaking";
-import { dashboardUndone, keepSurfaces } from "./surfaces";
+import { keepSurfaces, surfaceUndone } from "./surfaces-undo";
 import { held, partKey, write, type Journal, type Op, type RecordedPart } from "./write";
 
 /** How many Promotions into a Workspace can still be undone. */
@@ -393,9 +393,9 @@ export async function undoPromotion(actor: Actor, promotionId: string, opts: { c
       if (skipped.has(key)) continue;
       // The next preview compares these as if they had not been promoted.
       if (record.source_workspace_id) await dropBase(record.source_workspace_id, ws, p.kind, p.lineage);
-      const entry = record.journal.find((j) => j.part === key && ["metrics", "workflows", "hierarchies", "dashboards", "widgets"].includes(j.table));
-      if (p.kind === "dashboard" && entry) {
-        await dashboardUndone(actor, record.journal.filter((j) => j.part === key));
+      const entry = record.journal.find((j) => j.part === key && ["metrics", "workflows", "hierarchies", "dashboards", "widgets", "decks", "team_templates", "themes", "view_designs"].includes(j.table));
+      if (["dashboard", "deck", "template", "theme", "analysis"].includes(p.kind) && entry) {
+        await surfaceUndone(actor, p.kind, record.journal.filter((j) => j.part === key));
         continue;
       }
       if (p.action === "archived" || !entry || entry.op !== "update") continue;

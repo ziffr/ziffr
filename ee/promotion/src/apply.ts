@@ -37,6 +37,7 @@ import type { PartRef, PromotionKind } from "./kinds";
 import { comparison, recordPromoted, type Comparison, type PreviewPart } from "./preview";
 import { canonical, REF } from "./refs";
 import { cellIds, dashboardOps } from "./surfaces";
+import { analysisOps, deckOps, lookOps, reserveContentIds, templateOps } from "./content";
 import { held, partKey, write, type Op, type RecordedPart } from "./write";
 
 /** What a person chose on a preview. Parts are named by their ids in the source, archived ones by their ids in the target. */
@@ -69,8 +70,6 @@ export type Applied = {
   todo: string[];
 };
 
-const KINDS: PromotionKind[] = ["metric", "tag", "hierarchy", "workflow", "dashboard"];
-const LATER: Partial<Record<PromotionKind, string>> = { deck: "Decks", template: "Templates", theme: "Themes", view_design: "View Designs", analysis: "Saved analyses" };
 
 const PLAIN = ["name", "description", "calculation_note", "unit", "unit_position", "format", "decimals", "period", "polarity", "submission_rule", "aggregation", "in_period_aggregation", "attainment_method", "target_min", "target_max", "allowed_min", "allowed_max", "kind", "scale", "accepts_future", "ask_note", "other_names", "sources"];
 const CHANNELS: Record<string, [string, string]> = { slack: ["slack_installations", "Slack"], teams: ["teams_connections", "Teams"], whatsapp: ["whatsapp_connections", "WhatsApp"] };
@@ -116,7 +115,6 @@ function chosenParts(c: Comparison, input: ApplyInput): Omit<Writing, "id" | "ow
     // Deletions do not travel: an entry that is only in the target stays.
     const take = new Set(onto ? differs.filter((d) => (d.defaultTake || fromSource.has(ref)) && (!d.key.includes("/") || d.key in from.fields)).map((d) => d.key) : Object.keys(from.fields));
     if (onto && !take.size) continue;
-    if (!KINDS.includes(shown.kind)) throw new Refused(`${LATER[shown.kind]} cannot be promoted yet: untick ${shown.name}.`);
     // What the Metric's page refuses is judged on the fields actually taken.
     const risks = fromSource.has(ref) && shown.takingSource ? shown.takingSource : shown;
     if (risks.refusals.length) throw new Refused(`${shown.name}: ${risks.refusals[0]}`);
@@ -427,12 +425,15 @@ async function withIds(actor: Actor, c: Comparison, parts: Omit<Writing, "id" | 
   const metricIds = fresh ? await reserveIds("metrics", fresh) : [];
   const boards = parts.filter((p) => !p.onto && p.shown.kind === "dashboard").length;
   const dashboardIds = boards ? await reserveIds("dashboards", boards) : [];
+  const reserved = new Map<PromotionKind, number[]>();
+  for (const kind of ["deck", "template", "theme", "view_design", "analysis"] as const) reserved.set(kind, await reserveContentIds(kind, parts.filter((p) => !p.onto && p.shown.kind === kind).length));
   const out: Writing[] = [];
   for (const p of parts) {
     let id = p.onto?.id;
     if (!id && p.shown.kind === "metric") id = String(metricIds.shift());
     else if (!id && p.shown.kind === "dashboard") id = String(dashboardIds.shift());
     else if (!id && p.shown.kind === "workflow") id = String((await db().rpc("promotion_workflow_id").throwOnError()).data);
+    else if (!id && reserved.has(p.shown.kind)) id = String(reserved.get(p.shown.kind)!.shift());
     out.push({ ...p, id: id ?? randomUUID(), owner: p.onto ? actor.personId : ownerOf(p.shown.sourceId) });
   }
   return out;
@@ -461,6 +462,10 @@ async function after(plan: Plan, from: string): Promise<void> {
       // A new or changed Asking Schedule never runs for a day that has begun (spec 0035).
       if (asking && (!w.onto || w.take.has("asking"))) await skipPassedAskingDay(ws, id, asking);
       await recordVersion("workflow", id, plan.actor.personId, { message });
+    } else if (w.shown.kind === "deck" || w.shown.kind === "template" || w.shown.kind === "theme") {
+      await recordVersion(w.shown.kind, id, plan.actor.personId, { message });
+    } else if (w.shown.kind === "view_design" && !w.onto) {
+      await audit(plan.target, { kind: "view_design.added", object: { type: "view_design", id, name: w.shown.name }, details: {} });
     }
   }
 }
@@ -487,11 +492,16 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
     };
     if (!writing.length && !archive.length) throw new Refused("There is nothing to promote.");
     // In this order: what a later row points at is there first.
+    await lookOps(plan);
     await tagOps(plan);
     await workflowOps(plan);
     const hierarchies = await hierarchyOps(plan);
     await metricOps(plan);
-    await dashboardOps(plan, await cellIds(plan.target.workspaceId));
+    const cells = await cellIds(plan.target.workspaceId);
+    await dashboardOps(plan, cells);
+    await deckOps(plan, cells);
+    await analysisOps(plan, cells);
+    await templateOps(plan, cells);
 
     // Preparing takes a moment: a change made meanwhile must not be written over.
     if ((await comparison(actor, { targetWorkspaceId: input.targetWorkspaceId, parts: input.parts })).view.token !== input.token) throw new Refused("Something changed in one of the two Workspaces since the preview. Look again.");
