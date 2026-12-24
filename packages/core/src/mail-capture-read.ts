@@ -64,13 +64,11 @@ const FORWARD_HEADERS = new Set(["resent-from", "resent-to", "x-forwarded-to", "
 /** Where quoted history starts in an HTML-only message: the markers go with the tags, so it is cut before that. */
 const HTML_QUOTE = /<blockquote|<[^<>]{0,200}(?:gmail_quote|moz-cite-prefix|yahoo_quoted|divRplyFwdMsg|appendonsend)/i;
 
-/** The text above whatever is quoted, also behind what newText does not know: a "wrote:" line that wraps, an Outlook
- * rule, or a "From" line with an address in German, French, Spanish, Dutch, Swedish or Polish. */
+/** The text above whatever is quoted, also behind what newText does not know: an Outlook rule with nothing under it, or
+ * a "From" line with an address in German, French, Spanish, Dutch, Swedish or Polish. */
 function ownLines(text: string): string {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  const end = lines.findIndex((line, i) =>
-    /^_{10,}\s*$/.test(line) || /^(?:Von|De|Van|Da|Från|Fra|Od)\s*:[^\n]*@/i.test(line)
-    || (/^(?:On|Am|Le|El|Op) /.test(line) && [1, 2].some((n) => /(?:wrote|schrieb|écrit|escribió|schreef)[^:]{0,80}:\s*$/i.test(lines[i + n] ?? ""))));
+  const end = lines.findIndex((line) => /^_{10,}\s*$/.test(line) || /^(?:Von|De|Van|Da|Från|Fra|Od)\s*:[^\n]*@/i.test(line));
   return newText((end < 0 ? lines : lines.slice(0, end)).join("\n"));
 }
 

@@ -12,9 +12,10 @@ const DIRECTION = /[\u202a-\u202e\u2066-\u2069]/;
 /** Ziffr's own words that a reply never holds: a Prompt, a refusal, a reply address. Text below a quote that has them is the quote, not a reply. */
 const OWN_WORDS = /for example 12[.,]5|What was .{1,200} for |Reply with just the number|Nothing was changed(?: yet)?[.:]|Nothing was (?:recorded[.:]|saved or changed)|Did you mean .{1,80}\? Reply yes|, reply yes\.|send the number alone\.|Saved as your note[.,:]|(?:Added to the|Proposed as a Correction in the) Thread: “|I can[’']t answer questions here|that offer is out of date|what is below adds up to|nothing is in from below yet|reply\+[A-Za-z0-9_-]{32}/i;
 
-/** Whether a line opens a signature or says where the quoted message begins. */
-function endsTheReply(line: string, next: string[]): boolean {
-  return /^-- ?$/.test(line) || /^-{2,}\s*(Original Message|Ursprüngliche Nachricht)/i.test(line) || namesTheQuoted(line, next);
+/** Whether the line at `i` opens a signature or says where the quoted message begins. */
+function endsTheReply(lines: readonly string[], i: number): boolean {
+  const line = lines[i];
+  return /^-- ?$/.test(line) || /^-{2,}\s*(Original Message|Ursprüngliche Nachricht)/i.test(line) || opensHeaderBlock(lines, i) || namesTheQuoted(lines, i);
 }
 
 /** What the person wrote now: the text above the quoted message ("On … wrote:", "> …", "-----Original Message-----",
@@ -31,8 +32,17 @@ export function newText(text: string): string {
  * did not see could count as the reply. */
 const LINE_BREAK = /\r\n?|[\n\v\f\u0085\u2028\u2029]/;
 
-/** A mail header line ("From:", "Von:", …) that opens the header block of a quoted message. */
-const HEADER = /^(From|Von|Sent|Gesendet|Date|Datum|To|An|Cc|Subject|Betreff):/i;
+/** A mail header line ("From:", "Von:", "De :" …) of the header block of a quoted message. */
+const HEADER = /^(From|Von|De|Van|Da|Sent|Gesendet|Envoyé|Enviado|Inviato|Verzonden|Date|Datum|Fecha|Data|To|An|À|Para|Aan|Cc|Subject|Betreff|Objet|Asunto|Oggetto|Onderwerp) ?:/i;
+
+/** Outlook's header block in the other Answer Languages, and its ruler of underscores above such a block. "De:" alone
+ * is an everyday line, so it counts only with a second header line under it. */
+function opensHeaderBlock(lines: readonly string[], i: number): boolean {
+  if (/^(De|Van|Da) ?: .+/i.test(lines[i])) return HEADER.test(lines[i + 1] ?? "");
+  if (!/^_{10,}\s*$/.test(lines[i])) return false;
+  const under = [lines[i + 1], lines[i + 2]].find((l) => l?.trim());
+  return /^(From|Von|De|Van|Da) ?: /i.test(under ?? "");
+}
 
 function replyLines(text: string): string {
   const whole = String(text).slice(0, 100_000);
@@ -42,7 +52,7 @@ function replyLines(text: string): string {
     const line = lines[i];
     // "From: \u2026" with words above it, or followed by another header line (Outlook's block), opens the quoted message.
     const header = /^(From|Von): .+/i.test(line) && (out.length > 0 || HEADER.test(lines[i + 1] ?? ""));
-    if (/^>/.test(line) || endsTheReply(line, lines.slice(i + 1, i + 3)) || header) break;
+    if (/^>/.test(line) || endsTheReply(lines, i) || header) break;
     out.push(line);
   }
   const above = out.join("\n").trim();
@@ -55,26 +65,83 @@ function replyLines(text: string): string {
   if (last < 0) return "";
   const below: string[] = [];
   for (let i = last + 1; i < lines.length; i++) {
-    if (endsTheReply(lines[i], lines.slice(i + 1, i + 3)) || /^(From|Von): .+/i.test(lines[i])) break;
+    if (endsTheReply(lines, i) || /^(From|Von): .+/i.test(lines[i])) break;
     below.push(lines[i]);
   }
   const reply = below.join("\n").trim();
   return OWN_WORDS.test(reply) ? "" : reply.slice(0, 5000);
 }
 
-/** Whether a line, or the line and the one or two after it (a mail app wraps a long one, "On Thu … <a@b>" and "wrote:"),
- * says whose message is quoted below: "On … wrote … :" or the German "Am … schrieb … :". */
-function namesTheQuoted(line: string, next: string[] = []): boolean {
-  if (!/^(On|Am) /i.test(line)) return false;
-  return attribution(line) || attribution(`${line} ${next[0] ?? ""}`) || attribution(`${line} ${next[0] ?? ""} ${next[1] ?? ""}`);
+// The line a mail app writes above the quoted message, in the Answer Languages. Only windows of at most 300 characters
+// are tested, and every pattern is bounded, so no long line costs more than its length.
+const WROTE = /\s(?:wrote|schrieb|a écrit|escribió|ha scritto|schreef|geschreven)(?=$|[\s:,])/i;
+const ADDRESS = /<[^<>\s@]{1,100}@[^<>\s@]{1,100}>/;
+const TIME = /(?:^|\D)\d{1,2}[:.h]\d{2}(?!\d)/;
+const DATE = /(?:^|\D)\d{1,4}[./-]\d{1,2}[./-]\d{2,4}(?!\d)/;
+
+// Without an address, only a line that ends in the verb and then the date or time is taken for a mail app's line.
+const MARK = "(?:on|at|am|um|vom|le|à|el|a las|il|alle|op|om)";
+const ENDS_IN_WHEN = new RegExp(
+  `\\s(?:wrote|schrieb|a écrit|escribió|ha scritto|schreef|geschreven)(?:[ ,]{1,3}${MARK}){0,3}[ ,]{1,3}` +
+    `(?:\\d{1,4}[./-]\\d{1,2}[./-]\\d{2,4}(?:,?(?: ${MARK})? \\d{1,2}[:.h]\\d{2})?|\\d{1,2}[:.h]\\d{2})(?: Uhr)?$`,
+  "i",
+);
+
+/** Whether the line's end is the verb and the date or time, with no other number before them. */
+function endsInWhen(line: string): boolean {
+  const found = ENDS_IN_WHEN.exec(line.trimEnd());
+  return !!found && !/\p{N}/u.test(line.slice(0, found.index));
 }
 
-function attribution(joined: string): boolean {
-  const said = joined.trim();
-  if (said.length > 300) return false;
-  const before = said.slice(0, -1);
-  // At least one character stands between the opening word and the verb.
-  return said.endsWith(":") && !/[\u2028\u2029\n]/.test(before) && / (wrote|schrieb)\b/i.test(before.slice(4));
+/** Whether the line at `i`, alone or with the one or two after it (a mail app wraps a long one), says whose message is
+ * quoted below. It may start with a date word ("On … wrote:", "Am … schrieb …:") or with the sender's name. */
+function namesTheQuoted(lines: readonly string[], i: number): boolean {
+  if (!attributionAt(lines, i)) return false;
+  const next = lines[i + 1] ?? "";
+  // A date word is an everyday word too ("Am", "Il"): when the header only starts on the next line, this one is the person's.
+  if (startsWithDateWord(next) && attributionAt(lines, i + 1)) return false;
+  // The same when a whole header of any shape follows and this line holds no date or time of its own.
+  if (startsWithDateWord(lines[i]) && !holdsWhen(lines[i]) && attributionAt(lines, i + 1)) return false;
+  // A whole header that begins with the bare address: only Ziffr's sender name above it belongs to it.
+  if (/^</.test(next) && attributionAt(lines, i + 1)) return /Ziffr\s*$/i.test(lines[i]);
+  // Words a person wrote right above the header must not be taken for its start: the later start wins, unless that line
+  // is the wrapped address of the name on this one.
+  return startsWithDateWord(lines[i]) || /^</.test(next) || !attributionAt(lines, i + 1);
+}
+
+/** Whether a line holds a time, a date or a year, as the first line of a wrapped header does. */
+function holdsWhen(line: string): boolean {
+  return TIME.test(line) || DATE.test(line) || /(?:^|\D)20\d\d(?!\d)/.test(line);
+}
+
+function startsWithDateWord(line: string): boolean {
+  return /^(On|Am|Le|El|Il|Op) /i.test(line);
+}
+
+function attributionAt(lines: readonly string[], i: number): boolean {
+  let joined = "";
+  for (let n = i; n < i + 3 && lines[n]?.trim(); n++) {
+    if (/^>/.test(lines[n])) return false;
+    joined = n === i ? lines[n] : `${joined} ${lines[n]}`;
+    if (joined.length > 300) return false;
+    const said = joined.normalize("NFC").trim();
+    if (!said.endsWith(":")) continue;
+    // With a date word first, the verb is enough; the newer words are everyday ones, so they need a date too.
+    if (startsWithDateWord(said) && WROTE.test(said.slice(4, -1)) && (/^(On|Am) /i.test(said) || /\d/.test(said))) return true;
+    // Any other start, or a language not listed: only directly above quoted lines, with two signs of a mail header.
+    if (!quoteFollows(lines, n + 1)) continue;
+    const address = ADDRESS.test(said);
+    const time = TIME.test(said.slice(0, -1));
+    if (WROTE.test(said.slice(0, -1)) ? address || endsInWhen(said.slice(0, -1)) : address && (time || DATE.test(said))) return true;
+  }
+  return false;
+}
+
+/** Whether the next line with something on it, from `from` on, is a quoted one. */
+function quoteFollows(lines: readonly string[], from: number): boolean {
+  let n = from;
+  while (n < from + 5 && lines[n] !== undefined && !lines[n].trim()) n++;
+  return /^>/.test(lines[n] ?? "");
 }
 
 /** HTML as plain text, for replies that have no text part. */
