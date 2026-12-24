@@ -67,8 +67,8 @@ never sends a message and never takes back one already sent. Values are never to
 exist in the new one. Undo and Redo check each Metric again, like any change.
 
 ### Elsewhere
-- **API:** one call taking Metric ids and one change, answering per Metric. A key stays within its Scopes; handing over and Undo stay
-  with a person.
+- **API:** one call taking Metric ids and one change, answering per Metric. A key stays within its Scopes; handing over stays with
+  a person. There is no Undo call: send the opposite change.
 - **MCP and Ask Ziffr:** propose the change with the same "What happens" list, apply after the person's yes.
 - **Demo:** off. **Guests:** no **Change…**.
 
