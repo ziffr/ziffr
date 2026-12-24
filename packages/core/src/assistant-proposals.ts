@@ -289,7 +289,7 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
   if (note) {
     let told = false;
     try {
-      told = await sendActionNotice({ rowId: row.id, personId: now.actor.personId, workspaceId: now.actor.workspaceId, keyId: now.keyId, what: note.what, owners: note.owners, until: held }, transport);
+      told = await sendActionNotice({ kind: row.kind, rowId: row.id, personId: now.actor.personId, workspaceId: now.actor.workspaceId, keyId: now.keyId, what: note.what, owners: note.owners, until: held }, transport);
       // The release job sends nothing whose notice is not written down here.
       if (held && told) told = !(await db().from("assistant_proposals").update({ notified_at: new Date().toISOString() }).eq("id", row.id)).error;
     } catch {

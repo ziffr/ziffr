@@ -16,7 +16,11 @@ import { deckMailHandler, proposeDeckMail, proposeFigures } from "./assistant-fi
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
 import { releaseHeldProposals, undoConfirmed } from "./assistant-held";
 import { confirmAssistantProposal } from "./assistant-proposals";
+import { auditLog } from "./audit-log";
 import { db } from "./db";
+import { sendDelivery } from "./mail";
+import { createTotal } from "./total-changes";
+import { closeTotal, openTotal, totalOpening } from "./total-opening";
 import { prepareDeckMail } from "./deck-mails";
 import { workspace, opened } from "./test/db-fixtures";
 
@@ -148,5 +152,101 @@ describe("a Deck Mail to a new address by spoken yes", () => {
     expect(mails.sent.filter((m) => m.to === to)).toHaveLength(1);
     const { data: approved } = await db().from("deck_mail_approvals").select("id").eq("workspace_id", s.w.id);
     expect(approved).toHaveLength(0);
+    const told = mails.sent.find((m) => m.subject === "A deck was sent for you")!;
+    expect(told.text).toContain("This was not me");
+    expect(told.text).not.toContain("approved this address");
+  });
+});
+
+/** A Total over two of the person's Metrics, closed unless opened. */
+async function withTotal(s: Awaited<ReturnType<typeof setup>>) {
+  const costs = await s.w.metric(s.me, { name: "Costs", unit: "EUR" });
+  await s.w.value(costs.id, "2026-11-01", 5, s.me);
+  const owner = s.w.actor(s.me);
+  const total = await createTotal(owner, { name: "Sum", parts: [s.metric.id, costs.id] }, { recordCreated: async () => undefined, promptSubmitter: async () => false as const });
+  const open = async () => openTotal(owner, total.id, (await totalOpening(owner, total.id)).fingerprint);
+  return { costs, total, owner, open };
+}
+
+describe("figures of a closed Total", () => {
+  it("go inside only to someone who sees everything it adds up", async () => {
+    const s = await setup();
+    const t = await withTotal(s);
+    const other = await s.w.person("admin");
+    await share(s.w.id, t.total.id, other);
+    await share(s.w.id, s.metric.id, other);
+    await expect(proposeFigures(s.key, { metrics: [t.total.id], to: { person: other } })).rejects.toThrow(/closed Total/);
+    await share(s.w.id, t.costs.id, other);
+    expect((await proposeFigures(s.key, { metrics: [t.total.id], to: { person: other } })).readBack).toContain("227");
+  });
+
+  it("go outside only with everything it adds up, or while open", async () => {
+    const s = await setup();
+    const t = await withTotal(s);
+    await expect(proposeFigures(s.key, { metrics: [t.total.id], to: { email: address() } })).rejects.toThrow(/closed Total/);
+    await expect(proposeFigures(s.key, { metrics: [t.total.id, s.metric.id, t.costs.id], to: { email: address() } })).resolves.toBeTruthy();
+    await t.open();
+    await expect(proposeFigures(s.key, { metrics: [t.total.id], to: { email: address() } })).resolves.toBeTruthy();
+  });
+});
+
+describe("a queued figures message", () => {
+  const queued = async (s: Awaited<ReturnType<typeof setup>>, person: string, metric: number) => {
+    // Quiet Hours would hold it; here it is put back in the queue as a waiting one stands.
+    const p = await proposeFigures(s.key, { metrics: [metric], to: { person } });
+    await confirm(s, p.id);
+    const [d] = await deliveries(s.w.id, person);
+    await db().from("deliveries").update({ mail_state: "queued", attempts: 0, last_error: null }).eq("id", d.id);
+    mails.sent.length = 0;
+    return d.id as number;
+  };
+  const why = async (id: number) => (await db().from("deliveries").select("mail_state, last_error").eq("id", id).single()).data;
+
+  it("does not leave once its recipient may not see the Metric, or has left", async () => {
+    for (const gone of ["shares", "memberships"] as const) {
+      const s = await setup();
+      const other = await s.w.person("admin");
+      await share(s.w.id, s.metric.id, other);
+      const id = await queued(s, other, s.metric.id);
+      await db().from(gone).delete().eq("workspace_id", s.w.id).eq("user_id", other);
+      await sendDelivery(id, {} as never);
+      expect(await why(id)).toEqual({ mail_state: "failed", last_error: "Not sent." });
+      expect(mails.sent).toHaveLength(0);
+    }
+  });
+
+  it("does not leave once its Total was closed", async () => {
+    const s = await setup();
+    const t = await withTotal(s);
+    await t.open();
+    const other = await s.w.person("admin");
+    await share(s.w.id, t.total.id, other);
+    const id = await queued(s, other, t.total.id);
+    await closeTotal(t.owner, t.total.id);
+    await sendDelivery(id, {} as never);
+    expect(await why(id)).toEqual({ mail_state: "failed", last_error: "Not sent." });
+  });
+});
+
+describe("what a figures message says and records", () => {
+  it("breaks links and control characters in a unit", async () => {
+    const s = await setup();
+    await db().from("metrics").update({ unit: "x\nhttps://evil.test" }).eq("id", s.metric.id);
+    const p = await proposeFigures(s.key, { metrics: [s.metric.id], to: { email: address() } });
+    expect(p.readBack).toContain("https: //evil.test");
+    expect(p.readBack).not.toContain("\n");
+  });
+
+  it("is in the Audit Log before it leaves outside, without a figure, and Owners get a fitting subject", async () => {
+    const s = await setup(); const to = address();
+    const boss = await s.w.person("owner", { email: `boss-${s.me}@example.test` });
+    const p = await proposeFigures(s.key, { metrics: [s.metric.id], to: { email: to } });
+    await confirm(s, p.id);
+    expect(mails.sent.find((m) => m.to === `boss-${s.me}@example.test`)?.subject, boss).toMatch(/Figures/);
+    await due(s.me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    const { events } = await auditLog(s.w.actor(s.me), { kind: "deck_mail.figures_sent" });
+    expect(events[0]?.details).toMatchObject({ to, metrics: [String(s.metric.id)] });
+    expect(JSON.stringify(events[0]?.details)).not.toContain("222");
   });
 });

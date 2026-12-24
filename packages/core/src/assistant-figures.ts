@@ -15,11 +15,15 @@ import { assertOutsidersMayReceive } from "./derived-offered";
 import { yearStartOf } from "./fiscal-year";
 import { formatValue } from "./format";
 import { isAddress, mailboxKey, type MailTransport } from "./mail";
+import { unlinked } from "./mail-links";
 import { periodLabel, periodStart } from "./periods";
 import { isPracticeOrShowcase } from "./practice";
 import { scaleOf, stepLabel } from "./rating-scale";
 import { isSealed } from "./workspace-keys";
-import { getOrdinaryMetrics } from "./workspace-data";
+import { restsOfMessage } from "./total-parts";
+import { mayReadMessage, type Rests } from "./total-views";
+import { restsOnTotal } from "./totals";
+import { getMetrics, getOrdinaryMetrics } from "./workspace-data";
 import { numberStyleOf } from "./workspace-settings";
 import { proposeChange, refuse, type AssistantProposal, type AssistantProposalHandler } from "./assistant-proposals";
 import { quoted } from "./assistant-invitation";
@@ -53,8 +57,11 @@ function parseArgs(input: unknown): FiguresArgs | null {
 type Line = { id: number; name: string; words: string; slug: string };
 type To = { person: string; name: string; email: string } | { email: string };
 
+// A unit or a Rating's label is a person's words: no control characters, and never a link.
+const clean = (words: string) => unlinked(words.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " "));
+
 /** Every check of a Figures Message and the figures as they are now: what the read-back says and what leaves. */
-async function prepare(actor: KeyActor, input: unknown): Promise<{ args: FiguresArgs; to: To; lines: Line[] }> {
+async function prepare(actor: KeyActor, input: unknown): Promise<{ args: FiguresArgs; to: To; lines: Line[]; rests: Rests }> {
   const args = parseArgs(input);
   if (!args) throw refuse("invalid", `Give at most ${FIGURES_MAX} Metrics by id, optionally a day (YYYY-MM-DD) in the period, and one recipient: a person by id or an email address.`);
   await assertMayActAfterYes(actor, "figures:send");
@@ -71,6 +78,9 @@ async function prepare(actor: KeyActor, input: unknown): Promise<{ args: Figures
     return m;
   });
   let to: To;
+  // Who a closed Total is judged by: inside, what the recipient sees; outside, only the Metrics in this message.
+  const all = metrics.some(restsOnTotal) ? await getMetrics(ws) : [];
+  let sees = (id: number) => args.metrics.includes(id);
   if ("person" in args.to) {
     const id = args.to.person;
     const [{ data: member }, { data: profile }] = await Promise.all([
@@ -82,6 +92,10 @@ async function prepare(actor: KeyActor, input: unknown): Promise<{ args: Figures
     const theirs = await visibleMetricIds(ws, id, [...found.values()]);
     const hidden = metrics.filter((m) => !theirs.has(m.id));
     if (hidden.length) throw refuse("failed", `They may not see ${hidden.map((m) => quoted(m.name)).join(", ")}. Ask whether to share ${hidden.length === 1 ? "it" : "them"} first, or leave ${hidden.length === 1 ? "it" : "them"} out.`);
+    if (all.length) {
+      const sight = await visibleMetricIds(ws, id, all);
+      sees = (metricId) => sight.has(metricId);
+    }
     to = { person: id, name: (profile.name as string) ?? "", email: (profile.email as string) ?? "" };
   } else {
     const { email } = args.to;
@@ -103,6 +117,7 @@ async function prepare(actor: KeyActor, input: unknown): Promise<{ args: Figures
   }
   const [yearStart, style] = await Promise.all([yearStartOf(ws), numberStyleOf(ws)]);
   const lines: Line[] = [];
+  const rests: Rests = {};
   for (const m of metrics) {
     const at = args.period ? periodStart(args.period, m.period, yearStart) : null;
     // The last actual value: never a forecast, never one waiting for Approval.
@@ -114,11 +129,14 @@ async function prepare(actor: KeyActor, input: unknown): Promise<{ args: Figures
       after = page.next;
     } while (after);
     if (!last) throw refuse("failed", `${quoted(m.name)} has no value that can be sent${at ? ` for ${periodLabel(at, m.period, yearStart)}` : ""}. A value waiting for Approval is never sent.`);
+    const kept = await restsOfMessage(ws, all, m, [last.period]);
+    if (!mayReadMessage(all, m, kept, sees)) throw refuse("failed", `${quoted(m.name)} rests on a closed Total: it goes only ${"person" in to ? "to someone who may see everything it adds up" : "together with everything it adds up"}. Leave it out.`);
+    Object.assign(rests, kept);
     const scale = m.kind === "rating" ? scaleOf(m.scale) : null;
-    const shown = scale ? stepLabel(scale, last.value) : formatValue(m, last.value, style);
+    const shown = scale ? clean(stepLabel(scale, last.value)) : formatValue({ ...m, unit: clean(m.unit ?? "") }, last.value, style);
     lines.push({ id: m.id, name: m.name, slug: m.slug, words: `${quoted(m.name)}: ${shown} (${periodLabel(last.period, m.period, yearStart)}${last.so_far ? ", so far" : ""})` });
   }
-  return { args, to, lines };
+  return { args, to, lines, rests };
 }
 
 // Each figure with the link to its Metric.
@@ -140,15 +158,15 @@ export const figuresHandler: AssistantProposalHandler<FiguresArgs, { sent: true 
   },
   /** Reads the figures again and sends them. */
   async run(actor, stored, made) {
-    const { to, lines } = await prepare(actor, stored);
+    const { to, lines, rests } = await prepare(actor, stored);
     const person = creatorOf(actor);
     const result = { sent: true } as const;
     if ("person" in to) {
       const { data: me } = await db().from("profiles").select("name").eq("id", person.personId).maybeSingle();
       const from = quoted((me?.name as string) ?? "");
-      await deliverFigures(person.workspaceId, { recipientId: to.person, senderId: person.personId, subject: `Figures from ${from}`, text: `${from} sends you these figures.\n${written(lines)}` });
+      await deliverFigures(person.workspaceId, { recipientId: to.person, senderId: person.personId, subject: `Figures from ${from}`, text: `${from} sends you these figures.\n${written(lines)}`, metricIds: lines.map((l) => l.id), totalRests: Object.keys(rests).length ? rests : null });
     } else {
-      await mailFiguresOutside(person, Number(actor.key.id), to.email, written(lines));
+      await mailFiguresOutside(person, Number(actor.key.id), to.email, written(lines), lines.map((l) => l.id));
     }
     await made?.(result);
     return result;

@@ -16,6 +16,7 @@
 import { assertScope, can, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { visibleDecks } from "./access";
 import { issuer } from "./assistant-connections";
+import { ASSISTANT_ACTIONS_PATH } from "./assistant-notices";
 import { auditOrRefuse, audit } from "./audit-log";
 import { db } from "./db";
 import { DECK_PDF_NOT_AVAILABLE, deckPdf, deckPdfAvailable, DeckPdfBusy, DeckPdfFailed } from "./deck-pdf";
@@ -275,12 +276,14 @@ export async function assertMayMailFigures(person: Actor, addressKey: string): P
 
 /** Sends a Figures Message to an address outside: fixed words the caller wrote from the figures, the stop link of Deck Mails, and
  * counted in their limits (the row holds no figure). */
-export async function mailFiguresOutside(person: Actor, accessKeyId: number, address: string, figures: string, transport?: MailTransport): Promise<void> {
+export async function mailFiguresOutside(person: Actor, accessKeyId: number, address: string, figures: string, metricIds: number[], transport?: MailTransport): Promise<void> {
   const email = address.toLowerCase();
   const addressKey = mailboxKey(email);
   await assertMayMailFigures(person, addressKey);
   const sender = await deckSender();
   const { data: row, error } = await db().from("deck_mails").insert({ workspace_id: person.workspaceId, sender_id: person.personId, access_key_id: accessKeyId, deck_id: null, format: "figures", recipient_email: email, recipient_key: addressKey, expires_at: new Date(Date.now() + 3_600_000).toISOString() }).select("id").single();
+  if (error?.code === "ZFD01") throw new Refused("Ten Deck Mails of yours wait already. Send or decline some in Ziffr first.");
+  if (error?.code === "ZFD02") throw new Refused("At most 30 Deck Mails can be prepared in a day. Try again tomorrow.");
   if (error || !row) throw new Error("The Figures Message could not be prepared.");
   const drop = () => db().from("deck_mails").delete().eq("id", row.id).neq("status", "sent");
   const claimed = await db().rpc("claim_deck_mail", { p_id: row.id, p_workspace: person.workspaceId, p_person: person.personId, p_access_key: null, p_per_person: DECK_MAILS_PER_PERSON, p_per_workspace: DECK_MAILS_PER_WORKSPACE, p_per_address: DECK_MAILS_PER_ADDRESS });
@@ -298,6 +301,8 @@ export async function mailFiguresOutside(person: Actor, accessKeyId: number, add
     const stop = stopUrl ? { label: "Do not send me figures from Ziffr", url: stopUrl } : undefined;
     const parts = await brandedParts(person.workspaceId, { text: words, stop }, by);
     const text = `${words}\n\n${sentByLine(by, look.name)}${stopUrl ? `\n\nDo not want figures from Ziffr at this address? ${stopUrl}` : ""}`;
+    // Recorded before it leaves, without any figure: when it cannot be recorded, it is not sent.
+    await auditOrRefuse(person, { kind: "deck_mail.figures_sent", accessKeyId, details: { deck_mail_id: row.id as number, to: email, metrics: metricIds.map(String) } });
     await sendMail({ to: email, subject: `Figures from ${named(who.name)}`, text, ...parts, ...sender, fromName: named(who.name), ...(who.email && isAddress(who.email) ? { replyTo: who.email } : {}), ...(stopUrl ? { unsubscribe: stopUrl } : {}) }, person.workspaceId, transport);
   } catch (e) {
     // The try stays counted, as a Deck Mail that failed does.
@@ -414,7 +419,7 @@ async function deliver(person: Actor, row: Row, accessKeyId: number | null, file
     throw new Refused("The mail could not be handed over, and may not arrive. Prepare it again to try once more.");
   }
   await db().from("deck_mails").update({ status: "sent" }).eq("id", row.id);
-  await tellSender(person, name, read.deck.name, made.filename, row.recipient_email, accessKeyId, transport);
+  await tellSender(person, name, read.deck.name, made.filename, row.recipient_email, accessKeyId, transport, afterYes);
   return { sent: true, recipient: row.recipient_email };
 }
 
@@ -466,13 +471,14 @@ async function theMail(person: Actor, row: Row, read: ReadDeck, made: { filename
 }
 
 /** The mail the person gets after every send: what went to whom. A failure to tell never undoes the send. */
-async function tellSender(person: Actor, name: string, deck: string, filename: string, to: string, accessKeyId: number | null, transport?: MailTransport): Promise<void> {
+async function tellSender(person: Actor, name: string, deck: string, filename: string, to: string, accessKeyId: number | null, transport?: MailTransport, afterYes = false): Promise<void> {
   try {
     const { email } = await profileOf(person);
     if (!email) return;
-    const how = accessKeyId === null ? "You pressed Send in Ziffr." : "Your assistant or program sent it after your yes, because you approved this address.";
-    const action = { label: "Your approved addresses", url: linkTo("/settings/assistants#deck-addresses") };
-    const text = `Ziffr sent the deck “${named(deck)}” for you.\n\nTo: ${to}\nFile: ${headerSafe(filename)}\n${how}\n\nIf this was not you, remove that key or assistant and the approved address in Ziffr.\n\n${action.label}: ${action.url}`;
+    const how = accessKeyId === null ? "You pressed Send in Ziffr." : afterYes ? "Your assistant sent it after your spoken yes. The address is not an Approved Address." : "Your assistant or program sent it after your yes, because you approved this address.";
+    const action = afterYes ? { label: "See it in Ziffr", url: linkTo(ASSISTANT_ACTIONS_PATH) } : { label: "Your approved addresses", url: linkTo("/settings/assistants#deck-addresses") };
+    const notMe = afterYes ? "If this was not you, open Ziffr and press “This was not me”." : "If this was not you, remove that key or assistant and the approved address in Ziffr.";
+    const text = `Ziffr sent the deck “${named(deck)}” for you.\n\nTo: ${to}\nFile: ${headerSafe(filename)}\n${how}\n\n${notMe}\n\n${action.label}: ${action.url}`;
     await sendMail({ to: email, subject: "A deck was sent for you", text, action, ...(await brandedParts(person.workspaceId, { text, action })) }, person.workspaceId, transport);
   } catch {
     console.error("The notice about a sent Deck Mail could not be mailed to its sender.");
