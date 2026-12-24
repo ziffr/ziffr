@@ -47,7 +47,7 @@ describe("automation set-up", () => {
 
   it("refuses a person who is blocked on the Installation", async () => {
     const email = address();
-    const first = await setUp(["--admin", email]);
+    await setUp(["--admin", email]);
     const { data: account } = await db().auth.admin.createUser({ email, email_confirm: true });
     await db().from("profiles").update({ auth_user_id: account.user!.id }).eq("email", email);
     await db().auth.admin.updateUserById(account.user!.id, { ban_duration: "1h" });
