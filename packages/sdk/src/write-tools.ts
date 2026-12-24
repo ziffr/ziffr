@@ -106,7 +106,9 @@ const METRIC_CHANGES = {
 } as const satisfies Omit<WriteToolDef, "chat">;
 
 // Access is never changed through an assistant over MCP (the API refuses it too): only the chat, where the person confirms, offers it.
-const { group: _group, role: _role, ...mcpChangeProperties } = METRIC_CHANGES.properties;
+const mcpChangeProperties: Record<string, ToolSchema> = { ...METRIC_CHANGES.properties };
+delete mcpChangeProperties.group;
+delete mcpChangeProperties.role;
 
 /** The MCP tool that changes several Metrics at once (spec 0138), shared with the chat as `propose_change_metrics` (SHARED_WRITE_TOOLS). */
 export const METRIC_CHANGES_TOOL = {
