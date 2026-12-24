@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@ziffr/core/assistant-proposal-expiry", () => ({ expireAssistantProposals: vi.fn(async () => ({ ended: 2, deleted: 1 })) }));
+vi.mock("@ziffr/core/assistant-held", () => ({ releaseHeldProposals: vi.fn(async () => ({ sent: 1, refused: 0 })) }));
 import { expireAssistantProposals } from "@ziffr/core/assistant-proposal-expiry";
+import { releaseHeldProposals } from "@ziffr/core/assistant-held";
 import { POST } from "./route";
 
 const SECRET = "s".repeat(40);
@@ -17,11 +19,12 @@ describe("POST /api/jobs/assistant-proposals", () => {
     delete process.env.ZIFFR_JOB_SECRET;
     expect((await call(`Bearer ${SECRET}`)).status).toBe(404);
     expect(expireAssistantProposals).not.toHaveBeenCalled();
+    expect(releaseHeldProposals).not.toHaveBeenCalled();
   });
   it("runs with the secret and answers counts only", async () => {
     const res = await call(`Bearer ${SECRET}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ended: 2, deleted: 1 });
+    expect(await res.json()).toEqual({ sent: 1, refused: 0, ended: 2, deleted: 1 });
   });
   it("says so with a 500 when it cannot run", async () => {
     vi.mocked(expireAssistantProposals).mockRejectedValueOnce(new Error("Assistant Proposals could not be cleared."));

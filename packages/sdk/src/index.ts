@@ -616,12 +616,22 @@ export type AnalysisRequest = { method: string; slots?: Record<string, string[]>
 /** A Heads-up: two Metrics that started or stopped moving together, or a Metric whose trend turned, whose target is out of reach or whose value is unusual for its season. */
 export type HeadsUp = { key: string; kind: "moving-together" | "stopped-moving-together" | "direction-change" | "target-out-of-reach" | "unusual-for-season"; metrics: { slug: string; name: string }[]; span: string; through: string; takeaway: Takeaway };
 
-/** What a Share Proposal asks for: with `email` and `ends`, a View Link; with `person` or `group`, a Share as Viewer. */
-export type NewShareProposal = { dashboard: number; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
+/** What an Invitation Proposal asks for: the email, the role and any Shares that come with it. */
+export type NewInvitationProposal = { email: string; role?: "guest" | "member"; shares?: { type: "metric" | "dashboard"; id: number }[] };
+/** A change as proposed: nothing happens until the person says yes to the read-back. */
+export type AssistantProposal = { id: string; readBack: string; facts: unknown; expiresAt: string };
+/** What came of confirming a proposal; `repeated` means it had been confirmed before. */
+export type AssistantConfirmed = { kind: string; state: "done" | "held" | "stopped"; result: unknown; repeated: boolean };
+/** What came of undoing a confirmed proposal, with the words to tell the person. */
+export type AssistantUndone = { outcome: "stopped" | "undone" | "stays" | "pending" | "nothing"; words: string };
+/** An Invitation made through an assistant connection, with where it stands. */
+export type AssistantInvitation = { id: number; email: string; role: string; state: "waiting" | "joined" | "expired" | "revoked"; madeAt: string; expiresAt: string };
+/** What a Share Proposal asks for: with `email` and `ends`, a View Link of a dashboard; with `person` or `group`, a Share of a dashboard or up to 10 Metrics. */
+export type NewShareProposal = { dashboard?: number; metrics?: number[]; role?: "viewer" | "editor"; snapshot?: number | null; live?: boolean; email?: string; ends?: string; message?: string | null; person?: string; group?: number };
 /** A Share Proposal as made: open, with the page where the person confirms it. */
 export type ShareProposal = {
-  id: number; status: "open"; how: "view_link" | "share"; dashboard: { id: number; name: string }; recipient: string; ends: string | null; message: string | null;
-  live: boolean; expires: string; url: string; preview: Dashboard;
+  id: number; status: "open"; how: "view_link" | "share"; dashboard?: { id: number; name: string }; metrics: { id: number; name: string }[]; role: "viewer" | "editor"; recipient: string; ends: string | null; message: string | null;
+  live: boolean; expires: string; url: string; preview?: Dashboard; confirm: { id: string; readBack: string; facts: unknown; expiresAt: string } | null;
 };
 /** What to say to make an Alert. */
 export type NewAlert = { metric: string; condition: AlertCondition; delivery?: AlertDelivery; include_unapproved?: boolean };
@@ -746,6 +756,28 @@ export type ZiffrOptions = {
 export type ZiffrErrorCode = "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "in_progress" | "idempotency_conflict" | "unprocessable" | "locked" | "which_period" | "period_condensed" | "raw_allowance" | "rate_limited" | "workspace_limit" | "internal" | "network" | (string & {});
 
 /** An error answer of the API, or a failure to reach it (status 0). `code` is stable; handle errors by it. */
+/** A part a Promotion moves, by kind and id in the Workspace it comes from. */
+export type PromotionPartRef = { kind: "metric" | "tag" | "hierarchy" | "workflow" | "dashboard" | "deck" | "template" | "theme" | "view_design" | "analysis"; id: string };
+
+/** A Workspace's Promotions (GLOSSARY: Promotion) and the Workspaces it can be previewed into. */
+export type PromotionList = {
+  targets: { id: string; name: string }[];
+  items: { id: string; at: string; by: string | null; direction: "in" | "out"; other: string | null; parts: { kind: PromotionPartRef["kind"]; action: string; name: string | null }[]; undoneAt: string | null; undoable: boolean }[];
+  url: string;
+};
+
+/** What a Promotion would change; `url` is where the person confirms it. */
+export type PromotionPreview = {
+  source: { id: string; name: string };
+  target: { id: string; name: string };
+  parts: { kind: PromotionPartRef["kind"]; sourceId: string; targetId: string | null; name: string; status: string; changes: { field: string; item: string | null; was: unknown; now: unknown; changedSide: string | null; defaultTake: boolean }[]; needs: PromotionPartRef[]; selected: boolean; requiredBy: string[]; breaking: { field: string; values: number; sentence: string }[]; refusals: string[]; warnings: string[] }[];
+  proposedPairs: { kind: PromotionPartRef["kind"]; sourceId: string; targetId: string; name: string }[];
+  noLongerInSource: { kind: PromotionPartRef["kind"]; targetId: string; name: string }[];
+  hidden: { source: number; target: number };
+  settings: { setting: string; label: string; source: unknown; target: unknown }[];
+  url: string;
+};
+
 /** A Hierarchy you may open (GLOSSARY: Hierarchy), with the items where your view starts. */
 export type Hierarchy = { id: string; name: string; items: { id: string; name: string }[] };
 
@@ -1058,6 +1090,14 @@ export class Ziffr {
   /** Deletes a Feed (scope feeds:write, same rule): its keys stop at once, it is no longer a Submitter, the values it sent stay. Cannot be undone through the API. */
   deleteFeed = async (id: string): Promise<{ removed: string }> => (await this.request<{ removed: string }>("DELETE", `/feeds/${encodeURIComponent(id)}`)).body;
 
+  /** The Workspace's Promotion history and where it can be previewed to (scope promotions:propose and the read scopes).
+   * There is no call to apply or undo: a person does that in Ziffr. */
+  promotions = async (): Promise<PromotionList> => this.get<PromotionList>("/promotions");
+
+  /** What a Promotion into `target` would change, and the page where the person confirms it. Changes nothing. */
+  previewPromotion = async (target: string, parts?: PromotionPartRef[]): Promise<PromotionPreview> =>
+    (await this.request<PromotionPreview>("POST", "/promotions/preview", undefined, { target, parts })).body;
+
   /** The Hierarchies the key's creator may open, each with the items where their view starts (scope metrics:read). */
   hierarchies = async (): Promise<Hierarchy[]> => (await this.get<{ items: Hierarchy[] }>("/hierarchies")).items;
 
@@ -1174,6 +1214,18 @@ export class Ziffr {
   readonly shareProposals = {
     /** Proposes a View Link (an address, an end date, a message) or a Share (a person or a Group) of a dashboard the creator owns. */
     create: async (input: NewShareProposal): Promise<ShareProposal> => (await this.request<ShareProposal>("POST", "/share-proposals", undefined, input)).body,
+  };
+
+  /** What an assistant does after the person's spoken yes (spec 0134; GLOSSARY: Assistant Proposal), where the Workspace allows it. */
+  readonly assistant = {
+    /** Checks an invitation and answers the words to read back and a confirm id. Invites and sends nothing. */
+    proposeInvitation: async (input: NewInvitationProposal): Promise<AssistantProposal> => (await this.request<AssistantProposal>("POST", "/assistant/proposals/invitation", undefined, input)).body,
+    /** The person's yes for one proposed change. */
+    confirm: async (id: string): Promise<AssistantConfirmed> => (await this.request<AssistantConfirmed>("POST", "/assistant/confirm", undefined, { id })).body,
+    /** Stops or takes back what was confirmed in the last 24 hours. */
+    undo: async (id: string): Promise<AssistantUndone> => (await this.request<AssistantUndone>("POST", "/assistant/undo", undefined, { id })).body,
+    /** The invitations the key's creator made. */
+    invitations: async (): Promise<{ invitations: AssistantInvitation[] }> => (await this.request<{ invitations: AssistantInvitation[] }>("GET", "/assistant/invitations")).body,
   };
 
   /** The dashboards the key's creator sees (scope dashboards:read), and building them as the creator (scope

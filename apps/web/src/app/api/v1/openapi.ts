@@ -462,13 +462,46 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "A condition the Metric cannot give, or a way of delivery that is not one." }],
   },
   {
+    method: "get", path: "/promotions", scope: "promotions:propose", ok: { status: 200, name: "PromotionList", schema: S.PromotionList },
+    summary: "List Promotions",
+    description: "The Promotions into and from the key's Workspace, newest first, and the Workspaces this connection can preview a Promotion into. Owners only. Needs promotions:propose, metrics:read, dashboards:read and decks:read. No key can apply or undo a Promotion.",
+  },
+  {
+    method: "post", path: "/promotions/preview", scope: "promotions:propose", body: S.PreviewPromotion, ok: { status: 200, name: "PromotionPreview", schema: S.PromotionPreviewResult },
+    summary: "Preview a Promotion for the person to confirm",
+    description: "Compares the key's Workspace with another one the same Assistant Connection reaches: each part as New, Changed, Same or Changed in both, what it needs and what could break numbers. It changes and stores nothing; the answer's `url` is where the person confirms. A program's own Access Key reaches one Workspace and is refused. Needs promotions:propose, metrics:read, dashboards:read and decks:read in both Workspaces.",
+    errors: [{ status: 422, description: "The two Workspaces cannot be compared, a ticked part is gone, or too many asks; the message says which." }],
+  },
+  {
     method: "post", path: "/share-proposals", scope: "shares:propose", body: S.CreateShareProposal, ok: { status: 201, name: "ShareProposal", schema: S.ApiShareProposal },
     summary: "Propose a share for the person to confirm",
-    description: "Prepares a View Link (to an email address, ending within 90 days, with an optional message) or a Share (to a Member or a Group, as Viewer) of one dashboard the key's creator owns, or of one of its shown Snapshots. It shares nothing and sends nothing: the proposal waits in the creator's Actions for seven days, and only they can confirm or decline it in Ziffr with their own sign-in, never through a key. On confirming, Ziffr makes the View Link or gives the Share through the same operations the app uses, and emails the address its link with the message. Needs shares:propose and dashboards:read. At most 10 proposals wait at once. Never for people or Approvals.",
+    description: "Prepares a View Link (to an email address, ending within 90 days, with an optional message) of one dashboard the key's creator owns (or of one of its shown Snapshots), or a Share (to a Member or a Group, as Viewer or Editor) of a dashboard or of up to 10 Metrics they own. It shares nothing and sends nothing: the proposal waits in the creator's Actions for seven days, and they confirm or decline it in Ziffr with their own sign-in. Only an Assistant Connection they gave the permission to act after a yes also gets `confirm`: the words to read back and an id for POST /assistant/confirm (10 minutes). On confirming, Ziffr makes the View Link or gives the Share through the same operations the app uses, and emails the address its link with the message. Needs shares:propose and dashboards:read, and metrics:read to name Metrics. At most 10 proposals wait at once. Never for people or Approvals.",
     errors: [
       { status: 404, description: "A dashboard the creator does not own, or a person or Group that is not in the Workspace; the answer is the same whether it exists or not." },
       { status: 422, description: "A bad address, an end date beyond 90 days, a message that is too long, nothing to show, or the limit of open proposals; the message says which." },
     ],
+  },
+  {
+    method: "post", path: "/assistant/proposals/invitation", scope: "people:invite", body: S.ProposeInvitation, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },
+    summary: "Propose an invitation after a spoken yes",
+    description: "For assistants, where the Workspace lets them act after a yes. Checks an invitation (Guest or Member, up to 10 Metrics or dashboards the person owns) and answers the words to read back and a confirm id. Invites and sends nothing.",
+    errors: [{ status: 422, description: "A bad address, a person already in the Workspace, an allowance or limit; the message says which." }],
+  },
+  {
+    method: "post", path: "/assistant/confirm", scope: "none", body: S.ConfirmProposal, ok: { status: 200, name: "AssistantConfirmed", schema: S.AssistantConfirmed },
+    summary: "Confirm a proposed change",
+    description: "The person's spoken yes for one change this connection proposed. An invitation is held for 5 minutes before it is made and sent; the person is emailed at once.",
+    errors: [{ status: 422, description: "An unknown, expired or too early confirm, a changed fact, or a limit of the day; the message says which." }],
+  },
+  {
+    method: "post", path: "/assistant/undo", scope: "none", body: S.ConfirmProposal, ok: { status: 200, name: "AssistantUndone", schema: S.AssistantUndone },
+    summary: "Stop or undo a confirmed change",
+    description: "Within 24 hours, for what this connection did: stops what is held, or revokes an invitation not yet accepted. Says what stays.",
+    errors: [{ status: 422, description: "An unknown confirm id." }],
+  },
+  {
+    method: "get", path: "/assistant/invitations", scope: "people:invite", ok: { status: 200, name: "AssistantInvitationList", schema: S.AssistantInvitationList },
+    summary: "List the invitations you made", description: "Only the invitations the key's creator made, with whether each was accepted. Never a link.",
   },
   {
     method: "delete", path: "/alerts/{id}", scope: "alerts:write", ok: { status: 200, name: "RemovedAlert", schema: S.RemovedAlert },

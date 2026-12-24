@@ -24,7 +24,7 @@ const WIDGET_VIEWS = ["number", "big-number", "line", "bars", "gauge", "table", 
 const SHARED = ["metric", "dashboard", "deck"] as const;
 /** The MCP Server's tools, as `registerTool` names them in packages/mcp/src/server.ts (a test keeps the two equal); any other word is sent as "other". */
 export const MCP_TOOLS = [
-  "create_metric", "update_metric", "set_metric_workflow", "get_starter", "propose_share", "list_workflows", "get_workflow", "create_workflow", "update_workflow", "delete_workflow",
+  "create_metric", "update_metric", "set_metric_workflow", "get_starter", "propose_share", "list_promotions", "preview_promotion", "propose_promotion", "list_workflows", "get_workflow", "create_workflow", "update_workflow", "delete_workflow",
   "list_analyses", "run_analysis", "list_takeaways", "metric_flow", "list_heads_ups", "list_alerts", "create_alert", "update_alert", "delete_alert", "list_snapshots", "get_snapshot", "take_snapshot",
   "list_actions", "ask_person", "reply_to_action", "set_action_status", "mark_task_done", "self_check", "submit_value", "submit_values", "submit_values_table", "undo_value", "list_metrics", "list_hierarchies", "get_hierarchy_item", "list_tags", "rename_tag",
   "merge_tags", "find", "get_metric", "get_thread", "delete_metric", "archive_metric", "restore_metric", "list_submitters", "set_submitters", "list_feeds", "list_target_series",
@@ -36,6 +36,7 @@ export const MCP_TOOLS = [
   "list_workflow_templates", "create_workflow_from_template", "run_workflow",
   "list_decks", "get_deck", "get_deck_file",
   "prepare_deck_mail", "send_prepared_deck_mail",
+  "propose_invitation", "confirm_proposal", "undo_confirmed", "list_invitations",
 ] as const;
 /** The tool of an MCP call as it may be sent: a name on the fixed list, else "other". */
 export const mcpToolWord = (name: unknown): string => (typeof name === "string" && (MCP_TOOLS as readonly string[]).includes(name) ? name : "other");

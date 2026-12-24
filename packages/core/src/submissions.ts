@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { SET_NOT_REPLACEABLE_CODE } from "./feed-state";
 import { getMetrics, heldPeriods } from "./workspace-data";
 import { assertPeriodTaken, periodStartOf } from "./period-taken";
 import { FORECAST_PERIODS, latestPeriodTaken } from "./forecasts";
@@ -707,6 +708,7 @@ async function refusedByDatabase(error: { code?: string; message?: string } | nu
   if (error?.code === BREAKDOWN_REFUSED_EXISTING || /^ZF46[0-2]$/.test(error?.code ?? "")) return { outcome: "rejected_breakdown", detail: GENERIC_BREAKDOWN };
   // A Rating's recording found the figure no Step of its Scale (spec 0122): the words hold no row or figure.
   if (error?.code === NOT_A_STEP_CODE) return { outcome: "rejected_not_a_step", detail: error.message ?? "This Metric is a Rating: a value is one of the Steps of its Scale." };
+  if (error?.code === SET_NOT_REPLACEABLE_CODE) return { outcome: "rejected_not_replaceable", detail: error.message ?? "This Metric's value may not be replaced by a set." };
   if (error?.code === ARCHIVED_CODE) return { outcome: "rejected_archived", detail: ARCHIVED_REFUSAL };
   if (error?.code === CALCULATED_CODE) return { outcome: "rejected_derived", detail: CALCULATED_REFUSAL };
   if (error?.code === CONDENSED_CODE) return { outcome: "rejected_period_condensed", detail: await condensedWords(ws, metricId, period) };

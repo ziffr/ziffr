@@ -288,7 +288,9 @@ async function answer(workspaceId: string, to: string, subject: string, text: st
   const replyTo = how.replyToken && (await inboundOn()) && !(await isPracticeOrShowcase(workspaceId)) ? replyAddress(how.replyToken, await settingsInEffect()) : undefined;
   try {
     await sendMail({ to, subject, text, action, replyTo, ...(await brandedParts(workspaceId, { text, action })) }, workspaceId, transport);
-  } catch {
-    // The reply itself was taken; a lost confirmation is not worth failing it for.
+  } catch (e) {
+    // The reply itself was taken; a lost confirmation is not worth failing it for. The log says that it was lost and the
+    // kind of failure, never an address or words.
+    console.warn(`The answer to an email reply was not sent (${(e as { code?: string }).code ?? "error"}).`);
   }
 }

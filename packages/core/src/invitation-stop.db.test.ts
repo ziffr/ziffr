@@ -51,6 +51,20 @@ describe("the invitation email of a trial", () => {
     // The link is in the HTML once (as its own line), not twice.
     expect((mail.html ?? "").split("/api/unsubscribe/invitations/").length - 1).toBeLessThanOrEqual(2);
   });
+  it("says the Workspace stays where this Ziffr keeps trials, on the accept page too", async () => {
+    const before = process.env.ZIFFR_TRIAL_THEN;
+    process.env.ZIFFR_TRIAL_THEN = "keep";
+    try {
+      const w = await ws(); const to = address();
+      const { token } = await inviteByEmail(w.actor, { email: to, role: "member" }, transport);
+      expect(mails[0].text).toMatch(/After that the Workspace stays\./);
+      const words = (await invitationFor(token, to))?.trial?.words;
+      expect(words).toMatch(/After that the Workspace stays\./);
+      expect(`${mails[0].text} ${words}`).not.toMatch(/deleted/);
+    } finally {
+      if (before === undefined) delete process.env.ZIFFR_TRIAL_THEN; else process.env.ZIFFR_TRIAL_THEN = before;
+    }
+  });
   it("is the ordinary email, still with the stop link, in a Workspace that is not a trial", async () => {
     const w = await ws(false);
     await inviteByEmail(w.actor, { email: address(), role: "member" }, transport);

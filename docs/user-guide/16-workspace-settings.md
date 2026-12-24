@@ -1,5 +1,5 @@
 <!-- part: Screen by screen -->
-<!-- screens: apps/web/src/app/settings/workspace/**, apps/web/src/app/settings/plan/**, apps/web/src/app/settings/keys/**, apps/web/src/app/settings/feeds/**, apps/web/src/app/settings/webhooks/**, apps/web/src/app/settings/size/**, apps/web/src/app/organisation/plan/**, apps/web/src/app/organisation/billing/**, apps/web/src/app/organisation/people/**, apps/web/src/app/organisation/log/**, apps/web/src/app/organisation/requests/**, apps/web/src/app/settings/organisation-requests/**, apps/web/src/app/paused/**, apps/web/src/app/settings/usage/**, apps/web/src/app/settings/tags/**, apps/web/src/app/settings/export/**, apps/web/src/app/settings/page.tsx, apps/web/src/components/app-shell.tsx, apps/web/src/app/team/**, apps/web/src/app/content/**, apps/web/src/app/connectors/**, apps/web/src/app/try/**, apps/web/src/app/sources/**, apps/web/src/app/audit/**, apps/web/src/app/welcome/**, apps/web/src/app/invite/**, apps/web/src/components/settings-nav.tsx, apps/web/src/lib/settings-links.ts, apps/web/src/app/inbox/** -->
+<!-- screens: apps/web/src/app/settings/workspace/**, apps/web/src/app/settings/plan/**, apps/web/src/app/settings/keys/**, apps/web/src/app/settings/feeds/**, apps/web/src/app/settings/webhooks/**, apps/web/src/app/settings/size/**, apps/web/src/app/organisation/plan/**, apps/web/src/app/organisation/billing/**, apps/web/src/app/organisation/people/**, apps/web/src/app/organisation/log/**, apps/web/src/app/organisation/requests/**, apps/web/src/app/settings/organisation-requests/**, apps/web/src/app/paused/**, apps/web/src/app/settings/usage/**, apps/web/src/app/settings/tags/**, apps/web/src/app/settings/export/**, apps/web/src/app/settings/promotions/**, apps/web/src/app/settings/page.tsx, apps/web/src/components/app-shell.tsx, apps/web/src/app/team/**, apps/web/src/app/content/**, apps/web/src/app/connectors/**, apps/web/src/app/try/**, apps/web/src/app/sources/**, apps/web/src/app/audit/**, apps/web/src/app/welcome/**, apps/web/src/app/invite/**, apps/web/src/components/settings-nav.tsx, apps/web/src/lib/settings-links.ts, apps/web/src/app/inbox/** -->
 <!-- covers: packages/core/src/workspace-*.ts, packages/core/src/tokens.ts, packages/core/src/invitations.ts, packages/core/src/feeds.ts; terms: Workspace, Access Key, Feed, Connection -->
 # Workspace settings
 
@@ -121,7 +121,7 @@ The dashboard says above it that it is an example. Its owner, who also owns the 
 
 A key you made for n8n stays on the Feeds page after the Metric is gone, and has no Metric to send to. Trials made before this change have the example already: as long as it is untouched, Home asks where to start.
 
-**Colleagues in a trial.** The Team page invites by email as in any Workspace, with three differences. Invitations open only after you, the Owner, have recorded a value of your own (a value that came in through a Feed or an Import does not count): before that, the fields under **Invite** are greyed out, and they open by themselves once your value is in (see [Invitations that are not open yet](#invitations-that-are-not-open-yet)). A trial holds at most 5 people (Members, Admins and Guests, you and the invitations that are still open included; hosted Ziffr may set another number); with every place taken the fields are greyed out and say so, and revoking an open invitation or removing a person makes room. A trial sends at most 10 invitation emails a day, resends included, and all trials together send a limited number too; an invitation the day's number could not email stays on the Team page as a link you send yourself, and says why. An address has one open invitation at a time. There are no invite links and no Domain Joining in a trial, and the invitation works for its address only. The email says it is a trial, who invited the person, the day it ends and what follows (it becomes a subscription or is closed and its data deleted), and it ends with a **Do not invite me again** link: whoever uses it gets no more invitation emails from any Workspace on this Ziffr. An invitation that could not be emailed, for this or any other reason the day's limits give, stays on the Team page as a link you can send yourself.
+**Colleagues in a trial.** The Team page invites by email as in any Workspace, with three differences. Invitations open only after you, the Owner, have recorded a value of your own (a value that came in through a Feed or an Import does not count): before that, the fields under **Invite** are greyed out, and they open by themselves once your value is in (see [Invitations that are not open yet](#invitations-that-are-not-open-yet)). A trial holds at most 5 people (Members, Admins and Guests, you and the invitations that are still open included; hosted Ziffr may set another number); with every place taken the fields are greyed out and say so, and revoking an open invitation or removing a person makes room. A trial sends at most 10 invitation emails a day, resends included, and all trials together send a limited number too; an invitation the day's number could not email stays on the Team page as a link you send yourself, and says why. An address has one open invitation at a time. There are no invite links and no Domain Joining in a trial, and the invitation works for its address only. The email says it is a trial, who invited the person, the day it ends and what follows (it becomes a subscription or is closed and its data deleted; where this Ziffr keeps trials, the Workspace stays), and it ends with a **Do not invite me again** link: whoever uses it gets no more invitation emails from any Workspace on this Ziffr. An invitation that could not be emailed, for this or any other reason the day's limits give, stays on the Team page as a link you can send yourself.
 
 **Who a trial reaches.** Once someone has accepted their invitation (signing in proves their address), every Connection reaches them as in any Workspace: Prompts, reminders, tasks and Alerts go by email, Slack or Telegram, whichever each person chose. Anything meant for an invitation that is still open, or for a **Contact**, stays in the Outbox with the reason, because nobody has proved those details. The trial sends at most 100 messages a day to everyone together (hosted Ziffr may set another number). **View Links** and **Webhooks** work in a trial within its limits (see the Trial limits on the Try it page): a View Link ends on the trial's last day at the latest, whatever date you pick, and gets the date you picked back if you subscribe.
 
@@ -166,7 +166,7 @@ An **Invitation** reaches you as an email or as a link someone sends you. Openin
 - Choose **Join**. You become part of the Workspace with that role, and Ziffr opens it. A message appears under the button only when you could not join.
 - An Invitation sent to an email address works only for that address. If you are signed in with another one, the page is headed **This invitation is for another address**, names both addresses and shows nothing of the Workspace. **Sign in as** followed by the invited address signs you out and brings you back to the invitation with that address filled in. **Back to Ziffr** leaves the invitation as it is.
 - If that sign-in has just made your account and nothing is in it yet, the page asks whether to create an account for your address anyway; it does not add you to the invited Workspace. **Yes, keep this account** shows what you can do next: sign in as the invited address, ask to be invited at yours, or, if you choose to, make a Workspace of your own, which is separate from the one you were invited to. **No, delete it and sign out** deletes that new account. Ziffr offers this only for an account made just now with nothing tied to it: an account you had before is never deleted or offered for deletion.
-- When the Workspace is a trial, the page says so under its title: who invited you, the day the trial ends and what follows (it becomes a subscription or is closed and its data deleted). The invitation email says the same and has a **Do not invite me again** link; with it, nobody can invite your address by email from this Ziffr again. You can still join through a link someone sends you.
+- When the Workspace is a trial, the page says so under its title: who invited you, the day the trial ends and what follows (it becomes a subscription or is closed and its data deleted; where this Ziffr keeps trials, the Workspace stays). The invitation email says the same and has a **Do not invite me again** link; with it, nobody can invite your address by email from this Ziffr again. You can still join through a link someone sends you.
 - An Invitation works once. If it has ended, was used already or was revoked, the page says "This invitation does not work any more". Ask whoever invited you for a new one.
 
 If you were a **Contact** before, accepting the Invitation keeps your history: the values you sent in stay under your name.
@@ -216,6 +216,31 @@ Members and Guests do not have the page. Who sets a limit: see the Installation 
 ## General
 
 **Workspace → General** holds the Workspace's name, **About your business** (its Workspace Profile) right after it, its time, its fiscal year, its Number Style, its Answer Languages, **Quick add** and its limits. Owners and Admins change them. Everyone else sees them, with the note "Only Owners and Admins change these."
+
+### Stage
+
+A Workspace may carry a **Stage**: **Build**, **Test** or **Live**, or none, which is how every Workspace starts. It says what the Workspace is for, for example where you try a change and where the real numbers are. It is a label only: it forbids nothing and changes nothing about who sees what.
+
+Only an Owner chooses it, under **Stage** on **General**, and then chooses **Save**; everyone else reads it there. A Workspace with a Stage shows it as a small mark at the top of every page, in the Workspace switcher and, on a phone, in **More**. Giving a Stage is part of **Promotion**, which is in the Business plan and the trial; on a self-hosted Ziffr it is always there. When a plan ends, a Stage you gave stays, and you can still take it away with **No Stage**. The change shows in the Audit log.
+
+A Workspace Export carries the Stage as a label, and an import applies it where the new Workspace's plan has Promotion. The demo has no Stages.
+
+### Hold what goes out
+
+While you build or test, you can keep a Workspace from sending anything to people. An Owner turns on **Hold what goes out** on **General**; Ziffr suggests it when the Stage is Build or Test. It is part of **Promotion** (the Business plan and the trial; always there on a self-hosted Ziffr). Turning it off, and removing made-up numbers, always works.
+
+While it is on:
+
+- Messages by email, Slack, Teams, Telegram and WhatsApp wait in the Outbox unless the person who would receive them is a **tester**. An Owner picks the testers among the Members.
+- Webhooks (and with them the automations that listen to them), Release Lists, chat Round-ups, Offered Metrics to other Workspaces, View Links, calendar and spreadsheet links of people who are not testers, scheduled exports and import links are all kept back. Offers already made show nothing to the other Workspace meanwhile and serve again when you turn it off; until then you cannot make a new Offer or widen one.
+- Nobody new gets in: an invitation cannot be accepted and a request to join cannot be approved.
+- Ziffr's own account emails, billing and your Members' own reading of the Workspace are not affected.
+
+Turning it off asks you to confirm and lists what would now be sent or opened again. **Nothing that was held is sent afterwards.**
+
+You can fill chosen Metrics with **made-up numbers** for past periods that have no value. A Metric with such numbers says so on its page, and **Remove made-up numbers** takes them out again, also while the hold is off or your plan no longer has Promotion. A made-up number that somebody changes is an ordinary value from then on and stays; undoing the change marks it as made up again. A Workspace Export leaves them out, and an import of a held Workspace starts held.
+
+Metrics in a held Workspace do not count toward your plan's Metric limit, as long as there are no more of them than your plan allows.
 
 ### Name
 
@@ -420,6 +445,22 @@ An Owner can delete the Workspace under **Settings**, **Workspace**, **Delete th
 The demo's sidebar has the same user menu at the bottom as any Workspace: **My schedule**, **Profile**, **Your channels**, **Emails** and **Alerts** open from it, so a visitor does not have to find them in the side list. Under **Dashboards** the demo's sidebar shows a few pinned dashboards (where the demo is read-only, pinning is off there, so they stay as they are; where visitors may change it, pins and your main dashboard are kept in your own browser). A change the demo refuses says "The demo can't be changed." with **Try it with a trial of your own** beside it.
 
 In the demo nobody changes these settings, also where visitors may change the rest of it (they would change what every visitor sees): the page shows them without the controls and says "The demo can't be changed." The demo has no Workspace time: its date is the pretend date on the Workflows page. Its year starts in January, it writes numbers as 1,234.5, and it computes Attainment by ratio.
+
+## Promotions
+
+An Owner of two Workspaces in the same Organisation can carry definitions from one into the other: Metrics, Tags, Hierarchies, Workflows, Dashboards, Decks and more. Values are never copied. This is **Promotion**, part of the Business plan of the Workspace you promote into.
+
+1. In the Workspace that has the changes, open **Settings**, then **Promotions**, and choose the Workspace under **Promote into**.
+2. Tick what to bring over. What a part needs is ticked with it. Each part says whether it is **New**, **Changed**, the **Same** or **Changed in both**, and **What differs** shows the old and new value of each field.
+3. Where something was changed only in the other Workspace, it stays unless you tick **Also replace what was changed**. A change that can break numbers needs a tick of its own.
+4. Where both Workspaces have a part of the same name, **Pair** them if they are the same thing. **Unpair** takes that back.
+5. Choose who owns the new parts, then **Apply**. Everything is applied or nothing is. The result says what still needs you there.
+
+**History** on the same page lists earlier Promotions. In the Workspace that received one, **Undo** puts the definitions back. A new Metric that has values by then is archived, not deleted, and anything changed since is left alone. Undo works without the plan.
+
+You can also choose **Promote…** on a Metric, a Dashboard, a Deck or a Workflow you have open: the page opens with that one part ticked.
+
+A link to a comparison, for instance one a program gives you, says which Workspace it promotes from. While you are in another one, the page shows no comparison and offers **Switch to** that Workspace.
 
 ## Members and Groups
 
@@ -835,6 +876,7 @@ In a **Trial Workspace**, at most two Access Keys work at a time, and none works
 | **Manage View Links** | It may make, list and revoke View Links to the dashboards you own, which show them to people outside the Workspace. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants or Guests. The address of a new link is shown once, to the program that made it. |
 | **Read usage figures** | Only for Owners and Admins. It may read counts of how the Workspace is used: views of dashboards, decks and Metrics per day, values by Source, and how many Metrics, dashboards and Submitters go unused. Never a name, an id or a value, and never who looked. Not offered to assistants. The [Usage Feed](#usage) can send them into the Workspace as Metrics. |
 | **Fetch a Scheduled Export** | Only for Owners and Admins, only for a program's key, never for an assistant. It may fetch the files of **one** Scheduled Export, which you choose under **Which Scheduled Export**; make another key for another export. The box shows once the Workspace has a Scheduled Export. A file holds what every Member may see. The key stops working when you are no longer an Owner or Admin, and the export being deleted ends it too. Every file fetched is written in the Audit Log. See [Fetching by API](../guides/api.md#scheduled-exports). |
+| **Prepare Promotions** | It can compare two Workspaces you own in the same Organisation and give you the page where you apply the Promotion; it never applies or undoes one. Needs Read metrics, Read dashboards and Read decks too, in both Workspaces. |
 | **Build workflows** | It may make, change and delete **your own Workflows** and their steps (reminders, escalation, the Unusual Value check, publishing, the asking schedule). Needs Read metrics too. |
 | **Name who approves and who is told** | On top of Build workflows: it may choose the Approvers of a Workflow and who a Tell step tells. Never ticked for you: tick it only for a program you trust with that. Not offered to assistants. |
 | **Share and answer access requests** | It may share what you own with people and Groups, take Shares away, and answer requests for access to your things. Not offered to Guests. |

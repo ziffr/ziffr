@@ -3,6 +3,7 @@
 // that its person may still use the Workspace, and reads as that person, with what they may see now. A check that cannot
 // be made refuses the read. It ends when it is revoked, when an Owner switches the links off, when its person leaves,
 // is blocked or erased, with a Trial, and after SPREADSHEET_UNUSED_DAYS without a read.
+import { holdsBack } from "./held-sending";
 import { visibleMetricIdsStrict } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -220,6 +221,8 @@ export async function readSpreadsheetLink(secret: unknown): Promise<SpreadsheetR
   if (error) throw new Error(UNREAD);
   const link = (data as { workspace_id: string; person_id: string; metric_ids: (number | string)[]; allowed: boolean }[])[0];
   if (!link || !(await mayUse(link.workspace_id, link.person_id))) return NOT_FOUND;
+  // A held Workspace serves only the links its testers made for themselves (spec 0136).
+  if (await holdsBack(link.workspace_id, "spreadsheet_link", { recipientId: link.person_id })) return NOT_FOUND;
   // After the checks, so an address that has ended never answers as anything but not found.
   if (!link.allowed) return { status: "rate_limited" };
   return { status: "ok", csv: await spreadsheetCsv(link.workspace_id, link.person_id, link.metric_ids.map(Number)) };

@@ -31,6 +31,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/inbound-email.ts": "the answer to an email goes through sendMail with the Workspace",
   "packages/core/src/mail-capture.ts": "no Practice Workspace takes mail at a Quick add address (and none can make one); sendMail gets the Workspace",
   "packages/core/src/deck-mails.ts": "no Deck Mail is prepared or stored there (assertMayLeave and practice_refuses); sendMail gets the Workspace",
+  "packages/core/src/assistant-notices.ts": "the notice of a confirmed change goes to the person and the Owners through sendMail with the Workspace (refused for a Practice Workspace); no key or assistant works there (actorOfKey), so nothing is confirmed there",
   "packages/core/src/share-proposals.ts": "no proposal by email is made or confirmed; sendMail gets the Workspace",
   "apps/web/src/middleware.ts": "asks the database (service role) whether a Showcase visit is alive; it sends nothing to anyone and knows no Practice Workspace",
   "apps/web/src/app/auth-actions.ts": "signing in: a .invalid address is refused before the sign-in service is asked",

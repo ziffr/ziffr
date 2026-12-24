@@ -19,7 +19,7 @@ import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
-import { FEED_STATE_MAX, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
+import { FEED_STATE_MAX, FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS, feedSetCount, feedSetKey, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
 import { latestForecast, withdrawForecasts } from "./forecast-values";
@@ -428,8 +428,9 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
   const add = async (r: FeedItemResult) => { results.push(r); await progress?.record(r); };
   const day = await workspaceToday(feed.workspaceId);
   if (mode === "state") {
+    if (feedSetCount(items) > FEED_STATE_SETS_MAX) throw new Error(FEED_STATE_SETS_WORDS);
     // A set is the Feed's whole answer for a period, so a note on one of its items has no value to belong to: it is not kept, and the item says so.
-    const done = await submitState(feed, items, mine, day, effects, results, add, progress);
+    const done = await submitState(feed, items, mine, day, effects, results, progress);
     return done.map((r, i) => items[i]?.note != null && !r.note ? { ...r, note: { saved: false, reason: "A Feed that updates as state takes no notes." } } : r);
   }
   for (const [at, raw] of items.entries()) {
@@ -462,15 +463,20 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
 }
 
 type Target = { metric: Metric; token: string };
+/** When a State call stores its progress: after this many answers, or this long since the last time, which stays well
+ * under BATCH_STALE_SECONDS. Storing rewrites the whole list, so storing after every set would grow with its square. */
+const STORE_AFTER_RESULTS = 500;
+const STORE_AFTER_MS = 10_000;
+
 type SetGroup = { slug: string; named: string | null; target: Target | undefined; values: number[]; empty: boolean; bad: boolean; breakdown: boolean };
 
 /** A State Feed's call (spec 0110, ticket 7): the items of one Metric and period are one set, the Feed's whole answer for that period, and each
  * set is one write that replaces the Feed's earlier set, or nothing when it is the same set (compared by value, in the core: a keyed fingerprint,
  * feed-state.ts). A set that cannot be taken whole (a value that is not a number, an empty set without the flag) is refused whole and the
  * earlier set stays. Every item gets the answer of its set; none holds a number. */
-async function submitState(feed: FeedActor, items: FeedItem[], mine: Map<string, { metric: Metric; token: string }>, day: string, effects: SubmissionEffects, results: FeedItemResult[], add: (r: FeedItemResult) => Promise<void>, progress?: BatchProgress<FeedItemResult>): Promise<FeedItemResult[]> {
+async function submitState(feed: FeedActor, items: FeedItem[], mine: Map<string, { metric: Metric; token: string }>, day: string, effects: SubmissionEffects, results: FeedItemResult[], progress?: BatchProgress<FeedItemResult>): Promise<FeedItemResult[]> {
   const groups = new Map<string, SetGroup>();
-  const keyOf = (raw: FeedItem) => `${String(raw?.metric ?? "")}\0${raw?.period ? String(raw.period) : ""}`;
+  const keyOf = feedSetKey;
   for (const raw of items) {
     const g = groups.get(keyOf(raw)) ?? { slug: String(raw?.metric ?? ""), named: raw?.period ? String(raw.period) : null, target: mine.get(String(raw?.metric ?? "")), values: [], empty: false, bad: false, breakdown: false };
     if (Array.isArray(raw?.breakdown) && raw.breakdown.length) g.breakdown = true;
@@ -480,14 +486,33 @@ async function submitState(feed: FeedActor, items: FeedItem[], mine: Map<string,
     groups.set(keyOf(raw), g);
   }
   const done = new Map<string, FeedItemResult>();
+  // A set answered by an earlier call of the same Idempotency-Key keeps that answer for its later items too.
+  results.forEach((r, i) => done.set(keyOf(items[i]), r));
+  // Progress is stored in stretches, before a later set is written and at the end. A call that dies before storing runs
+  // those sets again, which writes nothing: the same set is answered unchanged.
+  let pending: FeedItemResult[] = [];
+  let storedAt = Date.now();
+  const store = async () => {
+    if (!pending.length) return;
+    if (progress?.recordMany) await progress.recordMany(pending);
+    else for (const r of pending) await progress?.record(r);
+    pending = [];
+    storedAt = Date.now();
+  };
   for (const [at, raw] of items.entries()) {
     if (at < results.length) continue;
-    await progress?.alive?.();
     const key = keyOf(raw);
     let r = done.get(key);
-    if (!r) { r = await takeSet(feed, groups.get(key) as SetGroup, day, effects); done.set(key, r); }
-    await add(r);
+    if (!r) {
+      if (pending.length >= STORE_AFTER_RESULTS || Date.now() - storedAt >= STORE_AFTER_MS) await store();
+      await progress?.alive?.();
+      r = await takeSet(feed, groups.get(key) as SetGroup, day, effects);
+      done.set(key, r);
+    }
+    results.push(r);
+    pending.push(r);
   }
+  await store();
   return results;
 }
 
@@ -561,7 +586,7 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
     text: JSON.stringify({ set: g.values.length, period }).slice(0, 200), value: { value, breakdown: [] }, period: g.named ?? undefined,
   }, feedSetRecording(feed.feedId, summary ? { fingerprint: fingerprints[0], summary } : null, wish), effects);
   if (r.outcome === "proposed_locked") return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
-  if (!r.ok) return refuse(r.outcome.replace(/^rejected_/, ""), r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the set.");
+  if (!r.ok) return refuse(r.outcome.replace(/^rejected_/, ""), r.outcome === "rejected_rate_limited" || r.outcome === "rejected_not_replaceable" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the set.");
   if (wish.replaced) await tellOwnersFeedReplaced(feed.workspaceId, feed.feedId, metric.name, period);
   const { data: state } = await db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", period).maybeSingle();
   const waiting = state?.state === "approval";

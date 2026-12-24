@@ -21,7 +21,10 @@ import { refuseInDemo } from "./demo";
 import { assertNotTrial } from "./trials";
 import { visibleDashboards } from "./access";
 import { openNames } from "./sealed-columns";
-import { assertMembersIn, share, shareWithGroup } from "./sharing";
+import { assertMayShareWithInvitee, assertMembersIn, share, shareWithGroup, shareRoleOf } from "./sharing";
+import { openOne } from "./sealed-columns";
+import { getGroups } from "./access";
+import type { ShareRole } from "./types";
 import { createHash } from "node:crypto";
 import { createViewLink, endDate, previewViewLink, viewForLink, type ViewPayload } from "./view-links";
 import { assertMayLeave } from "./practice";
@@ -46,7 +49,12 @@ export type ShareProposal = {
   id: number;
   status: "open" | "confirmed" | "declined" | "expired";
   kind: "view_link" | "share";
-  dashboard: { id: number; name: string };
+  /** The dashboard, or null when Metrics are shared. */
+  dashboard: { id: number; name: string } | null;
+  /** The Metrics of a Share that names no dashboard. */
+  metrics: { id: number; name: string }[];
+  /** What a Share gives; a View Link only ever lets someone look. */
+  role: ShareRole;
   snapshot: { id: number; label: string } | null;
   /** A View Link that keeps the numbers as they are when it is made (a Snapshot's link always does) or shows them live. */
   frozen: boolean;
@@ -65,11 +73,11 @@ export type ShareProposal = {
 export const proposalPath = (id: number) => `/actions/share/${id}`;
 
 type Row = {
-  id: number; workspace_id: string; proposer_id: string; access_key_id: number | null; kind: "view_link" | "share"; dashboard_id: number; snapshot_id: number | null; frozen: boolean;
+  id: number; workspace_id: string; proposer_id: string; access_key_id: number | null; kind: "view_link" | "share"; dashboard_id: number | null; metric_ids: number[] | null; role: ShareRole; snapshot_id: number | null; frozen: boolean;
   recipient_email: string | null; recipient_key: string | null; recipient_person_id: string | null; recipient_group_id: number | null; ends_on: string | null; message: string | null;
   status: "open" | "confirmed" | "declined"; created_at: string; expires_at: string; email_state: "sent" | "failed" | "not_sent" | null;
 };
-const COLUMNS = "id, workspace_id, proposer_id, access_key_id, kind, dashboard_id, snapshot_id, frozen, recipient_email, recipient_key, recipient_person_id, recipient_group_id, ends_on, message, status, created_at, expires_at, email_state";
+const COLUMNS = "id, workspace_id, proposer_id, access_key_id, kind, dashboard_id, metric_ids, role, snapshot_id, frozen, recipient_email, recipient_key, recipient_person_id, recipient_group_id, ends_on, message, status, created_at, expires_at, email_state";
 
 /** A message as it is kept: control characters out, blank lines collapsed, at most PROPOSAL_MESSAGE_MAX characters. */
 export function cleanMessage(raw: unknown): string | null {
@@ -99,13 +107,49 @@ export function previewFingerprint(view: ViewPayload | null): string {
   return createHash("sha256").update(JSON.stringify(stable(shown))).digest("hex").slice(0, 32);
 }
 
-/** Refuses a Share to someone who already has access to the dashboard: confirming would replace their role, and could take
- * Editor away. */
-async function assertNoShareYet(workspaceId: string, dashboardId: number, to: { person?: string | null; group?: number | null }): Promise<void> {
-  let q = db().from("shares").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("object_type", "dashboard").eq("object_id", dashboardId);
-  q = to.person ? q.eq("user_id", to.person) : q.eq("group_id", Number(to.group));
-  const { count } = await q;
-  if (count) throw new Refused("They already have access to that dashboard. Change it in Ziffr if you want to.");
+/** The most Metrics one proposal shares. */
+export const PROPOSAL_METRICS_MAX = 10;
+
+/** Who a Share goes to. */
+type To = { person?: string | null; group?: number | null };
+/** What is shared: a dashboard or a Metric. */
+export type ShareThing = { type: "dashboard" | "metric"; id: number };
+
+/** What a proposal shares. */
+export const thingsOf = (row: { dashboard_id: number | null; metric_ids: number[] | null }): ShareThing[] =>
+  row.dashboard_id !== null ? [{ type: "dashboard", id: row.dashboard_id }] : (row.metric_ids ?? []).map((id) => ({ type: "metric" as const, id }));
+
+/** Refuses a Share to someone who already has access: confirming would replace their role, and could take Editor away. */
+export async function assertNoShareYet(workspaceId: string, things: ShareThing[], to: To): Promise<void> {
+  for (const t of things) {
+    let q = db().from("shares").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("object_type", t.type).eq("object_id", t.id);
+    q = to.person ? q.eq("user_id", to.person) : q.eq("group_id", Number(to.group));
+    const { count, error } = await q;
+    if (error) throw new Error("This could not be checked. Nothing was shared.");
+    if (count) throw new Refused(`They already have access to ${t.type === "metric" ? "one of those Metrics" : "that dashboard"}. Change it in Ziffr if you want to.`);
+  }
+}
+
+/** Every rule of a Share a proposal would give: the actor owns each thing and may share it, and a Guest is only given a view of
+ * what a Guest may receive (a Group with a Guest in it too). */
+export async function assertMayPropose(actor: Actor, things: ShareThing[], to: To, role: ShareRole): Promise<void> {
+  const people = to.person ? [to.person] : (await getGroups(actor.workspaceId)).find((g) => g.id === Number(to.group))?.members ?? [];
+  const guests = people.length
+    ? await db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId).eq("role", "guest").in("user_id", people)
+    : { data: [], error: null };
+  if (guests.error) throw new Error("This could not be checked. Nothing was shared.");
+  const asGuest = Boolean(guests.data?.length);
+  if (asGuest && role === "editor") throw new Refused("A Guest can only be given a view.");
+  for (const t of things) await assertMayShareWithInvitee(actor, t.type, t.id, role, asGuest);
+}
+
+/** The names of Metrics, opened, in the order given; a deleted one reads as "A Metric". */
+async function metricNames(workspaceId: string, ids: number[]): Promise<{ id: number; name: string }[]> {
+  if (!ids.length) return [];
+  const { data, error } = await db().from("metrics").select("id, name").eq("workspace_id", workspaceId).in("id", ids);
+  if (error) throw new Error("The Metrics could not be read.");
+  const opened = await Promise.all((data ?? []).map(async (r) => (await openOne("metrics", workspaceId, r)) as { id: number; name: string }));
+  return ids.map((id) => ({ id, name: opened.find((m) => m.id === id)?.name ?? "A Metric" }));
 }
 
 /** Open proposals the person has, not counting those that ran out. */
@@ -114,9 +158,10 @@ async function openCount(actor: Pick<Actor, "workspaceId" | "personId">): Promis
   return count ?? 0;
 }
 
-/** What a key asks for: a View Link to an address, or a Share to a person or a Group, to one dashboard (or one of its shown Snapshots). */
+/** What a key asks for: a View Link to an address to one dashboard (or one of its shown Snapshots), or a Share to a person or a
+ * Group of one dashboard or up to 10 Metrics. */
 export type ProposalInput = {
-  dashboard: number; snapshot?: number | null; live?: boolean;
+  dashboard?: number; metrics?: number[]; role?: ShareRole; snapshot?: number | null; live?: boolean;
   email?: string; person?: string; group?: number; ends?: string; message?: string | null;
 };
 
@@ -125,13 +170,20 @@ export type ProposalInput = {
 export async function createShareProposal(actor: Actor, accessKeyId: number, input: ProposalInput): Promise<{ id: number }> {
   refuseInDemo(actor);
   assertCan(actor, "share");
-  const dashboard = await ownDashboard(actor, input.dashboard);
+  if ((input.dashboard === undefined) === (input.metrics === undefined)) throw new Refused("Name either one dashboard or up to 10 Metrics.");
+  const metrics = input.metrics === undefined ? null : [...new Set(input.metrics)];
+  if (metrics && (!metrics.length || metrics.length > PROPOSAL_METRICS_MAX || !metrics.every((n) => Number.isSafeInteger(n) && n > 0))) throw new Refused(`Name 1 to ${PROPOSAL_METRICS_MAX} Metrics by id.`);
+  const role = input.role ?? "viewer";
+  if (role !== "viewer" && role !== "editor") throw new Refused("A Share is as Viewer or Editor.");
+  const dashboard = metrics ? null : await ownDashboard(actor, input.dashboard);
   const viewLink = input.email !== undefined || input.ends !== undefined;
   const sharing = input.person !== undefined || input.group !== undefined;
   if (viewLink === sharing) throw new Refused("Name either an email address with an end date (a View Link) or a person or a Group (a Share).");
-  const row: Record<string, unknown> = { workspace_id: actor.workspaceId, proposer_id: actor.personId, access_key_id: accessKeyId, dashboard_id: dashboard.id, expires_at: new Date(Date.now() + PROPOSAL_DAYS * DAY).toISOString() };
+  const row: Record<string, unknown> = { workspace_id: actor.workspaceId, proposer_id: actor.personId, access_key_id: accessKeyId, dashboard_id: dashboard?.id ?? null, metric_ids: metrics, role, expires_at: new Date(Date.now() + PROPOSAL_DAYS * DAY).toISOString() };
   let recipient: string;
   if (viewLink) {
+    if (!dashboard) throw new Refused("A View Link is for a dashboard. Put those Metrics on a dashboard first.");
+    if (role !== "viewer") throw new Refused("A View Link only lets someone look.");
     await assertNotTrial(actor.workspaceId, "Sharing by email");
     await assertMayLeave(actor.workspaceId, "email");
     const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
@@ -147,17 +199,21 @@ export async function createShareProposal(actor: Actor, accessKeyId: number, inp
     if (input.message !== undefined && input.message !== null && input.message !== "") throw new Refused("A message goes only with a View Link.");
     if ((input.person !== undefined) === (input.group !== undefined)) throw new Refused("Name one person or one Group.");
     if (input.snapshot !== undefined && input.snapshot !== null) throw new Refused("A Share gives access to the whole dashboard, not to a Snapshot.");
+    const things = thingsOf({ dashboard_id: dashboard?.id ?? null, metric_ids: metrics });
+    let to: To;
     if (input.person !== undefined) {
       if (typeof input.person !== "string" || input.person === actor.personId) throw new Forbidden();
       await assertMembersIn(actor, [input.person]);
-      await assertNoShareYet(actor.workspaceId, dashboard.id, { person: input.person });
+      to = { person: input.person };
       Object.assign(row, { kind: "share", recipient_person_id: input.person });
     } else {
       const { data: g } = await db().from("groups").select("id").eq("id", Number(input.group)).eq("workspace_id", actor.workspaceId).maybeSingle();
       if (!g) throw new Forbidden();
-      await assertNoShareYet(actor.workspaceId, dashboard.id, { group: g.id });
+      to = { group: g.id as number };
       Object.assign(row, { kind: "share", recipient_group_id: g.id });
     }
+    await assertMayPropose(actor, things, to, role);
+    await assertNoShareYet(actor.workspaceId, things, to);
     recipient = "share";
   }
   if ((await openCount(actor)) >= MAX_OPEN_PROPOSALS) throw new Refused(`You have ${MAX_OPEN_PROPOSALS} Share Proposals waiting. Confirm or decline some in Ziffr first.`);
@@ -167,7 +223,7 @@ export async function createShareProposal(actor: Actor, accessKeyId: number, inp
   if (error?.code === "ZF539") throw new Refused(`At most ${PROPOSALS_PER_DAY} Share Proposals a day. Try again tomorrow.`);
   if (error || !made) throw new Error("The proposal could not be made.");
   // Never the address or the message: the log says that one was asked for, by which connection, and about what.
-  await audit(actor, { kind: "share_proposal.proposed", accessKeyId, object: { type: "dashboard", id: dashboard.id, name: dashboard.name }, details: { proposal_id: made.id, how: recipient === "email" ? "view_link" : "share" } });
+  await audit(actor, { kind: "share_proposal.proposed", accessKeyId, object: dashboard ? { type: "dashboard", id: dashboard.id, name: dashboard.name } : undefined, details: { proposal_id: made.id, how: recipient === "email" ? "view_link" : "share", ...(metrics ? { metrics: metrics.length } : {}) } });
   return { id: made.id };
 }
 
@@ -176,6 +232,7 @@ async function describe(workspaceId: string, rows: Row[]): Promise<ShareProposal
   if (!rows.length) return [];
   const proposer = rows[0].proposer_id;
   const dashboards = await visibleDashboards(workspaceId, proposer);
+  const metrics = await metricNames(workspaceId, [...new Set(rows.flatMap((r) => r.metric_ids ?? []))]);
   const people = rows.map((r) => r.recipient_person_id).filter((p): p is string => Boolean(p));
   const groups = rows.map((r) => r.recipient_group_id).filter((g): g is number => g !== null);
   const keys = rows.map((r) => r.access_key_id).filter((k): k is number => k !== null);
@@ -189,7 +246,9 @@ async function describe(workspaceId: string, rows: Row[]): Promise<ShareProposal
   const now = new Date().toISOString();
   return rows.map((r): ShareProposal => ({
     id: r.id, kind: r.kind, status: r.status === "open" && r.expires_at <= now ? "expired" : r.status,
-    dashboard: { id: r.dashboard_id, name: dashboards.find((d) => d.id === r.dashboard_id)?.name ?? "A dashboard" },
+    dashboard: r.dashboard_id === null ? null : { id: r.dashboard_id, name: dashboards.find((d) => d.id === r.dashboard_id)?.name ?? "A dashboard" },
+    metrics: (r.metric_ids ?? []).map((id) => metrics.find((m) => m.id === id)!),
+    role: r.role,
     snapshot: r.snapshot_id === null ? null : { id: r.snapshot_id, label: String(snap.find((s) => s.id === r.snapshot_id)?.label ?? "") },
     frozen: r.frozen,
     recipient: r.recipient_email ? { type: "email", label: r.recipient_email } : r.recipient_group_id !== null
@@ -222,7 +281,7 @@ async function mine(actor: Actor, id: number): Promise<Row | null> {
 /** What the recipient of a View Link proposal would see, to look at before confirming; null for a Share, or when it is decided. */
 export async function previewShareProposal(actor: Actor, id: number): Promise<ViewPayload | null> {
   const row = Number.isInteger(id) ? await mine(actor, id) : null;
-  if (!row || row.kind !== "view_link" || row.status !== "open") return null;
+  if (!row || row.kind !== "view_link" || row.dashboard_id === null || row.status !== "open") return null;
   const view = await previewViewLink(actor, row.dashboard_id, row.snapshot_id);
   // A link made from a proposal shows no names (ticket #590): the preview is what its recipient will see.
   return view && viewForLink(view, actor.workspaceId, false);
@@ -246,7 +305,7 @@ async function claim(actor: Actor, id: number, status: "confirmed" | "declined")
 
 /** Whether a View Link to the proposal's dashboard was made by the person since the proposal was claimed. */
 async function linkMadeSince(actor: Actor, row: Row, since: string): Promise<boolean> {
-  if (row.kind !== "view_link") return false;
+  if (row.kind !== "view_link" || row.dashboard_id === null) return false;
   const { count } = await db().from("view_links").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("object_id", row.dashboard_id).eq("created_by", actor.personId).gte("created_at", since);
   return Boolean(count);
 }
@@ -281,7 +340,7 @@ export function viewLinkEmail(o: { sender: string; dashboard: string; url: strin
  * which check once more that they own it and may share it, then emails the recipient of a View Link. Never through a key.
  * `seen` is the fingerprint of what the person was shown (previewFingerprint); a View Link is made only if it is still what would go out.
  * Returns what happened; the link's address is given so the person can send it themselves when the email could not go. */
-export async function confirmShareProposal(actor: Actor, id: number, seen: string | null, transport?: MailTransport): Promise<{ kind: "view_link" | "share"; emailState: "sent" | "failed" | null; linkPath: string | null }> {
+export async function confirmShareProposal(actor: Actor, id: number, seen: string | null, transport?: MailTransport, linkMade?: (viewLinkId: number | null) => Promise<void>): Promise<{ kind: "view_link" | "share"; emailState: "sent" | "failed" | null; linkPath: string | null; viewLinkId?: number | null }> {
   onlyAPerson(actor);
   refuseInDemo(actor);
   assertCan(actor, "share");
@@ -290,7 +349,7 @@ export async function confirmShareProposal(actor: Actor, id: number, seen: strin
   // An assistant that was disconnected prepared nothing the person should still act on without asking again.
   const { data: key } = peek.access_key_id === null ? { data: null } : await db().from("access_keys").select("revoked_at").eq("id", peek.access_key_id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (!key || key.revoked_at) throw new Refused("The assistant or program that prepared this is no longer connected. Decline it, and ask again if you still want it.");
-  if (peek.kind === "share") await assertNoShareYet(actor.workspaceId, peek.dashboard_id, { person: peek.recipient_person_id, group: peek.recipient_group_id });
+  if (peek.kind === "share") await assertNoShareYet(actor.workspaceId, thingsOf(peek), { person: peek.recipient_person_id, group: peek.recipient_group_id });
   if (peek.kind === "view_link") {
     if (!seen) throw new Refused(CHANGED);
     await assertNotTrial(actor.workspaceId, "Sharing by email");
@@ -300,17 +359,37 @@ export async function confirmShareProposal(actor: Actor, id: number, seen: strin
   }
   const row = await claim(actor, id, "confirmed");
   const claimedAt = new Date().toISOString();
-  const dashboard = await ownDashboard(actor, row.dashboard_id).catch(async (e) => { await release(actor, id); throw e; });
+  const dashboard = row.dashboard_id === null ? null : await ownDashboard(actor, row.dashboard_id).catch(async (e) => { await release(actor, id); throw e; });
+  const object = dashboard ? { type: "dashboard" as const, id: dashboard.id, name: dashboard.name } : undefined;
   // Once the View Link exists the proposal stays confirmed whatever follows, so that it cannot be confirmed again into a second link.
   let made = false;
   try {
     if (row.kind === "share") {
-      if (row.recipient_person_id) await share(actor, "dashboard", row.dashboard_id, row.recipient_person_id, "viewer");
-      else await shareWithGroup(actor, "dashboard", row.dashboard_id, Number(row.recipient_group_id), "viewer");
+      const to = { person: row.recipient_person_id, group: row.recipient_group_id };
+      const things = thingsOf(row);
+      const give = (t: ShareThing, role: ShareRole | null) => to.person ? share(actor, t.type, t.id, to.person, role) : shareWithGroup(actor, t.type, t.id, Number(to.group), role);
+      // All of it or nothing: every thing is checked before the first Share, and what was given is taken back if a later one is refused.
+      await assertMayPropose(actor, things, to, row.role);
+      await linkMade?.(null);
+      const given: ShareThing[] = [];
+      try {
+        for (const t of things) { given.push(t); await give(t, row.role); }
+      } catch (e) {
+        let left = 0;
+        for (const t of given) {
+          await give(t, null).catch(() => console.error("Share Proposals: a Share could not be taken back."));
+          if (await shareRoleOf(actor.workspaceId, t.type, t.id, to).catch(() => "unread")) left += 1;
+        }
+        if (!left) throw e;
+        // What stays was given: the proposal stays confirmed, and the person is told.
+        made = true;
+        throw new Refused("It could not all be shared, and not everything already shared could be taken back. Look at who has access in Ziffr.");
+      }
       made = true;
-      await audit(actor, { kind: "share_proposal.confirmed", object: { type: "dashboard", id: dashboard.id, name: dashboard.name }, details: { proposal_id: id, how: "share", proposed_through: await connectionName(row) } });
+      await audit(actor, { kind: "share_proposal.confirmed", object, details: { proposal_id: id, how: "share", proposed_through: await connectionName(row) } });
       return { kind: "share", emailState: null, linkPath: null };
     }
+    if (row.dashboard_id === null || !dashboard) throw new Forbidden();
     // Read once, after the claim: this payload is compared with what the person saw and is the one the link is made from, so a
     // change made meanwhile cannot slip in. (A Snapshot's content does not change; it is compared right before it is read again.)
     const view = await previewViewLink(actor, row.dashboard_id, row.snapshot_id);
@@ -318,7 +397,12 @@ export async function confirmShareProposal(actor: Actor, id: number, seen: strin
     if (previewFingerprint(view && await viewForLink(view, actor.workspaceId, false)) !== seen) throw new Refused(CHANGED);
     const token = await createViewLink(actor, "dashboard", row.dashboard_id, { label: `Shared by email (proposal ${id})`, expires: String(row.ends_on), frozen: row.frozen && row.snapshot_id === null, snapshotId: row.snapshot_id }, { view: row.snapshot_id === null ? view ?? undefined : undefined });
     made = true;
-    const { data: link } = await db().from("view_links").select("id").eq("token_hash", hashToken(token)).eq("workspace_id", actor.workspaceId).maybeSingle();
+    const { data: link, error: linkError } = await db().from("view_links").select("id").eq("token_hash", hashToken(token)).eq("workspace_id", actor.workspaceId).maybeSingle();
+    if (linkError) console.error("Share Proposals: the View Link just made could not be read.");
+    // Written down at once: what follows may fail, and the link has to stay findable to be revoked.
+    const { error: idError } = await db().from("share_proposals").update({ view_link_id: link?.id ?? null }).eq("id", id);
+    if (idError) console.error("Share Proposals: the View Link of one could not be written down.");
+    await linkMade?.((link?.id as number | undefined) ?? null);
     const { data: who } = await db().from("profiles").select("id, name, email").eq("id", actor.personId).maybeSingle();
     const sender = (await openNames(actor.workspaceId, who ? [who] : []))[0]?.name as string | undefined;
     let emailState: "sent" | "failed" = "sent";
@@ -333,7 +417,7 @@ export async function confirmShareProposal(actor: Actor, id: number, seen: strin
       emailState = "failed";
     }
     await db().from("share_proposals").update({ view_link_id: link?.id ?? null, email_state: emailState }).eq("id", id);
-    await audit(actor, { kind: "share_proposal.confirmed", object: { type: "dashboard", id: dashboard.id, name: dashboard.name }, details: { proposal_id: id, how: "view_link", link_id: link?.id ?? null, email: emailState, proposed_through: await connectionName(row) } });
+    await audit(actor, { kind: "share_proposal.confirmed", object, details: { proposal_id: id, how: "view_link", link_id: link?.id ?? null, email: emailState, proposed_through: await connectionName(row) } });
     return { kind: "view_link", emailState, linkPath: `/v/${token}` };
   } catch (e) {
     // Nothing was made when the core refused (the dashboard changed hands, a Metric is no longer seen): the proposal stays open.
@@ -360,6 +444,12 @@ export async function declineShareProposal(actor: Actor, id: number): Promise<vo
   onlyAPerson(actor);
   refuseInDemo(actor);
   const row = await claim(actor, id, "declined");
-  const dashboard = await ownDashboard(actor, row.dashboard_id).catch(() => ({ id: row.dashboard_id, name: "A dashboard" }));
-  await audit(actor, { kind: "share_proposal.declined", object: { type: "dashboard", id: dashboard.id, name: dashboard.name }, details: { proposal_id: id, proposed_through: await connectionName(row) } });
+  const dashboard = row.dashboard_id === null ? null : await ownDashboard(actor, row.dashboard_id).catch(() => ({ id: Number(row.dashboard_id), name: "A dashboard" }));
+  await audit(actor, { kind: "share_proposal.declined", object: dashboard ? { type: "dashboard", id: dashboard.id, name: dashboard.name } : undefined, details: { proposal_id: id, proposed_through: await connectionName(row) } });
+}
+
+/** An open proposal that one Access Key made for its own person, as stored (for a spoken yes, spec 0134); null for any other. */
+export async function openProposalOfKey(actor: Actor, accessKeyId: number, id: number) {
+  const row = Number.isSafeInteger(id) ? await mine(actor, id) : null;
+  return row && row.status === "open" && row.access_key_id === accessKeyId && row.expires_at > new Date().toISOString() ? row : null;
 }

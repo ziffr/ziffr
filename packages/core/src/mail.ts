@@ -249,7 +249,7 @@ export const smtpTransport: MailTransport = async (mail) => smtpTransportWith(aw
  * address must be one plain address and the subject is put on one line; returns the provider's Message-ID. */
 export async function sendMail(mail: OutgoingMail, workspaceId: string | null, transport: MailTransport = smtpTransport): Promise<string> {
   // A Practice Workspace sends none of these, whatever the address: only its Deliveries to its own person may go.
-  if (workspaceId !== null) await assertMayLeave(workspaceId, "email");
+  if (workspaceId !== null) await assertMayLeave(workspaceId, "email", { destination: mail.to });
   if (neverRouted(mail.to)) throw new Error("That address cannot be mailed.");
   const settings = await settingsInEffectFresh();
   if (!mailEnabled(settings)) throw new Error("Email is not set up.");

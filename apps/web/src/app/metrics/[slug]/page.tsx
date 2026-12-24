@@ -1,5 +1,6 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
+import { promoteHref } from "@/lib/promote";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
 import { Suspense, type ComponentProps } from "react";
@@ -20,6 +21,7 @@ import { chartNotes } from "@ziffr/core/chart-notes";
 import { addNoteLink, LatestNote, metricNotes } from "./metric-notes";
 import { HistoryTab } from "./history-tab";
 import { ArchivedNote } from "./archived-note";
+import { MadeUpNote } from "./made-up-note";
 import { StoppedCalculation } from "./stopped-calculation";
 import { UsesOffered } from "./uses-offered";
 import { calculationStopWords } from "@ziffr/core/calculated-stop";
@@ -258,6 +260,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const feeds = tab === "history" ? {} : await feedNames(actor, [...tokens.map((t) => t.submitter_id), ...obs.map((o) => o.submitter_id ?? "")]);
   for (const [id, name] of Object.entries(feeds)) peopleById[id] ??= { id, name, role: "Feed", color: "var(--muted-foreground)", email: "", slack_handle: "" };
   const isOwner = metric.owner_id === viewer;
+  const promote = await promoteHref("metric", metric.id);
   // Offers (spec 0088): read only for who may see them (the core returns nothing to anyone else), and only on the Settings tab.
   const { offersOn, offerList, offerTargets, anonymousSwitch } = await offersOfMetricPage(actor, metric.id, tab === "settings" && !demo);
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
@@ -301,6 +304,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     // Record a value is the one main button, for someone who submits the Metric; Edit is for who may change it; Share is the owner's; the rest is in the ⋯ menu.
     actions: (
       <MetricToolbar
+        promote={promote}
         id={metric.id} pinned={pinned} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={recordOffer} askable={askable} canEdit={canEdit}
         share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
         canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
@@ -313,6 +317,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         {metric.description && <MetricDescription text={metric.description} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
+        {!demo && <MadeUpNote actor={actor} metricId={metric.id} />}
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
         {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />

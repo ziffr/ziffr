@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkShowcaseText } from "@ziffr/showcase";
 import { db } from "./db";
-import { applyShowcase, teardownShowcase } from "./showcase-runner";
+import { createPartner, createShowcase, deletePartner, deleteShowcase, showcaseIdForRunner } from "./showcase-service";
+import { applyShowcase, resetShowcase, teardownShowcase, teardownSome } from "./showcase-runner";
 import { showcasePeople, showcaseVisitOf, switchShowcasePerson } from "./showcase-visit";
 import { listAccessWords, makeAccessWord, normaliseAccessWord, newAccessWord, openWithWord, revokeAccessWord } from "./showcase-word";
 
@@ -269,4 +270,65 @@ describe("who may make a word", () => {
     const stored = createHash("sha256").update(`ziffr-access-word:${normaliseAccessWord(w)}`).digest("hex");
     expect(stored).toMatch(/^[0-9a-f]{64}$/);
   });
+});
+
+describe("a word and a rebuild", () => {
+  const row = async (id: string) => (await must(db().from("showcase_access_words").select("person_id, revoked_at").eq("id", id).maybeSingle())) as { person_id: string | null; revoked_at: string | null } | null;
+
+  it("survives a reset, for the same made-up person, and opens nothing while the Showcase is down", async () => {
+    const { p, made } = await wordFor(ID, "fund");
+    await teardownSome(admin, ID, Number.POSITIVE_INFINITY);
+    expect((await row(made.id))?.person_id).toBeNull();
+    expect(await openWithWord(made.word, { address: addr() })).toBeNull();
+    await applyShowcase(admin, ID, file, ctx);
+    const after = (await row(made.id))!;
+    expect(after.revoked_at).toBeNull();
+    expect(after.person_id).not.toBe(p.id);
+    const entry = await openWithWord(made.word, { address: addr() });
+    expect(entry?.personId).toBe(after.person_id);
+    expect((await must(db().from("profiles").select("email").eq("id", entry!.personId).single()) as { email: string }).email).toBe(p.email);
+    await resetShowcase(admin, ID, file, ctx);
+    expect(await openWithWord(made.word, { address: addr() })).not.toBeNull();
+  }, 120_000);
+
+  it("dies when its person is not there after the rebuild, and goes when the Showcase is removed", async () => {
+    const gone = await wordFor(ID, "fund");
+    const other = await wordFor(OTHER, "fund");
+    await teardownSome(admin, ID, Number.POSITIVE_INFINITY);
+    await must(db().from("showcase_access_words").update({ person_email: "nobody@example.invalid" }).eq("id", gone.made.id));
+    await applyShowcase(admin, ID, file, ctx);
+    expect((await row(gone.made.id))?.revoked_at).not.toBeNull();
+    expect(await openWithWord(gone.made.word, { address: addr() })).toBeNull();
+    await teardownShowcase(admin, OTHER);
+    expect(await row(other.made.id)).toBeNull();
+    await applyShowcase(admin, OTHER, file, ctx);
+    expect(await openWithWord(other.made.word, { address: addr() })).toBeNull();
+  }, 120_000);
+
+  it("goes when the Showcase's record is deleted for good: a later Showcase of the same name does not get it back", async () => {
+    const before = ((await db().from("installation_settings").select("value").eq("name", "ZIFFR_SHOWCASE_PARTNERS").maybeSingle()).data?.value as string | undefined) ?? null;
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASE_PARTNERS", value: "true" }));
+    const partner = await createPartner(admin, { slug: `w${randomUUID().slice(0, 8)}`, name: "Word firm", adminPersonId: admin.personId });
+    const builder = { personId: admin.personId, partnerId: partner.id };
+    let id = "";
+    try {
+      await createShowcase(builder, "again");
+      id = await showcaseIdForRunner(builder, "again");
+      await applyShowcase(admin, id, file, ctx);
+      const { made } = await wordFor(id, "fund");
+      await teardownSome(admin, id, Number.POSITIVE_INFINITY);
+      await deleteShowcase(builder, "again");
+      expect(await row(made.id)).toBeNull();
+      await createShowcase(builder, "again");
+      expect(await showcaseIdForRunner(builder, "again")).toBe(id);
+      await applyShowcase(admin, id, file, ctx);
+      expect(await openWithWord(made.word, { address: addr() })).toBeNull();
+    } finally {
+      if (id) await teardownShowcase(admin, id).catch(() => undefined);
+      await deleteShowcase(builder, "again").catch(() => undefined);
+      await deletePartner(admin, partner.id).catch(() => undefined);
+      if (before === null) await db().from("installation_settings").delete().eq("name", "ZIFFR_SHOWCASE_PARTNERS");
+      else await db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASE_PARTNERS", value: before });
+    }
+  }, 120_000);
 });

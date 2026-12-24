@@ -292,6 +292,7 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `shares:confirm` | Share after my yes | assistants only | no |
 | `figures:send` | Send figures after my yes | assistants only | no |
 | `addresses:new` | Send to new addresses after my yes | assistants only | no |
+| `promotions:propose` | Prepare Promotions | keys and assistants | yes |
 <!-- /generated:scopes -->
 
 ## Refusal codes
@@ -304,7 +305,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF001` | slack match by address stopped |
 | `ZF0O1` | A Workspace never moves to another Organisation. |
 | `ZF403` | A Snapshot keeps its period and who took it.; A Snapshot's numbers never change.; A deleted Snapshot stays deleted.; The Audit Log is add-only.; The Installation's audit is add-only. |
-| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A row changed meanwhile.; The period changed meanwhile.; The period's raw records changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This person is the last Installation Admin. Add another Installation Admin first. |
+| `ZF409` | A Deleted person is not changed.; A Deleted person joins no Workspace.; A Metric uses the Workflow now. Try again.; A row changed meanwhile.; A value arrived meanwhile. Try again.; It is in use now. Try again.; That Promotion is already undone.; The period changed meanwhile.; The period's raw records changed meanwhile.; The rows changed meanwhile.; The value changed meanwhile.; This Workspace changed since the preview.; This person is the last Installation Admin. Add another Installation Admin first. |
 | `ZF429` | metrics_per_day |
 | `ZF430` | metrics_per_trial |
 | `ZF431` | access_keys_per_trial |
@@ -378,7 +379,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | `ZF4Q1` | This person has the most Pack Drafts one may have |
 | `ZF4Q2` | This person may have no Pack Draft in this Workspace |
 | `ZF4S0` | showcase_mark_is_fixed |
-| `ZF4S1` | invite_and_share: not allowed; showcase_id_in_use; showcase_last_admin; showcase_link_minutes; showcase_name_too_long; showcase_not_torn_down; showcase_owner_is_fixed; showcase_partner_not_empty; showcase_partner_person_unknown; showcase_partner_slug_is_fixed; showcase_partner_slug_reserved; showcase_person_unknown; showcase_quota; showcase_too_many_links; showcase_workspace_unknown |
+| `ZF4S1` | invite_and_share: not allowed; invite_and_share_many: not allowed; showcase_id_in_use; showcase_last_admin; showcase_link_minutes; showcase_name_too_long; showcase_not_torn_down; showcase_owner_is_fixed; showcase_partner_not_empty; showcase_partner_person_unknown; showcase_partner_slug_is_fixed; showcase_partner_slug_reserved; showcase_person_unknown; showcase_quota; showcase_too_many_links; showcase_workspace_unknown |
 | `ZF4S2` | showcase_build_quota; showcase_bundle_gone; showcase_expect_live; showcase_gone; showcase_job_active; showcase_job_gone; showcase_nightly_busy; showcase_partner_quota; showcase_pin_limit; showcase_total_quota; showcase_upload_quota; showcase_version_gone; showcase_version_state; showcase_version_unpinnable |
 | `ZF538` | Too many open Share Proposals. |
 | `ZF539` | Too many Share Proposals today. |

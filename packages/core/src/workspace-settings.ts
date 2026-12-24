@@ -8,6 +8,8 @@ import { assistantsActAfterYes } from "./after-a-yes";
 import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { isStage, type Stage } from "./stage";
+import { assertFeature } from "./feature-access";
 import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { assertNotMadeUp } from "./made-up-person";
 import { isNumberStyle, numberStyleForCountry, type NumberStyle } from "./number-style";
@@ -225,4 +227,26 @@ export async function setQuickAdd(actor: Actor, on: unknown): Promise<boolean> {
   // Two words, nothing a person typed.
   await audit(actor, { kind: "workspace.quick_add_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before ? "on" : "off", to: on ? "on" : "off" } });
   return on;
+}
+
+/** The Workspace's Stage, or null for none, for any member: a label, like the name. */
+export async function workspaceStage(actor: Pick<Actor, "workspaceId">): Promise<Stage | null> {
+  const stage = (await workspaceSettingsOf(actor.workspaceId))?.stage;
+  return isStage(stage) ? stage : null;
+}
+
+/** Gives the actor's Workspace a Stage, or none (null), for an Owner. Setting one needs the Feature Access key `promotion`;
+ * taking it away never does, so a lapsed plan leaves nothing stuck. */
+export async function setWorkspaceStage(actor: Actor, stage: unknown): Promise<Stage | null> {
+  if (actor.key || actor.role !== "owner") throw new Forbidden("Only an Owner changes the workspace's Stage.");
+  await assertNotMadeUp(actor, "change the Workspace's Stage");
+  if (stage !== null && !isStage(stage)) throw new Error("Choose Build, Test, Live or no Stage.");
+  const before = await workspaceStage(actor);
+  if (before === stage) return stage;
+  if (stage !== null) await assertFeature(actor, "promotion");
+  const { error } = await db().from("workspaces").update({ stage }).eq("id", actor.workspaceId);
+  settingsChanged();
+  if (error) throw new Error("The Stage could not be saved.");
+  await audit(actor, { kind: "workspace.stage_changed", object: { type: "workspace", id: actor.workspaceId }, details: { from: before, to: stage } });
+  return stage;
 }
