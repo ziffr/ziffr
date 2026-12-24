@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { X } from "lucide-react";
 import { AskOnce, isNumberKind, NUMBER_EXPLAIN, NUMBER_TITLES, NumberFields, yesFor } from "@/components/metric-changes-numbers";
+import { isProcessKind, PROCESS_TEXT, ProcessFields } from "@/components/metric-changes-process";
 import { applyTicked, describeTicked, previewTicked, replayBatch } from "@/app/metrics/bulk-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,12 +22,15 @@ export function openMetricChange(kind: ChangeKindName, ids: number[]) {
 }
 
 const many = (n: number) => `${n} ${n === 1 ? "Metric" : "Metrics"}`;
-const title = ({ kind, ids }: Opened) => (isNumberKind(kind) ? `${NUMBER_TITLES[kind]} ${many(ids.length)}` : kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`);
+const title = ({ kind, ids }: Opened) => (isNumberKind(kind) ? `${NUMBER_TITLES[kind]} ${many(ids.length)}` : isProcessKind(kind) ? `${PROCESS_TEXT[kind].title} ${many(ids.length)}` : kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`);
 const EXPLAIN: Record<ChangeKindName, string> = {
   tags: "Add Tags to what these Metrics carry, or take some off. Other Tags stay.",
   archive: "Archived Metrics leave the list and nobody is asked for them. Their values are kept.",
   restore: "They come back to the list, with their values.",
   ...NUMBER_EXPLAIN,
+  workflow: PROCESS_TEXT.workflow.explain,
+  period: PROCESS_TEXT.period.explain,
+  collecting: PROCESS_TEXT.collecting.explain,
 };
 
 /** The message after a batch: what it did, and the one step still open. */
@@ -144,8 +148,9 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
   const [yes, setYes] = useState({ ticked: false, typed: "" });
   // New fields need a new yes.
   const onInput = useCallback((value: unknown, problem: string) => { setSet({ input: value, problem }); setYes({ ticked: false, typed: "" }); }, []);
-  const input = tags ? { mode, names } : numbers ? set.input : null;
-  const ready = tags ? names.length > 0 : !numbers || set.input !== null;
+  const [process, setProcess] = useState<object | null>(null);
+  const input = tags ? { mode, names } : numbers ? set.input : process;
+  const ready = tags ? names.length > 0 : numbers ? set.input !== null : !isProcessKind(kind) || process !== null;
 
   useEffect(() => {
     if (!tags && !numbers) return;
@@ -198,6 +203,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {numbers && <NumberFields kind={kind} selection={selection} onInput={onInput} />}
+        {isProcessKind(kind) && <ProcessFields kind={kind} ids={ids} onError={setError} onInput={(v) => { setProcess(v); setRows(null); }} />}
         {tags && (
           <>
             <fieldset className="flex gap-2">
@@ -248,7 +254,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
         )}
         <div aria-live="polite" className="rounded-[var(--radius-card)] border border-border p-3">
           <p className="font-medium">What happens</p>
-          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : numbers ? set.problem || "Set what to change." : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
+          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : numbers ? set.problem || "Set what to change." : !tags ? "Set a field to change." : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
             <>
               <p className="font-semibold">{change} will change</p>
               {already > 0 && <p className="text-muted-foreground">{already} already {already === 1 ? "has" : "have"} it</p>}

@@ -8,6 +8,7 @@
 // of a note never go into the intake log. Where a value came without a note, the answer may end with the question
 // "anything behind it?" (note-question.ts), which never says why it is asked. A chat window's fields come here too
 // (slack-window.ts) and go the same way.
+import { choiceOf, offerRule, combinesValues } from "./metric-choices";
 import { otherNamesFrom } from "./other-names";
 import { ARCHIVED_REFUSAL } from "./archived-metrics";
 import { ASK_NOTE_DEFAULT, noteQuestion } from "./ask-note";
@@ -134,7 +135,8 @@ const NOT_ASKED = "this one is no longer asked of you";
 
 // This person's value for the Prompt's period, by whichever way it came in: their own, or for a Prompt sent in someone's
 // place, the one they entered for that person (a Guest records it as their own).
-async function valueIn(ws: string, person: string, prompt: PromptRow, rule: Metric["submission_rule"]): Promise<InValue | null> {
+async function valueIn(ws: string, person: string, prompt: PromptRow, metric: Metric): Promise<InValue | null> {
+  const combined = combinesValues(metric);
   const stands = prompt.stands_in_for;
   const guest = stands ? (await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", person).maybeSingle()).data?.role === "guest" : false;
   const theirs = (o: { submitter_id?: unknown; entered_by?: unknown }) => (!stands || guest ? o.submitter_id === person : o.submitter_id === stands && o.entered_by === person);
@@ -146,9 +148,9 @@ async function valueIn(ws: string, person: string, prompt: PromptRow, rule: Metr
     return typeof o?.value === "number" ? o.value : Number.NaN;
   };
   const mine = rows.find(theirs);
-  if (mine) return { value: await open("observations", mine), observationId: Number(mine.id), replaced: false, shared: rule === "add", forAnother: Boolean(stands) && !guest };
-  // Under "add" the period has one value, which keeps its first sender: whoever's request was answered added to it.
-  if (rule === "add" && !stands && prompt.answered_at && rows[0]) return { value: await open("observations", rows[0]), observationId: Number(rows[0].id), replaced: false, shared: true };
+  if (mine) return { value: await open("observations", mine), observationId: Number(mine.id), replaced: false, shared: combined, forAnother: Boolean(stands) && !guest };
+  // Under "add", "average", "min" and "max" the period has one value, which keeps its first sender: whoever's request was answered added to it.
+  if (combined && !stands && prompt.answered_at && rows[0]) return { value: await open("observations", rows[0]), observationId: Number(rows[0].id), replaced: false, shared: true };
   const { data: before, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", prompt.metric_id).eq("period_start", prompt.period_start).order("superseded_at", { ascending: false }).order("id", { ascending: false }).limit(500);
   if (unread) throw new Error("The values could not be read.");
   const earlier = (before ?? []).find(theirs);
@@ -190,7 +192,7 @@ async function figuresFor(d: PromptDelivery, source: ReplyFrom["source"]): Promi
     const proposed = proposals.get(prompt.id);
     out.push({
       position, prompt, metric, otherNames: otherNames.get(metric.id), locked: await isLocked(metric.id, prompt.period_start),
-      held: proposed ? { value: proposed.value, observationId: 0, replaced: false, shared: false, proposal: proposed.messageId } : await valueIn(ws, d.recipient_id, prompt, metric.submission_rule),
+      held: proposed ? { value: proposed.value, observationId: 0, replaced: false, shared: false, proposal: proposed.messageId } : await valueIn(ws, d.recipient_id, prompt, metric),
       closedWhy: !l.byReply ? `${metric.name} takes values only on the form` : holds ? null : NOT_ASKED,
     });
   }
@@ -210,7 +212,7 @@ function readerFigure(f: Figure, combined: boolean): ReplyFigure {
   const closed = combined && f.closedWhy !== null;
   return {
     name: f.metric?.name ?? "", otherNames: f.otherNames, unit: f.metric?.unit ?? "", period: f.metric?.period ?? "month", promptPeriod: f.prompt?.period_start ?? null,
-    value: closed ? null : (f.held?.value ?? null), rule: f.held?.forAnother ? "reject" : (f.metric?.submission_rule ?? "reject"), locked: f.locked, closed,
+    value: closed ? null : (f.held?.value ?? null), rule: f.held?.forAnother ? "reject" : (f.metric ? offerRule(f.metric) : "reject"), locked: f.locked, closed,
   };
 }
 
@@ -574,7 +576,7 @@ export async function windowFigures(d: PromptDelivery, source: ReplyFrom["source
   const out: WindowFigure[] = [];
   for (const f of (await windowOf(d, source)) ?? []) {
     if (f.closedWhy !== null || !f.prompt || !f.metric) continue;
-    out.push({ position: f.position, promptId: f.prompt.id, label: `${d.combined ? `${f.position}. ` : ""}${await labelOf({ d }, f)}`, rule: f.held ? RULE_LABEL[f.metric.submission_rule] : null });
+    out.push({ position: f.position, promptId: f.prompt.id, label: `${d.combined ? `${f.position}. ` : ""}${await labelOf({ d }, f)}`, rule: f.held ? RULE_LABEL[choiceOf(f.metric)] : null });
   }
   return out;
 }

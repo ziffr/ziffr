@@ -27,6 +27,21 @@ if [ -n "$(view labels '.labels[] | select(.name == "full-checks") | .name')" ];
   exit 1
 fi
 
+# Two branches can take the same migration number; each is green alone, and main cannot migrate after both merged.
+# Checked against main as it is now (a merge that lands while the checks run can still slip through).
+added="$(gh api "repos/{owner}/{repo}/pulls/$pr/files" --paginate \
+  --jq '.[] | select(.status == "added" or .status == "renamed") | .filename | select(startswith("supabase/migrations/")) | ltrimstr("supabase/migrations/")')"
+if [ -n "$added" ]; then
+  on_main="$(gh api "repos/{owner}/{repo}/git/trees/main:supabase/migrations" --jq '.tree[].path')"
+  for file in $added; do
+    taken="$(printf '%s\n' "$on_main" | grep "^${file%%_*}_" | grep -vxF "$file" || true)"
+    if [ -n "$taken" ]; then
+      echo "PR #$pr: main already has a migration numbered ${file%%_*} ($taken): give $file a later number; nothing labelled" >&2
+      exit 1
+    fi
+  done
+fi
+
 did="labelled"
 if [ "$(view mergeStateStatus .mergeStateStatus)" = BEHIND ]; then
   old="$(view headRefOid .headRefOid)"

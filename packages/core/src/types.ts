@@ -10,6 +10,9 @@ export type Period = "day" | "week" | "month" | "quarter" | "year";
 export type YearStart = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 /** What a second value for the same period does (GLOSSARY: In-period Aggregation). */
 export type SubmissionRule = "reject" | "overwrite" | "add" | "keep_both";
+/** How a period's value is made, as a person or program chooses it (GLOSSARY: In-period Aggregation): the four stored
+ * rules, and Average, Min and Max. */
+export type PeriodChoice = SubmissionRule | "average" | "min" | "max";
 /** Whether higher, lower or a range of values is good. */
 export type Polarity = "higher" | "lower" | "target";
 /** What kind of number a metric counts: `percent` values are stored as 12.5, not 0.125; `currency` picks the money
@@ -59,6 +62,8 @@ export type MetricDescription = {
   decimals: number;
   period: Period;
   submission_rule: SubmissionRule;
+  /** Read it with `submission_rule` through `choiceOf`; absent where only the choice is carried. */
+  in_period_aggregation?: "last" | "first" | "sum" | "average" | "min" | "max";
   polarity: Polarity;
   target_min: number | null;
   target_max: number | null;
@@ -116,7 +121,9 @@ export type Metric = MetricDescription & {
 
 /** A predefined metric description to copy from (GLOSSARY: Metric Catalog). */
 // The catalog has no Attainment method of its own: a Metric made from it follows the Workspace.
-export type CatalogMetric = Omit<MetricDescription, "attainment_method"> & {
+export type CatalogMetric = Omit<MetricDescription, "attainment_method" | "submission_rule"> & {
+  /** The choice, as a Pack carries it. */
+  submission_rule: PeriodChoice;
   id: number;
   category: string;
   /** Kinds of business it suits, as lowercase keys such as "saas" or "manufacturing"; null means any. */
@@ -227,7 +234,7 @@ export type ThreadMessage = {
   /** A line saying who changed the Action's state, not a reply. */
   status_line?: boolean;
   /** How accepting the Correction applies its number: added to the value, or kept beside the others; null replaces. */
-  correction_apply?: "add" | "keep_both" | null;
+  correction_apply?: "add" | "keep_both" | "one_more" | null;
   created_at: string;
   /** The name of the Webhook the message came through, when it did (spec 0034). */
   via?: string | null;

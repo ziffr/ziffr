@@ -5,6 +5,7 @@
 // one in plain words. Who may: only someone who holds a valid Token for the Metric (their own, or a Stand-in's while
 // they stand in) and sees it; an Owner or Admin who does not submit it does not record it here either. Nothing is
 // recorded in a demo.
+import { choiceOf } from "./metric-choices";
 import { currentForecasts } from "./forecast-values";
 import { FORECAST_PERIODS } from "./forecasts";
 import { Forbidden, type Actor } from "./actor";
@@ -146,7 +147,7 @@ export async function recordingOffers(actor: Actor, metricIds: number[]): Promis
     const offer: RecordingOffer = {
       metricId: metric.id,
       name: metric.name,
-      rule: RULE_LABEL[metric.submission_rule],
+      rule: RULE_LABEL[choiceOf(metric)],
       placeholder: metric.unit || (metric.format === "currency" ? "€" : metric.format === "percent" ? "%" : "Value"),
       numberStyle: style,
       current: periodStart(today, metric.period, ys),
