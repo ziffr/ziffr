@@ -10,7 +10,20 @@ vi.mock("./mail", async (original) => ({
   sendMail: vi.fn(async (m: { to: string; text?: string }) => { mails.sent.push({ to: m.to, text: String(m.text ?? "") }); }),
 }));
 
-import type { Actor, KeyActor, Scope } from "./actor";
+// Passed through; a test makes one call fail.
+vi.mock("./questions", async (original) => {
+  const m = await original<typeof import("./questions")>();
+  return { ...m, assertWithinAskLimits: vi.fn(m.assertWithinAskLimits) };
+});
+vi.mock("./api-actions", async (original) => {
+  const m = await original<typeof import("./api-actions")>();
+  return { ...m, askWithKey: vi.fn(m.askWithKey) };
+});
+
+import { Refused, type Actor, type KeyActor, type Scope } from "./actor";
+import { sendWhatStillWaits } from "./assistant-after-joining";
+import { AskedNotTold, askWithKey } from "./api-actions";
+import { assertWithinAskLimits } from "./questions";
 import { actorOfKey, createAccessKey, KEY_ROW } from "./access-keys";
 import { releaseHeldProposals, assistantActions, thisWasNotMe, undoConfirmed, undoAssistantAction } from "./assistant-held";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "./assistant-handlers";
@@ -110,6 +123,26 @@ describe("an invitation by spoken yes", () => {
     expect(await thisWasNotMe(w.actor(me, "owner"), row.id)).toMatchObject({ stopped: 1 });
     const { data } = await db().from("access_keys").select("scopes").eq("workspace_id", w.id);
     expect(data?.flatMap((k) => k.scopes)).not.toContain("people:invite");
+  });
+
+  it("emails that a held one was not sent, and a notice that fails keeps the next from being handled", async () => {
+    const { w, me, key } = await setup();
+    await confirmed(key, me, address(40));
+    await confirmed(key, me, address(41));
+    await db().from("workspaces").update({ assistants_act_after_yes: false }).eq("id", w.id);
+    const states = async () => (await db().from("assistant_proposals").select("state").eq("person_id", me)).data!.map((r) => r.state);
+    await due(me);
+    mails.broken = true;
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    expect(await states()).toEqual(["failed", "failed"]);
+    mails.broken = false;
+    await db().from("workspaces").update({ assistants_act_after_yes: true }).eq("id", w.id);
+    await confirmed(key, me, address(42));
+    await db().from("workspaces").update({ assistants_act_after_yes: false }).eq("id", w.id);
+    mails.sent.length = 0;
+    await due(me);
+    await releaseHeldProposals(ASSISTANT_PROPOSAL_HANDLERS);
+    expect(mails.sent.filter((m) => m.to === `owner-${me}@example.test` && m.text.includes("This was not done"))).toHaveLength(1);
   });
 
   it("is not sent when the permission or the setting is gone before it leaves", async () => {
@@ -331,6 +364,81 @@ describe("figures and a Task that wait for the invitation (ticket #3603)", () =>
       expect(mails.sent.length).toBe(count);
     });
   }
+
+  /** As after an acceptance that was broken off ten minutes ago, before anything waiting was dealt with. */
+  async function brokenOff(s: Awaited<ReturnType<typeof waiting>>, proposal: { followed_at: string | null; follow_sending_at: string | null }) {
+    await join(s);
+    await db().from("actions").delete().eq("workspace_id", s.w.id);
+    await db().from("invitations").update({ accepted_at: new Date(Date.now() - 600_000).toISOString() }).eq("workspace_id", s.w.id);
+    await db().from("assistant_proposals").update({ ...proposal, followed_done_at: null }).eq("person_id", s.me).eq("kind", "invitation");
+    mails.sent.length = 0;
+  }
+  const toInviter = (me: string) => mails.sent.filter((m) => m.to === `owner-${me}@example.test`).map((m) => m.text).join("\n");
+  const longAgo = () => new Date(Date.now() - 3600_000).toISOString();
+
+  for (const [name, followedAt] of [["before it was picked up", null], ["after it was picked up, before sending", "old"]] as const) {
+    it(`sends what waited once when the acceptance broke off ${name}`, async () => {
+      const s = await waiting();
+      await brokenOff(s, { followed_at: followedAt && longAgo(), follow_sending_at: null });
+      await sendWhatStillWaits();
+      await sendWhatStillWaits();
+      expect(await tasks(s.w.id)).toHaveLength(1);
+    });
+  }
+
+  it("never sends twice what broke off while sending, and says to check", async () => {
+    const s = await waiting();
+    await brokenOff(s, { followed_at: longAgo(), follow_sending_at: longAgo() });
+    await sendWhatStillWaits();
+    await sendWhatStillWaits();
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(toInviter(s.me).match(/it is not certain whether it left/g)).toHaveLength(1);
+    const [listed] = await assistantActions(s.w.actor(s.me, "owner"));
+    expect(listed).toMatchObject({ uncertain: true });
+    expect(listed.why).toContain("broken off");
+  });
+
+  it("leaves it to the run that noted first that it is sending", async () => {
+    const s = await waiting();
+    // Another run gets there while this one is still checking.
+    vi.mocked(assertWithinAskLimits).mockImplementationOnce(async () => {
+      await db().from("assistant_proposals").update({ follow_sending_at: new Date().toISOString() }).eq("person_id", s.me).eq("kind", "invitation");
+    });
+    const { personId } = await join(s);
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(await figuresFor(s.w.id, personId)).toHaveLength(0);
+  });
+
+  it("waits for a Share of the invitation still to be applied, for at most a day", async () => {
+    const s = await waiting();
+    await brokenOff(s, { followed_at: null, follow_sending_at: null });
+    await db().from("invitation_shares").update({ applied_at: null }).eq("workspace_id", s.w.id);
+    await sendWhatStillWaits();
+    expect(await followed(s.me)).toBeNull();
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    await db().from("invitations").update({ accepted_at: new Date(Date.now() - 25 * 3600_000).toISOString() }).eq("workspace_id", s.w.id);
+    await sendWhatStillWaits();
+    expect(await followed(s.me)).not.toBeNull();
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(toInviter(s.me)).toContain("more than a day");
+  });
+
+  it("sends neither when the day's asks are used up", async () => {
+    const s = await waiting();
+    vi.mocked(assertWithinAskLimits).mockRejectedValueOnce(new Refused("You have asked 20 questions and tasks today; try again tomorrow."));
+    const { personId } = await join(s);
+    expect(await tasks(s.w.id)).toHaveLength(0);
+    expect(await figuresFor(s.w.id, personId)).toHaveLength(0);
+    expect(toInviter(s.me)).toContain("try again tomorrow");
+  });
+
+  it("says a saved Task was saved when the person could not be told", async () => {
+    const s = await waiting();
+    vi.mocked(askWithKey).mockRejectedValueOnce(new AskedNotTold(1));
+    await join(s);
+    expect(toInviter(s.me)).toContain("is saved in Ziffr");
+    expect(toInviter(s.me)).not.toContain("This was not done");
+  });
 
   it("sends nothing after This was not me", async () => {
     const s = await waiting();

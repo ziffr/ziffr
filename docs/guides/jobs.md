@@ -78,7 +78,7 @@ All are `POST /api/jobs/<name>`. "Every five minutes" and the times are what the
 | `usage-rollup` | daily (04:40) | Writes yesterday's [Usage](usage.md) figures, fills missed days and forgets view counts older than 400 days. Sends nothing |
 | `tips` | hourly in the daytime (45 past, 07:00 to 16:00) | Sends due Tips to people who said yes, at most one each. Needs working email and a signing secret, as above; does nothing while Tips are off |
 | `chat-proposals` | every five minutes | Ends changes proposed in a chat app and not confirmed within ten minutes; deletes decided ones after 30 days |
-| `assistant-proposals` | every five minutes | The same for changes an assistant prepared |
+| `assistant-proposals` | every five minutes | The same for changes an assistant prepared; also finishes what a broken-off run left |
 | `ask-log` | daily (02:45) | Deletes Ask Ziffr questions older than 30 days; usage counts stay |
 | `audit-addresses` | daily (04:50) | Clears the network address from Installation audit lines older than 90 days |
 | `telegram-poll` | in a loop, only on a laptop without a public address | Fetches Telegram updates (`ZIFFR_TELEGRAM_POLLING=1`; `pnpm telegram:poll`). Does nothing with a webhook |

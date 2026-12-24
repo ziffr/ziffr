@@ -277,6 +277,14 @@ describe("when something fails", () => {
     expect(await shares(w.id)).toHaveLength(2);
   });
 
+  it("declines the waiting proposal of a person who has left", async () => {
+    const s = await world();
+    const proposal = await proposeShareWithKey(s.key, { dashboard: s.dash, email: "jenny@example.test", ends: inDays(14) });
+    await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", s.me);
+    await viewLinkHandler.drop!({ personId: s.me, workspaceId: s.w.id }, { proposal: proposal.id });
+    expect((await db().from("share_proposals").select("status").eq("id", proposal.id).single()).data!.status).toBe("declined");
+  });
+
   it("drops what waits on a second try when the first did not work", async () => {
     const { w, me, dash, key } = await world();
     const p = await proposeShareWithKey(key, { dashboard: dash, email: "jenny@example.test", ends: inDays(14) });
@@ -288,7 +296,7 @@ describe("when something fails", () => {
     } } };
     await expect(undoConfirmed(key, p.confirm!.id, handlers)).rejects.toThrow("Not everything could be taken back");
     expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("open");
-    expect((await undoConfirmed(key, p.confirm!.id, handlers)).outcome).toBe("nothing");
+    expect((await undoConfirmed(key, p.confirm!.id, handlers)).outcome).toBe("stopped");
     expect((await getShareProposal(w.actor(me, "owner"), p.id))?.status).toBe("declined");
   });
 

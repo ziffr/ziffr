@@ -16,6 +16,9 @@ import { openSecretRotating, sealSecret, secretsKey } from "./secrets";
 import { openRow, sealRow } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
 
+/** Sending of what waited for an invitation that has not ended after this long was broken off. */
+export const FOLLOW_BROKEN_OFF = 15 * 60_000;
+
 /** The proposals one person may make in 24 hours, over all connections and API calls (spec 0134, section 9). */
 export const ASSISTANT_PROPOSALS_PER_DAY = 60;
 /** The most the arguments of one proposal may take as JSON; a set-up round (spec 0135) holds several changes. */
@@ -60,7 +63,7 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
 };
 
 /** What `undo` answers: the words for the person, and `stays` (who it is) when someone who came in through it is still in. */
-export type TakenBack = { words: string; stays?: string; /** Something stays that only the person removes: the words are repeated by "This was not me". */ kept?: boolean };
+export type TakenBack = { words: string; stays?: string; /** `stays` is someone who joined, to be removed under Members and Groups. */ joined?: boolean; /** Something stays that only the person removes: the words are repeated by "This was not me". */ kept?: boolean };
 
 /** The most one person's confirms may do in 24 hours, over all connections (spec 0134, section 9). */
 export const ASSISTANT_LIMITS = { invitations: 5, shares: 20, figures: 20, outside_figures: 5, new_addresses: 5, workspaces: 1 } as const;
@@ -332,7 +335,17 @@ export async function confirmAssistantProposal(actor: KeyActor, id: unknown, han
   // What waits to leave does not leave unless its person could be told, or if they stopped it before it was held.
   if (held && ((note && !told) || (await cancelRequested(row.id).catch(() => true)))) {
     // "confirmed": the release job has it already, finds the stop and does not run it.
-    if ((await stopAndDrop({ ...row, person_id: now.actor.personId }, handlers)) !== "confirmed") takenBack = true;
+    const found = await stopAndDrop({ ...row, person_id: now.actor.personId }, handlers);
+    if (found === "stopped") takenBack = true;
+    else if (found === null) {
+      // It ended on its own meanwhile: answered as it ended, never as stopped when it has left.
+      const { data: ended, error: e } = await db().from("assistant_proposals").select("state, result").eq("id", row.id).single();
+      if (e) throw refuse("unsure");
+      const kept = (await unseal(at, "result", ended.result).catch(() => null)) as (Envelope & Kept) | null;
+      if (ended.state === "done") return { kind: row.kind, state: "done", result: kept?.a ?? null, repeated: false };
+      if (ended.state === "failed" && (!kept?.refusal || kept.ran)) throw refuse("unsure", kept?.refusal ?? WORDS.unsure);
+      takenBack = true;
+    }
   }
   if (takenBack) return { kind: row.kind, state: "stopped", result: null, repeated: false };
   return held ? { kind: row.kind, state: "held", result: { heldUntil: held.toISOString() }, repeated: false } : { kind: row.kind, state: "done", result: result ?? null, repeated: false };
