@@ -37,6 +37,9 @@ type Info = {
 
 const RULES = ["overwrite", "reject", "add", "keep_both"] as const;
 
+// What a rule is called inside the closed field, where the whole RULE_LABEL does not fit a phone.
+const RULE_SHORT: Record<SubmissionRule, string> = { reject: "First", overwrite: "Last", add: "Sum", keep_both: "Keep all" };
+
 /** One labelled choice whose first option leaves the field alone. */
 function Choice({ id, label, now, value, onChange, hint, children }: { id: string; label: string; now?: string; value: string; onChange: (v: string) => void; hint?: string; children: ReactNode }) {
   return (
@@ -105,7 +108,7 @@ export function ProcessFields({ kind, ids, onInput, onError }: { kind: ProcessKi
   }
   return (
     <>
-      <Choice id="bulk-rule" label={PERIOD_VALUE_LABEL} hint={PERIOD_VALUE_HELP} value={set.submissionRule ?? ""} onChange={(v) => change("submissionRule", v)} now={shown(info.submissionRule, (r) => RULE_LABEL[r])}>
+      <Choice id="bulk-rule" label={PERIOD_VALUE_LABEL} hint={PERIOD_VALUE_HELP} value={set.submissionRule ?? ""} onChange={(v) => change("submissionRule", v)} now={shown(info.submissionRule, (r) => RULE_SHORT[r])}>
         {RULES.map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
       </Choice>
       <Choice id="bulk-ask-note" label={ASK_NOTE_SETTING} hint={ASK_NOTE_HINT} value={set.askNote ?? ""} onChange={(v) => change("askNote", v)} now={shown(info.askNote, (a) => ASK_NOTE_LABEL[a])}>

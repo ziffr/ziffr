@@ -8,7 +8,7 @@ import { closeForSystem } from "./system-closes";
 import { randomBytes } from "node:crypto";
 import { db } from "./db";
 import { forgetInCombined, holdCombined } from "./internal/combined-delivery";
-import { openNames, openOne, openRows, reserveIds, sealRow, sealedPatch } from "./sealed-columns";
+import { openNames, openOne, openRows, reserveIds, sealedNumberColumn, sealRow, sealedPatch, SEALED_NUMBERS } from "./sealed-columns";
 import { ASK_NOTE, ASK_NOTE_DEFAULT, ASK_NOTE_MANY, ASK_NOTE_SETTING, isAskNote } from "./ask-note";
 import { refuseInDemo } from "./demo";
 import { CONNECTORS } from "./connectors/index";
@@ -718,13 +718,52 @@ export type MetricDetails = {
   acceptsFuture?: boolean;
 };
 
+/** What a write that expected other values says, and a bulk Undo or Redo that left a Metric alone. */
+export const CHANGED_SINCE = "It was changed since, so it was left as it is.";
+
+// The column each field of MetricDetails is kept in.
+const DETAIL_COLUMN: Record<keyof MetricDetails, string> = {
+  name: "name", description: "description", calculationNote: "calculation_note", otherNames: "other_names", unit: "unit", unitPosition: "unit_position",
+  format: "format", decimals: "decimals", period: "period", submissionRule: "submission_rule", polarity: "polarity", aggregation: "aggregation",
+  targetMin: "target_min", targetMax: "target_max", allowedMin: "allowed_min", allowedMax: "allowed_max", attainmentMethod: "attainment_method",
+  askNote: "ask_note", acceptsFuture: "accepts_future",
+};
+
+// One form for a field as expected and as read, so both compare.
+function comparable(field: keyof MetricDetails, v: unknown): string {
+  if (field === "targetMin" || field === "targetMax" || field === "allowedMin" || field === "allowedMax" || field === "decimals") return JSON.stringify(numOrNull(v));
+  if (field === "otherNames") return JSON.stringify(otherNamesFrom(v));
+  if (field === "calculationNote") return JSON.stringify(calculationNoteFrom(v));
+  if (field === "attainmentMethod") return JSON.stringify(methodOrNull(v));
+  return JSON.stringify(v ?? null);
+}
+
+/** Checks that the Metric still holds `from`, and answers the stored values of those columns (sealed ones as stored,
+ * since sealing the same value twice differs), for the write to require. The caller has checked who may. */
+async function stillHolds(ws: string, metricId: number, from: MetricDetails): Promise<[string, unknown][]> {
+  const { data: raw, error } = await db().from("metrics").select("*").eq("id", metricId).eq("workspace_id", ws).maybeSingle();
+  if (error) throw new Error("The change could not be saved.");
+  const now = raw ? ((await openOne("metrics", ws, { ...raw })) as Record<string, unknown>) : null;
+  const stored: [string, unknown][] = [];
+  for (const field of Object.keys(from) as (keyof MetricDetails)[]) {
+    const column = DETAIL_COLUMN[field];
+    if (!column || from[field] === undefined) continue;
+    if (!now || comparable(field, now[column]) !== comparable(field, from[field])) throw new Refused(CHANGED_SINCE);
+    stored.push([column, raw![column]]);
+    if ((SEALED_NUMBERS.metrics as readonly string[]).includes(column)) stored.push([sealedNumberColumn(column), raw![sealedNumberColumn(column)]]);
+  }
+  return stored;
+}
+
 /** Changes a Metric's description, for its owner and its Editors: name, description, Calculation Note, Other Names, unit and its side, format, decimals, Polarity, Submission
  * Rule, Aggregation, the target range, the Attainment method, and the period while it has no values yet (later its values would sit in the
  * wrong periods). The slug stays, so links and programs keep finding it. Each change is a Version. `dryRun` runs every
- * check and writes nothing, so a preview gives the reasons a save would (metric-bulk). */
-export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails, opts: { dryRun?: boolean } = {}): Promise<void> {
+ * check and writes nothing, so a preview gives the reasons a save would (metric-bulk). `from` names values the Metric must
+ * still have: otherwise, also when it changes during this call, nothing is written and it is Refused. */
+export async function updateMetricDetails(actor: Actor, metricId: number, patch: MetricDetails, opts: { dryRun?: boolean; from?: MetricDetails } = {}): Promise<void> {
   const ws = actor.workspaceId;
   const m = await editableMetric(actor, metricId, "its description");
+  const expected = opts.from ? await stillHolds(ws, metricId, opts.from) : [];
   const p = (patch && typeof patch === "object" ? patch : {}) as MetricDetails;
   const update: Record<string, unknown> = {};
   // A visitor of the demo (spec 0051, ticket 11): a word that is changed passes the text rules (one sent back as it was stays as it
@@ -814,8 +853,11 @@ export async function updateMetricDetails(actor: Actor, metricId: number, patch:
   await assertKeepsTotals(ws, m, update);
   if (opts.dryRun) return;
   // Name, description, Calculation Note, Other Names and Target Range are sealed for the row; a Target set to null clears both its columns.
-  const { error } = await db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
+  let write = db().from("metrics").update(await sealedPatch("metrics", ws, metricId, update)).eq("id", metricId).eq("workspace_id", ws);
+  for (const [column, value] of expected) write = value === null ? write.is(column, null) : write.eq(column, value as string);
+  const { data: written, error } = await write.select("id");
   if (error) throw new Error("The change could not be saved.");
+  if (opts.from && !written?.length) throw new Refused(CHANGED_SINCE);
   // Narrowing the range while an Editor saves a Target: the Target save refuses a range that moved under it (set_series_values),
   // and a Target saved just before this write is found here, so the old range comes back (#2594).
   if (rangeNext !== rangeNow && hasRange(rangeNext)) {

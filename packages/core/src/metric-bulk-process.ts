@@ -5,6 +5,7 @@
 import { ASK_NOTE, ASK_NOTE_SETTING, isAskNote, type AskNote } from "./ask-note";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
+import { hasRunningTotals } from "./lock-wait";
 import type { ChangeKind, ChangePlan } from "./metric-bulk-kinds";
 import { updateMetricDetails, type MetricDetails } from "./metrics";
 import { PERIODS } from "./periods";
@@ -84,6 +85,8 @@ const workflow: ChangeKind<WorkflowInput, null, WorkflowRecord> = {
   },
   async undo(actor, _c, m, { from, to }) {
     if (workflowOf(m) !== to) return false;
+    // Taking the Workflow off again would publish these, which the person was never warned about.
+    if (from === null && (await hasRunningTotals(m.id))) throw new Refused("It has running totals waiting for their Due Date, which would be published without a Workflow, so its Workflow was kept.");
     await assign(actor, m.id, to, from);
     return true;
   },
@@ -116,9 +119,10 @@ const READ: { [K in keyof Fields]-?: (m: Metric) => Fields[K] } = {
 const keys = (f: Fields) => Object.keys(f) as (keyof Fields)[];
 const holds = (m: Metric, f: Fields) => keys(f).every((k) => READ[k](m) === f[k]);
 
-async function write(actor: Actor, metricId: number, patch: Fields): Promise<void> {
-  await must(updateMetricDetails(actor, metricId, patch, { dryRun: true }), NOT_EDITOR);
-  await updateMetricDetails(actor, metricId, patch);
+/** updateMetricDetails, written only while the Metric still has `from`. */
+async function write(actor: Actor, metricId: number, from: Fields, patch: Fields): Promise<void> {
+  await must(updateMetricDetails(actor, metricId, patch, { dryRun: true, from }), NOT_EDITOR);
+  await updateMetricDetails(actor, metricId, patch, { from });
 }
 
 /** What the person set that the Metric does not have yet, and what it has now. */
@@ -143,7 +147,7 @@ function fields(parse: (input: unknown) => Fields, refuse: (m: Metric) => string
     async apply(actor, _c, m, wanted) {
       const record = difference(m, wanted);
       if (!keys(record.after).length) return null;
-      await updateMetricDetails(actor, m.id, record.after);
+      await updateMetricDetails(actor, m.id, record.after, { from: record.before });
       return record;
     },
     async found(_actor, _c, before, now, wanted) {
@@ -152,12 +156,12 @@ function fields(parse: (input: unknown) => Fields, refuse: (m: Metric) => string
     },
     async undo(actor, _c, m, { before, after }) {
       if (!holds(m, after)) return false;
-      await write(actor, m.id, before);
+      await write(actor, m.id, after, before);
       return true;
     },
     async redo(actor, _c, m, record) {
       if (!holds(m, record.before)) return null;
-      await write(actor, m.id, record.after);
+      await write(actor, m.id, record.before, record.after);
       return record;
     },
     describe: (_actor, _c, metrics) => describe(metrics),

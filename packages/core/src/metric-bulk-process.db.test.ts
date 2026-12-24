@@ -3,7 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { applyChange, describeSelection, previewChange, redoChange, undoChange } from "./metric-bulk";
+import { PROCESS_KINDS } from "./metric-bulk-process";
 import { updateMetricDetails } from "./metrics";
+import type { Metric } from "./types";
 import { workspace } from "./test/db-fixtures";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 
@@ -89,5 +91,30 @@ describe("changing how many Metrics are processed", () => {
     expect((await t.row(t.a)).accepts_future).toBe(false);
     expect(await redoChange(t.as, done.batch)).toMatchObject({ changed: 2 });
     await expect(applyChange(t.as, "collecting", [t.a], {})).rejects.toThrow("Set at least one");
+  });
+
+  it("does not overwrite a change made between its read and its write", async () => {
+    const t = await team();
+    const stale = (await db().from("metrics").select("*").eq("id", t.a).single()).data as unknown as Metric;
+    await updateMetricDetails(t.as, t.a, { submissionRule: "add" });
+    await expect(PROCESS_KINDS.collecting.apply(t.as, null, stale, { submissionRule: "reject" })).rejects.toThrow("changed since");
+    expect((await t.row(t.a)).submission_rule).toBe("add");
+    // Sealed columns compare by their value: one that still holds is written, one that moved is not.
+    await updateMetricDetails(t.as, t.a, { targetMin: 5, description: "first" });
+    await updateMetricDetails(t.as, t.a, { targetMin: 6 }, { from: { targetMin: 5, description: "first", targetMax: null } });
+    await expect(updateMetricDetails(t.as, t.a, { targetMin: 7 }, { from: { targetMin: 5 } })).rejects.toThrow("changed since");
+    await updateMetricDetails(t.as, t.a, { targetMin: 7 }, { from: { targetMin: 6 } });
+  });
+
+  it("keeps an assigned Workflow on Undo while running totals wait", async () => {
+    const t = await team();
+    const flow = await saveWorkflow(t.as, null, "Close", { dueWorkingDays: 2, steps: [] });
+    const done = await applyChange(t.as, "workflow", [t.b], { workflowId: flow });
+    const { error } = await db().from("period_states").insert({ metric_id: t.b, period_start: "2026-10-01", state: "submitted", so_far: true });
+    expect(error).toBeNull();
+    const undone = await undoChange(t.as, done.batch);
+    expect(undone.changed).toBe(0);
+    expect(undone.skipped[0].reason).toContain("running totals");
+    expect((await t.row(t.b)).workflow_id).toBe(flow);
   });
 });
