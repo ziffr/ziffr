@@ -265,7 +265,7 @@ async function addWorkflows(c: Context, list: Row[]): Promise<void> {
 }
 
 /** The Metric ids a widget draws, also those only named inside its text shapes. */
-function widgetIds(row: Row): number[] {
+export function widgetIds(row: object & { settings?: unknown; metric_ids?: unknown }): number[] {
   const settings = (row.settings ?? {}) as WidgetSettings;
   const store = (settings.canvas?.document as { store?: Record<string, unknown> } | undefined)?.store ?? {};
   const written = Object.values(store).flatMap((s) => textMetricIds(s as Parameters<typeof textMetricIds>[0]));
@@ -310,6 +310,12 @@ async function addDashboards(c: Context, list: Row[], widgets: Row[]): Promise<v
   }
 }
 
+/** A description without what people type on its slides (headlines and answers, which speak of their own Workspace's
+ * numbers): neither compared, previewed nor promoted. The questions stay. */
+function wordless(description: NonNullable<ReturnType<typeof describedDeck>>) {
+  return { ...description, slides: description.slides.map((s) => ({ ...s, headline: null, answers: s.answers.map((a) => ({ question: a.question, text: "", writtenOn: null })) })) };
+}
+
 async function addDecks(c: Context, list: Row[]): Promise<void> {
   const roles = new Map((await visibleDecks(c.actor.workspaceId, c.actor.personId)).map((d) => [d.id, d.role]));
   for (const row of list) {
@@ -325,7 +331,7 @@ async function addDecks(c: Context, list: Row[]): Promise<void> {
       // who may open its Snapshot. Otherwise the whole Deck is neither compared nor shown.
       const readable = await readKeptSlides(c.actor, description.slides);
       part.covers = description.slides.some((s) => (role === "viewer" && s.hidden) || (s.type === "snapshot" && !readable.has(s.id)));
-      part.fields = { ...taken(row, ["name", "footer", "font_set"]), theme: needed(part, c.refs.themes, row.theme_id), description: withRefs(description, lookup(c, part)) };
+      part.fields = { ...taken(row, ["name", "footer", "font_set"]), theme: needed(part, c.refs.themes, row.theme_id), description: withRefs(wordless(description), lookup(c, part)) };
     }
     add(c, part);
   }

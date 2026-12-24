@@ -37,6 +37,8 @@ import { ConfirmNeeded } from "./confirm";
 import type { PartRef, PromotionKind } from "./kinds";
 import { comparison, recordPromoted, type Comparison, type PreviewPart } from "./preview";
 import { canonical, REF } from "./refs";
+import { cellIds, dashboardOps } from "./surfaces";
+import { analysisOps, deckOps, lookOps, reserveContentIds, templateOps } from "./content";
 import { held, partKey, write, type Op, type RecordedPart } from "./write";
 
 /** What a person chose on a preview. Parts are named by their ids in the source, archived ones by their ids in the target. */
@@ -52,6 +54,8 @@ export type ApplyInput = {
   /** Who owns a new part, by its id in the source: a Member of the target. The person where none is named. */
   owners?: Record<string, string>;
   /** Totals open to people who do not see every part, whose change their owner confirms. */
+  /** Dashboards and Decks for which the person confirmed that who sees them will see more Metrics. */
+  confirmReveal?: PartRef[];
   confirmOpen?: PartRef[];
   /** Parts "No longer in the source" to archive. */
   archive?: PartRef[];
@@ -67,14 +71,12 @@ export type Applied = {
   todo: string[];
 };
 
-const KINDS: PromotionKind[] = ["metric", "tag", "hierarchy", "workflow"];
-const LATER: Partial<Record<PromotionKind, string>> = { dashboard: "Dashboards", deck: "Decks", template: "Templates", theme: "Themes", view_design: "View Designs", analysis: "Saved analyses" };
 
 const PLAIN = ["name", "description", "calculation_note", "unit", "unit_position", "format", "decimals", "period", "polarity", "submission_rule", "aggregation", "in_period_aggregation", "attainment_method", "target_min", "target_max", "allowed_min", "allowed_max", "kind", "scale", "accepts_future", "ask_note", "other_names", "sources"];
 const CHANNELS: Record<string, [string, string]> = { slack: ["slack_installations", "Slack"], teams: ["teams_connections", "Teams"], whatsapp: ["whatsapp_connections", "WhatsApp"] };
 
 /** A part that is written: from the source, onto the existing one where there is one. */
-type Writing = { ref: string; shown: PreviewPart; from: Part; onto: Part | undefined; take: Set<string>; id: string; owner: string };
+export type Writing = { ref: string; shown: PreviewPart; from: Part; onto: Part | undefined; take: Set<string>; id: string; owner: string };
 
 /** What every step of preparing needs. */
 export type Plan = {
@@ -89,6 +91,7 @@ export type Plan = {
   takes: (w: Writing, field: string) => boolean;
   /** References of the Totals whose open rule the person confirmed. */
   confirmedOpen: Set<string>;
+  confirmedReveal: Set<string>;
 };
 
 const refsIn = (list: unknown, c: Comparison): Set<string> => {
@@ -113,7 +116,6 @@ function chosenParts(c: Comparison, input: ApplyInput): Omit<Writing, "id" | "ow
     // Deletions do not travel: an entry that is only in the target stays.
     const take = new Set(onto ? differs.filter((d) => (d.defaultTake || fromSource.has(ref)) && (!d.key.includes("/") || d.key in from.fields)).map((d) => d.key) : Object.keys(from.fields));
     if (onto && !take.size) continue;
-    if (!KINDS.includes(shown.kind)) throw new Refused(`${LATER[shown.kind]} cannot be promoted yet: untick ${shown.name}.`);
     // What the Metric's page refuses is judged on the fields actually taken.
     const risks = fromSource.has(ref) && shown.takingSource ? shown.takingSource : shown;
     if (risks.refusals.length) throw new Refused(`${shown.name}: ${risks.refusals[0]}`);
@@ -245,17 +247,6 @@ function newSlugs(metrics: Writing[], existing: Metric[]): Map<string, string> {
 }
 
 /** The target ids of the Hierarchy cells a formula or a Total may read. */
-async function cellIds(ws: string): Promise<Map<string, string>> {
-  const [cells, items, numbers] = await Promise.all([
-    db().from("metrics").select("id, hierarchy_item_id, hierarchy_number_id").eq("workspace_id", ws).eq("hierarchy_cell", true).limit(10000).throwOnError(),
-    db().from("hierarchy_items").select("id, lineage_id").eq("workspace_id", ws).limit(10000).throwOnError(),
-    db().from("hierarchy_numbers").select("id, lineage_id").eq("workspace_id", ws).limit(10000).throwOnError(),
-  ]);
-  const item = new Map((items.data ?? []).map((i) => [String(i.id), i.lineage_id]));
-  const number = new Map((numbers.data ?? []).map((n) => [String(n.id), n.lineage_id]));
-  return new Map((cells.data ?? []).map((m) => [`${REF}cell:${item.get(String(m.hierarchy_item_id))}:${number.get(String(m.hierarchy_number_id))}`, String(m.id)]));
-}
-
 type Sources = { kept: string[]; off: string[] };
 
 /** The sources a Metric keeps: a Slack, Teams or WhatsApp source stays off where the target has no such Connection. */
@@ -433,11 +424,17 @@ async function metricOps(plan: Plan): Promise<void> {
 async function withIds(actor: Actor, c: Comparison, parts: Omit<Writing, "id" | "owner">[], ownerOf: (sourceId: string) => string): Promise<Writing[]> {
   const fresh = parts.filter((p) => !p.onto && p.shown.kind === "metric").length;
   const metricIds = fresh ? await reserveIds("metrics", fresh) : [];
+  const boards = parts.filter((p) => !p.onto && p.shown.kind === "dashboard").length;
+  const dashboardIds = boards ? await reserveIds("dashboards", boards) : [];
+  const reserved = new Map<PromotionKind, number[]>();
+  for (const kind of ["deck", "template", "theme", "view_design", "analysis"] as const) reserved.set(kind, await reserveContentIds(kind, parts.filter((p) => !p.onto && p.shown.kind === kind).length));
   const out: Writing[] = [];
   for (const p of parts) {
     let id = p.onto?.id;
     if (!id && p.shown.kind === "metric") id = String(metricIds.shift());
+    else if (!id && p.shown.kind === "dashboard") id = String(dashboardIds.shift());
     else if (!id && p.shown.kind === "workflow") id = String((await db().rpc("promotion_workflow_id").throwOnError()).data);
+    else if (!id && reserved.has(p.shown.kind)) id = String(reserved.get(p.shown.kind)!.shift());
     out.push({ ...p, id: id ?? randomUUID(), owner: p.onto ? actor.personId : ownerOf(p.shown.sourceId) });
   }
   return out;
@@ -457,12 +454,19 @@ async function after(plan: Plan, from: string): Promise<void> {
       await recordVersion("metric", id, plan.actor.personId, { message, always: true });
       await audit(plan.target, { kind: w.onto ? "metric.details_changed" : "metric.created", object: { type: "metric", id, name: w.shown.name }, details: { fields: ["promotion"] } });
       if (w.from.fields.formula && plan.takes(w, "formula")) await recomputeCalculatedMetric(id);
+    } else if (w.shown.kind === "dashboard") {
+      await recordVersion("dashboard", id, plan.actor.personId, { message });
+      if (!w.onto) await audit(plan.target, { kind: "dashboard.created", object: { type: "dashboard", id, name: w.shown.name }, details: {} });
     } else if (w.shown.kind === "workflow") {
       const row = await openWorkflowRow(ws, (await db().from("workflows").select("id, config").eq("id", id).eq("workspace_id", ws).single().throwOnError()).data);
       const asking = (row?.config as WorkflowConfig | undefined)?.asking;
       // A new or changed Asking Schedule never runs for a day that has begun (spec 0035).
       if (asking && (!w.onto || w.take.has("asking"))) await skipPassedAskingDay(ws, id, asking);
       await recordVersion("workflow", id, plan.actor.personId, { message });
+    } else if (w.shown.kind === "deck" || w.shown.kind === "template" || w.shown.kind === "theme") {
+      await recordVersion(w.shown.kind, id, plan.actor.personId, { message });
+    } else if (w.shown.kind === "view_design" && !w.onto) {
+      await audit(plan.target, { kind: "view_design.added", object: { type: "view_design", id, name: w.shown.name }, details: {} });
     }
   }
 }
@@ -485,14 +489,20 @@ export async function applyPromotion(actor: Actor, input: ApplyInput): Promise<A
     const plan: Plan = {
       actor, target: c.ends.target, c, writing, ops: [], todo: [],
       idOf: (ref) => c.target.parts.get(ref)?.id ?? writing.find((w) => w.ref === ref)?.id,
-      confirmedOpen: refsIn(input.confirmOpen, c), takes: (w, field) => (w.onto ? w.take.has(field) : w.from.fields[field] !== undefined),
+      confirmedOpen: refsIn(input.confirmOpen, c), confirmedReveal: refsIn(input.confirmReveal, c), takes: (w, field) => (w.onto ? w.take.has(field) : w.from.fields[field] !== undefined),
     };
     if (!writing.length && !archive.length) throw new Refused("There is nothing to promote.");
     // In this order: what a later row points at is there first.
+    await lookOps(plan);
     await tagOps(plan);
     await workflowOps(plan);
     const hierarchies = await hierarchyOps(plan);
     await metricOps(plan);
+    const cells = await cellIds(plan.target.workspaceId);
+    await dashboardOps(plan, cells);
+    await deckOps(plan, cells);
+    await analysisOps(plan, cells);
+    await templateOps(plan, cells);
 
     // Preparing takes a moment: a change made meanwhile must not be written over.
     if ((await comparison(actor, { targetWorkspaceId: input.targetWorkspaceId, parts: input.parts })).view.token !== input.token) throw new Refused("Something changed in one of the two Workspaces since the preview. Look again.");

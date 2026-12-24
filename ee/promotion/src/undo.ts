@@ -26,6 +26,7 @@ import { ConfirmNeeded } from "./confirm";
 import { readSide, refOf } from "./definitions";
 import type { PromotionKind } from "./kinds";
 import { assertRanges } from "./breaking";
+import { keepSurfaces, surfaceUndone } from "./surfaces-undo";
 import { held, partKey, write, type Journal, type Op, type RecordedPart } from "./write";
 
 /** How many Promotions into a Workspace can still be undone. */
@@ -95,7 +96,7 @@ export async function listPromotions(actor: Actor): Promise<PromotionRecord[]> {
   });
 }
 
-const without = (row: Record<string, unknown> | null) => Object.fromEntries(Object.entries(row ?? {}).filter(([k]) => !PASSING.has(k)));
+export const without = (row: Record<string, unknown> | null) => Object.fromEntries(Object.entries(row ?? {}).filter(([k]) => !PASSING.has(k)));
 
 type Stored = { id: number; slug: string; period: Period; owner_id: string; total_opened_at: string | null; total_targets: unknown; workflow_id: number | null; offered_inputs: unknown };
 const STORED = "id, slug, period, owner_id, total_opened_at, total_targets, workflow_id, offered_inputs";
@@ -125,8 +126,9 @@ async function holdsByPeriod(ws: string, ids: number[]): Promise<boolean> {
 }
 
 /** Whether any of these Metrics holds something or is used by something made since: the usage deleteMetric refuses on,
- * and more, as a Metric in doubt is kept. `undone` are the Metrics this Undo takes away, whose own readings do not count. */
-async function inUse(ws: string, ids: number[], undone: Set<string>): Promise<boolean> {
+ * and more, as a Metric in doubt is kept. `undone` are the Metrics this Undo takes away, whose own readings do not count,
+ * and `gone` the other rows it takes away, as "<table>:<id>", which do not count as users. */
+async function inUse(ws: string, ids: number[], undone: Set<string>, gone: Set<string>): Promise<boolean> {
   if (!ids.length) return false;
   if (await holdsByPeriod(ws, ids)) return true;
   const mine = new Set(ids);
@@ -151,14 +153,14 @@ async function inUse(ws: string, ids: number[], undone: Set<string>): Promise<bo
   const readers = (await openRows("metrics", ws, derived as { id: number; formula: string }[])) as { id: number; formula: string }[];
   const shows = (list: unknown[]) => list.some((id) => mine.has(Number(id)));
   return readers.some((m) => !undone.has(String(m.id)) && formulaInputs(m.formula).some((slug) => slugs.has(slug)))
-    || (widgets as unknown as { metric_ids: number[] | null; settings: never }[]).some((w) => shows(widgetMetricIds(w.metric_ids ?? [], w.settings)))
-    || (decks as { document: unknown; made: unknown }[]).some((d) => shows(allDeckMetricIds(d.document, d.made)))
+    || (widgets as unknown as { metric_ids: number[] | null; settings: never }[]).some((w) => !gone.has(`widgets:${(w as unknown as { id: number }).id}`) && shows(widgetMetricIds(w.metric_ids ?? [], w.settings)))
+    || (decks as { id: number; document: unknown; made: unknown }[]).some((d) => !gone.has(`decks:${d.id}`) && shows(allDeckMetricIds(d.document, d.made)))
     || (links as { metric_ids: unknown[] | null }[]).some((l) => shows(l.metric_ids ?? []));
 }
 
 /** Holds each changed Hierarchy to the version the Promotion left, and skips it where undoing would reach further than
  * what the Promotion added. Answers the cells to delete and the versions to hold. A skipped Hierarchy keeps its cells. */
-async function hierarchies(ws: string, journal: Journal[], skipped: Set<string>, undone: Set<string>) {
+async function hierarchies(ws: string, journal: Journal[], skipped: Set<string>, undone: Set<string>, gone: Set<string>) {
   const versions = new Map<string, number>();
   const cells: (Stored & { part: string })[] = [];
   for (const part of new Set(journal.filter((j) => j.part.startsWith("hierarchy:")).map((j) => j.part))) {
@@ -178,7 +180,7 @@ async function hierarchies(ws: string, journal: Journal[], skipped: Set<string>,
     }
     const found = [...await metricsWhere(ws, "hierarchy_item_id", items), ...await metricsWhere(ws, "hierarchy_number_id", numbers)];
     const unique = [...new Map(found.map((c) => [String(c.id), c])).values()];
-    if (!now || now.version !== tree.after?.version || parents || await inUse(ws, unique.map((c) => c.id), undone)) {
+    if (!now || now.version !== tree.after?.version || parents || await inUse(ws, unique.map((c) => c.id), undone, gone)) {
       skipped.add(part);
       continue;
     }
@@ -218,7 +220,7 @@ async function refuseRestores(actor: Actor, journal: Journal[], metrics: Map<str
 
 /** The operations that take a Promotion back. A part in `skipped` is left as it is, and more are added to it where the
  * rules of its own page would refuse the change; `kept` are archived rather than deleted. */
-async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, confirmOpen: boolean): Promise<{ ops: Op[]; kept: Set<string> }> {
+async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, confirmOpen: boolean, confirmReveal: boolean): Promise<{ ops: Op[]; kept: Set<string> }> {
   const ws = actor.workspaceId;
   const inserted = journal.filter((j) => j.op === "insert");
   const rows = await metricsWhere(ws, "id", [...new Set(journal.flatMap((j) => (j.table === "metrics" ? [j.key.id] : j.table === "total_parts" ? [j.key.total_id] : [])) as number[])]);
@@ -246,6 +248,7 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     if (j.table === "metrics" && j.op === "update" && !(await rangeAllows(ws, j, mine))) skipped.add(j.part);
   }
   await refuseRestores(actor, journal, metrics, skipped);
+  await keepSurfaces(actor, journal, skipped, confirmReveal);
   // A cell of a removed number stays archived, as on its own page.
   const back = journal.filter((j) => j.table === "metrics" && j.op === "update" && j.before && "archived_at" in j.before && !j.before.archived_at);
   const gone = await cellsOfRemovedNumbers(ws, back.map((j) => Number(j.key.id)));
@@ -275,8 +278,10 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     stayed = skipped.size + kept.size;
     const made = inserted.filter((j) => j.table === "metrics" && !skipped.has(j.part) && !kept.has(j.part));
     const undone = new Set(made.map((j) => String(j.key.id)));
-    for (const j of made) if (await inUse(ws, [Number(j.key.id)], undone)) kept.add(j.part);
-    trees = await hierarchies(ws, journal, skipped, new Set(made.filter((j) => !kept.has(j.part)).map((j) => String(j.key.id))));
+    // Widgets and Decks this Undo removes do not use anything afterwards.
+    const gone = new Set(inserted.filter((j) => (j.table === "widgets" || j.table === "decks") && !skipped.has(j.part)).map((j) => `${j.table}:${j.key.id}`));
+    for (const j of made) if (await inUse(ws, [Number(j.key.id)], undone, gone)) kept.add(j.part);
+    trees = await hierarchies(ws, journal, skipped, new Set(made.filter((j) => !kept.has(j.part)).map((j) => String(j.key.id))), gone);
   } while (skipped.size + kept.size !== stayed);
   for (const c of trees.cells) ops.push({ part: c.part, table: "metrics", op: "delete", key: { id: c.id }, expect: held(c, ["hierarchy_item_id", "archived_at"]) });
   // A new Workflow that a Metric would still use afterwards stays: deleting it would take its approval away unnoticed.
@@ -344,7 +349,7 @@ async function keepDeleted(ws: string, ops: Op[]): Promise<void> {
 
 /** Takes back a Promotion into the actor's Workspace. Returns the names of the parts left as they are, and of those
  * archived; a part the person does not see is not named. */
-export async function undoPromotion(actor: Actor, promotionId: string, opts: { confirmOpen?: boolean } = {}): Promise<{ skipped: string[]; archived: string[] }> {
+export async function undoPromotion(actor: Actor, promotionId: string, opts: { confirmOpen?: boolean; confirmReveal?: boolean } = {}): Promise<{ skipped: string[]; archived: string[] }> {
   refuseInDemo(actor);
   await assertOwner(actor);
   if (typeof promotionId !== "string" || !UUID.test(promotionId)) throw new Refused("That Promotion was not found.");
@@ -368,7 +373,7 @@ export async function undoPromotion(actor: Actor, promotionId: string, opts: { c
       const now = names.parts.get(refOf(p.kind, p.lineage));
       return now?.seen && !now.covers && !now.locked ? [] : [partKey(p.kind, p.lineage)];
     }));
-    const { ops, kept } = await inverse(actor, record.journal, refused, opts.confirmOpen === true);
+    const { ops, kept } = await inverse(actor, record.journal, refused, opts.confirmOpen === true, opts.confirmReveal === true);
     // As a deletion on the Metric's page does: who sees a Metric now keeps it in past Snapshots (spec 0065).
     await keepDeleted(ws, ops);
     // Archiving and bringing back are part of the write, so an undo is all or nothing and can be tried again.
@@ -392,7 +397,11 @@ export async function undoPromotion(actor: Actor, promotionId: string, opts: { c
       if (skipped.has(key)) continue;
       // The next preview compares these as if they had not been promoted.
       if (record.source_workspace_id) await dropBase(record.source_workspace_id, ws, p.kind, p.lineage);
-      const entry = record.journal.find((j) => j.part === key && ["metrics", "workflows", "hierarchies"].includes(j.table));
+      const entry = record.journal.find((j) => j.part === key && ["metrics", "workflows", "hierarchies", "dashboards", "widgets", "decks", "team_templates", "themes", "view_designs"].includes(j.table));
+      if (["dashboard", "deck", "template", "theme", "analysis"].includes(p.kind) && entry) {
+        await surfaceUndone(actor, p.kind, record.journal.filter((j) => j.part === key));
+        continue;
+      }
       if (p.action === "archived" || !entry || entry.op !== "update") continue;
       const id = entry.key.id as string;
       if (p.kind === "metric") {
