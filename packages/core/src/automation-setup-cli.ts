@@ -12,7 +12,8 @@ import { WEBHOOK_EVENTS, type WebhookEvent } from "./webhooks";
 export const USAGE = `Usage: node docker/automation-setup.mjs --admin <email> [--name n8n] [--check] [--rotate]
   [--workspace <id>] [--workspace-name <name>] [--webhook-url https://…] [--events a,b]
 --check sends a test value with the Feed Key made now, or with the one in ZIFFR_FEED_KEY (or piped in), and removes it again.
---rotate replaces the Feed Key (and the Webhook's secret).`;
+--rotate replaces the Feed Key (and the Webhook's secret).
+The Webhook address may be given in ZIFFR_WEBHOOK_URL instead of --webhook-url.`;
 
 /** A wrong call: exit 2 with the usage. */
 export class Usage extends Error {}
@@ -38,7 +39,7 @@ export function parseArgs(args: string[]): AutomationRequest & { check: boolean 
   if (events?.some((e) => !WEBHOOK_EVENTS.includes(e as WebhookEvent))) throw new Usage(`--events takes: ${WEBHOOK_EVENTS.join(", ")} (default ${TEMPLATE_EVENTS.join(", ")}).`);
   return {
     admin: values["--admin"], name, workspaceId: values["--workspace"], workspaceName: values["--workspace-name"],
-    webhookUrl: values["--webhook-url"], events: events as WebhookEvent[] | undefined,
+    webhookUrl: values["--webhook-url"] ?? (process.env.ZIFFR_WEBHOOK_URL?.trim() || undefined), events: events as WebhookEvent[] | undefined,
     check: flags.has("--check"), rotate: flags.has("--rotate"),
   };
 }

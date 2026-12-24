@@ -6,6 +6,7 @@ import { checkFeedKey, setUpAutomation, type AutomationResult, type SendValue } 
 import { parseArgs, run } from "./automation-setup-cli";
 import { db } from "./db";
 import { submitFeedObservations } from "./feeds";
+import { createMetric } from "./metrics";
 
 const made: string[] = [];
 afterEach(async () => {
@@ -42,6 +43,49 @@ describe("automation set-up", () => {
     expect(await actorForSecret(rotated.out.feedKey!)).not.toBeNull();
     const { data: log } = await db().from("audit_events").select("kind").eq("workspace_id", first.out.workspace!.id);
     expect(log!.map((l) => l.kind)).toEqual(expect.arrayContaining(["feed.created", "feed.key_created"]));
+  });
+
+  it("refuses a person who is blocked on the Installation", async () => {
+    const email = address();
+    const first = await setUp(["--admin", email]);
+    const { data: account } = await db().auth.admin.createUser({ email, email_confirm: true });
+    await db().from("profiles").update({ auth_user_id: account.user!.id }).eq("email", email);
+    await db().auth.admin.updateUserById(account.user!.id, { ban_duration: "1h" });
+    try {
+      await expect(setUp(["--admin", email, "--rotate"])).rejects.toThrow("blocked");
+    } finally {
+      await db().from("profiles").update({ auth_user_id: null }).eq("email", email);
+      await db().auth.admin.deleteUser(account.user!.id);
+    }
+  });
+
+  it("makes no new key on its own after the old one was revoked or expired", async () => {
+    const admin = address();
+    const first = await setUp(["--admin", admin]);
+    const ws = first.out.workspace!.id;
+    await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("workspace_id", ws);
+    await expect(setUp(["--admin", admin])).rejects.toThrow("--rotate");
+    await db().from("access_keys").update({ revoked_at: null, expires_on: "2020-01-01" }).eq("workspace_id", ws);
+    await expect(setUp(["--admin", admin])).rejects.toThrow("--rotate");
+    expect((await setUp(["--admin", admin, "--rotate"])).out.feedKey).toMatch(/^zk_/);
+  });
+
+  it("removes a test Metric an interrupted check left behind", async () => {
+    const out: AutomationResult = {};
+    const actor = await setUpAutomation({ admin: address(), name: "n8n" }, out);
+    made.push(actor.workspaceId);
+    await createMetric(actor, { name: "Ziffr set-up check old", description: "Made and removed by the automation set-up check.", period: "month", aggregation: "last", sources: ["api"], feeds: [out.feed!.id], submitters: [], hidden: true });
+    expect((await checkFeedKey(actor, out.feed!.id, out.feedKey!, send)).ok).toBe(true);
+    expect((await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId)).data).toEqual([]);
+  });
+
+  it("takes the Webhook address from the environment", () => {
+    process.env.ZIFFR_WEBHOOK_URL = "https://example.com/env";
+    try {
+      expect(parseArgs(["--admin", "a@b.de"]).webhookUrl).toBe("https://example.com/env");
+    } finally {
+      delete process.env.ZIFFR_WEBHOOK_URL;
+    }
   });
 
   it("checks that a value arrives and leaves no Metric behind", async () => {
