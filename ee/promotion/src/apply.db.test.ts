@@ -6,7 +6,7 @@ import { saveWorkflow, setMetricWorkflow } from "@ziffr/core/workflows";
 import { createTotal } from "@ziffr/core/total-changes";
 import type { Actor } from "@ziffr/core/actor";
 import { db } from "@ziffr/core/db";
-import { createDerivedMetric } from "@ziffr/core/derived-metrics";
+import { createDerivedMetric, setMetricFormula } from "@ziffr/core/derived-metrics";
 import { createMetric } from "@ziffr/core/metrics";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { attachNumber, createHierarchy, previewHierarchy } from "@ziffr/ee-hierarchies";
@@ -155,6 +155,15 @@ describe("applyPromotion", () => {
     await expect(promote(test, to)).rejects.toThrow(/is open: confirm/);
     const shown = await previewPromotion(test, to);
     const ref = shown.parts.find((p) => p.name === "All")!;
+    // Someone who is not the Total's owner cannot change what it adds up, confirmed or not.
+    const owner = `t-${crypto.randomUUID()}`;
+    await db().from("profiles").insert({ id: owner, name: "Other", role: "", color: "#000", email: `${owner}@example.test`, slack_handle: null }).throwOnError();
+    madePeople.push(owner);
+    await db().from("memberships").insert({ workspace_id: live.workspaceId, user_id: owner, role: "member" }).throwOnError();
+    await db().from("metrics").update({ owner_id: owner }).eq("id", made).throwOnError();
+    await expect(promote(test, to, { confirmOpen: [{ kind: "metric", id: ref.sourceId }] })).rejects.toThrow();
+    expect((await db().from("total_parts").select("part_id").eq("total_id", made).throwOnError()).data).toHaveLength(1);
+    await db().from("metrics").update({ owner_id: live.personId }).eq("id", made).throwOnError();
     await promote(test, to, { confirmOpen: [{ kind: "metric", id: ref.sourceId }] });
     expect((await db().from("total_parts").select("part_id").eq("total_id", made).throwOnError()).data).toHaveLength(2);
   });
@@ -242,5 +251,41 @@ describe("applyPromotion", () => {
     const a = await createMetric(test, { name: "Valued" }, hooks);
     await db().from("observations").insert({ metric_id: a.id, workspace_id: test.workspaceId, period_start: "2026-01-01", value: 5, submitter_id: test.personId, source: "web_form" }).throwOnError();
     await expect(write(test.workspaceId, [{ part: "metric:x", table: "metrics", op: "delete", key: { id: a.id }, expect: { owner_id: test.personId } }], { source: test.workspaceId, by: test.personId, parts: [] })).rejects.toThrow(/value arrived/);
+  });
+
+  it("undo leaves a formula whose input is no longer the person's to share, and a Metric that is gone", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Visitors" }, hooks);
+    const b = await createMetric(test, { name: "Buyers" }, hooks);
+    const rate = await createDerivedMetric(test, { name: "Rate", formula: `{${b.slug}} / {${a.slug}}` }, hooks);
+    await promote(test, to);
+    await setMetricFormula(test, rate.id, `{${a.slug}} / {${b.slug}}`);
+    const done = await promote(test, to);
+    const before = (await named(live, "Rate"))!.formula;
+
+    const other = `t-${crypto.randomUUID()}`;
+    await db().from("profiles").insert({ id: other, name: "Other", role: "", color: "#000", email: `${other}@example.test`, slack_handle: null }).throwOnError();
+    madePeople.push(other);
+    await db().from("memberships").insert({ workspace_id: live.workspaceId, user_id: other, role: "member" }).throwOnError();
+    await db().from("metrics").update({ owner_id: other }).eq("id", (await named(live, "Buyers"))!.id).throwOnError();
+    expect((await undoPromotion(live, done.id)).skipped).toHaveLength(1);
+    expect((await named(live, "Rate"))!.formula).toBe(before);
+  });
+
+  it("undo leaves a Total's list where the Total was opened or handed over in between", async () => {
+    const { test, live, to } = await setup();
+    const north = await createMetric(test, { name: "North" }, hooks);
+    const south = await createMetric(test, { name: "South" }, hooks);
+    await createTotal(test, { name: "All", parts: [north.id, south.id] }, hooks);
+    const done = await promote(test, to);
+    const total = (await named(live, "All"))!.id;
+    const parts = async () => (await db().from("total_parts").select("part_id, first_period, last_period").eq("total_id", total).throwOnError()).data!;
+    const [first] = await parts();
+    const out = await write(live.workspaceId, [
+      { part: "p", table: "metrics", op: "check", key: { id: total }, expect: { owner_id: "someone-else" } },
+      { part: "p", table: "total_parts", op: "delete", key: { total_id: total, part_id: first.part_id }, expect: { first_period: first.first_period, last_period: first.last_period } },
+    ], { undo: done.id, by: live.personId });
+    expect(out.skipped).toEqual(["p"]);
+    expect(await parts()).toHaveLength(2);
   });
 });

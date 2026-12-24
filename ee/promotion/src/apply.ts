@@ -325,7 +325,8 @@ async function metricOps(plan: Plan): Promise<void> {
         const why = checkFormula(text, [...inputs, ...offered.map(asFormulaInput)], { slug: old?.slug ?? slugs.get(w.ref)!, period });
         if (why) throw new Refused(`${name}: ${why}`);
         Object.assign(values, { formula: text, inputs_checked: true });
-        if (offered.length || raw?.offered_inputs) {
+        // The column is an empty list on every other Metric, which must not set the flag.
+        if (offered.length || (raw?.offered_inputs as unknown[] | undefined)?.length) {
           // The entries of earlier Offers stay: they keep the audience of the values already built from them.
           const before = (raw?.offered_inputs ?? []) as { offer?: string }[];
           const columns = offeredColumns(offered);

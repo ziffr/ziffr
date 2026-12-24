@@ -7,12 +7,14 @@ import { audit } from "@ziffr/core/audit-log";
 import { recomputeCalculatedMetric } from "@ziffr/core/calculated-values";
 import { db } from "@ziffr/core/db";
 import { refuseInDemo } from "@ziffr/core/demo";
+import { checkedFormula, shareableBy } from "@ziffr/core/derived-metrics";
 import { createMissingCells, rewriteCells } from "@ziffr/core/hierarchy-cells";
 import { releaseRunningTotals, stopWaiting } from "@ziffr/core/lock-wait";
 import { openRows } from "@ziffr/core/sealed-columns";
 import type { Period } from "@ziffr/core/types";
 import { personBlockedIn } from "@ziffr/core/user-block";
 import { recordVersion } from "@ziffr/core/versions";
+import { allRows, getMetrics } from "@ziffr/core/workspace-data";
 import { paced } from "./access";
 import { dropBase } from "./bases";
 import { readSide, refOf } from "./definitions";
@@ -88,7 +90,20 @@ export async function listPromotions(actor: Actor): Promise<PromotionRecord[]> {
 
 const without = (row: Record<string, unknown> | null) => Object.fromEntries(Object.entries(row ?? {}).filter(([k]) => !PASSING.has(k)));
 
-type Stored = { id: number; owner_id: string; total_opened_at: string | null; workflow_id: number | null };
+type Stored = { id: number; slug: string; period: Period; owner_id: string; total_opened_at: string | null; total_targets: unknown; workflow_id: number | null; offered_inputs: unknown };
+const STORED = "id, slug, period, owner_id, total_opened_at, total_targets, workflow_id, offered_inputs";
+
+/** Ids in pieces short enough to be asked for in one request. */
+const chunks = <T,>(ids: T[]): T[][] => Array.from({ length: Math.ceil(ids.length / 200) }, (_, i) => ids.slice(i * 200, i * 200 + 200));
+
+/** Every Metric of the Workspace whose column holds one of the ids, read whole. */
+async function metricsWhere(ws: string, column: "id" | "workflow_id" | "hierarchy_item_id" | "hierarchy_number_id", ids: (string | number)[]) {
+  const found: (Stored & { hierarchy_item_id: string | null; archived_at: string | null })[] = [];
+  for (const some of chunks(ids)) {
+    found.push(...(await allRows((from, to) => db().from("metrics").select(`${STORED}, hierarchy_item_id, archived_at`).eq("workspace_id", ws).in(column, some).order("id").range(from, to).throwOnError())) as typeof found);
+  }
+  return found;
+}
 
 /** Whether a Metric this Promotion made holds values or is used by something made since. */
 async function inUse(ws: string, id: number, undone: Set<string>): Promise<boolean> {
@@ -96,12 +111,12 @@ async function inUse(ws: string, id: number, undone: Set<string>): Promise<boole
     db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", id).throwOnError(),
     db().from("metric_submitters").select("metric_id", { count: "exact", head: true }).eq("metric_id", id).throwOnError(),
     db().from("total_parts").select("total_id").eq("workspace_id", ws).eq("part_id", id).throwOnError(),
-    db().from("metrics").select("id, formula").eq("workspace_id", ws).not("formula", "is", null).throwOnError(),
+    allRows((from, to) => db().from("metrics").select("id, formula").eq("workspace_id", ws).not("formula", "is", null).order("id").range(from, to).throwOnError()),
     db().from("widgets").select("metric_ids").eq("workspace_id", ws).contains("metric_ids", [id]).throwOnError(),
     db().from("view_links").select("metric_ids").eq("workspace_id", ws).is("revoked_at", null).contains("metric_ids", [id]).throwOnError(),
   ]);
   const slug = (await db().from("metrics").select("slug").eq("workspace_id", ws).eq("id", id).maybeSingle().throwOnError()).data?.slug as string | undefined;
-  const readers = (await openRows("metrics", ws, derived.data ?? [])) as { id: number; formula: string }[];
+  const readers = (await openRows("metrics", ws, derived)) as { id: number; formula: string }[];
   return Boolean(values.count || submitters.count || widgets.data?.length || links.data?.length
     || totals.data?.some((t) => !undone.has(String(t.total_id)))
     || readers.some((m) => !undone.has(String(m.id)) && m.formula.includes(`{${slug}}`)));
@@ -111,20 +126,50 @@ async function inUse(ws: string, id: number, undone: Set<string>): Promise<boole
 async function addedCells(ws: string, journal: Journal[], part: string) {
   const added = (table: string) => journal.filter((j) => j.part === part && j.op === "insert" && j.table === table).map((j) => String(j.key.id));
   const [items, numbers] = [added("hierarchy_items"), added("hierarchy_numbers")];
-  const read = (column: string, ids: string[]) => (ids.length ? db().from("metrics").select("id, hierarchy_item_id, archived_at").eq("workspace_id", ws).in(column, ids).throwOnError().then((r) => r.data ?? []) : Promise.resolve([]));
-  const cells = [...await read("hierarchy_item_id", items), ...await read("hierarchy_number_id", numbers)];
+  const cells = [...await metricsWhere(ws, "hierarchy_item_id", items), ...await metricsWhere(ws, "hierarchy_number_id", numbers)];
   const unique = [...new Map(cells.map((c) => [String(c.id), c])).values()];
-  const holding = unique.length ? (await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("metric_id", unique.map((c) => c.id)).throwOnError()).count : 0;
-  return { cells: unique, holding: Boolean(holding) };
+  let holding = false;
+  for (const some of chunks(unique.map((c) => c.id))) {
+    holding ||= Boolean((await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", ws).in("metric_id", some).throwOnError()).count);
+  }
+  return { cells: unique, holding };
+}
+
+/** Skips the parts whose earlier formula or Total list could not be written on their own pages today: every input and
+ * part must still be one the actor, and the owner of the Metric that shows it, may share. */
+async function refuseRestores(actor: Actor, journal: Journal[], metrics: Map<string, Stored>, skipped: Set<string>): Promise<void> {
+  const ws = actor.workspaceId;
+  const all = await getMetrics(ws);
+  const shared = new Map<string, Set<number>>();
+  const sharedBy = async (person: string) => shared.get(person) ?? shared.set(person, await shareableBy(ws, person, all)).get(person)!;
+  for (const j of journal) {
+    if (skipped.has(j.part)) continue;
+    if (j.table === "total_parts" && j.op !== "insert") {
+      const total = metrics.get(String(j.key.total_id));
+      const part = Number(j.key.part_id);
+      if (!total || !(await sharedBy(actor.personId)).has(part) || !(await sharedBy(total.owner_id)).has(part)) skipped.add(j.part);
+    }
+    if (j.table !== "metrics" || j.op !== "update" || !j.before?.formula) continue;
+    const m = metrics.get(String(j.key.id));
+    // A Total's formula only names its parts, which are checked as such above.
+    if (!m || m.total_targets || j.before.total_targets) continue;
+    const [opened] = (await openRows("metrics", ws, [{ id: m.id, formula: j.before.formula as string }])) as { formula: string }[];
+    try {
+      await checkedFormula(actor, m, opened.formula);
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      skipped.add(j.part);
+    }
+  }
 }
 
 /** The operations that take a Promotion back. A part in `skipped` is left as it is, and more are added to it where the
  * rules of its own page would refuse the change; `kept` are archived rather than deleted. */
 async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, confirmOpen: boolean): Promise<{ ops: Op[]; kept: Set<string> }> {
   const ws = actor.workspaceId;
-  const rows = ((await db().from("metrics").select("id, owner_id, total_opened_at, workflow_id").eq("workspace_id", ws).limit(100000).throwOnError()).data ?? []) as Stored[];
-  const metrics = new Map(rows.map((r) => [String(r.id), r]));
   const inserted = journal.filter((j) => j.op === "insert");
+  const rows = await metricsWhere(ws, "id", [...new Set(journal.flatMap((j) => (j.table === "metrics" ? [j.key.id] : j.table === "total_parts" ? [j.key.total_id] : [])) as number[])]);
+  const metrics = new Map(rows.map((r) => [String(r.id), r]));
   const madeMetrics = new Set(inserted.filter((j) => j.table === "metrics").map((j) => String(j.key.id)));
   const kept = new Set<string>();
   const ops: Op[] = [];
@@ -134,7 +179,11 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     const listed = j.table === "total_parts";
     if (j.table !== "metrics" && !listed) continue;
     const m = metrics.get(String(listed ? (j.key.total_id) : j.key.id));
-    if (!m) continue;
+    // A Metric that is not found cannot be checked, so its part stays as it is.
+    if (!m) {
+      skipped.add(j.part);
+      continue;
+    }
     const changed = { ...j.before, ...j.after };
     const mine = m.owner_id === actor.personId;
     if (m.total_opened_at && (listed || "total_targets" in changed || j.op === "insert")) {
@@ -143,6 +192,7 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     }
     if (!listed && !mine && (j.op === "insert" || "workflow_id" in changed)) skipped.add(j.part);
   }
+  await refuseRestores(actor, journal, metrics, skipped);
   for (const j of inserted) {
     if (j.table === "workflows") {
       const owner = (await db().from("workflows").select("owner_id").eq("workspace_id", ws).eq("id", j.key.id as number).maybeSingle().throwOnError()).data?.owner_id;
@@ -166,11 +216,14 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     const id = Number(j.key.id);
     const unlinked = (m: Stored) => journal.some((x) => x.table === "metrics" && String(x.key.id) === String(m.id) && !skipped.has(x.part)
       && ((x.op === "insert" && !kept.has(x.part)) || (x.op === "update" && x.after?.workflow_id === id)));
-    if (rows.some((m) => m.workflow_id === id && !unlinked(m))) skipped.add(j.part);
+    if ((await metricsWhere(ws, "workflow_id", [id])).some((m) => m.workflow_id === id && !unlinked(m))) skipped.add(j.part);
   }
 
   for (const j of [...journal].reverse()) {
     if (skipped.has(j.part)) continue;
+    // An opening or a new owner in between makes the database leave the Total's list as it is.
+    const total = j.table === "total_parts" ? metrics.get(String(j.key.total_id)) : undefined;
+    if (total) ops.push({ part: j.part, table: "metrics", op: "check", key: { id: total.id }, expect: held(total, ["owner_id", "total_opened_at"]) });
     const now = j.table === "metrics" ? metrics.get(String(j.key.id)) : undefined;
     const expect = { ...(now ? held(now, ["owner_id", "total_opened_at"]) : {}), ...without(j.after) };
     if (kept.has(j.part)) {
