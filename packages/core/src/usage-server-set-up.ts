@@ -29,13 +29,32 @@ export type UsageSetUpResult = {
   check?: { ok: boolean; error?: string };
 };
 
+// What Auth may have switched on for the command to make an account. Only Google hands out addresses it has verified
+// (PROVES_EMAIL in apps/web/src/lib/auth.ts); the others named here are Ziffr's own ways, not an outside provider.
+const WAYS_WITHOUT_PROVIDER = ["email", "phone", "anonymous_users", "google"];
+const SIGN_IN_FIRST = "Sign in once with that address by email link, then run this again.";
+
+// Asks Auth itself what it has switched on, so no setting of the app has to agree with Auth's. No clear answer is a no.
+async function onlyProvenProviders(): Promise<boolean> {
+  try {
+    const res = await fetch(`${process.env.SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? "" }, signal: AbortSignal.timeout(10_000) });
+    const settings = (await res.json()) as { external?: Record<string, unknown>; saml_enabled?: unknown };
+    if (!res.ok || typeof settings.external?.email !== "boolean") return false;
+    return !settings.saml_enabled && Object.entries(settings.external).every(([way, on]) => on === false || WAYS_WITHOUT_PROVIDER.includes(way));
+  } catch {
+    return false;
+  }
+}
+
 // An address the server's settings name counts as an Installation Admin only once it has a sign-in (isInstallationAdmin),
-// which a fresh server has none of. So the account is made here, for such an address only: no password, the address taken as
-// proven, and only the owner of the mailbox can sign in to it later. An address the settings do not name gets nothing.
+// which a fresh server has none of. So the account is made here, for such an address only: no password, the address marked
+// as confirmed. A later sign-in with that address joins this account, so it is made only where Auth has no provider on
+// besides Google. An address the settings do not name gets nothing.
 async function ensureSignIn(personId: string, email: string, out: UsageSetUpResult): Promise<void> {
   const { data: person, error } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
   if (error || !person) throw new Error("The person could not be read.");
   if (person.auth_user_id) return;
+  if (!(await onlyProvenProviders())) throw new Refused(`This command makes no account while Auth has a sign-in provider other than Google switched on, or does not say which it has. ${SIGN_IN_FIRST}`);
   const made = await db().auth.admin.createUser({ email, email_confirm: true });
   if (made.error || !made.data.user) throw new Refused("There is an account with that address that never finished signing in: sign in once, then run this again.");
   const linked = await db().from("profiles").update({ auth_user_id: made.data.user.id }).eq("id", personId).is("auth_user_id", null).select("id");

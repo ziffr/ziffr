@@ -1,6 +1,6 @@
 // The server command that sets up Ziffr operations (GLOSSARY: Installation Admin, Usage Feed), against the real database.
 import { randomUUID } from "node:crypto";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { usageFillJob } from "./usage-set-up";
 import type { UsageSetUpResult } from "./usage-server-set-up";
@@ -9,6 +9,7 @@ import { run } from "./usage-server-set-up-cli";
 const emails: string[] = [];
 const workspaces: string[] = [];
 afterEach(async () => {
+  vi.unstubAllGlobals();
   delete process.env.ZIFFR_INSTALLATION_ADMINS;
   delete process.env.ZIFFR_ADMIN_MFA;
   for (const id of workspaces.splice(0)) await db().from("workspaces").delete().eq("id", id);
@@ -26,6 +27,12 @@ async function setUp(args: string[]) {
   const code = await run(args, (line) => { out = JSON.parse(line); }, job);
   if (out.workspace) workspaces.push(out.workspace.id);
   return { code, out };
+}
+
+// What Auth says it has switched on; every other request goes through.
+function authAnswers(body: unknown, status = 200) {
+  const real = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => String(input).endsWith("/auth/v1/settings") ? Promise.resolve(Response.json(body, { status })) : real(input, init));
 }
 
 describe("usage set-up on the server", () => {
@@ -49,6 +56,20 @@ describe("usage set-up on the server", () => {
     process.env.ZIFFR_INSTALLATION_ADMINS = address();
     await expect(setUp(["--admin", other])).rejects.toThrow();
     expect((await db().from("profiles").select("id").eq("email", other)).data).toHaveLength(0);
+  });
+
+  it("makes no account unless Auth has no provider on besides Google", async () => {
+    const admin = address();
+    process.env.ZIFFR_INSTALLATION_ADMINS = admin;
+    const answers: [unknown, number][] = [[{ external: { email: true, google: true, azure: true } }, 200], [{ external: { email: true }, saml_enabled: true }, 200], [{}, 200], [{ external: { email: true } }, 500]];
+    for (const [body, status] of answers) {
+      authAnswers(body, status);
+      await expect(setUp(["--admin", admin])).rejects.toThrow(/by email link/);
+      expect((await db().from("profiles").select("auth_user_id").eq("email", admin).single()).data?.auth_user_id).toBeNull();
+      vi.unstubAllGlobals();
+    }
+    authAnswers({ external: { email: true, google: true, azure: false }, saml_enabled: false });
+    expect((await setUp(["--admin", admin])).out.account).toEqual({ created: true });
   });
 
   it("refuses where a second factor is required", async () => {
