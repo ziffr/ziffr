@@ -93,7 +93,7 @@ async function othersSee(target: Actor, type: "dashboard" | "deck", id: number, 
 
 const DASHBOARD_FIELDS = ["name", "kind", "intro", "font_set", "snapshot_every", "snapshot_wait_days"];
 /** The fields of a Widget that are written as they are. */
-export const WIDGET_FIELDS = ["title", "template", "saved", "x", "y", "w", "h"];
+const WIDGET_FIELDS = ["title", "template", "saved", "x", "y", "w", "h"];
 
 /** The definition of one Widget as columns. */
 export function widgetColumns(plan: Plan, fields: Record<string, unknown>, resolve: (ref: string) => unknown): Record<string, unknown> {
