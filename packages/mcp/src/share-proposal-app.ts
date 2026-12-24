@@ -52,18 +52,19 @@ button:disabled { opacity: .5; cursor: default; }
   function send(msg) { parentWindow.postMessage(Object.assign({ jsonrpc: "2.0" }, msg), "*"); }
   function size() { send({ method: "ui/notifications/size-changed", params: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight } }); }
   function show(data) {
-    if (!data || typeof data !== "object" || !data.dashboard) return;
+    if (!data || typeof data !== "object" || !data.how) return;
+    var things = data.dashboard ? String(data.dashboard.name) : (data.metrics || []).map(function (m) { return String(m.name); }).join(", ");
     var viewLink = data.how === "view_link";
     el("waiting").hidden = true; el("view").hidden = false;
     el("lead").textContent = "Prepared, not shared. Nothing is shared or sent until you confirm in Ziffr.";
     var facts = el("facts"); facts.textContent = "";
     function fact(k, v) { add(facts, "dt", k); add(facts, "dd", v); }
-    fact("Share", String(data.dashboard.name));
+    fact("Share", things);
     fact(viewLink ? "With" : "With (in Ziffr)", String(data.recipient));
     if (viewLink) { fact("How", data.live ? "View Link, live numbers" : "View Link, numbers kept as they are when you confirm"); fact("Works until", String(data.ends)); if (data.message) fact("Message", String(data.message)); }
-    else fact("How", "Share, can look but not change");
+    else fact("How", data.role === "editor" ? "Share, can look and change" : "Share, can look but not change");
     fact("Open until", String(data.expires).slice(0, 10));
-    var p = data.preview || { name: data.dashboard.name, intro: "", widgets: [] };
+    var p = data.preview || { name: things, intro: "", widgets: [] };
     el("name").textContent = String(p.name || ""); el("intro").textContent = String(p.intro || "").slice(0, 400);
     var tiles = el("tiles"); tiles.textContent = "";
     (p.widgets || []).slice(0, 12).forEach(function (w) {
