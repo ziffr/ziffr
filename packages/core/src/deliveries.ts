@@ -266,7 +266,7 @@ async function absentName(ws: string, recipient: string, absent: string): Promis
 /** Asks a submitter for a value through their reminder Connection (GLOSSARY: Prompt). Returns false if nobody was asked
  * (no Token, a Feed, a Derived or Archived Metric), else what became of the Prompt, read back after sending.
  * With `queue`, an email is only queued, for the deliveries job to send. */
-export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean }): Promise<false | PromptOutcome> {
+export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean; /** With `into`: a figure that cannot be combined is not sent by itself; this hears of it instead. */ onlyCombined?: () => void; /** Takes the owner's "was not asked" notice instead of sending it. */ tellNotSent?: (notice: Parameters<typeof deliverNotice>[1]) => unknown }): Promise<false | PromptOutcome> {
   // A Feed is a program (spec 0012): it is never asked, and its form link must never go out in a message.
   if ((await feedIdsAmong([input.submitterId])).size) return false;
   const [{ data: metricRow }, { data: person }, { data: tokens, error: unread }] = await Promise.all([
@@ -328,7 +328,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   const chosen = input.via && (metric.workspace_id === DEMO_WORKSPACE_ID || choosable(input.via)) ? [input.via] : await waysFor(metric.workspace_id, person.id, "prompt");
   const accepts = offeredWays(metric.sources as SourceId[], await teamsOffered(metric.workspace_id));
   const plan = await planPrompt(metric.workspace_id, person.id, accepts, chosen, true);
-  if (!plan.routes.length) return input.quietly ? false : keepNotSent({ metric: { id: metric.id, name: metric.name, slug: metric.slug as string, ownerId: metric.owner_id as string, workspaceId: metric.workspace_id }, person: person as Profile, tokenId: token.id, chosen: chosen[0], question, reason: notSentReason(accepts, plan.mailReplies, plan.reach) });
+  if (!plan.routes.length) return input.quietly ? false : keepNotSent({ metric: { id: metric.id, name: metric.name, slug: metric.slug as string, ownerId: metric.owner_id as string, workspaceId: metric.workspace_id }, person: person as Profile, tokenId: token.id, chosen: chosen[0], question, reason: notSentReason(accepts, plan.mailReplies, plan.reach), tell: input.tellNotSent });
   // A reminder goes only by the first way; the first Prompt, by all of them.
   const routes = input.reminder ? plan.routes.slice(0, 1) : plan.routes;
   const asking: Asking = {
@@ -341,7 +341,12 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   const stops = (await stoppedWays(metric.workspace_id, [person.id])).get(person.id);
   const stopped: PromptOutcome = { connector: routes[0].via, chosen: routes[0].chosen, state: "failed", stopped: true };
   // A question with a sum below it goes by itself: a Combined Prompt's words are stored, and the sum never is.
-  if (input.into && !(await belowOfCell({ workspaceId: metric.workspace_id, metricId: metric.id, period }))) {
+  const alone = input.into ? await belowOfCell({ workspaceId: metric.workspace_id, metricId: metric.id, period }) : null;
+  if (alone && input.onlyCombined) {
+    input.onlyCombined();
+    return false;
+  }
+  if (input.into && !alone) {
     input.into(asking);
     const open = routes.find((r) => !stops?.has(r.via));
     return open ? { connector: open.via, chosen: open.chosen, state: "queued" } : stopped;
@@ -386,13 +391,14 @@ export async function sendSingle(a: Asking, promptId: number | undefined, route:
 /** A Prompt no allowed way reaches the person with: one Delivery that stays in the Outbox as "Not sent: …" (the reason
  * holds no names: Metric names are sealed), and the Metric's owner told, once until a Prompt goes again. It carries no
  * form link and no Prompt, so nothing can be answered from it; it is tied to the Metric by the person's Token only. */
-async function keepNotSent(n: { metric: { id: number; name: string; slug: string; ownerId: string; workspaceId: string }; person: Profile; tokenId: number; chosen: ConnectorId; question: string; reason: string }): Promise<PromptOutcome> {
+async function keepNotSent(n: { metric: { id: number; name: string; slug: string; ownerId: string; workspaceId: string }; person: Profile; tokenId: number; chosen: ConnectorId; question: string; reason: string; tell?: (notice: Parameters<typeof deliverNotice>[1]) => unknown }): Promise<PromptOutcome> {
   const ws = n.metric.workspaceId;
   const connector: ConnectorId = CONNECTORS[n.chosen].renderPrompt ? n.chosen : "email";
   const { data: last } = await db().from("deliveries").select("last_error").eq("workspace_id", ws).eq("recipient_id", n.person.id).eq("kind", "prompt").eq("form_token_id", n.tokenId).order("id", { ascending: false }).limit(1);
   const told = String(last?.[0]?.last_error ?? "").startsWith(NOT_SENT);
   await insertSealed("deliveries", ws, [{ connector, recipient_id: n.person.id, sender_id: null, kind: "prompt", prompt_id: null, subject: `${n.metric.name}: not sent`, body: n.question, mail_state: "outbox", form_token_id: n.tokenId, last_error: n.reason }]);
-  if (!told) await deliverNotice(ws, { recipientId: n.metric.ownerId, senderId: null, subject: `${n.person.name} was not asked for ${n.metric.name}`, text: `${n.person.name} was not asked for ${n.metric.name}, and the request waits in the Outbox. ${n.reason}`, link: `/metrics/${n.metric.slug}` });
+  const tell = n.tell ?? ((notice: Parameters<typeof deliverNotice>[1]) => deliverNotice(ws, notice));
+  if (!told) await tell({ recipientId: n.metric.ownerId, senderId: null, subject: `${n.person.name} was not asked for ${n.metric.name}`, text: `${n.person.name} was not asked for ${n.metric.name}, and the request waits in the Outbox. ${n.reason}`, link: `/metrics/${n.metric.slug}` });
   return { connector, chosen: false, state: "outbox", notSent: n.reason };
 }
 

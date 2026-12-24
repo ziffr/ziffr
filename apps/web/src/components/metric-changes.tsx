@@ -8,6 +8,7 @@ import { isProcessKind, PROCESS_TEXT, ProcessFields } from "@/components/metric-
 import { applyTicked, describeTicked, previewTicked, replayBatch } from "@/app/metrics/bulk-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PeopleConfirm, PeopleFields, PEOPLE_EXPLAIN, peopleTitle, usePeopleChange, type PeopleKind } from "@/components/metric-changes-people";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { BulkPreviewRow, BulkResult, ChangeKindName } from "@ziffr/core/metric-bulk";
 
@@ -21,23 +22,26 @@ export function openMetricChange(kind: ChangeKindName, ids: number[]) {
 }
 
 const many = (n: number) => `${n} ${n === 1 ? "Metric" : "Metrics"}`;
-const title = ({ kind, ids }: Opened) => (isProcessKind(kind) ? `${PROCESS_TEXT[kind].title} ${many(ids.length)}` : kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`);
+const isPeople = (kind: ChangeKindName): kind is PeopleKind => Object.hasOwn(PEOPLE_EXPLAIN, kind);
+const title = ({ kind, ids }: Opened) =>
+  isPeople(kind) ? peopleTitle(kind, many(ids.length)) : isProcessKind(kind) ? `${PROCESS_TEXT[kind].title} ${many(ids.length)}` : kind === "tags" ? `Tags of ${many(ids.length)}` : `${kind === "archive" ? "Archive" : "Restore"} ${many(ids.length)}`;
 const EXPLAIN: Record<ChangeKindName, string> = {
   tags: "Add Tags to what these Metrics carry, or take some off. Other Tags stay.",
   archive: "Archived Metrics leave the list and nobody is asked for them. Their values are kept.",
   restore: "They come back to the list, with their values.",
+  ...PEOPLE_EXPLAIN,
   workflow: PROCESS_TEXT.workflow.explain,
   period: PROCESS_TEXT.period.explain,
   collecting: PROCESS_TEXT.collecting.explain,
 };
 
 /** The message after a batch: what it did, and the one step still open. */
-type Done = { batch: number | null; next: "undo" | "redo" | null; text: string; skipped: BulkResult["skipped"] };
+type Done = { batch: number | null; next: "undo" | "redo" | null; text: string; skipped: BulkResult["skipped"]; note?: string };
 
 function report(r: BulkResult, did: "apply" | "undo" | "redo"): Done {
   const verb = did === "apply" ? "changed" : did === "undo" ? "put back" : "changed again";
   const text = `${many(r.changed)} ${verb}${r.already ? `, ${r.already} already had it` : ""}${r.skipped.length ? `, ${r.skipped.length} skipped` : ""}`;
-  return { batch: r.batch, next: r.batch === null ? null : did === "undo" ? "redo" : did === "apply" ? "undo" : null, text, skipped: r.skipped };
+  return { batch: r.batch, note: r.note, next: r.batch === null ? null : did === "undo" ? "redo" : did === "apply" ? "undo" : null, text, skipped: r.skipped };
 }
 
 /** True where ⌘Z belongs to the text being typed, or to an open dialog. */
@@ -110,7 +114,7 @@ export function MetricChanges() {
       {done && (
         <div role="status" className="fixed z-40 flex flex-col gap-2 rounded-[var(--radius-card)] bg-foreground p-3 text-sm text-background shadow-lg max-md:inset-x-3 max-md:top-[calc(env(safe-area-inset-top)+4rem)] md:right-6 md:bottom-6 md:max-w-md">
           <div className="flex flex-wrap items-center gap-x-2">
-            <span className="mr-auto min-w-0">{done.text}</span>
+            <span className="mr-auto min-w-0">{done.note ? `${done.text}. ${done.note}` : done.text}</span>
             {done.skipped.length > 0 && <Button type="button" variant="ghost" className="min-h-11 underline sm:min-h-9" aria-expanded={showSkipped} onClick={() => setShowSkipped(!showSkipped)}>See which</Button>}
             {done.next && done.batch !== null && (
               <Button type="button" variant="secondary" className="min-h-11 sm:min-h-9" disabled={pending} onClick={() => replay(done.next!, done.batch!)}>
@@ -141,9 +145,10 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
   const [error, setError] = useState("");
   const [applying, start] = useTransition();
   const tags = kind === "tags";
+  const people = usePeopleChange(isPeople(kind) ? kind : null, ids);
   const [process, setProcess] = useState<object | null>(null);
-  const input = tags ? { mode, names } : process;
-  const ready = tags ? names.length > 0 : !isProcessKind(kind) || process !== null;
+  const input = tags ? { mode, names } : isProcessKind(kind) ? process : people.input;
+  const ready = tags ? names.length > 0 : isProcessKind(kind) ? process !== null : isPeople(kind) ? people.ready : true;
 
   useEffect(() => {
     if (!tags) return;
@@ -194,6 +199,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
         <SheetDescription>{EXPLAIN[kind]}</SheetDescription>
       </SheetHeader>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <PeopleFields change={people} total={ids.length} onPick={() => setRows(null)} />
         {isProcessKind(kind) && <ProcessFields kind={kind} ids={ids} onError={setError} onInput={(v) => { setProcess(v); setRows(null); }} />}
         {tags && (
           <>
@@ -245,7 +251,7 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
         )}
         <div aria-live="polite" className="rounded-[var(--radius-card)] border border-border p-3">
           <p className="font-medium">What happens</p>
-          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : !tags ? "Set a field to change." : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
+          {!shown ? <p className="text-muted-foreground">{ready ? "Looking…" : !tags ? (isPeople(kind) ? "Pick who." : "Set a field to change.") : mode === "add" ? "Name a Tag to add." : "Pick a Tag to take off."}</p> : (
             <>
               <p className="font-semibold">{change} will change</p>
               {already > 0 && <p className="text-muted-foreground">{already} already {already === 1 ? "has" : "have"} it</p>}
@@ -260,7 +266,9 @@ function ChangeForm({ opened, onCancel, onDone }: { opened: Opened; onCancel: ()
             </>
           )}
         </div>
+        <PeopleConfirm change={people} rows={shown} />
         {error && <p role="alert" className="text-destructive">{error}</p>}
+        {people.error && <p role="alert" className="text-destructive">{people.error}</p>}
       </div>
       <div className="flex justify-end gap-2 border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <Button type="button" variant="outline" className="min-h-11 max-sm:hidden sm:min-h-9" onClick={onCancel}>Cancel</Button>

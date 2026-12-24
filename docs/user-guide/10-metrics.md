@@ -57,6 +57,9 @@ The History tab of a Metric has its own **Download values**. Each download is wr
 Tick the Metrics and press **Change…** in the bar. Guests and the demo have no **Change…**.
 
 - **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
+- **Owner…** hands them to another member. You stay on as Editor. The new owner is told once, and the confirmation names the Metrics they do not see yet. Unless you are an Owner or Admin, you cannot undo giving away your own Metric.
+- **Submitters…** adds someone to who submits them, or takes them off (owner or Editor). **Ask them now** is off; tick it to send one message listing all of them. Added up numbers of a Hierarchy are not asked at once but at the next scheduled ask, and the result says so. If nobody can be reached, each owner is told once.
+- **Access…** gives a person or Group access as Viewer or Editor, or takes it away (the Metric's owner). It never turns an Editor into a Viewer. Taking a Submitter off also drops their Stand-ins there, which Undo does not bring back.
 - **Workflow…** gives them one **Workflow** or takes theirs off (the Metric's owner). Taking it off publishes running totals that wait for their Due Date and ends the wait for a **Lock**; **Undo** does not bring those back.
 - **Period…** sets how often they have a value (owner or Editor). A Metric with values, or with targets or planned values by period, keeps its Period.
 - **Collecting…** sets how a period's value is made, **Ask for a note** and whether forecasts for future periods are accepted (owner or Editor). A calculated Metric takes no values.
@@ -66,7 +69,9 @@ A field you leave as it is stays as it is on each Metric; **Mixed** means they d
 
 **What happens** says first how many will change and which cannot, and why; those are left as they are. One go takes at most 200 Metrics.
 
-Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone. The Audit Log holds archiving and restoring.
+Adding a Submitter or access asks you first and names the Metrics.
+
+Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until you close the message or leave the list. A Metric changed since is left alone, as is a Submitter someone else has added again meanwhile. The Audit Log holds archiving and restoring.
 
 ### Use in a spreadsheet
 

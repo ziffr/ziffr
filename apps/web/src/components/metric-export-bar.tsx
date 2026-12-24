@@ -17,6 +17,8 @@ import { ASK_NOTE_MANY } from "@ziffr/core/ask-note";
 /** The id the checkboxes name in their `form` attribute. */
 const FORM = "metrics-export";
 
+const CHANGE_LABEL = { tags: "Tags…", owner: "Owner…", submitters: "Submitters…", access: "Access…", workflow: "Workflow…", period: "Period…", collecting: "Collecting…", archive: "Archive…", restore: "Restore…" } as const;
+
 const boxes = () => Array.from(document.querySelectorAll<HTMLInputElement>(`input[name="metric"][form="${FORM}"]`));
 
 /** Ticks or unticks every Metric the list shows, then says so once, as a person's own tick does. */
@@ -109,9 +111,9 @@ export function MetricExportBar({ max, list, canDelete, spreadsheetMax, change =
               Change… <ChevronDown aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" className="w-48">
-              {(change.archived ? (["restore"] as const) : (["tags", "workflow", "period", "collecting", "archive"] as const)).map((k) => (
+              {(change.archived ? (["restore"] as const) : (["tags", "owner", "submitters", "access", "workflow", "period", "collecting", "archive"] as const)).map((k) => (
                 <DropdownMenuItem key={k} className="min-h-11 sm:min-h-8" onClick={() => openMetricChange(k, ids)}>
-                  {k === "tags" ? "Tags…" : k === "workflow" ? "Workflow…" : k === "period" ? "Period…" : k === "collecting" ? "Collecting…" : k === "archive" ? "Archive…" : "Restore…"}
+                  {CHANGE_LABEL[k]}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
