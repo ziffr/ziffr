@@ -110,7 +110,7 @@ async function mayDrawAgain(actor: Actor, now: Stored, before: Stored, confirmRe
   const drawn = new Set(widgetIds(await open(now)));
   const added = [...new Set(widgetIds(await open({ ...now, ...before })))].filter((id) => !drawn.has(id));
   if (!added.length) return true;
-  const board = (await db().from("dashboards").select("id, owner_id").eq("workspace_id", ws).eq("id", now.dashboard_id as number).maybeSingle().throwOnError()).data;
+  const board = now.dashboard_id === null ? null : (await db().from("dashboards").select("id, owner_id").eq("workspace_id", ws).eq("id", now.dashboard_id as number).maybeSingle().throwOnError()).data;
   if (board) return mayShowAgain(actor, "dashboard", board.id as number, board.owner_id as string, added, confirmReveal);
   // A saved analysis: its owner's sight only.
   try { await assertSee(actor, [actor.personId], added); } catch (e) { if (e instanceof Forbidden) return false; throw e; }

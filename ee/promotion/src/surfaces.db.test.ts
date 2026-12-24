@@ -2,6 +2,7 @@
 import type { Actor } from "@ziffr/core/actor";
 import { createDashboard, placeWidget } from "@ziffr/core/dashboards";
 import { db } from "@ziffr/core/db";
+import { makeDeckFromDashboard } from "@ziffr/core/deck-write";
 import { createMetric } from "@ziffr/core/metrics";
 import { makeOffer } from "@ziffr/core/offers";
 import { getMetrics } from "@ziffr/core/workspace-data";
@@ -78,6 +79,61 @@ describe("Promotion of a Dashboard", () => {
     await undoPromotion(live, first.id);
     expect(await boards(live)).toEqual([]);
     expect(await widgets(live)).toEqual([]);
+  });
+
+  it("leaves the Snapshot schedule of a new Dashboard to its owner", async () => {
+    const { test, live, to } = await setup();
+    const boss = await person(live, "member");
+    const board = await createDashboard(test, "Weekly");
+    await db().from("dashboards").update({ snapshot_every: "week" }).eq("id", board).throwOnError();
+    const parts = [{ kind: "dashboard" as const, id: String(board) }];
+    const shown = await previewPromotion(test, { ...to, parts });
+    const done = await applyPromotion(test, { ...to, parts, token: shown.token, owners: { [String(board)]: boss } } as never);
+    expect(done.todo).toContain("Weekly: its owner sets the Snapshot schedule.");
+    expect((await db().from("dashboards").select("owner_id, snapshot_every").eq("workspace_id", live.workspaceId).single().throwOnError()).data).toEqual({ owner_id: boss, snapshot_every: null });
+  });
+
+  it("deletes a new empty Metric on Undo when only Widgets and Decks of the same Promotion used it", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Visitors" }, hooks);
+    const board = await createDashboard(test, "Shop");
+    await placeWidget(test, board, { type: "spec", template: "line", metricIds: [a.id] });
+    await makeDeckFromDashboard(test, board);
+    const first = await promote(test, to);
+    expect((await undoPromotion(live, first.id)).archived).toEqual([]);
+    expect((await db().from("metrics").select("id").eq("workspace_id", live.workspaceId).throwOnError()).data).toEqual([]);
+  });
+
+  it("asks the pinned analysis gate again when only the recipe of a Widget changed", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Visitors" }, hooks);
+    const board = await createDashboard(test, "Shop");
+    const recipe = { entry: "usual", slots: { metric: [a.id] }, settings: {} };
+    await placeWidget(test, board, { type: "spec", template: "analysis", metricIds: [], settings: { analysis: recipe } as never });
+    await promote(test, to);
+    await db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("workspace_id", live.workspaceId).throwOnError();
+    const [widget] = (await db().from("widgets").select("id, settings").eq("workspace_id", test.workspaceId).throwOnError()).data!;
+    const settings = widget.settings as unknown as { analysis: Record<string, unknown> };
+    await db().from("widgets").update({ settings: { ...settings, analysis: { entry: "pareto", slots: { metric: [a.id] }, settings: {} } } }).eq("id", widget.id).throwOnError();
+    const parts = [{ kind: "dashboard" as const, id: String(board) }];
+    const shown = await previewPromotion(test, { ...to, parts });
+    await expect(applyPromotion(test, { ...to, parts, token: shown.token })).rejects.toThrow(/not available/);
+  });
+
+  it("undoes an update of a saved analysis, which is on no Dashboard", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Visitors" }, hooks);
+    const b = await createMetric(test, { name: "Buyers" }, hooks);
+    const board = await createDashboard(test, "Scratch");
+    await placeWidget(test, board, { type: "spec", template: "line", metricIds: [a.id] });
+    await db().from("widgets").update({ saved: true, dashboard_id: null, owner_id: test.personId }).eq("workspace_id", test.workspaceId).throwOnError();
+    await db().from("dashboards").delete().eq("id", board).throwOnError();
+    await promote(test, to);
+    await db().from("widgets").update({ metric_ids: [b.id] }).eq("workspace_id", test.workspaceId).throwOnError();
+    const second = await promote(test, to);
+    expect((await undoPromotion(live, second.id)).skipped).toEqual([]);
+    const visitors = (await getMetrics(live.workspaceId)).find((m) => m.name === "Visitors")!;
+    expect((await widgets(live))[0].metric_ids).toEqual([visitors.id]);
   });
 
   it("keeps a new Dashboard that was shared meanwhile", async () => {

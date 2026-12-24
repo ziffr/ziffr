@@ -70,8 +70,8 @@ export async function lookOps(plan: Plan): Promise<void> {
   }
 }
 
-/** The source's slides with what only this Workspace decides kept: a hidden slide stays hidden, a slide only here
- * stays. A slide made from a Snapshot belongs to its Workspace and does not travel. */
+/** The source's slides with what only this Workspace decides or typed kept: a hidden slide stays hidden, a headline and
+ * the answers to a question stay, a slide only here stays (before the "about" slide, which is the last). A slide made from a Snapshot belongs to its Workspace and does not travel. */
 function mergedSlides(next: DeckDescription, was: DeckDescription | undefined, name: string): DeckDescription {
   const old = new Map((was?.slides ?? []).map((s) => [s.id, s]));
   const slides = next.slides.map((s) => {
@@ -80,10 +80,16 @@ function mergedSlides(next: DeckDescription, was: DeckDescription | undefined, n
       if (here?.type === "snapshot") return here;
       throw new Refused(`${name} has a slide made from a Snapshot, which stays in its Workspace. Delete that slide there, or make the Deck here.`);
     }
-    return here?.hidden ? { ...s, hidden: true } : s;
+    if (!here) return s;
+    // Answers go by their question, in order where a question stands twice.
+    const left = [...here.answers];
+    const answers = s.answers.map((a) => { const i = left.findIndex((x) => x.question === a.question); return i < 0 ? a : left.splice(i, 1)[0]; });
+    return { ...s, headline: here.headline, answers, ...(here.hidden ? { hidden: true } : {}) } as typeof s;
   });
   const sent = new Set(next.slides.map((s) => s.id));
-  const merged = { ...next, slides: [...slides, ...(was?.slides ?? []).filter((s) => !sent.has(s.id))] };
+  const all = [...slides, ...(was?.slides ?? []).filter((s) => !sent.has(s.id))];
+  const about = all.find((s) => s.type === "about");
+  const merged = { ...next, slides: [...all.filter((s) => s.type !== "about"), ...(about ? [about] : [])] };
   const checked = describedDeck(merged, true);
   if (!checked) throw new Refused(`${name} would not be a Deck Ziffr can show. It was not promoted.`);
   return checked;

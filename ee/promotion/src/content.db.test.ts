@@ -97,6 +97,39 @@ describe("Promotion of a Deck Ziffr made", () => {
   });
 });
 
+describe("What people type on a slide", () => {
+  it("stays in its Workspace, and a slide only the target has goes before the about slide", async () => {
+    const { test, live, to, board } = await shop();
+    const deck = await makeDeckFromDashboard(test, board);
+    type Slide = { id: string; type: string; headline: string | null; answers: { question: string; text: string; writtenOn: string | null }[] };
+    const read = async (a: Actor) => (await rows(a, "decks"))[0].document as unknown as { slides: Slide[] };
+    const write = async (a: Actor, document: object) => db().from("decks").update({ document }).eq("workspace_id", a.workspaceId).throwOnError();
+    const questions = (text: string, question = "Why?") => ({ id: "sl_q", type: "questions", metrics: [], options: {}, headline: `${text} headline`, hidden: false, answers: [{ question, text, writtenOn: "2026-11-27" }] });
+    const source = await read(test);
+    const about = source.slides.filter((s) => s.type === "about");
+    const rest = source.slides.filter((s) => s.type !== "about");
+    await write(test, { ...source, slides: [...rest, questions("Test words"), ...about] });
+    await promote(test, to);
+    const first = await read(live);
+    expect(first.slides.find((s) => s.id === "sl_q")).toMatchObject({ headline: null, answers: [{ question: "Why?", text: "", writtenOn: null }] });
+
+    const only = { ...questions("Only here"), id: "sl_here" };
+    const mine = first.slides.map((s) => (s.id === "sl_q" ? questions("Live words") : s));
+    const at = mine.findIndex((s) => s.type === "about");
+    mine.splice(at < 0 ? mine.length : at, 0, only as never);
+    await write(live, { ...first, slides: mine });
+    await db().from("decks").update({ name: "Store" }).eq("id", deck).throwOnError();
+    await write(test, { ...source, slides: [...rest, questions("Newer test words"), ...about] });
+    expect(JSON.stringify(await previewPromotion(test, to))).not.toContain("test words");
+    await write(test, { ...source, slides: [{ ...questions("x"), id: "sl_new", answers: [] }, ...rest, questions("Newer test words"), ...about] });
+    await promote(test, to);
+    const after = (await read(live)).slides;
+    expect(after.find((s) => s.id === "sl_q")).toMatchObject({ headline: "Live words headline", answers: [{ text: "Live words" }] });
+    expect(after.map((s) => s.id)).toContain("sl_here");
+    if (about.length) expect(after.at(-1)!.type).toBe("about");
+  });
+});
+
 describe("Undo of a new Deck", () => {
   it("removes it when nothing changed", async () => {
     const { test, live, to, board } = await shop();

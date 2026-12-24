@@ -125,8 +125,9 @@ async function holdsByPeriod(ws: string, ids: number[]): Promise<boolean> {
 }
 
 /** Whether any of these Metrics holds something or is used by something made since: the usage deleteMetric refuses on,
- * and more, as a Metric in doubt is kept. `undone` are the Metrics this Undo takes away, whose own readings do not count. */
-async function inUse(ws: string, ids: number[], undone: Set<string>): Promise<boolean> {
+ * and more, as a Metric in doubt is kept. `undone` are the Metrics this Undo takes away, whose own readings do not count,
+ * and `gone` the other rows it takes away, as "<table>:<id>", which do not count as users. */
+async function inUse(ws: string, ids: number[], undone: Set<string>, gone: Set<string>): Promise<boolean> {
   if (!ids.length) return false;
   if (await holdsByPeriod(ws, ids)) return true;
   const mine = new Set(ids);
@@ -151,14 +152,14 @@ async function inUse(ws: string, ids: number[], undone: Set<string>): Promise<bo
   const readers = (await openRows("metrics", ws, derived as { id: number; formula: string }[])) as { id: number; formula: string }[];
   const shows = (list: unknown[]) => list.some((id) => mine.has(Number(id)));
   return readers.some((m) => !undone.has(String(m.id)) && formulaInputs(m.formula).some((slug) => slugs.has(slug)))
-    || (widgets as unknown as { metric_ids: number[] | null; settings: never }[]).some((w) => shows(widgetMetricIds(w.metric_ids ?? [], w.settings)))
-    || (decks as { document: unknown; made: unknown }[]).some((d) => shows(allDeckMetricIds(d.document, d.made)))
+    || (widgets as unknown as { metric_ids: number[] | null; settings: never }[]).some((w) => !gone.has(`widgets:${(w as unknown as { id: number }).id}`) && shows(widgetMetricIds(w.metric_ids ?? [], w.settings)))
+    || (decks as { id: number; document: unknown; made: unknown }[]).some((d) => !gone.has(`decks:${d.id}`) && shows(allDeckMetricIds(d.document, d.made)))
     || (links as { metric_ids: unknown[] | null }[]).some((l) => shows(l.metric_ids ?? []));
 }
 
 /** Holds each changed Hierarchy to the version the Promotion left, and skips it where undoing would reach further than
  * what the Promotion added. Answers the cells to delete and the versions to hold. A skipped Hierarchy keeps its cells. */
-async function hierarchies(ws: string, journal: Journal[], skipped: Set<string>, undone: Set<string>) {
+async function hierarchies(ws: string, journal: Journal[], skipped: Set<string>, undone: Set<string>, gone: Set<string>) {
   const versions = new Map<string, number>();
   const cells: (Stored & { part: string })[] = [];
   for (const part of new Set(journal.filter((j) => j.part.startsWith("hierarchy:")).map((j) => j.part))) {
@@ -178,7 +179,7 @@ async function hierarchies(ws: string, journal: Journal[], skipped: Set<string>,
     }
     const found = [...await metricsWhere(ws, "hierarchy_item_id", items), ...await metricsWhere(ws, "hierarchy_number_id", numbers)];
     const unique = [...new Map(found.map((c) => [String(c.id), c])).values()];
-    if (!now || now.version !== tree.after?.version || parents || await inUse(ws, unique.map((c) => c.id), undone)) {
+    if (!now || now.version !== tree.after?.version || parents || await inUse(ws, unique.map((c) => c.id), undone, gone)) {
       skipped.add(part);
       continue;
     }
@@ -276,8 +277,10 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     stayed = skipped.size + kept.size;
     const made = inserted.filter((j) => j.table === "metrics" && !skipped.has(j.part) && !kept.has(j.part));
     const undone = new Set(made.map((j) => String(j.key.id)));
-    for (const j of made) if (await inUse(ws, [Number(j.key.id)], undone)) kept.add(j.part);
-    trees = await hierarchies(ws, journal, skipped, new Set(made.filter((j) => !kept.has(j.part)).map((j) => String(j.key.id))));
+    // Widgets and Decks this Undo removes do not use anything afterwards.
+    const gone = new Set(inserted.filter((j) => (j.table === "widgets" || j.table === "decks") && !skipped.has(j.part)).map((j) => `${j.table}:${j.key.id}`));
+    for (const j of made) if (await inUse(ws, [Number(j.key.id)], undone, gone)) kept.add(j.part);
+    trees = await hierarchies(ws, journal, skipped, new Set(made.filter((j) => !kept.has(j.part)).map((j) => String(j.key.id))), gone);
   } while (skipped.size + kept.size !== stayed);
   for (const c of trees.cells) ops.push({ part: c.part, table: "metrics", op: "delete", key: { id: c.id }, expect: held(c, ["hierarchy_item_id", "archived_at"]) });
   // A new Workflow that a Metric would still use afterwards stays: deleting it would take its approval away unnoticed.

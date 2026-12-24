@@ -123,11 +123,14 @@ export async function checkWidget(plan: Plan, next: Record<string, unknown>, was
   if (settings.design && !coming) {
     settings.design = await allowedDesign(plan.target, settings.design as never, (was?.settings as { design?: never } | undefined)?.design);
   }
-  if (template === "analysis" && added.length) {
+  const had = was?.template === "analysis" ? readRecipe((was.settings as { analysis?: never } | undefined)?.analysis as never) : null;
+  if (template === "analysis" && (added.length || canonical(readRecipe(settings.analysis as never)) !== canonical(had))) {
     const recipe = readRecipe(settings.analysis as never);
     if (!recipe) throw new Refused(`${name} is a pinned analysis that cannot be read.`);
-    const fresh = new Set(plan.writing.filter((w) => !w.onto).map((w) => Number(w.id)));
-    if (!added.some((id) => fresh.has(id))) await assertPinAllowed(plan.target, recipe);
+    // A Metric this Promotion makes is not there yet for the gate to judge; the question and the others are.
+    const fresh = new Set(plan.writing.filter((w) => w.shown.kind === "metric" && !w.onto).map((w) => Number(w.id)));
+    const slots = Object.fromEntries(Object.entries(recipe.slots).map(([k, ids]) => [k, (ids as number[]).filter((id) => !fresh.has(id))]));
+    await assertPinAllowed(plan.target, { ...recipe, slots } as typeof recipe);
   }
   return added;
 }
@@ -168,6 +171,11 @@ export async function dashboardOps(plan: Plan, cells: Map<string, string>): Prom
     if (plan.takes(w, "theme")) values.theme_id = w.from.fields.theme ? withTheme(plan, String(w.from.fields.theme), name) : null;
     if (values.intro === null) values.intro = "";
     if (!raw) {
+      // A Snapshot schedule is set by the Dashboard's owner alone, as on its page.
+      if (values.snapshot_every && owner !== plan.actor.personId) {
+        values.snapshot_every = null;
+        plan.todo.push(`${name}: its owner sets the Snapshot schedule.`);
+      }
       const row = await sealRow("dashboards", ws, { ...values, id });
       plan.ops.push({ part, table: "dashboards", op: "insert", values: { ...row, id, lineage_id: w.from.lineage, owner_id: owner } });
     } else {
