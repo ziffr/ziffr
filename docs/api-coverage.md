@@ -11,6 +11,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `describeSelection` (metric-bulk.ts): what the app's Change sheet offers to pick from; a program names the values itself and asks what would happen with `dry_run` (spec 0138)
 - `undoChange` (metric-bulk.ts): the app's one Undo and Redo of a person's own batch; there is no Undo call over the API, a program sends the opposite change (spec 0138)
 - `redoChange` (metric-bulk.ts): the app's one Undo and Redo of a person's own batch; there is no Undo call over the API, a program sends the opposite change (spec 0138)
+- `chatChangeTargets` (chat-change-targets.ts): the names Ask Ziffr matches the person's own words against before it proposes a change (spec 0138); a program names ids and slugs itself
 - `firstAsksFor` (first-asks.ts): the sentence under a new Metric on the Metric page in the app, read from the Outbox; the API has no such page
 - `addSubmitterWithAnswer` (who-submits.ts): adding one person under Who submits on the Metric page, with the sentence of what was sent; a program changes Submitters with set_submitters
 - `submitterChoices` (who-submits.ts): the list of people to add under Who submits on the Metric page in the app; a program names them from its list of people
