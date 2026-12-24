@@ -11,6 +11,9 @@ import { assertRevealConfirmed, RevealNeedsConfirm } from "@ziffr/core/reveal-co
 import { assertNoRatingOnWidget } from "@ziffr/core/rating-widget-guard";
 import { openRows, reserveIds, sealedPatch, sealRow } from "@ziffr/core/sealed-columns";
 import { assertSeesMetrics } from "@ziffr/core/sharing";
+import { getGroups, getRawShares } from "@ziffr/core/access";
+import { notOwn } from "@ziffr/core/offered-dashboards";
+import { expandGroupShares } from "@ziffr/core/visibility";
 import { ensureBaseline, recordVersion } from "@ziffr/core/versions";
 import { readRecipe } from "@ziffr/core/pinned-analysis";
 import { allowedDesign } from "@ziffr/core/view-designs";
@@ -37,12 +40,10 @@ export async function cellIds(ws: string): Promise<Map<string, string>> {
 }
 
 /** A source value with every reference turned into the target's id. */
-function resolver(plan: Plan, cells: Map<string, string>, name: string, offered: Set<number>) {
+function resolver(plan: Plan, cells: Map<string, string>, name: string) {
   return (ref: string): unknown => {
     if (ref.startsWith(`${REF}offered:`)) {
-      const id = Number(ref.slice(REF.length + "offered:".length));
-      offered.add(id);
-      return id;
+      return Number(ref.slice(REF.length + "offered:".length));
     }
     // A View Design removed from the source leaves the Widget its own copy, which names no design here.
     if (ref === `${REF}removed`) return 0;
@@ -62,19 +63,34 @@ function keepKept(next: unknown, was: unknown): unknown {
   return out;
 }
 
+/** Refuses a Metric of this Workspace that one of these people does not see. Only an id that is none of its own (an
+ * Offered Metric) is left to the Offer, however the source wrote the reference. */
+async function assertSee(target: Actor, people: readonly string[], ids: number[]): Promise<void> {
+  const offered = new Set(await notOwn(target.workspaceId, ids));
+  const own = ids.filter((id) => !offered.has(id));
+  for (const personId of new Set(people)) await assertSeesMetrics({ ...target, personId }, own);
+}
+
 /** Holds Metrics newly shown to what the person, and the owner of what shows them, see. */
-async function assertMayShow(plan: Plan, ids: number[], offered: Set<number>, owner: string, name: string): Promise<void> {
+async function assertMayShow(plan: Plan, ids: number[], owner: string, name: string): Promise<void> {
   const planned = new Map(plan.writing.filter((w) => w.shown.kind === "metric" && !w.onto).map((w) => [Number(w.id), w.owner]));
-  const why = `${name} would show a Metric that you or its owner do not see.`;
   if (ids.some((id) => planned.has(id) && planned.get(id) !== owner)) throw new Refused(`${name}: a new Metric on it needs the same owner.`);
-  const there = ids.filter((id) => !planned.has(id) && !offered.has(id));
   try {
-    await assertSeesMetrics(plan.target, there);
-    await assertSeesMetrics({ ...plan.target, personId: owner }, there);
+    await assertSee(plan.target, [plan.target.personId, owner], ids.filter((id) => !planned.has(id)));
   } catch (e) {
-    if (e instanceof Forbidden) throw new Refused(why);
+    if (e instanceof Forbidden) throw new Refused(`${name} would show a Metric that you or its owner do not see.`);
     throw e;
   }
+}
+
+/** Whether anyone but the actor and `metricOwner` sees this Dashboard or Deck, by owning it or a Share. */
+async function othersSee(target: Actor, type: "dashboard" | "deck", id: number, owner: string, metricOwner: string): Promise<boolean> {
+  const ws = target.workspaceId;
+  const [raw, groups] = await Promise.all([getRawShares(ws), getGroups(ws)]);
+  const audience = new Set([owner, ...expandGroupShares(ws, raw, groups).flatMap((s) => (s.object_type === type && s.object_id === id && s.user_id ? [s.user_id] : []))]);
+  audience.delete(target.personId);
+  audience.delete(metricOwner);
+  return audience.size > 0;
 }
 
 const DASHBOARD_FIELDS = ["name", "kind", "intro", "font_set", "snapshot_every", "snapshot_wait_days"];
@@ -89,14 +105,14 @@ function widgetColumns(plan: Plan, fields: Record<string, unknown>, resolve: (re
 }
 
 /** Refuses what placing or editing this Widget would refuse. Returns the Metrics it newly draws. */
-async function checkWidget(plan: Plan, next: Record<string, unknown>, was: Record<string, unknown> | undefined, offered: Set<number>, owner: string, name: string): Promise<number[]> {
+async function checkWidget(plan: Plan, next: Record<string, unknown>, was: Record<string, unknown> | undefined, owner: string, name: string): Promise<number[]> {
   const ws = plan.target.workspaceId;
   const template = String(next.template);
   // As on the Dashboard's page: a Free Layout cannot be drawn any more.
   if (template === "canvas") throw new Refused(`${name} has a Free Layout Widget, which cannot be drawn any more.`);
   const before = new Set(was ? widgetIds(was) : []);
   const added = [...new Set(widgetIds(next))].filter((id) => !before.has(id));
-  await assertMayShow(plan, added, offered, owner, name);
+  await assertMayShow(plan, added, owner, name);
   await assertNoRatingOnWidget(ws, widgetIds(next), [...before], template);
   if (template === "funnel") {
     const problem = funnelListProblem((next.metric_ids as number[] | null) ?? []);
@@ -118,8 +134,12 @@ async function checkWidget(plan: Plan, next: Record<string, unknown>, was: Recor
 }
 
 /** Whoever sees an existing Dashboard or Deck sees what is added to it: that is confirmed, as on its page. */
-async function assertRevealed(plan: Plan, w: Writing, type: "dashboard" | "deck", id: number, added: number[]): Promise<void> {
+async function assertRevealed(plan: Plan, w: Writing, type: "dashboard" | "deck", id: number, owner: string, added: number[]): Promise<void> {
   if (!added.length) return;
+  // A Metric this Promotion makes is not there yet for the gate to judge: nobody but its owner sees it.
+  for (const m of plan.writing.filter((x) => x.shown.kind === "metric" && !x.onto && added.includes(Number(x.id)))) {
+    if (!plan.confirmedReveal.has(w.ref) && await othersSee(plan.target, type, id, owner, m.owner)) throw new Refused(`${w.shown.name}: more people would see Metrics it gains. Confirm that for it.`);
+  }
   try {
     await assertRevealConfirmed(plan.target, { type, id }, added, plan.confirmedReveal.has(w.ref) || undefined);
   } catch (e) {
@@ -141,8 +161,7 @@ export async function dashboardOps(plan: Plan, cells: Map<string, string>): Prom
     const id = Number(w.id);
     const part = partKey("dashboard", w.from.lineage);
     const name = w.shown.name;
-    const offered = new Set<number>();
-    const resolve = resolver(plan, cells, name, offered);
+    const resolve = resolver(plan, cells, name);
     const raw = w.onto ? (await db().from("dashboards").select("*").eq("workspace_id", ws).eq("id", id).single().throwOnError()).data! : null;
     const tiles = w.onto ? await allRows<Row>((from, to) => db().from("widgets").select("*").eq("workspace_id", ws).eq("dashboard_id", id).order("id").range(from, to).throwOnError() as unknown as PromiseLike<{ data: Row[] | null; error: unknown }>) : [];
     const owner = String(raw?.owner_id ?? w.owner);
@@ -175,7 +194,7 @@ export async function dashboardOps(plan: Plan, cells: Map<string, string>): Prom
       const was = old ? (await openedWidget(ws, old)) : undefined;
       if (was && "settings" in columns) columns.settings = keepKept(columns.settings, was.settings);
       const next = { metric_ids: [], settings: {}, ...was, ...columns };
-      added.push(...await checkWidget(plan, next, was, offered, owner, name));
+      added.push(...await checkWidget(plan, next, was, owner, name));
       if (!old) {
         const row = await sealRow("widgets", ws, { ...columns, id: widgetId });
         plan.ops.push({ part, table: "widgets", op: "insert", values: { ...row, id: widgetId, lineage_id: lineage, owner_id: owner, dashboard_id: id } });
@@ -184,7 +203,7 @@ export async function dashboardOps(plan: Plan, cells: Map<string, string>): Prom
         plan.ops.push({ part, table: "widgets", op: "update", key: { id: widgetId }, values: patch, expect: held(old, [...Object.keys(patch), "dashboard_id", "owner_id"]) });
       }
     }
-    if (raw) await assertRevealed(plan, w, "dashboard", id, [...new Set(added)]);
+    if (raw) await assertRevealed(plan, w, "dashboard", id, owner, [...new Set(added)]);
   }
 }
 
@@ -203,11 +222,11 @@ async function openedWidget(ws: string, row: Row): Promise<Record<string, unknow
 const OWN = ["dashboards", "widgets"];
 
 /** Adds to `skipped` the surfaces Undo leaves as they are: a new one that is used, holds data or was changed since. */
-export async function keepSurfaces(actor: Actor, journal: Journal[], skipped: Set<string>): Promise<void> {
+export async function keepSurfaces(actor: Actor, journal: Journal[], skipped: Set<string>, confirmReveal: boolean): Promise<void> {
   const ws = actor.workspaceId;
   const mine = new Set(journal.filter((j) => j.op === "insert" && OWN.includes(j.table)).map((j) => `${j.table}:${j.key.id}`));
   for (const j of journal) {
-    if (!OWN.includes(j.table)) continue;
+    if (!OWN.includes(j.table) || skipped.has(j.part)) continue;
     const id = j.key.id as number;
     const now = (await db().from(j.table as "dashboards").select("*").eq("workspace_id", ws).eq("id", id).maybeSingle().throwOnError()).data as Record<string, unknown> | null;
     if (j.op === "insert") {
@@ -220,10 +239,33 @@ export async function keepSurfaces(actor: Actor, journal: Journal[], skipped: Se
         db().from("view_links").select("id").eq("workspace_id", ws).eq("object_type", "dashboard").eq("object_id", id).limit(1).throwOnError(),
       ]);
       if (snapshots.data?.length || shares.data?.length || links.data?.length || (widgets.data ?? []).some((w) => !mine.has(`widgets:${w.id}`))) skipped.add(j.part);
+    } else if (j.table === "widgets" && now) {
+      if (!await mayDrawAgain(actor, now, j.before ?? {}, confirmReveal)) skipped.add(j.part);
     } else if (j.table === "dashboards" && ["snapshot_every", "snapshot_wait_days"].some((k) => !isDeepStrictEqual(j.before?.[k], j.after?.[k]))) {
       if (now && now.owner_id !== actor.personId) skipped.add(j.part);
     }
   }
+}
+
+/** Whether Undo may put back what a Widget drew before: held to the same sight and confirmation as adding it. */
+async function mayDrawAgain(actor: Actor, now: Record<string, unknown>, before: Record<string, unknown>, confirmReveal: boolean): Promise<boolean> {
+  const ws = actor.workspaceId;
+  const open = async (row: Record<string, unknown>) => (await openRows("widgets", ws, [{ ...row } as Row]))[0] as unknown as Record<string, unknown>;
+  const drawn = new Set(widgetIds(await open(now)));
+  const added = [...new Set(widgetIds(await open({ ...now, ...before })))].filter((id) => !drawn.has(id));
+  if (!added.length) return true;
+  const board = (await db().from("dashboards").select("id, owner_id").eq("workspace_id", ws).eq("id", now.dashboard_id as number).maybeSingle().throwOnError()).data;
+  if (!board) return true;
+  try {
+    await assertSee(actor, [actor.personId, board.owner_id as string], added);
+    await assertRevealConfirmed(actor, { type: "dashboard", id: board.id as number }, added, confirmReveal || undefined);
+    await assertSharedMayShow(ws, { type: "dashboard", id: board.id as number }, added);
+  } catch (e) {
+    if (e instanceof RevealNeedsConfirm) throw new Refused("Undo would show more people Metrics on a Dashboard again: confirm that they will see them.");
+    if (e instanceof Forbidden || e instanceof Refused) return false;
+    throw e;
+  }
+  return true;
 }
 
 /** What follows an Undo of one Dashboard part and is not part of the write. */

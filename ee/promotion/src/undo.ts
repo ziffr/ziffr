@@ -218,7 +218,7 @@ async function refuseRestores(actor: Actor, journal: Journal[], metrics: Map<str
 
 /** The operations that take a Promotion back. A part in `skipped` is left as it is, and more are added to it where the
  * rules of its own page would refuse the change; `kept` are archived rather than deleted. */
-async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, confirmOpen: boolean): Promise<{ ops: Op[]; kept: Set<string> }> {
+async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, confirmOpen: boolean, confirmReveal: boolean): Promise<{ ops: Op[]; kept: Set<string> }> {
   const ws = actor.workspaceId;
   const inserted = journal.filter((j) => j.op === "insert");
   const rows = await metricsWhere(ws, "id", [...new Set(journal.flatMap((j) => (j.table === "metrics" ? [j.key.id] : j.table === "total_parts" ? [j.key.total_id] : [])) as number[])]);
@@ -246,7 +246,7 @@ async function inverse(actor: Actor, journal: Journal[], skipped: Set<string>, c
     if (j.table === "metrics" && j.op === "update" && !(await rangeAllows(ws, j, mine))) skipped.add(j.part);
   }
   await refuseRestores(actor, journal, metrics, skipped);
-  await keepSurfaces(actor, journal, skipped);
+  await keepSurfaces(actor, journal, skipped, confirmReveal);
   // A cell of a removed number stays archived, as on its own page.
   const back = journal.filter((j) => j.table === "metrics" && j.op === "update" && j.before && "archived_at" in j.before && !j.before.archived_at);
   const gone = await cellsOfRemovedNumbers(ws, back.map((j) => Number(j.key.id)));
@@ -345,7 +345,7 @@ async function keepDeleted(ws: string, ops: Op[]): Promise<void> {
 
 /** Takes back a Promotion into the actor's Workspace. Returns the names of the parts left as they are, and of those
  * archived; a part the person does not see is not named. */
-export async function undoPromotion(actor: Actor, promotionId: string, opts: { confirmOpen?: boolean } = {}): Promise<{ skipped: string[]; archived: string[] }> {
+export async function undoPromotion(actor: Actor, promotionId: string, opts: { confirmOpen?: boolean; confirmReveal?: boolean } = {}): Promise<{ skipped: string[]; archived: string[] }> {
   refuseInDemo(actor);
   await assertOwner(actor);
   if (typeof promotionId !== "string" || !UUID.test(promotionId)) throw new Refused("That Promotion was not found.");
@@ -369,7 +369,7 @@ export async function undoPromotion(actor: Actor, promotionId: string, opts: { c
       const now = names.parts.get(refOf(p.kind, p.lineage));
       return now?.seen && !now.covers && !now.locked ? [] : [partKey(p.kind, p.lineage)];
     }));
-    const { ops, kept } = await inverse(actor, record.journal, refused, opts.confirmOpen === true);
+    const { ops, kept } = await inverse(actor, record.journal, refused, opts.confirmOpen === true, opts.confirmReveal === true);
     // As a deletion on the Metric's page does: who sees a Metric now keeps it in past Snapshots (spec 0065).
     await keepDeleted(ws, ops);
     // Archiving and bringing back are part of the write, so an undo is all or nothing and can be tried again.
