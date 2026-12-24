@@ -4,6 +4,7 @@ import { WhoSendsIt } from "./who-sends-it";
 import { feedChoices } from "@ziffr/core/feeds";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { metricCatalog } from "@ziffr/core/page-data";
@@ -26,7 +27,8 @@ import { newMetricRefusal } from "@ziffr/core/workspace-limits";
 import { metricsOfLimit, nearLimitNote } from "@ziffr/core/workspace-usage";
 import { PageHeader } from "@/components/page-header";
 import { FormPage } from "@/components/page-templates";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -111,7 +113,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
     return (
       <FormPage title="New calculated metric" sub="Worked out from other Metrics. Nobody is asked for its values.">
         <LimitNotes refusal={refusal} note={note} />
-        <CalculatedTabs initial={sp.add ? "total" : "formula"} formula={<DerivedForm choices={formulas} />} total={<TotalForm choices={totals} yearStart={yearStart} today={today} />} />
+        <CalculatedTabs initial={sp.add ? "total" : "formula"} formula={<DerivedForm choices={formulas} once={randomUUID()} />} total={<TotalForm choices={totals} yearStart={yearStart} today={today} />} />
       </FormPage>
     );
   }
@@ -154,12 +156,14 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
       <LimitNotes refusal={refusal} note={note} />
       {/* Keyed by the chosen example, so choosing one starts the fields afresh from it. */}
       <form key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? "blank"} action={createMetric} className="space-y-6">
+        {/* One press, one Metric (lib/once). */}
+        <input type="hidden" name="once" value={randomUUID()} />
         <input type="hidden" name="from_catalog_id" value={copy ? "" : picked?.id ?? ""} />
         <input type="hidden" name="duplicate_of" value={copy?.duplicateOf ?? ""} />
         {/* The one place for the actions, as on the Calculated page: the Owner is a line under it, not a second column. */}
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" className="max-sm:min-h-11">{copy ? "Create duplicate" : "Create metric"}</Button>
+            <PendingButton className="max-sm:min-h-11">{copy ? "Create duplicate" : "Create metric"}</PendingButton>
             <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>
           </div>
           <p className="mt-2 text-sm text-muted-foreground">Owner: you ({people.find((p) => p.id === viewer)?.name}). The owner keeps the description up to date and accepts corrections to its values.</p>

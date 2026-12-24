@@ -17,7 +17,8 @@ import type { YearStart } from "@ziffr/core/periods";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { partsProblem, TOTAL_MAX_PARTS } from "@ziffr/core/total-rules";
 import type { TotalChoice } from "@ziffr/core/total-page";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { PendingButton } from "@/components/pending-button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { periodChoices } from "../period-choices";
@@ -56,7 +57,7 @@ export function TotalForm({ choices, yearStart, today  }: { choices: TotalChoice
     >
       <div className="flex flex-wrap items-center gap-2">
         <WayChoice />
-        <Button type="submit" className="max-sm:min-h-11" disabled={pending || picked.length === 0}>Create metric</Button>
+        <PendingButton pending={pending} className="max-sm:min-h-11" disabled={picked.length === 0}>Create metric</PendingButton>
         <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>
       </div>
       <p className="-mt-3 text-sm text-muted-foreground">Adds up a list of Metrics you can add to or end later, such as every salesperson&rsquo;s Commit. Past totals stay.</p>
