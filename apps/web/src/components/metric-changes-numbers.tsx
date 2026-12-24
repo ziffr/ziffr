@@ -125,12 +125,12 @@ export function NumberFields({ kind, selection, onInput }: { kind: NumberKind; s
   if (kind === "lists") {
     return (
       <div className="flex flex-col gap-1">
-        {[["hide", "Hide from lists"], ["show", "Show in lists"]].map(([value, label]) => (
-          <label key={value} className="flex min-h-11 items-center gap-2 sm:min-h-8">
-            <input type="radio" name="bulk-lists" value={value} checked={v.on === value} onChange={() => set("on")(value)} />
-            {label}
-          </label>
-        ))}
+        <label htmlFor="bulk-lists" className="text-xs text-muted-foreground">In lists and pickers</label>
+        <NativeSelect id="bulk-lists" value={v.on ?? ""} className={FIELD} onChange={(e) => set("on")(e.target.value)}>
+          <NativeSelectOption value="">Choose…</NativeSelectOption>
+          <NativeSelectOption value="hide">Hide from lists</NativeSelectOption>
+          <NativeSelectOption value="show">Show in lists</NativeSelectOption>
+        </NativeSelect>
       </div>
     );
   }
