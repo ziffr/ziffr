@@ -25,7 +25,7 @@ export async function sendWhatWaited(invitation: Invited, joinerId: string, tran
       .eq("kind", "invitation").eq("made->>invitationId", String(invitation.id)).eq("person_id", invitation.created_by).eq("workspace_id", invitation.workspace_id)
       .is("followed_at", null).is("cancel_requested_at", null).is("undone_at", null).in("state", ["confirmed", "done", "failed"])
       .select("id, person_id, access_key_id, workspace_id, args, state");
-    if (error) throw new Error(error.message);
+    if (error) throw new Error("What waits could not be claimed.");
     const row = data?.[0];
     if (!row) return;
     const at = { id: row.id as string, workspaceId: row.workspace_id as string };
