@@ -140,7 +140,8 @@ describe("what the real model sent about a Hierarchy", () => {
 
   it("gives a Nordics lead nothing above or beside Nordics, in missing, changes and highest too", async () => {
     const { seen } = await ask(lead, "Who has not delivered?", [item("Nordics"), say("See above.")]);
-    const told = JSON.stringify(results(seen.at(-1)!)).replace(uuids, "");
+    // A Metric slug ends in random hex, which may spell one of the figures below.
+    const told = JSON.stringify(results(seen.at(-1)!)).replace(uuids, "").replace(/-[0-9a-f]{8}\b/g, "");
     for (const no of ["Group", "DACH", "Austria", "111", "222", "333", "388"]) expect(told).not.toContain(no);
     expect(told).toContain("Sweden");
   });
