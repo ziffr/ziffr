@@ -5,7 +5,8 @@
 // made by a program, a Guest's key changes nothing, and there is no Undo call: send the opposite change.
 import { checkWorkflowChoice } from "./api-metric-workflow";
 import { hasRunningTotals } from "./lock-wait";
-import { auditDetailsChanged } from "./api-metrics";
+import { assertRangeOnForPeople } from "./allowed-range-view";
+import { auditDetailsChanged, SERIES_VALUE_MAX } from "./api-metrics";
 import { setMetricWorkflow, WorkflowRefused } from "./workflows";
 import type { Metric } from "./types";
 import { visibleToPrograms } from "./access";
@@ -64,7 +65,7 @@ export type ApiMetricChange = {
   name: string | null;
   outcome: "change" | "already" | "cannot";
   reason?: string;
-  /** Dry run: this one has values, so it changes only when its slug is in `confirmed`. */
+  /** Dry run: this one has values and its slug is not in `confirmed`, so it would not change. */
   needs_confirmation?: boolean;
   note?: string;
 };
@@ -156,6 +157,10 @@ export async function changeMetricsWithKey(actor: Actor | KeyActor, input: Metri
   if (!can(creator, "create")) throw new Forbidden("The key's creator's role may not change Metrics.");
   const unset = kind === "numbers" ? NOT_ON_ONE.filter((f) => p[f] !== undefined) : [];
   if (unset.length) throw new Refused(`${unset.join(", ")}: set in Ziffr only, no call changes this on a Metric that exists.`);
+  // The single call's limits, checked before the preview: the bulk operation itself does not.
+  const tooLarge = (v: unknown) => typeof v === "number" && !(Math.abs(v) <= SERIES_VALUE_MAX);
+  if (kind === "targets" && (tooLarge(p.target_min) || tooLarge(p.target_max))) throw new Refused(`A target must be a number between -${SERIES_VALUE_MAX} and ${SERIES_VALUE_MAX}.`);
+  if (kind === "allowed" && (p.allowed_min !== undefined || p.allowed_max !== undefined)) assertRangeOnForPeople();
   const target = kind === "workflow" ? workflowRef(p.workflow) : null;
   const slugs = slugList(p.metrics);
   const found = await idsFor(actor, slugs);
@@ -212,7 +217,7 @@ export async function changeMetricsWithKey(actor: Actor | KeyActor, input: Metri
     return {
       ...base, outcome: row.outcome,
       ...(row.outcome === "cannot" ? { reason: row.reason } : {}),
-      ...(row.ask ? { needs_confirmation: true } : {}),
+      ...(row.ask && !confirmed.includes(m.id) ? { needs_confirmation: true } : {}),
       ...(row.note ? { note: row.note } : {}),
     };
   });

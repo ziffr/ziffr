@@ -9,21 +9,24 @@ import { tagSight } from "./tag-sight";
 import { getMetrics } from "./workspace-data";
 
 /** The names a chat change may resolve, each with the id the change takes. */
-export type ChatChangeTargets = { people: { id: string; name: string }[]; groups: { id: number; name: string }[]; workflows: { id: number; name: string }[]; metrics: { slug: string; name: string; tags: string[] }[] };
+export type ChatChangeTargets = { people: { id: string; name: string; /** False for a Contact, who does not sign in. */ member?: boolean }[]; groups: { id: number; name: string }[]; workflows: { id: number; name: string }[]; metrics: { slug: string; name: string; tags: string[]; /** The asker's own open Total: whoever it is shared with learns its sums. */ openTotal?: boolean }[] };
 
 /** The people, Groups, own Workflows and visible Metrics of the asker. */
 export async function chatChangeTargets(actor: Actor): Promise<ChatChangeTargets> {
-  const [all, people, groups, workflows] = await Promise.all([
+  const [all, people, groups, workflows, memberships] = await Promise.all([
     getMetrics(actor.workspaceId),
     peopleFor(actor),
     getGroups(actor.workspaceId),
     db().from("workflows").select("id, name").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId),
+    db().from("memberships").select("user_id").eq("workspace_id", actor.workspaceId),
   ]);
+  if (memberships.error) throw new Error("The members could not be read.");
+  const members = new Set((memberships.data ?? []).map((r) => r.user_id as string));
   const seen = await visibleToPrograms(actor.workspaceId, actor.personId, all);
   const { namesByMetric } = await tagSight(actor, { metrics: all, seen });
   return {
-    metrics: all.filter((m) => seen.has(m.id)).map((m) => ({ slug: m.slug, name: m.name, tags: namesByMetric.get(m.id) ?? [] })),
-    people: people.map((p) => ({ id: p.id, name: p.name })),
+    metrics: all.filter((m) => seen.has(m.id)).map((m) => ({ slug: m.slug, name: m.name, tags: namesByMetric.get(m.id) ?? [], openTotal: m.owner_id === actor.personId && Boolean(m.total?.open) })),
+    people: people.map((p) => ({ id: p.id, name: p.name, member: members.has(p.id) })),
     groups: (actor.role === "guest" ? [] : groups).map((g) => ({ id: g.id, name: g.name })),
     workflows: (workflows.data ?? []).map((w) => ({ id: w.id as number, name: w.name as string })),
   };

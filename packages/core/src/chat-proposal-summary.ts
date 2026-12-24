@@ -204,6 +204,8 @@ export type BulkChangeWords = {
   mode?: "add" | "remove";
   names?: readonly string[];
   person?: string;
+  /** The person does not sign in (a Contact): the Submitter warning says so. */
+  contact?: boolean;
   group?: string;
   role?: "viewer" | "editor";
   askNow?: boolean;
@@ -223,7 +225,7 @@ export type BulkChangeWords = {
 };
 
 /** One Metric of the "What happens" list. `name` is null for one the asker does not see. */
-export type BulkSummaryRow = { name: string | null; key: string; outcome: "change" | "already" | "cannot"; reason?: string; hasValues?: boolean; note?: string };
+export type BulkSummaryRow = { name: string | null; key: string; outcome: "change" | "already" | "cannot"; reason?: string; hasValues?: boolean; note?: string; /** An open Total: whoever it is shared with learns its sums. */ openTotal?: boolean };
 
 const PERIODS_DE: Record<string, string> = { day: "Tag", week: "Woche", month: "Monat", quarter: "Quartal", year: "Jahr" };
 
@@ -277,6 +279,21 @@ function changeWords(c: BulkChangeWords, ctx: SummaryContext): string {
   }
 }
 
+/** What adding a Submitter or access lets the person see, in the app's words (PeopleConfirm in metric-changes-people.tsx). */
+function sightWords(c: BulkChangeWords, will: readonly BulkSummaryRow[], ctx: SummaryContext): string[] {
+  const l = ctx.language;
+  if (c.mode === "remove" || (c.change !== "submitters" && c.change !== "access") || !will.length) return [];
+  const who = escapeForChannel(c.group ?? c.person ?? "", ctx.channel, 80);
+  const lines: string[] = [];
+  if (c.change === "submitters") {
+    lines.push(c.contact
+      ? say(l, `${who} does not sign in. ${who} can be asked for the values of these Metrics and send them in.`, `${who} meldet sich nicht an. ${who} kann nach den Werten dieser Kennzahlen gefragt werden und sie einsenden.`)
+      : say(l, `${who} will see these Metrics, with their values and history, and can send in their values.`, `${who} sieht dann diese Kennzahlen mit Werten und Verlauf und kann Werte einsenden.`));
+  }
+  if (will.some((r) => r.openTotal)) lines.push(say(l, "One of them is an open Total: whoever you share it with learns its sums, also without seeing the Metrics it adds up.", "Eine davon ist eine offene Summe: Wer sie sehen darf, erfährt ihre Summen, auch ohne die addierten Kennzahlen zu sehen."));
+  return lines;
+}
+
 /** The summary of a proposal to change many Metrics (spec 0138): the change, then the "What happens" list with every name, so a
  * yes confirms nothing the person did not read (a list too long for the chat is not shown at all, chat-proposal-press.ts). */
 export function summariseChanges(change: BulkChangeWords, rows: readonly BulkSummaryRow[], ctx: SummaryContext): ProposalSummary {
@@ -292,6 +309,7 @@ export function summariseChanges(change: BulkChangeWords, rows: readonly BulkSum
   const text = [
     `${changeWords(change, ctx)}?`,
     ...(change.change === "access" && change.mode !== "remove" && change.role === "editor" ? [say(l, `EDITOR ACCESS: they will be able to change these ${will.length} Metrics, not only see them.`, `BEARBEITEN: Damit können diese ${will.length} Kennzahlen geändert werden, nicht nur angesehen.`)] : []),
+    ...sightWords(change, will, ctx),
     say(l, `Changes (${will.length}):`, `Wird geändert (${will.length}):`),
     ...will.map((r) => `- ${named(r)}${extra(r)}`),
     ...(already.length ? [say(l, `Already so (${already.length}): ${already.map(named).join(", ")}`, `Schon so (${already.length}): ${already.map(named).join(", ")}`)] : []),

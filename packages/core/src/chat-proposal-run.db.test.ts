@@ -315,6 +315,16 @@ describe("the executor of a change to many Metrics (spec 0138)", () => {
     expect((await row(id)).state).toBe("confirmed");
   });
 
+  it("changes the unit of a Metric with values once the proposal names it as confirmed", async () => {
+    const { w, owner, m } = await setup();
+    const actor = w.actor(owner, "owner") as Actor;
+    await db().from("observations").insert([{ metric_id: m.id, period_start: "2026-01-01", value: 3, source: "api", workspace_id: w.id }]);
+    const args = { change: "numbers", unit: "kg", metrics: [m.slug], confirmed: [m.slug] };
+    const id = await shown(actor, "c5", "change_metrics", args, { change: [m.slug] });
+    expect((await confirmChatProposal(actor, id, press("c5"), { executor, chatWritesOn: allow })).ran).toBe(true);
+    expect(((await db().from("metrics").select("unit").eq("id", m.id).single()).data as { unit: string }).unit).toBe("kg");
+  });
+
   it("does nothing when what would change differs from what was shown", async () => {
     const { m, w, owner } = await setup();
     const actor = w.actor(owner, "owner") as Actor;

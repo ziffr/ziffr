@@ -78,7 +78,7 @@ Then you can **Undo** your last change (⌘Z or Ctrl+Z) and **Redo** it, until y
 
 #### Ask an assistant to do it
 
-You can also say it in words, in [Ask Ziffr](06-connecting.md#ask-ziffr-in-chat) in chat or in [your own assistant](28-your-settings.md#connected-assistants). For example: "add Anna as Submitter to Revenue and Cost", "set the target of Revenue and Orders to at least 100" or "archive all Metrics tagged Events". It does every kind of change above except handing over an owner, and it shows the same **What happens** list first. Nothing changes until you say yes. There is no **Undo** after it: to take it back, ask for the opposite change.
+You can also say it in words, in [Ask Ziffr](06-connecting.md#ask-ziffr-in-chat) in chat or in [your own assistant](28-your-settings.md#connected-assistants). For example: "add Anna as Submitter to Revenue and Cost", "set the target of Revenue and Orders to at least 100" or "archive all Metrics tagged Events". Ask Ziffr does every kind of change above except handing over an owner. Your own assistant does the same except changing who has access. Either shows the same **What happens** list first. Nothing changes until you say yes. There is no **Undo** after it: to take it back, ask for the opposite change.
 
 In Ask Ziffr:
 

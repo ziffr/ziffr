@@ -140,4 +140,10 @@ describe("changing many Metrics through a key", () => {
     expect(log).toEqual([{ access_key_id: made.id }]);
     await expect(changeMetricsWithKey(k, { metrics: [t.a.slug], change: "numbers", decimals: 2 })).rejects.toThrow(/Ziffr/);
   });
+
+  it("refuses a target beyond what the single call takes, before the preview", async () => {
+    const t = await team();
+    const k = t.key(["metrics:edit"]);
+    for (const dry_run of [true, false]) await expect(changeMetricsWithKey(k, { metrics: [t.a.slug], change: "targets", target_min: 2e15, dry_run })).rejects.toThrow("A target must be a number between");
+  });
 });

@@ -1533,7 +1533,7 @@ Adds and removes up to 20 Submitters each, as the key's creator, only when they 
 
 `POST /metric-changes` · scope `none`
 
-Makes one change to up to 200 Metrics, as the key's creator, under the same rules as changing each one, and answers per Metric: changed, already so, or cannot and why. One that cannot change never stops the others; an add or remove never replaces. `dry_run` answers the same and writes nothing. The key needs the scope of the single change: shares:write for access, metrics:write for archive and restore, metrics:edit for the rest. Handing over an owner, hiding in lists and History Retention stay with a person in Ziffr. There is no Undo call: send the opposite change.
+Makes one change to up to 200 Metrics, as the key's creator, under the same rules as changing each one, and answers per Metric: changed, already so, or cannot and why. One that cannot change never stops the others; an add or remove never replaces. `dry_run` answers the same and writes nothing. The key needs the scope of the single change: shares:write for access, metrics:write for archive and restore, metrics:edit for the rest. Handing over an owner, hiding in lists and History Retention stay with a person in Ziffr. Changing access is refused (403) when the call comes from an assistant connected over MCP, dry run included. There is no Undo call: send the opposite change.
 
 **Body** (JSON)
 

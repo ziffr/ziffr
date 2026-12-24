@@ -38,4 +38,21 @@ describe("tools that reach outside Ziffr", () => {
     }
     await client.close();
   });
+
+  it("does not offer changing access among many Metrics (the chat does)", async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await createServer(new Ziffr({ url: "http://localhost:1", accessKey: "zk_test" })).connect(a);
+    const client = new Client({ name: "test", version: "1" });
+    await client.connect(b);
+    const tools = (await client.listTools()).tools.filter((t) => ["change_metrics", "preview_metric_changes"].includes(t.name));
+    expect(tools).toHaveLength(2);
+    for (const t of tools) {
+      const p = t.inputSchema.properties as Record<string, { enum?: string[] }>;
+      expect(p.change.enum).toContain("submitters");
+      expect(p.change.enum).not.toContain("access");
+      expect(Object.keys(p)).not.toContain("group");
+      expect(Object.keys(p)).not.toContain("role");
+    }
+    await client.close();
+  });
 });

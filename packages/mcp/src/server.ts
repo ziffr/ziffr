@@ -562,6 +562,14 @@ function registerMetricEditing(server: McpServer, ziffr: Ziffr): void {
  * change what is decided there, per Metric, as in the app. */
 function registerMetricChanges(server: McpServer, ziffr: Ziffr): void {
   const def = sharedWrite("change_metrics", METRIC_CHANGES_TOOL);
+  // Access is never changed through an assistant (the API refuses it too): the chat keeps it in the shared definition, this tool does not offer it.
+  const { group: _group, role: _role, ...inputSchema } = def.inputSchema;
+  const { change, mode } = METRIC_CHANGES_TOOL.properties;
+  inputSchema.change = z.enum(change.enum.filter((c) => c !== "access") as [string, ...string[]]).describe(change.description);
+  inputSchema.mode = z.enum(mode.enum as unknown as [string, ...string[]]).optional().describe("For tags and submitters.");
+  inputSchema.person = z.string().min(1).max(64).optional().describe("For submitters: a person's id, from list_people.");
+  def.inputSchema = inputSchema;
+  def.description = def.description.replace("Tags, Submitters or access,", "Tags or Submitters,").replace("are set by a person in Ziffr, never here.", "are set by a person in Ziffr, never here. Who has access is never changed here.");
   const run = (input: unknown, dryRun: boolean) => guarded(async () => answer({ ...(await ziffr.metrics.changeMany({ ...(input as MetricChanges), dry_run: dryRun })) }));
   server.registerTool("preview_metric_changes", {
     title: "Preview a change of several Metrics",

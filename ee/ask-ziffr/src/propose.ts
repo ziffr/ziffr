@@ -313,6 +313,7 @@ async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSou
         if (!p) return { kind: "ask", words: ask };
         args.person = p.id;
         words.person = p.name;
+        words.contact = p.member === false;
       } else {
         const hit = named<{ id: number; name: string }>(message, typed, key === "group" ? targets.groups : targets.workflows);
         if (!hit) return { kind: "ask", words: ask };
@@ -333,8 +334,9 @@ async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSou
     if (e instanceof Refused || e instanceof Forbidden) return { kind: "ask", words: escapeForChannel(e.message, source.app, 300) };
     throw e;
   }
-  const rows = plan.metrics.map((m) => ({ key: m.metric, name: m.name, outcome: m.outcome, reason: m.reason, note: m.note, hasValues: confirmed.includes(m.metric) }));
-  const summary = summariseChanges(words, rows, { language: l, channel: source.app, style: ctx.style, writable: rows.flatMap((r) => (r.name === null ? [] : [{ key: r.key, name: r.name }])), workspaceName: ctx.workspaceName });
+  const rows = plan.metrics.map((m) => ({ key: m.metric, name: m.name, outcome: m.outcome, reason: m.reason, note: m.note, hasValues: confirmed.includes(m.metric), openTotal: targets.metrics.some((t) => t.slug === m.metric && t.openTotal) }));
+  // All the changeable Metrics go in as `writable`, so two of one name are told apart even when only one is proposed.
+  const summary = summariseChanges(words, rows, { language: l, channel: source.app, style: ctx.style, writable: targets.metrics.map((m) => ({ key: m.slug, name: m.name })), workspaceName: ctx.workspaceName });
   const change = rows.filter((r) => r.outcome === "change").map((r) => r.key);
   if (!change.length) {
     const why = [...new Set(rows.flatMap((r) => (r.outcome === "cannot" && r.reason ? [r.reason] : [])))].slice(0, 3).map((r) => escapeForChannel(r, source.app, 160));

@@ -279,6 +279,18 @@ describe("propose_change_metrics", () => {
   });
 });
 
+it("tells same-named Metrics apart though only one is proposed, and says what a new Submitter will see", async () => {
+  const { e } = env({
+    targets: async () => ({ people: [{ id: "p2", name: "Anna Berg", member: true }], groups: [], workflows: [], metrics: [{ slug: "revenue", name: "Revenue", tags: [], openTotal: true }, { slug: "revenue-2", name: "Revenue", tags: [] }] }),
+  });
+  const out = await run(e, "add Anna as Submitter to revenue", "propose_change_metrics", { change: "submitters", mode: "add", person: "Anna", metrics: ["revenue"] });
+  expect(out.kind).toBe("proposal");
+  if (out.kind !== "proposal") return;
+  expect(out.summary.text).not.toMatch(/- Revenue$/m);
+  expect(out.summary.text).toContain("Anna Berg will see these Metrics, with their values and history");
+  expect(out.summary.text).toContain("open Total");
+});
+
 describe("propose_change_metrics takes nothing the person did not ask for", () => {
   const both = ["revenue", "churn"];
   const args = (made: unknown[]) => (made[0] as { args: Record<string, unknown> }).args;
